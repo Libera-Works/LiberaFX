@@ -144,13 +144,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: LibraFX-windows-x64
+          - name: LiberaFX-windows-x64
             runner: windows-2022
             rid: win-x64
-          - name: LibraFX-macos-arm64
+          - name: LiberaFX-macos-arm64
             runner: macos-15
             rid: osx-arm64
-          - name: LibraFX-linux-x64
+          - name: LiberaFX-linux-x64
             runner: ubuntu-24.04
             rid: linux-x64
     steps:
@@ -213,8 +213,8 @@ jobs:
               dotnet tool restore
               dotnet wix build Tools/Packaging/Windows/LiberaFx.wxs -arch x64 -pdbtype none `
                   -bindpath "Payload=$package" -d "MsiVersion=$msiVersion" `
-                  -out (Join-Path $artifacts "LibraFX-$env:BUILD_VERSION-windows-x64.msi")
-              $windowsZip = Join-Path $artifacts "LibraFX-$env:BUILD_VERSION-windows-x64.zip"
+                  -out (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-windows-x64.msi")
+              $windowsZip = Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-windows-x64.zip"
               tar -a -cf $windowsZip -C $package LiberaFx.exe Editor Converter build-info.json LICENSE
               $zipEntries = tar -tf $windowsZip
               if ('LiberaFx.exe' -notin $zipEntries -or 'Editor/LiberaFx.exe' -notin $zipEntries) {
@@ -228,11 +228,11 @@ jobs:
               plutil -replace CFBundleShortVersionString -string $env:BUILD_VERSION $plist
               plutil -lint $plist
               /bin/sh -c 'test -x "$1"' sh (Join-Path $editor 'LiberaFx')
-              ditto -c -k --sequesterRsrc --keepParent $package (Join-Path $artifacts "LibraFX-$env:BUILD_VERSION-macos-arm64.zip")
+              ditto -c -k --sequesterRsrc --keepParent $package (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-macos-arm64.zip")
           }
           if ($env:TARGET_RID -eq 'linux-x64') {
               /bin/sh -c 'test -x "$1"' sh (Join-Path $editor 'LiberaFx')
-              tar -czf (Join-Path $artifacts "LibraFX-$env:BUILD_VERSION-linux-x64.tar.gz") -C $package Editor Converter build-info.json LICENSE
+              tar -czf (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-linux-x64.tar.gz") -C $package Editor Converter build-info.json LICENSE
           }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
@@ -242,7 +242,7 @@ jobs:
           if-no-files-found: error
 
   sdk:
-    name: LibraSDK
+    name: LiberaSDK
     needs: [version, authoring-acceptance]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -261,13 +261,13 @@ jobs:
         env:
           BUILD_VERSION: ${{ needs.version.outputs.value }}
         run: |
-          ./Tools/Export-EngineSdk.ps1 -Engine Core -OutputDirectory (Join-Path $env:RUNNER_TEMP 'LibraSDK') -BuildVersion $env:BUILD_VERSION
-          ./Tests/Verify-EngineSdkPackaging.ps1 -Engine Core -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'LibraSDK')
+          ./Tools/Export-EngineSdk.ps1 -Engine Core -OutputDirectory (Join-Path $env:RUNNER_TEMP 'LiberaSDK') -BuildVersion $env:BUILD_VERSION
+          ./Tests/Verify-EngineSdkPackaging.ps1 -Engine Core -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'LiberaSDK')
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: LibraSDK-source-${{ needs.version.outputs.value }}
-          path: ${{ runner.temp }}/LibraSDK
+          name: LiberaSDK-source-${{ needs.version.outputs.value }}
+          path: ${{ runner.temp }}/LiberaSDK
           if-no-files-found: error
           include-hidden-files: true
 
@@ -353,7 +353,7 @@ jobs:
           if-no-files-found: error
 
   adapters:
-    name: LibraFor${{ matrix.engine }}
+    name: LiberaFor${{ matrix.engine }}
     needs: [version, authoring-acceptance, unity-native, godot-native]
     runs-on: windows-2022
     timeout-minutes: 35
@@ -382,9 +382,9 @@ jobs:
           ./Tools/Build-UnrealBinaryPlugin.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') -DryRun -BuildVersion '${{ needs.version.outputs.value }}'
           $project = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unreal-project')).FullName 'Smoke.uproject'
           Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.7","Modules":[]}'
-          & (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LibraRuntimeForUnreal.ps1') -ProjectPath $project
-          $plugin = Join-Path (Split-Path -Parent $project) 'Plugins/LibraRuntimeForUnreal'
-          Move-Item -LiteralPath $plugin -Destination (Join-Path $env:RUNNER_TEMP 'sdk/LibraRuntimeForUnreal')
+          & (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $project
+          $plugin = Join-Path (Split-Path -Parent $project) 'Plugins/LiberaRuntimeForUnreal'
+          Move-Item -LiteralPath $plugin -Destination (Join-Path $env:RUNNER_TEMP 'sdk/LiberaRuntimeForUnreal')
       - name: Build Unity Windows x64 native bridge
         if: matrix.engine == 'Unity'
         shell: pwsh
@@ -445,7 +445,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: LibraFor${{ matrix.engine }}-${{ needs.version.outputs.value }}
+          name: LiberaFor${{ matrix.engine }}-${{ needs.version.outputs.value }}
           path: ${{ runner.temp }}/sdk
           if-no-files-found: error
           include-hidden-files: true

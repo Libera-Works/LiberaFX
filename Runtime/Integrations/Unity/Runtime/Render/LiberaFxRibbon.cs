@@ -67,21 +67,21 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_generate(
+        internal static extern NativeResult libera_ribbon_generate(
             [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options,
             [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
             out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_generate_ribbon(
+        internal static extern NativeResult libera_ribbon_generate_ribbon(
             [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options, uint ribbonMode,
             [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
             out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_history_update(ref LiberaFxRibbonHistory history,
+        internal static extern NativeResult libera_ribbon_history_update(ref LiberaFxRibbonHistory history,
             [In, Out] LiberaFxRibbonTimedPoint[] storage, uint capacity, double time, double maxAge,
             ref LiberaFxRibbonPoint point);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_history_copy(ref LiberaFxRibbonHistory history,
+        internal static extern NativeResult libera_ribbon_history_copy(ref LiberaFxRibbonHistory history,
             [In] LiberaFxRibbonTimedPoint[] storage, uint capacity, [Out] LiberaFxRibbonPoint[] points,
             uint pointCapacity, out uint count);
     }
@@ -364,7 +364,7 @@ namespace LiberaFx.Unity
             }
             else
             {
-                var result = LiberaFxRibbonNative.libra_ribbon_history_update(ref entry.state,
+                var result = LiberaFxRibbonNative.libera_ribbon_history_update(ref entry.state,
                     entry.storage, (uint)entry.storage.Length, time, definition.payload.maxAge, ref sample);
                 if (result != NativeResult.Ok)
                 {
@@ -374,7 +374,7 @@ namespace LiberaFx.Unity
                 entry.sampleTime = time;
                 entry.sample = sample;
             }
-            var copyResult = LiberaFxRibbonNative.libra_ribbon_history_copy(ref entry.state, entry.storage,
+            var copyResult = LiberaFxRibbonNative.libera_ribbon_history_copy(ref entry.state, entry.storage,
                 (uint)entry.storage.Length, output, (uint)output.Length, out var count);
             if (copyResult != NativeResult.Ok)
             {
@@ -458,7 +458,7 @@ namespace LiberaFx.Unity
                 var activeMaterial = definition.material;
                 if (definition.useProceduralShader)
                 {
-                    var shader = Resources.Load<Shader>("LibraProcedural");
+                    var shader = Resources.Load<Shader>("LiberaProcedural");
                     if (!shader || !shader.isSupported)
                     {
                         throw new InvalidOperationException("Procedural draw shader is unavailable.");
@@ -516,8 +516,8 @@ namespace LiberaFx.Unity
                 }
                 if (generatedTexture)
                 {
-                    propertyState.SetFloat(Shader.PropertyToID("_LibraGeneratedPremultiplied"), generatedPremultiplied ? 1 : 0);
-                    propertyState.SetFloat(Shader.PropertyToID("_LibraGeneratedFields"), generatedFields ? 1 : 0);
+                    propertyState.SetFloat(Shader.PropertyToID("_LiberaGeneratedPremultiplied"), generatedPremultiplied ? 1 : 0);
+                    propertyState.SetFloat(Shader.PropertyToID("_LiberaGeneratedFields"), generatedFields ? 1 : 0);
                 }
                 submission = new LiberaFxRenderSubmission(propertyState, statistics);
                 submission.owner = parent;
@@ -646,7 +646,7 @@ namespace LiberaFx.Unity
             }
             else
             {
-                var result = LiberaFxRibbonNative.libra_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
+                var result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
                     nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
                     out counts);
                 if (result == NativeResult.InsufficientWork)
@@ -654,7 +654,7 @@ namespace LiberaFx.Unity
                     // A cross ribbon needs two strips.
                     nativeVertices = new SpriteVertex[counts.vertices];
                     nativeIndices = new uint[counts.indices];
-                    result = LiberaFxRibbonNative.libra_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
+                    result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
                         nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
                         out counts);
                 }

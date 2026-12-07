@@ -132,7 +132,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(EffectTags));
     }
 
-    // W6-3: the "GPU 読み戻し" badge of a Collect Libra Particles node (world-layers.md §11).
+    // W6-3: the "GPU 読み戻し" badge of a Collect Libera Particles node (world-layers.md §11).
     public string FieldReadbackSummary(GraphNodeViewModel node)
     {
         var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,

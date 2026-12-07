@@ -4,7 +4,7 @@ struct PixelProgramContext
     float time;
     uint extraCount, extraWidth;
 };
-#if LIBRA_GPU_PARTICLE_CUSTOM
+#if LIBERA_GPU_PARTICLE_CUSTOM
 StructuredBuffer<uint> PixelCustomData;
 uint PixelCustomStride;
 #endif

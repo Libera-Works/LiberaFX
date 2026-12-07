@@ -182,7 +182,7 @@ public static class GraphEnumBranchSchema
 
     private static Guid StableId(string value)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes("LibraFX.GraphEnumBranch/v1/" + value));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes("LiberaFX.GraphEnumBranch/v1/" + value));
         Span<byte> id = stackalloc byte[16];
         hash.AsSpan(0, 16).CopyTo(id);
         id[6] = (byte)((id[6] & 0x0f) | 0x50);

@@ -21,7 +21,7 @@ public sealed record AppUpdateInfo(
 
 public sealed class AppUpdateService
 {
-    private const string ReleasesApiUrl = "https://api.github.com/repos/Libra-Works/LibraFX/releases?per_page=10";
+    private const string ReleasesApiUrl = "https://api.github.com/repos/Libera-Works/LiberaFX/releases?per_page=10";
     private readonly string _settingsPath;
     private bool _autoCheckUpdates = true;
     private string? _skippedVersion;

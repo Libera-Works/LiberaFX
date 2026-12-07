@@ -162,14 +162,14 @@ if ($rootVersion.engine -ne $Engine -or $rootVersion.sourceRevision -ne $manifes
 }
 
 if ($Engine -eq 'Unity') {
-    $packageRoot = Join-Path $ArtifactRoot 'works.libra.liberafx'
+    $packageRoot = Join-Path $ArtifactRoot 'works.libera.liberafx'
     foreach ($required in 'VERSION.json', 'LICENSE', 'package.json', 'USAGE.txt', 'GPU-USAGE.txt',
         'Runtime\LiberaFx.Unity.asmdef', 'Editor\LiberaFx.Unity.Editor.asmdef',
         'Runtime\Plugins\x86_64\liberafx_native.dll.meta') {
         Assert-FileExists (Join-Path $packageRoot $required) "Missing required Unity package file: $required"
     }
     $pkg = Get-Content -LiteralPath (Join-Path $packageRoot 'package.json') -Raw | ConvertFrom-Json
-    if ($pkg.name -ne 'works.libra.liberafx') {
+    if ($pkg.name -ne 'works.libera.liberafx') {
         throw "Unexpected Unity package name: $($pkg.name)"
     }
     $editorTests = Join-Path $packageRoot 'Editor\Tests'
@@ -191,7 +191,7 @@ if ($Engine -eq 'Unity') {
     } elseif (Test-Path -LiteralPath ($macosDylib + '.meta')) {
         throw "Dangling .meta without macOS binary: $($macosDylib).meta"
     }
-    Write-Output 'Verified Unity binary distribution package (works.libra.liberafx).'
+    Write-Output 'Verified Unity binary distribution package (works.libera.liberafx).'
     exit 0
 }
 

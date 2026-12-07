@@ -57,27 +57,27 @@ test sets Sprite parameters through the HTTP tools, compiles metadata 4 and undo
 the change.
 
 For a dedicated Unity project with the matching runtime, editor scripts and
-native plugin installed, set `LIBRA_PARTICLE_SPRITE_FIXTURES` to the fixture
-directory above and `LIBRA_PARTICLE_SPRITE_VERIFICATION_DIR` to a separate absolute
+native plugin installed, set `LIBERA_PARTICLE_SPRITE_FIXTURES` to the fixture
+directory above and `LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR` to a separate absolute
 output directory. Launch Unity with `-batchmode -force-d3d11` and
 `-executeMethod LiberaFxParticleSpriteCameraVerification.Run` (without `-quit` or
 `-nographics`). Unity 7 alpha also needs `-enable-builtin-rp-fallback`. Set
-`LIBRA_PARTICLE_SPRITE_PIPELINE=builtin` for Built-In; leave it unset for the
+`LIBERA_PARTICLE_SPRITE_PIPELINE=builtin` for Built-In; leave it unset for the
 isolated SRP. The check exits after five cases: CPU/GPU sequence and composition,
 plus an ordinary billboard with authored animation disabled. It tests actual
 camera pixels, layer exclusion, retained zero-delta output without extra compute,
 Stop clear and replay. It does not inject GPU draws from the test pipeline.
 
 Unreal automation accepts the same fixture directory with
-`-LibraParticleSpriteFixtures=<directory>`:
+`-LiberaParticleSpriteFixtures=<directory>`:
 
-- `Libra.Runtime.ParticleSpriteAnimation`: CPU package loading, explicit atlas and
+- `Libera.Runtime.ParticleSpriteAnimation`: CPU package loading, explicit atlas and
   material bindings, scene updates, Stop and replay. This is scene application
   evidence, not a CPU framebuffer comparison.
-- `Libra.GPU.Render.ParticleSpriteAnimation`: actual billboard raster pass with
+- `Libera.GPU.Render.ParticleSpriteAnimation`: actual billboard raster pass with
   imported renderer data, red/blue frame selection, transformed gold composition
   part, and a clear framebuffer when all parts are hidden.
-- `Libra.GPU.Render.BillboardFramebuffer`: existing ordinary billboard regression.
+- `Libera.GPU.Render.BillboardFramebuffer`: existing ordinary billboard regression.
 
 ## Local observations, 2026-11-22
 

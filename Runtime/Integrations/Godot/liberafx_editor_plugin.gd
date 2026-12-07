@@ -54,7 +54,7 @@ func _build_dock() -> void:
 
 	_invitation_edit = TextEdit.new()
 	_invitation_edit.custom_minimum_size = Vector2(0, 56)
-	_invitation_edit.placeholder_text = '{"type":"librafx_preview_connection","version":1,...}'
+	_invitation_edit.placeholder_text = '{"type":"liberafx_preview_connection","version":1,...}'
 	left.add_child(_invitation_edit)
 
 	var pem_label := Label.new()
@@ -113,10 +113,10 @@ func _build_dock() -> void:
 
 func _on_connect_pressed() -> void:
 	_disconnect_preview()
-	if not ClassDB.class_exists(&"LibraEffectPlayer"):
-		_status_label.text = "LibraEffectPlayer GDExtension class is not loaded."
+	if not ClassDB.class_exists(&"LiberaEffectPlayer"):
+		_status_label.text = "LiberaEffectPlayer GDExtension class is not loaded."
 		return
-	_preview_player = ClassDB.instantiate(&"LibraEffectPlayer")
+	_preview_player = ClassDB.instantiate(&"LiberaEffectPlayer")
 	_preview_viewport.add_child(_preview_player)
 
 	_preview_client = LivePreviewScript.new()

@@ -16,7 +16,7 @@ struct ParticleSpriteSample final
 };
 // Immutable after configure: no JSON/engine objects and no per-particle allocations.
 // CPU keeps double precision; GPU adapters upload the same float4 record layout.
-class LIBRA_RUNTIME_CORE_API ParticleSpriteAnimation final
+class LIBERA_RUNTIME_CORE_API ParticleSpriteAnimation final
 {
     std::vector<double> values_;
     std::size_t parts_ = 0;

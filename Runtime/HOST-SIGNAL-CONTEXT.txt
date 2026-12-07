@@ -15,9 +15,9 @@ comparisons select exactly one callback; the other is never invoked. HostPolicy,
 EngineEffects and PlatformPolicy identify the provenance, not interchangeable
 unvalidated engine values.
 
-The Unreal ReadLibraQualitySnapshot adapter is game-thread-only, snapshots
+The Unreal ReadLiberaQualitySnapshot adapter is game-thread-only, snapshots
 Scalability::GetQualityLevels().EffectsQuality (0..4) and an explicit host frame
-serial. Public ULibraSpawnableComponent playback publishes it before initial package
+serial. Public ULiberaSpawnableComponent playback publishes it before initial package
 evaluation and subsequent jobs through its existing internal execution owner.
 Custom/out-of-range engine values stay Unknown and fail when compared; programs
 that do not use quality do not acquire an invented quality dependency.
@@ -30,8 +30,8 @@ NativeSpawnableHost also expose SetHostQuality for explicit host policies.
 
 Instance, GeneratorPool and SpawnableHost accept snapshots only between jobs
 and Signal deliveries. New children inherit the current host snapshot. The
-additive ABI-1 calls libra_instance_set_quality and
-libra_spawnable_host_set_quality pass availability/tier/source bytes and an
+additive ABI-1 calls libera_instance_set_quality and
+libera_spawnable_host_set_quality pass availability/tier/source bytes and an
 unsigned 64-bit frame serial. This is a copied snapshot, not an engine pointer.
 
 SignalPayload owns up to 16 fields and is copied with a delivery. Field IDs are
@@ -76,10 +76,10 @@ Unsupported errors, two queued values (1 then 2), typed debugger captures and
 actual SpawnableHost package initialization. Unity
 LiberaFxAuthoredRuntimeVerification.RunBatch additionally exercises its actual
 quality provider and compiled package through the native plugin.
-Unreal Libra.Runtime.Quality.AuthoredComponent, supplied with
--LibraQualityFixture=<the same compiler-produced directory>, exercises the
-public ULibraSpawnableComponent, actual EffectsQuality selection and FIFO value 2.
-Libra.Runtime.Quality.GameThreadSnapshot covers the engine snapshot boundary.
+Unreal Libera.Runtime.Quality.AuthoredComponent, supplied with
+-LiberaQualityFixture=<the same compiler-produced directory>, exercises the
+public ULiberaSpawnableComponent, actual EffectsQuality selection and FIFO value 2.
+Libera.Runtime.Quality.GameThreadSnapshot covers the engine snapshot boundary.
 Raw C ABI evaluation and standalone Unreal evaluation also drain generated
 Signals before publishing values; repeated evaluation must not retain a pending
 dispatch flag. Package hosts retain their own dispatch loop.

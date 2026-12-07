@@ -6,7 +6,7 @@
 int main()
 {
     const std::string valid =
-        "{\"type\":\"librafx_preview_connection\",\"version\":1,\"host\":\"127.0.0.1\","
+        "{\"type\":\"liberafx_preview_connection\",\"version\":1,\"host\":\"127.0.0.1\","
         "\"port\":8766,\"accessToken\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\","
         "\"certificateFingerprint\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\"}";
 

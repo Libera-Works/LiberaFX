@@ -3,7 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12",
   "namespace": "LiberaFx",
   "kind": "WorldFieldCollectFields",
-  "name": "Collect Libra Fields",
+  "name": "Collect Libera Fields",
   "displayNameKey": "Editor.Node.WorldFieldCollectFields",
   "descriptionKey": "Field.Help.CollectFields",
   "group": "Field",

@@ -1,0 +1,768 @@
+// PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
+#include "LiberaFxGodotFluid2DBridge.h"
+
+namespace liberafx::godot_adapter {
+namespace detail {
+
+// The surface look is the shader SDK module fluid-2d-shading (LiberaFluid2DShading.h), placed
+// between the uniforms and the stage functions. Godot is Y up; NORMAL and VIEW are in view space.
+constexpr auto fluidSpatialHead = R"(
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_premul_alpha;
+uniform sampler2D fluid_texture : filter_linear, repeat_disable;
+uniform sampler2D fluid_fields : filter_linear, repeat_disable;
+uniform int model_id = 0;
+uniform float initial_depth = 0.25;
+uniform float ignition_temperature = 0.5;
+uniform float height_scale = 1.0;
+uniform vec2 domain_size = vec2(1.0);
+uniform vec2 field_texel = vec2(0.0078125);
+)";
+constexpr auto fluidSpatialStages = R"(
+float depth_at(vec2 uv) { return textureLod(fluid_fields, clamp(uv, vec2(0), vec2(1)), 0.0).b; }
+void vertex() {
+    if (model_id == 2) {
+        vec2 uv = vec2(UV.x, 1.0 - UV.y);
+        VERTEX.y += (depth_at(uv) - initial_depth) * height_scale;
+        vec2 slope = LiberaFluid2DSlope(depth_at(uv - vec2(field_texel.x, 0.0)), depth_at(uv + vec2(field_texel.x, 0.0)),
+            depth_at(uv - vec2(0.0, field_texel.y)), depth_at(uv + vec2(0.0, field_texel.y)), field_texel, domain_size);
+        NORMAL = normalize(vec3(-slope.x, 1.0, -slope.y));
+    }
+}
+
+void fragment() {
+    vec2 uv = vec2(UV.x, 1.0 - UV.y);
+    vec3 light_direction = normalize((VIEW_MATRIX * vec4(0.3, 0.8, 0.5, 0.0)).xyz);
+    vec4 shaded = LiberaFluid2DShade(texture(fluid_texture, uv), texture(fluid_fields, uv), uint(model_id),
+        ignition_temperature, normalize(NORMAL), VIEW, light_direction);
+    ALBEDO = shaded.rgb;
+    ALPHA = shaded.a;
+}
+)";
+
+struct FluidState final {
+    Fluid2DProgram program;
+    Fluid2DPlan plan{};
+    FluidResources resources;
+    Ref<Texture2DRD> texture;
+    Ref<Texture2DRD> fieldTexture;
+    Ref<Texture2DRD> colorTexture;
+    Ref<Mesh> mesh;
+    Ref<ShaderMaterial> material;
+    Transform3D drawTransform;
+    bool drawMatrixIsWorld = false; // Exported GPU Draw Matrices are already world-space.
+    RID drawItem;
+};
+
+auto transformFromRows(const std::array<std::array<double, 4>, 4>& matrix,
+    Transform3D& output, String& detail) -> Result
+{
+    for (const auto& row : matrix) {
+        for (const auto value : row) {
+            if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) {
+                return error(detail, "Fluid2D transform contains a nonfinite or out-of-range value",
+                    Result::NonFinite);
+            }
+        }
+    }
+    if (std::abs(matrix[3][0]) > 1e-5 || std::abs(matrix[3][1]) > 1e-5 ||
+        std::abs(matrix[3][2]) > 1e-5 || std::abs(matrix[3][3] - 1.0) > 1e-5) {
+        return error(detail, "Fluid2D transform must be affine", Result::InvalidArgument);
+    }
+    const auto real = [](double value) { return static_cast<real_t>(value); };
+    const auto basis = Basis(
+        Vector3(real(matrix[0][0]), real(matrix[1][0]), real(matrix[2][0])),
+        Vector3(real(matrix[0][1]), real(matrix[1][1]), real(matrix[2][1])),
+        Vector3(real(matrix[0][2]), real(matrix[1][2]), real(matrix[2][2])));
+    output = Transform3D(basis,
+        Vector3(real(matrix[0][3]), real(matrix[1][3]), real(matrix[2][3])));
+    return Result::Ok;
+}
+
+auto transformFor(SpawnableHost& host, const Fluid2DProgram& program,
+    Transform3D& output, String& detail) -> Result
+{
+    auto matrix = std::array<std::array<double, 4>, 4>{};
+    if (program.hasMatrix) {
+        for (auto row = 0u; row < 4; ++row) {
+            auto width = std::uint8_t{};
+            const auto result = program.instanceId == 0
+                ? host.rootValue(program.matrixRows[row].data(), matrix[row].data(), width)
+                : host.childValue(program.containerId.data(), program.instanceId,
+                    program.matrixRows[row].data(), matrix[row].data(), width);
+            if (result != Result::Ok || width != 4) {
+                return error(detail, "Could not read the Fluid2D transform from its execution scope",
+                    Result::InvalidValueType);
+            }
+        }
+    } else {
+        matrix = {{
+            {{1, 0, 0, 0}},
+            {{0, 1, 0, 0}},
+            {{0, 0, 1, 0}},
+            {{0, 0, 0, 1}}
+        }};
+    }
+    const auto result = transformFromRows(matrix, output, detail);
+    return result == Result::Ok ? effectToHost(host.coordinateBasis(), output, output) : result;
+}
+
+}
+using namespace detail;
+
+void registerFluid2DClasses()
+{
+    ClassDB::register_internal_class<GpuRenderTaskQueue>();
+    ClassDB::register_internal_class<FluidRenderBridge>();
+    ClassDB::register_internal_class<FluidRenderScopeNode>();
+}
+
+void FluidRenderScopeNode::setRenderer(PackageFluid2DRenderer* renderer)
+{
+    renderer_ = renderer;
+    set_notify_transform(renderer != nullptr);
+    set_process_mode(Node::PROCESS_MODE_ALWAYS);
+    set_process_internal(renderer != nullptr);
+}
+
+void FluidRenderScopeNode::_notification(int what)
+{
+    if (!renderer_) {
+        return;
+    }
+    if (what == NOTIFICATION_INTERNAL_PROCESS || what == NOTIFICATION_TRANSFORM_CHANGED ||
+        what == NOTIFICATION_VISIBILITY_CHANGED || what == NOTIFICATION_ENTER_WORLD) {
+        renderer_->synchronizePresentation();
+    } else if (what == NOTIFICATION_EXIT_WORLD || what == NOTIFICATION_EXIT_TREE) {
+        renderer_->synchronizePresentation(true);
+    }
+}
+
+struct PackageFluid2DRenderer::Impl {
+    Ref<FluidRenderBridge> bridge;
+    std::vector<Fluid2DTemplate> templates;
+    std::vector<std::unique_ptr<FluidState>> active;
+    Ref<Shader> shader;
+    std::uint64_t rootNodeId = 0;
+    Vector3 previewOffset;
+    RenderingServer* server = nullptr;
+    std::uint64_t reservedBytes = 0;
+
+    auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
+        String& detail) -> Result
+    {
+        const auto bytes = static_cast<std::uint64_t>(program.settings.width) * program.settings.height * 144;
+        if (bytes > 256ull * 1024 * 1024 - reservedBytes)
+        {
+            return error(detail, "Active Fluid2D storage exceeds the 256 MiB effect budget", Result::InsufficientWork);
+        }
+        auto state = std::make_unique<FluidState>();
+        state->program = program;
+        state->drawMatrixIsWorld = program.hasMatrix;
+        if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
+            return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
+        }
+        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail);
+        if (result != Result::Ok) {
+            return result;
+        }
+        state->texture.instantiate();
+        state->texture->set_texture_rd_rid(state->resources.output);
+        state->fieldTexture.instantiate();
+        state->fieldTexture->set_texture_rd_rid(state->resources.fieldOutput);
+        state->colorTexture.instantiate(); state->colorTexture->set_texture_rd_rid(state->resources.colorOutput);
+        reservedBytes += bytes;
+        output = std::move(state);
+        return Result::Ok;
+    }
+
+    auto attachState(FluidRenderScopeNode& root, FluidState& state, String& detail) -> Result
+    {
+        if (!state.program.automaticPlane)
+        {
+            return Result::Ok;
+        }
+        if (state.drawItem.is_valid()) {
+            return error(detail, "Fluid2D draw item is already attached", Result::Busy);
+        }
+        const auto width = state.program.settings.domainWidth * state.program.sizeScale;
+        const auto height = state.program.settings.domainHeight * state.program.sizeScale;
+        if (!std::isfinite(width) || !std::isfinite(height) ||
+            width <= 0 || height <= 0 ||
+            width > std::numeric_limits<float>::max() || height > std::numeric_limits<float>::max()) {
+            return error(detail, "Fluid2D output size is outside Godot's 3D mesh range",
+                Result::InvalidArgument);
+        }
+        state.material.instantiate();
+        if (state.material.is_null() || shader.is_null()) {
+            return error(detail, "Godot could not create the Fluid2D spatial material and plane");
+        }
+        state.material->set_shader(shader);
+        state.material->set_shader_parameter("fluid_texture", state.texture);
+        state.material->set_shader_parameter("fluid_fields", state.fieldTexture);
+        state.material->set_shader_parameter("model_id", static_cast<int>(state.program.settings.model));
+        state.material->set_shader_parameter("initial_depth", state.program.settings.initialWaterDepth);
+        state.material->set_shader_parameter("ignition_temperature", state.program.settings.ignitionTemperature);
+        state.material->set_shader_parameter("height_scale", state.program.sizeScale);
+        state.material->set_shader_parameter("domain_size", Vector2(state.program.settings.domainWidth, state.program.settings.domainHeight));
+        state.material->set_shader_parameter("field_texel", Vector2(1.0 / state.program.settings.width, 1.0 / state.program.settings.height));
+        if (state.program.settings.model == 2)
+        {
+            auto mesh = Ref<ArrayMesh>{}; mesh.instantiate();
+            auto vertices = PackedVector3Array{}; auto uv = PackedVector2Array{}; auto indices = PackedInt32Array{};
+            const auto columns = std::min(state.program.settings.width - 1, 128u);
+            const auto rows = std::min(state.program.settings.height - 1, 128u);
+            for (auto y = 0u; y <= rows; ++y)
+                for (auto x = 0u; x <= columns; ++x)
+                {
+                    const auto u = static_cast<real_t>(x) / columns, v = static_cast<real_t>(y) / rows;
+                    vertices.append(Vector3((u - .5) * width, 0, (v - .5) * height));
+                    uv.append(Vector2(u, 1.0 - v));
+                }
+            for (auto y = 0u; y < rows; ++y)
+                for (auto x = 0u; x < columns; ++x)
+                {
+                    const auto index = y * (columns + 1) + x;
+                    for (const auto vertex : {index, index + columns + 1, index + 1, index + 1, index + columns + 1, index + columns + 2})
+                    {
+                        indices.append(static_cast<int>(vertex));
+                    }
+                }
+            auto arrays = Array{}; arrays.resize(Mesh::ARRAY_MAX);
+            arrays[Mesh::ARRAY_VERTEX] = vertices; arrays[Mesh::ARRAY_TEX_UV] = uv; arrays[Mesh::ARRAY_INDEX] = indices;
+            mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+            mesh->surface_set_material(0, state.material);
+            const auto depth = state.program.settings.initialWaterDepth * state.program.sizeScale;
+            mesh->set_custom_aabb(AABB(Vector3(-width * .5, -depth, -height * .5), Vector3(width, depth * 16, height)));
+            state.mesh = mesh;
+        }
+        else
+        {
+            auto mesh = Ref<QuadMesh>{}; mesh.instantiate();
+            mesh->set_size(Vector2(static_cast<real_t>(width), static_cast<real_t>(height)));
+            mesh->set_material(state.material); state.mesh = mesh;
+        }
+        state.drawItem = server->instance_create();
+        if (!state.drawItem.is_valid()) {
+            return error(detail, "Godot could not create a Fluid2D 3D rendering instance");
+        }
+        server->instance_set_base(state.drawItem, state.mesh->get_rid());
+        const auto world = root.get_world_3d();
+        server->instance_set_scenario(state.drawItem,
+            world.is_valid() ? world->get_scenario() : RID{});
+        server->instance_set_transform(state.drawItem,
+            root.get_global_transform() * state.drawTransform);
+        server->instance_geometry_set_cast_shadows_setting(state.drawItem,
+            RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        server->instance_set_visible(state.drawItem, false);
+        return Result::Ok;
+    }
+
+    void releaseState(std::unique_ptr<FluidState>& state)
+    {
+        if (!state) {
+            return;
+        }
+        if (state->drawItem.is_valid() && server) {
+            server->free_rid(state->drawItem);
+            state->drawItem = RID{};
+        }
+        if (state->texture.is_valid()) {
+            state->texture->set_texture_rd_rid(RID{});
+            state->texture.unref();
+        }
+        for (auto* texture : {&state->fieldTexture, &state->colorTexture})
+        {
+            if (texture->is_valid())
+            {
+                (*texture)->set_texture_rd_rid(RID{});
+                texture->unref();
+            }
+        }
+        auto detail = String{};
+        bridge->release(std::move(state->resources), detail);
+        reservedBytes -= static_cast<std::uint64_t>(state->program.settings.width) * state->program.settings.height * 144;
+        state.reset();
+    }
+
+    ~Impl()
+    {
+        auto* root = rootNodeId != 0
+            ? Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(rootNodeId))
+            : nullptr;
+        if (root) {
+            root->setRenderer(nullptr);
+            root->hide();
+        }
+        for (auto& state : active) {
+            releaseState(state);
+        }
+        if (root) {
+            root->queue_free();
+        }
+        if (bridge.is_valid()) {
+            bridge->shutdown();
+            bridge.unref();
+        }
+    }
+};
+
+PackageFluid2DRenderer::PackageFluid2DRenderer(std::unique_ptr<Impl> impl) noexcept
+    : impl_(std::move(impl))
+{
+}
+
+PackageFluid2DRenderer::~PackageFluid2DRenderer() = default;
+
+auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
+    std::vector<Fluid2DTemplate> templates,
+    std::unique_ptr<PackageFluid2DRenderer>& out, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || out) {
+        return error(detail, "Godot Fluid2D must be created on the main thread",
+            Result::InvalidArgument);
+    }
+    auto total = rootPrograms.size();
+    for (const auto& definition : templates) {
+        total += definition.programs.size();
+    }
+    if (total == 0) {
+        return Result::Ok;
+    }
+    if (rootPrograms.size() > maximumActiveFluids) {
+        return error(detail, "A Godot Fluid2D root scope can contain at most 16 fluid programs",
+            Result::UnsupportedBinary);
+    }
+    for (const auto& program : rootPrograms) {
+        if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
+            !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
+            program.sizeScale > 10000) {
+            return error(detail, "Invalid Godot Fluid2D settings or renderer size",
+                Result::InvalidArgument);
+        }
+    }
+    for (const auto& definition : templates) {
+        if (definition.programs.size() > maximumActiveFluids) {
+            return error(detail, "A Godot Fluid2D Spawnable scope can contain at most 16 fluid programs",
+                Result::UnsupportedBinary);
+        }
+        for (const auto& program : definition.programs) {
+            if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
+                !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
+                program.sizeScale > 10000) {
+                return error(detail, "Invalid Godot Fluid2D settings or renderer size",
+                    Result::InvalidArgument);
+            }
+        }
+    }
+
+    auto impl = std::make_unique<Impl>();
+    impl->server = RenderingServer::get_singleton();
+    if (!impl->server) {
+        return error(detail, "Godot RenderingServer is unavailable", Result::NotReady);
+    }
+    impl->templates = std::move(templates);
+    impl->bridge.instantiate();
+    auto result = impl->bridge->initialize(detail);
+    if (result != Result::Ok) {
+        return result;
+    }
+    for (const auto& program : rootPrograms) {
+        std::unique_ptr<FluidState> state;
+        result = impl->createState(program, state, detail);
+        if (result != Result::Ok) {
+            return result;
+        }
+        impl->active.push_back(std::move(state));
+    }
+    out = std::unique_ptr<PackageFluid2DRenderer>(
+        new PackageFluid2DRenderer(std::move(impl)));
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::attach(Node& owner, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !owner.is_inside_tree() || impl_->rootNodeId != 0) {
+        return error(detail, "Godot Fluid2D requires an active scene owner on the main thread");
+    }
+    if (impl_->active.empty() && impl_->templates.empty()) {
+        return Result::Ok;
+    }
+    impl_->shader.instantiate();
+    if (impl_->shader.is_null()) {
+        return error(detail, "Godot could not create the Fluid2D spatial shader");
+    }
+    impl_->shader->set_code(String(String(fluidSpatialHead) + liberafx::gpu::shaders::fluid2DShading + fluidSpatialStages));
+    auto* root = memnew(FluidRenderScopeNode);
+    auto rootName = String("LiberaFxFluid2DRoot");
+    auto suffix = std::uint64_t{2};
+    while (owner.has_node(NodePath(rootName))) {
+        rootName = "LiberaFxFluid2DRoot_" + String::num_uint64(suffix++);
+    }
+    root->set_name(rootName);
+    const auto id = root->get_instance_id();
+    owner.add_child(root, true);
+    auto* attached = Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(id));
+    if (!attached || attached->get_parent() != &owner) {
+        if (attached) {
+            attached->hide();
+            attached->queue_free();
+        }
+        return error(detail, "Godot could not attach the Fluid2D 3D scope");
+    }
+    const auto world = attached->get_world_3d();
+    if (!world.is_valid() || !world->get_scenario().is_valid()) {
+        if (auto* parent = attached->get_parent()) {
+            parent->remove_child(attached);
+        }
+        attached->queue_free();
+        return error(detail, "Godot Fluid2D requires an active World3D scenario for spatial output");
+    }
+    impl_->rootNodeId = id;
+    attached->setRenderer(this);
+    for (auto& state : impl_->active) {
+        const auto result = impl_->attachState(*attached, *state, detail);
+        if (result != Result::Ok) {
+            attached->setRenderer(nullptr);
+            if (auto* parent = attached->get_parent()) {
+                parent->remove_child(attached);
+            }
+            attached->queue_free();
+            impl_->rootNodeId = 0;
+            return result;
+        }
+    }
+    synchronizePresentation();
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread()) {
+        return error(detail, "Godot Fluid2D lifecycle events must run on the main thread",
+            Result::InvalidArgument);
+    }
+    auto containerId = FluidNodeId{};
+    std::copy_n(event.containerId, containerId.size(), containerId.data());
+    const auto matches = [&](const auto& state) {
+        return state->program.instanceId == event.instanceId &&
+            state->program.containerId == containerId;
+    };
+    if (event.kind == SpawnableHostEventKind::Spawn) {
+        const auto definition = std::find_if(impl_->templates.begin(), impl_->templates.end(),
+            [&](const auto& item) { return item.containerId == containerId; });
+        if (definition == impl_->templates.end()) {
+            return Result::Ok;
+        }
+        if (impl_->active.size() + definition->programs.size() > maximumActiveFluids) {
+            return error(detail, "Godot Fluid2D supports at most 16 active root and Spawnable programs",
+                Result::InsufficientWork);
+        }
+        auto* root = Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId));
+        if (!root || event.instanceId == 0 || !std::isfinite(event.time) ||
+            std::any_of(impl_->active.begin(), impl_->active.end(), matches)) {
+            return error(detail, "Invalid or duplicate Godot Fluid2D Spawnable instance",
+                Result::InvalidArgument);
+        }
+        auto added = std::vector<std::unique_ptr<FluidState>>{};
+        for (const auto& source : definition->programs) {
+            auto program = source;
+            program.containerId = containerId;
+            program.instanceId = event.instanceId;
+            program.startTime = event.time;
+            std::unique_ptr<FluidState> state;
+            auto result = impl_->createState(program, state, detail);
+            if (result != Result::Ok) {
+                for (auto& created : added) {
+                    impl_->releaseState(created);
+                }
+                return result;
+            }
+            result = impl_->attachState(*root, *state, detail);
+            if (result != Result::Ok) {
+                impl_->releaseState(state);
+                for (auto& created : added) {
+                    impl_->releaseState(created);
+                }
+                return result;
+            }
+            added.push_back(std::move(state));
+        }
+        for (auto& state : added) {
+            impl_->active.push_back(std::move(state));
+        }
+        return Result::Ok;
+    }
+    if (event.kind == SpawnableHostEventKind::Stop ||
+        event.kind == SpawnableHostEventKind::Destroy ||
+        event.kind == SpawnableHostEventKind::ForceTerminated) {
+        const auto all = event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0;
+        auto retired = std::remove_if(impl_->active.begin(), impl_->active.end(), [&](auto& state) {
+            if (!all && !matches(state)) {
+                return false;
+            }
+            impl_->releaseState(state);
+            return true;
+        });
+        impl_->active.erase(retired, impl_->active.end());
+    }
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double delta,
+    String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 ||
+        !std::isfinite(delta) || delta < 0) {
+        return error(detail, "Invalid Godot Fluid2D frame time", Result::InvalidArgument);
+    }
+    if (impl_->bridge->hasError(detail)) {
+        return Result::NotReady;
+    }
+    for (const auto& state : impl_->active) {
+        auto transform = Transform3D{};
+        auto result = transformFor(host, state->program, transform, detail);
+        if (result != Result::Ok) {
+            return result;
+        }
+        state->drawTransform = transform;
+        state->drawMatrixIsWorld = state->program.hasMatrix;
+        const auto localTime = std::max(0.0, elapsed - state->program.startTime);
+        const auto localDelta = std::min(delta, localTime);
+        Fluid2DFrame frame{};
+        if (!liberafx::gpu::makeFluid2DFrame(state->program.settings, localDelta, frame)) {
+            return error(detail, "Godot rejected a Fluid2D frame delta", Result::InvalidArgument);
+        }
+        if (frame.substeps != 0) {
+            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
+        }
+    }
+    synchronizePresentation();
+    return Result::Ok;
+}
+
+void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
+{
+    if (!impl_ || !impl_->server) {
+        return;
+    }
+    auto* scope = impl_->rootNodeId != 0
+        ? Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId))
+        : nullptr;
+    if (!scope) {
+        return;
+    }
+    auto ownerVisible = !exiting;
+    if (!exiting && scope->is_inside_tree()) {
+        auto* ancestor = scope->get_parent();
+        while (ancestor && !Object::cast_to<Node3D>(ancestor)) {
+            if (Object::cast_to<Viewport>(ancestor)) {
+                ancestor = nullptr;
+                break;
+            }
+            ancestor = ancestor->get_parent();
+        }
+        auto* spatialOwner = Object::cast_to<Node3D>(ancestor);
+        auto ownerTransform = Transform3D{};
+        if (spatialOwner) {
+            ownerVisible = spatialOwner->is_visible_in_tree();
+            ownerTransform = spatialOwner->get_global_transform();
+        }
+        ownerTransform.origin += ownerTransform.basis.xform(impl_->previewOffset);
+        if (scope->get_global_transform() != ownerTransform) {
+            scope->set_global_transform(ownerTransform);
+        }
+    }
+    for (auto& state : impl_->active) {
+        if (!state->drawItem.is_valid()) {
+            continue;
+        }
+        if (exiting || !scope->is_inside_tree()) {
+            impl_->server->instance_set_visible(state->drawItem, false);
+            impl_->server->instance_set_scenario(state->drawItem, RID{});
+            continue;
+        }
+        const auto world = scope->get_world_3d();
+        impl_->server->instance_set_scenario(state->drawItem,
+            world.is_valid() ? world->get_scenario() : RID{});
+        const auto worldTransform = state->drawMatrixIsWorld
+            ? state->drawTransform : scope->get_global_transform() * state->drawTransform;
+        impl_->server->instance_set_transform(state->drawItem, worldTransform);
+        impl_->server->instance_set_visible(state->drawItem,
+            world.is_valid() && ownerVisible && scope->is_visible_in_tree());
+    }
+}
+
+void PackageFluid2DRenderer::setPreviewOffset(const godot::Vector3& offset)
+{
+    impl_->previewOffset = offset;
+    synchronizePresentation();
+}
+
+auto PackageFluid2DRenderer::isEmpty() const noexcept -> bool
+{
+    return !impl_ || (impl_->active.empty() && impl_->templates.empty());
+}
+
+auto PackageFluid2DRenderer::outputTexture(const FluidNodeId& node, const FluidNodeId& container,
+    GeneratorInstanceId instance, bool fields, bool straight) const -> Ref<Texture2D>
+{
+    if (!impl_ || !Thread::is_main_thread())
+    {
+        return {};
+    }
+    for (const auto& state : impl_->active)
+    {
+        if (state->program.nodeId == node && state->program.containerId == container &&
+            state->program.instanceId == instance)
+        {
+            return fields ? state->fieldTexture : straight ? state->colorTexture : state->texture;
+        }
+    }
+    return {};
+}
+
+auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNodeId& container,
+    GeneratorInstanceId instance, const Transform3D& consumerToWorld, std::array<Vector4, 4>& mapping, String& detail) const -> Result
+{
+    if (!impl_ || !Thread::is_main_thread()) return error(detail, "Field coordinates require the main thread", Result::NotReady);
+    auto* scope = Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId));
+    for (const auto& state : impl_->active)
+    {
+        if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
+        if (!scope) return error(detail, "No spatial field scope", Result::NotReady);
+        const auto source = state->drawMatrixIsWorld ? state->drawTransform : scope->get_global_transform() * state->drawTransform;
+        if (std::abs(source.basis.determinant()) < 1.e-8 || std::abs(consumerToWorld.basis.determinant()) < 1.e-8)
+            return error(detail, "Field coordinates require invertible producer and consumer transforms", Result::InvalidArgument);
+        const auto inverse = source.affine_inverse() * consumerToWorld;
+        const auto toConsumer = consumerToWorld.basis.inverse();
+        const auto vAxis = state->program.settings.model == 2 ? 2 : 1;
+        const auto width = state->program.settings.domainWidth * state->program.sizeScale;
+        const auto height = state->program.settings.domainHeight * state->program.sizeScale;
+        const auto u = inverse.basis[0] / width, v = inverse.basis[vAxis] / height;
+        mapping[0] = Vector4(u.x, u.y, u.z, inverse.origin.x / width + .5);
+        mapping[1] = Vector4(v.x, v.y, v.z, inverse.origin[vAxis] / height + .5);
+        const auto velocityU = toConsumer.xform(source.basis.get_column(0) * state->program.sizeScale);
+        const auto velocityV = toConsumer.xform(source.basis.get_column(vAxis) * state->program.sizeScale);
+        // w: the grid size, for nearest sampling of Field2D slots.
+        mapping[2] = Vector4(velocityU.x, velocityU.y, velocityU.z, state->program.settings.width);
+        mapping[3] = Vector4(velocityV.x, velocityV.y, velocityV.z, state->program.settings.height);
+        return Result::Ok;
+    }
+    return error(detail, "Field producer is outside this scope", Result::InvalidArgument);
+}
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty()) {
+        return error(detail, "Fluid2D test readback requires an active root field set",
+            Result::InvalidArgument);
+    }
+    const auto& state = *impl_->active.front();
+    const auto cells = static_cast<std::uint64_t>(state.program.settings.width) *
+        state.program.settings.height;
+    auto rawFields = std::array<PackedByteArray, fieldCount>{};
+    auto result = impl_->bridge->testReadFields(state.resources, cells * 16, rawFields, detail);
+    if (result != Result::Ok) {
+        return result;
+    }
+    const auto names = std::array<const char*, fieldCount>{
+        "velocity", "velocityScratch", "dye", "dyeScratch", "divergence", "pressure",
+        "pressureScratch"};
+    fields["width"] = static_cast<std::int64_t>(state.program.settings.width);
+    fields["height"] = static_cast<std::int64_t>(state.program.settings.height);
+    fields["pressureIterations"] =
+        static_cast<std::int64_t>(state.program.settings.pressureIterations);
+    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+        auto values = PackedFloat32Array{};
+        const auto floatCount = rawFields[index].size() / static_cast<std::int64_t>(sizeof(float));
+        if (values.resize(floatCount) != OK) {
+            return error(detail, "Could not allocate Fluid2D test field values",
+                Result::InsufficientWork);
+        }
+        std::memcpy(values.ptrw(), rawFields[index].ptr(), static_cast<std::size_t>(rawFields[index].size()));
+        fields[names[index]] = values;
+    }
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::testDisableSourceAndZeroForces(String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty()) {
+        return error(detail, "Fluid2D test source setup requires an active root field set",
+            Result::InvalidArgument);
+    }
+    auto& state = *impl_->active.front();
+    const auto cells = static_cast<std::uint64_t>(state.program.settings.width) *
+        state.program.settings.height;
+    const auto result = impl_->bridge->testZeroVelocity(state.resources, cells * 16, detail);
+    if (result != Result::Ok) {
+        return result;
+    }
+    state.program.settings.sourceEnabled = false;
+    state.program.settings.sourceVelocityX = 0;
+    state.program.settings.sourceVelocityY = 0;
+    state.program.settings.buoyancy = 0;
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::testSetPressureIterations(std::uint32_t iterations,
+    String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty() ||
+        iterations < 1 || iterations > 128) {
+        return error(detail, "Fluid2D test pressure iteration count is invalid",
+            Result::InvalidArgument);
+    }
+    auto& state = *impl_->active.front();
+    auto settings = state.program.settings;
+    settings.pressureIterations = iterations;
+    auto plan = Fluid2DPlan{};
+    if (!liberafx::gpu::makeFluid2DPlan(settings, plan)) {
+        return error(detail, "Could not create the Fluid2D test pressure plan",
+            Result::InvalidArgument);
+    }
+    const auto result = impl_->bridge->testRebuildUniformSets(state.resources, plan, detail);
+    if (result != Result::Ok) {
+        return result;
+    }
+    state.program.settings = settings;
+    state.plan = plan;
+    return Result::Ok;
+}
+
+auto PackageFluid2DRenderer::testSetDrawMatrix(const PackedFloat64Array& values,
+    String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty() || values.size() != 16) {
+        return error(detail, "Fluid2D test Draw Matrix requires 16 values and an active root field set",
+            Result::InvalidArgument);
+    }
+    auto matrix = std::array<std::array<double, 4>, 4>{};
+    for (auto index = 0; index < values.size(); ++index) {
+        matrix[static_cast<std::size_t>(index / 4)][static_cast<std::size_t>(index % 4)] =
+            values[index];
+    }
+    auto transform = Transform3D{};
+    const auto result = transformFromRows(matrix, transform, detail);
+    if (result != Result::Ok) {
+        return result;
+    }
+    impl_->active.front()->drawTransform = transform;
+    impl_->active.front()->drawMatrixIsWorld = true;
+    synchronizePresentation();
+    return Result::Ok;
+}
+#endif
+
+}
+

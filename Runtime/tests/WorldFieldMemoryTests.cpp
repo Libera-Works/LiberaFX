@@ -15,7 +15,7 @@ namespace wf = liberafx::world_field;
 
 namespace {
 
-const std::vector<std::string> kTags{"Libra.Debris"};
+const std::vector<std::string> kTags{"Libera.Debris"};
 
 wf::Definition field()
 {
@@ -142,11 +142,11 @@ void packed()
     ribbon.shape = wf::Shape::Ribbon;
     auto attractors = wf::Definition{};
     attractors.kind = wf::Kind::CollectFields;
-    attractors.queryTags = {"Libra.Attractor"};
+    attractors.queryTags = {"Libera.Attractor"};
     attractors.excludeSelf = false;
     auto publish = wf::Definition{};
     publish.kind = wf::Kind::PublishAttractor;
-    publish.publishTags = {"Libra.Attractor"};
+    publish.publishTags = {"Libera.Attractor"};
     publish.radius = 3;
     publish.strength = 2;
     publish.offset = {1, 2, 3};
@@ -182,13 +182,13 @@ void packed()
     assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 4]) == 2);
 }
 
-// W6-3: a GPU source is marked collected only when a Collect Libra Particles
+// W6-3: a GPU source is marked collected only when a Collect Libera Particles
 // definition of another instance (or of itself with Exclude off) matches its tags.
 void collected()
 {
     auto f = wf::Frame{};
     bool gpu = true, other = true;
-    const std::vector<std::string> otherTags{"Libra.Other"};
+    const std::vector<std::string> otherTags{"Libera.Other"};
     f.addSource(2, 1, kTags, {1, 0, 0}, {7}, &gpu);
     f.addSource(2, 2, otherTags, {}, {}, &other);
     gpu = other = false;

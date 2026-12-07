@@ -1,0 +1,892 @@
+#include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuState.h"
+
+UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
+{
+    if (!State || !State->bFluid2D || !bIsPlaying)
+    {
+        LastError = TEXT("Generated texture producer is not active.");
+        return nullptr;
+    }
+    const auto index = outputId == TEXT("DyeOutput") ? 0 : outputId == TEXT("FieldOutput") ? 1
+        : outputId == TEXT("ColorOutput") ? 2 : INDEX_NONE;
+    if (index == INDEX_NONE)
+    {
+        LastError = TEXT("Unsupported generated draw output.");
+        return nullptr;
+    }
+    FluidOutputTextures.SetNum(3);
+    if (!FluidOutputTextures[index])
+    {
+        auto* texture = NewObject<ULiberaFluidOutputTexture>(this, NAME_None, RF_Transient);
+        texture->Initialize(State, index);
+        FluidOutputTextures[index] = texture;
+    }
+    return FluidOutputTextures[index];
+}
+
+bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId)
+{
+    if (RejectSelectedMutation()) return false;
+    if (!State || !binding.Program || binding.Count == 0 || binding.Count > 32)
+    {
+        LastError = TEXT("Invalid procedural particle material binding.");
+        return false;
+    }
+    auto state = State;
+    TArray<TStrongObjectPtr<UTexture>> retained;
+    retained.Emplace(binding.Program);
+    for (auto i = 0; i < 4; ++i)
+    {
+        if (!binding.Textures[i]) return false;
+        retained.Emplace(binding.Textures[i]);
+    }
+    InvalidateParticleScope();
+    ENQUEUE_RENDER_COMMAND(LiberaGpuMaterialBinding)([state, binding, flowId, retained=MoveTemp(retained)](FRHICommandListImmediate&) {
+        if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+        state->ScopeEpoch->invalidate();
+        // Transient textures may still have queued InitRHI work. Resolve their
+        // references on this queue after initialization, retaining the UObjects.
+        auto& material = flowId.IsEmpty() ? static_cast<FLiberaGpuPixelMaterial&>(*state) : state->RendererMaterials.FindOrAdd(flowId);
+        material.PixelProgram=retained[0]->TextureReference.TextureReferenceRHI;
+        for (auto i = 0; i < 4; ++i) material.PixelTextures[i]=retained[i+1]->TextureReference.TextureReferenceRHI;
+        material.PixelCount=binding.Count;material.PixelOutput=binding.OutputRegister;material.PixelTime=binding.Time;material.PixelEmission=binding.Emission;
+    });
+    return true;
+}
+
+class FLiberaGpuViewExtension final : public FSceneViewExtensionBase
+{
+public:
+    FLiberaGpuViewExtension(const FAutoRegister& autoRegister,
+        TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> state, FSceneInterface* scene)
+        : FSceneViewExtensionBase(autoRegister), State(MoveTemp(state)), Scene(scene) {}
+
+    void SetupViewFamily(FSceneViewFamily&) override {}
+    void BeginRenderViewFamily(FSceneViewFamily&) override {}
+    void SetupView(FSceneViewFamily&, FSceneView&) override {}
+
+    void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
+        FPostProcessingPassDelegateArray& callbacks, bool enabled) override
+    {
+        if (pass == EPostProcessingPass::Tonemap && view.Family && view.Family->Scene == Scene)
+            callbacks.Add(FPostProcessingPassDelegate::CreateRaw(this, &FLiberaGpuViewExtension::Render));
+    }
+
+    FScreenPassTexture Render(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs)
+    {
+        auto sceneColor = FScreenPassTexture::CopyFromSlice(graph, inputs.GetInput(EPostProcessMaterialInput::SceneColor));
+        auto output = inputs.OverrideOutput;
+        if (!output.IsValid())
+            output = FScreenPassRenderTarget::CreateFromInput(graph, sceneColor, ERenderTargetLoadAction::ENoAction, TEXT("LiberaGpu.Billboards"));
+        if (sceneColor.Texture != output.Texture)
+            AddDrawTexturePass(graph, FScreenPassViewInfo(view), sceneColor, output);
+        if (State->Volume)
+        {
+            State->Volume->AddVolumePass(graph, view, output.Texture, output.ViewRect, *State->ProfileName);
+            return output;
+        }
+        auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
+        if (State->PrivateSelection.load())
+        {
+            const auto selected = std::atomic_load(&State->Selected);
+            if (!selected || !selected->Host || selected->Host->terminal() || selected->Selector == 0) return output;
+            consumer = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(selected->Owner,
+                liberafx::gpu::captureGeneration(selected->Admission), selected->Selector);
+            if (!consumer->CanSubmit()) return output;
+        }
+        else consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(State->ParticleResources);
+        if (!consumer) return output;
+        const auto resourceOwner = consumer->Owner;
+        auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
+        for (const auto& step : State->Flow)
+        {
+            if (!particles || step.Kind != TEXT("RenderSprite") || !State->Textures.IsValidIndex(step.Index) ||
+                !State->Textures[step.Index].GetTexture()) continue;
+            auto parameters = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
+            parameters->VS.ParticleData = graph.CreateSRV(particles);
+            if (consumer->Selector != 0)
+            {
+                parameters->VS.SelectedReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->ParticleReceipt));
+                parameters->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->FrameSelector));
+            }
+            parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
+            parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+            parameters->PS.BillboardTexture = State->Textures[step.Index].GetTexture();
+            parameters->PS.TextureFlags = State->Textures[step.Index].bGenerated ? (State->Textures[step.Index].bGeneratedStraight ? 0u : State->Textures[step.Index].bGeneratedFields ? 2u : 3u) : 0u;
+            const auto* material = State->RendererMaterials.Find(step.Id);
+            if (!material) material = &State.Get();
+            parameters->PS.PixelProgram = material->PixelProgram ? material->PixelProgram->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture0 = material->PixelTextures[0] ? material->PixelTextures[0]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture1 = material->PixelTextures[1] ? material->PixelTextures[1]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture2 = material->PixelTextures[2] ? material->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture3 = material->PixelTextures[3] ? material->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelCount = material->PixelCount; parameters->PS.PixelOutput = material->PixelOutput;
+            if (resourceOwner->CustomData)
+            {
+                parameters->PS.PixelCustomData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->CustomData));
+                parameters->PS.PixelCustomStride = State->CustomFloatStride;
+            }
+            parameters->PS.PixelTime = material->PixelTime; parameters->PS.PixelEmission = material->PixelEmission;
+            parameters->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+            parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
+            AddLiberaGpuBillboardRasterPass(graph, parameters, output.ViewRect, State->Capacity, view.GetFeatureLevel(),
+                                           *State->ProfileName, step.BillboardBlend, State->RenderView(view, step),
+                                           State->SpriteBuffer(graph, step),
+                                           step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation, consumer);
+        }
+        if (particles && consumer->Selector == 0)
+        {
+            // W6-2: Ribbon Draws of these particles, from the points the last step built.
+            static const FLiberaGpuFlowStep topologyStep{};
+            for (const auto& topology : State->Topologies)
+                AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
+                    output.Texture, output.ViewRect, *State->ProfileName);
+        }
+        if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
+        {
+            auto parameters = graph.AllocParameters<FLiberaFluidPlanePassParameters>();
+            parameters->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
+            parameters->Shader.LiberaFluid2DSurfaceModelToWorld = State->FluidLocalToWorld;
+            parameters->Shader.LiberaFluid2DSurfacePreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+            parameters->Shader.LiberaFluid2DSurfaceDomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,
+                State->FluidSettings.domainHeight * State->FluidSizeScale);
+            parameters->Shader.LiberaFluid2DSurfaceDye = graph.RegisterExternalTexture(State->FluidOutput.GetReference());
+            parameters->Shader.LiberaFluid2DSurfaceLinear = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+            parameters->RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
+            auto surface = FLiberaFluidSurfaceParameters{};
+            surface.Model = State->FluidSettings.model;
+            if (surface.Model == 2) surface.Cells = FIntPoint(FMath::Min(State->FluidSettings.width - 1, 128u), FMath::Min(State->FluidSettings.height - 1, 128u));
+            surface.Grid = FVector2f(State->FluidSettings.width, State->FluidSettings.height);
+            surface.Domain = FVector2f(State->FluidSettings.domainWidth, State->FluidSettings.domainHeight);
+            surface.InitialDepth = State->FluidSettings.initialWaterDepth; surface.HeightScale = State->FluidSizeScale;
+            surface.IgnitionTemperature = State->FluidSettings.ignitionTemperature;
+            surface.Camera = FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation());
+            surface.Fields = State->FluidFieldOutput ? graph.RegisterExternalTexture(State->FluidFieldOutput.GetReference()) : nullptr;
+            AddLiberaFluidPlaneRasterPass(graph, parameters, output.ViewRect,
+                view.GetFeatureLevel(), *State->ProfileName, &surface);
+        }
+        return output;
+    }
+
+private:
+    TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> State;
+    FSceneInterface* Scene;
+};
+
+ULiberaGpuEffectRuntime::ULiberaGpuEffectRuntime() = default;
+
+ULiberaGpuEffectRuntime::~ULiberaGpuEffectRuntime() = default;
+
+double ULiberaGpuEffectRuntime::GetSimulationTime() const
+{
+    if (State && State->PrivateSelection.load())
+    {
+        const auto selected = std::atomic_load(&State->Selected);
+        return selected ? selected->Elapsed : 0;
+    }
+    return Elapsed;
+}
+
+bool ULiberaGpuEffectRuntime::RejectSelectedMutation()
+{
+    if (!State || !State->PrivateSelection.load())
+    {
+        return false;
+    }
+    check(IsInGameThread());
+    LastError = TEXT("Private selected verification freezes renderer/simulation inputs; reset before changing them.");
+    return true;
+}
+
+TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> ULiberaGpuEffectRuntime::GetSceneViewExtension() const
+{
+    return ViewExtension;
+}
+
+bool ULiberaGpuEffectRuntime::SetEffect(ULiberaGpuEffectAsset* newEffect)
+{
+    FString error;
+    if (newEffect && !newEffect->ValidateProgram(error))
+    {
+        LastError = MoveTemp(error);
+        return false;
+    }
+    Stop();
+    FluidConfiguration.Reset();
+    Fluid3DConfiguration.Reset();
+    Effect = newEffect;
+    GeneratedTextureSources.Reset();
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings,
+    float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane)
+{
+    check(IsInGameThread());
+    if (!liberafx::gpu::validFluid2DSettings(settings) || !FMath::IsFinite(sizeScale) ||
+        sizeScale <= 0 || sizeScale > 10000 || !IsFiniteAffineDrawTransform(localToWorld))
+    {
+        LastError = TEXT("Invalid 2D fluid settings, sizeScale, or affine presentation transform.");
+        return false;
+    }
+    Stop();
+    Effect = nullptr;
+    Fluid3DConfiguration.Reset();
+    FluidConfiguration = MakeShared<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe>();
+    FluidConfiguration->Settings = settings;
+    FluidConfiguration->SizeScale = sizeScale;
+    FluidConfiguration->LocalToWorld = localToWorld;
+    FluidConfiguration->bVisible = visible;
+    FluidConfiguration->bAutomaticPlane = automaticPlane;
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorld, bool visible)
+{
+    check(IsInGameThread());
+    if (!FluidConfiguration || !IsFiniteAffineDrawTransform(localToWorld) ||
+        (FluidConfiguration->bRequiresInvertibleMapping && FMath::Abs(localToWorld.Determinant()) < 1.e-8f))
+    {
+        LastError = TEXT("Fluid presentation requires a configured fluid and finite affine transform.");
+        return false;
+    }
+    FluidConfiguration->LocalToWorld = localToWorld;
+    FluidConfiguration->bVisible = visible;
+    if (State)
+    {
+        auto state = State;
+        auto nextTransform = localToWorld;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
+            [state, nextTransform, visible = visible && FluidConfiguration->bAutomaticPlane](FRHICommandListImmediate&)
+            {
+                state->FluidLocalToWorld = nextTransform;
+                state->bFluidVisible = visible;
+            });
+    }
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::IsFluid2D() const
+{
+    return FluidConfiguration.IsValid();
+}
+
+static bool LiberaFluid3DTransformsValid(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost)
+{
+    return IsFiniteAffineDrawTransform(domainToHost) && IsFiniteAffineDrawTransform(effectToHost) &&
+        FMath::Abs(domainToHost.Determinant()) >= 1.e-8f && FMath::Abs(effectToHost.Determinant()) >= 1.e-8f;
+}
+
+bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
+    const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource)
+{
+    check(IsInGameThread());
+    if (!liberafx::gpu::validFluid3DSettings(settings) || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
+    {
+        LastError = TEXT("Invalid 3D fluid settings or a non-invertible affine domain transform.");
+        return false;
+    }
+    Stop();
+    Effect = nullptr;
+    FluidConfiguration.Reset();
+    Fluid3DConfiguration = MakeShared<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe>();
+    Fluid3DConfiguration->Settings = settings;
+    Fluid3DConfiguration->DomainToHost = domainToHost;
+    Fluid3DConfiguration->EffectToHost = effectToHost;
+    Fluid3DConfiguration->bVisible = visible;
+    if (fieldSource) Fluid3DConfiguration->FieldSource = *fieldSource;
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible)
+{
+    check(IsInGameThread());
+    if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
+    {
+        LastError = TEXT("Fluid 3D presentation requires a configured fluid and invertible affine transforms.");
+        return false;
+    }
+    Fluid3DConfiguration->DomainToHost = domainToHost;
+    Fluid3DConfiguration->EffectToHost = effectToHost;
+    Fluid3DConfiguration->bVisible = visible;
+    if (State && State->Volume)
+    {
+        auto state = State;
+        const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
+        ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DPresentation)(
+            [state, domainToHost, domainToEffect, visible](FRHICommandListImmediate&)
+            {
+                if (!state->Volume) return;
+                state->Volume->DomainToHost = domainToHost;
+                state->Volume->DomainToEffect = domainToEffect;
+                state->Volume->bVisible = visible;
+            });
+    }
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::IsFluid3D() const
+{
+    return Fluid3DConfiguration.IsValid();
+}
+
+bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
+    ULiberaGpuEffectRuntime* producer, const FString& outputId)
+{
+    if (RejectSelectedMutation()) return false;
+    check(IsInGameThread());
+    const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
+        [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
+    const auto volume = outputId == TEXT("VolumeOutput");
+    if (!binding || !producer || !producer->State || (volume ? !producer->State->Volume : !producer->State->bFluid2D) ||
+        outputId != binding->GeneratedOutputId)
+    {
+        LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
+        return false;
+    }
+    if (binding->bGeneratedPlaneCoordinates)
+    {
+        if (!producer->FluidConfiguration || FMath::Abs(producer->FluidConfiguration->LocalToWorld.Determinant()) < 1.e-8f)
+        {
+            LastError = TEXT("Generated field coordinates require an invertible producer transform.");
+            return false;
+        }
+        producer->FluidConfiguration->bRequiresInvertibleMapping = true;
+    }
+    GeneratedTextureSources.Add(resourceId, producer->State);
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation)
+{
+    if (RejectSelectedMutation()) return false;
+    if (!FMath::IsFinite(emitterSpawnRate) || emitterSpawnRate < 0)
+    {
+        LastError = TEXT("GPU spawn rate must be finite and nonnegative.");
+        return false;
+    }
+    InvalidateParticleScope();
+    SpawnPerSecond = Effect && Effect->GetAuthoredSpawnRate() >= 0 ? Effect->GetAuthoredSpawnRate() : emitterSpawnRate;
+    DynamicSpawnRate = -1;
+    EmitterSeed = seed;
+    bCanonicalSimulation = canonicalSimulation;
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
+{
+    if (RejectSelectedMutation()) return false;
+    if (!FMath::IsFinite(rate) || rate < 0 || rate > 1000000)
+    {
+        LastError = TEXT("GPU spawn rate must be finite and between 0 and 1000000.");
+        return false;
+    }
+    InvalidateParticleScope();
+    DynamicSpawnRate = rate;
+    return true;
+}
+
+void ULiberaGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count)
+{
+    check(IsInGameThread());
+    if (!words || count <= 0) { WorldFieldData.Reset(); return; }
+    // A fresh array per frame: the render thread keeps reading the previous one until its tick runs.
+    WorldFieldData = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(words, count);
+}
+
+bool ULiberaGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
+{
+    if (RejectSelectedMutation()) return false;
+    check(IsInGameThread());
+    if (!IsFiniteAffineDrawTransform(matrix)) { LastError = TEXT("Emitter Matrix must be finite and affine."); return false; }
+    InvalidateParticleScope();
+    EmitterTransform = matrix;
+    return true;
+}
+
+void ULiberaGpuEffectRuntime::QueueBurst(uint32 count)
+{
+    check(IsInGameThread());
+    if (!State) return;
+    const auto remaining = uint64(State->Capacity) > uint64(PendingBurst) ? uint64(State->Capacity) - uint64(PendingBurst) : 0ull;
+    const auto admitted = static_cast<uint32>(FMath::Min<uint64>(remaining, count));
+    if (admitted != 0) InvalidateParticleScope();
+    PendingBurst += admitted;
+}
+
+void ULiberaGpuEffectRuntime::ClearPendingBursts()
+{
+    if (PendingBurst != 0) InvalidateParticleScope();
+    PendingBurst = 0;
+}
+
+void ULiberaGpuEffectRuntime::InvalidateParticleScope()
+{
+    check(IsInGameThread());
+    if (State && State->PrivateSelection.load())
+    {
+        State->SelectionInputs->invalidate(); // Keep committed scope/draw alive.
+        return;
+    }
+    // Never inspect the render-thread-selected physical owner from GT.
+    if (State) State->ScopeEpoch->invalidate();
+}
+
+bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& basis)
+{
+    check(IsInGameThread());
+    if (!liberafx::validCoordinateBasis(basis))
+    {
+        LastError = TEXT("The Render Graph coordinate basis is invalid.");
+        return false;
+    }
+    double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) !=
+        liberafx::Result::Ok)
+    {
+        LastError = TEXT("The Render Graph coordinate basis cannot convert effect space.");
+        return false;
+    }
+    auto effectToHost = FMatrix44f::Identity;
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) effectToHost.M[row][column] = float(lanes[row * 4 + column]);
+    RenderBasis = basis;
+    bHasRenderBasis = true;
+    RenderEffectToHost = effectToHost;
+    if (State)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBasis)([state, basis, effectToHost](FRHICommandListImmediate&)
+        {
+            state->bHasRenderBasis = true;
+            state->RenderBasis = basis;
+            state->EffectToHost = effectToHost;
+            state->UnitsPerMetre = float(basis.unitsPerMetre);
+        });
+    }
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
+{
+    if ((!State || !State->bCanonicalSimulation) && RejectSelectedMutation()) return false;
+    check(IsInGameThread());
+    TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SetDrawTransform);
+    if (connected && !IsFiniteAffineDrawTransform(drawTransform))
+    {
+        LastError = TEXT("GPU draw Matrix must be finite and affine so its bounds remain conservative.");
+        return false;
+    }
+    auto nextAuthoredTransform = connected ? drawTransform : FMatrix44f::Identity;
+    auto nextDrawTransform = nextAuthoredTransform;
+    if (connected)
+    {
+        auto owner = Owner.Get();
+        if (!owner || owner->GetActorLocation().ContainsNaN())
+        {
+            LastError = TEXT("GPU draw Matrix requires a finite emitter anchor.");
+            return false;
+        }
+        auto anchor = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(owner->GetActorLocation());
+        if (!FMath::IsFinite(anchor.X) || !FMath::IsFinite(anchor.Y) || !FMath::IsFinite(anchor.Z))
+        {
+            LastError = TEXT("GPU draw Matrix emitter anchor exceeds finite float range.");
+            return false;
+        }
+        nextDrawTransform = RelativeToEmitter(nextAuthoredTransform, anchor);
+        if (!IsFiniteAffineDrawTransform(nextDrawTransform))
+        {
+            LastError = TEXT("GPU draw Matrix relative to its emitter anchor exceeds finite float range.");
+            return false;
+        }
+    }
+    const auto hasMappedFields = Effect && Effect->GetTextures().ContainsByPredicate(
+        [](const auto& texture) { return texture.bGeneratedPlaneCoordinates || texture.bFieldVolume; });
+    if (hasMappedFields && FMath::Abs(nextDrawTransform.Determinant()) < 1.e-8f)
+    {
+        LastError = TEXT("Generated field sampling requires an invertible consumer Matrix.");
+        return false;
+    }
+    InvalidateParticleScope();
+    AuthoredDrawTransform = nextAuthoredTransform;
+    DrawTransform = nextDrawTransform;
+    bHasDrawTransform = connected;
+    if (State)
+    {
+        auto state = State;
+        auto nextTransform = DrawTransform;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetDrawTransform)([state, nextTransform](FRHICommandListImmediate&)
+        {
+            TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_ApplyDrawTransform);
+            if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+            state->ScopeEpoch->invalidate();
+            state->DrawTransform = nextTransform;
+        });
+    }
+    LastError.Reset();
+    return true;
+}
+
+void ULiberaGpuEffectRuntime::LoadSoftEffect()
+{
+    ++LoadGeneration;
+    if (LoadHandle) LoadHandle->CancelHandle();
+    LoadHandle.Reset();
+    if (SoftEffect.IsNull()) return;
+    auto generation = LoadGeneration;
+    auto weak = TWeakObjectPtr<ULiberaGpuEffectRuntime>(this);
+    auto path = SoftEffect.ToSoftObjectPath();
+    LoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(path,
+        FStreamableDelegate::CreateLambda([weak, generation, path]()
+        {
+            auto runtime = weak.Get();
+            if (!runtime || runtime->LoadGeneration != generation || runtime->SoftEffect.ToSoftObjectPath() != path) return;
+            auto loaded = runtime->SoftEffect.Get();
+            runtime->LoadHandle.Reset();
+            if (!loaded) runtime->LastError = TEXT("GPU effect failed to load.");
+            else if (runtime->SetEffect(loaded) && runtime->bAutoPlay) runtime->Play();
+        }));
+}
+
+bool ULiberaGpuEffectRuntime::ResetEffect()
+{
+    // Even a rejected reset attempt aborts outstanding candidates. The old
+    // scope is closed only once a replacement has passed validation below.
+    InvalidateParticleScope();
+    auto owner = Owner.Get();
+    if (!owner || !owner->GetWorld())
+    {
+        LastError = TEXT("GPU playback requires a live owner actor and world.");
+        return false;
+    }
+    if (GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        LastError = TEXT("GPU particle and fluid execution require Shader Model 5.");
+        return false;
+    }
+    auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
+    state->ProfileName = GetPathName();
+    if (Fluid3DConfiguration)
+    {
+        const auto& configuration = *Fluid3DConfiguration;
+        if (!validFluid3DSettings(configuration.Settings) ||
+            !LiberaFluid3DTransformsValid(configuration.DomainToHost, configuration.EffectToHost))
+        {
+            LastError = TEXT("Configured 3D fluid settings or presentation state became invalid.");
+            return false;
+        }
+        state->Volume = MakeUnique<FLiberaGpuFluid3D>();
+        state->Volume->Settings = configuration.Settings;
+        state->Volume->DomainToHost = configuration.DomainToHost;
+        state->Volume->DomainToEffect = configuration.DomainToEffect();
+        state->Volume->bVisible = configuration.bVisible;
+        if (configuration.FieldSource.IsSource())
+        {
+            state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
+            state->FieldReadback->Source = configuration.FieldSource;
+        }
+        // Allocate, fill the initial water and publish before any consumer samples the volume.
+        ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
+        {
+            state->Dispatch(commands, FLiberaGpuFrame{});
+        });
+    }
+    else if (FluidConfiguration)
+    {
+        if (!validFluid2DSettings(FluidConfiguration->Settings) ||
+            !FMath::IsFinite(FluidConfiguration->SizeScale) || FluidConfiguration->SizeScale <= 0 ||
+            FluidConfiguration->SizeScale > 10000 ||
+            !IsFiniteAffineDrawTransform(FluidConfiguration->LocalToWorld))
+        {
+            LastError = TEXT("Configured 2D fluid settings or presentation state became invalid.");
+            return false;
+        }
+        state->bFluid2D = true;
+        state->FluidSettings = FluidConfiguration->Settings;
+        state->FluidSizeScale = FluidConfiguration->SizeScale;
+        state->FluidLocalToWorld = FluidConfiguration->LocalToWorld;
+        state->bFluidVisible = FluidConfiguration->bVisible && FluidConfiguration->bAutomaticPlane;
+        // Allocate and publish before borrowed engine textures are initialized.
+        // A zero-duration dispatch establishes water's initial state without injection.
+        ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid)([state](FRHICommandListImmediate& commands)
+        {
+            state->DispatchFluid(commands, 0);
+        });
+    }
+    else
+    {
+        FString error;
+        if (!Effect || !Effect->ValidateProgram(error))
+        {
+            LastError = Effect ? MoveTemp(error) : TEXT("No GPU effect is assigned.");
+            return false;
+        }
+        state->Capacity = Effect->GetCapacity();
+        state->CustomFloatStride = Effect->GetCustomFloatStride();
+        state->Kernels = Effect->GetKernels();
+        state->Flow = Effect->GetFlow();
+        state->DrawTransform = DrawTransform;
+        if (bHasRenderBasis)
+        {
+            state->bHasRenderBasis = true;
+            state->RenderBasis = RenderBasis;
+            state->EffectToHost = RenderEffectToHost;
+            state->UnitsPerMetre = float(RenderBasis.unitsPerMetre);
+        }
+        for (const auto& texture : Effect->GetTextures())
+        {
+            FLiberaGpuRenderTexture binding;
+            binding.bBuiltinWhite = texture.bBuiltinWhite;
+            binding.bGenerated = texture.IsGenerated();
+            binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput");
+            binding.bGeneratedStraight = texture.GeneratedOutputId == TEXT("ColorOutput");
+            binding.bGeneratedVolume = texture.GeneratedOutputId == TEXT("VolumeOutput");
+            if (binding.bGenerated)
+            {
+                const auto* producer = GeneratedTextureSources.Find(texture.Id);
+                if (!producer || !producer->IsValid())
+                {
+                    LastError = TEXT("Generated texture producer is not active in this scope.");
+                    return false;
+                }
+                binding.GeneratedOwner = producer->Pin();
+            }
+            if (texture.Texture) binding.Reference = texture.Texture->TextureReference.TextureReferenceRHI;
+            // Generated outputs initialize on the render queue before consumer dispatch.
+            // Inspect only external textures here; reading a producer's RHI state on
+            // the game thread would race its queued zero-duration initialization.
+            if (texture.bFlowMap && !binding.bGenerated && !binding.GetTexture())
+            {
+                LastError = TEXT("FlowMap texture has no initialized GPU resource.");
+                return false;
+            }
+            state->Textures.Add(MoveTemp(binding));
+        }
+        for (const auto& kernel : state->Kernels)
+            state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
+        for (const auto& draw : Effect->GetTopologyDraws())
+        {
+            auto& topology = state->Topologies.AddDefaulted_GetRef();
+            topology.Draw = draw;
+            if (draw.Texture) topology.Texture = draw.Texture->TextureReference.TextureReferenceRHI;
+        }
+        if (Effect->GetFieldSource().IsSource())
+        {
+            state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
+            state->FieldReadback->Source = Effect->GetFieldSource();
+        }
+    }
+    if (State)
+    {
+        const auto previous = std::atomic_load(&State->Selected);
+        if (previous)
+        {
+            previous->Admission->close();
+            if (previous->Host)
+            {
+                previous->Host->cancelScope();
+            }
+        }
+        State->ScopeEpoch->close();
+    }
+    State = MoveTemp(state);
+    ViewExtension.Reset();
+    if (owner->GetWorld()->Scene)
+        ViewExtension = FSceneViewExtensions::NewExtension<FLiberaGpuViewExtension>(State.ToSharedRef(), owner->GetWorld()->Scene);
+    SpawnCursor = FrameIndex = 0;
+    Elapsed = SpawnRemainder = 0;
+    PendingBurst = 0;
+    LastError.Reset();
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::Play()
+{
+    if (!State && !ResetEffect()) return false;
+    bIsPlaying = true;
+    return true;
+}
+
+void ULiberaGpuEffectRuntime::Pause()
+{
+    InvalidateParticleScope();
+    bIsPlaying = false;
+}
+
+bool ULiberaGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
+{
+    if (!Effect || !LocalPreviewBounds.IsValid ||
+        LocalPreviewBounds.Min.ContainsNaN() || LocalPreviewBounds.Max.ContainsNaN() ||
+        !Owner.IsValid() || (!bHasDrawTransform && Owner->GetActorLocation().ContainsNaN()) ||
+        LocalPreviewBounds.Min.X > LocalPreviewBounds.Max.X ||
+        LocalPreviewBounds.Min.Y > LocalPreviewBounds.Max.Y ||
+        LocalPreviewBounds.Min.Z > LocalPreviewBounds.Max.Z) return false;
+    if (bHasDrawTransform)
+    {
+        if (!TransformGpuBounds(LocalPreviewBounds, AuthoredDrawTransform, outBounds)) return false;
+    }
+    else outBounds = LocalPreviewBounds.ShiftBy(Owner->GetActorLocation());
+    return !outBounds.Min.ContainsNaN() && !outBounds.Max.ContainsNaN();
+}
+
+void ULiberaGpuEffectRuntime::Stop()
+{
+    if (State)
+    {
+        if (State->PrivateSelection.load()) check(IsInGameThread());
+        const auto selected = std::atomic_load(&State->Selected);
+        if (selected)
+        {
+            selected->Admission->close();
+            if (selected->Host)
+            {
+                selected->Host->cancelScope();
+            }
+        }
+        // Immediate cross-thread admission revocation. Already queued leases
+        // keep the OLD physical owner; never rewrite their buffers on Stop.
+        State->ScopeEpoch->close();
+    }
+    bIsPlaying = false;
+    ++LoadGeneration;
+    if (LoadHandle) LoadHandle->CancelHandle();
+    LoadHandle.Reset();
+    ViewExtension.Reset();
+    for (auto& texture : FluidOutputTextures)
+    {
+        if (texture)
+        {
+            texture->Invalidate();
+        }
+    }
+    FluidOutputTextures.Reset();
+    if (State && State->bFluid2D)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuStopFluid)([state](FRHICommandListImmediate&)
+        {
+            state->bFluidVisible = false;
+            state->FluidOutput.SafeRelease();
+            state->FluidFieldOutput.SafeRelease();
+            state->FluidColorOutput.SafeRelease();
+            state->FluidFields.Reset();
+        });
+    }
+    if (State && State->Volume)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuStopFluid3D)([state](FRHICommandListImmediate&)
+        {
+            if (!state->Volume) return;
+            state->Volume->bVisible = false;
+            state->Volume->Fields.Reset();
+            state->Volume->Nodes.SafeRelease();
+        });
+    }
+    State.Reset();
+    SpawnCursor = FrameIndex = 0;
+    Elapsed = SpawnRemainder = 0;
+    PendingBurst = 0;
+    DrawTransform = FMatrix44f::Identity;
+    AuthoredDrawTransform = FMatrix44f::Identity;
+    bHasDrawTransform = false;
+}
+
+void ULiberaGpuEffectRuntime::Initialize(AActor* owner)
+{
+    Stop();
+    Owner = owner;
+    if (!owner)
+    {
+        LastError = TEXT("GPU runtime owner is unavailable.");
+    }
+}
+
+void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SubmitFrame);
+    if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0 ||
+        !FMath::IsFinite(emissionDelta) || emissionDelta < 0)
+    {
+        return;
+    }
+    auto owner = Owner.Get();
+    if (!owner || !owner->GetWorld())
+    {
+        return;
+    }
+    if (State->bFluid2D || State->Volume)
+    {
+        Elapsed += deltaTime;
+        auto state = State;
+        auto frame = FLiberaGpuFrame{};
+        frame.Delta = deltaTime;
+        frame.WorldFields = WorldFieldData; // Fluid 3D World forces
+        ENQUEUE_RENDER_COMMAND(LiberaGpuFluidTick)([state, frame](FRHICommandListImmediate& commandList)
+        {
+            state->Dispatch(commandList, frame);
+        });
+        return;
+    }
+    if (!FMath::IsFinite(SpawnPerSecond) || SpawnPerSecond < 0) return;
+#if WITH_DEV_AUTOMATION_TESTS
+    if (State->PrivateSelection.load())
+    {
+        TickSelectedVerification(deltaTime, emissionDelta);
+        return;
+    }
+#endif
+    auto position = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(owner->GetActorLocation());
+    if (!FMath::IsFinite(position.X) || !FMath::IsFinite(position.Y) || !FMath::IsFinite(position.Z))
+    {
+        return;
+    }
+    const auto emitting = FMath::Min(emissionDelta, deltaTime);
+    const auto amount = SpawnRemainder + (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) * emitting;
+    if (!FMath::IsFinite(amount)) { LastError = TEXT("GPU spawn count overflow."); return; }
+    InvalidateParticleScope();
+    Elapsed += deltaTime;
+    const auto bounded = DynamicSpawnRate >= 0 ? amount : FMath::Min(amount, double(State->Capacity));
+    const auto whole = FMath::FloorToDouble(bounded);
+    auto count = uint32(FMath::Min(whole, double(State->Capacity)));
+    SpawnRemainder = bounded - whole;
+    if (PendingBurst > 0)
+    {
+        const auto room = uint32(State->Capacity) > count ? uint32(State->Capacity) - count : 0u;
+        count += FMath::Min(room, PendingBurst);
+        PendingBurst = 0;
+    }
+    FLiberaGpuFrame frame;
+    frame.SpawnStart = SpawnCursor;
+    frame.SpawnCount = count;
+    frame.Seed = uint32(EmitterSeed);
+    frame.Frame = FrameIndex++;
+    frame.Delta = deltaTime;
+    frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
+    frame.Position = position;
+    frame.EmitterTransform = EmitterTransform;
+    frame.WorldFields = WorldFieldData;
+    SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
+    auto state = State;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state, frame](FRHICommandListImmediate& commandList)
+    {
+        state->Dispatch(commandList, frame);
+    });
+}
+
+void ULiberaGpuEffectRuntime::BeginDestroy()
+{
+    ++LoadGeneration;
+    if (LoadHandle) LoadHandle->CancelHandle();
+    LoadHandle.Reset();
+    Stop();
+    Super::BeginDestroy();
+}

@@ -5,22 +5,22 @@ namespace liberafx::procedural_model {
 
 static auto periodicU(std::uint32_t shape) -> bool
 {
-    return shape == LIBRA_SHAPE_RING || shape == LIBRA_SHAPE_DISK || shape == LIBRA_SHAPE_TORUS ||
-        shape == LIBRA_SHAPE_CYLINDER || shape == LIBRA_SHAPE_CONE || shape == LIBRA_SHAPE_FLARE ||
-        shape == LIBRA_SHAPE_SPHERE || shape == LIBRA_SHAPE_HEMISPHERE || shape == LIBRA_SHAPE_CAPSULE ||
-        shape == LIBRA_SHAPE_SPIKE || shape == LIBRA_SHAPE_FLAME_RING || shape == LIBRA_SHAPE_KNOT;
+    return shape == LIBERA_SHAPE_RING || shape == LIBERA_SHAPE_DISK || shape == LIBERA_SHAPE_TORUS ||
+        shape == LIBERA_SHAPE_CYLINDER || shape == LIBERA_SHAPE_CONE || shape == LIBERA_SHAPE_FLARE ||
+        shape == LIBERA_SHAPE_SPHERE || shape == LIBERA_SHAPE_HEMISPHERE || shape == LIBERA_SHAPE_CAPSULE ||
+        shape == LIBERA_SHAPE_SPIKE || shape == LIBERA_SHAPE_FLAME_RING || shape == LIBERA_SHAPE_KNOT;
 }
 
 static auto periodicV(std::uint32_t shape) -> bool
 {
-    return shape == LIBRA_SHAPE_TORUS || shape == LIBRA_SHAPE_COIL ||
-        shape == LIBRA_SHAPE_DOUBLE_HELIX || shape == LIBRA_SHAPE_KNOT;
+    return shape == LIBERA_SHAPE_TORUS || shape == LIBERA_SHAPE_COIL ||
+        shape == LIBERA_SHAPE_DOUBLE_HELIX || shape == LIBERA_SHAPE_KNOT;
 }
 
-static auto gridWeld(const LibraProceduralModelDescriptor& d, std::uint32_t patch,
+static auto gridWeld(const LiberaProceduralModelDescriptor& d, std::uint32_t patch,
     std::uint32_t x, std::uint32_t y, std::uint32_t v) -> std::uint64_t
 {
-    if (d.shape == LIBRA_SHAPE_BOX)
+    if (d.shape == LIBERA_SHAPE_BOX)
     {
         std::uint64_t px = 0, py = 0, pz = 0;
         switch (patch)
@@ -43,19 +43,19 @@ static auto gridWeld(const LibraProceduralModelDescriptor& d, std::uint32_t patc
     {
         y = 0;
     }
-    if ((d.shape == LIBRA_SHAPE_SPHERE || d.shape == LIBRA_SHAPE_CAPSULE) && (y == 0 || y == v))
+    if ((d.shape == LIBERA_SHAPE_SPHERE || d.shape == LIBERA_SHAPE_CAPSULE) && (y == 0 || y == v))
     {
         x = 0;
     }
-    if ((d.shape == LIBRA_SHAPE_CONE || d.shape == LIBRA_SHAPE_SPIKE || d.shape == LIBRA_SHAPE_HEMISPHERE) && y == v)
+    if ((d.shape == LIBERA_SHAPE_CONE || d.shape == LIBERA_SHAPE_SPIKE || d.shape == LIBERA_SHAPE_HEMISPHERE) && y == v)
     {
         x = 0;
     }
-    if (d.shape == LIBRA_SHAPE_DISK && y == 0)
+    if (d.shape == LIBERA_SHAPE_DISK && y == 0)
     {
         x = 0;
     }
-    if ((d.shape == LIBRA_SHAPE_LEAF || d.shape == LIBRA_SHAPE_SLASH || d.shape == LIBRA_SHAPE_SWIRL) &&
+    if ((d.shape == LIBERA_SHAPE_LEAF || d.shape == LIBERA_SHAPE_SLASH || d.shape == LIBERA_SHAPE_SWIRL) &&
         (x == 0 || x == d.segmentsU))
     {
         y = 0;
@@ -66,32 +66,32 @@ static auto gridWeld(const LibraProceduralModelDescriptor& d, std::uint32_t patc
 
 static auto reverseGrid(std::uint32_t shape, std::uint32_t patch) -> bool
 {
-    if (shape == LIBRA_SHAPE_BOX)
+    if (shape == LIBERA_SHAPE_BOX)
     {
         return patch == 0 || patch == 2 || patch == 5;
     }
-    if (shape == LIBRA_SHAPE_CROSS)
+    if (shape == LIBERA_SHAPE_CROSS)
     {
         return patch == 0;
     }
-    return shape == LIBRA_SHAPE_RIBBON || shape == LIBRA_SHAPE_SLASH || shape == LIBRA_SHAPE_WAVE ||
-        shape == LIBRA_SHAPE_LEAF || shape == LIBRA_SHAPE_CYLINDER || shape == LIBRA_SHAPE_CONE ||
-        shape == LIBRA_SHAPE_FLARE || shape == LIBRA_SHAPE_SPHERE || shape == LIBRA_SHAPE_HEMISPHERE ||
-        shape == LIBRA_SHAPE_CAPSULE || shape == LIBRA_SHAPE_SPIKE || shape == LIBRA_SHAPE_TORUS;
+    return shape == LIBERA_SHAPE_RIBBON || shape == LIBERA_SHAPE_SLASH || shape == LIBERA_SHAPE_WAVE ||
+        shape == LIBERA_SHAPE_LEAF || shape == LIBERA_SHAPE_CYLINDER || shape == LIBERA_SHAPE_CONE ||
+        shape == LIBERA_SHAPE_FLARE || shape == LIBERA_SHAPE_SPHERE || shape == LIBERA_SHAPE_HEMISPHERE ||
+        shape == LIBERA_SHAPE_CAPSULE || shape == LIBERA_SHAPE_SPIKE || shape == LIBERA_SHAPE_TORUS;
 }
 
-auto buildBase(const LibraProceduralModelDescriptor& d, Plan& plan) -> LibraResult
+auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaResult
 {
     auto topology = std::make_shared<Topology>();
     auto welds = std::unordered_map<std::uint64_t, std::uint32_t>{};
     auto normalGroups = std::unordered_map<std::uint64_t, std::uint32_t>{};
     const auto u = d.segmentsU;
-    const auto v = d.shape == LIBRA_SHAPE_BOX ? u : d.segmentsV;
-    const auto patches = d.shape == LIBRA_SHAPE_BOX ? 6u :
-        d.shape == LIBRA_SHAPE_CROSS || d.shape == LIBRA_SHAPE_DOUBLE_HELIX ? 2u : 1u;
-    auto predicted = LibraProceduralModelCounts{};
+    const auto v = d.shape == LIBERA_SHAPE_BOX ? u : d.segmentsV;
+    const auto patches = d.shape == LIBERA_SHAPE_BOX ? 6u :
+        d.shape == LIBERA_SHAPE_CROSS || d.shape == LIBERA_SHAPE_DOUBLE_HELIX ? 2u : 1u;
+    auto predicted = LiberaProceduralModelCounts{};
     const auto prediction = predict(d, nullptr, 0, predicted);
-    if (prediction != LIBRA_OK)
+    if (prediction != LIBERA_OK)
     {
         return prediction;
     }
@@ -127,7 +127,7 @@ auto buildBase(const LibraProceduralModelDescriptor& d, Plan& plan) -> LibraResu
             for (auto x = 0u; x <= u; ++x)
             {
                 vertex({static_cast<float>(x) / u, static_cast<float>(y) / v, patch},
-                    gridWeld(d, patch, x, y, v), d.shape == LIBRA_SHAPE_BOX ? patch + 1 : 0);
+                    gridWeld(d, patch, x, y, v), d.shape == LIBERA_SHAPE_BOX ? patch + 1 : 0);
             }
         }
         for (auto y = 0u; y < v; ++y)
@@ -143,11 +143,11 @@ auto buildBase(const LibraProceduralModelDescriptor& d, Plan& plan) -> LibraResu
             }
         }
     }
-    const auto capped = (d.flags & LIBRA_PROCEDURAL_CAPPED) != 0;
-    const auto roundCaps = capped && (d.shape == LIBRA_SHAPE_CYLINDER || d.shape == LIBRA_SHAPE_CONE ||
-        d.shape == LIBRA_SHAPE_FLARE || d.shape == LIBRA_SHAPE_SPIKE);
-    const auto tubeCaps = capped && (d.shape == LIBRA_SHAPE_COIL || d.shape == LIBRA_SHAPE_DOUBLE_HELIX);
-    const auto hemisphereCap = capped && d.shape == LIBRA_SHAPE_HEMISPHERE;
+    const auto capped = (d.flags & LIBERA_PROCEDURAL_CAPPED) != 0;
+    const auto roundCaps = capped && (d.shape == LIBERA_SHAPE_CYLINDER || d.shape == LIBERA_SHAPE_CONE ||
+        d.shape == LIBERA_SHAPE_FLARE || d.shape == LIBERA_SHAPE_SPIKE);
+    const auto tubeCaps = capped && (d.shape == LIBERA_SHAPE_COIL || d.shape == LIBERA_SHAPE_DOUBLE_HELIX);
+    const auto hemisphereCap = capped && d.shape == LIBERA_SHAPE_HEMISPHERE;
     if (roundCaps || tubeCaps || hemisphereCap)
     {
         const auto segments = tubeCaps ? v : u;
@@ -157,7 +157,7 @@ auto buildBase(const LibraProceduralModelDescriptor& d, Plan& plan) -> LibraResu
             {
                 const auto samplePatch = 0x10000000u | (end == 0 ? 0 : 0x20000000u) | patch;
                 const auto smoothing = 128 + patch * 2 + end;
-                const auto pole = end != 0 && (d.shape == LIBRA_SHAPE_CONE || d.shape == LIBRA_SHAPE_SPIKE);
+                const auto pole = end != 0 && (d.shape == LIBERA_SHAPE_CONE || d.shape == LIBERA_SHAPE_SPIKE);
                 const auto centerWeld = pole ? gridWeld(d, patch, 0, v, v) :
                     (1ull << 60) | (static_cast<std::uint64_t>(patch) << 32) | end;
                 const auto center = vertex({0, 0, samplePatch}, centerWeld, smoothing);
@@ -185,7 +185,7 @@ auto buildBase(const LibraProceduralModelDescriptor& d, Plan& plan) -> LibraResu
         topology->triangleParity.size() * sizeof(std::uint32_t) +
         topology->vertexCount * 2 * sizeof(std::uint32_t) + plan.samples.size() * sizeof(SourceSample);
     plan.base = std::move(topology);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
 }

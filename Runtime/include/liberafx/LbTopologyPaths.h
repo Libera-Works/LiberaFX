@@ -39,7 +39,7 @@ enum class PathDiagnostic : std::uint8_t {
 // selectedEdgeCount + pathCount entries. On failure counts are zero, work and
 // output are unspecified; InvalidArgument + diagnostic describes unsupported
 // selected graph shapes. Other validation errors come from topology::validate.
-LIBRA_RUNTIME_CORE_API Result buildPaths(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildPaths(View view, std::uint32_t relation,
     PathNodeWork* nodeWork, std::size_t nodeWorkCapacity,
     std::size_t* edgeWork, std::size_t edgeWorkCapacity,
     std::size_t* queue, std::size_t queueCapacity,

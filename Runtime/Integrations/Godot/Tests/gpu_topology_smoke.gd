@@ -4,8 +4,8 @@ extends SceneTree
 # a Radial that the GPU builds from its particle buffer. The test reads the counters back (playback
 # never reads) and checks the built points: the strips have points and segments, the draw arguments
 # cover them, positions are finite and u runs 0..1 along a strip; the image the spatial material
-# reads carries the same counters. Same expectations as Unreal's Libra.Runtime.GpuTopology and
-# Unity's LibraGpuTopologyVerification. Fixtures: dotnet run --project Tests -- --topology-fixtures
+# reads carries the same counters. Same expectations as Unreal's Libera.Runtime.GpuTopology and
+# Unity's LiberaGpuTopologyVerification. Fixtures: dotnet run --project Tests -- --topology-fixtures
 # <dir>; copy gpu-trail/gpu-chain/gpu-radial .lfxp and gpu-topology.txt next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS.
 
@@ -39,7 +39,7 @@ func run() -> void:
 			return
 		# Root GPU particles need a manually ended root, as on Unreal.
 		bytes[24] = 0
-		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
 		player.set_texture_binding("/Game/T_Ribbon", white)
 		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):

@@ -7,8 +7,8 @@ using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 /// <summary>
-/// Packages for Unreal's Libra.Runtime.Rendering.RealRhiAcceptance, compiled by the current compiler:
-/// OpaqueBatch.lfxp (a Cube and a /Game/LibraTests/Transparent ModelDraw: one batch when both bind the opaque Cube) and
+/// Packages for Unreal's Libera.Runtime.Rendering.RealRhiAcceptance, compiled by the current compiler:
+/// OpaqueBatch.lfxp (a Cube and a /Game/LiberaTests/Transparent ModelDraw: one batch when both bind the opaque Cube) and
 /// Ribbon.lfxp (a fixed two-point Ribbon, red to green, authored in host units with Z up).
 /// </summary>
 internal static class RealRhiFixtures
@@ -29,7 +29,7 @@ internal static class RealRhiFixtures
         // No material override: each draw uses its bound mesh's own material. Bound to the same opaque
         // mesh the two draws batch; binding the Transparent draw to a translucent mesh must split them.
         var cube = new EngineAsset("/Engine/BasicShapes/Cube.Cube", "Cube", "model", "Engine");
-        var second = new EngineAsset("/Game/LibraTests/Transparent.Transparent", "Transparent", "model", "Engine");
+        var second = new EngineAsset("/Game/LiberaTests/Transparent.Transparent", "Transparent", "model", "Engine");
         // Effect space is Y up: offset on both horizontal axes so a side view sees two cubes.
         foreach (var (asset, x) in new[] { (cube, -1.2), (second, 1.2) })
         {
@@ -43,7 +43,7 @@ internal static class RealRhiFixtures
                 .Where(draw => draw.GetProperty("kind").GetString() == "model")
                 .Select(draw => draw.GetProperty("assetPath").GetString()).ToArray();
             Require(paths.Length == 2 && paths.Contains(cube.Path) && paths.Contains(second.Path),
-                "Expected a Cube and a /Game/LibraTests/Transparent ModelDraw.");
+                "Expected a Cube and a /Game/LiberaTests/Transparent ModelDraw.");
         }
         File.WriteAllBytes(path, SpawnableGroupPackageBinary.Serialize(package));
     }

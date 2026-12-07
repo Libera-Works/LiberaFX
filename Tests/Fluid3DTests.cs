@@ -1,4 +1,4 @@
-using LibraGpu.Core;
+using LiberaGpu.Core;
 
 namespace LiberaFx.Tests;
 

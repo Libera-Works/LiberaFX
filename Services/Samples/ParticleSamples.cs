@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Services.Gpu;
@@ -97,14 +97,14 @@ public static class ParticleSamples
         root.System(true, 0, 90, 1.6, [.35, .7, 1, 1], launch: true, name: "Ribbon stream", size: .06);
         root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", worldFieldRead: RibbonGlowField);
         root.Comment("CpuRibbonGlow · World Field (ribbon) → CPU particles\n" +
-            "The blue stream is tagged Libra.Trail. The Field Graph's Stream collects Libra.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
+            "The blue stream is tagged Libera.Trail. The Field Graph's Stream collects Libera.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
             "Open the Field Graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
-            "青い流れには Libra.Trail タグ。Field Graph の Stream がそれをパーティクルをつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
+            "青い流れには Libera.Trail タグ。Field Graph の Stream がそれをパーティクルをつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
         var graph = root.Graph;
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Name == "Ribbon stream"
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Trail"]) } : node).ToArray()
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Trail"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
         var fields = new Builder();
@@ -113,7 +113,7 @@ public static class ParticleSamples
         var child = fields.Graph;
         child = child with
         {
-            Nodes = child.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Trail"]) }).ToArray()
+            Nodes = child.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Trail"]) }).ToArray()
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
@@ -140,7 +140,7 @@ public static class ParticleSamples
         root.Add("RibbonDraw", "Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", TopologyLayer.MigratedRibbonTexture),
             ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
         root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
-            "Debris (tagged Libra.Debris) appears around the core. The Field Graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
+            "Debris (tagged Libera.Debris) appears around the core. The Field Graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
             "The Topology Graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
             "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、Topology Graph が中心から捕まえたものすべてへ接続線を引きます。");
@@ -148,7 +148,7 @@ public static class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == debris
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Debris"]) } : node).ToArray()
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Debris"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
@@ -161,8 +161,8 @@ public static class ParticleSamples
         {
             Nodes = fieldGraph.Nodes.Select(node => node with
             {
-                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Core" ? ["Libra.Attractor"]
-                    : node.Name == "Pull" ? ["Libra.Attractor"] : ["Libra.Debris"])
+                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Core" ? ["Libera.Attractor"]
+                    : node.Name == "Pull" ? ["Libera.Attractor"] : ["Libera.Debris"])
             }).ToArray()
         };
         graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };
@@ -307,7 +307,7 @@ public static class ParticleSamples
                 "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
                 "パーティクルが Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
             "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
-                "The Field Graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libra.Smoke, " +
+                "The Field Graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libera.Smoke, " +
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
                 "フィールドが煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +
@@ -320,7 +320,7 @@ public static class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == producer
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Smoke"]) } : node).ToArray()
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Smoke"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
@@ -334,7 +334,7 @@ public static class ParticleSamples
         {
             Nodes = fieldGraph.Nodes.Select(node => node with
             {
-                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Smoke" ? ["Libra.Smoke"] : ["Libra.Attractor"])
+                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Smoke" ? ["Libera.Smoke"] : ["Libera.Attractor"])
             }).ToArray()
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };

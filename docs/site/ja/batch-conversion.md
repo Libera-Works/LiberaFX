@@ -131,7 +131,7 @@ snapshot はそのプロジェクトのリソース・プロパティの厳密�
 通常のエンジン用エフェクトとしてインポートできません。
 ID 対応付け済みの通常パッケージ出力を解決するものではなく、
 `batch` にこの出力オプションを渡すこともできません。
-[ID と snapshot の仕様](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt)を参照してください。
+[ID と snapshot の仕様](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt)を参照してください。
 
 ## ソースから使う場合
 

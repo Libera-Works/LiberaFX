@@ -9,7 +9,7 @@ namespace liberafx::topology::internal {
 // size_t scratch entries. Scratch is unspecified after every call. Consecutive
 // deaths are validated in journal order, then their physical node/edge arrays
 // are compacted once, before the next event. No allocation or synchronization.
-LIBRA_RUNTIME_CORE_API Result updateSequentialWithScratch(const SequentialState& previous,
+LIBERA_RUNTIME_CORE_API Result updateSequentialWithScratch(const SequentialState& previous,
     const SequentialEvent* events, std::size_t eventCount,
     const Node* finalNodes, std::size_t finalCount, SequentialStorage output,
     std::size_t* scratch, std::size_t scratchCapacity, SequentialState& next) noexcept;

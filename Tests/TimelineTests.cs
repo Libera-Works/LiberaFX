@@ -300,24 +300,24 @@ internal static class TimelineTests
         if (compiledPackage.Length == 0)
             throw new InvalidOperationException("CPU particle with Stage Input/Output and Custom0 failed to compile.");
 
-        var gpuProgram = new LibraGpu.Core.GpuProgram
+        var gpuProgram = new LiberaGpu.Core.GpuProgram
         {
             Id = "custom-age-test",
-            Flow = [new() { Id = "updateStep", Kind = LibraGpu.Core.FlowKind.Update, Kernel = "update" }],
+            Flow = [new() { Id = "updateStep", Kind = LiberaGpu.Core.FlowKind.Update, Kernel = "update" }],
             Kernels =
             [
-                new LibraGpu.Core.KernelGraph
+                new LiberaGpu.Core.KernelGraph
                 {
                     Id = "update",
-                    Stage = LibraGpu.Core.KernelStage.Update,
+                    Stage = LiberaGpu.Core.KernelStage.Update,
                     Nodes =
                     [
-                        new() { Id = "age", Op = LibraGpu.Core.GpuOp.ReadAttribute, Type = LibraGpu.Core.GpuType.Float, Attribute = "Age" },
-                        new() { Id = "dt", Op = LibraGpu.Core.GpuOp.ReadUniform, Type = LibraGpu.Core.GpuType.Float, Uniform = "deltaTime" },
-                        new() { Id = "scale", Op = LibraGpu.Core.GpuOp.ReadAttribute, Type = LibraGpu.Core.GpuType.Float, Attribute = "Custom0" },
-                        new() { Id = "c1", Op = LibraGpu.Core.GpuOp.ReadAttribute, Type = LibraGpu.Core.GpuType.Float, Attribute = "Custom1" },
-                        new() { Id = "scaled", Op = LibraGpu.Core.GpuOp.Mul, Type = LibraGpu.Core.GpuType.Float, Inputs = ["dt", "scale"] },
-                        new() { Id = "nextAge", Op = LibraGpu.Core.GpuOp.Add, Type = LibraGpu.Core.GpuType.Float, Inputs = ["age", "scaled"] }
+                        new() { Id = "age", Op = LiberaGpu.Core.GpuOp.ReadAttribute, Type = LiberaGpu.Core.GpuType.Float, Attribute = "Age" },
+                        new() { Id = "dt", Op = LiberaGpu.Core.GpuOp.ReadUniform, Type = LiberaGpu.Core.GpuType.Float, Uniform = "deltaTime" },
+                        new() { Id = "scale", Op = LiberaGpu.Core.GpuOp.ReadAttribute, Type = LiberaGpu.Core.GpuType.Float, Attribute = "Custom0" },
+                        new() { Id = "c1", Op = LiberaGpu.Core.GpuOp.ReadAttribute, Type = LiberaGpu.Core.GpuType.Float, Attribute = "Custom1" },
+                        new() { Id = "scaled", Op = LiberaGpu.Core.GpuOp.Mul, Type = LiberaGpu.Core.GpuType.Float, Inputs = ["dt", "scale"] },
+                        new() { Id = "nextAge", Op = LiberaGpu.Core.GpuOp.Add, Type = LiberaGpu.Core.GpuType.Float, Inputs = ["age", "scaled"] }
                     ],
                     Writes =
                     [
@@ -327,7 +327,7 @@ internal static class TimelineTests
                 }
             ]
         };
-        var compiledGpu = LibraGpu.Core.GpuCompiler.Compile(gpuProgram);
+        var compiledGpu = LiberaGpu.Core.GpuCompiler.Compile(gpuProgram);
         if (compiledGpu.RegisterKernels[0].AdvanceDefaultAge)
             throw new InvalidOperationException("GPU AdvanceDefaultAge must be false when Age is written.");
     }

@@ -21,7 +21,7 @@ authoring are unchanged.
 
 Real consumer boundary
 ----------------------
-Unity LibraGpuParticleResources owns particles, custom values and generated
+Unity LiberaGpuParticleResources owns particles, custom values and generated
 field mappings. Its Presentation bundle holds sprite data, mesh and indirect
 arguments together. StepInternal acquires the current owner and passes it to
 DispatchSimulation; every spawn/update payload binding uses that owner. Draw
@@ -37,8 +37,8 @@ Shader, textures and normal-mode material lifecycle remain outside this payload
 owner. Private Unity selected frames additionally own a material clone; its
 release is covered by the same strict retirement fence as that frame's buffers.
 
-Unreal FLibraGpuState is noncopyable and holds a shared
-FLibraGpuParticleResources (particles, custom data, register scratch).
+Unreal FLiberaGpuState is noncopyable and holds a shared
+FLiberaGpuParticleResources (particles, custom data, register scratch).
 Dispatch acquires that owner by value through DispatchParticles. Production
 postprocess rendering and diagnostic/test RDG submissions acquire one owner
 before registering its external payload buffers. Immutable program packets and
@@ -166,7 +166,7 @@ A normal stillborn birth retains its birth mark even when Update kills it.
 Out-of-capacity padding invocations never acknowledge an in-capacity lane.
 
 Unity emits separate <entry>_Trace kernels using the per-kernel
-LIBRA_GPU_TRANSACTION define. Normal entries do not bind or write trace data.
+LIBERA_GPU_TRANSACTION define. Normal entries do not bind or write trace data.
 Private recording rejects old generated assets missing these entries before
 copy/dispatch. Regenerate matching compute AND metadata fixtures; do not edit
 their source hashes manually. HlslInclude/Usf exports retain their old bindings.
@@ -198,7 +198,7 @@ tests must not be reported as satisfying that matrix.
 
 Actual adapter identity receipt (private, NOT publication)
 ---------------------------------------------------------
-LibraParticleReceipt.compute, LibraGpuRecordedReceipt.usf and
+LiberaParticleReceipt.compute, LiberaGpuRecordedReceipt.usf and
 LgpkRecordedReceipt.glsl.inc run prepare -> real simulation -> seal in the
 actual inactive adapter paths. Unity/UE HLSL bodies mirror each other; Godot
 uses the same GLSL contract with nine bindings and 64-byte push constants.
@@ -246,7 +246,7 @@ the descriptor: replay cannot change its receipt. This is NOT a global active
 selector; a failed/aborted proposal cannot revoke the old frame's GPU descriptor
 before CPU acknowledgement. Recording a finalize command is NOT GPU completion.
 
-Unity LibraGpuParticleRuntime.Selected.cs is entered only by private development/
+Unity LiberaGpuParticleRuntime.Selected.cs is entered only by private development/
 Editor verification methods, in Play Mode on the owning main thread. It stages
 through the REAL RecordInactiveFrameFrom and instrumented generated kernels.
 Async readback callbacks copy the receipt, selector and source liveness while
@@ -359,7 +359,7 @@ completion blocker remain. See Godot/src/Gpu/EMITTER_OWNERSHIP.txt for exact
 restrictions, concrete next ownership/hook requirements and unexecuted checks.
 
 Godot exclusive native spatial path (2026-12-01; UNBUILT/UNRUN):
-LibraFxGodotGpuSpatial.inc now creates actual private RenderingServer 3D
+LiberaFxGodotGpuSpatial.inc now creates actual private RenderingServer 3D
 viewport/scenario/camera/instance consumers of the selected real simulation
 image using the existing guarded billboard shader. No native handle/resource
 escapes and the viewport never attaches to a screen/foreign viewport.
@@ -469,7 +469,7 @@ failure, so recorded storage must NOT be consumed as a valid published frame.
 
 Unity RecordInactiveFrame -> RecordInactiveCopy -> BindSimulationFrame ->
 DispatchSimulation uses the actual generated spawn/update kernels. The copy
-shader is Runtime/Resources/LibraParticlePayloadCopy.compute, not an isolated
+shader is Runtime/Resources/LiberaParticlePayloadCopy.compute, not an isolated
 topology test shader. It copies particle words (including dead-slot/NaN bits),
 custom words, generated mappings and sprite vectors on the GPU. Large custom
 copies split at the 65535 X-group dispatch limit. Mesh and constant indirect
@@ -644,7 +644,7 @@ Inactive recording checks additionally include:
   inactive Update, invalid-input rejection and explicit no-fence rejection.
   The ordinary fixture need not contain generated mappings or authored custom
   attributes; this is NOT full custom-operation or large-copy boundary coverage.
-- Unreal Libra.GPU.Compute.InactiveRecording: uninitialized/invalid rejection,
+- Unreal Libera.GPU.Compute.InactiveRecording: uninitialized/invalid rejection,
   real inactive birth + update, active particle/custom/register byte equality,
   preservation of a nonzero custom placeholder and untouched dead-lane register
   sentinels, distinct ownership and unchanged immutable-program count.
@@ -667,7 +667,7 @@ Scope lifetime additions (also UNRUN):
   binding: root/intermediate Retire preserve descendant tickets, foreign scope
   identity is rejected, explicit cancellation/terminal close revoke admission,
   and legacy draw/readback cannot acquire private recorded provenance.
-- UE Libra.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants exercises actual
+- UE Libera.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants exercises actual
   scope setters/Stop/reset and separates IsCurrent from CanSubmitLegacy.
   The real inactive recording fixture also closes its physical parent admission.
 - Godot inactive_scope_lifetime_contract closes physical admission with a CPU

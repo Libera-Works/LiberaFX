@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
         // The package carries the program (packets for the shared interpreter); Unity supplies
         // only the billboard Material and the texture assets.
         public Material billboardMaterial;
-        public LibraGpuTextureBinding[] textures = Array.Empty<LibraGpuTextureBinding>();
+        public LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
         [Min(0)] public float spawnRate = 64;
         public string rendererMaterialIdentity = "builtin:unlit-alpha";
         [Min(0.0001f)] public float sizeScale = 1;

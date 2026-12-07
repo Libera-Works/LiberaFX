@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Sprite;
 
@@ -47,7 +47,7 @@ internal static class EngineParityAuditTests
         try
         {
             var sampleAtlas = Marshal.GetDelegateForFunctionPointer<SampleSpriteAtlasDelegate>(
-                NativeLibrary.GetExport(lib, "libra_sample_sprite_atlas"));
+                NativeLibrary.GetExport(lib, "libera_sample_sprite_atlas"));
             for (var frame = 0; frame < 4; ++frame)
             {
                 Require(sampleAtlas(frame, 2, 2, out var atlas) == 0 && atlas.index == frame &&

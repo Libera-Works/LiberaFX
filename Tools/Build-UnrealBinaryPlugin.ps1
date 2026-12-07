@@ -54,7 +54,7 @@ if (-not $DryRun) {
 }
 $versionFolder = "UE$EngineVersion"
 
-$work = Join-Path $parent ('.libra-ue-bin-' + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path $parent ('.libera-ue-bin-' + [Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($work) | Out-Null
 try {
     $source = Join-Path $work 'Source'
@@ -68,17 +68,17 @@ try {
 
     $projectDir = Join-Path $work 'HostProject'
     [IO.Directory]::CreateDirectory($projectDir) | Out-Null
-    $projectFile = Join-Path $projectDir 'LibraBinaryBuild.uproject'
+    $projectFile = Join-Path $projectDir 'LiberaBinaryBuild.uproject'
     [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.7","Modules":[]}', [Text.UTF8Encoding]::new($false))
 
-    & (Join-Path $source 'Runtime\Integrations\Unreal\Install-LibraRuntimeForUnreal.ps1') -ProjectPath $projectFile
-    $stagedPlugin = Join-Path $projectDir 'Plugins\LibraRuntimeForUnreal'
-    $stagedUplugin = Join-Path $stagedPlugin 'LibraRuntimeForUnreal.uplugin'
+    & (Join-Path $source 'Runtime\Integrations\Unreal\Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $projectFile
+    $stagedPlugin = Join-Path $projectDir 'Plugins\LiberaRuntimeForUnreal'
+    $stagedUplugin = Join-Path $stagedPlugin 'LiberaRuntimeForUnreal.uplugin'
     if (-not (Test-Path -LiteralPath $stagedUplugin -PathType Leaf)) {
         throw "Missing staged .uplugin: $stagedUplugin"
     }
 
-    $packagedPlugin = Join-Path $output "$versionFolder\LibraRuntimeForUnreal"
+    $packagedPlugin = Join-Path $output "$versionFolder\LiberaRuntimeForUnreal"
     $uatDisplay = if ($uat) { $uat } else { '<UnrealEngineRoot>/Engine/Build/BatchFiles/RunUAT' }
     function Write-PluginVersionMetadata([string] $SourceVersionPath, [string] $DestinationDir) {
         $meta = Get-Content -LiteralPath $SourceVersionPath -Raw | ConvertFrom-Json -AsHashtable
@@ -102,7 +102,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "RunUAT BuildPlugin failed with exit code $LASTEXITCODE."
     }
-    $outUplugin = Join-Path $packagedPlugin 'LibraRuntimeForUnreal.uplugin'
+    $outUplugin = Join-Path $packagedPlugin 'LiberaRuntimeForUnreal.uplugin'
     $outBinaries = Join-Path $packagedPlugin 'Binaries'
     if (-not (Test-Path -LiteralPath $outUplugin -PathType Leaf) -or
         -not (Test-Path -LiteralPath $outBinaries -PathType Container)) {

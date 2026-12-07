@@ -1,4 +1,4 @@
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Gpu;

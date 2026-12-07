@@ -8,7 +8,7 @@ or external asset files. Reset elapsed time to reproduce the initial pose.
 Prerequisites: Unreal's engine content must include:
   /Engine/BasicShapes/Sphere.Sphere
   /Engine/BasicShapes/Cube.Cube
-The sample explicitly selects Libra's builtin:unlit-color model material.
+The sample explicitly selects Libera's builtin:unlit-color model material.
 This is a real generated unlit shader with a Color vector parameter, not a
 claim that the engine mesh's default material exposes Color. The render
 configuration supplies slot 0 and Global association 2 / index -1.
@@ -54,8 +54,8 @@ Solar checks cover times 0, pi/2, 10 and repeated 0, seven positions and Earth's
 rotation, including negative replacement spin and no spin inheritance by Moon.
 
 The fixture directories also contain the compiled `.lfxp` package,
-render-config.json and expected.json; internal program data stays embedded. Run Libra.Editor.Preview.CpuRootFixture with
--LibraPreviewCpuFixture=<fixture-directory> in the matching Unreal preview build
+render-config.json and expected.json; internal program data stays embedded. Run Libera.Editor.Preview.CpuRootFixture with
+-LiberaPreviewCpuFixture=<fixture-directory> in the matching Unreal preview build
 to check actual native transforms, MID values and framebuffer colors for all
 seven models at every fixed time. Numeric-only tests do not establish pixels.
 Do not overwrite loaded native DLLs or restart an editor with unsaved changes.

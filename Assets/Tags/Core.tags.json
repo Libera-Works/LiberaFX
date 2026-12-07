@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "tags": [
-    { "tag": "Libra.Wind", "description": "Air movement: a velocity or force field." },
-    { "tag": "Libra.Heat", "description": "Temperature or heat influence." },
-    { "tag": "Libra.Danger", "description": "Areas that hurt or repel." },
-    { "tag": "Libra.Attractor", "description": "Pulls nearby things toward a point or shape." },
-    { "tag": "Libra.Trail", "description": "A stream or trail of particles that others can follow or glow near." },
-    { "tag": "Libra.Debris", "description": "Loose pieces that a force field can capture and swallow." }
+    { "tag": "Libera.Wind", "description": "Air movement: a velocity or force field." },
+    { "tag": "Libera.Heat", "description": "Temperature or heat influence." },
+    { "tag": "Libera.Danger", "description": "Areas that hurt or repel." },
+    { "tag": "Libera.Attractor", "description": "Pulls nearby things toward a point or shape." },
+    { "tag": "Libera.Trail", "description": "A stream or trail of particles that others can follow or glow near." },
+    { "tag": "Libera.Debris", "description": "Loose pieces that a force field can capture and swallow." }
   ]
 }

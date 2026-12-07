@@ -1,0 +1,267 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "LiberaRuntimeTypes.h"
+#include "LiberaSpawnableComponent.h"
+#include <cstddef>
+
+#include "LiberaEffectComponent.generated.h"
+
+namespace liberafx::host { struct ParameterDeltaUpdate; }
+class ULiberaGpuEffectAsset;
+class ULiberaGpuEffectRuntime;
+class UCameraComponent;
+
+UCLASS(ClassGroup = (Effects), meta = (BlueprintSpawnableComponent, DisplayName = "Libera Effect"))
+class LIBERARUNTIMEFORUNREAL_API ULiberaEffectComponent : public UActorComponent
+{
+    GENERATED_BODY()
+
+public:
+    void ClearPreviewDebugDraw();
+    ULiberaEffectComponent();
+    virtual ~ULiberaEffectComponent() override;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (EditCondition = "GpuEffect == nullptr"))
+    TObjectPtr<ULiberaSpawnableAsset> Package;
+
+
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (EditCondition = "Package == nullptr"))
+    TObjectPtr<ULiberaGpuEffectAsset> GpuEffect;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates")
+    FIntVector EffectAxes = FIntVector(2, 3, 1);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
+    double HostUnitsPerMetre = 100;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    bool bUseSharedSimulation = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaSpawnableAssetBinding> AssetBindings;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
+    float GpuSpawnPerSecond = 100;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
+    int32 GpuEmitterSeed = 1;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
+    int32 MaxActivePerTemplate = 32;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1024"))
+    int64 MemoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
+    int32 EventCapacity = 256;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1", DisplayName = "Instruction Budget"))
+    int32 PackageInstructionBudget = 10000;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bRootFinished = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    FString LastError;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaSpawnableHostEvent OnHostEvent;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaGameIoEvent OnGameIoEvent;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaSpawnableRuntimeError OnRuntimeError;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    bool bAutoPlay = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
+    double PlayRate = 1;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
+    TObjectPtr<UCameraComponent> EffectCameraOverride;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    double TimeSeconds = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    double LastEvaluatedTimeSeconds = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bIsPlaying = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
+
+    // Read values in this game-thread event, before the next asynchronous evaluation starts.
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaEvaluationCompleted OnEvaluationCompleted;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult SetPackage(ULiberaSpawnableAsset* newPackage);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult SetGpuEffect(ULiberaGpuEffectAsset* newEffect);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult RequestNaturalEnd();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ForceTerminate();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ForceTerminateChild(FGuid containerId, int64 instanceId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult NotifyEndRequest(FGuid userSignalNodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult NotifyChildEndRequest(FGuid containerId, int64 instanceId, FGuid userSignalNodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult DispatchNodeSignal(FGuid nodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignal(const FString& name);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameProperty(const FString& name, const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
+    ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
+    ELiberaRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
+        FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
+        FVector4& value, int32& componentCount) const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetRenderObjectCount() const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetNativeDrawPrimitiveCount() const;
+
+    void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
+        int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
+        int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
+
+    void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
+        TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
+    void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetGpuInstanceCount() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult Play(bool bRestart = true);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    void Pause();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    void Stop();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult EvaluateAtTime(double evaluationTimeSeconds);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Debugger")
+    ELiberaRuntimeResult AttachExecutionDebugger(const FString& invitation);
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Debugger")
+    int64 GetPackageDebuggerGeneration() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Debugger")
+    ELiberaRuntimeResult AttachPackageDebugger(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& invitation);
+
+    UFUNCTION(BlueprintCallable, CallInEditor, Category = "Libera Runtime|Debugger")
+    void DetachExecutionDebugger();
+
+#if WITH_EDITORONLY_DATA
+    UPROPERTY(EditInstanceOnly, Transient, NonTransactional, Category = "Libera Runtime|Debugger")
+    FString LocalDebuggerInvitation;
+#endif
+
+    UFUNCTION(CallInEditor, Category = "Libera Runtime|Debugger")
+    void AttachLocalDebugger();
+
+    ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
+        std::size_t updateCount);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool GetScalar(FGuid nodeId, double& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool GetVector2(FGuid nodeId, FVector2D& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool GetVector3(FGuid nodeId, FVector& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool GetVector4(FGuid nodeId, FVector4& value) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool GetLinearColor(FGuid nodeId, FLinearColor& value) const;
+
+    virtual void TickComponent(float deltaTime, ELevelTick tickType,
+        FActorComponentTickFunction* tickFunction) override;
+    virtual void BeginDestroy() override;
+    void OnUnregister() override;
+    void Deactivate() override;
+#if WITH_EDITOR
+    void PostEditChangeProperty(FPropertyChangedEvent& event) override;
+#endif
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
+    virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
+
+private:
+    bool bSuppressPreviewDebugDraw = false;
+    ELiberaRuntimeResult PlayPackage(bool bRestart);
+    ELiberaRuntimeResult EnsureGpuPlayback();
+    ELiberaRuntimeResult ReportPackageError(ELiberaRuntimeResult result, const FString& message);
+    void SyncPackageState();
+    void ReleasePackagePlayback();
+    void ReleaseGpuPlayback();
+    UFUNCTION()
+    void ForwardHostEvent(const FLiberaSpawnableHostEvent& event);
+    UFUNCTION()
+    void ForwardGameIoEvent(const FLiberaGameIoEvent& event);
+    UFUNCTION()
+    void ForwardRuntimeError(ELiberaRuntimeResult result);
+    UPROPERTY(Transient)
+    TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
+    UPROPERTY(Transient)
+    TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
+    bool bStopping = false;
+    bool ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const;
+};

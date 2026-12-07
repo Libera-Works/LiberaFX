@@ -1,0 +1,180 @@
+// FluidRenderBridge: one Fluid 2D domain's GPU resources and passes on Godot's RenderingDevice
+// (render thread). Methods are in LiberaFxGodotFluid2DBridge.cpp.
+#pragma once
+#include "LiberaFxGodotFluid2D.h"
+#include "LiberaFxGodotCoordinates.h"
+#include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include "LiberaFluid2DShading.h"
+#include "liberafx/gpu/LbFluid2D.h"
+#include "LiberaFxGodotRenderTaskQueue.h"
+#include <godot_cpp/classes/quad_mesh.hpp>
+#include <godot_cpp/classes/rd_shader_source.hpp>
+#include <godot_cpp/classes/rd_shader_spirv.hpp>
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
+#include <godot_cpp/classes/rd_uniform.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/texture2drd.hpp>
+#include <godot_cpp/classes/thread.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/memory.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#endif
+#include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+#include <godot_cpp/variant/vector3.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <limits>
+#include <mutex>
+#include <utility>
+
+namespace liberafx::godot_adapter {
+namespace detail {
+
+using namespace godot;
+using liberafx::gpu::Fluid2DDispatch;
+using liberafx::gpu::Fluid2DField;
+using liberafx::gpu::Fluid2DFrame;
+using liberafx::gpu::Fluid2DPass;
+using liberafx::gpu::Fluid2DPlan;
+using liberafx::gpu::Fluid2DSettings;
+using liberafx::gpu::Fluid2DUniforms;
+
+constexpr auto passCount = 13u;
+constexpr auto fieldCount = 7u;
+constexpr auto uniformBytes = sizeof(Fluid2DUniforms);
+constexpr auto maximumActiveFluids = 16u;
+
+auto error(String& target, const String& message, Result result = Result::NotReady) -> Result;
+
+auto passIndex(Fluid2DPass pass) -> std::size_t;
+
+auto fieldIndex(Fluid2DField field) -> int;
+
+auto fieldRid(const std::array<RID, fieldCount>& fields, Fluid2DField field, const RID& dummy) -> RID;
+
+auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
+
+auto bufferUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
+
+auto imageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
+
+struct FluidResources final {
+    std::array<RID, fieldCount> fields{};
+    RID output;
+    RID fieldOutput;
+    RID colorOutput;
+    RID uniforms;
+    std::vector<RID> uniformSets;
+    std::shared_ptr<double> simulationTime = std::make_shared<double>(0);
+};
+
+class FluidRenderBridge final : public RefCounted {
+    GDCLASS(FluidRenderBridge, RefCounted)
+
+public:
+    FluidRenderBridge()
+    {
+        queue_.instantiate();
+    }
+
+    static void _bind_methods()
+    {
+    }
+
+    auto initialize(String& detail) -> Result;
+
+    auto allocate(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
+        FluidResources& output, String& error) -> Result;
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
+        std::array<PackedByteArray, fieldCount>& output, String& detail) -> Result;
+
+    auto testRebuildUniformSets(FluidResources& resources, const Fluid2DPlan& plan,
+        String& detail) -> Result;
+
+    auto testZeroVelocity(const FluidResources& resources, std::uint64_t fieldBytes,
+        String& detail) -> Result;
+#endif
+
+    void dispatch(const FluidResources& resources, const Fluid2DSettings& settings,
+        const Fluid2DPlan& plan, const Fluid2DFrame& frame)
+    {
+        enqueue([this, resources, settings, plan, frame]() {
+            dispatchOnRenderThread(resources, settings, plan, frame);
+        });
+    }
+
+    auto release(FluidResources resources, String& error) -> Result;
+
+    void shutdown();
+
+    auto hasError(String& error) -> bool
+    {
+        std::lock_guard<std::mutex> lock(errorMutex_);
+        if (asyncError_.is_empty()) {
+            return false;
+        }
+        error = asyncError_;
+        asyncError_ = String{};
+        return true;
+    }
+
+private:
+    using Task = std::function<void()>;
+
+    void enqueue(Task task)
+    {
+        if (!queue_->enqueue(std::move(task)))
+        {
+            recordError("Godot RenderingServer is unavailable");
+        }
+    }
+
+    void recordError(const String& detail)
+    {
+        std::lock_guard<std::mutex> lock(errorMutex_);
+        if (asyncError_.is_empty()) {
+            asyncError_ = detail;
+        }
+    }
+
+    auto initializeOnRenderThread(String& detail) -> Result;
+
+    auto allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
+        FluidResources& resources, String& detail) -> Result;
+
+    void dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
+        const Fluid2DPlan& plan, const Fluid2DFrame& frame);
+
+    void releaseOnRenderThread(FluidResources& resources);
+
+    void releasePipelineResources();
+
+    Ref<GpuRenderTaskQueue> queue_;
+    std::mutex errorMutex_;
+    String asyncError_;
+    RenderingDevice* device_ = nullptr; // The renderer owns the global device.
+    std::array<RID, passCount> shaders_{};
+    std::array<RID, passCount> pipelines_{};
+    RID dummy_;};
+
+} // namespace detail
+} // namespace liberafx::godot_adapter

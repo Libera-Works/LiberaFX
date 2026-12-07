@@ -41,7 +41,7 @@ struct SequentialStorage final {
 // Initializes an empty state for a new lifetime. Domain particle must be zero,
 // scope and generation nonzero. Discard old snapshots separately; reset does
 // not modify their storage or synchronize readers.
-LIBRA_RUNTIME_CORE_API Result resetSequential(NodeRef domain, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result resetSequential(NodeRef domain, std::uint32_t relation,
     SequentialState& state) noexcept;
 
 // Apply every spawn and death in actual order, including particles both born
@@ -68,7 +68,7 @@ LIBRA_RUNTIME_CORE_API Result resetSequential(NodeRef domain, std::uint32_t rela
 // allocation or internal synchronization. Keep old storage immutable until
 // every renderer/reader has finished; then it may be reused. Runtime is
 // O((events + 1) * (nodes + edges + groups)); caller must bound work.
-LIBRA_RUNTIME_CORE_API Result updateSequential(const SequentialState& previous,
+LIBERA_RUNTIME_CORE_API Result updateSequential(const SequentialState& previous,
     const SequentialEvent* events, std::size_t eventCount,
     const Node* finalNodes, std::size_t finalCount, SequentialStorage output,
     SequentialState& next) noexcept;

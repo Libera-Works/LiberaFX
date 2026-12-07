@@ -1,5 +1,5 @@
 using System.Text.Json;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
@@ -8,7 +8,7 @@ namespace LiberaFx.Tests;
 
 /// <summary>
 /// --unity-gpu-fixtures DIR: GPU Particle deliveries for the low-level Unity GPU checks
-/// (LibraGpuVerification, LibraGpuScopedVerification, LibraGpuPlayModeVerification).
+/// (LiberaGpuVerification, LiberaGpuScopedVerification, LiberaGpuPlayModeVerification).
 /// Each file is one program's executable delivery: canonical IR, metadata, the Spawn/Update LGPK
 /// packets and the sprite's compiled Render Graph, exactly as a package carries it.
 /// </summary>

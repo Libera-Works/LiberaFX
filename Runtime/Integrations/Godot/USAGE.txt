@@ -40,7 +40,7 @@ and a separate godot-cpp checkout that provides the 4.7 API:
 
 Copy liberafx.gdextension and bin\liberafx_godot.dll into your Godot project
 with that relative layout; open the project in Godot to discover the
-extension. Add a LibraEffectPlayer node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
+extension. Add a LiberaEffectPlayer node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
 a copy of godot-cpp.
 
 Convert graphs offline using the authoring repository:
@@ -49,7 +49,7 @@ Convert graphs offline using the authoring repository:
 
 Play the exported `.lfxp` package from GDScript on the main thread after the player has entered the tree. Use the package-only entry point; the file suffix does not bypass package validation:
 
-  var result: int = $LibraEffectPlayer.play(FileAccess.get_file_as_bytes("res://effect.lfxp"))
+  var result: int = $LiberaEffectPlayer.play(FileAccess.get_file_as_bytes("res://effect.lfxp"))
   if result != 0:
       push_error("LIBERA FX could not play the effect: %d" % result)
 
@@ -66,7 +66,7 @@ values to drive Godot properties from your scene script.
 The explicit package entry point accepts the compiled `.lfxp` package bytes:
 
   var package := FileAccess.get_file_as_bytes("res://effect.lfxp")
-  var result: int = $LibraEffectPlayer.play_package(package)
+  var result: int = $LiberaEffectPlayer.play_package(package)
   if result != 0:
       push_error("LIBERA FX package could not play: %d" % result)
 
@@ -121,9 +121,9 @@ Named Game I/O is available for packages:
 ModelDraw and SpriteDraw/SpriteAnimation/SpriteComposition are supported by the
 CPU package renderer using explicit in-memory Godot resource bindings:
 
-  $LibraEffectPlayer.set_mesh_binding(
+  $LiberaEffectPlayer.set_mesh_binding(
       "/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-  $LibraEffectPlayer.set_texture_binding(
+  $LiberaEffectPlayer.set_texture_binding(
       "/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 
 Each identity must exactly match the draw's compiled `assetPath`. Bindings
@@ -162,9 +162,9 @@ transform, scenario and visibility even while the player and SceneTree are
 paused. The nearest Node3D ancestor of the playback Node supplies the owner
 transform and visibility across the intervening non-spatial playback Node.
 Leaving the scene tree still stops playback. The root scope is named
-`LibraFxRootScope`; a
+`LiberaFxRootScope`; a
 replacement started before the previous queued scope is freed receives a
-`LibraFxRootScope_<n>` name to avoid ambiguous siblings.
+`LiberaFxRootScope_<n>` name to avoid ambiguous siblings.
 
 Ribbon Draw is supported in this package renderer for
 root and spawned-child scopes. Bind its compiled texture identity explicitly
@@ -317,13 +317,13 @@ lifetime. The 23x37 fixture checks ceil-sized GPU dispatch on odd dimensions.
 Run on a real display with Vulkan and Forward+ or Mobile (do not use the test
 project's default Compatibility renderer):
 
-  godot --path C:\LibraBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://fluid_2d_gpu_smoke.gd
+  godot --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://fluid_2d_gpu_smoke.gd
 
 For a production build with `LIBERAFX_GODOT_TEST_HOOKS=OFF`, run the dedicated
 compiled-Matrix check (it uses the same two matrix fixtures but no test-only
 API):
 
-  godot --path C:\LibraBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://fluid_2d_matrix_production_smoke.gd
+  godot --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://fluid_2d_matrix_production_smoke.gd
 
 The current acceptance fixtures are under
 `G:\LfxV\fluid2d-parent\fixtures-active`. Compatibility and null
@@ -339,7 +339,7 @@ per-frame readback.
 
 Run the canonical math/noise device comparison separately. It exports the
 shared CPU references and LGPK packets in a fresh scratch project, then
-dispatches the generated GpuParticle shader (src\Gpu\Shaders\LibraGpuParticle.h)
+dispatches the generated GpuParticle shader (src\Gpu\Shaders\LiberaGpuParticle.h)
 and compares readback:
 
   Runtime\Integrations\Godot\Tests\RunGpuCanonical.ps1 -ArtifactDirectory C:\LiberaBuild\GodotCanonical -GodotExecutable C:\Godot\godot_console.exe
@@ -347,15 +347,15 @@ and compares readback:
 Local package preview and execution debugging
 ----------------------------------------------
 
-Use an idle, dedicated `LibraEffectPlayer` in the running Godot scene. Configure mesh, texture and material bindings before connecting. Add a Node with `liberafx_live_preview.gd`, keep `liberafx_package_preview.gd` beside it, and call `connect_package_local(player, invitation_json, public_certificate_pem)`. The invitation and certificate come from the editor's Preview Connections window; keep the invitation private. The player must expose `get_playback_generation()`, and it must not already be in use. Do not separately play, stop or advance the dedicated player while it is attached.
+Use an idle, dedicated `LiberaEffectPlayer` in the running Godot scene. Configure mesh, texture and material bindings before connecting. Add a Node with `liberafx_live_preview.gd`, keep `liberafx_package_preview.gd` beside it, and call `connect_package_local(player, invitation_json, public_certificate_pem)`. The invitation and certificate come from the editor's Preview Connections window; keep the invitation private. The player must expose `get_playback_generation()`, and it must not already be in use. Do not separately play, stop or advance the dedicated player while it is attached.
 
 The connection sends compiled `.lfxp` packages to compatible package-preview peers over the authenticated local WSS connection. Program edits replace the package; timeline updates advance it at up to 60 steps per frame. Backward seeks rebuild it and replay at steps of at most 1/60 second, with a 120-second limit. Catch-up may lag the editor and does not promise frame-exact or deterministic GPU playback. Missing resources and unsupported features are reported, not substituted. Connect `preview_error` and `frame_rejected` to surface failures.
 
-For package breakpoints, configure the same mesh, texture and material bindings on `LibraFxDebugPlayer`, then call `load_package(lfxp_bytes)`. Select the root with `container_id=""` and `instance_id=0`, or obtain a child identity by advancing and reading `next_package_event()`. Use the current `get_debugger_generation()` and a fresh execution-debug invitation with `attach_package_debugger(generation, container_id, instance_id, invitation)`. Call `poll()` regularly to present completed jobs. While a worker is paused, the scene keeps the last committed render state. Wait for an idle job before reading package values or dispatching signals.
+For package breakpoints, configure the same mesh, texture and material bindings on `LiberaFxDebugPlayer`, then call `load_package(lfxp_bytes)`. Select the root with `container_id=""` and `instance_id=0`, or obtain a child identity by advancing and reading `next_package_event()`. Use the current `get_debugger_generation()` and a fresh execution-debug invitation with `attach_package_debugger(generation, container_id, instance_id, invitation)`. Call `poll()` regularly to present completed jobs. While a worker is paused, the scene keeps the last committed render state. Wait for an idle job before reading package values or dispatching signals.
 
 To exercise a real editor breakpoint on Windows, copy `Tests\breakpoint_smoke.gd` beside the DLL in the scratch project. Run with isolated `LIBERAFX_DATA_ROOT` and Godot user data:
 
-  dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-breakpoint C:\Godot\godot_console.exe C:\LibraBuild\Smoke
+  dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-breakpoint C:\Godot\godot_console.exe C:\LiberaBuild\Smoke
 
 The test uses the editor's execution-debug service and requires an authored root breakpoint to pause a real Godot worker; it checks that the scene stays visible before sending Resume.
 
@@ -398,7 +398,7 @@ CPU Spawnable / Game I/O regression:
    Also put a valid package containing a non-empty GPU payload at
    `res://unsupported_gpu.lfxp`. Copy the extension DLL layout above.
 4. Run Godot 4.7 with:
-   --headless --path C:\LibraBuild\Smoke --script res://package_smoke.gd --quit-after 120
+   --headless --path C:\LiberaBuild\Smoke --script res://package_smoke.gd --quit-after 120
    Expect "PASS: Godot played CPU .lfxp and routed named Game I/O".
 5. The script checks the fixture's separate `cameraPosition` (3 lanes) and
    `cameraValid` (1 lane) outputs. It tests a valid explicit Camera3D path,
@@ -412,13 +412,13 @@ Root/child ModelDraw regression:
 
 1. Use an isolated absolute `LIBERAFX_DATA_ROOT` and generate the existing
    adapter fixture:
-   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --spawnable-package-binary C:\LibraBuild\Fixtures\spawnable.lfxp
+   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --spawnable-package-binary C:\LiberaBuild\Fixtures\spawnable.lfxp
    This writes `spawnable.adapter.lfxp` and `spawnable.adapter.ids.json`.
 2. Copy these to the scratch Godot project as `adapter.lfxp` and
    `adapter.ids.json`, along with the extension DLL layout. The smoke script
    uses `rootSignalNodeId` from the generated IDs to spawn the child draw.
 3. Run Godot 4.7 with:
-   --headless --path C:\LibraBuild\Smoke --script res://model_draw_smoke.gd --quit-after 120
+   --headless --path C:\LiberaBuild\Smoke --script res://model_draw_smoke.gd --quit-after 120
    The test explicitly binds a Godot BoxMesh to
    `/Engine/BasicShapes/Cube.Cube`, checks missing-binding rejection, and
    verifies direct root/child server instances, absence of per-draw render
@@ -429,11 +429,11 @@ Sprite Composition smoke test:
 
 1. Use an isolated absolute `LIBERAFX_DATA_ROOT` and generate the compiler
    fixture with:
-   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --sprite-composition C:\LibraBuild\Fixtures\GodotSprites
+   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --sprite-composition C:\LiberaBuild\Fixtures\GodotSprites
 2. Copy `composition.lfxp` from that directory into the scratch Godot project,
    along with `Tests\sprite_smoke.gd` and the extension DLL layout.
 3. Run Godot 4.7.2 with:
-   --headless --path C:\LibraBuild\Smoke --script res://sprite_smoke.gd --quit-after 120
+   --headless --path C:\LiberaBuild\Smoke --script res://sprite_smoke.gd --quit-after 120
    Expect "PASS: Godot admitted explicit Texture2D sprite composition as direct RenderingServer instances".
    The test creates a 64x32 in-memory ImageTexture, checks binding lifetime,
    advances the animation, and verifies there are two direct instances but no
@@ -464,12 +464,12 @@ Ribbon dynamic-mesh smoke:
    ModelDraw regression above.
 2. Create an isolated synthetic Ribbon package:
    pwsh -File Runtime\Integrations\Godot\Tests\CreateRibbonSmokeFixture.ps1 `
-     -BasePackage C:\LibraBuild\Fixtures\spawnable.adapter.lfxp `
-     -OutputPackage C:\LibraBuild\Smoke\ribbon.lfxp
+     -BasePackage C:\LiberaBuild\Fixtures\spawnable.adapter.lfxp `
+     -OutputPackage C:\LiberaBuild\Smoke\ribbon.lfxp
    Copy `Tests\ribbon_render_submission_smoke.gd` to the same scratch
    Godot project.
 3. Run Godot 4.7.2 with:
-   --headless --path C:\LibraBuild\Smoke --script res://ribbon_render_submission_smoke.gd --quit-after 120
+   --headless --path C:\LiberaBuild\Smoke --script res://ribbon_render_submission_smoke.gd --quit-after 120
    This checks direct-instance admission, a first dynamic ArrayMesh surface,
    and a second in-place vertex/attribute/index update. It does not assert
    pixels or camera-facing/history behavior.
@@ -516,7 +516,7 @@ For the CPU direct-submission smoke, copy the isolated
 `cpu-particles.lfxp` fixture to the scratch project as `cpu-particles.lfxp`,
 copy `Tests\cpu_render_submission_smoke.gd`, and run:
 
-  --headless --path C:\LibraBuild\Smoke --script res://cpu_render_submission_smoke.gd --quit-after 120
+  --headless --path C:\LiberaBuild\Smoke --script res://cpu_render_submission_smoke.gd --quit-after 120
 
 The script reports direct-instance, MultiMesh batch, bulk-upload and
 transferred-record counts, checks that no CPU render Nodes were added, and

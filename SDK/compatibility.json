@@ -7,7 +7,7 @@
   "spawnablePackageVersion": 13,
   "maximumGpuExecutablePayloadVersion": 4,
   "unity": {
-    "package": "works.libra.liberafx",
+    "package": "works.libera.liberafx",
     "minimumDeclaredEditor": "6000.0",
     "targetLts": "6000.0",
     "previouslyExercised": "7000-series editor, URP and Built-in RP fallback, D3D11",
@@ -17,7 +17,7 @@
   "unreal": {
     "minimumEditor": "5.7",
     "supportedVersions": ["5.7", "5.8", "5.9"],
-    "plugin": "LibraRuntimeForUnreal",
+    "plugin": "LiberaRuntimeForUnreal",
     "portableCompiler": "Clang",
     "finalWindowsIntegrationCompiler": "MSVC"
   },

@@ -23,7 +23,7 @@ Existing CPU/GPU Warmup settings and behavior are not redefined here.
 
 Emission end (implemented statically, not built or run): the native host
 reports `SpawnableHost::scopeEmissionEnd` (C ABI
-`libra_spawnable_host_scope_emission_end`). Root: natural-end request or
+`libera_spawnable_host_scope_emission_end`). Root: natural-end request or
 expiry, AutoDestroy end, stop or finish. Child: start + Life Time, or the
 root stop/finish time; a root natural end alone does not stop children,
 matching CPU. Unity, Unreal and Godot GPU adapters limit continuous births to

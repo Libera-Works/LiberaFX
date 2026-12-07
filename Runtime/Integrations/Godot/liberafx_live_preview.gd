@@ -1,5 +1,5 @@
 extends Node
-## Connects a local editor to a dedicated LibraEffectPlayer.
+## Connects a local editor to a dedicated LiberaEffectPlayer.
 
 signal connection_closed
 signal frame_rejected(result: int)
@@ -34,7 +34,7 @@ func connect_package_local(player: Node, invitation: String, public_pem: String)
 	if package_script == null:
 		return ERR_FILE_NOT_FOUND
 	var info: Variant = JSON.parse_string(invitation)
-	if not info is Dictionary or info.get("type") != "librafx_preview_connection" or info.get("version") != 1:
+	if not info is Dictionary or info.get("type") != "liberafx_preview_connection" or info.get("version") != 1:
 		return ERR_INVALID_DATA
 	var host: String = str(info.get("host", ""))
 	var port_value: Variant = info.get("port")

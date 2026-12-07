@@ -1,0 +1,1058 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "0.1.0",
+  "shaderAbi": 1,
+  "backend": "godot",
+  "shaders": [
+    {
+      "module": "fluid-2d-shading",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Fluid2D/LiberaFluid2DShading.h",
+      "bindings": []
+    },
+    {
+      "module": "fluid-2d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fluid2D/LiberaFluid2DShaderSource.h",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "_Read0",
+          "slot": 0
+        },
+        {
+          "name": "Read1",
+          "engineName": "_Read1",
+          "slot": 1
+        },
+        {
+          "name": "Write0",
+          "engineName": "_Write0",
+          "slot": 2
+        },
+        {
+          "name": "Write1",
+          "engineName": "_Write1",
+          "slot": 3
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 4
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 5
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        },
+        {
+          "name": "Force",
+          "engineName": "pc.Force",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "pc.Model",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "pc.Reaction",
+          "slot": -1
+        },
+        {
+          "name": "ForceNodes",
+          "engineName": "pc.ForceNodes",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-field-reduce",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": 1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "pc.SlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "pc.Cell",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-particle",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": 1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": 2
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": 3
+        },
+        {
+          "name": "VolumeFields",
+          "engineName": "_VolumeFields",
+          "slot": 4
+        },
+        {
+          "name": "WorldFieldData",
+          "engineName": "_WorldFieldData",
+          "slot": 5
+        },
+        {
+          "name": "Trace",
+          "engineName": "_Trace",
+          "slot": 6
+        },
+        {
+          "name": "FieldMappings",
+          "engineName": "_FieldMappings",
+          "slot": 7
+        },
+        {
+          "name": "FlowMap0",
+          "engineName": "_FlowMap0",
+          "slot": 8
+        },
+        {
+          "name": "FlowMap1",
+          "engineName": "_FlowMap1",
+          "slot": 9
+        },
+        {
+          "name": "FlowMap2",
+          "engineName": "_FlowMap2",
+          "slot": 10
+        },
+        {
+          "name": "FlowMap3",
+          "engineName": "_FlowMap3",
+          "slot": 11
+        },
+        {
+          "name": "FlowMap4",
+          "engineName": "_FlowMap4",
+          "slot": 12
+        },
+        {
+          "name": "FlowMap5",
+          "engineName": "_FlowMap5",
+          "slot": 13
+        },
+        {
+          "name": "FlowMap6",
+          "engineName": "_FlowMap6",
+          "slot": 14
+        },
+        {
+          "name": "FlowMap7",
+          "engineName": "_FlowMap7",
+          "slot": 15
+        },
+        {
+          "name": "FlowMap8",
+          "engineName": "_FlowMap8",
+          "slot": 16
+        },
+        {
+          "name": "FlowMap9",
+          "engineName": "_FlowMap9",
+          "slot": 17
+        },
+        {
+          "name": "FlowMap10",
+          "engineName": "_FlowMap10",
+          "slot": 18
+        },
+        {
+          "name": "FlowMap11",
+          "engineName": "_FlowMap11",
+          "slot": 19
+        },
+        {
+          "name": "FlowMap12",
+          "engineName": "_FlowMap12",
+          "slot": 20
+        },
+        {
+          "name": "FlowMap13",
+          "engineName": "_FlowMap13",
+          "slot": 21
+        },
+        {
+          "name": "FlowMap14",
+          "engineName": "_FlowMap14",
+          "slot": 22
+        },
+        {
+          "name": "FlowMap15",
+          "engineName": "_FlowMap15",
+          "slot": 23
+        },
+        {
+          "name": "FlowMap16",
+          "engineName": "_FlowMap16",
+          "slot": 24
+        },
+        {
+          "name": "FlowMap17",
+          "engineName": "_FlowMap17",
+          "slot": 25
+        },
+        {
+          "name": "FlowMap18",
+          "engineName": "_FlowMap18",
+          "slot": 26
+        },
+        {
+          "name": "FlowMap19",
+          "engineName": "_FlowMap19",
+          "slot": 27
+        },
+        {
+          "name": "FlowMap20",
+          "engineName": "_FlowMap20",
+          "slot": 28
+        },
+        {
+          "name": "FlowMap21",
+          "engineName": "_FlowMap21",
+          "slot": 29
+        },
+        {
+          "name": "FlowMap22",
+          "engineName": "_FlowMap22",
+          "slot": 30
+        },
+        {
+          "name": "FlowMap23",
+          "engineName": "_FlowMap23",
+          "slot": 31
+        },
+        {
+          "name": "FlowMap24",
+          "engineName": "_FlowMap24",
+          "slot": 32
+        },
+        {
+          "name": "FlowMap25",
+          "engineName": "_FlowMap25",
+          "slot": 33
+        },
+        {
+          "name": "FlowMap26",
+          "engineName": "_FlowMap26",
+          "slot": 34
+        },
+        {
+          "name": "FlowMap27",
+          "engineName": "_FlowMap27",
+          "slot": 35
+        },
+        {
+          "name": "FlowMap28",
+          "engineName": "_FlowMap28",
+          "slot": 36
+        },
+        {
+          "name": "FlowMap29",
+          "engineName": "_FlowMap29",
+          "slot": 37
+        },
+        {
+          "name": "FlowMap30",
+          "engineName": "_FlowMap30",
+          "slot": 38
+        },
+        {
+          "name": "FlowMap31",
+          "engineName": "_FlowMap31",
+          "slot": 39
+        },
+        {
+          "name": "FlowMap32",
+          "engineName": "_FlowMap32",
+          "slot": 40
+        },
+        {
+          "name": "FlowMap33",
+          "engineName": "_FlowMap33",
+          "slot": 41
+        },
+        {
+          "name": "FlowMap34",
+          "engineName": "_FlowMap34",
+          "slot": 42
+        },
+        {
+          "name": "FlowMap35",
+          "engineName": "_FlowMap35",
+          "slot": 43
+        },
+        {
+          "name": "FlowMap36",
+          "engineName": "_FlowMap36",
+          "slot": 44
+        },
+        {
+          "name": "FlowMap37",
+          "engineName": "_FlowMap37",
+          "slot": 45
+        },
+        {
+          "name": "FlowMap38",
+          "engineName": "_FlowMap38",
+          "slot": 46
+        },
+        {
+          "name": "FlowMap39",
+          "engineName": "_FlowMap39",
+          "slot": 47
+        },
+        {
+          "name": "FlowMap40",
+          "engineName": "_FlowMap40",
+          "slot": 48
+        },
+        {
+          "name": "FlowMap41",
+          "engineName": "_FlowMap41",
+          "slot": 49
+        },
+        {
+          "name": "FlowMap42",
+          "engineName": "_FlowMap42",
+          "slot": 50
+        },
+        {
+          "name": "FlowMap43",
+          "engineName": "_FlowMap43",
+          "slot": 51
+        },
+        {
+          "name": "FlowMap44",
+          "engineName": "_FlowMap44",
+          "slot": 52
+        },
+        {
+          "name": "FlowMap45",
+          "engineName": "_FlowMap45",
+          "slot": 53
+        },
+        {
+          "name": "FlowMap46",
+          "engineName": "_FlowMap46",
+          "slot": 54
+        },
+        {
+          "name": "FlowMap47",
+          "engineName": "_FlowMap47",
+          "slot": 55
+        },
+        {
+          "name": "FlowMap48",
+          "engineName": "_FlowMap48",
+          "slot": 56
+        },
+        {
+          "name": "FlowMap49",
+          "engineName": "_FlowMap49",
+          "slot": 57
+        },
+        {
+          "name": "FlowMap50",
+          "engineName": "_FlowMap50",
+          "slot": 58
+        },
+        {
+          "name": "FlowMap51",
+          "engineName": "_FlowMap51",
+          "slot": 59
+        },
+        {
+          "name": "FlowMap52",
+          "engineName": "_FlowMap52",
+          "slot": 60
+        },
+        {
+          "name": "FlowMap53",
+          "engineName": "_FlowMap53",
+          "slot": 61
+        },
+        {
+          "name": "FlowMap54",
+          "engineName": "_FlowMap54",
+          "slot": 62
+        },
+        {
+          "name": "FlowMap55",
+          "engineName": "_FlowMap55",
+          "slot": 63
+        },
+        {
+          "name": "FlowMap56",
+          "engineName": "_FlowMap56",
+          "slot": 64
+        },
+        {
+          "name": "FlowMap57",
+          "engineName": "_FlowMap57",
+          "slot": 65
+        },
+        {
+          "name": "FlowMap58",
+          "engineName": "_FlowMap58",
+          "slot": 66
+        },
+        {
+          "name": "FlowMap59",
+          "engineName": "_FlowMap59",
+          "slot": 67
+        },
+        {
+          "name": "FlowMap60",
+          "engineName": "_FlowMap60",
+          "slot": 68
+        },
+        {
+          "name": "FlowMap61",
+          "engineName": "_FlowMap61",
+          "slot": 69
+        },
+        {
+          "name": "FlowMap62",
+          "engineName": "_FlowMap62",
+          "slot": 70
+        },
+        {
+          "name": "FlowMap63",
+          "engineName": "_FlowMap63",
+          "slot": 71
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "pc.SpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "pc.SpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "DeltaTime",
+          "engineName": "pc.DeltaTime",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "EmitterSeed",
+          "engineName": "pc.EmitterSeed",
+          "slot": -1
+        },
+        {
+          "name": "FrameIndex",
+          "engineName": "pc.FrameIndex",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "pc.WorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "TracePass",
+          "engineName": "pc.TracePass",
+          "slot": -1
+        },
+        {
+          "name": "TraceCount",
+          "engineName": "pc.TraceCount",
+          "slot": -1
+        },
+        {
+          "name": "EmitterPosition",
+          "engineName": "pc.EmitterPosition",
+          "slot": -1
+        },
+        {
+          "name": "EmitterRows",
+          "engineName": "pc.EmitterRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-recorded-receipt",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuRecordedReceipt.h",
+      "bindings": [
+        {
+          "name": "SourceParticles",
+          "engineName": "_SourceParticles",
+          "slot": 0
+        },
+        {
+          "name": "CandidateParticles",
+          "engineName": "_CandidateParticles",
+          "slot": 1
+        },
+        {
+          "name": "SourceIds",
+          "engineName": "_SourceIds",
+          "slot": 2
+        },
+        {
+          "name": "SourceReceipt",
+          "engineName": "_SourceReceipt",
+          "slot": 3
+        },
+        {
+          "name": "ExecutionTrace",
+          "engineName": "_ExecutionTrace",
+          "slot": 4
+        },
+        {
+          "name": "CandidateIds",
+          "engineName": "_CandidateIds",
+          "slot": 5
+        },
+        {
+          "name": "ExpectedBirths",
+          "engineName": "_ExpectedBirths",
+          "slot": 6
+        },
+        {
+          "name": "Receipt",
+          "engineName": "_Receipt",
+          "slot": 7
+        },
+        {
+          "name": "FrameSelector",
+          "engineName": "_FrameSelector",
+          "slot": 8
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "pc.SpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "pc.SpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedPasses",
+          "engineName": "pc.ExpectedPasses",
+          "slot": -1
+        },
+        {
+          "name": "Bootstrap",
+          "engineName": "pc.Bootstrap",
+          "slot": -1
+        },
+        {
+          "name": "SourceSelector",
+          "engineName": "pc.SourceSelector",
+          "slot": -1
+        },
+        {
+          "name": "Phase",
+          "engineName": "pc.Phase",
+          "slot": -1
+        },
+        {
+          "name": "Scope",
+          "engineName": "pc.Scope",
+          "slot": -1
+        },
+        {
+          "name": "Nonce",
+          "engineName": "pc.Nonce",
+          "slot": -1
+        },
+        {
+          "name": "SourceNonce",
+          "engineName": "pc.SourceNonce",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-render-graph",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": 1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": 2
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 3
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 4
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "SizeScale",
+          "engineName": "pc.SizeScale",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "pc.Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-draw",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyDraw.h",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Texture",
+          "engineName": "_Texture",
+          "slot": 3
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 4
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "pc.SimToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "pc.PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "pc.Up",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "pc.Facing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "pc.Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "pc.WidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-publish",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyPublish.h",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 3
+        },
+        {
+          "name": "Width",
+          "engineName": "pc.Width",
+          "slot": -1
+        },
+        {
+          "name": "Texels",
+          "engineName": "pc.Texels",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-strip",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h",
+      "bindings": []
+    },
+    {
+      "module": "gpu-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopology.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "History",
+          "engineName": "_History",
+          "slot": 1
+        },
+        {
+          "name": "Meta",
+          "engineName": "_Meta",
+          "slot": 2
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 3
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 4
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 5
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "pc.Rule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "pc.TrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "pc.Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "pc.UvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "pc.Reset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "pc.MaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "pc.MinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "pc.MaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "pc.TailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "pc.TailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "pc.WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "pc.RepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "pc.Tint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "pc.Center",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "particle-sprite",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LiberaParticleSprite.h",
+      "bindings": []
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Procedural/LiberaProceduralShaderSource.h",
+      "bindings": [
+        {
+          "name": "Operations",
+          "engineName": "_Operations",
+          "slot": 0
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "_Texture0",
+          "slot": 2
+        },
+        {
+          "name": "Texture1",
+          "engineName": "_Texture1",
+          "slot": 3
+        },
+        {
+          "name": "Texture2",
+          "engineName": "_Texture2",
+          "slot": 4
+        },
+        {
+          "name": "Texture3",
+          "engineName": "_Texture3",
+          "slot": 5
+        },
+        {
+          "name": "OperationCount",
+          "engineName": "pc.OperationCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputRegister",
+          "engineName": "pc.OutputRegister",
+          "slot": -1
+        },
+        {
+          "name": "Resolution",
+          "engineName": "pc.Resolution",
+          "slot": -1
+        },
+        {
+          "name": "LocalTime",
+          "engineName": "pc.LocalTime",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Procedural/LiberaProceduralMaterialShader.h",
+      "bindings": []
+    }
+  ]
+}

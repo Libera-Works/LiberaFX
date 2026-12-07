@@ -15,7 +15,7 @@ struct PreviewConnectionInvitation final {
     std::string certificateFingerprint;
 };
 
-[[nodiscard]] LIBRA_RUNTIME_CORE_API auto parsePreviewConnectionInvitation(
+[[nodiscard]] LIBERA_RUNTIME_CORE_API auto parsePreviewConnectionInvitation(
     const char* jsonUtf8,
     std::size_t length,
     PreviewConnectionInvitation& outInvitation,

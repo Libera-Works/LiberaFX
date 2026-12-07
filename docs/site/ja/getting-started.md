@@ -12,7 +12,7 @@ title: 導入と最初の起動
 
 ## 1. エディターを導入する
 
-[GitHub Releases](https://github.com/Libra-Works/LibraFX/releases)から、使うOS向けの配布物を選びます。
+[GitHub Releases](https://github.com/Libera-Works/LiberaFX/releases)から、使うOS向けの配布物を選びます。
 エディターとSDKは**同じリリース**のものを使ってください。
 既存の環境を更新する場合は、先に[リリースノート](release-notes.md)を確認します。
 
@@ -49,7 +49,7 @@ UnrealはソースプラグインのEditorビルドが必要です。[SDKの導�
 
 | エンジン | 最初に使うもの |
 | --- | --- |
-| Unreal Engine | 専用の **LIBERA FX Preview** ウィンドウと **Connect to Libra**。 |
+| Unreal Engine | 専用の **LIBERA FX Preview** ウィンドウと **Connect to Libera**。 |
 | Unity | SDKのエディタープレビューを有効にし、プロジェクトの素材を割り当てます。 |
 | Godot | SDKのPlayerと、スクリプトによるプレビュー接続を使います。 |
 

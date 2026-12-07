@@ -710,7 +710,7 @@ auto CpuParticleWorld::topologySnapshot(const std::uint8_t systemId[16],
 }
 
 auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t first,
-    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
+    LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
 {
     written = 0;
     if (!systemId || !values || capacity == 0)
@@ -732,7 +732,7 @@ auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t
         {
             const auto slot = system->activeIndices[first + i];
             const auto& data = system->particleData;
-            auto out = LibraParticleMaterialValues{};
+            auto out = LiberaParticleMaterialValues{};
             out.standard[0] = data.life[slot] > 0 ? static_cast<float>(std::clamp(data.age[slot] / data.life[slot], 0.0, 1.0)) : 0;
             out.standard[1] = static_cast<float>(data.age[slot]);
             out.standard[2] = static_cast<float>(data.life[slot]);

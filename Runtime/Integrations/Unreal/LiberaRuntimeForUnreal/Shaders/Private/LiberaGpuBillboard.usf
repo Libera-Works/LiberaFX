@@ -1,0 +1,134 @@
+#include "/Engine/Public/Platform.ush"
+#ifndef LIBERA_GPU_SELECTED
+#define LIBERA_GPU_SELECTED 0
+#endif
+#define LIBERA_GPU_PARTICLE_CUSTOM 1
+#include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
+
+struct LiberaParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+
+StructuredBuffer<LiberaParticle> ParticleData;
+#if LIBERA_GPU_SELECTED
+StructuredBuffer<uint> SelectedReceipt;
+StructuredBuffer<uint> SelectedSelector;
+uint ExpectedSelector;
+#endif
+StructuredBuffer<float4> SpriteData;
+uint SpriteEnabled;
+float4 LiberaSpriteRead(uint index) { return SpriteData[index]; }
+#include "/LiberaGpu/Private/LiberaParticleSprite.ush"
+float4x4 ViewProjection;
+float3 PreViewTranslation;
+// Render Graph outputs for this view (Sprite contract), written by LiberaGpuRenderGraph.usf.
+StructuredBuffer<float> RenderOutputs;
+uint RenderStride;
+uint4 RenderSlots; // position, right, up, size
+uint RenderColorSlot;
+// Effect world space to host world space (positions transformed, directions rotated, lengths scaled).
+float4 EffectToHost0;
+float4 EffectToHost1;
+float4 EffectToHost2;
+float UnitsPerMetre;
+Texture2D BillboardTexture;
+uint TextureFlags;
+SamplerState BillboardSampler;
+Texture2D PixelProgram;
+Texture2D PixelTexture0;
+Texture2D PixelTexture1;
+Texture2D PixelTexture2;
+Texture2D PixelTexture3;
+uint PixelCount;
+uint PixelOutput;
+float PixelTime;
+float PixelEmission;
+
+struct VertexOutput
+{
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+    float4 color : COLOR0;
+    float4 standard : TEXCOORD2;
+    float4 custom0 : TEXCOORD3;
+    nointerpolation uint particleIndex : TEXCOORD4;
+};
+
+VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
+{
+#if LIBERA_GPU_SELECTED
+    uint source = SelectedReceipt[6];
+    uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);
+    if (SelectedReceipt[0] != 1u || ExpectedSelector == 0u ||
+        SelectedSelector[0] != ExpectedSelector || target != ExpectedSelector)
+    {
+        VertexOutput rejected = (VertexOutput)0;
+        rejected.position = float4(2, 2, 2, 1);
+        return rejected;
+    }
+#endif
+    static const float2 corners[6] = {
+        float2(-1, -1), float2(1, -1), float2(-1, 1),
+        float2(-1, 1), float2(1, -1), float2(1, 1)
+    };
+    LiberaParticle particle = ParticleData[instanceId];
+    float2 corner = corners[vertexId%6];
+    float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
+    if (SpriteEnabled!=0) LiberaSpriteSample(vertexId/6,particle.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
+    uint row = instanceId * RenderStride;
+    float3 center = float3(RenderOutputs[row + RenderSlots.x], RenderOutputs[row + RenderSlots.x + 1], RenderOutputs[row + RenderSlots.x + 2]);
+    float3 right = float3(RenderOutputs[row + RenderSlots.y], RenderOutputs[row + RenderSlots.y + 1], RenderOutputs[row + RenderSlots.y + 2]);
+    float3 up = float3(RenderOutputs[row + RenderSlots.z], RenderOutputs[row + RenderSlots.z + 1], RenderOutputs[row + RenderSlots.z + 2]);
+    float2 halfSize = 0.5 * UnitsPerMetre * float2(RenderOutputs[row + RenderSlots.w], RenderOutputs[row + RenderSlots.w + 1]);
+    float4 color = float4(RenderOutputs[row + RenderColorSlot], RenderOutputs[row + RenderColorSlot + 1],
+        RenderOutputs[row + RenderColorSlot + 2], RenderOutputs[row + RenderColorSlot + 3]);
+    // Declared spaces: position transformed, directions rotated and normalized, size scaled.
+    float3 hostCenter = float3(dot(EffectToHost0, float4(center, 1)), dot(EffectToHost1, float4(center, 1)), dot(EffectToHost2, float4(center, 1)));
+    float3 hostRight = float3(dot(EffectToHost0.xyz, right), dot(EffectToHost1.xyz, right), dot(EffectToHost2.xyz, right));
+    float3 hostUp = float3(dot(EffectToHost0.xyz, up), dot(EffectToHost1.xyz, up), dot(EffectToHost2.xyz, up));
+    hostRight *= rsqrt(max(dot(hostRight, hostRight), 1e-20));
+    hostUp *= rsqrt(max(dot(hostUp, hostUp), 1e-20));
+    // Sprite cell and particle rotation are applied around the Render Graph axes.
+    float2 rotated = LiberaParticleCorner(corner, 2.0 * halfSize, particle.sizeRotation.z, SpriteEnabled != 0, spriteOffset, spriteScale, spriteAngle);
+    float3 world = hostCenter + hostRight * rotated.x + hostUp * rotated.y;
+    bool valid = particle.seedAlive.y != 0 && all(isfinite(world)) && all(isfinite(color));
+    world += PreViewTranslation;
+    VertexOutput output;
+    output.position = valid ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
+    output.uv = LiberaParticleSpriteUv(corner, spriteUv);
+    output.color = color;
+    output.custom0 = float4(particle.sizeRotation.w, asfloat(particle.seedAlive.z), asfloat(particle.seedAlive.w), 0);
+    output.particleIndex = instanceId;
+    output.standard = ParticleMaterialStandard(particle.positionAge.w, particle.velocityLifetime.w, float(particle.seedAlive.x >> 8) / 16777215.0);
+    return output;
+}
+
+float4 MainPS(VertexOutput input) : SV_Target0
+{
+    float2 uv = input.uv;
+    if ((TextureFlags & 2u) != 0u) uv.y = 1.0 - uv.y;
+    float4 texel;
+    if (PixelCount != 0)
+    {
+        ParticleMaterialValues particle;
+        particle.index = float(input.particleIndex);
+        particle.standard = input.standard; particle.color = input.color;
+        particle.custom0 = input.custom0;
+        particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
+        PixelProgramContext context;
+        context.count=PixelCount;context.outputRegister=PixelOutput;context.time=PixelTime;
+        context.extraCount=0u;context.extraWidth=0u;
+        texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, PixelTexture0, BillboardSampler); texel.rgb *= PixelEmission;
+    }
+    else
+    {
+        texel = BillboardTexture.Sample(BillboardSampler, uv);
+    }
+    if ((TextureFlags & 1u) != 0u) texel.rgb /= max(texel.a, 0.000001);
+    return texel * input.color;
+}

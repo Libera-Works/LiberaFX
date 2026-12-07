@@ -11,12 +11,12 @@ public sealed record ParticleMaterialCustomSource(string Attribute, int Slot, in
 
 public static class ParticleMaterialBindings
 {
-    public static ParticleMaterialCustomSource[] GpuSources(IReadOnlyList<LibraGpu.Core.AttributeDeclaration> attributes)
+    public static ParticleMaterialCustomSource[] GpuSources(IReadOnlyList<LiberaGpu.Core.AttributeDeclaration> attributes)
     {
-        var layout = LibraGpu.Core.ParticleAbi.ComputeExtendedLayout(attributes);
-        return attributes.Where(a => !LibraGpu.Core.ParticleAbi.IsBuiltinAttribute(a.Id)).Select(a => new ParticleMaterialCustomSource(
-            $"GpuCustom:{LibraGpu.Core.ParticleAbi.AttributeKey(a):N}", 3 + layout.Offsets[a.Id].FloatOffset,
-            LibraGpu.Core.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
+        var layout = LiberaGpu.Core.ParticleAbi.ComputeExtendedLayout(attributes);
+        return attributes.Where(a => !LiberaGpu.Core.ParticleAbi.IsBuiltinAttribute(a.Id)).Select(a => new ParticleMaterialCustomSource(
+            $"GpuCustom:{LiberaGpu.Core.ParticleAbi.AttributeKey(a):N}", 3 + layout.Offsets[a.Id].FloatOffset,
+            LiberaGpu.Core.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
     }
     public static ParticleMaterialBinding ResolveGpuSource(ParticleMaterialBinding binding, IReadOnlyList<ParticleMaterialCustomSource> sources)
     {

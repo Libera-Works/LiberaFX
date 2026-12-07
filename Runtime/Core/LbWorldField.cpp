@@ -229,7 +229,7 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
 }
 } // namespace
 
-// Whether a Collect Libra Particles definition of `instance` takes `source`; marks the source collected.
+// Whether a Collect Libera Particles definition of `instance` takes `source`; marks the source collected.
 static bool collects(const Definition &definition, const SourceSet &source, std::uintptr_t instance) noexcept
 {
     if (definition.excludeSelf && source.instance == instance) return false;

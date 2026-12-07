@@ -549,7 +549,7 @@ auto parsePreviewConnectionInvitation(
 
     if (!cursor.atEnd() ||
         fields.size() != 6 ||
-        type != "librafx_preview_connection" ||
+        type != "liberafx_preview_connection" ||
         version != 1.0 ||
         !std::isfinite(port) ||
         port < 1.0 ||

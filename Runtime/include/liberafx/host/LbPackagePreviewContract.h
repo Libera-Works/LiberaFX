@@ -43,17 +43,17 @@ struct PreviewClockState final {
     bool hasEditorTime = false;
 };
 
-LIBRA_RUNTIME_CORE_API auto computePreviewTimeStep(PreviewClockState& clock,
+LIBERA_RUNTIME_CORE_API auto computePreviewTimeStep(PreviewClockState& clock,
     double targetTimeSeconds, double currentHostTimeSeconds, bool playing,
     bool& outNeedsRestart, double& outStepDelta, int& outStepCount) noexcept -> void;
 
-LIBRA_RUNTIME_CORE_API auto parseParameterDeltaJson(const char* jsonUtf8, std::size_t length,
+LIBERA_RUNTIME_CORE_API auto parseParameterDeltaJson(const char* jsonUtf8, std::size_t length,
     std::vector<ParameterDeltaUpdate>& outUpdates) -> Result;
 
-LIBRA_RUNTIME_CORE_API auto applyParameterDeltaJson(SpawnableHost& host,
+LIBERA_RUNTIME_CORE_API auto applyParameterDeltaJson(SpawnableHost& host,
     const char* jsonUtf8, std::size_t length) -> Result;
 
-LIBRA_RUNTIME_CORE_API auto dispatchPackagePreviewFrame(const livepreview::FrameView& frame,
+LIBERA_RUNTIME_CORE_API auto dispatchPackagePreviewFrame(const livepreview::FrameView& frame,
     IPackagePreviewAdapter& adapter) -> Result;
 
 }

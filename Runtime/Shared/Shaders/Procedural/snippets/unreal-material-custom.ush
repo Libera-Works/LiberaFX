@@ -1,6 +1,6 @@
-float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind LIBRA_CONTEXT_PARAMS)
+float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
 {
-#if LIBRA_GPU_PARTICLE_CUSTOM
+#if LIBERA_GPU_PARTICLE_CUSTOM
     if(channel<3u) return particle.custom0[channel];
     channel-=3u;
     if(channel>=PixelCustomStride) return 0.0;
@@ -16,4 +16,4 @@ float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint
     return ParticleCustomDecode(raw,kind);
 #endif
 }
-#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialCustom(particle,channel,kind LIBRA_CONTEXT_ARGS)
+#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialCustom(particle,channel,kind LIBERA_CONTEXT_ARGS)

@@ -8,11 +8,12 @@
 
 | 使う | 使わない | メモ |
 | --- | --- | --- |
-| **LIBERA FX**（文中で小文字にするときは Libera FX） | LIBRA FX、Libra FX | 画面・ドキュメント・翻訳・インストーラーの表示名。ラテン語・イタリア語の「自由な」から。 |
+| **LIBERA FX**（文中で小文字にするときは Libera FX） | LIBERA FX、Libera FX | 画面・ドキュメント・翻訳・インストーラーの表示名。ラテン語・イタリア語の「自由な」から。 |
 
-コードもエディター・C++ ランタイム・SDK に合わせて `LiberaFx` / `liberafx` / `LIBERAFX_*` にそろえる。
-エンジン連携に残っている `Libra*`（`LibraRuntimeForUnreal`、Godot の `LibraFxGodot*`、Unity の `LibraGpu*`、テスト名 `Libra.*`）
-とリポジトリ名 `LibraFX` は、別のコミットで `Libera*` に改名する。
+コード・ファイル名・リポジトリも Libera にそろえる: C# は `LiberaFx`、C++ / DLL は `liberafx` / `libera_*`、
+環境変数は `LIBERAFX_*`、MCP ツールは `libera_*`、UE プラグインは `LiberaRuntimeForUnreal`、
+リポジトリは `Libera-Works/LiberaFX`（2026-12-07 に `Libra*` から改名）。
+過去のリリースノートにある配布ファイル名（`LibraForGodot-…` など）は、実在するダウンロード先なので変えない。
 
 ## 2. グラフと画面
 
@@ -33,7 +34,7 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | 使う | 意味 | 今のノード・UI |
 | --- | --- | --- |
 | **Local Field** | 同じエフェクト（同じスコープ）の中だけで読む Field。提供元が出し、消費側が読む。 | Fluid 2D の出力（Velocity / Density / Temperature）、Sample Field、Field Inside |
-| **World Field** | タグを使って、世界のすべての Libra エフェクトと共有する Field。 | Field Graph の Collect Libra Particles / Publish Attractor / Collect Libra Fields、Effect Graph の World Field ノード |
+| **World Field** | タグを使って、世界のすべての Libera エフェクトと共有する Field。 | Field Graph の Collect Libera Particles / Publish Attractor / Collect Libera Fields、Effect Graph の World Field ノード |
 | **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | GPU パーティクルの Local Topology（旧 Topology DAG）、Topology Graph の Source（このエフェクトの名前） |
 | **World Topology** | 世界から集めた点で作るトポロジー。 | Topology Graph の Source（記憶する World Field の名前）、リボンの形で集める World Field |
 

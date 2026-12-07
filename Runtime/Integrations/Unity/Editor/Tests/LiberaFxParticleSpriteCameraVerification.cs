@@ -13,11 +13,11 @@ using LiberaFx.Unity;
 public static class LiberaFxParticleSpriteCameraVerification
 {
     const string Key = "LiberaFxParticleSpriteCameraVerification.Active";
-    static string Root => Path.GetFullPath(Environment.GetEnvironmentVariable("LIBRA_PARTICLE_SPRITE_FIXTURES") ?? throw new InvalidOperationException("Set LIBRA_PARTICLE_SPRITE_FIXTURES to a new authoring fixture directory.")) + Path.DirectorySeparatorChar;
-    static string Output => Path.GetFullPath(Environment.GetEnvironmentVariable("LIBRA_PARTICLE_SPRITE_VERIFICATION_DIR") ?? throw new InvalidOperationException("Set LIBRA_PARTICLE_SPRITE_VERIFICATION_DIR to an isolated output directory."));
+    static string Root => Path.GetFullPath(Environment.GetEnvironmentVariable("LIBERA_PARTICLE_SPRITE_FIXTURES") ?? throw new InvalidOperationException("Set LIBERA_PARTICLE_SPRITE_FIXTURES to a new authoring fixture directory.")) + Path.DirectorySeparatorChar;
+    static string Output => Path.GetFullPath(Environment.GetEnvironmentVariable("LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR") ?? throw new InvalidOperationException("Set LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR to an isolated output directory."));
     static string Report => Path.Combine(Output, "camera-verification.txt");
 
-    const string Identity = "/Game/LibraTests/ParticleSpriteAtlas.ParticleSpriteAtlas";
+    const string Identity = "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas";
     [Serializable]
     class Manifest
     {
@@ -48,9 +48,9 @@ public static class LiberaFxParticleSpriteCameraVerification
     static int[] second;
     static int heldDraws, heldDispatches;
     static uint heldFrame;
-    static uint GpuFrame => gpu.Length == 0 ? 0 : (uint)typeof(LibraGpuParticleRuntime).GetField("frame", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(gpu[0]);
+    static uint GpuFrame => gpu.Length == 0 ? 0 : (uint)typeof(LiberaGpuParticleRuntime).GetField("frame", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(gpu[0]);
 
-    static LibraGpuParticleRuntime[] gpu;
+    static LiberaGpuParticleRuntime[] gpu;
     static LiberaFxParticleSpriteCameraVerification()
     {
         EditorApplication.playModeStateChanged += Changed;
@@ -58,8 +58,8 @@ public static class LiberaFxParticleSpriteCameraVerification
 
     public static void Run()
     {
-        Require(Path.IsPathFullyQualified(Environment.GetEnvironmentVariable("LIBRA_PARTICLE_SPRITE_FIXTURES")), "Use an absolute fixture directory.");
-        Require(Path.IsPathFullyQualified(Environment.GetEnvironmentVariable("LIBRA_PARTICLE_SPRITE_VERIFICATION_DIR")), "Use an absolute output directory.");
+        Require(Path.IsPathFullyQualified(Environment.GetEnvironmentVariable("LIBERA_PARTICLE_SPRITE_FIXTURES")), "Use an absolute fixture directory.");
+        Require(Path.IsPathFullyQualified(Environment.GetEnvironmentVariable("LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR")), "Use an absolute output directory.");
         Require(!Application.unityVersion.StartsWith("7000.", StringComparison.Ordinal) ||
             Array.Exists(Environment.GetCommandLineArgs(), value => value == "-enable-builtin-rp-fallback"),
             "Unity 7 alpha needs -enable-builtin-rp-fallback for these sample shaders.");
@@ -98,7 +98,7 @@ public static class LiberaFxParticleSpriteCameraVerification
         try
         {
             Time.captureDeltaTime = 1f / 60;
-            var pipeline = string.Equals(Environment.GetEnvironmentVariable("LIBRA_PARTICLE_SPRITE_PIPELINE"),
+            var pipeline = string.Equals(Environment.GetEnvironmentVariable("LIBERA_PARTICLE_SPRITE_PIPELINE"),
                 "builtin", StringComparison.OrdinalIgnoreCase) ? null :
                 ScriptableObject.CreateInstance<LiberaFxParticleSpriteCameraPipeline>();
             UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline = pipeline;
@@ -134,11 +134,11 @@ public static class LiberaFxParticleSpriteCameraVerification
         if (name.StartsWith("gpu"))
         {
             var p = JsonUtility.FromJson<Manifest>(File.ReadAllText(Root + name + ".json")).programs[0];
-            var material = new Material(Shader.Find("Libra/GPU Particle Billboard"))
+            var material = new Material(Shader.Find("Libera/GPU Particle Billboard"))
             {
                 enableInstancing = true
             };
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, billboardMaterial = material, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1, textures = new[] { new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = atlas } } } });
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, billboardMaterial = material, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1, textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = atlas } } } });
         }
 
         var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
@@ -149,7 +149,7 @@ public static class LiberaFxParticleSpriteCameraVerification
         Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure " + name);
         owner.SetActive(true);
         Require(effect.Play() == NativeResult.Ok, "Play " + name);
-        gpu = owner.GetComponentsInChildren<LibraGpuParticleRuntime>();
+        gpu = owner.GetComponentsInChildren<LiberaGpuParticleRuntime>();
         elapsed = 0;
         Advance(name.StartsWith("gpu") ? 61 : 1);
         phase = 0;
@@ -253,7 +253,7 @@ public static class LiberaFxParticleSpriteCameraVerification
                 {
                     Require(pixels[Names[item].EndsWith("sequence") || Names[item] == "gpu-disabled" ? 0 : 2] > 20, "Final frame");
                     effect.Stop();
-                    gpu = Array.Empty<LibraGpuParticleRuntime>();
+                    gpu = Array.Empty<LiberaGpuParticleRuntime>();
                     phase = 4;
                 }
                 else if (phase == 4)
@@ -262,7 +262,7 @@ public static class LiberaFxParticleSpriteCameraVerification
                     Require(effect.Play() == NativeResult.Ok, "Replay");
                     elapsed = 0;
                     Advance(Names[item].StartsWith("gpu") ? 61 : 1);
-                    gpu = effect.GetComponentsInChildren<LibraGpuParticleRuntime>();
+                    gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
                     phase = 5;
                 }
                 else

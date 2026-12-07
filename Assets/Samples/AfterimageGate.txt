@@ -14,7 +14,7 @@ Preview in Unreal
    absolute LIBERAFX_PREVIEW_NATIVE_LIBRARY path.
 2. Set the LIBERA FX timeline to 60 FPS and End = 144 (2.4 seconds).
 3. In a dedicated Unreal project with the integration installed, open
-   Window > LIBERA FX Preview, then Connect to Libra. Play or scrub in
+   Window > LIBERA FX Preview, then Connect to Libera. Play or scrub in
    LIBERA FX. The enclosed model draws use Unreal's stock Sphere mesh
    and the preview's explicit builtin:unlit-color material.
 4. For a still, pause around frames 54-63 (0.90-1.05 seconds). Frame the

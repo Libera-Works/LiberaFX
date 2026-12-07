@@ -1,7 +1,7 @@
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
-// Portable Libra shader source: see docs/design/shader-sdk.md.
-struct LibraReceiptParticle
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaReceiptParticle
 {
     uint4 a;
     uint4 b;
@@ -10,40 +10,40 @@ struct LibraReceiptParticle
     uint4 e;
 };
 
-LIBRA_DECLARATIONS
+LIBERA_DECLARATIONS
 
-bool LibraReceiptIdLe(uint2 a, uint2 b)
+bool LiberaReceiptIdLe(uint2 a, uint2 b)
 {
     return a.y < b.y || (a.y == b.y && a.x <= b.x);
 }
 
-bool LibraReceiptIdEqual(uint2 a, uint2 b)
+bool LiberaReceiptIdEqual(uint2 a, uint2 b)
 {
     return a.x == b.x && a.y == b.y;
 }
 
-void LibraReceiptFail()
+void LiberaReceiptFail()
 {
-    LIBRA_ATOMIC_OR(Receipt, 0u, 2u);
+    LIBERA_ATOMIC_OR(Receipt, 0u, 2u);
 }
 
 // Element counts are lower bounds: Unreal's buffer pool may round a buffer up (64 KiB pages).
-bool LibraReceiptShapes()
+bool LiberaReceiptShapes()
 {
-    uint capacity = LIBRA_CONST(Capacity);
-    return LIBRA_COUNT(SourceParticles) >= capacity && LIBRA_COUNT(CandidateParticles) >= capacity &&
-        LIBRA_COUNT(CandidateIds) >= capacity && LIBRA_COUNT(ExpectedBirths) >= capacity &&
-        LIBRA_COUNT(ExecutionTrace) >= (capacity + 1u) * 2u && LIBRA_COUNT(SourceReceipt) >= 9u &&
-        LIBRA_COUNT(SourceIds) >= (LIBRA_CONST(Bootstrap) != 0u ? 1u : capacity);
+    uint capacity = LIBERA_CONST(Capacity);
+    return LIBERA_COUNT(SourceParticles) >= capacity && LIBERA_COUNT(CandidateParticles) >= capacity &&
+        LIBERA_COUNT(CandidateIds) >= capacity && LIBERA_COUNT(ExpectedBirths) >= capacity &&
+        LIBERA_COUNT(ExecutionTrace) >= (capacity + 1u) * 2u && LIBERA_COUNT(SourceReceipt) >= 9u &&
+        LIBERA_COUNT(SourceIds) >= (LIBERA_CONST(Bootstrap) != 0u ? 1u : capacity);
 }
 
-uint LibraReceiptNextSelector(uint selector)
+uint LiberaReceiptNextSelector(uint selector)
 {
     return (((selector >> 1u) + 1u) << 1u) | ((selector & 1u) ^ 1u);
 }
 
 // The next identity after last; false when the identity space is exhausted.
-bool LibraReceiptAdvance(inout uint2 last)
+bool LiberaReceiptAdvance(inout uint2 last)
 {
     if (last.x == 0xffffffffu && last.y == 0x7fffffffu) return false;
     last.x += 1u;
@@ -51,134 +51,134 @@ bool LibraReceiptAdvance(inout uint2 last)
     return true;
 }
 
-LIBRA_KERNELS
+LIBERA_KERNELS
 
 void SealMain(uint3 id)
 {
-    if (LIBRA_COUNT(Receipt) < 9u || LIBRA_COUNT(FrameSelector) < 1u) return;
+    if (LIBERA_COUNT(Receipt) < 9u || LIBERA_COUNT(FrameSelector) < 1u) return;
     // Frozen candidates are immutable. Replays must not damage their receipt.
-    if (LIBRA_LOAD(FrameSelector, 0u) != 0u) return;
-    uint capacity = LIBRA_CONST(Capacity);
-    uint start = LIBRA_CONST(SpawnStart);
-    uint count = LIBRA_CONST(SpawnCount);
-    uint bootstrap = LIBRA_CONST(Bootstrap);
-    uint selector = LIBRA_CONST(SourceSelector);
-    uint phase = LIBRA_CONST(Phase);
-    uint2 scope = LIBRA_CONST(Scope);
-    uint2 nonce = LIBRA_CONST(Nonce);
-    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LibraReceiptFail(); return; }
+    if (LIBERA_LOAD(FrameSelector, 0u) != 0u) return;
+    uint capacity = LIBERA_CONST(Capacity);
+    uint start = LIBERA_CONST(SpawnStart);
+    uint count = LIBERA_CONST(SpawnCount);
+    uint bootstrap = LIBERA_CONST(Bootstrap);
+    uint selector = LIBERA_CONST(SourceSelector);
+    uint phase = LIBERA_CONST(Phase);
+    uint2 scope = LIBERA_CONST(Scope);
+    uint2 nonce = LIBERA_CONST(Nonce);
+    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LiberaReceiptFail(); return; }
     if (capacity == 0u || capacity > 1000000u || start >= capacity || count > capacity ||
-        LIBRA_CONST(ExpectedPasses) == 0u || (scope.x | scope.y) == 0u || (nonce.x | nonce.y) == 0u ||
+        LIBERA_CONST(ExpectedPasses) == 0u || (scope.x | scope.y) == 0u || (nonce.x | nonce.y) == 0u ||
         (selector >> 1u) == 0u || (selector >> 1u) == 0x7fffffffu ||
-        (bootstrap != 0u && selector != 2u) || !LibraReceiptShapes())
+        (bootstrap != 0u && selector != 2u) || !LiberaReceiptShapes())
     {
-        if (phase != 2u) LibraReceiptFail();
+        if (phase != 2u) LiberaReceiptFail();
         return;
     }
-    bool sameFrame = LIBRA_LOAD(Receipt, 1u) == scope.x && LIBRA_LOAD(Receipt, 2u) == scope.y &&
-        LIBRA_LOAD(Receipt, 6u) == selector && LIBRA_LOAD(Receipt, 7u) == nonce.x && LIBRA_LOAD(Receipt, 8u) == nonce.y;
+    bool sameFrame = LIBERA_LOAD(Receipt, 1u) == scope.x && LIBERA_LOAD(Receipt, 2u) == scope.y &&
+        LIBERA_LOAD(Receipt, 6u) == selector && LIBERA_LOAD(Receipt, 7u) == nonce.x && LIBERA_LOAD(Receipt, 8u) == nonce.y;
     if (phase == 2u)
     {
         // Descriptor-local target only: never revoke the previously selected draw before the CPU
         // has acknowledged the whole frame. The receipt is not altered.
-        if (LIBRA_LOAD(Receipt, 0u) != 1u || !sameFrame) return;
+        if (LIBERA_LOAD(Receipt, 0u) != 1u || !sameFrame) return;
         DeviceMemoryBarrier();
-        LIBRA_ATOMIC_COMPARE_EXCHANGE(FrameSelector, 0u, 0u, LibraReceiptNextSelector(selector));
+        LIBERA_ATOMIC_COMPARE_EXCHANGE(FrameSelector, 0u, 0u, LiberaReceiptNextSelector(selector));
         return;
     }
     if (phase == 0u)
     {
-        if (LIBRA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 0u, 4u) != 0u) { LibraReceiptFail(); return; }
+        if (LIBERA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 0u, 4u) != 0u) { LiberaReceiptFail(); return; }
         uint2 last = uint2(0u, 0u);
         if (bootstrap == 0u)
         {
-            uint parent = LIBRA_LOAD(SourceReceipt, 6u);
-            uint2 parentNonce = uint2(LIBRA_LOAD(SourceReceipt, 7u), LIBRA_LOAD(SourceReceipt, 8u));
-            if (LIBRA_LOAD(SourceReceipt, 0u) != 1u || LIBRA_LOAD(SourceReceipt, 1u) != scope.x || LIBRA_LOAD(SourceReceipt, 2u) != scope.y ||
-                (parent >> 1u) == 0u || LibraReceiptNextSelector(parent) != selector || (parentNonce.x | parentNonce.y) == 0u ||
-                !LibraReceiptIdEqual(parentNonce, LIBRA_CONST(SourceNonce)) || LibraReceiptIdEqual(parentNonce, nonce))
+            uint parent = LIBERA_LOAD(SourceReceipt, 6u);
+            uint2 parentNonce = uint2(LIBERA_LOAD(SourceReceipt, 7u), LIBERA_LOAD(SourceReceipt, 8u));
+            if (LIBERA_LOAD(SourceReceipt, 0u) != 1u || LIBERA_LOAD(SourceReceipt, 1u) != scope.x || LIBERA_LOAD(SourceReceipt, 2u) != scope.y ||
+                (parent >> 1u) == 0u || LiberaReceiptNextSelector(parent) != selector || (parentNonce.x | parentNonce.y) == 0u ||
+                !LiberaReceiptIdEqual(parentNonce, LIBERA_CONST(SourceNonce)) || LiberaReceiptIdEqual(parentNonce, nonce))
             {
-                LibraReceiptFail(); return;
+                LiberaReceiptFail(); return;
             }
-            last = uint2(LIBRA_LOAD(SourceReceipt, 3u), LIBRA_LOAD(SourceReceipt, 4u));
+            last = uint2(LIBERA_LOAD(SourceReceipt, 3u), LIBERA_LOAD(SourceReceipt, 4u));
         }
-        if (last.y > 0x7fffffffu) { LibraReceiptFail(); return; }
+        if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
         for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = LIBRA_LOAD(SourceParticles, i).e.y;
+            uint alive = LIBERA_LOAD(SourceParticles, i).e.y;
             uint2 identity = uint2(0u, 0u);
-            if (bootstrap == 0u) identity = LIBRA_LOAD(SourceIds, i);
+            if (bootstrap == 0u) identity = LIBERA_LOAD(SourceIds, i);
             // Legacy live particles have no stable identity: never invent one.
-            if (alive > 1u || (bootstrap != 0u && alive != 0u) || !LibraReceiptIdLe(identity, last) ||
+            if (alive > 1u || (bootstrap != 0u && alive != 0u) || !LiberaReceiptIdLe(identity, last) ||
                 (alive != 0u && (identity.x | identity.y) == 0u))
             {
-                LibraReceiptFail(); return;
+                LiberaReceiptFail(); return;
             }
-            LIBRA_STORE(CandidateIds, i, identity);
-            LIBRA_STORE(ExpectedBirths, i, 0u);
+            LIBERA_STORE(CandidateIds, i, identity);
+            LIBERA_STORE(ExpectedBirths, i, 0u);
         }
         uint births = 0u;
         for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (LIBRA_LOAD(SourceParticles, i).e.y != 0u) continue;
-            if (!LibraReceiptAdvance(last)) { LibraReceiptFail(); return; }
-            LIBRA_STORE(CandidateIds, i, last);
-            LIBRA_STORE(ExpectedBirths, i, 1u);
+            if (LIBERA_LOAD(SourceParticles, i).e.y != 0u) continue;
+            if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
+            LIBERA_STORE(CandidateIds, i, last);
+            LIBERA_STORE(ExpectedBirths, i, 1u);
             births += 1u;
         }
-        LIBRA_STORE(Receipt, 1u, scope.x);
-        LIBRA_STORE(Receipt, 2u, scope.y);
-        LIBRA_STORE(Receipt, 3u, last.x);
-        LIBRA_STORE(Receipt, 4u, last.y);
-        LIBRA_STORE(Receipt, 5u, births);
-        LIBRA_STORE(Receipt, 6u, selector);
-        LIBRA_STORE(Receipt, 7u, nonce.x);
-        LIBRA_STORE(Receipt, 8u, nonce.y);
+        LIBERA_STORE(Receipt, 1u, scope.x);
+        LIBERA_STORE(Receipt, 2u, scope.y);
+        LIBERA_STORE(Receipt, 3u, last.x);
+        LIBERA_STORE(Receipt, 4u, last.y);
+        LIBERA_STORE(Receipt, 5u, births);
+        LIBERA_STORE(Receipt, 6u, selector);
+        LIBERA_STORE(Receipt, 7u, nonce.x);
+        LIBERA_STORE(Receipt, 8u, nonce.y);
         DeviceMemoryBarrier();
-        if (LIBRA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 4u, 8u) != 4u) LibraReceiptFail();
+        if (LIBERA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 4u, 8u) != 4u) LiberaReceiptFail();
         return;
     }
-    uint2 traceEnd = uint2(LIBRA_LOAD(ExecutionTrace, capacity * 2u), LIBRA_LOAD(ExecutionTrace, capacity * 2u + 1u));
-    if (phase != 1u || LIBRA_LOAD(Receipt, 0u) != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
+    uint2 traceEnd = uint2(LIBERA_LOAD(ExecutionTrace, capacity * 2u), LIBERA_LOAD(ExecutionTrace, capacity * 2u + 1u));
+    if (phase != 1u || LIBERA_LOAD(Receipt, 0u) != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
     {
-        LibraReceiptFail(); return;
+        LiberaReceiptFail(); return;
     }
     uint births = 0u;
-    uint2 last = uint2(LIBRA_LOAD(Receipt, 3u), LIBRA_LOAD(Receipt, 4u));
+    uint2 last = uint2(LIBERA_LOAD(Receipt, 3u), LIBERA_LOAD(Receipt, 4u));
     for (uint i = 0u; i < capacity; ++i)
     {
-        uint2 trace = uint2(LIBRA_LOAD(ExecutionTrace, i * 2u), LIBRA_LOAD(ExecutionTrace, i * 2u + 1u));
-        uint planned = LIBRA_LOAD(ExpectedBirths, i);
-        uint2 identity = LIBRA_LOAD(CandidateIds, i);
-        uint alive = LIBRA_LOAD(CandidateParticles, i).e.y;
-        uint sourceAlive = LIBRA_LOAD(SourceParticles, i).e.y;
+        uint2 trace = uint2(LIBERA_LOAD(ExecutionTrace, i * 2u), LIBERA_LOAD(ExecutionTrace, i * 2u + 1u));
+        uint planned = LIBERA_LOAD(ExpectedBirths, i);
+        uint2 identity = LIBERA_LOAD(CandidateIds, i);
+        uint alive = LIBERA_LOAD(CandidateParticles, i).e.y;
+        uint sourceAlive = LIBERA_LOAD(SourceParticles, i).e.y;
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uint2 inherited = uint2(0u, 0u);
-        if (bootstrap == 0u) inherited = LIBRA_LOAD(SourceIds, i);
-        if (planned > 1u || trace.x != LIBRA_CONST(ExpectedPasses) || trace.y != planned ||
+        if (bootstrap == 0u) inherited = LIBERA_LOAD(SourceIds, i);
+        if (planned > 1u || trace.x != LIBERA_CONST(ExpectedPasses) || trace.y != planned ||
             sourceAlive > 1u || (bootstrap != 0u && sourceAlive != 0u) ||
-            planned != expected || (planned == 0u && !LibraReceiptIdEqual(identity, inherited)) ||
-            alive > 1u || !LibraReceiptIdLe(identity, last) || (alive != 0u && (identity.x | identity.y) == 0u))
+            planned != expected || (planned == 0u && !LiberaReceiptIdEqual(identity, inherited)) ||
+            alive > 1u || !LiberaReceiptIdLe(identity, last) || (alive != 0u && (identity.x | identity.y) == 0u))
         {
-            LibraReceiptFail(); return;
+            LiberaReceiptFail(); return;
         }
         births += planned; // Includes births killed by the real Spawn/Update.
     }
-    if (births != LIBRA_LOAD(Receipt, 5u)) { LibraReceiptFail(); return; }
+    if (births != LIBERA_LOAD(Receipt, 5u)) { LiberaReceiptFail(); return; }
     uint2 next = uint2(0u, 0u);
     if (bootstrap == 0u)
     {
-        if (LIBRA_LOAD(SourceReceipt, 0u) != 1u) { LibraReceiptFail(); return; }
-        next = uint2(LIBRA_LOAD(SourceReceipt, 3u), LIBRA_LOAD(SourceReceipt, 4u));
+        if (LIBERA_LOAD(SourceReceipt, 0u) != 1u) { LiberaReceiptFail(); return; }
+        next = uint2(LIBERA_LOAD(SourceReceipt, 3u), LIBERA_LOAD(SourceReceipt, 4u));
     }
     for (uint j = 0u; j < count; ++j)
     {
         uint i = (start + j) % capacity;
-        if (LIBRA_LOAD(ExpectedBirths, i) == 0u) continue;
-        if (!LibraReceiptAdvance(next) || !LibraReceiptIdEqual(LIBRA_LOAD(CandidateIds, i), next)) { LibraReceiptFail(); return; }
+        if (LIBERA_LOAD(ExpectedBirths, i) == 0u) continue;
+        if (!LiberaReceiptAdvance(next) || !LiberaReceiptIdEqual(LIBERA_LOAD(CandidateIds, i), next)) { LiberaReceiptFail(); return; }
     }
-    if (!LibraReceiptIdEqual(next, last)) { LibraReceiptFail(); return; }
+    if (!LiberaReceiptIdEqual(next, last)) { LiberaReceiptFail(); return; }
     DeviceMemoryBarrier();
-    if (LIBRA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 8u, 1u) != 8u) LibraReceiptFail();
+    if (LIBERA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 8u, 1u) != 8u) LiberaReceiptFail();
 }

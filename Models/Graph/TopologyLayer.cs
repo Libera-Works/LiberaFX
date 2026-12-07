@@ -146,8 +146,8 @@ public static class TopologyLayer
                 // The Field runs with the CPU particles of the draw's scope (it has the Field table).
                 if (!nodes.Any(node => IsParticleProducer(node.Kind)))
                     throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': Ribbon Draw '{draw.Name}' needs a CPU particle system next to it (Fields run with the CPU particles).");
-                if (field.MaxSources > LIBRA_TOPOLOGY_MAX)
-                    throw new InvalidDataException($"Topology '{name}': Field '{sourceName}' may hold up to {field.MaxSources} particles; a topology supports up to {LIBRA_TOPOLOGY_MAX}.");
+                if (field.MaxSources > LIBERA_TOPOLOGY_MAX)
+                    throw new InvalidDataException($"Topology '{name}': Field '{sourceName}' may hold up to {field.MaxSources} particles; a topology supports up to {LIBERA_TOPOLOGY_MAX}.");
                 var drawIndex = Array.IndexOf(nodes, draw);
                 var kept = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
                 var fieldRoute = Rule(fieldRule, name, (int)field.MaxSources) with { Field = fieldIndex };
@@ -197,12 +197,12 @@ public static class TopologyLayer
             : scope with { Nodes = nodes, Connections = [.. scope.Connections, .. added] };
     }
 
-    private const int LIBRA_TOPOLOGY_MAX = 65536;
+    private const int LIBERA_TOPOLOGY_MAX = 65536;
 
     private static ParticleRoute Particle(GraphNodeSnapshot system, GraphNodeSnapshot rule, string name)
     {
         var capacity = Number(system, "capacity", 1024);
-        if (capacity is < 1 or > LIBRA_TOPOLOGY_MAX || capacity != Math.Floor(capacity))
+        if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX || capacity != Math.Floor(capacity))
             throw new InvalidDataException($"Topology '{name}': a ribbon of particles supports systems with a capacity of 1 to 65536.");
         return Rule(rule, name, (int)capacity) with { System = system.Id };
     }
@@ -213,7 +213,7 @@ public static class TopologyLayer
     private static ParticleRoute GpuParticle(GraphNodeSnapshot system, GraphNodeSnapshot rule, string name)
     {
         var capacity = (int)LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity;
-        if (capacity is < 1 or > LIBRA_TOPOLOGY_MAX)
+        if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX)
             throw new InvalidDataException($"Topology '{name}': a ribbon of GPU particles supports systems with a capacity of 1 to 65536.");
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
         if (route.Rule == "trail" && (long)capacity * route.TrailPoints > GpuTopologyMaxTrailPoints)

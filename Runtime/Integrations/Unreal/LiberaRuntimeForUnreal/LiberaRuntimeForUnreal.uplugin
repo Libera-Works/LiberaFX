@@ -1,0 +1,22 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Libera Runtime for Unreal",
+  "Description": "LIBERA FX bytecode execution through an engine-independent core. Source targets UE 5.7 and later.",
+  "Category": "FX",
+  "EnabledByDefault": true,
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Plugins": [
+    { "Name": "ProceduralMeshComponent", "Enabled": true }
+  ],
+  "Modules": [
+    { "Name": "LiberaRuntimeCore", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "LiberaRuntimeForUnreal", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "LiberaRuntimeForUnrealEditor", "Type": "Editor", "LoadingPhase": "Default" },
+    { "Name": "LiberaGpuRuntime", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
+    { "Name": "LiberaGpuEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ]
+}

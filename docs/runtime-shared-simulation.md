@@ -97,13 +97,13 @@ The three booleans are independent:
 
 Unity's native bridge and Godot use the optional `policies`/`policyCount` fields
 of `host::ProjectNodeRegistry`. Unreal exposes the two-argument
-`FLibraNativeNodes::Register(descriptors, policies)` overload. Rebuild native
+`FLiberaNativeNodes::Register(descriptors, policies)` overload. Rebuild native
 project modules with the matching SDK; callback code and contexts must outlive
 all referencing hosts. Existing declarations default to no permissions.
 The allocation guarantees cover Core-managed storage. A project callback may
 allocate during its own initialization/reset; declaring it reusable does not
 make that implementation allocation-free.
-The additive C ABI `libra_spawnable_host_execution_capabilities` returns flags
+The additive C ABI `libera_spawnable_host_execution_capabilities` returns flags
 shared batch=1, worker=2, pool reuse=4 and parallel preparation=8. Worker safety
 alone is not the condition for joining a mixed shared batch.
 
@@ -138,7 +138,7 @@ playbacks return when it is destroyed.
 
 The Spawnable component exposes **Use Prepared Hosts**, **Prepared Host
 Capacity**, **Preparation Workers** and **Use Shared Simulation** under
-`Libra Runtime|Performance`. `BeginPlay` prepares assigned packages before
+`Libera Runtime|Performance`. `BeginPlay` prepares assigned packages before
 automatic playback. Call the Blueprint **Prewarm Effect** action earlier during
 loading when preparing a dynamically assigned package.
 
@@ -157,11 +157,11 @@ Prepare a package from an in-tree player during loading:
 
 ```gdscript
 var bytes := FileAccess.get_file_as_bytes("res://effects/fountain.lfxp")
-var result: int = $LibraEffectPlayer.prewarm_package(bytes, 8, 4)
+var result: int = $LiberaEffectPlayer.prewarm_package(bytes, 8, 4)
 if result != 0:
     push_error("Effect preparation failed: %s" % result)
 # Later, normal play_package uses the matching prepared pool.
-result = $LibraEffectPlayer.play_package(bytes)
+result = $LiberaEffectPlayer.play_package(bytes)
 ```
 
 Normal `_process` playback gathers independent players into one internal
@@ -198,7 +198,7 @@ The allocation counter covers acquire/return with active child CPU systems.
 
 Windows acceptance of the extended paths used Unity 7000.0.0a16 with the
 isolated D3D11 unlit SRP (eight hosts), Godot 4.7.2/OpenGL (16 players), and
-Unreal 5.7's `Libra.Runtime.SharedSimulation` (eight components). Both a
+Unreal 5.7's `Libera.Runtime.SharedSimulation` (eight components). Both a
 time-varying procedural mesh emitter and a nested CPU-retention fixture used
 prepared storage and shared frames. Unity/Godot additionally verified visible
 pixels, queued Stop/restart, reuse and framebuffer clearing. Unreal verified
@@ -251,7 +251,7 @@ in ignored `build/shared-world-benchmarks-final.json`.
   shared a frame. Queued Stop/restart invalidation, reuse, visible framebuffer
   output and Stop clearing passed. This does not certify Built-in RP or URP.
 - Unreal 5.7: the Editor plugin built and
-  `Libra.Runtime.SharedSimulation` passed with eight prepared components, UE
+  `Libera.Runtime.SharedSimulation` passed with eight prepared components, UE
   tasks, queued pause clock preservation and Stop/restart identity. The test
   supplies the explicit CPU material binding and does not measure framebuffer
   equivalence or a cooked player.

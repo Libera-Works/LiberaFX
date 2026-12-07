@@ -697,7 +697,7 @@ auto SpawnableHost::abortCpuTopologyJournal(const SpawnableDebugTarget& target,
 }
 
 auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
-    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
+    LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
 {
     written = 0;
     if (!id || !values || capacity == 0 || !spawnable_host_detail::validScope(scope))

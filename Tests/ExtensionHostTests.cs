@@ -45,7 +45,7 @@ internal static class ExtensionHostTests
         Directory.CreateDirectory(root);
         var file = Path.Combine(root, name);
         Git("init", "--initial-branch=fixture");
-        Git("config", "user.name", "LibraFX fixture");
+        Git("config", "user.name", "LiberaFX fixture");
         Git("config", "user.email", "fixture@example.invalid");
         Git("config", "commit.gpgsign", "false");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());

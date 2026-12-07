@@ -21,4 +21,4 @@ title: リリースノート
 | [2026.11.72 Preview](releases/2026.11.72.md) | 2026-11-22 | CPU・GPUのSpriteアニメーション、Unityのカメラ描画、準備済みホストと複数インスタンスの共有実行。 |
 
 Pagesのバージョン別ノートは2026.11.72から掲載しています。
-以前のリリースノートと全ダウンロードは[GitHub Releases](https://github.com/Libra-Works/LibraFX/releases)をご覧ください。
+以前のリリースノートと全ダウンロードは[GitHub Releases](https://github.com/Libera-Works/LiberaFX/releases)をご覧ください。

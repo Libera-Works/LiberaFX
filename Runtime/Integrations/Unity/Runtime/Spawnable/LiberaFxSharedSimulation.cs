@@ -32,7 +32,7 @@ namespace LiberaFx.Unity
         private bool running;
         private void Awake()
         {
-            NativeInstance.Check(PreparedNative.libra_effect_world_create(MaximumEffects, 4, out world));
+            NativeInstance.Check(PreparedNative.libera_effect_world_create(MaximumEffects, 4, out world));
         }
         private static bool SameBytes(byte[] left, byte[] right)
         {
@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
             var owner = Ensure();
             if (owner.running || owner.count == MaximumEffects) return false;
             if (owner.world == 0)
-                NativeInstance.Check(PreparedNative.libra_effect_world_create(MaximumEffects, 4, out owner.world));
+                NativeInstance.Check(PreparedNative.libera_effect_world_create(MaximumEffects, 4, out owner.world));
             for (var i = 0; i < owner.count; ++i)
                 if (ReferenceEquals(owner.pending[i].host, host)) return false;
             owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };
@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
             {
                 NativeResult status;
                 fixed (SharedEffectFrame* data = frames)
-                    status = PreparedNative.libra_effect_world_advance(world, data, (uint)valid);
+                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid);
                 // Preflight errors execute nothing; fall back per instance on the
                 // owner thread. A failed instance never suppresses other effects.
                 for (var i = 0; i < valid; ++i)
@@ -117,7 +117,7 @@ namespace LiberaFx.Unity
         }
         private void OnDestroy()
         {
-            if (world != 0) { PreparedNative.libra_effect_world_release(world); world = 0; }
+            if (world != 0) { PreparedNative.libera_effect_world_release(world); world = 0; }
             foreach (var entry in prepared) entry.pool?.CloseWhenIdle();
             prepared.Clear();
             if (instance == this) instance = null;

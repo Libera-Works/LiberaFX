@@ -10,7 +10,7 @@ namespace LiberaFx.Unity.Editor
     {
         public static void Run()
         {
-            const string assetPath = "Assets/LibraHierarchyVerification.lfxp";
+            const string assetPath = "Assets/LiberaHierarchyVerification.lfxp";
             var fixture = Environment.GetEnvironmentVariable("LIBERAFX_HIERARCHY_FIXTURE");
             var output = Environment.GetEnvironmentVariable("LIBERAFX_HIERARCHY_OUTPUT");
             var parentId = new NativeSignal("40000000-0000-4000-8000-000000000002").Id;

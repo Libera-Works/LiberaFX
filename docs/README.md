@@ -1,8 +1,8 @@
 # LIBERA FX Documentation
 
 Read the user documentation in
-[English](https://libra-works.github.io/LibraFX/) or
-[Japanese](https://libra-works.github.io/LibraFX/ja/).
+[English](https://libera-works.github.io/LiberaFX/) or
+[Japanese](https://libera-works.github.io/LiberaFX/ja/).
 The Markdown sources are also available on GitHub:
 [English](site/index.md) and [Japanese](site/ja/index.md).
 
@@ -56,7 +56,7 @@ adding it to the manifest. Run `Tools/Test-RenderedDocumentation.py` on Jekyll's
 output to check local links, images, languages and heading anchors.
 
 Both languages share the Bootstrap layout in `site/_layouts/bilingual.html`.
-Keep `site/assets/css/libradark.css` aligned with the editor's LibraDark
+Keep `site/assets/css/liberadark.css` aligned with the editor's LiberaDark
 palette. The Bootstrap CSS URL is pinned and its integrity hash must be
 updated together with the version. The site does not load Bootstrap JavaScript.
 

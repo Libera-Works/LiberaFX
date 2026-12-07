@@ -20,17 +20,17 @@ namespace LiberaFx.Unity
         {
             if (binary == null || binary.Length == 0) throw new ArgumentException("A Render Graph binary is required.");
             NativeResult result;
-            fixed (byte* bytes = binary) result = Native.libra_render_graph_create(bytes, (ulong)binary.Length, out handle);
+            fixed (byte* bytes = binary) result = Native.libera_render_graph_create(bytes, (ulong)binary.Length, out handle);
             if (result != NativeResult.Ok) throw new InvalidOperationException("Invalid Render Graph binary: " + result);
             try
             {
-                Check(Native.libra_render_graph_info(handle, out var stride, out var count, out var custom), "info");
+                Check(Native.libera_render_graph_info(handle, out var stride, out var count, out var custom), "info");
                 Stride = (int)stride;
                 CustomSlotCount = (int)custom;
                 outputs = new (string, int, int)[count];
                 for (var index = 0u; index < count; ++index)
                 {
-                    Check(Native.libra_render_graph_output(handle, index, out var output), "output");
+                    Check(Native.libera_render_graph_output(handle, index, out var output), "output");
                     var length = 0;
                     while (length < 64 && output.id[length] != 0) ++length;
                     var name = new byte[length];
@@ -63,8 +63,8 @@ namespace LiberaFx.Unity
             var values = stackalloc double[16];
             for (var row = 0; row < 4; ++row)
                 for (var column = 0; column < 4; ++column) values[row * 4 + column] = matrix[row, column];
-            return scale.HasValue ? Native.libra_render_graph_set_context(Handle, values, scale.Value)
-                : Native.libra_render_graph_set_view(Handle, values);
+            return scale.HasValue ? Native.libera_render_graph_set_context(Handle, values, scale.Value)
+                : Native.libera_render_graph_set_view(Handle, values);
         }
 
         public void Evaluate(NativeRenderParticle[] particles, int count, double[] custom, int customStride, double[] output)
@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
             fixed (NativeRenderParticle* input = particles)
             fixed (double* values = custom)
             fixed (double* result = output)
-                Check(Native.libra_render_graph_evaluate(Handle, input, (ulong)count, customStride == 0 ? null : values,
+                Check(Native.libera_render_graph_evaluate(Handle, input, (ulong)count, customStride == 0 ? null : values,
                     (ulong)customStride, result), "evaluate");
         }
 
@@ -89,7 +89,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             if (handle == IntPtr.Zero) return;
-            Native.libra_render_graph_destroy(handle);
+            Native.libera_render_graph_destroy(handle);
             handle = IntPtr.Zero;
         }
     }

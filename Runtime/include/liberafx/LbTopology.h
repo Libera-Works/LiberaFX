@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
-#ifndef LIBRA_RUNTIME_CORE_API
-#define LIBRA_RUNTIME_CORE_API
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
 #endif
 
 namespace liberafx::topology {
@@ -77,14 +77,14 @@ struct Distance final {
 // during read operations. Nodes must be sorted by NodeRef, without duplicates.
 // Calls are not synchronized. On failure, builder output count is zero and
 // output buffers are unspecified. Coordinate space and units belong to caller.
-LIBRA_RUNTIME_CORE_API int compare(NodeRef a, NodeRef b) noexcept;
-LIBRA_RUNTIME_CORE_API Result validateNodes(const Node* nodes, std::size_t count) noexcept;
-LIBRA_RUNTIME_CORE_API Result validate(View view) noexcept;
-LIBRA_RUNTIME_CORE_API Result findNode(View view, NodeRef ref, std::size_t& index) noexcept;
+LIBERA_RUNTIME_CORE_API int compare(NodeRef a, NodeRef b) noexcept;
+LIBERA_RUNTIME_CORE_API Result validateNodes(const Node* nodes, std::size_t count) noexcept;
+LIBERA_RUNTIME_CORE_API Result validate(View view) noexcept;
+LIBERA_RUNTIME_CORE_API Result findNode(View view, NodeRef ref, std::size_t& index) noexcept;
 
 // Group is a single ordering key, not exclusive membership. Equal order uses
 // stable NodeRef as tie-break. Edges connect adjacent group members.
-LIBRA_RUNTIME_CORE_API Result buildSequential(const Node* nodes, std::size_t count, std::size_t* scratch,
+LIBERA_RUNTIME_CORE_API Result buildSequential(const Node* nodes, std::size_t count, std::size_t* scratch,
     std::size_t scratchCount, Edge* edges, std::size_t capacity,
     std::size_t& written, std::uint32_t relation, bool directed) noexcept;
 
@@ -92,7 +92,7 @@ LIBRA_RUNTIME_CORE_API Result buildSequential(const Node* nodes, std::size_t cou
 // endpoints, relation, direction; reverse endpoints for undirected) are
 // rejected. scratch needs inputCount indices; duplicate detection sorts it in
 // O(E log E), without modifying input.
-LIBRA_RUNTIME_CORE_API Result buildExplicit(const Node* nodes, std::size_t count, const Edge* input,
+LIBERA_RUNTIME_CORE_API Result buildExplicit(const Node* nodes, std::size_t count, const Edge* input,
     std::size_t inputCount, std::size_t* scratch, std::size_t scratchCount,
     Edge* edges, std::size_t capacity,
     std::size_t& written) noexcept;
@@ -100,14 +100,14 @@ LIBRA_RUNTIME_CORE_API Result buildExplicit(const Node* nodes, std::size_t count
 // Remove/break policy: drop dead members and their incident edges, without
 // reconnecting. nextNodes is the complete, sorted live membership snapshot.
 // History, reconnect and transfer are not implied. Buffers must not overlap.
-LIBRA_RUNTIME_CORE_API Result rebindSurvivors(View previous, const Node* nextNodes, std::size_t nextCount,
+LIBERA_RUNTIME_CORE_API Result rebindSurvivors(View previous, const Node* nextNodes, std::size_t nextCount,
     Edge* edges, std::size_t capacity, std::size_t& written) noexcept;
 
 // Rebuilds a uniform grid using radius-sized cells. Per-node nearest K ties
 // use NodeRef order. Directed edges only, with Euclidean length as cost.
 // Candidate checks are bounded by budget; exceeding it fails the whole build.
 // Dense cells can be quadratic but cannot exceed the explicit budget.
-LIBRA_RUNTIME_CORE_API Result buildSpatial(const Node* nodes, std::size_t count, double radius,
+LIBERA_RUNTIME_CORE_API Result buildSpatial(const Node* nodes, std::size_t count, double radius,
     std::size_t maxNeighbors, std::size_t budget, Cell* cells,
     std::size_t cellCapacity, Candidate* candidates, std::size_t candidateCapacity,
     Edge* edges, std::size_t edgeCapacity, std::size_t& written,
@@ -117,33 +117,33 @@ LIBRA_RUNTIME_CORE_API Result buildSpatial(const Node* nodes, std::size_t count,
 // scratch needs one index per matching edge, including duplicates. Relation
 // filter is optional. Scratch and output capacity overflow are reported,
 // not truncated. Work is O(V + E log E); buffers must not overlap.
-LIBRA_RUNTIME_CORE_API Result neighbors(View view, std::size_t node, Direction direction,
+LIBERA_RUNTIME_CORE_API Result neighbors(View view, std::size_t node, Direction direction,
     bool filterRelation, std::uint32_t relation, std::size_t* scratch,
     std::size_t scratchCount, std::size_t* output,
     std::size_t capacity, std::size_t& written) noexcept;
-LIBRA_RUNTIME_CORE_API Result groupMembers(View view, std::uint64_t group, std::size_t* output,
+LIBERA_RUNTIME_CORE_API Result groupMembers(View view, std::uint64_t group, std::size_t* output,
     std::size_t capacity, std::size_t& written) noexcept;
-LIBRA_RUNTIME_CORE_API Result euclidean(View view, std::size_t a, std::size_t b, double& distance) noexcept;
+LIBERA_RUNTIME_CORE_API Result euclidean(View view, std::size_t a, std::size_t b, double& distance) noexcept;
 
 // Multi-source shortest distances; sources and ties use lowest NodeRef.
 // Every node selection and edge inspection consumes budget. Scratch and output
 // contain nodeCount entries. Unreachable is represented by reachable=false.
 // maxDistance is finite and nonnegative. Results are invalid after any failure.
-LIBRA_RUNTIME_CORE_API Result distances(View view, const std::size_t* sources, std::size_t sourceCount,
+LIBERA_RUNTIME_CORE_API Result distances(View view, const std::size_t* sources, std::size_t sourceCount,
     Metric metric, Direction direction, bool filterRelation, std::uint32_t relation,
     double maxDistance, std::size_t budget, Distance* output,
     std::uint8_t* visited, std::size_t capacity) noexcept;
 
-LIBRA_RUNTIME_CORE_API Result influence(double distance, double range, Falloff mode, double& output) noexcept;
+LIBERA_RUNTIME_CORE_API Result influence(double distance, double range, Falloff mode, double& output) noexcept;
 // Scalar weighted sum or normalized weighted average. Finite, nonnegative
 // weights are required; normalization with zero total weight is invalid.
-LIBRA_RUNTIME_CORE_API Result blend(const double* values, const double* weights,
+LIBERA_RUNTIME_CORE_API Result blend(const double* values, const double* weights,
     std::size_t count, bool normalize, double& output) noexcept;
 // Snapshot input, scratch and output must not overlap. scratch must fit one
 // index per matching edge plus one if includeSelf; parallel edges are
 // deduplicated after sorting, O(E log E). Empty neighbor set is an error,
 // never silently zero. Results are scalar; vector/color semantics are separate.
-LIBRA_RUNTIME_CORE_API Result aggregateNeighbors(View view, const double* values, std::size_t valueCount,
+LIBERA_RUNTIME_CORE_API Result aggregateNeighbors(View view, const double* values, std::size_t valueCount,
     std::size_t node, Direction direction, Aggregate operation, bool includeSelf,
     std::size_t* scratch, std::size_t scratchCount, double& output) noexcept;
 
@@ -181,7 +181,7 @@ LIBRA_RUNTIME_CORE_API Result aggregateNeighbors(View view, const double* values
 // Empty Error returns InvalidArgument; finite accumulation overflow returns
 // ArithmeticOverflow.
 // Multiple passes require caller ping-pong buffers and a fresh budget per call.
-LIBRA_RUNTIME_CORE_API Result propagateNeighbors(View view, const double* values, std::size_t valueCount,
+LIBERA_RUNTIME_CORE_API Result propagateNeighbors(View view, const double* values, std::size_t valueCount,
     Direction direction, bool filterRelation, std::uint32_t relation, Aggregate operation,
     bool includeSelf, EmptyNeighbors empty, std::size_t budget, std::size_t* scratch,
     std::size_t scratchCount, double* output, std::size_t capacity, std::size_t& written) noexcept;

@@ -4,7 +4,7 @@ extends SceneTree
 # x = 2 keeps four GPU particles at its origin; the Crystal (CPU, origin) collects Ki within 4.5.
 # The GPU reduces its particles to coarse cells and downloads the table asynchronously, so a few
 # frames later the Crystal counts one point about 2 away. Same expectations as Unreal's
-# Libra.Runtime.GpuFieldReadback. Fixtures: dotnet run --project Tests -- --world-field-fixtures
+# Libera.Runtime.GpuFieldReadback. Fixtures: dotnet run --project Tests -- --world-field-fixtures
 # <dir>; copy crystal-plain.lfxp, gpu-ki.lfxp and gpu-field.txt next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS.
 
@@ -36,7 +36,7 @@ func run() -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(2.0 * i, 0, 0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		holder.add_child(player)
 		if not check(player.play_package(bytes) == 0, "Play " + parts[0] + ": " + player.get_gpu_error()):
 			return

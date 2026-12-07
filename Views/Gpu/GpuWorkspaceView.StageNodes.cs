@@ -4,7 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;

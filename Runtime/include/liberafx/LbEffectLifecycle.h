@@ -13,7 +13,7 @@ class NamedIo;
 // The instance must outlive the lifecycle and must not be reinitialized while
 // the lifecycle exists.
 // Restart requires a freshly initialized instance and a new lifecycle.
-class LIBRA_RUNTIME_CORE_API EffectLifecycle final {
+class LIBERA_RUNTIME_CORE_API EffectLifecycle final {
 public:
     explicit EffectLifecycle(Instance& instance) noexcept : instance_(&instance) {}
     // The fresh facade must wrap this instance and outlive the lifecycle.

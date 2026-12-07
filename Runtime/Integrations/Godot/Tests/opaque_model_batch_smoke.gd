@@ -14,16 +14,16 @@ func run() -> void:
 	if not check(not ClassDB.class_exists("RenderScopeNode"),
 			"Generic scope helper class is not registered"):
 		return
-	print("OBS internal helper: class_exists=", ClassDB.class_exists("LibraRenderScopeNode"),
-			" can_instantiate=", ClassDB.can_instantiate("LibraRenderScopeNode"),
-			" in_node3d_inheriters=", ClassDB.get_inheriters_from_class("Node3D").has("LibraRenderScopeNode"))
-	if not check(ClassDB.class_exists("LibraRenderScopeNode") and
-			not ClassDB.can_instantiate("LibraRenderScopeNode"),
+	print("OBS internal helper: class_exists=", ClassDB.class_exists("LiberaRenderScopeNode"),
+			" can_instantiate=", ClassDB.can_instantiate("LiberaRenderScopeNode"),
+			" in_node3d_inheriters=", ClassDB.get_inheriters_from_class("Node3D").has("LiberaRenderScopeNode"))
+	if not check(ClassDB.class_exists("LiberaRenderScopeNode") and
+			not ClassDB.can_instantiate("LiberaRenderScopeNode"),
 			"Namespaced helper is registered internally and not script-instantiable"):
 		return
 	var package := FileAccess.get_file_as_bytes("res://opaque-batch.lfxp")
 	var identities: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

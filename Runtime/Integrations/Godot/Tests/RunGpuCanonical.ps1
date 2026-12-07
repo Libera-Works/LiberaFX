@@ -17,7 +17,7 @@ $project = Join-Path $artifact 'godot-project'
 $data = Join-Path $artifact 'user-data'
 New-Item -ItemType Directory -Path $managed, $project, $data | Out-Null
 # Copy sources, not bin/obj: this keeps all restore/build outputs session-local.
-foreach ($name in @('LibraGpu.Core', 'LibraGpu.Core.Tests')) {
+foreach ($name in @('LiberaGpu.Core', 'LiberaGpu.Core.Tests')) {
     $src = Join-Path $root "Gpu/$name"
     $dst = Join-Path $managed $name
     New-Item -ItemType Directory -Path $dst | Out-Null
@@ -50,15 +50,15 @@ try {
     }
     New-Item -ItemType Directory -Path $env:LIBERAFX_DATA_ROOT, $env:DOTNET_CLI_HOME, $env:APPDATA, $env:LOCALAPPDATA | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'gpu_canonical.gd') -Destination $project
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/Gpu/Shaders/LibraGpuParticle.h') -Destination $project
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/Gpu/Shaders/LiberaGpuParticle.h') -Destination $project
     [System.IO.File]::WriteAllText((Join-Path $project 'project.godot'), @"
 config_version=5
 [application]
-config/name="LibraFX GPU canonical verification"
+config/name="LiberaFX GPU canonical verification"
 [rendering]
 renderer/rendering_method="mobile"
 "@)
-    & dotnet run --project (Join-Path $managed 'LibraGpu.Core.Tests/LibraGpu.Core.Tests.csproj') -- --export $project
+    & dotnet run --project (Join-Path $managed 'LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj') -- --export $project
     if ($LASTEXITCODE -ne 0) { throw "Core reference export failed: $LASTEXITCODE" }
     & $GodotExecutable --console --path $project --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --script res://gpu_canonical.gd
     if ($LASTEXITCODE -ne 0) { throw "Godot GPU canonical verification failed: $LASTEXITCODE" }

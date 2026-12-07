@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
@@ -22,7 +22,7 @@ func run() -> void:
 	if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0,
 			"Child GPU advance: " + player.get_gpu_error()):
 		return
-	var gpu_root := player.get_node_or_null("LibraFxGpuRoot") as Node3D
+	var gpu_root := player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 	if not check(gpu_root != null and gpu_root.get_child_count() == 1, "One child emitter attached"):
 		return
 	var draw := gpu_root.get_child(0) as MultiMeshInstance3D
@@ -328,7 +328,7 @@ func run() -> void:
 		player.set_process(false)
 		if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0, "Replay child setup/dispatch"):
 			return
-		gpu_root = player.get_node_or_null("LibraFxGpuRoot") as Node3D
+		gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 		if not check(gpu_root != null and gpu_root.get_child_count() == 1, "Replay child attached"):
 			return
 		draw = gpu_root.get_child(0) as MultiMeshInstance3D
@@ -376,7 +376,7 @@ func run() -> void:
 	player.set_process(false)
 	if not check(player.advance(0.1) == 0, "FlowMap dispatch: " + player.get_gpu_error()):
 		return
-	gpu_root = player.get_node_or_null("LibraFxGpuRoot") as Node3D
+	gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 	if not check(gpu_root != null and gpu_root.get_child_count() == 1, "FlowMap root emitter attached"):
 		return
 	draw = gpu_root.get_child(0) as MultiMeshInstance3D

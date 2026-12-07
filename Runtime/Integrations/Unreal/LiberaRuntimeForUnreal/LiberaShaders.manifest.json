@@ -1,0 +1,1259 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "0.1.0",
+  "shaderAbi": 1,
+  "backend": "unreal",
+  "shaders": [
+    {
+      "module": "fluid-2d-shading",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaFluid2DShading.ush",
+      "bindings": []
+    },
+    {
+      "module": "fluid-2d-surface",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaFluid2DSurface.usf",
+      "bindings": [
+        {
+          "name": "Dye",
+          "engineName": "LiberaFluid2DSurfaceDye",
+          "slot": -1
+        },
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid2DSurfaceFields",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid2DSurfaceLinear",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaFluid2DSurfaceViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "ModelToWorld",
+          "engineName": "LiberaFluid2DSurfaceModelToWorld",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LiberaFluid2DSurfacePreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "CameraPosition",
+          "engineName": "LiberaFluid2DSurfaceCameraPosition",
+          "slot": -1
+        },
+        {
+          "name": "DomainSize",
+          "engineName": "LiberaFluid2DSurfaceDomainSize",
+          "slot": -1
+        },
+        {
+          "name": "SurfaceCells",
+          "engineName": "LiberaFluid2DSurfaceSurfaceCells",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid2DSurfaceGrid",
+          "slot": -1
+        },
+        {
+          "name": "PhysicalDomain",
+          "engineName": "LiberaFluid2DSurfacePhysicalDomain",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LiberaFluid2DSurfaceModel",
+          "slot": -1
+        },
+        {
+          "name": "InitialDepth",
+          "engineName": "LiberaFluid2DSurfaceInitialDepth",
+          "slot": -1
+        },
+        {
+          "name": "HeightScale",
+          "engineName": "LiberaFluid2DSurfaceHeightScale",
+          "slot": -1
+        },
+        {
+          "name": "Ignition",
+          "engineName": "LiberaFluid2DSurfaceIgnition",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-2d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid2D.usf",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "LiberaFluidRead0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "LiberaFluidRead1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "LiberaFluidWrite0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "LiberaFluidWrite1",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LiberaFluidOutput",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluidGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluidDomain",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LiberaFluidSource",
+          "slot": -1
+        },
+        {
+          "name": "Force",
+          "engineName": "LiberaFluidForce",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LiberaFluidColor",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LiberaFluidModel",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "LiberaFluidReaction",
+          "slot": -1
+        },
+        {
+          "name": "ForceNodes",
+          "engineName": "LiberaFluidForceNodes",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaFluid3DVolume.usf",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DVolumeFields",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "LiberaFluid3DVolumeDomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaFluid3DVolumeViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LiberaFluid3DVolumePreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaFluid3DVolumeCamera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DVolumeGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DVolumeDomain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LiberaFluid3DVolumeColor",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LiberaFluid3DVolumeLook",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "LiberaFluid3DVolumeLight",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid3D.usf",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "LiberaFluid3DRead0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "LiberaFluid3DRead1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "LiberaFluid3DWrite0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "LiberaFluid3DWrite1",
+          "slot": -1
+        },
+        {
+          "name": "Nodes",
+          "engineName": "LiberaFluid3DNodes",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "LiberaFluid3DCells",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DDomain",
+          "slot": -1
+        },
+        {
+          "name": "Motion",
+          "engineName": "LiberaFluid3DMotion",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LiberaFluid3DSource",
+          "slot": -1
+        },
+        {
+          "name": "SourceVelocity",
+          "engineName": "LiberaFluid3DSourceVelocity",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LiberaFluid3DModel",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "LiberaFluid3DReaction",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LiberaFluid3DColor",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaFluid3DTime",
+          "slot": -1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "LiberaFluid3DDomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "EffectToDomain",
+          "engineName": "LiberaFluid3DEffectToDomain",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "LiberaFluid3DSlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "LiberaFluid3DCell",
+          "slot": -1
+        },
+        {
+          "name": "Threshold",
+          "engineName": "LiberaFluid3DThreshold",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-field-reduce",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuFieldReduce.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuFieldReduceParticles",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "LiberaGpuFieldReduceCells",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuFieldReduceCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "LiberaGpuFieldReduceSlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "LiberaGpuFieldReduceCell",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-particle",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuInterpreter.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuParticles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "LiberaGpuCustomData",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "LiberaGpuRegisters",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "LiberaGpuInstructions",
+          "slot": -1
+        },
+        {
+          "name": "VolumeFields",
+          "engineName": "LiberaGpuVolumeFields",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldData",
+          "engineName": "LiberaGpuWorldFieldData",
+          "slot": -1
+        },
+        {
+          "name": "Trace",
+          "engineName": "LiberaGpuTrace",
+          "slot": -1
+        },
+        {
+          "name": "FieldMappings",
+          "engineName": "LiberaGpuFieldMappings",
+          "slot": -1
+        },
+        {
+          "name": "FlowMapSampler",
+          "engineName": "LiberaGpuFlowMapSampler",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap0",
+          "engineName": "LiberaGpuFlowMap0",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap1",
+          "engineName": "LiberaGpuFlowMap1",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap2",
+          "engineName": "LiberaGpuFlowMap2",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap3",
+          "engineName": "LiberaGpuFlowMap3",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap4",
+          "engineName": "LiberaGpuFlowMap4",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap5",
+          "engineName": "LiberaGpuFlowMap5",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap6",
+          "engineName": "LiberaGpuFlowMap6",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap7",
+          "engineName": "LiberaGpuFlowMap7",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap8",
+          "engineName": "LiberaGpuFlowMap8",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap9",
+          "engineName": "LiberaGpuFlowMap9",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap10",
+          "engineName": "LiberaGpuFlowMap10",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap11",
+          "engineName": "LiberaGpuFlowMap11",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap12",
+          "engineName": "LiberaGpuFlowMap12",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap13",
+          "engineName": "LiberaGpuFlowMap13",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap14",
+          "engineName": "LiberaGpuFlowMap14",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap15",
+          "engineName": "LiberaGpuFlowMap15",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap16",
+          "engineName": "LiberaGpuFlowMap16",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap17",
+          "engineName": "LiberaGpuFlowMap17",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap18",
+          "engineName": "LiberaGpuFlowMap18",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap19",
+          "engineName": "LiberaGpuFlowMap19",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap20",
+          "engineName": "LiberaGpuFlowMap20",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap21",
+          "engineName": "LiberaGpuFlowMap21",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap22",
+          "engineName": "LiberaGpuFlowMap22",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap23",
+          "engineName": "LiberaGpuFlowMap23",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap24",
+          "engineName": "LiberaGpuFlowMap24",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap25",
+          "engineName": "LiberaGpuFlowMap25",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap26",
+          "engineName": "LiberaGpuFlowMap26",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap27",
+          "engineName": "LiberaGpuFlowMap27",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap28",
+          "engineName": "LiberaGpuFlowMap28",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap29",
+          "engineName": "LiberaGpuFlowMap29",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap30",
+          "engineName": "LiberaGpuFlowMap30",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap31",
+          "engineName": "LiberaGpuFlowMap31",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap32",
+          "engineName": "LiberaGpuFlowMap32",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap33",
+          "engineName": "LiberaGpuFlowMap33",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap34",
+          "engineName": "LiberaGpuFlowMap34",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap35",
+          "engineName": "LiberaGpuFlowMap35",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap36",
+          "engineName": "LiberaGpuFlowMap36",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap37",
+          "engineName": "LiberaGpuFlowMap37",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap38",
+          "engineName": "LiberaGpuFlowMap38",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap39",
+          "engineName": "LiberaGpuFlowMap39",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap40",
+          "engineName": "LiberaGpuFlowMap40",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap41",
+          "engineName": "LiberaGpuFlowMap41",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap42",
+          "engineName": "LiberaGpuFlowMap42",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap43",
+          "engineName": "LiberaGpuFlowMap43",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap44",
+          "engineName": "LiberaGpuFlowMap44",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap45",
+          "engineName": "LiberaGpuFlowMap45",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap46",
+          "engineName": "LiberaGpuFlowMap46",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap47",
+          "engineName": "LiberaGpuFlowMap47",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap48",
+          "engineName": "LiberaGpuFlowMap48",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap49",
+          "engineName": "LiberaGpuFlowMap49",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap50",
+          "engineName": "LiberaGpuFlowMap50",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap51",
+          "engineName": "LiberaGpuFlowMap51",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap52",
+          "engineName": "LiberaGpuFlowMap52",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap53",
+          "engineName": "LiberaGpuFlowMap53",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap54",
+          "engineName": "LiberaGpuFlowMap54",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap55",
+          "engineName": "LiberaGpuFlowMap55",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap56",
+          "engineName": "LiberaGpuFlowMap56",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap57",
+          "engineName": "LiberaGpuFlowMap57",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap58",
+          "engineName": "LiberaGpuFlowMap58",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap59",
+          "engineName": "LiberaGpuFlowMap59",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap60",
+          "engineName": "LiberaGpuFlowMap60",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap61",
+          "engineName": "LiberaGpuFlowMap61",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap62",
+          "engineName": "LiberaGpuFlowMap62",
+          "slot": -1
+        },
+        {
+          "name": "FlowMap63",
+          "engineName": "LiberaGpuFlowMap63",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "LiberaGpuSpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "LiberaGpuSpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "DeltaTime",
+          "engineName": "LiberaGpuDeltaTime",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTime",
+          "slot": -1
+        },
+        {
+          "name": "EmitterSeed",
+          "engineName": "LiberaGpuEmitterSeed",
+          "slot": -1
+        },
+        {
+          "name": "FrameIndex",
+          "engineName": "LiberaGpuFrameIndex",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "LiberaGpuWorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "TracePass",
+          "engineName": "LiberaGpuTracePass",
+          "slot": -1
+        },
+        {
+          "name": "TraceCount",
+          "engineName": "LiberaGpuTraceCount",
+          "slot": -1
+        },
+        {
+          "name": "EmitterPosition",
+          "engineName": "LiberaGpuEmitterPosition",
+          "slot": -1
+        },
+        {
+          "name": "EmitterRows",
+          "engineName": "LiberaGpuEmitterRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-recorded-receipt",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuRecordedReceipt.usf",
+      "bindings": [
+        {
+          "name": "SourceParticles",
+          "engineName": "LiberaGpuReceiptSourceParticles",
+          "slot": -1
+        },
+        {
+          "name": "CandidateParticles",
+          "engineName": "LiberaGpuReceiptCandidateParticles",
+          "slot": -1
+        },
+        {
+          "name": "SourceIds",
+          "engineName": "LiberaGpuReceiptSourceIds",
+          "slot": -1
+        },
+        {
+          "name": "SourceReceipt",
+          "engineName": "LiberaGpuReceiptSourceReceipt",
+          "slot": -1
+        },
+        {
+          "name": "ExecutionTrace",
+          "engineName": "LiberaGpuReceiptExecutionTrace",
+          "slot": -1
+        },
+        {
+          "name": "CandidateIds",
+          "engineName": "LiberaGpuReceiptCandidateIds",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedBirths",
+          "engineName": "LiberaGpuReceiptExpectedBirths",
+          "slot": -1
+        },
+        {
+          "name": "Receipt",
+          "engineName": "LiberaGpuReceiptReceipt",
+          "slot": -1
+        },
+        {
+          "name": "FrameSelector",
+          "engineName": "LiberaGpuReceiptFrameSelector",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuReceiptCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "LiberaGpuReceiptSpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "LiberaGpuReceiptSpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedPasses",
+          "engineName": "LiberaGpuReceiptExpectedPasses",
+          "slot": -1
+        },
+        {
+          "name": "Bootstrap",
+          "engineName": "LiberaGpuReceiptBootstrap",
+          "slot": -1
+        },
+        {
+          "name": "SourceSelector",
+          "engineName": "LiberaGpuReceiptSourceSelector",
+          "slot": -1
+        },
+        {
+          "name": "Phase",
+          "engineName": "LiberaGpuReceiptPhase",
+          "slot": -1
+        },
+        {
+          "name": "Scope",
+          "engineName": "LiberaGpuReceiptScope",
+          "slot": -1
+        },
+        {
+          "name": "Nonce",
+          "engineName": "LiberaGpuReceiptNonce",
+          "slot": -1
+        },
+        {
+          "name": "SourceNonce",
+          "engineName": "LiberaGpuReceiptSourceNonce",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-render-graph",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuRenderGraph.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuRenderParticles",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "LiberaGpuRenderInstructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "LiberaGpuRenderRegisters",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuRenderOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuRenderCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuRenderOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuRenderTime",
+          "slot": -1
+        },
+        {
+          "name": "SizeScale",
+          "engineName": "LiberaGpuRenderSizeScale",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "LiberaGpuRenderRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-draw",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaGpuTopologyDraw.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyDrawPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologyDrawSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyDrawCounters",
+          "slot": -1
+        },
+        {
+          "name": "Texture",
+          "engineName": "LiberaGpuTopologyDrawTexture",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaGpuTopologyDrawLinear",
+          "slot": -1
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "LiberaGpuTopologyDrawSimToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaGpuTopologyDrawViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LiberaGpuTopologyDrawPreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaGpuTopologyDrawCamera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "LiberaGpuTopologyDrawUp",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "LiberaGpuTopologyDrawFacing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologyDrawPlanes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "LiberaGpuTopologyDrawSubdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologyDrawSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "LiberaGpuTopologyDrawWidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyBuild.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuTopologyParticles",
+          "slot": -1
+        },
+        {
+          "name": "History",
+          "engineName": "LiberaGpuTopologyHistory",
+          "slot": -1
+        },
+        {
+          "name": "Meta",
+          "engineName": "LiberaGpuTopologyMeta",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologySegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuTopologyCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "LiberaGpuTopologyRule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "LiberaGpuTopologyTrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologySegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "LiberaGpuTopologySubdivisions",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologyPlanes",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "LiberaGpuTopologyUvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "LiberaGpuTopologyReset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTopologyTime",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "LiberaGpuTopologyMaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "LiberaGpuTopologyMinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "LiberaGpuTopologyMaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "LiberaGpuTopologyTailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "LiberaGpuTopologyTailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "LiberaGpuTopologyWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "LiberaGpuTopologyRepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "LiberaGpuTopologyTint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "LiberaGpuTopologyCenter",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "particle-sprite",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaParticleSprite.ush",
+      "bindings": []
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaProcedural.usf",
+      "bindings": [
+        {
+          "name": "Operations",
+          "engineName": "LiberaProceduralOperations",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LiberaProceduralOutput",
+          "slot": -1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "LiberaProceduralTexture0",
+          "slot": -1
+        },
+        {
+          "name": "Texture1",
+          "engineName": "LiberaProceduralTexture1",
+          "slot": -1
+        },
+        {
+          "name": "Texture2",
+          "engineName": "LiberaProceduralTexture2",
+          "slot": -1
+        },
+        {
+          "name": "Texture3",
+          "engineName": "LiberaProceduralTexture3",
+          "slot": -1
+        },
+        {
+          "name": "LinearRepeat",
+          "engineName": "sampler_linear_repeat",
+          "slot": -1
+        },
+        {
+          "name": "OperationCount",
+          "engineName": "LiberaProceduralOperationCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputRegister",
+          "engineName": "LiberaProceduralOutputRegister",
+          "slot": -1
+        },
+        {
+          "name": "Resolution",
+          "engineName": "LiberaProceduralResolution",
+          "slot": -1
+        },
+        {
+          "name": "LocalTime",
+          "engineName": "LiberaProceduralLocalTime",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaPixelMaterial.ush",
+      "bindings": []
+    },
+    {
+      "module": "world-field",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaWorldField.ush",
+      "bindings": []
+    }
+  ]
+}

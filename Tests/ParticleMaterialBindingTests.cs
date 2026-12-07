@@ -140,7 +140,7 @@ internal static class ParticleMaterialBindingTests
         CheckPackage(SpawnableGroupPackage.Compile(snapshot));
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
+        var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
         CheckPackage(SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")])));
@@ -180,7 +180,7 @@ internal static class ParticleMaterialBindingTests
     {
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
+        var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(parameter, "Custom", 0, "XZ")], flow.Id)));
         var package = SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")]));
@@ -191,15 +191,15 @@ internal static class ParticleMaterialBindingTests
             "GPU deliveries must reference their specialized Material in the same render configuration.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)
         {
-            var spawn = LibraGpu.Core.GpuDsl.Compile("""
+            var spawn = LiberaGpu.Core.GpuDsl.Compile("""
                 @Position = float3(0, 0, 0);
                 @Velocity = float3(0, 0, 0);
                 @Lifetime = 5;
                 @Size = float2(0.8, 0.8);
                 @Color = float4(1, 1, 1, 1);
                 @Custom2 = 0.75;
-                """, "spawn", LibraGpu.Core.KernelStage.Spawn);
-            var update = LibraGpu.Core.GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", LibraGpu.Core.KernelStage.Update);
+                """, "spawn", LiberaGpu.Core.KernelStage.Spawn);
+            var update = LiberaGpu.Core.GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", LiberaGpu.Core.KernelStage.Update);
             var gpuState = state with { Program = state.Program with
             {
                 Capacity = 8, InitialBurst = 0, SpawnRate = 0, Kernels = [spawn, update]
@@ -225,19 +225,19 @@ internal static class ParticleMaterialBindingTests
     private static void VerifyDynamicGpu(bool typed = false)
     {
         var state = new GpuEditorState();
-        var attributes = state.Program.Attributes.Concat(Enumerable.Range(0, 20).Select(i => new LibraGpu.Core.AttributeDeclaration($"Data{i:D2}", LibraGpu.Core.GpuType.Float4) { Key = Guid.NewGuid() })).ToList();
+        var attributes = state.Program.Attributes.Concat(Enumerable.Range(0, 20).Select(i => new LiberaGpu.Core.AttributeDeclaration($"Data{i:D2}", LiberaGpu.Core.GpuType.Float4) { Key = Guid.NewGuid() })).ToList();
         if (typed) attributes.AddRange(new[] {
-            new LibraGpu.Core.AttributeDeclaration("Signed", LibraGpu.Core.GpuType.Int) { Key = Guid.NewGuid() },
-            new LibraGpu.Core.AttributeDeclaration("Count", LibraGpu.Core.GpuType.UInt) { Key = Guid.NewGuid() },
-            new LibraGpu.Core.AttributeDeclaration("Enabled", LibraGpu.Core.GpuType.Bool) { Key = Guid.NewGuid() } });
-        var options = new LibraGpu.Core.DslLoweringOptions { AttributeDeclarations = attributes };
+            new LiberaGpu.Core.AttributeDeclaration("Signed", LiberaGpu.Core.GpuType.Int) { Key = Guid.NewGuid() },
+            new LiberaGpu.Core.AttributeDeclaration("Count", LiberaGpu.Core.GpuType.UInt) { Key = Guid.NewGuid() },
+            new LiberaGpu.Core.AttributeDeclaration("Enabled", LiberaGpu.Core.GpuType.Bool) { Key = Guid.NewGuid() } });
+        var options = new LiberaGpu.Core.DslLoweringOptions { AttributeDeclarations = attributes };
         var text = "@Position = float3(particleId * 1.2 - 0.6, 0, 0); @Velocity = float3(0,0,0); @Lifetime = 5; @Size = float2(0.8,0.8); @Color = float4(1,1,1,1);\n" +
             string.Join("\n", Enumerable.Range(0, 20).Select(i => $"@Data{i:D2} = float4(0,0,0,{(i == 19 ? "particleId * 0.5 + 0.25" : "0")});"));
         if (typed) text += "\n@Signed = -7i; @Count = 3u; @Enabled = true;";
-        var spawn = LibraGpu.Core.GpuDsl.Compile(text, "spawn", LibraGpu.Core.KernelStage.Spawn, options: options);
+        var spawn = LiberaGpu.Core.GpuDsl.Compile(text, "spawn", LiberaGpu.Core.KernelStage.Spawn, options: options);
         var updateText = "@Velocity = float3(0,0,0); @Data19 = @Data19;";
         if (typed) updateText += " @Signed = @Signed; @Count = @Count; @Enabled = @Enabled;";
-        var update = LibraGpu.Core.GpuDsl.Compile(updateText, "update", LibraGpu.Core.KernelStage.Update, options: options);
+        var update = LiberaGpu.Core.GpuDsl.Compile(updateText, "update", LiberaGpu.Core.KernelStage.Update, options: options);
         state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] },
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var compiled = GpuParticleEditorService.Compile(state);
@@ -262,7 +262,7 @@ internal static class ParticleMaterialBindingTests
             var field = fields.Single(f => f.Label == (typed ? op.ParameterName : $"Data{i:D2}"));
             return new ParticleMaterialBinding(op.Id, field.Attribute, field.Slot, field.Width == 4 ? "W" : "X");
         }).ToArray();
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
+        var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
         var gpu = Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
@@ -276,7 +276,7 @@ internal static class ParticleMaterialBindingTests
         Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => r.GetProperty("recipe").GetProperty("operations").EnumerateArray()
             .Any(op => op.GetProperty("kind").GetInt32() == 38 && op.GetProperty("values")[4].GetInt32() > 23)), "GPU material links must retain attributes beyond four Vector4 blocks.");
         var old = attributes.Single(a => a.Id == (typed ? "Data19" : "Data00"));
-        var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = "Renamed", Key = LibraGpu.Core.ParticleAbi.AttributeKey(a) } : a).ToArray();
+        var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = "Renamed", Key = LiberaGpu.Core.ParticleAbi.AttributeKey(a) } : a).ToArray();
         Require(ParticleMaterialBindings.ResolveGpuSource(links[0], ParticleMaterialBindings.GpuSources(renamed)).Slot != links[0].Slot,
             "GPU source identity must survive a rename which changes storage offsets.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)

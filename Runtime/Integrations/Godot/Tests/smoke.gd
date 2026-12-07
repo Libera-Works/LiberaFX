@@ -14,7 +14,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)

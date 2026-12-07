@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="LIBERA FX" Manufacturer="Libra Works" Version="$(MsiVersion)"
+  <Package Name="LIBERA FX" Manufacturer="Libera Works" Version="$(MsiVersion)"
            UpgradeCode="A4E1170D-9AC2-42ED-B67A-E39B1B6CC05F" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of LIBERA FX is already installed." />
     <MediaTemplate EmbedCab="yes" />

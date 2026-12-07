@@ -200,7 +200,7 @@ internal static class Program
         if (args is ["--tags"])
         {
             InitializeIsolatedUi();
-            LiberaFx.Tests.LibraTagTests.Run();
+            LiberaFx.Tests.LiberaTagTests.Run();
             return;
         }
         if (args is ["--cpu-particles"])

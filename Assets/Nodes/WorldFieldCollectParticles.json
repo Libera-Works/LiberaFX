@@ -3,7 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10",
   "namespace": "LiberaFx",
   "kind": "WorldFieldCollectParticles",
-  "name": "Collect Libra Particles",
+  "name": "Collect Libera Particles",
   "displayNameKey": "Editor.Node.WorldFieldCollectParticles",
   "descriptionKey": "Field.Help.CollectParticles",
   "group": "Field",

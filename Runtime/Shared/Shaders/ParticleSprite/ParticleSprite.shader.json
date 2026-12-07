@@ -2,18 +2,18 @@
   // GPU particle sprites (docs/design/shader-sdk.md): the sprite timeline lookup and the corner of a
   // camera-facing quad. Every engine's GPU billboard shader calls these; the engine keeps only where
   // the particle comes from (buffer, texture, Render Graph rows) and its camera matrices.
-  // The including shader supplies float4 LibraSpriteRead(uint index), one record of the timeline.
+  // The including shader supplies float4 LiberaSpriteRead(uint index), one record of the timeline.
   "schemaVersion": 1,
   "id": "particle-sprite",
   "version": 1,
-  "prefix": "LibraParticleSprite",
+  "prefix": "LiberaParticleSprite",
   "source": "ParticleSprite.lsl",
   "profiles": {
     "material": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraParticleSprite.ush", "guard": "LIBRA_PARTICLE_SPRITE_INCLUDED" },
-        "unity": { "path": "Runtime/LibraParticleSprite.hlsl", "guard": "LIBRA_PARTICLE_SPRITE_INCLUDED" },
-        "godot": { "path": "src/Gpu/Shaders/LibraParticleSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "particleSprite" }
+        "unreal": { "path": "Shaders/Private/LiberaParticleSprite.ush", "guard": "LIBERA_PARTICLE_SPRITE_INCLUDED" },
+        "unity": { "path": "Runtime/LiberaParticleSprite.hlsl", "guard": "LIBERA_PARTICLE_SPRITE_INCLUDED" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaParticleSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "particleSprite" }
       }
     }
   }

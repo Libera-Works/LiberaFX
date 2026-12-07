@@ -290,7 +290,7 @@ public static class TopologyLayerTests
         SpawnableGroupPackage.Compile(migrated);
     }
 
-    /// <summary>Unreal fixtures (Libra.Runtime.TopologyRibbon / AkiraField / GpuTopology).</summary>
+    /// <summary>Unreal fixtures (Libera.Runtime.TopologyRibbon / AkiraField / GpuTopology).</summary>
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
@@ -302,7 +302,7 @@ public static class TopologyLayerTests
         foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
                      ("trail", Particles(trail)), ("chain", Particles(chain)) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-        // W6-2 (Libra.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
+        // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
         foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)) })
         {
@@ -311,7 +311,7 @@ public static class TopologyLayerTests
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
-        // W4 (Libra.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
+        // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
         var tethers = akira.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
         var plain = akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() };

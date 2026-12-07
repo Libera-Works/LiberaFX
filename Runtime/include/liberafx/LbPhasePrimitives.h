@@ -13,7 +13,7 @@ struct PhaseSample final {
     double phaseTime = 0;
 };
 
-struct LIBRA_RUNTIME_CORE_API PhaseClock final {
+struct LIBERA_RUNTIME_CORE_API PhaseClock final {
     // Reset/seek is explicit and invalidates boundary arms via a new revision.
     Result reset(double overallAge, std::uint32_t initialPhase) noexcept;
     Result advance(double overallAge, PhaseSample& out) noexcept;
@@ -41,7 +41,7 @@ struct LoopSample final {
     bool complete = false;
 };
 
-struct LIBRA_RUNTIME_CORE_API LoopClock final {
+struct LIBERA_RUNTIME_CORE_API LoopClock final {
     // count is ignored unless bounded. Zero count completes immediately.
     // Bounded zero-length loops cross all count boundaries at reset, once.
     // Unbounded zero-length loops are rejected (infinitely many events).
@@ -62,7 +62,7 @@ private:
     bool bounded_ = false;
 };
 
-struct LIBRA_RUNTIME_CORE_API FutureBoundaryArm final {
+struct LIBERA_RUNTIME_CORE_API FutureBoundaryArm final {
     // First advance the clock to the request's age, then arm. A boundary at or
     // before this sample is never accepted, including repeated same-tick calls.
     void arm(const LoopSample& requestSample) noexcept;
@@ -79,7 +79,7 @@ private:
 
 // Optional caller-owned notification counter; EndRequest has no fixed policy.
 // Ignore it, act immediately, or arm a FutureBoundaryArm using the current clock.
-struct LIBRA_RUNTIME_CORE_API EndRequestState final {
+struct LIBERA_RUNTIME_CORE_API EndRequestState final {
     std::uint64_t arrivals = 0;
     Result notify() noexcept;
 };

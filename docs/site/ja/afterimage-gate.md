@@ -29,7 +29,7 @@ Undoで戻して違いを比べてください。見失ったノードは `Ctrl+
 
 ## 3. Unrealで描画を確認する
 
-[Unreal用SDK](production-workflow.md#unreal)を導入し、**Window → LIBERA FX Preview → Connect to Libra** を選びます。
+[Unreal用SDK](production-workflow.md#unreal)を導入し、**Window → LIBERA FX Preview → Connect to Libera** を選びます。
 タイムラインを **60 FPS**、**End = 144** にして再生・シークします。**54〜63フレーム**付近で2つの演出が重なります。
 リングを正面から見られるようにカメラを調整してください。
 

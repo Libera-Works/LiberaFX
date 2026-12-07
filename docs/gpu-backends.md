@@ -59,10 +59,10 @@ playing package, including mixed or entirely GPU-rendered effects.
 | Submit | Advance each eligible scope on the engine's permitted thread. Submit simulation before rendering, with engine-owned barriers/lifetime. GPU draw Matrix, when present, changes draw placement and bounds, not spawn/update positions or FlowMap. |
 | Retire | Stop issuing work for a retired scope. Retain buffers, bindings and materials until previously submitted GPU work can no longer reference them. Report errors to the host; never fall back to CPU or swallow a rejected GPU payload. |
 
-Unreal validates LGPK packets in `ULibraGpuEffectAsset::ValidateProgram`,
+Unreal validates LGPK packets in `ULiberaGpuEffectAsset::ValidateProgram`,
 submits simulation on the render thread, and renders billboards in its view
 extension. Unity 7 validates imported shader metadata, kernel entry points,
-thread-group sizes and resource bindings in `LibraGpuParticleRuntime`. Its
+thread-group sizes and resource bindings in `LiberaGpuParticleRuntime`. Its
 source hash check is Editor-only; an exported game must carry the imported
 shader and matching metadata together. Unity submits compute and draw work via
 engine APIs and retires in-flight resources separately. Godot has a
@@ -96,7 +96,7 @@ Generated shaders can use an engine shader compiler to optimize each program,
 but their metadata and shaders must come from the same validated IR and preserve
 its typed math and sampling policies. In either case, link the portable Core,
 connect scope start/stop to the host GPU adapter, and run the canonical fixtures
-in `Gpu\LibraGpu.Core.Tests` before comparing readback on the intended engine and
+in `Gpu\LiberaGpu.Core.Tests` before comparing readback on the intended engine and
 graphics backend. Distribute the Core package and engine-imported artifacts
 together; do not require the authoring project's paths or source files at
 runtime. Package format, LGPK or shader-metadata ABI, and engine build
@@ -104,8 +104,8 @@ compatibility are separate checks. Incompatible versions must fail admission
 rather than be guessed from available fields.
 
 The canonical exporter supplies typed math, noise and FlowMap inputs and
-reference outputs. Use Unity's `LibraGpuMathNoiseVerification.Run`, Unreal's
-`Libra.GPU.Compute` automation cases, and Godot's
+reference outputs. Use Unity's `LiberaGpuMathNoiseVerification.Run`, Unreal's
+`Libera.GPU.Compute` automation cases, and Godot's
 [canonical Vulkan harness](../Runtime/Integrations/Godot/Tests/GPU_CANONICAL.txt)
 for device readback. Test draw placement separately with billboard framebuffer
 tests. Compiler tests alone do not establish device parity. Standalone engines
@@ -113,9 +113,9 @@ and console SDKs are not covered by these tests. For a console target, validate 
 engine's shader compilation, build/cook and device execution before advertising
 support.
 
-On Windows, Unreal 5.7 passed the `Libra.GPU.Compute` suite on both D3D11
+On Windows, Unreal 5.7 passed the `Libera.GPU.Compute` suite on both D3D11
 and D3D12/SM6, including spawn/update, canonical math and noise, and FlowMap
-readback. `Libra.GPU.Render.BillboardFramebuffer` also passed on both RHIs.
+readback. `Libera.GPU.Render.BillboardFramebuffer` also passed on both RHIs.
 D3D12 diagnostic readback submits the RHI work before polling for completion;
 production dispatch does not wait on these diagnostic fences.
 

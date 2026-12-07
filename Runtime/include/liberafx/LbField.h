@@ -36,10 +36,10 @@ struct Descriptor final {
 };
 
 // Width of a value type in components.
-LIBRA_RUNTIME_CORE_API auto components(ValueType type) noexcept -> std::size_t;
+LIBERA_RUNTIME_CORE_API auto components(ValueType type) noexcept -> std::size_t;
 // Semantic, value type and unit must agree (e.g. Velocity is a vector in m/s,
 // Distance a scalar in metres, Direction/Tangent unitless 3D vectors).
-LIBRA_RUNTIME_CORE_API auto validDescriptor(const Descriptor& descriptor) noexcept -> bool;
+LIBERA_RUNTIME_CORE_API auto validDescriptor(const Descriptor& descriptor) noexcept -> bool;
 
 // A sampled value. Unused components are zero. Inside is false when the
 // position was outside the domain; the value then follows the policy.
@@ -63,7 +63,7 @@ struct Grid2DView final {
     const float* values = nullptr;
     std::size_t valueCount = 0;
 };
-LIBRA_RUNTIME_CORE_API auto sampleGrid2D(const Descriptor& descriptor, const Grid2DView& grid,
+LIBERA_RUNTIME_CORE_API auto sampleGrid2D(const Descriptor& descriptor, const Grid2DView& grid,
     const double* position, std::size_t positionWidth, Sample& out) noexcept -> Result;
 
 // Proximity to a polyline (a Ribbon centre line) in effect space. Distance is in
@@ -85,7 +85,7 @@ struct ProximityResult final {
 
 // Uniform-grid acceleration over polyline segments so queries never scan every
 // segment. Rebuild when the polyline moves; queries are const and thread-safe.
-class LIBRA_RUNTIME_CORE_API PolylineIndex final {
+class LIBERA_RUNTIME_CORE_API PolylineIndex final {
 public:
     // Points are xyz triples; strips split the points into separate polylines
     // (each strip is a point count). Fails on non-finite input or empty strips.
@@ -118,7 +118,7 @@ private:
 };
 
 // Samples a proximity field: picks the descriptor's semantic from the result.
-LIBRA_RUNTIME_CORE_API auto sampleProximity(const Descriptor& descriptor, const PolylineIndex& index,
+LIBERA_RUNTIME_CORE_API auto sampleProximity(const Descriptor& descriptor, const PolylineIndex& index,
     const ProximitySettings& settings, std::size_t segmentBudget, const double* position,
     std::size_t positionWidth, Sample& out) noexcept -> Result;
 

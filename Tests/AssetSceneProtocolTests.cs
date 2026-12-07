@@ -198,7 +198,7 @@ internal static class AssetSceneProtocolTests
         {
             using var invitation = JsonDocument.Parse(await Exchange(PreviewDiscoveryPipe.Request).ConfigureAwait(false));
             var root = invitation.RootElement;
-            Require(root.GetProperty("type").GetString() == "librafx_preview_connection" &&
+            Require(root.GetProperty("type").GetString() == "liberafx_preview_connection" &&
                 root.GetProperty("port").GetInt32() == 19427 && root.GetProperty("accessToken").GetString() == token &&
                 !root.TryGetProperty("mcpToken", out _), "Local discovery must return preview-only invitations and remain reusable.");
         }
@@ -248,7 +248,7 @@ internal static class AssetSceneProtocolTests
         using var invitation = JsonDocument.Parse(PreviewConnectionInvitation.Create(
             "wss://<editor-ip>:19426/preview", token, fingerprint));
         var root = invitation.RootElement;
-        Require(root.GetProperty("type").GetString() == "librafx_preview_connection" &&
+        Require(root.GetProperty("type").GetString() == "liberafx_preview_connection" &&
             root.GetProperty("host").GetString() == "127.0.0.1" &&
             root.GetProperty("port").GetInt32() == 19426 &&
             root.GetProperty("accessToken").GetString() == token &&

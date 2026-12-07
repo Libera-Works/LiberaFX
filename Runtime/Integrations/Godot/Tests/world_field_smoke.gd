@@ -3,7 +3,7 @@ extends SceneTree
 # World Field (W2/W6-1 in Godot, #82 W8): the Crystal (origin) and the Aura (x = 3) share one
 # native frame. Fixtures: dotnet run --project Tests -- --world-field-fixtures <dir>; copy
 # crystal.lfxp, aura.lfxp and world-field.txt next to this script. Same expectations as
-# Unreal's Libra.Runtime.WorldField. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# Unreal's Libera.Runtime.WorldField. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 
 func _initialize() -> void:
@@ -31,7 +31,7 @@ func run() -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(3.0 * i, 0, 0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		holder.add_child(player)
 		if not check(player.play_package(bytes) == 0, "Play " + parts[0] + ": " + player.get_gpu_error()):
 			return

@@ -6,7 +6,7 @@
   "schemaVersion": 1,
   "id": "fluid-3d",
   "version": 1,
-  "prefix": "LibraFluid3D",
+  "prefix": "LiberaFluid3D",
   "source": "Fluid3D.lsl",
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
@@ -60,11 +60,11 @@
   "profiles": {
     "compute": {
       "backends": {
-        // World Field forces read the packed bindings of W6-1 (LibraWorldField.ush).
+        // World Field forces read the packed bindings of W6-1 (LiberaWorldField.ush).
         "unreal": { "inserts": { "worldField": "snippets/unreal-world-field.ush" } }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraFluid3D.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid3D.usf" }
       }
     }
   }

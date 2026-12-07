@@ -24,11 +24,11 @@ public sealed class PreviewProfileHistory
 
     public static int Category(string name) => name switch
     {
-        "Libra.Node" => 0,
-        "Libra.Evaluate" => 1,
-        "Libra.Schedule" => 2,
-        "Libra.Signal" => 3,
-        "Libra.Bind" or "Libra.ReadValue" or "Libra.ReadParameter" or "Libra.WriteParameter" => 4,
+        "Libera.Node" => 0,
+        "Libera.Evaluate" => 1,
+        "Libera.Schedule" => 2,
+        "Libera.Signal" => 3,
+        "Libera.Bind" or "Libera.ReadValue" or "Libera.ReadParameter" or "Libera.WriteParameter" => 4,
         _ => 5
     };
 

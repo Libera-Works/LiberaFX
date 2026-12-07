@@ -3,14 +3,14 @@ Live game component sessions (#49/#50)
 
 This is NOT the old numerical v1/v2 session facade or an editor preview.
 Unity LiberaFxLiveGameSession owns real LiberaFxSpawnableComponent GameObjects.
-Unreal FLibraLiveGameSession owns real ULibraSpawnableComponents on dedicated game
+Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
 actors, attached to the supplied game owner when it has a scene root. Gameplay
 must opt in and route instances through this service to expose them. Existing
 unregistered components and production games are not enumerated or modified.
 
 Development transport and trust boundary
 ---------------------------------------
-LiberaFxLiveGameEndpoint / ULibraLiveGameEndpointComponent are opt-in, local-only
+LiberaFxLiveGameEndpoint / ULiberaLiveGameEndpointComponent are opt-in, local-only
 isolated spool transports, deliberately SEPARATE from the preview TLS protocol.
 They do not listen on a network port, scan projects, broadcast discovery, read
 credentials, or introduce a password/token. Shipping UE and non-development
@@ -180,7 +180,7 @@ runtime source registration is necessary beyond refreshing engine deployments.
 
 Safe project/version at implementation time:
   Unity 7000.0.0a16, C:\Users\taku3\lfv0780\unity
-  Unreal 5.7, C:\Users\taku3\lfv0780\unreal\LibraValidation.uproject
+  Unreal 5.7, C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject
 Do not run either concurrently with the parent build or an existing editor.
 Parent owns final engine build/launch. Do not copy over user projects/settings.
 
@@ -207,28 +207,28 @@ RunBatch alone is an additional synchronous editor-object test, NOT Play Mode.
 
 Parent Unreal builds, sequentially (existing verified engine command shape):
   & 'C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat' `
-    LibraValidationEditor Win64 Development `
-    -Project=C:\Users\taku3\lfv0780\unreal\LibraValidation.uproject `
+    LiberaValidationEditor Win64 Development `
+    -Project=C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
     -Compiler=Clang -NoLink -NoUBA -NoXGE -NoHotReloadFromIDE `
     -MaxParallelActions=2 -Log="$files\artifacts\live-unreal-clang.log"
   & 'C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat' `
-    LibraValidationEditor Win64 Development `
-    -Project=C:\Users\taku3\lfv0780\unreal\LibraValidation.uproject `
+    LiberaValidationEditor Win64 Development `
+    -Project=C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
     -Compiler=VisualStudio2022 -NoUBA -NoXGE -NoHotReloadFromIDE `
     -MaxParallelActions=2 -Log="$files\artifacts\live-unreal-msvc.log"
   & 'C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-    C:\Users\taku3\lfv0780\unreal\LibraValidation.uproject `
+    C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
     -unattended -nosplash -nop4 `
-    "-ExecCmds=Automation RunTests Libra.Runtime.LiveGame.ComponentSession" `
+    "-ExecCmds=Automation RunTests Libera.Runtime.LiveGame.ComponentSession" `
     "-TestExit=Automation Test Queue Empty" `
-    "-LibraLiveFixture=$files\artifacts\live-fixtures" `
-    "-LibraLiveSessionRoot=$files\artifacts\live-spool" `
+    "-LiberaLiveFixture=$files\artifacts\live-fixtures" `
+    "-LiberaLiveSessionRoot=$files\artifacts\live-spool" `
     "-ReportExportPath=$files\artifacts\live-unreal-reports" `
     "-abslog=$files\artifacts\live-unreal-runtime.log"
 Use the parent's established dedicated appdata/DDC arguments and process
 timeout as well. Check exported automation test results, not just process exit.
 This constructs a real Game UWorld, connects via the same isolated spool,
-asserts real ULibraSpawnableComponent/StaticMeshComponent playback and changed
+asserts real ULiberaSpawnableComponent/StaticMeshComponent playback and changed
 render transforms, failure rollback, concurrent worker requests, queue credit,
 stale generation and shutdown. It does NOT assert rendered Unreal pixels.
 
@@ -247,7 +247,7 @@ Additional observed engine acceptance with regenerated compiler fixtures:
     update, changed camera pixels, failed-update rollback, concurrent worker
     create/destroy, stale generations and shutdown all passed.
   - Unreal 5.7 plugin compiled with Clang 19.1.5 -NoLink, then linked with MSVC
-    14.44. Libra.Runtime.LiveGame.ComponentSession passed in a real Game UWorld
+    14.44. Libera.Runtime.LiveGame.ComponentSession passed in a real Game UWorld
     with an engine world context. It checks component/renderer transforms,
     actual replacement actor destruction, rollback, concurrent worker queues,
     stale generations and shutdown. It does not assert rendered Unreal pixels.

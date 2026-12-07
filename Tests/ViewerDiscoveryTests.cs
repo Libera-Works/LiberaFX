@@ -68,7 +68,7 @@ internal static class ViewerDiscoveryTests
 
     private static JsonElement Metadata(Guid instance) => JsonSerializer.SerializeToElement(new
     {
-        type = "librafx_viewer", version = 1, processId = Environment.ProcessId,
+        type = "liberafx_viewer", version = 1, processId = Environment.ProcessId,
         instanceId = instance, engine = "Unreal", name = "Synthetic viewer", connected = false
     });
 

@@ -161,8 +161,8 @@ func make_viewport() -> SubViewport:
 
 
 func load_player(parent: Node) -> Variant:
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
-	if not check(player != null, "LibraEffectPlayer class is registered"):
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	if not check(player != null, "LiberaEffectPlayer class is registered"):
 		return null
 	parent.add_child(player)
 	return player

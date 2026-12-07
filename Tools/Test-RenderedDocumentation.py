@@ -68,14 +68,14 @@ def main():
             if not card["title_link"] or card["code"]:
                 errors.append(f"{name}: navigation card {index} must render a title link, not a code block")
         for link in page.links:
-            url = urlsplit(urljoin("https://documentation.invalid/LibraFX/" + name, link))
+            url = urlsplit(urljoin("https://documentation.invalid/LiberaFX/" + name, link))
             if url.netloc != "documentation.invalid" or url.scheme not in ("http", "https"):
                 continue
             path = unquote(url.path)
-            if not path.startswith("/LibraFX/"):
+            if not path.startswith("/LiberaFX/"):
                 errors.append(f"{name}: local URL escapes site base: {link}")
                 continue
-            target = path[len("/LibraFX/"):]
+            target = path[len("/LiberaFX/"):]
             if not target or target.endswith("/"):
                 target += "index.html"
             if not (root / target).is_file():

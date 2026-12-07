@@ -10,7 +10,7 @@ namespace LiberaFx.Services.Compilation;
 // by name and lower to its index.
 public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3 }
 
-public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LibraTagQueryMode Mode,
+public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LiberaTagQueryMode Mode,
     IReadOnlyList<string> PublishTags, IReadOnlyList<string> QueryTags, double Radius, double Strength,
     bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points,
     bool Memory = false, double Forget = 0.5, bool Gpu = false);
@@ -75,12 +75,12 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             var offset = Vector(node, "offset");
             var shape = (int)Number(node, "shape", 0);
             if (shape is < 0 or > 1 || (shape == 1 && kind != WorldFieldKind.CollectParticles))
-                throw new InvalidDataException($"Field '{name}' Shape must be 0 (points) or 1 (ribbon, Collect Libra Particles only).");
+                throw new InvalidDataException($"Field '{name}' Shape must be 0 (points) or 1 (ribbon, Collect Libera Particles only).");
             var memory = kind == WorldFieldKind.CollectParticles && Bool(node, "memory", false);
             var forget = Number(node, "forget", 0.5);
             if (memory && (!double.IsFinite(forget) || forget is < 0 or > 1e6))
                 throw new InvalidDataException($"Field '{name}' Forget after must be 0 to 1000000 seconds.");
-            fields.Add(new WorldFieldDefinition(name, kind, (LibraTagQueryMode)mode,
+            fields.Add(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
                 kind == WorldFieldKind.PublishAttractor ? tags : [], kind == WorldFieldKind.PublishAttractor ? [] : tags,
                 radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
                 memory, memory ? forget : 0.5));
@@ -132,7 +132,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
     private static IReadOnlyList<string> Normalize(IReadOnlyList<string> tags, string owner)
     {
         foreach (var tag in tags)
-            if (LibraTag.Error(tag) is { } error) throw new InvalidDataException($"{owner}: {error}");
+            if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"{owner}: {error}");
         return tags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
     }
 

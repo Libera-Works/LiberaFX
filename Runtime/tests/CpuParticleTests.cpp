@@ -178,13 +178,13 @@ void poolTests()
     assert(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == 3);
     assert(world->advance(root, 1, false, {}) == Result::Ok && world->activeCount() == 3);
     assert(world->timing(id.data(), 0, timing) == Result::Ok && timing.age == 1 && timing.life == 2);
-    auto materialValues = std::array<LibraParticleMaterialValues, 3>{};
+    auto materialValues = std::array<LiberaParticleMaterialValues, 3>{};
     auto materialWritten = std::size_t{};
     assert(world->readMaterial(id.data(), 0, materialValues.data(), materialValues.size(), materialWritten) == Result::Ok);
     assert(materialWritten == 3 && materialValues[0].standard[0] == .5f && materialValues[0].standard[1] == 1 && materialValues[0].standard[2] == 2);
     assert(materialValues[0].standard[3] != materialValues[1].standard[3] && materialValues[0].standard[3] >= 0 && materialValues[0].standard[3] <= 1);
     assert(materialValues[0].color[3] == 1 && materialValues[0].custom[15] == 0);
-    auto repeatedMaterial = LibraParticleMaterialValues{};
+    auto repeatedMaterial = LiberaParticleMaterialValues{};
     assert(world->readMaterial(id.data(), 0, &repeatedMaterial, 1, materialWritten) == Result::Ok && materialWritten == 1);
     assert(std::memcmp(&repeatedMaterial, &materialValues[0], sizeof(repeatedMaterial)) == 0);
     assert(world->readMaterial(id.data(), 4, &repeatedMaterial, 1, materialWritten) == Result::InvalidArgument && materialWritten == 0);
@@ -969,7 +969,7 @@ void materialFixture(const char* path, unsigned slot = 0, bool high = false, boo
     auto host = std::unique_ptr<SpawnableHost>{};
     assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
     assert(host->advance(0, 0) == Result::Ok);
-    auto values = std::array<LibraParticleMaterialValues, 2>{}; auto written = std::size_t{};
+    auto values = std::array<LiberaParticleMaterialValues, 2>{}; auto written = std::size_t{};
     auto slots = std::array<std::uint32_t, 16>{};
     for (auto c = 0u; c < slots.size(); ++c) slots[c] = c;
     if (high) slots[0] = 63;

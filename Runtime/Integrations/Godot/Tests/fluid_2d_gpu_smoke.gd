@@ -39,7 +39,7 @@ func run() -> void:
 	if not check(player.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Fluid-only package admitted: " + player.get_gpu_error()):
 		return
-	var fluid_root := player.get_node_or_null("LibraFxFluid2DRoot") as Node3D
+	var fluid_root := player.get_node_or_null("LiberaFxFluid2DRoot") as Node3D
 	if not check(fluid_root != null and fluid_root.get_child_count() == 0,
 			"Fluid output uses a 3D scope and RenderingServer RIDs, not per-fluid scene nodes"):
 		return
@@ -536,8 +536,8 @@ func make_viewport() -> SubViewport:
 func load_player(parent: Node = null) -> Variant:
 	if parent == null:
 		parent = root
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
-	if not check(player != null, "LibraEffectPlayer class is registered"):
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	if not check(player != null, "LiberaEffectPlayer class is registered"):
 		return null
 	parent.add_child(player)
 	return player

@@ -1,0 +1,402 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "LiberaRuntimeTypes.h"
+#include <memory>
+#include <cstddef>
+#include "LiberaSpawnableComponent.generated.h"
+
+namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
+class ULiberaSpawnableAsset;
+class UCameraComponent;
+class UMaterialInterface;
+class UStaticMesh;
+class UWorld;
+class FLiberaSpawnableRenderState;
+class FLiberaSpawnableDebugState;
+class FLiberaSkeletalPoseRuntime;
+struct LiberaParticleMaterialValues;
+
+// Keep deletion of these private runtime types out of the UHT-generated
+// vtable-helper translation unit, where only forward declarations are visible.
+struct FLiberaSpawnableHostDeleter
+{
+    std::shared_ptr<liberafx::SpawnableHostPool> Pool;
+    uint32 LeaseSlot = UINT32_MAX;
+    uint64 LeaseGeneration = 0;
+    void operator()(liberafx::SpawnableHost* value) const;
+};
+
+struct FLiberaSpawnableRenderStateDeleter
+{
+    void operator()(FLiberaSpawnableRenderState* value) const;
+};
+
+struct FLiberaSpawnableDebugStateDeleter
+{
+    void operator()(FLiberaSpawnableDebugState* value) const;
+};
+
+struct FLiberaSkeletalPoseRuntimeDeleter
+{
+    void operator()(FLiberaSkeletalPoseRuntime* value) const;
+};
+
+using FLiberaSpawnableHostPtr = TUniquePtr<liberafx::SpawnableHost, FLiberaSpawnableHostDeleter>;
+using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
+using FLiberaSpawnableDebugStatePtr = TUniquePtr<FLiberaSpawnableDebugState, FLiberaSpawnableDebugStateDeleter>;
+using FLiberaSkeletalPoseRuntimePtr = TUniquePtr<FLiberaSkeletalPoseRuntime, FLiberaSkeletalPoseRuntimeDeleter>;
+
+USTRUCT(BlueprintType)
+struct FLiberaSpawnableAssetBinding
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    FString Identity;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    TObjectPtr<UObject> Asset;
+};
+
+USTRUCT(BlueprintType)
+struct FLiberaCpuParticleEvent
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    FGuid SystemId;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    FGuid NodeId;
+
+    // Decimal string preserves the full unsigned native ID in Blueprint.
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    FString ParticleId;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    double Time = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    FVector4 Values = FVector4(0, 0, 0, 0);
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    int32 Kind = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
+    int32 Width = 0;
+};
+
+/** One ordinary Draw as the native renderer submits it (for inspection and tests). */
+struct FLiberaNativeDrawInfo
+{
+    FGuid DrawId;
+    FGuid ContainerId;
+    int64 InstanceId = 0;
+    UStaticMesh* Mesh = nullptr;
+    /** The Draw's material instances, by slot. */
+    TArray<UMaterialInterface*> Materials;
+    /** Host space, relative to the owner's root component. */
+    FTransform LocalTransform;
+    FTransform WorldTransform;
+    /** Translucent layer order (Sprite Composition draw order). */
+    int32 TranslucentSortPriority = 0;
+    /** Drawn as one instance of a shared opaque batch rather than by its own primitive. */
+    bool bBatched = false;
+    /** The renderer has created the primitive's scene proxy. */
+    bool bHasSceneProxy = false;
+};
+
+UCLASS(HideDropdown, ClassGroup = (Effects), meta = (DisplayName = "Libera Spawnable (Internal)"))
+class LIBERARUNTIMEFORUNREAL_API ULiberaSpawnableComponent : public UActorComponent
+{
+    GENERATED_BODY()
+
+public:
+    void ClearPreviewDebugDraw();
+    bool IsPreviewDebugDrawSuppressed() const { return bSuppressPreviewDebugDraw; }
+    ULiberaSpawnableComponent();
+    static bool EnsureProceduralMaterialMasters(FString& error);
+    // Effect-space axes expressed in host axes: +X=1, +Y=2, +Z=3, with optional sign.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates")
+    FIntVector EffectAxes = FIntVector(2, 3, 1);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
+    double HostUnitsPerMetre = 100;
+
+    FMatrix EffectToHostMatrix() const;
+    liberafx::CoordinateBasis EffectCoordinateBasis() const;
+    virtual ~ULiberaSpawnableComponent() override;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
+    TObjectPtr<ULiberaSpawnableAsset> Package;
+
+
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaSpawnableAssetBinding> AssetBindings;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
+    float GpuSpawnPerSecond = 100;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    FString LastError;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    bool bAutoPlay = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
+    double PlayRate = 1;
+
+    UPROPERTY()
+    TObjectPtr<UCameraComponent> EffectCameraOverride;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
+    int32 MaxActivePerTemplate = 32;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1024"))
+    int64 MemoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
+    int32 EventCapacity = 128;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    bool bUsePreparedHosts = true;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "1024"))
+    int32 PreparedHostCapacity = 256;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "16"))
+    int32 PreparationWorkers = 4;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    bool bUseSharedSimulation = true;
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int32 LastSimulationBatchSize = 0;
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Performance")
+    bool UsesPreparedStorage() const;
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
+    ELiberaRuntimeResult PrewarmEffect();
+
+    bool SharedFrameIsCurrent(liberafx::SpawnableHost* host, uint64 generation) const;
+    void CompleteSharedFrame(liberafx::SpawnableHost* host, uint64 generation, double delta, uint8 result, int32 batchSize = 1);
+    /** Broadcast after a shared simulation frame for this component completes (game thread). */
+    FSimpleMulticastDelegate OnSharedFrameCompleted;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
+    int32 InstructionBudget = 10000;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    double TimeSeconds = 0;
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    double RealTimeSeconds = 0;
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult SetTimeScale(double ratio);
+
+    ELiberaRuntimeResult SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
+        uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue);
+    ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
+        std::size_t updateCount);
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bIsPlaying = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bRootFinished = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaSpawnableHostEvent OnHostEvent;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaGameIoEvent OnGameIoEvent;
+
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaSpawnableRuntimeError OnRuntimeError;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult Play(bool bRestart = true);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    void Pause();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult RequestNaturalEnd();
+
+    // Force never dispatches natural Destroy or an automatic End phase.
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ForceTerminate();
+
+    // InstanceId is an opaque 64-bit identity; preserve event bits, including sign.
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ForceTerminateChild(FGuid containerId, int64 instanceId);
+
+    // User-authored signal entry; this notification does not select End policy.
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult NotifyEndRequest(FGuid userSignalNodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult NotifyChildEndRequest(FGuid containerId, int64 instanceId, FGuid userSignalNodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult Stop();
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Signals")
+    ELiberaRuntimeResult DispatchSignal(FGuid nodeId);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignal(const FString& name);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameProperty(const FString& name, const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameBoolProperty(const FString& name, bool value);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
+        FVector4& value, int32& componentCount) const;
+
+    // Effect time after which the scope creates no new particles (+inf while open).
+    // An invalid container reads the root scope.
+    ELiberaRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
+    // C++ only, read-only: the generation of the current Host (or private
+    // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
+    uint64 GetRenderHostGeneration() const { return HostGeneration; }
+    ELiberaRuntimeResult ReadCpuParticleCount(FGuid systemId, uint32& count) const;
+    ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
+    ELiberaRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
+        FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
+    ELiberaRuntimeResult ReadCpuParticleCount(FGuid containerId, int64 instanceId,
+        FGuid systemId, uint32& count) const;
+    ELiberaRuntimeResult ReadCpuParticleTiming(FGuid containerId, int64 instanceId,
+        FGuid systemId, SIZE_T index, double& age, double& life) const;
+    ELiberaRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
+        SIZE_T capacity, SIZE_T& written) const;
+    // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
+    // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
+    // Valid until the next native advance.
+    ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
+    // W6-3: GPU particle system `source` as a World Field source (points: effect-space xyz triples,
+    // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
+    ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
+    bool IsGpuFieldSourceCollected(uint32 source) const;
+    ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
+        SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
+    // Render Graph inputs (simulation space); custom receives customStride slots per particle.
+    ELiberaRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
+        double* custom = nullptr, SIZE_T customStride = 0) const;
+    ELiberaRuntimeResult ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, LiberaParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written, const uint32* customSlots = nullptr) const;
+    ELiberaRuntimeResult ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, const uint32* slots, SIZE_T slotCount, float* values, SIZE_T capacity, SIZE_T& written) const;
+    ELiberaRuntimeResult ReadCpuParticleAt(FGuid containerId, int64 instanceId,
+        FGuid systemId, SIZE_T index, uint64& particleId,
+        double& positionX, double& positionY, double& positionZ,
+        double& colorR, double& colorG, double& colorB, double& colorA,
+        double& sizeX, double& sizeY) const;
+    ELiberaRuntimeResult ReadCpuParticleAt(FGuid systemId, SIZE_T index, uint64& particleId,
+        double& positionX, double& positionY, double& positionZ,
+        double& colorR, double& colorG, double& colorB, double& colorA,
+        double& sizeX, double& sizeY) const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetRenderObjectCount() const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetNativeDrawPrimitiveCount() const;
+    void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
+        int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
+        int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
+    void UpdateOwnerPresentation();
+    void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
+        TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
+    void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
+    int32 GetGpuInstanceCount() const;
+
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Debugger")
+    int64 GetDebuggerGeneration() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Debugger")
+    ELiberaRuntimeResult AttachExecutionDebugger(int64 generation, FGuid containerId, int64 instanceId, const FString& invitation);
+
+    UFUNCTION(CallInEditor, Category = "Libera Runtime|Debugger")
+    void AttachLocalDebugger();
+
+    UFUNCTION(BlueprintCallable, CallInEditor, Category = "Libera Runtime|Debugger")
+    void DetachExecutionDebugger();
+    bool HasPendingDebugWork() const { return DebugJobPending(); }
+
+#if WITH_EDITORONLY_DATA
+    UPROPERTY(EditInstanceOnly, Transient, NonTransactional, Category = "Libera Runtime|Debugger")
+    FString LocalDebuggerInvitation;
+    UPROPERTY(EditInstanceOnly, Transient, NonTransactional, Category = "Libera Runtime|Debugger")
+    FGuid DebugContainerId;
+    UPROPERTY(EditInstanceOnly, Transient, NonTransactional, Category = "Libera Runtime|Debugger")
+    int64 DebugInstanceId = 0;
+#endif
+
+    virtual void TickComponent(float deltaTime, ELevelTick tickType,
+        FActorComponentTickFunction* tickFunction) override;
+    virtual void Deactivate() override;
+    virtual void BeginDestroy() override;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
+    virtual void OnUnregister() override;
+    virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
+
+private:
+    // Hard references on the component CDO keep the shipped masters in cooked builds.
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInterface>> ProceduralMaterialMasters;
+    // Keep SceneProxy's material and approved assets alive until primitive
+    // removal has completed, even if public properties change during play.
+    bool bSuppressPreviewDebugDraw = false;
+    ELiberaRuntimeResult ForceTerminateScope(FGuid containerId, int64 instanceId, bool wholeEffect);
+    ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
+        FGuid userSignalNodeId, bool wholeEffect);
+    ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
+    void DrainEvents();
+    void ReleaseHost();
+    bool RefreshRendering();
+    bool DebugJobPending() const;
+    void TickDebugger(float deltaTime);
+    void ReleaseDebugger();
+    FLiberaSpawnableHostPtr NativeHost;
+    FLiberaSpawnableRenderStatePtr RenderState;
+    FLiberaSpawnableDebugStatePtr DebugState;
+    FLiberaSkeletalPoseRuntimePtr SkeletalPoseState;
+    uint64 DebugPackageIdentity = 0;
+    uint64 HostGeneration = 0;
+    bool bStopping = false;
+    bool bSourceInitialAdvancePending = false;
+    bool bForceTerminated = false;
+    int32 EventDrainDepth = 0;
+    TMap<FGuid, TSet<int64>> CancelledBatchScopes;
+};

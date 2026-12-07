@@ -155,8 +155,8 @@ Actual engine acceptance:
   Unity LiberaFxAuthoredRuntimeVerification.RunBatch, with
   LIBERAFX_VERIFICATION_PROJECT, LIBERAFX_LIFECYCLE_FIXTURE_DIR and
   LIBERAFX_QUALITY_FIXTURE_DIR pointing to isolated verification data.
-  Unreal Libra.Runtime.Lifecycle.AuthoredPhaseRender, with
-  -LibraLifecycleFixture=<same compiler-produced lifecycle fixture directory>.
+  Unreal Libera.Runtime.Lifecycle.AuthoredPhaseRender, with
+  -LiberaLifecycleFixture=<same compiler-produced lifecycle fixture directory>.
 These exercise the same PhasePresetRender.lfxp through real engine components:
 Start red, Loop green, End blue, position changes, one retained instance and no
 implicit lifetime after End. Unity checks camera pixels. Unreal checks the real
@@ -167,8 +167,8 @@ engine's Cube asset; the default Cube material does not expose Color/Tint.
 Public API / adapter integration
 --------------------------------------------------------
 LbInterop.h exports these additive ABI-1 calls (existing POD sizes unchanged):
-  libra_spawnable_host_force_terminate(host, scopeKind, containerId, instance)
-  libra_spawnable_host_notify_end_request(host, scopeKind, containerId, instance,
+  libera_spawnable_host_force_terminate(host, scopeKind, containerId, instance)
+  libera_spawnable_host_notify_end_request(host, scopeKind, containerId, instance,
                                          userSignalNodeId)
 scopeKind 0=effect (null/zero container and zero instance); 1=one instance
 (nonzero big-endian container UUID plus issued instance). Other/malformed scopes
@@ -181,7 +181,7 @@ NotifyEndRequest and NotifyChildEndRequest. SpawnableHostEvent.Kind remains
 uint for compatibility, with an additional typed EventKind property and
 SpawnableHostEventKind.ForceTerminated=5.
 
-Unity LiberaFxSpawnableComponent and Unreal ULibraSpawnableComponent (the existing
+Unity LiberaFxSpawnableComponent and Unreal ULiberaSpawnableComponent (the existing
 public whole-effect owner) expose those same four operations. UE forwards to
 its existing internal Spawnable playback component; authors do not need to
 add another component. The scoped instance argument in Blueprint preserves
@@ -213,9 +213,9 @@ Engine checks:
     spawns one child per arrival. It checks exact sibling/root scope retention,
     identity/event kind, GPU Stop/Dispose, duplicate force, restart and force
     inside an event callback.
-  Existing UE Libra.Runtime.Spawnable.GameIoRendering now checks public scoped
+  Existing UE Libera.Runtime.Spawnable.GameIoRendering now checks public scoped
     force retains the root and sibling draw objects, then effect force/restart.
-  Existing UE Libra.Runtime.Spawnable.GpuFixture and RootGpuFixture now check
+  Existing UE Libera.Runtime.Spawnable.GpuFixture and RootGpuFixture now check
     child/root GPU force and restart using their existing fixture arguments.
 LiberaFxAuthoredRuntimeVerification.RunBatch additionally loads the real authored
 Force packages into actual Unity components and verifies exact scope retention,

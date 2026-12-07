@@ -47,7 +47,7 @@ struct GeneratorLifecycle final {
 // enqueueSpawn may be called concurrently; all other operations belong to one
 // owner thread. The Program, bytecode, registry and bindings must outlive the pool.
 // Evaluation is synchronous; events are host data, never engine object operations.
-class LIBRA_RUNTIME_CORE_API GeneratorPool final {
+class LIBERA_RUNTIME_CORE_API GeneratorPool final {
 public:
     static Result create(const Program& program, const std::uint8_t containerId[16],
         std::size_t maxActive, std::size_t memoryBudgetBytes, std::size_t eventCapacity,

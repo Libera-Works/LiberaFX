@@ -159,7 +159,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Reports the most recent capped fluid step for a live scope.</summary>
-        public bool TryGetFluidStats(string nodeId, ulong instanceId, out LibraFluid2DFrameStats stats)
+        public bool TryGetFluidStats(string nodeId, ulong instanceId, out LiberaFluid2DFrameStats stats)
         {
             stats = default;
             if (!LiberaFxUnityBindingLookup.TryCanonicalGuid(nodeId, out var canonical)) return false;
@@ -323,7 +323,7 @@ namespace LiberaFx.Unity
             var scaleResult = current.SetTimeScale(rate);
             if (scaleResult != NativeResult.Ok) { FailPlayback(scaleResult, "Updating Time Scale failed.", current); return; }
             if (useSharedSimulation && Application.isPlaying &&
-                PreparedNative.libra_spawnable_host_execution_capabilities(current.RuntimeHandle, out var capabilities) == NativeResult.Ok && (capabilities & 1) != 0)
+                PreparedNative.libera_spawnable_host_execution_capabilities(current.RuntimeHandle, out var capabilities) == NativeResult.Ok && (capabilities & 1) != 0)
             {
                 if (!PublishFrameInputs(current)) return;
                 var quality = current.SetHostQuality(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));

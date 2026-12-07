@@ -180,7 +180,7 @@ interpreter mode keep their independent VMs. The measurements in this section
 predate the batched Spawn implementation below.
 
 Native `SpawnableHost::cpuParticleRead` copies a caller-sized range with optional
-age/lifetime data. The C export `libra_spawnable_host_scoped_cpu_particle_read`
+age/lifetime data. The C export `libera_spawnable_host_scoped_cpu_particle_read`
 accepts 1–256 records and an optional timing array. It preserves the existing
 80-byte snapshot and stable live ordering, and supports root and child scopes.
 Unity, Godot and Unreal now read their CPU render data in 256-particle blocks.
@@ -422,9 +422,9 @@ mesh revisions and nested routing may still allocate during advance; the
 acquire/return allocation guarantee does not extend to those whole frames.
 Immutable package sharing across hosts remains separate work.
 
-The C ABI provides `libra_spawnable_host_pool_create`, `_acquire`, `_stats` and
-`_release`. Acquired handles work with existing `libra_spawnable_host_*` calls;
-`libra_spawnable_host_release` returns the slot. Reacquisition issues a fresh
+The C ABI provides `libera_spawnable_host_pool_create`, `_acquire`, `_stats` and
+`_release`. Acquired handles work with existing `libera_spawnable_host_*` calls;
+`libera_spawnable_host_release` returns the slot. Reacquisition issues a fresh
 handle. Pool destruction returns Busy while any host is checked out. Native
 handle-map nodes and buckets are reserved during preparation too, so acquire
 can rekey existing nodes. C calls enforce the creating owner thread.

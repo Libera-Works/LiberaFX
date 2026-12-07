@@ -17,7 +17,7 @@ constexpr float pi = 3.14159265358979323846f;
 constexpr float degrees = pi / 180.0f;
 constexpr float maximumCoordinate = 1000000.0f;
 
-inline auto sameBaseValues(const LibraProceduralModelDescriptor& a, const LibraProceduralModelDescriptor& b) -> bool
+inline auto sameBaseValues(const LiberaProceduralModelDescriptor& a, const LiberaProceduralModelDescriptor& b) -> bool
 {
     return std::memcmp(a.size, b.size, sizeof(a.size)) == 0 && a.innerRadius == b.innerRadius &&
         a.sweepDegrees == b.sweepDegrees && a.turns == b.turns && a.tubeRadius == b.tubeRadius;
@@ -60,17 +60,17 @@ inline auto finite(Vec3 value) -> bool
         std::abs(value.x) <= maximumCoordinate && std::abs(value.y) <= maximumCoordinate &&
         std::abs(value.z) <= maximumCoordinate;
 }
-inline auto position(const LibraProceduralModelVertex& vertex) -> Vec3
+inline auto position(const LiberaProceduralModelVertex& vertex) -> Vec3
 {
     return {vertex.position[0], vertex.position[1], vertex.position[2]};
 }
-inline void setPosition(LibraProceduralModelVertex& vertex, Vec3 value)
+inline void setPosition(LiberaProceduralModelVertex& vertex, Vec3 value)
 {
     vertex.position[0] = value.x;
     vertex.position[1] = value.y;
     vertex.position[2] = value.z;
 }
-inline auto normal(const LibraProceduralModelVertex& vertex) -> Vec3
+inline auto normal(const LiberaProceduralModelVertex& vertex) -> Vec3
 {
     return {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
 }
@@ -121,7 +121,7 @@ struct Plan {
 };
 
 struct Geometry {
-    std::vector<LibraProceduralModelVertex> vertices;
+    std::vector<LiberaProceduralModelVertex> vertices;
     std::vector<std::uint32_t> indices;
     Bounds bounds;
     Vec3 pivot;
@@ -131,8 +131,8 @@ struct Geometry {
 
 struct Definition {
     std::uint64_t id = 0;
-    LibraProceduralModelDescriptor descriptor{};
-    std::vector<LibraProceduralModelModifier> modifiers;
+    LiberaProceduralModelDescriptor descriptor{};
+    std::vector<LiberaProceduralModelModifier> modifiers;
     std::shared_ptr<const Plan> plan;
     std::shared_ptr<const Geometry> baseGeometry, prefix;
     std::shared_ptr<const Geometry> initial;
@@ -141,47 +141,47 @@ struct Definition {
 };
 
 struct EvaluationWork {
-    std::array<std::vector<LibraProceduralModelVertex>, 2> vertices;
+    std::array<std::vector<LiberaProceduralModelVertex>, 2> vertices;
     std::vector<Vec3> normalSums, tangentSums, bitangentSums;
 };
 
-auto validate(const LibraProceduralModelDescriptor& descriptor,
-    const LibraProceduralModelModifier* modifiers, std::uint32_t count) -> LibraResult;
-auto predict(const LibraProceduralModelDescriptor& descriptor,
-    const LibraProceduralModelModifier* modifiers, std::uint32_t count,
-    LibraProceduralModelCounts& counts) -> LibraResult;
-auto sameTopology(const LibraProceduralModelDescriptor& left,
-    const LibraProceduralModelDescriptor& right,
-    const std::vector<LibraProceduralModelModifier>& original,
-    const LibraProceduralModelModifier* modifiers, std::uint32_t count) -> bool;
-auto buildBase(const LibraProceduralModelDescriptor& descriptor, Plan& plan) -> LibraResult;
-auto basePosition(const LibraProceduralModelDescriptor& descriptor, const SourceSample& sample) -> Vec3;
-auto compileStages(const LibraProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LibraResult;
-auto resolvePivot(const LibraProceduralModelDescriptor& descriptor,
-    const std::vector<LibraProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LibraResult;
-auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor& descriptor,
-    const LibraProceduralModelModifier* modifiers, double time,
+auto validate(const LiberaProceduralModelDescriptor& descriptor,
+    const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> LiberaResult;
+auto predict(const LiberaProceduralModelDescriptor& descriptor,
+    const LiberaProceduralModelModifier* modifiers, std::uint32_t count,
+    LiberaProceduralModelCounts& counts) -> LiberaResult;
+auto sameTopology(const LiberaProceduralModelDescriptor& left,
+    const LiberaProceduralModelDescriptor& right,
+    const std::vector<LiberaProceduralModelModifier>& original,
+    const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> bool;
+auto buildBase(const LiberaProceduralModelDescriptor& descriptor, Plan& plan) -> LiberaResult;
+auto basePosition(const LiberaProceduralModelDescriptor& descriptor, const SourceSample& sample) -> Vec3;
+auto compileStages(const LiberaProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LiberaResult;
+auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor,
+    const std::vector<LiberaProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LiberaResult;
+auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& descriptor,
+    const LiberaProceduralModelModifier* modifiers, double time,
     EvaluationWork& work, Geometry& result,
-    std::size_t stageLimit = std::numeric_limits<std::size_t>::max()) -> LibraResult;
-auto generateBase(const LibraProceduralModelDescriptor& descriptor, const Plan& plan,
-    EvaluationWork& work, Geometry& result) -> LibraResult;
+    std::size_t stageLimit = std::numeric_limits<std::size_t>::max()) -> LiberaResult;
+auto generateBase(const LiberaProceduralModelDescriptor& descriptor, const Plan& plan,
+    EvaluationWork& work, Geometry& result) -> LiberaResult;
 void rebuildNormals(const Topology& topology, std::uint32_t activeSigns, std::uint32_t globalParity,
-    std::vector<LibraProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents);
-auto stageParity(const LibraProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t;
-auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LibraResult;
+    std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents);
+auto stageParity(const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t;
+auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LiberaResult;
 
 }
 
-struct LibraProceduralModelInstance {
+struct LiberaProceduralModelInstance {
     std::shared_ptr<const liberafx::procedural_model::Definition> definition;
     std::shared_ptr<const liberafx::procedural_model::Geometry> sharedGeometry;
     liberafx::procedural_model::Geometry published, staging;
     liberafx::procedural_model::EvaluationWork work;
-    LibraProceduralModelDescriptor previousDescriptor{};
-    std::vector<LibraProceduralModelModifier> previousModifiers;
+    LiberaProceduralModelDescriptor previousDescriptor{};
+    std::vector<LiberaProceduralModelModifier> previousModifiers;
     double previousTime = 0;
     std::uint64_t vertexRevision = 1, indexRevision = 1;
-    LibraProceduralModelStats stats{};
+    LiberaProceduralModelStats stats{};
     liberafx::procedural_model::Vec3 resolvedPivot;
     bool ownsGeometry = false;
 };

@@ -1,0 +1,378 @@
+#include "LiberaEffectComponent.h"
+
+#include "LiberaSpawnableAsset.h"
+#include "LiberaGpuEffectRuntime.h"
+#include "GameFramework/Actor.h"
+
+auto ULiberaEffectComponent::ReportPackageError(ELiberaRuntimeResult result, const FString& message) -> ELiberaRuntimeResult
+{
+    LastResult = result;
+    LastError = message;
+    OnRuntimeError.Broadcast(result);
+    return result;
+}
+
+auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (bStopping)
+    {
+        return ELiberaRuntimeResult::Busy;
+    }
+    if (newPackage)
+    {
+        auto result = ELiberaRuntimeResult::UnsupportedBinary;
+        result = newPackage->ValidatePackage();
+        if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
+    }
+    Stop();
+    if (Package && LastResult != ELiberaRuntimeResult::Ok) return LastResult;
+    Package = newPackage;
+    GpuEffect = nullptr;
+    ReleaseGpuPlayback();
+    if (PackagePlayback) PackagePlayback->Package = nullptr;
+    LastError.Reset();
+    return LastResult = newPackage ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
+{
+    if (!GetOwner()) return LastResult = ELiberaRuntimeResult::NotReady;
+    if (!PackagePlayback)
+    {
+        PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
+        PackagePlayback->bAutoPlay = false;
+        PackagePlayback->OnHostEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardHostEvent);
+        PackagePlayback->OnGameIoEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardGameIoEvent);
+        PackagePlayback->OnRuntimeError.AddDynamic(this, &ULiberaEffectComponent::ForwardRuntimeError);
+        PackagePlayback->OnSharedFrameCompleted.AddWeakLambda(this, [this, playback = PackagePlayback.Get()]
+        {
+            if (PackagePlayback == playback) SyncPackageState();
+        });
+        GetOwner()->AddInstanceComponent(PackagePlayback);
+        PackagePlayback->RegisterComponent();
+    }
+    auto playback = PackagePlayback;
+    auto restart = bRestart || playback->Package != Package;
+    playback->Package = Package;
+    playback->EffectAxes = EffectAxes;
+    playback->HostUnitsPerMetre = HostUnitsPerMetre;
+    playback->bUseSharedSimulation = bUseSharedSimulation;
+    playback->AssetBindings = AssetBindings;
+    playback->GpuSpawnPerSecond = GpuSpawnPerSecond;
+    playback->MaxActivePerTemplate = MaxActivePerTemplate;
+    playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
+    playback->EventCapacity = EventCapacity;
+    playback->InstructionBudget = PackageInstructionBudget;
+    playback->PlayRate = PlayRate;
+    playback->EffectCameraOverride = EffectCameraOverride;
+    if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
+    auto result = playback->Play(restart);
+    if (PackagePlayback != playback) return LastResult;
+    SyncPackageState();
+    return LastResult = result;
+}
+
+void ULiberaEffectComponent::SyncPackageState()
+{
+    if (!PackagePlayback) return;
+    TimeSeconds = LastEvaluatedTimeSeconds = PackagePlayback->TimeSeconds;
+    bIsPlaying = PackagePlayback->bIsPlaying;
+    bRootFinished = PackagePlayback->bRootFinished;
+    LastResult = PackagePlayback->LastResult;
+    LastError = PackagePlayback->LastError;
+    // The public component is the only tick owner, including after callbacks.
+    PackagePlayback->SetComponentTickEnabled(false);
+    SetComponentTickEnabled(bIsPlaying || PackagePlayback->HasPendingDebugWork() ||
+        PackagePlayback->GetRenderObjectCount() > 0 || PackagePlayback->GetGpuInstanceCount() > 0);
+}
+
+int64 ULiberaEffectComponent::GetPackageDebuggerGeneration() const
+{
+    check(IsInGameThread());
+    return PackagePlayback ? PackagePlayback->GetDebuggerGeneration() : 0;
+}
+
+auto ULiberaEffectComponent::AttachPackageDebugger(int64 generation, FGuid containerId,
+    int64 instanceId, const FString& invitation) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!PackagePlayback) return ELiberaRuntimeResult::NotReady;
+    auto result = PackagePlayback->AttachExecutionDebugger(generation, containerId, instanceId, invitation);
+    SyncPackageState();
+    return result;
+}
+
+auto ULiberaEffectComponent::SetNodeParameters(
+    const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback)
+    {
+        return LastResult = ELiberaRuntimeResult::NotReady;
+    }
+    auto playback = PackagePlayback;
+    auto result = playback->SetNodeParameters(updates, updateCount);
+    if (PackagePlayback == playback)
+    {
+        SyncPackageState();
+    }
+    return LastResult = result;
+}
+
+void ULiberaEffectComponent::ReleasePackagePlayback()
+{
+    auto playback = PackagePlayback;
+    PackagePlayback = nullptr;
+    if (playback)
+    {
+        playback->OnHostEvent.RemoveAll(this);
+        playback->OnGameIoEvent.RemoveAll(this);
+        playback->OnRuntimeError.RemoveAll(this);
+        playback->DestroyComponent();
+    }
+    bIsPlaying = false;
+    SetComponentTickEnabled(false);
+}
+
+ELiberaRuntimeResult ULiberaEffectComponent::PopCpuParticleEvent(
+    FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
+{
+    if (PackagePlayback)
+    {
+        return PackagePlayback->PopCpuParticleEvent(particleEvent, hasEvent);
+    }
+    particleEvent = {};
+    hasEvent = false;
+    return ELiberaRuntimeResult::NotReady;
+}
+
+ELiberaRuntimeResult ULiberaEffectComponent::PopScopedCpuParticleEvent(
+    FGuid containerId, int64 instanceId, FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
+{
+    if (PackagePlayback)
+    {
+        return PackagePlayback->PopScopedCpuParticleEvent(containerId, instanceId, particleEvent, hasEvent);
+    }
+    particleEvent = {};
+    hasEvent = false;
+    return ELiberaRuntimeResult::NotReady;
+}
+
+void ULiberaEffectComponent::ForwardHostEvent(const FLiberaSpawnableHostEvent& event)
+{
+    SyncPackageState();
+    OnHostEvent.Broadcast(event);
+}
+
+void ULiberaEffectComponent::ForwardGameIoEvent(const FLiberaGameIoEvent& event)
+{
+    SyncPackageState();
+    OnGameIoEvent.Broadcast(event);
+}
+
+void ULiberaEffectComponent::ForwardRuntimeError(ELiberaRuntimeResult result)
+{
+    SyncPackageState();
+    OnRuntimeError.Broadcast(result);
+}
+
+auto ULiberaEffectComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->RequestNaturalEnd();
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::ForceTerminate() -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback)
+        return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->ForceTerminate();
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->ForceTerminateChild(containerId, instanceId);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->NotifyEndRequest(userSignalNodeId);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
+    FGuid userSignalNodeId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->NotifyChildEndRequest(containerId, instanceId, userSignalNodeId);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->DispatchSignal(nodeId);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::FireGameSignal(const FString& name) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->FireGameSignal(name);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    return LastResult = PackagePlayback->SetGameProperty(name, values);
+}
+
+auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    return LastResult = PackagePlayback->SetOwnerMatrix(values);
+}
+
+auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    generation = 0;
+    return Package && PackagePlayback ? PackagePlayback->GetInstanceTarget(containerId, instanceId, generation)
+        : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    return Package && PackagePlayback ? PackagePlayback->SetInstanceProperty(generation, containerId, instanceId, name, values)
+        : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    values.Reset();
+    return Package && PackagePlayback ? PackagePlayback->GetInstanceProperty(generation, containerId, instanceId, name, values)
+        : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return ELiberaRuntimeResult::NotReady;
+    auto playback = PackagePlayback;
+    auto result = playback->FireInstanceSignal(generation, containerId, instanceId, name);
+    if (PackagePlayback == playback) SyncPackageState();
+    return LastResult = result;
+}
+
+auto ULiberaEffectComponent::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
+{
+    value = FVector4(0, 0, 0, 0);
+    componentCount = 0;
+    return Package && PackagePlayback ? PackagePlayback->ReadRootValue(nodeId, value, componentCount) : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
+    FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
+{
+    value = FVector4(0, 0, 0, 0);
+    componentCount = 0;
+    return Package && PackagePlayback ? PackagePlayback->ReadChildValue(containerId, instanceId, nodeId, value, componentCount)
+        : ELiberaRuntimeResult::NotReady;
+}
+
+int32 ULiberaEffectComponent::GetRenderObjectCount() const
+{
+    return PackagePlayback ? PackagePlayback->GetRenderObjectCount() : 0;
+}
+
+int32 ULiberaEffectComponent::GetNativeDrawPrimitiveCount() const
+{
+    return PackagePlayback ? PackagePlayback->GetNativeDrawPrimitiveCount() : 0;
+}
+
+void ULiberaEffectComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
+    int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
+    int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const
+{
+    logicalRenderObjects = 0;
+    nativePrimitives = 0;
+    opaqueBatches = 0;
+    cpuParticleBatches = 0;
+    liveCpuParticles = 0;
+    allocatedInstanceCapacity = 0;
+    submittedBytes = 0;
+    if (PackagePlayback)
+    {
+        PackagePlayback->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives,
+            opaqueBatches, cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity,
+            submittedBytes);
+    }
+}
+
+void ULiberaEffectComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
+    TArray<FBoxSphereBounds>& bounds, TArray<FGuid>& drawIds,
+    TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const
+{
+    transforms.Reset();
+    bounds.Reset();
+    drawIds.Reset();
+    containerIds.Reset();
+    instanceIds.Reset();
+    if (PackagePlayback)
+    {
+        PackagePlayback->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
+    }
+}
+
+void ULiberaEffectComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
+{
+    draws.Reset();
+    if (PackagePlayback)
+    {
+        PackagePlayback->GetNativeDraws(draws);
+    }
+}
+
+int32 ULiberaEffectComponent::GetGpuInstanceCount() const
+{
+    if (Package)
+    {
+        return PackagePlayback ? PackagePlayback->GetGpuInstanceCount() : 0;
+    }
+    return GpuEffect && GpuPlayback && GpuPlayback->HasRuntimeState() ? 1 : 0;
+}

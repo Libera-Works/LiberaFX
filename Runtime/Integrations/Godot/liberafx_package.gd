@@ -1,5 +1,5 @@
 @tool
-class_name LibraFxPackage
+class_name LiberaFxPackage
 extends Resource
 ## Imported compiled LIBERA FX package (.lfxp).
 

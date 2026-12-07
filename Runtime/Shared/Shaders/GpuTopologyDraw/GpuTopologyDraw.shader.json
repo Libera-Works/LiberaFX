@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "gpu-topology-draw",
   "version": 1,
-  "prefix": "LibraGpuTopologyDraw",
+  "prefix": "LiberaGpuTopologyDraw",
   "source": "GpuTopologyDraw.lsl",
   "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
   "resources": [
@@ -40,9 +40,9 @@
   "profiles": {
     "raster": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuTopologyDraw.usf" },
-        "unity": { "path": "Runtime/Resources/LibraGpuTopologyDraw.shader", "shaderName": "Hidden/LiberaFx/GpuTopologyDraw" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyDraw.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyDraw" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyDraw.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyDraw.shader", "shaderName": "Hidden/LiberaFx/GpuTopologyDraw" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyDraw.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyDraw" }
       }
     }
   }

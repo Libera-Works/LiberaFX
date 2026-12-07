@@ -12,19 +12,19 @@ enum class ProfileEvent : std::uint8_t {
 inline const char* profileEventName(ProfileEvent event) noexcept
 {
     switch (event) {
-    case ProfileEvent::Load: return "Libra.Load";
-    case ProfileEvent::Initialize: return "Libra.Initialize";
-    case ProfileEvent::Cleanup: return "Libra.Cleanup";
-    case ProfileEvent::Schedule: return "Libra.Schedule";
-    case ProfileEvent::Evaluate: return "Libra.Evaluate";
-    case ProfileEvent::Node: return "Libra.Node";
-    case ProfileEvent::Signal: return "Libra.Signal";
-    case ProfileEvent::Bind: return "Libra.Bind";
-    case ProfileEvent::ReadValue: return "Libra.ReadValue";
-    case ProfileEvent::ReadParameter: return "Libra.ReadParameter";
-    case ProfileEvent::WriteParameter: return "Libra.WriteParameter";
-    case ProfileEvent::RenderSubmit: return "Libra.RenderSubmit";
-    default: return "Libra.Unknown";
+    case ProfileEvent::Load: return "Libera.Load";
+    case ProfileEvent::Initialize: return "Libera.Initialize";
+    case ProfileEvent::Cleanup: return "Libera.Cleanup";
+    case ProfileEvent::Schedule: return "Libera.Schedule";
+    case ProfileEvent::Evaluate: return "Libera.Evaluate";
+    case ProfileEvent::Node: return "Libera.Node";
+    case ProfileEvent::Signal: return "Libera.Signal";
+    case ProfileEvent::Bind: return "Libera.Bind";
+    case ProfileEvent::ReadValue: return "Libera.ReadValue";
+    case ProfileEvent::ReadParameter: return "Libera.ReadParameter";
+    case ProfileEvent::WriteParameter: return "Libera.WriteParameter";
+    case ProfileEvent::RenderSubmit: return "Libera.RenderSubmit";
+    default: return "Libera.Unknown";
     }
 }
 

@@ -36,7 +36,7 @@ Preview Signal keys do **not** implicitly enable debug output.
 - Core `platform/LbDebugDrawQueue.h` owns bounded snapshots in caller-provided
   storage; no engine SDK/OS/graphics calls or allocations occur there. Rejected
   submissions retain their batch and must not partially display/retain data.
-- UE `FLibraDebugDrawScope` consumes that queue on the engine owner thread and
+- UE `FLiberaDebugDrawScope` consumes that queue on the engine owner thread and
   creates actual TextRender/StaticMesh components. Both the editor preview and
   existing package root/child renderer paths use it.
 - Unity's existing prepared payload/render-scope path creates actual world
@@ -104,20 +104,20 @@ Engine and runtime regressions:
 
 - `Runtime/tests/DebugDrawQueueTests.cpp`: bounds, per-instance identity,
   copied strings, atomic rejection/retry and empty-frame cleanup.
-- `Libra.Editor.DebugDraw.WorldAndCleanup`: real isolated UE text component,
+- `Libera.Editor.DebugDraw.WorldAndCleanup`: real isolated UE text component,
   world translation, stale sequence/retransfer/clear/destructor ownership.
-- `Libra.Editor.DebugDraw.LiveDisconnect`: compiler-produced text package through
+- `Libera.Editor.DebugDraw.LiveDisconnect`: compiler-produced text package through
   actual UE live session/component forwarding, stale target generation rejection,
   real text component destruction, retained ordinary lifetime and suppression of
   debug in future playback. Requires explicit
-  `-LibraDebugFixture=<isolated text-preview.lfxp>`.
+  `-LiberaDebugFixture=<isolated text-preview.lfxp>`.
 - `LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run`: compiler-produced
   text package -> actual world TextMesh, owner movement independence, Stop,
   restart and disabled-owner cleanup in an isolated preview scene.
   Also checks debug-only clear leaves elapsed time/render scope ownership intact
   and that local restarts cannot resurrect disconnected debug.
 - Existing Unity `LiberaFxLiveGameVerification.RunBatch()` and UE
-  `Libra.Runtime.LiveGame.ComponentSession` gain debug lease takeover/stale
+  `Libera.Runtime.LiveGame.ComponentSession` gain debug lease takeover/stale
   disconnect/replacement and preservation of the actual ordinary mesh playback.
   These are engine tests, **not** no-window pure contracts.
 
@@ -135,7 +135,7 @@ ctest --test-dir "<isolated-root>\native" -C Debug -R liberafx_debug_draw_queue_
 ```
 
 Build the installed UE plugin against the chosen engine/project (including its
-Clang configuration), then run `Libra.Editor.DebugDraw.WorldAndCleanup` only in
+Clang configuration), then run `Libera.Editor.DebugDraw.WorldAndCleanup` only in
 an isolated project. For Unity, use an isolated project with matching native
 plugin and set `LIBERAFX_DEBUG_DRAW_FIXTURE` to generated `text-preview.lfxp`,
 then invoke the verification entry point. Verify visible glyphs, transforms,
@@ -216,10 +216,10 @@ independently of the engine acceptance runs above.
   `Runtime/tests/DebugDrawQueueTests.cpp`, `Runtime/CMakeLists.txt`.
 - Unity Runtime: `LiberaFxDebugDrawInstance.cs`, `LiberaFxRenderPayload.cs`,
   `LiberaFxRenderScope.cs`; Editor/Tests: `LiberaFxDebugDrawVerification.cs`.
-- UE runtime: `Public/LibraDebugDrawScope.h`, `Private/LibraDebugDrawScope.cpp`,
-  `Private/LibraSpawnableRenderState.cpp`; editor:
-  `Private/LibraEditorDebugDraw.h`, `LibraEditorPreviewSession.cpp/.h`,
-  `Private/Tests/LibraDebugDrawTests.cpp`.
+- UE runtime: `Public/LiberaDebugDrawScope.h`, `Private/LiberaDebugDrawScope.cpp`,
+  `Private/LiberaSpawnableRenderState.cpp`; editor:
+  `Private/LiberaEditorDebugDraw.h`, `LiberaEditorPreviewSession.cpp/.h`,
+  `Private/Tests/LiberaDebugDrawTests.cpp`.
 - Tests: `PreviewDebugDrawTests.cs`, additive selector in `Program.cs`.
 - `Tools/Converter/LiberaFx.Converter.csproj`, this handoff.
 
@@ -232,11 +232,11 @@ Additional disconnect-only source ownership:
   and two scope creation arguments in `LiberaFxSpawnableComponent.cs`,
   `LiberaFxRenderScope.cs`, `LiberaFxLiveGameSession.cs`,
   `LiberaFxLiveGameEndpoint.cs`; both named Unity verification sources above.
-- UE Runtime: `LibraPreviewDebugCleanup.cpp`, additive public declarations/fields
-  in `LibraEffectComponent.h` and `LibraSpawnableComponent.h`,
-  one pre-Play hook in `LibraEffectPackagePlayback.cpp`,
-  `LibraSpawnableRenderState.h/.cpp`, `LibraLiveGameSession.h/.cpp`,
-  `LibraLiveGameEndpointComponent.h/.cpp`, and the two named UE test sources.
+- UE Runtime: `LiberaPreviewDebugCleanup.cpp`, additive public declarations/fields
+  in `LiberaEffectComponent.h` and `LiberaSpawnableComponent.h`,
+  one pre-Play hook in `LiberaEffectPackagePlayback.cpp`,
+  `LiberaSpawnableRenderState.h/.cpp`, `LiberaLiveGameSession.h/.cpp`,
+  `LiberaLiveGameEndpointComponent.h/.cpp`, and the two named UE test sources.
 - Tests: `LiveGameDebugDisconnectTests.cs`, its source link in
   `CommentImageSmokeTests.csproj`, a call in `PreviewDebugDrawTests.Run`.
   No new edit to compiler ownership files or `Tests/Program.cs` in this phase.

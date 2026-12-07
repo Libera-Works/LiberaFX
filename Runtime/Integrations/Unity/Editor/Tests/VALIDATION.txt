@@ -19,7 +19,7 @@ origin mismatch, scope invalidation and terminal close must reject it.
 Legacy draw/readback still explicitly reject raw recorded owners.
 
 The same PlayMode verifier now has opt-in asynchronous private selected-frame
-phases. In a dedicated project, set LIBRA_GPU_SELECTED_VERIFICATION=1 and select
+phases. In a dedicated project, set LIBERA_GPU_SELECTED_VERIFICATION=1 and select
 a real fence/async-compute-capable D3D12 device. The legacy D3D11 run stays legacy
 only; its PASS reports private checks as "not requested", not verified. The
 private opt-in fails visibly if required hardware capabilities are unavailable.
@@ -60,12 +60,12 @@ Sprite editor particle animations and normal camera submission
 Generate a new absolute fixture directory with the editor smoke runner's
 --particle-sprite argument. In a DEDICATED Unity project, install the matching
 Runtime, Editor and native DLL, then set these absolute paths:
-  LIBRA_PARTICLE_SPRITE_FIXTURES=<generated fixture directory>
-  LIBRA_PARTICLE_SPRITE_VERIFICATION_DIR=<local output directory>
+  LIBERA_PARTICLE_SPRITE_FIXTURES=<generated fixture directory>
+  LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR=<local output directory>
 Run -batchmode -force-d3d11 -executeMethod LiberaFxParticleSpriteCameraVerification.Run
 without -quit or -nographics. Unity 7 alpha also requires
 -enable-builtin-rp-fallback for the sample shaders. Set
-LIBRA_PARTICLE_SPRITE_PIPELINE=builtin to test Built-In; leave it unset for
+LIBERA_PARTICLE_SPRITE_PIPELINE=builtin to test Built-In; leave it unset for
 the isolated SRP. The check creates its own empty scene, imports synthetic
 fixtures, enters Play Mode and exits after completing the checks.
 camera-verification.txt and framebuffer PNGs record CPU/GPU authored sequences,
@@ -234,11 +234,11 @@ Spawnable GPU integration verification:
   spawnable-gpu-integration-verification.txt.
 
 GPU billboard and canonical device verification:
-  In the graphics-enabled Unity 7 alpha fixture, run LibraGpuVerification.Run,
-  LibraGpuPlayModeVerification.Run and LibraGpuMathNoiseVerification.Run
+  In the graphics-enabled Unity 7 alpha fixture, run LiberaGpuVerification.Run,
+  LiberaGpuPlayModeVerification.Run and LiberaGpuMathNoiseVerification.Run
   separately from LiberaFx.Unity.Editor. Use -batchmode -force-d3d11
   -enable-builtin-rp-fallback and omit -quit; the tests exit on completion.
-  Set LIBRA_GPU_VERIFICATION_DIR to the isolated results directory.
+  Set LIBERA_GPU_VERIFICATION_DIR to the isolated results directory.
   Unity 7000.0.0a16 on AMD Radeon RX 6700 XT passed the orange/blue framebuffer,
   draw-only Matrix, automatic Play Mode draw and buffer retirement, 54 math
   cases, 16 noise cases and FlowMap sampling. Without the Built-In RP fallback,
@@ -246,9 +246,9 @@ GPU billboard and canonical device verification:
 
 Independent GPU scope verification:
   Import generated Emitter.compute and Emitter.json into
-  Assets/LibraFXGPUValidation/Fixtures, set LIBRA_GPU_VERIFICATION_DIR to the
+  Assets/LiberaFXGPUValidation/Fixtures, set LIBERA_GPU_VERIFICATION_DIR to the
   isolated project directory, and run
-  LiberaFx.Unity.Editor.LibraGpuScopedVerification.Run with
+  LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run with
   -batchmode -force-d3d11. Unity 7000.0.0a16, AMD Radeon RX 6700 XT,
   Direct3D11: PASS for fractional spawn cursor, independent buffers, local
   particle age and per-scope seed. Missing textures and non-finite spawn rate
@@ -353,17 +353,17 @@ Int32 native interop in Unity 7:
   This exercises the editor's native plugin, not player or IL2CPP deployment.
 
 Single-payload resource owner refactor (unrun):
-  Existing LibraGpuVerification and LibraGpuMathNoiseVerification diagnostic
+  Existing LiberaGpuVerification and LiberaGpuMathNoiseVerification diagnostic
   injection now resolves the buffer through the runtime's private scope owner.
-  LibraGpuPlayModeVerification also replaces the sprite/mesh/indirect bundle
+  LiberaGpuPlayModeVerification also replaces the sprite/mesh/indirect bundle
   while draws are pending and requires a distinct owner on reconfigure.
   Existing rendering and retirement assertions remain. These changes do not
   by themselves add a generation selector or a new GPU completion fence.
   See Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt for backend limitations.
 
 Private inactive adapter recording (unrun):
-  LibraGpuPlayModeVerification now also calls the adapter-private recording
-  boundary. Include the matching Runtime/Resources/LibraParticlePayloadCopy
+  LiberaGpuPlayModeVerification now also calls the adapter-private recording
+  boundary. Include the matching Runtime/Resources/LiberaParticlePayloadCopy
   compute asset and metadata in the dedicated verification project.
   Before normal automatic playback it requests real circular-range births in
   inactive storage, then verifies that active particles/clocks/counters remain

@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Compilation;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 
 internal static class ParticleSamplesTests
 {
@@ -50,7 +50,7 @@ internal static class ParticleSamplesTests
                 var stream = graph.Nodes.Single(node => node.Name == "Ribbon stream");
                 var update = sparks.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleUpdate").ChildGraph!;
                 var table = WorldFieldTable.Extract(graph);
-                if (!CpuParticleSchema.IsContainer(stream.Kind) || !table.SystemTags(stream).Contains("Libra.Trail") ||
+                if (!CpuParticleSchema.IsContainer(stream.Kind) || !table.SystemTags(stream).Contains("Libera.Trail") ||
                     table.Fields.SingleOrDefault() is not { Shape: WorldFieldShape.Ribbon, ExcludeSelf: false } ||
                     !update.Nodes.Any(node => node.Kind.Value == "CpuParticleWorldField" &&
                         node.Parameters?.Any(parameter => parameter.Id == "field" && parameter.Value.GetString() == table.Fields[0].Name) == true))
@@ -106,8 +106,8 @@ internal static class ParticleSamplesTests
                     if (!volume.TryGetProperty("worldFieldIndices", out var indices) || indices.GetArrayLength() != 1 ||
                         indices[0].GetInt32() != table.Find("Pull") ||
                         !volume.TryGetProperty("fieldSource", out var source) ||
-                        source.GetProperty("tags")[0].GetString() != "Libra.Smoke" || source.GetProperty("cell").GetDouble() != .1)
-                        throw new InvalidOperationException("Fluid3DWorldField must lower its World force to Pull and publish Libra.Smoke through readback.");
+                        source.GetProperty("tags")[0].GetString() != "Libera.Smoke" || source.GetProperty("cell").GetDouble() != .1)
+                        throw new InvalidOperationException("Fluid3DWorldField must lower its World force to Pull and publish Libera.Smoke through readback.");
                 }
             }
             var path = Environment.GetEnvironmentVariable("LIBERAFX_AUTHORING_SAMPLE_FIXTURES");

@@ -5,11 +5,11 @@
   "schemaVersion": 1,
   "id": "gpu-render-graph",
   "version": 1,
-  "prefix": "LibraGpuRender",
+  "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LibraParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
     // OutputStride floats per particle; op 18 writes an output's components at its offset (aux).
@@ -29,9 +29,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuRenderGraph.usf" },
-        "unity": { "path": "Runtime/Resources/LibraGpuRenderGraph.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuRenderGraph.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuRenderGraph" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuRenderGraph.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuRenderGraph.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuRenderGraph" }
       }
     }
   }

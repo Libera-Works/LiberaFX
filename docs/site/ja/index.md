@@ -222,6 +222,6 @@ MCP 経由のグラフ自動生成・検証・診断ガイド。
 - 表示されない、接続できない場合：[困ったときの確認](troubleshooting.md)
 - 最新のダウンロードと変更履歴：[リリースノート](release-notes.md)
 
-[Preview をダウンロード](https://github.com/Libra-Works/LibraFX/releases) ·
-[ソースリポジトリ](https://github.com/Libra-Works/LibraFX) ·
-[MIT ライセンス](https://github.com/Libra-Works/LibraFX/blob/main/LICENSE)
+[Preview をダウンロード](https://github.com/Libera-Works/LiberaFX/releases) ·
+[ソースリポジトリ](https://github.com/Libera-Works/LiberaFX) ·
+[MIT ライセンス](https://github.com/Libera-Works/LiberaFX/blob/main/LICENSE)

@@ -8,7 +8,7 @@ namespace LiberaFx.Services.Gpu;
 /// GPU particles as World Field sources (#82 W6-3, world-layers.md §11): a tagged GPU particle
 /// system is reduced on the GPU to one representative point per occupied coarse cell (a hash
 /// table of <see cref="Slots"/> cells, shader module GpuFieldReduce) and read back asynchronously,
-/// so Collect Libra Particles sees it a few frames late. Nothing is reduced or read back while
+/// so Collect Libera Particles sees it a few frames late. Nothing is reduced or read back while
 /// no Field in the world collects the system's tags.
 /// </summary>
 public static class GpuFieldReadback
@@ -67,7 +67,7 @@ public static class GpuFieldReadback
     }
 
     /// <summary>
-    /// Editor badge of a Collect Libra Particles node: the GPU particle systems of this document it would
+    /// Editor badge of a Collect Libera Particles node: the GPU particle systems of this document it would
     /// read back (other effects' GPU systems also count at run time).
     /// </summary>
     public static IReadOnlyList<GraphNodeSnapshot> Sources(GraphSnapshot root, GraphNodeSnapshot collector)
@@ -76,8 +76,8 @@ public static class GpuFieldReadback
         var table = WorldFieldTable.Empty;
         try { table = WorldFieldTable.Extract(root) with { Fields = [] }; } catch (InvalidDataException) { }
         var mode = collector.Parameters?.FirstOrDefault(parameter => parameter.Id == "queryMode")?.Value is { ValueKind: JsonValueKind.Number } m
-            ? (LibraTagQueryMode)Math.Clamp(m.GetInt32(), 0, 2) : LibraTagQueryMode.Any;
-        var query = new LibraTagQuery(mode, GraphLayers.ReadTags(collector));
+            ? (LiberaTagQueryMode)Math.Clamp(m.GetInt32(), 0, 2) : LiberaTagQueryMode.Any;
+        var query = new LiberaTagQuery(mode, GraphLayers.ReadTags(collector));
         var excludeSelf = collector.Parameters?.FirstOrDefault(parameter => parameter.Id == "excludeSelf")?.Value is not { ValueKind: JsonValueKind.False };
         // Exclude this effect (the default) skips this document's own systems: nothing to read back here.
         if (excludeSelf) return [];

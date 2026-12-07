@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 

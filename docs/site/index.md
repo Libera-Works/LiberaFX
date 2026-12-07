@@ -222,6 +222,6 @@ Automate graph authoring, validation, and diagnostics over MCP.
 - Nothing appears, or a connection fails? Open [Troubleshooting](troubleshooting.md).
 - Looking for the latest downloads and changelogs? Check [Release Notes](release-notes.md).
 
-[Preview downloads](https://github.com/Libra-Works/LibraFX/releases) ·
-[Source repository](https://github.com/Libra-Works/LibraFX) ·
-[MIT license](https://github.com/Libra-Works/LibraFX/blob/main/LICENSE)
+[Preview downloads](https://github.com/Libera-Works/LiberaFX/releases) ·
+[Source repository](https://github.com/Libera-Works/LiberaFX) ·
+[MIT license](https://github.com/Libera-Works/LiberaFX/blob/main/LICENSE)

@@ -324,7 +324,7 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libra_session_validate_live_restart")]
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_session_validate_live_restart")]
         private static extern NativeResult ValidateRestart([In] byte[] bytes, ulong count);
         private static NativeResult ValidateRestart(byte[] bytes) => ValidateRestart(bytes, (ulong)bytes.LongLength);
     }

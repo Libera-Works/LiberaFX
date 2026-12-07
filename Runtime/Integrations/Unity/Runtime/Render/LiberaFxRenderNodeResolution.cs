@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
             {
                 if (!generatedMain || node.kind != "sprite" && node.kind != "ribbon")
                     throw new InvalidOperationException("The generated texture renderer requires an explicit main-texture producer.");
-                var material = Resources.Load<Material>("LibraGeneratedTextureMaterial");
+                var material = Resources.Load<Material>("LiberaGeneratedTextureMaterial");
                 if (!material || !material.shader || !material.shader.isSupported)
                     throw new InvalidOperationException("The shipped generated-texture material is unavailable.");
                 builtIn = new LiberaFxUnityRenderAssetBinding { assetIdentity = node.assetPath, texture = Texture2D.whiteTexture,

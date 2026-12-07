@@ -42,15 +42,15 @@ int main() {
     vertices[0].position[0] = std::numeric_limits<float>::quiet_NaN();
     assert(surface.configure(vertices.data(), vertices.size(), indices.data(), indices.size()) == Result::NonFinite);
 
-    auto descriptor = LibraProceduralModelDescriptor{};
-    descriptor.version = 1; descriptor.shape = LIBRA_SHAPE_SPHERE;
+    auto descriptor = LiberaProceduralModelDescriptor{};
+    descriptor.version = 1; descriptor.shape = LIBERA_SHAPE_SPHERE;
     descriptor.segmentsU = 24; descriptor.segmentsV = 12;
     descriptor.size[0] = descriptor.size[1] = descriptor.size[2] = 2;
     descriptor.sweepDegrees = 360; descriptor.turns = 1;
-    auto model = static_cast<LibraProceduralModelInstance*>(nullptr);
-    assert(libra_procedural_model_create(&descriptor,nullptr,0,&model) == LIBRA_OK);
-    auto view = LibraProceduralModelView{};
-    assert(libra_procedural_model_view(model,&view) == LIBRA_OK);
+    auto model = static_cast<LiberaProceduralModelInstance*>(nullptr);
+    assert(libera_procedural_model_create(&descriptor,nullptr,0,&model) == LIBERA_OK);
+    auto view = LiberaProceduralModelView{};
+    assert(libera_procedural_model_view(model,&view) == LIBERA_OK);
     auto sphere = std::vector<MeshEmissionVertex>(view.vertexCount);
     for (auto i = 0u; i < view.vertexCount; ++i) {
         for (auto lane = 0u; lane < 3; ++lane) {
@@ -61,7 +61,7 @@ int main() {
         for (auto lane = 0u; lane < 4; ++lane) sphere[i].color[lane] = view.vertices[i].color[lane];
     }
     assert(surface.configure(sphere.data(),sphere.size(),view.indices,view.indexCount) == Result::Ok);
-    libra_procedural_model_release(model); // Surface owns its data.
+    libera_procedural_model_release(model); // Surface owns its data.
     assert(surface.sample(.42,.37,.61,sample) == Result::Ok);
     const auto length = std::hypot(sample.normal[0],sample.normal[1],sample.normal[2]);
     assert(std::abs(length-1) < 1e-12);

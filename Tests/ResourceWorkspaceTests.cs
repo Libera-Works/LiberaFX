@@ -24,7 +24,7 @@ using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Assets;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Windows;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 
 namespace LiberaFx.Tests;
 

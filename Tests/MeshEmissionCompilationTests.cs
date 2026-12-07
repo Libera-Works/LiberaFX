@@ -17,11 +17,11 @@ internal static class MeshEmissionCompilationTests
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
-            var create = Export<Create>("libra_spawnable_host_create");
-            var advance = Export<Advance>("libra_spawnable_host_advance");
-            var release = Export<Release>("libra_spawnable_host_release");
-            var count = Export<Count>("libra_spawnable_host_cpu_particle_count");
-            var particle = Export<Particle>("libra_spawnable_host_cpu_particle_at");
+            var create = Export<Create>("libera_spawnable_host_create");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var first = Evaluate(graph);
             var transformDefinition = GraphNodeDefinition.Find(new("Transform"))!;
             var transform = new GraphNodeSnapshot(Guid.NewGuid(), transformDefinition.Kind, "Emitter placement", 0, 0,

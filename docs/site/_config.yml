@@ -1,8 +1,8 @@
 title: LIBERA FX
 description: Author effects in graphs. Play them in-engine.
 lang: en
-url: https://libra-works.github.io
-baseurl: /LibraFX
+url: https://libera-works.github.io
+baseurl: /LiberaFX
 plugins:
   - jekyll-relative-links
   - jekyll-seo-tag

@@ -98,8 +98,8 @@ namespace LiberaFx.Unity
                     state.SetTexture(Shader.PropertyToID(binding.name), texture);
                     if (binding.mainTexture)
                     {
-                        state.SetFloat(Shader.PropertyToID("_LibraGeneratedPremultiplied"), binding.outputId == "DyeOutput" ? 1 : 0);
-                        state.SetFloat(Shader.PropertyToID("_LibraGeneratedFields"), binding.outputId == "FieldOutput" ? 1 : 0);
+                        state.SetFloat(Shader.PropertyToID("_LiberaGeneratedPremultiplied"), binding.outputId == "DyeOutput" ? 1 : 0);
+                        state.SetFloat(Shader.PropertyToID("_LiberaGeneratedFields"), binding.outputId == "FieldOutput" ? 1 : 0);
                     }
                 }
                 return instance;

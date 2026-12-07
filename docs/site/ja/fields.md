@@ -13,7 +13,7 @@ translation_url: /fields/
 
 - **再利用可能なフィールドグラフ**: 空間フォースやスカラー場をグラフとして組み、複数のパーティクルシステムや流体シミュレーションへ共通接続できます。
 - **主な組み込みフィールド（予定）**:
-  - 重力・ドラッグ・渦（Vortex）・ターゲット追従（Goal / Target: [Issue #93](https://github.com/Libra-Works/LibraFX/issues/93)）
+  - 重力・ドラッグ・渦（Vortex）・ターゲット追従（Goal / Target: [Issue #93](https://github.com/Libera-Works/LiberaFX/issues/93)）
   - 3D Curl Noise / Turbulence / Gradient Noise / Flow Map フィールド
   - 減衰マスク（Sphere / Box / Cone / 距離・寿命カーブ）
 - **現在すでに使える関連機能**:

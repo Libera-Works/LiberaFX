@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraFxDebugPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxDebugPlayer")
 	root.add_child(player)
 	if not check(player.load_package(FileAccess.get_file_as_bytes("res://spawnable.godot-gpu.lfxp")) == 0,
 			"Root GPU debug package loads: " + player.get_gpu_error()):
@@ -24,7 +24,7 @@ func run() -> void:
 	if not check(player.advance(0.1) == 0, "Root GPU step submitted"):
 		return
 	status = await completed(player)
-	var gpu_root := player.get_node_or_null("LibraFxGpuRoot") as Node3D
+	var gpu_root := player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 	var draw: MultiMeshInstance3D
 	if gpu_root != null and gpu_root.get_child_count() == 1:
 		draw = gpu_root.get_child(0) as MultiMeshInstance3D
@@ -49,7 +49,7 @@ func run() -> void:
 	var spawn := find_spawn(player)
 	if not check(spawn.get("has_event", false), "GPU rendering preserves child Spawn event"):
 		return
-	gpu_root = player.get_node_or_null("LibraFxGpuRoot") as Node3D
+	gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 	if not check(gpu_root != null and gpu_root.get_child_count() == 1, "Child GPU scene attached"):
 		return
 	draw = gpu_root.get_child(0) as MultiMeshInstance3D

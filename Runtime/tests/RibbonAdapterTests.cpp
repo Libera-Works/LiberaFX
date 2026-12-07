@@ -29,44 +29,44 @@ int main()
     auto other = Geometry(definition);
     auto noRead = Read{};
     scope.beginUpdate();
-    assert(geometry.update(definition, scope, noRead, 0, 0, 0, 1) == LIBRA_OK);
+    assert(geometry.update(definition, scope, noRead, 0, 0, 0, 1) == LIBERA_OK);
     assert(geometry.counts().vertices == 0);
-    assert(other.update(definition, scope, noRead, 0, 0, 0, 1) == LIBRA_OK);
+    assert(other.update(definition, scope, noRead, 0, 0, 0, 1) == LIBERA_OK);
     definition.inputs[2].defaults[0] = 1;
-    assert(other.update(definition, scope, noRead, 0, 0, 0, 1) == LIBRA_INVALID_BINARY);
+    assert(other.update(definition, scope, noRead, 0, 0, 0, 1) == LIBERA_INVALID_BINARY);
     definition.inputs[2].defaults[0] = 0;
     definition.inputs[2].connected = true;
     definition.inputs[2].source[15] = 2;
     scope.reset();
     auto position = 0.0;
-    auto read = Read{[&position](const Id&, double* output, std::uint8_t& width) -> LibraResult {
+    auto read = Read{[&position](const Id&, double* output, std::uint8_t& width) -> LiberaResult {
         output[0] = position;
         output[1] = 0;
         output[2] = 0;
         width = 3;
-        return LIBRA_OK;
+        return LIBERA_OK;
     }};
     scope.beginUpdate();
-    assert(geometry.update(definition, scope, read, 0, 0, 0, 1) == LIBRA_OK);
+    assert(geometry.update(definition, scope, read, 0, 0, 0, 1) == LIBERA_OK);
     position = 1;
     scope.beginUpdate();
-    assert(geometry.update(definition, scope, read, 1, 0, 0, 1) == LIBRA_OK);
+    assert(geometry.update(definition, scope, read, 1, 0, 0, 1) == LIBERA_OK);
     assert(geometry.counts().vertices == 4 && geometry.counts().indices == 6);
     position = 2;
-    assert(other.update(definition, scope, read, 1, 0, 0, 1) == LIBRA_INVALID_ARGUMENT);
+    assert(other.update(definition, scope, read, 1, 0, 0, 1) == LIBERA_INVALID_ARGUMENT);
     scope.beginUpdate();
-    assert(geometry.update(definition, scope, read, 0, 0, 0, 1) == LIBRA_OK);
+    assert(geometry.update(definition, scope, read, 0, 0, 0, 1) == LIBERA_OK);
     assert(geometry.counts().vertices == 0);
     {
         // Particle source: a chain of the live particles, width and tint from the draw inputs.
         auto particles = Definition{};
         particles.source[15] = 9;
         particles.particles = true;
-        particles.topology = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
+        particles.topology = {LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
         particles.options = {0, 0, 0, 1, 0, 0, 0, 0, 1};
         particles.inputs = {{"width", {}, {2, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 0.5}, 4, 0, false}};
         assert(validate(particles));
-        auto live = std::vector<LibraCpuParticleSnapshot>(260);
+        auto live = std::vector<LiberaCpuParticleSnapshot>(260);
         for (auto index = 0u; index < live.size(); ++index)
         {
             live[index].id = index + 1;
@@ -75,22 +75,22 @@ int main()
             live[index].color[0] = live[index].color[1] = live[index].color[2] = live[index].color[3] = 1;
         }
         auto pages = 0;
-        auto readParticles = ReadParticles{[&](std::uint32_t first, LibraCpuParticleSnapshot* output, std::uint32_t capacity,
-            std::uint32_t& written) -> LibraResult {
+        auto readParticles = ReadParticles{[&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity,
+            std::uint32_t& written) -> LiberaResult {
             ++pages;
             written = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, live.size() - std::min<std::size_t>(first, live.size())));
             std::copy_n(live.begin() + first, written, output);
-            return LIBRA_OK;
+            return LIBERA_OK;
         }};
         auto geometry = Geometry(particles);
         auto noScope = HistoryScope{};
-        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1, readParticles) == LIBRA_OK);
+        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1, readParticles) == LIBERA_OK);
         assert(pages == 2 && geometry.counts().vertices == 520 && geometry.counts().indices == 259 * 6);
         assert(geometry.vertices()[0].a == 0.5f && std::abs(geometry.vertices()[0].z) == 1);
         live.resize(301);
         for (auto index = 260u; index < live.size(); ++index) { live[index] = live[0]; live[index].id = index + 1; }
-        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1, readParticles) == LIBRA_INSUFFICIENT_WORK);
-        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1) == LIBRA_INVALID_ARGUMENT);
+        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1, readParticles) == LIBERA_INSUFFICIENT_WORK);
+        assert(geometry.update(particles, noScope, Read{}, 0, 0, 0, 1) == LIBERA_INVALID_ARGUMENT);
         particles.capacity = 4;
         assert(!validate(particles));
     }

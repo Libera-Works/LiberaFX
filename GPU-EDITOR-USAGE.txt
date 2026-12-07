@@ -25,7 +25,7 @@ disconnect inputs or delete. Attribute Writes selects the selected value node
 and its destination attribute. Type errors remain editable; red borders and
 Problems identify the container, kernel, node/pin and optional DSL span.
 
-Text editing uses LibraGpu.Core's original restricted typed DSL, NOT VEX/HLSL:
+Text editing uses LiberaGpu.Core's original restricted typed DSL, NOT VEX/HLSL:
 let bindings, @Attribute assignments, param(), float2/3/4 and registered math.
 Apply Text compiles into the SAME typed kernel IR. Failed text retains the prior
 IR/wires and a separate persisted draft plus diagnostics. Graph-to-text emits
@@ -40,7 +40,7 @@ CPU node kind GpuParticle has stable built-in type GUID
 Its node parameter gpuState (type gpuState) stores:
   { program, positions:{"kernelId/nodeId":{x,y}}, drafts,
     resourceAssetPaths:{"resourceId":"engine asset object path"} }
-The program is portable LibraGpu.Core.GpuProgram. Asset paths are UI metadata,
+The program is portable LiberaGpu.Core.GpuProgram. Asset paths are UI metadata,
 never portable IR. Node GUID, IR, layout and failed drafts participate in
 save/load/copy/paste and CPU Undo/Redo. Multiple containers are independently
 edited by GUID, not a global editor registry. New nodes persist actual starter IR.

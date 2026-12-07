@@ -6,17 +6,17 @@
 
 namespace liberafx::ribbon {
 
-auto finitePoint(const LibraRibbonPoint& p) -> bool
+auto finitePoint(const LiberaRibbonPoint& p) -> bool
 {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) &&
         std::isfinite(p.width) && p.width >= 0 && std::isfinite(p.r) &&
         std::isfinite(p.g) && std::isfinite(p.b) && std::isfinite(p.a);
 }
-auto distinct(const LibraRibbonPoint& a, const LibraRibbonPoint& b) -> bool
+auto distinct(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> bool
 {
     return length(subtract(position(a), position(b))) > 1e-6;
 }
-auto nextPoint(const LibraRibbonPoint* points, uint32_t count, uint32_t current) -> uint32_t
+auto nextPoint(const LiberaRibbonPoint* points, uint32_t count, uint32_t current) -> uint32_t
 {
     auto next = current + 1;
     while (next < count && !distinct(points[current], points[next]))
@@ -29,7 +29,7 @@ auto validFloat(double value) -> bool
 {
     return std::isfinite(value) && std::abs(value) <= FLT_MAX;
 }
-auto validHistory(const LibraRibbonHistory& history, const LibraRibbonTimedPoint* storage) -> bool
+auto validHistory(const LiberaRibbonHistory& history, const LiberaRibbonTimedPoint* storage) -> bool
 {
     for (auto i = 0u; i < history.count; ++i)
     {
@@ -42,10 +42,10 @@ auto validHistory(const LibraRibbonHistory& history, const LibraRibbonTimedPoint
     return history.count == 0 || storage[history.count - 1].time == history.lastTime;
 }
 
-auto generatePass(const LibraRibbonPoint* points, uint32_t pointCount,
-                  const LibraRibbonOptions& options, uint32_t ribbonMode,
+auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
+                  const LiberaRibbonOptions& options, uint32_t ribbonMode,
                   double total, uint32_t segmentCount,
-                  LibraSpriteVertex* vertices, uint32_t* indices) -> bool
+                  LiberaSpriteVertex* vertices, uint32_t* indices) -> bool
 {
     auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
     {
@@ -113,44 +113,44 @@ auto generatePass(const LibraRibbonPoint* points, uint32_t pointCount,
 
 using namespace liberafx::ribbon;
 
-LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate(
-    const LibraRibbonPoint* points, uint32_t pointCount, const LibraRibbonOptions* options,
-    LibraSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices,
-    uint32_t indexCapacity, LibraRibbonCounts* counts)
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const LiberaRibbonOptions* options,
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices,
+    uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
-    return libra_ribbon_generate_ribbon(
+    return libera_ribbon_generate_ribbon(
         points, pointCount, options, 0, vertices, vertexCapacity, indices, indexCapacity, counts);
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate_ribbon(
-    const LibraRibbonPoint* points, uint32_t pointCount, const LibraRibbonOptions* options,
-    uint32_t ribbonMode, LibraSpriteVertex* vertices, uint32_t vertexCapacity,
-    uint32_t* indices, uint32_t indexCapacity, LibraRibbonCounts* counts)
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const LiberaRibbonOptions* options,
+    uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
     if (!counts)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     *counts = {};
-    if (!options || ribbonMode > 1 || pointCount > LIBRA_RIBBON_MAX_POINTS || (pointCount && !points) ||
+    if (!options || ribbonMode > 1 || pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) ||
         options->facing > 1 || options->uvMode > 1 || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
         !std::isfinite(options->cameraZ) || !std::isfinite(options->repeatLength) ||
         (options->uvMode == 1 && options->repeatLength <= 0))
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     for (auto i = 0u; i < pointCount; ++i)
     {
         if (!finitePoint(points[i]))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
     }
     if (pointCount < 2)
     {
-        return LIBRA_OK;
+        return LIBERA_OK;
     }
     auto count = 1u;
     auto total = 0.0;
@@ -168,11 +168,11 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate_ribbon(
     }
     if (count < 2)
     {
-        return LIBRA_OK;
+        return LIBERA_OK;
     }
     if (!generatePass(points, pointCount, *options, ribbonMode, total, count, nullptr, nullptr))
     {
-        return LIBRA_ARITHMETIC_OVERFLOW;
+        return LIBERA_ARITHMETIC_OVERFLOW;
     }
     const auto planes = ribbonMode == 1 ? 2u : 1u;
     counts->vertices = count * 2 * planes;
@@ -180,13 +180,13 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate_ribbon(
     if (vertexCapacity < counts->vertices || indexCapacity < counts->indices ||
         !vertices || !indices)
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     generatePass(points, pointCount, *options, ribbonMode, total, count, vertices, indices);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-void LIBRA_INTEROP_CALL libra_ribbon_history_reset(LibraRibbonHistory* history)
+void LIBERA_INTEROP_CALL libera_ribbon_history_reset(LiberaRibbonHistory* history)
 {
     if (history)
     {
@@ -194,16 +194,16 @@ void LIBRA_INTEROP_CALL libra_ribbon_history_reset(LibraRibbonHistory* history)
     }
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_update(
-    LibraRibbonHistory* history, LibraRibbonTimedPoint* storage, uint32_t capacity,
-    double time, double maxAge, const LibraRibbonPoint* point)
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
+    LiberaRibbonHistory* history, LiberaRibbonTimedPoint* storage, uint32_t capacity,
+    double time, double maxAge, const LiberaRibbonPoint* point)
 {
-    if (!history || !storage || !point || capacity == 0 || capacity > LIBRA_RIBBON_MAX_POINTS ||
+    if (!history || !storage || !point || capacity == 0 || capacity > LIBERA_RIBBON_MAX_POINTS ||
         history->count > capacity || history->reserved != 0 || !std::isfinite(time) ||
         !std::isfinite(maxAge) || maxAge <= 0 || !finitePoint(*point) ||
         (history->count && (!std::isfinite(history->lastTime) || !validHistory(*history, storage))))
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     auto sample = *point;
     if (history->count && time < history->lastTime)
@@ -234,26 +234,26 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_update(
         storage[history->count++] = {time, sample};
     }
     history->lastTime = time;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_copy(
-    const LibraRibbonHistory* history, const LibraRibbonTimedPoint* storage,
-    uint32_t capacity, LibraRibbonPoint* points, uint32_t pointCapacity, uint32_t* count)
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
+    const LiberaRibbonHistory* history, const LiberaRibbonTimedPoint* storage,
+    uint32_t capacity, LiberaRibbonPoint* points, uint32_t pointCapacity, uint32_t* count)
 {
-    if (!history || !count || history->count > capacity || capacity > LIBRA_RIBBON_MAX_POINTS ||
+    if (!history || !count || history->count > capacity || capacity > LIBERA_RIBBON_MAX_POINTS ||
         history->reserved != 0 || (history->count && (!storage || !validHistory(*history, storage))))
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     *count = history->count;
     if (pointCapacity < history->count || (history->count && !points))
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     for (auto i = 0u; i < history->count; ++i)
     {
         points[i] = storage[i].point;
     }
-    return LIBRA_OK;
+    return LIBERA_OK;
 }

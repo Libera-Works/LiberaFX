@@ -55,7 +55,7 @@ GPU Particle ノードは、出力が **Volume velocity**（Vector3、m/s）、*
 
 ### 流体を世界の Field に公開する
 
-Fluid 3D ノードにタグを付けます。そのタグを集める **Collect Libra Particles** の Field には、濃い粗いセルごとに 1 点が見えます。粗いセルの大きさはノードの **Field readback cell**、濃さの境目は **World Field publish threshold** です。点は数フレーム遅れて届きます（GPU からの非同期の読み戻しで、待つことはありません）。タグが無いとき、または Field が集めていないときは、負荷がかかりません。
+Fluid 3D ノードにタグを付けます。そのタグを集める **Collect Libera Particles** の Field には、濃い粗いセルごとに 1 点が見えます。粗いセルの大きさはノードの **Field readback cell**、濃さの境目は **World Field publish threshold** です。点は数フレーム遅れて届きます（GPU からの非同期の読み戻しで、待つことはありません）。タグが無いとき、または Field が集めていないときは、負荷がかかりません。
 
 ## サンプル
 
@@ -65,7 +65,7 @@ Fluid 3D ノードにタグを付けます。そのタグを集める **Collect 
 | Fluid3DFire | 燃料が燃え、温度で光る炎 |
 | Fluid3DWater | 箱を満たす格子の水 |
 | Fluid3DParticles | 流れの速度に乗り、密度で光る GPU パーティクル |
-| Fluid3DWorldField | Field が煙を引き寄せ、煙は `Libra.Smoke` として公開され、それをパーティクルが追う |
+| Fluid3DWorldField | Field が煙を引き寄せ、煙は `Libera.Smoke` として公開され、それをパーティクルが追う |
 
 ## 制限
 

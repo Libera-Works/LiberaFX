@@ -193,42 +193,42 @@ static auto solidifiedTopology(const Topology& source, Stage& stage) -> std::sha
     return out;
 }
 
-auto compileStages(const LibraProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LibraResult
+auto compileStages(const LiberaProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LiberaResult
 {
     auto current = plan.base;
     auto globalParity = std::uint32_t{};
     for (auto i = 0u; i < count; ++i)
     {
         const auto& modifier = modifiers[i];
-        if ((modifier.flags & LIBRA_MOD_ENABLED) == 0)
+        if ((modifier.flags & LIBERA_MOD_ENABLED) == 0)
         {
             continue;
         }
-        const auto levels = modifier.kind == LIBRA_MOD_SUBDIVIDE ? modifier.count : 1u;
+        const auto levels = modifier.kind == LIBERA_MOD_SUBDIVIDE ? modifier.count : 1u;
         for (auto level = 0u; level < levels; ++level)
         {
             auto stage = Stage{};
             stage.modifierIndex = i;
             stage.input = current;
             stage.inputParity = globalParity;
-            if (modifier.kind == LIBRA_MOD_MIRROR && (modifier.flags & LIBRA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
+            if (modifier.kind == LIBERA_MOD_MIRROR && (modifier.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
             {
                 current = copiedTopology(*current, 2, true, 0);
             }
-            else if (modifier.kind == LIBRA_MOD_ARRAY && modifier.count > 1)
+            else if (modifier.kind == LIBERA_MOD_ARRAY && modifier.count > 1)
             {
                 current = copiedTopology(*current, modifier.count, false, 1u << i);
             }
-            else if (modifier.kind == LIBRA_MOD_SUBDIVIDE)
+            else if (modifier.kind == LIBERA_MOD_SUBDIVIDE)
             {
                 current = subdividedTopology(*current, stage);
             }
-            else if (modifier.kind == LIBRA_MOD_SOLIDIFY)
+            else if (modifier.kind == LIBERA_MOD_SOLIDIFY)
             {
                 current = solidifiedTopology(*current, stage);
             }
-            else if (modifier.kind == LIBRA_MOD_TRANSFORM ||
-                (modifier.kind == LIBRA_MOD_MIRROR && (modifier.flags & LIBRA_MOD_MIRROR_KEEP_ORIGINAL) == 0))
+            else if (modifier.kind == LIBERA_MOD_TRANSFORM ||
+                (modifier.kind == LIBERA_MOD_MIRROR && (modifier.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) == 0))
             {
                 globalParity ^= 1u << i;
             }
@@ -242,34 +242,34 @@ auto compileStages(const LibraProceduralModelModifier* modifiers, std::uint32_t 
                     current->vertexCount * 8;
             }
             plan.retainedBytes += stage.edges.size() * sizeof(stage.edges[0]) + stage.edgeParity.size() * 4;
-            if (plan.retainedBytes > LIBRA_PROCEDURAL_MAX_WORK_BYTES || current->vertexCount > LIBRA_PROCEDURAL_MAX_VERTICES ||
-                current->indices.size() > LIBRA_PROCEDURAL_MAX_TRIANGLES * 3u)
+            if (plan.retainedBytes > LIBERA_PROCEDURAL_MAX_WORK_BYTES || current->vertexCount > LIBERA_PROCEDURAL_MAX_VERTICES ||
+                current->indices.size() > LIBERA_PROCEDURAL_MAX_TRIANGLES * 3u)
             {
-                return LIBRA_INSUFFICIENT_WORK;
+                return LIBERA_INSUFFICIENT_WORK;
             }
             plan.stages.push_back(std::move(stage));
         }
     }
     plan.finalParity = globalParity;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-auto stageParity(const LibraProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t
+auto stageParity(const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t
 {
     auto mask = std::uint32_t{};
     for (auto i = 0u; i < count; ++i)
     {
         const auto& m = modifiers[i];
-        if ((m.flags & LIBRA_MOD_ENABLED) == 0)
+        if ((m.flags & LIBERA_MOD_ENABLED) == 0)
         {
             continue;
         }
-        if ((m.kind == LIBRA_MOD_TRANSFORM || m.kind == LIBRA_MOD_ARRAY) &&
+        if ((m.kind == LIBERA_MOD_TRANSFORM || m.kind == LIBERA_MOD_ARRAY) &&
             m.values[6] * m.values[7] * m.values[8] < 0)
         {
             mask |= 1u << i;
         }
-        else if (m.kind == LIBRA_MOD_MIRROR && (m.flags & LIBRA_MOD_MIRROR_KEEP_ORIGINAL) == 0)
+        else if (m.kind == LIBERA_MOD_MIRROR && (m.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) == 0)
         {
             mask |= 1u << i;
         }

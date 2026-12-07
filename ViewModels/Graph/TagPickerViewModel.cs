@@ -14,12 +14,12 @@ public sealed partial class TagPickerViewModel : ObservableObject
     private readonly Action<IReadOnlyList<string>> _apply;
     private readonly Func<string, string?> _addProjectTag;
     private readonly HashSet<string> _selected;
-    private LibraTagRegistry _registry;
+    private LiberaTagRegistry _registry;
     private string _search = string.Empty;
     private string _newTag = string.Empty;
     private string? _error;
 
-    public TagPickerViewModel(LibraTagRegistry registry, IEnumerable<string> selected, Action<IReadOnlyList<string>> apply,
+    public TagPickerViewModel(LiberaTagRegistry registry, IEnumerable<string> selected, Action<IReadOnlyList<string>> apply,
         Func<string, string?>? addProjectTag = null)
     {
         _registry = registry;
@@ -55,7 +55,7 @@ public sealed partial class TagPickerViewModel : ObservableObject
         set
         {
             if (!SetProperty(ref _newTag, value ?? string.Empty)) return;
-            Error = _newTag.Length == 0 ? null : LibraTag.Error(_newTag);
+            Error = _newTag.Length == 0 ? null : LiberaTag.Error(_newTag);
         }
     }
 
@@ -81,7 +81,7 @@ public sealed partial class TagPickerViewModel : ObservableObject
     private void AddNewTag()
     {
         var tag = _newTag;
-        if (LibraTag.Error(tag) is { } error) { Error = error; return; }
+        if (LiberaTag.Error(tag) is { } error) { Error = error; return; }
         if (!_registry.Contains(tag) && _addProjectTag(tag) is { } failure) { Error = failure; return; }
         _registry = TagCatalog.Current;
         NewTag = string.Empty;

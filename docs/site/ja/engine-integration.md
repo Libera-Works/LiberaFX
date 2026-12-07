@@ -14,7 +14,7 @@ title: SDK・ランタイムの詳細
 
 SDK、ランタイム、編集用プロジェクト、配布用バイナリーの意味は[エンジンとファイルの用語](glossary.md#engine)を参照してください。
 
-[最新 Preview](https://github.com/Libra-Works/LibraFX/releases)
+[最新 Preview](https://github.com/Libera-Works/LiberaFX/releases)
 から対応する SDK をダウンロードします。エンジンを閉じて ZIP を展開し、
 以下に示すインストール用フォルダーだけをプロジェクトにコピーします。
 各フォルダーに `VERSION.json` が入っています。
@@ -23,9 +23,9 @@ SDK、ランタイム、編集用プロジェクト、配布用バイナリー�
 
 | SDK | プロジェクト内の配置先 | 同梱ランタイム |
 | --- | --- | --- |
-| LibraForUnity | `Packages/works.libra.liberafx` | Windows x64 ネイティブブリッジ |
-| LibraForUnreal | `Plugins/LibraRuntimeForUnreal` | ポータブル Core を含むソースプラグイン |
-| LibraForGodot | `addons/liberafx` | Windows x64 用 Godot 4.7 GDExtension |
+| LiberaForUnity | `Packages/works.libera.liberafx` | Windows x64 ネイティブブリッジ |
+| LiberaForUnreal | `Plugins/LiberaRuntimeForUnreal` | ポータブル Core を含むソースプラグイン |
+| LiberaForGodot | `addons/liberafx` | Windows x64 用 Godot 4.7 GDExtension |
 
 更新前に既存のインストールをバックアップしてください。Unity では変更していない
 アセットの `.meta` を残し、パッケージやネイティブプラグインの重複登録を解消します。
@@ -150,18 +150,18 @@ Windows の例は次のとおりです。
 ### Unreal Engine
 
 プラグインをコピーした後、プロジェクトの Editor ターゲットをビルドします。Content Browser
-でコンパイル済み `.lfxp` パッケージを `ULibraSpawnableAsset` としてインポートします。
-Actor に `ULibraEffectComponent` を追加して **Package** に割り当てるか、
-`ALibraEffectActor` を配置し、そのコンポーネントの **Package** に割り当てます。
+でコンパイル済み `.lfxp` パッケージを `ULiberaSpawnableAsset` としてインポートします。
+Actor に `ULiberaEffectComponent` を追加して **Package** に割り当てるか、
+`ALiberaEffectActor` を配置し、そのコンポーネントの **Package** に割り当てます。
 既定ではコンポーネントが自動再生します。失敗時は `LastError` を確認し、出力は
-`OnGameIoEvent` で受け取ります。内部用 `ULibraSpawnableComponent` は
-`ULibraEffectComponent` が生成・管理するため、作者が別途追加する必要はありません。
-GPU 専用アセットは `ULibraGpuEffectAsset` として引き続き利用でき、コンポーネントの
+`OnGameIoEvent` で受け取ります。内部用 `ULiberaSpawnableComponent` は
+`ULiberaEffectComponent` が生成・管理するため、作者が別途追加する必要はありません。
+GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
 
 ### Godot
 
-`.lfxp` を `res://` 以下に置き、`LibraEffectPlayer` を追加します。プレイヤーがシーンツリーに
+`.lfxp` を `res://` 以下に置き、`LiberaEffectPlayer` を追加します。プレイヤーがシーンツリーに
 入った後、`play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` を呼びます。
 戻り値 `0` は読み込み成功です。最初の処理フレームを待ってから入力 Signal を送り、
 `game_io_event` で出力を確認します。ゲームと一緒に配布する場合は、エクスポートプリセットの
@@ -179,7 +179,7 @@ SDK はロード中にエフェクトの再生領域を確保し、再利用で�
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `PrewarmEffect()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
-| Unreal | 割り当て済み `.lfxp` パッケージは `ULibraEffectComponent` が `BeginPlay` で準備します。 | `Libra Runtime\|Performance` では **Use Shared Simulation** を設定できます。容量とワーカー数はランタイム既定値を使います。 |
+| Unreal | 割り当て済み `.lfxp` パッケージは `ULiberaEffectComponent` が `BeginPlay` で準備します。 | `Libera Runtime\|Performance` では **Use Shared Simulation** を設定できます。容量とワーカー数はランタイム既定値を使います。 |
 | Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
@@ -204,7 +204,7 @@ Spawnable のネストと[プロシージャルメッシュの放出](cpu-partic
 `CustomNodePolicy` で、`reusable`（再利用）、`workerSafe`（ワーカー実行）、
 `parallelPreparation`（並列初期化）を別々に宣言できます。
 Unity・Godot は `host::ProjectNodeRegistry`、Unreal は
-`FLibraNativeNodes::Register(descriptors, policies)` で渡します。
+`FLiberaNativeNodes::Register(descriptors, policies)` で渡します。
 独自モジュールも対応する SDK で再ビルドしてください。既存の descriptor ABI-1 の構造は維持しています。
 
 指定がない独自コールバックは事前確保プールへ入れず、共有実行ではワーカーの完了後に
@@ -237,6 +237,6 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
   同じ評価中に計算結果が必要な場合はこちらを使います。
 
 登録手順、コード例、検証範囲は
-[SDK 配布リファレンス（英語）](https://github.com/Libra-Works/LibraFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
+[SDK 配布リファレンス（英語）](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
 を参照してください。同梱の Windows 用バイナリは、ほかのプラットフォーム、描画バックエンド、
 コンソール SDK の動作を保証するものではありません。

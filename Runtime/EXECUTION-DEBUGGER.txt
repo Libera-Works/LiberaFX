@@ -45,7 +45,7 @@ breakpoint, then start a local debugger. Copy the temporary invitation:
 
 * Unity: enter Play mode and select the LiberaFxSpawnableComponent instance. Paste the
   invitation in the Inspector's LIBERA FX Runtime Debugger and click Attach.
-* Unreal: in the PIE instance select its LibraEffectComponent, paste the
+* Unreal: in the PIE instance select its LiberaEffectComponent, paste the
   invitation in Local Debugger Invitation, then click Attach Local Debugger.
   Before Play or when between evaluations, AttachExecutionDebugger is also
   available from owner-thread Blueprint/C++. A running component can return
@@ -67,12 +67,12 @@ Package workflow
 ----------------
 Select “Match a compiled Spawnable package” before starting the editor session.
 Use the unchanged package compiled from the active graph, and attach to a
-playing Unity LiberaFxSpawnableComponent or Unreal LibraSpawnableComponent.
+playing Unity LiberaFxSpawnableComponent or Unreal LiberaSpawnableComponent.
 Choose the root by leaving the child fields unset, or copy the container UUID
 and instance ID from this playback's Spawn event. Unity's Inspector captures
 the playback generation with “Select current playback”; Blueprint/C++ users
 pass GetDebuggerGeneration()/GetPackageDebuggerGeneration() to AttachPackageDebugger
-or AttachExecutionDebugger as appropriate. Unreal LibraEffectComponent forwards
+or AttachExecutionDebugger as appropriate. Unreal LiberaEffectComponent forwards
 both root and child selection to its package playback component.
 
 For engine acceptance use the compiler-produced GameIo.lfxp fixture: spawn two
@@ -96,8 +96,8 @@ Automated actual-engine acceptance:
   Use the rendered Editor (not -nographics). It verifies exact child targeting,
   responsive Update/Busy handling and destruction while paused, then a rendered
   root retaining its mesh, material, transform and camera pixels across Update.
-  Unreal Libra.Runtime.Debugger.PackageWorker, with
-  -LibraDebuggerFixture=<the compiler-produced lifecycle fixture directory>,
+  Unreal Libera.Runtime.Debugger.PackageWorker, with
+  -LiberaDebuggerFixture=<the compiler-produced lifecycle fixture directory>,
   verifies actual component child pause, owner responsiveness and destruction.
 Both use opt-in private local named pipes created by the tests, not an external
 editor/service. These ran against the actual engine integrations; native fixture

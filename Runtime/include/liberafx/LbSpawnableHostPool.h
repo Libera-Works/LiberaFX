@@ -24,7 +24,7 @@ struct SpawnableHostPoolStats final {
 // Hierarchies and Core procedural mesh emitters are prepared recursively.
 // Used project callbacks require explicit reusable policies; worker execution
 // and parallel preparation are independent opt-ins. Engine objects stay outside.
-class LIBRA_RUNTIME_CORE_API SpawnableHostPool final {
+class LIBERA_RUNTIME_CORE_API SpawnableHostPool final {
 public:
     static Result create(const SpawnablePackage& package, const SpawnableHostPoolOptions& options,
         std::unique_ptr<SpawnableHostPool>& out) noexcept;

@@ -43,13 +43,13 @@ The same compiler-produced package and expectations are used for:
   with LIBERAFX_VERIFICATION_PROJECT and LIBERAFX_SPRITE_COMPOSITION_FIXTURE_DIR
   pointing at isolated absolute paths. Checks actual renderer transforms,
   order, atlas uniforms and owner transform on the packaged playback path.
-* Unreal Editor: Automation RunTests Libra.Editor.Preview.CpuRootFixture with
-  -LibraPreviewCpuFixture=<absolute-directory>. Checks actual mesh components,
+* Unreal Editor: Automation RunTests Libera.Editor.Preview.CpuRootFixture with
+  -LiberaPreviewCpuFixture=<absolute-directory>. Checks actual mesh components,
   local transforms, sort priorities, sequence indexes and atlas material
   uniforms via live-preview rendering.
 * Unreal packaged game playback: Automation RunTests
-  Libra.Runtime.SpriteComposition.GamePackage with
-  -LibraSpriteCompositionFixture=<absolute-directory>. The editor automation
-  runner creates a game world, plays the package through ULibraSpawnableComponent,
+  Libera.Runtime.SpriteComposition.GamePackage with
+  -LiberaSpriteCompositionFixture=<absolute-directory>. The editor automation
+  runner creates a game world, plays the package through ULiberaSpawnableComponent,
   checks both real mesh components and their materials at five fixed times,
   then verifies that Stop removes both meshes without removing the owner root.

@@ -225,10 +225,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     warmupRemaining=warmupTime;
     if (!emitterDefinitionBytes.empty()) {
         auto status = procedural_adapter::decode(emitterDefinitionBytes.data(), emitterDefinitionBytes.size(), emitterDefinition);
-        if (status != LIBRA_OK || emitterDefinition.kind != 0) return Result::InvalidBinary;
-        status = libra_procedural_model_create(&emitterDefinition.model, emitterDefinition.modifiers.data(),
+        if (status != LIBERA_OK || emitterDefinition.kind != 0) return Result::InvalidBinary;
+        status = libera_procedural_model_create(&emitterDefinition.model, emitterDefinition.modifiers.data(),
             static_cast<std::uint32_t>(emitterDefinition.modifiers.size()), &emitterModel);
-        if (status != LIBRA_OK) return static_cast<Result>(status);
+        if (status != LIBERA_OK) return static_cast<Result>(status);
         const auto result = refreshEmitter(0);
         if (result != Result::Ok) return result;
     }

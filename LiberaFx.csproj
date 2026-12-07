@@ -10,7 +10,7 @@
     <Product>LIBERA FX</Product>
     <RootNamespace>LiberaFx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\Brand\LibraFx.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Brand\LiberaFx.ico</ApplicationIcon>
     <NativeRuntimeSourceDir>$(MSBuildThisFileDirectory)Runtime</NativeRuntimeSourceDir>
     <NativeRuntimeBuildDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native</NativeRuntimeBuildDir>
     <NativeRuntimeBuildDir Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native\$(Configuration)</NativeRuntimeBuildDir>
@@ -87,7 +87,7 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
     <ProjectReference Include="LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
-    <ProjectReference Include="Gpu\LibraGpu.Core\LibraGpu.Core.csproj" />
+    <ProjectReference Include="Gpu\LiberaGpu.Core\LiberaGpu.Core.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <PackageReference Include="Avalonia" Version="12.1.6" />

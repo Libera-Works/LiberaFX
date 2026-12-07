@@ -15,7 +15,7 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://cpu-particles.lfxp")
 	if not check(not package.is_empty(), "Isolated CPU particle fixture is available"):
 		return
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)

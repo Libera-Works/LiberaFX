@@ -32,10 +32,10 @@ namespace LiberaFx.Unity
                 {
                     if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
                     NativeAbi.ValidateLayout();
-                    if (Native.libra_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
+                    if (Native.libera_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
                     fixed (byte* bytes = compiledPackage)
                     {
-                        NativeInstance.Check(Native.libra_spawnable_host_create(bytes,
+                        NativeInstance.Check(Native.libera_spawnable_host_create(bytes,
                             (ulong)compiledPackage.LongLength, maxActivePerTemplate,
                             memoryBudgetBytesPerTemplate, eventCapacity, instructionBudget, out handle));
                     }
@@ -48,10 +48,10 @@ namespace LiberaFx.Unity
                 {
                     if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
                     NativeAbi.ValidateLayout();
-                    if (Native.libra_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
+                    if (Native.libera_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
                     fixed (byte* bytes = compiledPackage)
                     {
-                        NativeInstance.Check(Native.libra_spawnable_host_create_with_cpu_topology(bytes,
+                        NativeInstance.Check(Native.libera_spawnable_host_create_with_cpu_topology(bytes,
                             (ulong)compiledPackage.LongLength, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
                             eventCapacity, instructionBudget, ref journal, out handle));
                     }
@@ -67,17 +67,17 @@ namespace LiberaFx.Unity
                 }
 
                 public NativeResult Advance(double time, double frameDelta) =>
-                    Native.libra_spawnable_host_advance(Alive, time, frameDelta);
+                    Native.libera_spawnable_host_advance(Alive, time, frameDelta);
 
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot) =>
-                    Native.libra_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,
+                    Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,
                         (byte)snapshot.Tier, (byte)snapshot.Source, snapshot.FrameSerial);
 
                 public NativeResult DispatchSignal(string nodeGuid)
                 {
                     var id = new NativeSignal(nodeGuid).Id;
                     fixed (byte* pointer = id)
-                        return Native.libra_spawnable_host_dispatch_signal(Alive, pointer);
+                        return Native.libera_spawnable_host_dispatch_signal(Alive, pointer);
                 }
 
                 public NativeResult SetNodeParameter(string containerGuid, string nodeGuid,
@@ -89,7 +89,7 @@ namespace LiberaFx.Unity
                     var nid = new NativeSignal(nodeGuid).Id;
                     fixed (byte* cPtr = cid)
                     fixed (byte* nPtr = nid)
-                        return Native.libra_spawnable_host_set_node_parameter(
+                        return Native.libera_spawnable_host_set_node_parameter(
                             Alive, cPtr, nPtr, inputSlot, component,
                             isInt32 ? (byte)1 : (byte)0, intValue, floatValue);
                 }
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
                 {
                     if (jsonUtf8 == null || jsonUtf8.Length == 0) return NativeResult.InvalidArgument;
                     fixed (byte* ptr = jsonUtf8)
-                        return Native.libra_spawnable_host_apply_parameter_delta(
+                        return Native.libera_spawnable_host_apply_parameter_delta(
                             Alive, ptr, (ulong)jsonUtf8.Length);
                 }
 
@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
                     if (name == null) return NativeResult.InvalidArgument;
                     var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
                     fixed (byte* pointer = bytes)
-                        return Native.libra_spawnable_host_fire_game_signal(Alive, pointer);
+                        return Native.libera_spawnable_host_fire_game_signal(Alive, pointer);
                 }
 
                 public NativeResult SetGameProperty(string name, double[] values)
@@ -116,21 +116,21 @@ namespace LiberaFx.Unity
                     var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
                     fixed (byte* pointer = bytes)
                     fixed (double* lanes = values)
-                        return Native.libra_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
+                        return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
 
                 public NativeResult SetWorldMatrix(double[] values)
                 {
                     if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
-                        return Native.libra_spawnable_host_set_world_matrix(Alive, lanes);
+                        return Native.libera_spawnable_host_set_world_matrix(Alive, lanes);
                 }
 
                 public NativeResult SetOwnerMatrix(double[] values)
                 {
                     if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
-                        return Native.libra_spawnable_host_set_owner_matrix(Alive, lanes);
+                        return Native.libera_spawnable_host_set_owner_matrix(Alive, lanes);
                 }
 
                 public NativeResult SetGameProperty(string name, bool value) =>
@@ -139,12 +139,12 @@ namespace LiberaFx.Unity
                 public CoordinateBasis CoordinateBasis { get; private set; } = CoordinateBasis.Unity;
                 public NativeResult SetCoordinateBasis(CoordinateBasis basis)
                 {
-                    var result = Native.libra_spawnable_host_set_coordinate_basis(Alive, ref basis);
+                    var result = Native.libera_spawnable_host_set_coordinate_basis(Alive, ref basis);
                     if (result == NativeResult.Ok) CoordinateBasis = basis;
                     return result;
                 }
-                public NativeResult SetTimeScale(double ratio) => Native.libra_spawnable_host_set_time_scale(Alive, ratio);
-                public NativeResult GetTimeSnapshot(out EffectTimeSnapshot snapshot) => Native.libra_spawnable_host_time_snapshot(Alive, out snapshot);
+                public NativeResult SetTimeScale(double ratio) => Native.libera_spawnable_host_set_time_scale(Alive, ratio);
+                public NativeResult GetTimeSnapshot(out EffectTimeSnapshot snapshot) => Native.libera_spawnable_host_time_snapshot(Alive, out snapshot);
 
                 public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
                 {
@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
                     var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
                     fixed (byte* pointer = bytes)
                     fixed (double* lanes = values)
-                        return Native.libra_spawnable_host_set_game_spatial_property(Alive, pointer, (uint)kind, lanes, (uint)values.Length);
+                        return Native.libera_spawnable_host_set_game_spatial_property(Alive, pointer, (uint)kind, lanes, (uint)values.Length);
                 }
 
                 public NativeResult GetInstanceTarget(byte[] container, ulong instance, out ulong generation)
@@ -160,7 +160,7 @@ namespace LiberaFx.Unity
                     generation = 0;
                     if (container == null || container.Length != 16 || instance == 0) return NativeResult.InvalidArgument;
                     fixed (byte* id = container)
-                        return Native.libra_spawnable_host_instance_target(Alive, id, instance, out generation);
+                        return Native.libera_spawnable_host_instance_target(Alive, id, instance, out generation);
                 }
 
                 public NativeResult SetInstanceProperty(ulong generation, byte[] container, ulong instance,
@@ -172,7 +172,7 @@ namespace LiberaFx.Unity
                     fixed (byte* id = container)
                     fixed (byte* key = utf8)
                     fixed (double* lanes = values)
-                        return Native.libra_spawnable_host_set_instance_property(
+                        return Native.libera_spawnable_host_set_instance_property(
                             Alive, generation, id, instance, key, lanes, (uint)values.Length);
                 }
 
@@ -189,7 +189,7 @@ namespace LiberaFx.Unity
                     fixed (byte* id = container)
                     fixed (byte* key = utf8)
                     fixed (double* output = lanes)
-                        result = Native.libra_spawnable_host_get_instance_property(
+                        result = Native.libera_spawnable_host_get_instance_property(
                             Alive, generation, id, instance, key, output, out width);
                     if (result != NativeResult.Ok) return result;
                     if (width > 16) return NativeResult.InvalidBinary;
@@ -205,7 +205,7 @@ namespace LiberaFx.Unity
                     var utf8 = StrictUtf8.GetBytes(name + "\0");
                     fixed (byte* id = container)
                     fixed (byte* key = utf8)
-                        return Native.libra_spawnable_host_fire_instance_signal(Alive, generation, id, instance, key);
+                        return Native.libera_spawnable_host_fire_instance_signal(Alive, generation, id, instance, key);
                 }
 
                 public NativeResult GetInstanceGameIoPortName(byte[] container, uint index, out string name)
@@ -214,32 +214,32 @@ namespace LiberaFx.Unity
                     if (container == null || container.Length != 16) return NativeResult.InvalidArgument;
                     fixed (byte* id = container)
                     {
-                        var result = Native.libra_spawnable_host_copy_instance_game_io_port_name(
+                        var result = Native.libera_spawnable_host_copy_instance_game_io_port_name(
                             Alive, id, index, null, 0, out var length);
                         if (result != NativeResult.Ok) return result;
                         if (length > 128) return NativeResult.InvalidBinary;
                         var bytes = new byte[(int)length];
                         fixed (byte* destination = bytes)
-                            result = Native.libra_spawnable_host_copy_instance_game_io_port_name(
+                            result = Native.libera_spawnable_host_copy_instance_game_io_port_name(
                                 Alive, id, index, destination, length, out length);
                         if (result == NativeResult.Ok) name = StrictUtf8.GetString(bytes);
                         return result;
                     }
                 }
 
-                public NativeResult RequestNaturalEnd() => Native.libra_spawnable_host_request_natural_end(Alive);
-                public NativeResult Stop() => Native.libra_spawnable_host_stop(Alive);
+                public NativeResult RequestNaturalEnd() => Native.libera_spawnable_host_request_natural_end(Alive);
+                public NativeResult Stop() => Native.libera_spawnable_host_stop(Alive);
 
                 // Owner-thread only; native returns Busy on another thread.
                 public NativeResult ForceTerminate() =>
-                    Native.libra_spawnable_host_force_terminate(Alive, 0, null, 0);
+                    Native.libera_spawnable_host_force_terminate(Alive, 0, null, 0);
 
                 public NativeResult ForceTerminateChild(byte[] containerId, ulong instance)
                 {
                     if (containerId == null || containerId.Length != 16 || instance == 0)
                         return NativeResult.InvalidArgument;
                     fixed (byte* container = containerId)
-                        return Native.libra_spawnable_host_force_terminate(Alive, 1, container, instance);
+                        return Native.libera_spawnable_host_force_terminate(Alive, 1, container, instance);
                 }
 
                 public NativeResult NotifyEndRequest(string userSignalNodeGuid)
@@ -248,7 +248,7 @@ namespace LiberaFx.Unity
                         return NativeResult.InvalidArgument;
                     var id = new NativeSignal(userSignalNodeGuid).Id;
                     fixed (byte* node = id)
-                        return Native.libra_spawnable_host_notify_end_request(Alive, 0, null, 0, node);
+                        return Native.libera_spawnable_host_notify_end_request(Alive, 0, null, 0, node);
                 }
 
                 public NativeResult NotifyChildEndRequest(byte[] containerId, ulong instance,
@@ -260,7 +260,7 @@ namespace LiberaFx.Unity
                     var id = new NativeSignal(userSignalNodeGuid).Id;
                     fixed (byte* container = containerId)
                     fixed (byte* node = id)
-                        return Native.libra_spawnable_host_notify_end_request(Alive, 1, container, instance, node);
+                        return Native.libera_spawnable_host_notify_end_request(Alive, 1, container, instance, node);
                 }
 
                 public NativeResult ReadRootValue(string nodeGuid, out NativeValue value)
@@ -269,7 +269,7 @@ namespace LiberaFx.Unity
                 internal NativeResult ReadRootValue(byte[] id, out NativeValue value)
                 {
                     fixed (byte* pointer = id)
-                        return Native.libra_spawnable_host_root_value(Alive, pointer, out value);
+                        return Native.libera_spawnable_host_root_value(Alive, pointer, out value);
                 }
 
                 internal NativeResult CpuParticleCount(byte[] systemId, out uint count)
@@ -277,7 +277,7 @@ namespace LiberaFx.Unity
                     count = 0;
                     if (systemId == null || systemId.Length != 16) return NativeResult.InvalidArgument;
                     fixed (byte* pointer = systemId)
-                        return Native.libra_spawnable_host_cpu_particle_count(Alive, pointer, out count);
+                        return Native.libera_spawnable_host_cpu_particle_count(Alive, pointer, out count);
                 }
 
                 private static readonly byte[] CpuRootScopeContainer = new byte[16];
@@ -325,7 +325,7 @@ namespace LiberaFx.Unity
                     fixed (byte* system = systemId)
                     fixed (CpuTopologyNode* output = nodes)
                     fixed (ulong* work = scratch)
-                        return Native.libra_spawnable_host_cpu_topology_snapshot(Alive, generation, container, instance,
+                        return Native.libera_spawnable_host_cpu_topology_snapshot(Alive, generation, container, instance,
                             system, output, (uint)nodes.Length, work, (ulong)scratch.LongLength * sizeof(ulong), out written);
                 }
 
@@ -361,7 +361,7 @@ namespace LiberaFx.Unity
                     fixed (ulong* workEvents = eventScratch)
                     fixed (CpuTopologyNode* outputNodes = nodes)
                     fixed (ulong* workNodes = nodeScratch)
-                        return Native.libra_spawnable_host_cpu_topology_capture(Alive, generation, container, instance,
+                        return Native.libera_spawnable_host_cpu_topology_capture(Alive, generation, container, instance,
                             system, outputEvents, (uint)events.Length, workEvents,
                             (ulong)eventScratch.LongLength * sizeof(ulong), out eventCount,
                             outputNodes, (uint)nodes.Length, workNodes,
@@ -379,10 +379,10 @@ namespace LiberaFx.Unity
                     fixed (byte* system = systemId)
                     {
                         if (operation == 0)
-                            return Native.libra_spawnable_host_cpu_topology_commit(Alive, generation, container, instance, system, value);
+                            return Native.libera_spawnable_host_cpu_topology_commit(Alive, generation, container, instance, system, value);
                         if (operation == 1)
-                            return Native.libra_spawnable_host_cpu_topology_abort(Alive, generation, container, instance, system, value);
-                        return Native.libra_spawnable_host_cpu_topology_validate(Alive, generation, container, instance, system, value);
+                            return Native.libera_spawnable_host_cpu_topology_abort(Alive, generation, container, instance, system, value);
+                        return Native.libera_spawnable_host_cpu_topology_validate(Alive, generation, container, instance, system, value);
                     }
                 }
                 public NativeResult CpuTopologyCommit(ulong generation, byte[] containerId, ulong instance,
@@ -405,8 +405,8 @@ namespace LiberaFx.Unity
                     fixed (NativeCpuParticleMaterialValues* batch = values)
                     fixed (uint* slots = customSlots)
                         return slots == null
-                            ? Native.libra_spawnable_host_scoped_cpu_particle_read_material(Alive, container, instance, system, first, batch, (uint)values.Length, out written)
-                            : Native.libra_spawnable_host_scoped_cpu_particle_read_material_mapped(Alive, container, instance, system, first, slots, batch, (uint)values.Length, out written);
+                            ? Native.libera_spawnable_host_scoped_cpu_particle_read_material(Alive, container, instance, system, first, batch, (uint)values.Length, out written)
+                            : Native.libera_spawnable_host_scoped_cpu_particle_read_material_mapped(Alive, container, instance, system, first, slots, batch, (uint)values.Length, out written);
                 }
                 internal NativeResult CpuParticleReadMaterialCustom(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     uint[] slots, float[] values, out uint written)
@@ -420,7 +420,7 @@ namespace LiberaFx.Unity
                     fixed (byte* system = systemId)
                     fixed (uint* sources = slots)
                     fixed (float* output = values)
-                        return Native.libra_spawnable_host_scoped_cpu_particle_read_material_custom(Alive, container, instance, system, first,
+                        return Native.libera_spawnable_host_scoped_cpu_particle_read_material_custom(Alive, container, instance, system, first,
                             sources, (uint)slots.Length, output, (uint)(values.Length / slots.Length), out written);
                 }
                 // Render Graph inputs of up to 256 live particles from first; custom receives customStride doubles each.
@@ -437,7 +437,7 @@ namespace LiberaFx.Unity
                     fixed (byte* system = systemId)
                     fixed (NativeRenderParticle* output = particles)
                     fixed (double* values = custom)
-                        return Native.libra_spawnable_host_scoped_cpu_particle_read_render(Alive, container, instance, system, first,
+                        return Native.libera_spawnable_host_scoped_cpu_particle_read_render(Alive, container, instance, system, first,
                             output + offset, (uint)capacity, out written, customStride == 0 ? null : values + (long)offset * customStride, customStride);
                 }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
@@ -452,7 +452,7 @@ namespace LiberaFx.Unity
                     fixed(byte* system=systemId)
                     fixed(NativeCpuParticleSnapshot* particles=snapshots)
                     fixed(NativeCpuParticleTiming* clocks=timings)
-                        return Native.libra_spawnable_host_scoped_cpu_particle_read(Alive,container,instance,system,first,
+                        return Native.libera_spawnable_host_scoped_cpu_particle_read(Alive,container,instance,system,first,
                             particles,clocks,(uint)snapshots.Length,out written);
                 }
                 // W4: what Field `field` (index in the scope's Field table) captured, in capture order.
@@ -466,7 +466,7 @@ namespace LiberaFx.Unity
                         return NativeResult.InvalidArgument;
                     fixed (byte* container = scope)
                     fixed (NativeCpuParticleSnapshot* particles = snapshots)
-                        return Native.libra_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
+                        return Native.libera_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
                             particles + offset, (uint)capacity, out written);
                 }
                 // W6-3 / W8-5: GPU particle system `source` as a World Field source (no tags removes it);
@@ -489,7 +489,7 @@ namespace LiberaFx.Unity
                         fixed (IntPtr* names = encoded)
                         fixed (double* xyz = points)
                         fixed (ulong* keys = ids)
-                            return Native.libra_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : names,
+                            return Native.libera_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : names,
                                 (uint)tags.Length, ids.Length == 0 ? null : xyz, ids.Length == 0 ? null : keys, (uint)ids.Length);
                     }
                     finally
@@ -499,7 +499,7 @@ namespace LiberaFx.Unity
                     }
                 }
                 internal bool GpuFieldSourceCollected(uint source) =>
-                    Native.libra_spawnable_host_gpu_field_source_collected(Alive, source, out var collected) == NativeResult.Ok && collected != 0;
+                    Native.libera_spawnable_host_gpu_field_source_collected(Alive, source, out var collected) == NativeResult.Ok && collected != 0;
                 // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
                 internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, ref uint[] words, out int count)
                 {
@@ -512,13 +512,13 @@ namespace LiberaFx.Unity
                         uint size;
                         NativeResult result;
                         fixed (uint* output = words)
-                            result = Native.libra_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                            result = Native.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
                         if (result != NativeResult.Ok) return result;
                         if (size > words.Length)
                         {
                             words = new uint[Math.Max(size, (uint)words.Length * 2)];
                             fixed (uint* output = words)
-                                result = Native.libra_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                                result = Native.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
                             if (result != NativeResult.Ok) return result;
                         }
                         count = (int)size;
@@ -533,7 +533,7 @@ namespace LiberaFx.Unity
                     if (containerBytes.Length != 16 || systemId == null || systemId.Length != 16) return NativeResult.InvalidArgument;
                     fixed (byte* container = containerBytes)
                     fixed (byte* system = systemId)
-                        return Native.libra_spawnable_host_scoped_cpu_particle_timing(Alive, container, instance, system, index, out age, out life);
+                        return Native.libera_spawnable_host_scoped_cpu_particle_timing(Alive, container, instance, system, index, out age, out life);
                 }
 
                 internal NativeResult CpuParticleAt(byte[] systemId, uint index,
@@ -542,12 +542,12 @@ namespace LiberaFx.Unity
                     particle = default;
                     if (systemId == null || systemId.Length != 16) return NativeResult.InvalidArgument;
                     fixed (byte* pointer = systemId)
-                        return Native.libra_spawnable_host_cpu_particle_at(Alive, pointer, index, out particle);
+                        return Native.libera_spawnable_host_cpu_particle_at(Alive, pointer, index, out particle);
                 }
 
                 public NativeResult PopCpuParticleEvent(out CpuParticleEvent particleEvent, out bool hasEvent)
                 {
-                    var result = Native.libra_spawnable_host_cpu_particle_pop_event(
+                    var result = Native.libera_spawnable_host_cpu_particle_pop_event(
                         Alive, out particleEvent, out var available);
                     hasEvent = result == NativeResult.Ok && available != 0;
                     return result;
@@ -569,7 +569,7 @@ namespace LiberaFx.Unity
                     fixed (byte* container = containerId)
                     fixed (byte* system = systemId)
                     {
-                        return Native.libra_spawnable_host_scoped_cpu_particle_count(
+                        return Native.libera_spawnable_host_scoped_cpu_particle_count(
                             Alive, container, instance, system, out count);
                     }
                 }
@@ -590,7 +590,7 @@ namespace LiberaFx.Unity
                     fixed (byte* container = containerId)
                     fixed (byte* system = systemId)
                     {
-                        return Native.libra_spawnable_host_scoped_cpu_particle_at(
+                        return Native.libera_spawnable_host_scoped_cpu_particle_at(
                             Alive, container, instance, system, index, out particle);
                     }
                 }
@@ -610,7 +610,7 @@ namespace LiberaFx.Unity
                     }
                     fixed (byte* container = containerId)
                     {
-                        var result = Native.libra_spawnable_host_scoped_cpu_particle_pop_event(
+                        var result = Native.libera_spawnable_host_scoped_cpu_particle_pop_event(
                             Alive, container, instance, out particleEvent, out var available);
                         hasEvent = result == NativeResult.Ok && available != 0;
                         return result;
@@ -630,12 +630,12 @@ namespace LiberaFx.Unity
                     }
                     fixed (byte* container = containerId)
                     fixed (byte* node = id)
-                        return Native.libra_spawnable_host_child_value(Alive, container, instance, node, out value);
+                        return Native.libera_spawnable_host_child_value(Alive, container, instance, node, out value);
                 }
 
                 public NativeResult PopEvent(out SpawnableHostEvent value)
                 {
-                    var result = Native.libra_spawnable_host_next_event(Alive, out var item, out var has);
+                    var result = Native.libera_spawnable_host_next_event(Alive, out var item, out var has);
                     if (result != NativeResult.Ok) { value = null; return result; }
                     if (has == 0) { value = null; return NativeResult.Ok; }
                     var container = new byte[16];
@@ -653,7 +653,7 @@ namespace LiberaFx.Unity
 
                 public NativeResult PopGameIoEvent(out GameIoEvent value)
                 {
-                    var result = Native.libra_spawnable_host_next_game_io_event(Alive, out var item, out var has);
+                    var result = Native.libera_spawnable_host_next_game_io_event(Alive, out var item, out var has);
                     if (result != NativeResult.Ok) { value = null; return result; }
                     if (has == 0) { value = null; return NativeResult.Ok; }
                     var container = new byte[16];
@@ -685,13 +685,13 @@ namespace LiberaFx.Unity
                 {
                     name = null;
                     var current = Alive;
-                    var result = Native.libra_spawnable_host_copy_game_io_port_name(
+                    var result = Native.libera_spawnable_host_copy_game_io_port_name(
                         current, index, null, 0, out var byteCount);
                     if (result != NativeResult.Ok) return result;
                     if (byteCount > int.MaxValue) return NativeResult.OutOfMemory;
                     var bytes = new byte[(int)byteCount];
                     fixed (byte* destination = bytes)
-                        result = Native.libra_spawnable_host_copy_game_io_port_name(
+                        result = Native.libera_spawnable_host_copy_game_io_port_name(
                             current, index, destination, byteCount, out byteCount);
                     if (result != NativeResult.Ok) return result;
                     try { name = StrictUtf8.GetString(bytes); }
@@ -700,17 +700,17 @@ namespace LiberaFx.Unity
                 }
 
                 public NativeResult GetActiveCount(out ulong count) =>
-                    Native.libra_spawnable_host_active_count(Alive, out count);
+                    Native.libera_spawnable_host_active_count(Alive, out count);
 
                 public NativeResult GetTemplateCount(out ulong count) =>
-                    Native.libra_spawnable_host_template_count(Alive, out count);
+                    Native.libera_spawnable_host_template_count(Alive, out count);
 
                 public NativeResult GetTemplateId(ulong index, out byte[] containerId)
                 {
                     var id = new byte[16];
                     NativeResult result;
                     fixed (byte* pointer = id)
-                        result = Native.libra_spawnable_host_template_id(Alive, index, pointer);
+                        result = Native.libera_spawnable_host_template_id(Alive, index, pointer);
                     containerId = result == NativeResult.Ok ? id : null;
                     return result;
                 }
@@ -746,8 +746,8 @@ namespace LiberaFx.Unity
                 private static NativeResult CopyPayload(ulong host, byte* containerId,
                     SpawnableTemplatePayloadKind kind, byte* destination, ulong capacity, out ulong count) =>
                     containerId == null
-                        ? Native.libra_spawnable_host_copy_root_payload(host, kind, destination, capacity, out count)
-                        : Native.libra_spawnable_host_copy_template_payload(host, containerId, kind,
+                        ? Native.libera_spawnable_host_copy_root_payload(host, kind, destination, capacity, out count)
+                        : Native.libera_spawnable_host_copy_template_payload(host, containerId, kind,
                             destination, capacity, out count);
 
                 // containerId == null selects the effect (root) scope. endTime is
@@ -757,13 +757,13 @@ namespace LiberaFx.Unity
                     endTime = 0;
                     if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
                     fixed (byte* container = containerId)
-                        return Native.libra_spawnable_host_scope_emission_end(Alive, containerId == null ? 0u : 1u,
+                        return Native.libera_spawnable_host_scope_emission_end(Alive, containerId == null ? 0u : 1u,
                             container, containerId == null ? 0ul : instance, out endTime);
                 }
 
                 public NativeResult IsRootFinished(out bool finished)
                 {
-                    var result = Native.libra_spawnable_host_root_finished(Alive, out var value);
+                    var result = Native.libera_spawnable_host_root_finished(Alive, out var value);
                     finished = value != 0;
                     return result;
                 }
@@ -771,7 +771,7 @@ namespace LiberaFx.Unity
                 public void Dispose()
                 {
                     if (handle != 0) {
-                        NativeInstance.Check(Native.libra_spawnable_host_release(handle)); handle = 0;
+                        NativeInstance.Check(Native.libera_spawnable_host_release(handle)); handle = 0;
                         var returned = returnedToPool; returnedToPool = null; returned?.Invoke();
                     }
                     GC.SuppressFinalize(this);
@@ -781,7 +781,7 @@ namespace LiberaFx.Unity
                 {
                     // Native owner-thread rules also apply to pooled leases.
                     // Unity/component owners must Dispose at their idle boundary.
-                    if (handle != 0) Native.libra_spawnable_host_release(handle);
+                    if (handle != 0) Native.libera_spawnable_host_release(handle);
                 }
             }
         internal static void Check(NativeResult result)
@@ -790,9 +790,9 @@ namespace LiberaFx.Unity
         }
 
         public static NativeResult SampleAtlas(double frame, uint columns, uint rows, out AtlasFrame atlas) =>
-            Native.libra_sample_sprite_atlas(frame, columns, rows, out atlas);
+            Native.libera_sample_sprite_atlas(frame, columns, rows, out atlas);
         public static NativeResult SampleRect(uint frameIndex, float u, float v, float width, float height,
-            out AtlasFrame atlas) => Native.libra_sample_sprite_rect(frameIndex, u, v, width, height, out atlas);
+            out AtlasFrame atlas) => Native.libera_sample_sprite_rect(frameIndex, u, v, width, height, out atlas);
         public static unsafe NativeResult SampleSpriteSequence(double frameInput, double elapsedSeconds, double fps,
             double[] durationFrames, uint startFrame, uint endFrame, bool loop, bool playing, out uint frameIndex)
         {
@@ -802,7 +802,7 @@ namespace LiberaFx.Unity
                 return NativeResult.InvalidArgument;
             }
             fixed (double* durations = durationFrames)
-                return Native.libra_sample_sprite_sequence(frameInput, elapsedSeconds, fps, durations,
+                return Native.libera_sample_sprite_sequence(frameInput, elapsedSeconds, fps, durations,
                     (uint)durationFrames.Length, startFrame, endFrame, loop ? 1u : 0u,
                     playing ? 1u : 0u, out frameIndex);
         }
@@ -817,7 +817,7 @@ namespace LiberaFx.Unity
                 return NativeResult.InvalidArgument;
             fixed (double* d = durations, k = keys)
             {
-                var result = Native.libra_sample_sprite_composition(elapsedSeconds, fps, durationFrames,
+                var result = Native.libera_sample_sprite_composition(elapsedSeconds, fps, durationFrames,
                     loop ? 1u : 0u, d, (uint)durations.Length, k, (uint)(keys.Length / 6), out frameIndex, output);
                 if (result == NativeResult.Ok) pose = (output[0], output[1], output[2], output[3], output[4]);
                 return result;
@@ -828,7 +828,7 @@ namespace LiberaFx.Unity
         {
             if (vertices == null || vertices.Length < 4) return NativeResult.InvalidArgument;
             fixed (SpriteVertex* output = vertices)
-                return Native.libra_make_sprite_quad(in atlas, width, height, output);
+                return Native.libera_make_sprite_quad(in atlas, width, height, output);
         }
     }
 

@@ -7,7 +7,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	if GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
-		push_error("The control must run without loading the LibraFX extension.")
+		push_error("The control must run without loading the LiberaFX extension.")
 		quit(1)
 		return
 	var viewport := SubViewport.new()

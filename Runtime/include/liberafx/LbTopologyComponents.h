@@ -18,7 +18,7 @@ struct ComponentWork final {
 // including edges excluded by the optional relation filter. Validation and
 // node initialization are outside that budget. No memory is retained.
 // On failure componentCount is zero and work/labels are unspecified.
-LIBRA_RUNTIME_CORE_API Result weakComponents(View view, bool filterRelation,
+LIBERA_RUNTIME_CORE_API Result weakComponents(View view, bool filterRelation,
     std::uint32_t relation, std::size_t budget, ComponentWork* work,
     std::size_t workCapacity, std::size_t* labels, std::size_t labelCapacity,
     std::size_t& componentCount) noexcept;

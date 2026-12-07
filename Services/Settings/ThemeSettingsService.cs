@@ -54,8 +54,8 @@ public sealed class ThemeSettingsService
         ColorSchemes = _schemes.Keys
             .OrderBy(name => name switch
             {
-                "LibraDark" => 0,
-                "LibraLight" => 1,
+                "LiberaDark" => 0,
+                "LiberaLight" => 1,
                 "System" => 2,
                 _ => 3
             })
@@ -99,7 +99,7 @@ public sealed class ThemeSettingsService
             }
         }
 
-        foreach (var builtin in new[] { "LibraDark", "LibraLight", "System" })
+        foreach (var builtin in new[] { "LiberaDark", "LiberaLight", "System" })
         {
             if (_schemes.ContainsKey(builtin)) continue;
             using var stream = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/ColorSchemes/{builtin}.json"));
@@ -149,7 +149,7 @@ public sealed class ThemeSettingsService
         {
             Trace.TraceWarning("Could not load appearance settings: {0}", ex.Message);
         }
-        var defaultScheme = _schemes.ContainsKey("LibraDark") ? "LibraDark" : "System";
+        var defaultScheme = _schemes.ContainsKey("LiberaDark") ? "LiberaDark" : "System";
         return new ThemeSettings(defaultScheme, AccentPalette.SchemeDefault);
     }
 

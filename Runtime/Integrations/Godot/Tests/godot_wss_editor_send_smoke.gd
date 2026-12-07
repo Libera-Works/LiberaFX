@@ -32,13 +32,13 @@ func _run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"LIBERA FX extension loaded"):
 			return
-	var instance: Variant = ClassDB.instantiate("LibraEffectPlayer")
-	if not check(instance != null, "Dedicated LibraEffectPlayer instantiated"):
+	var instance: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	if not check(instance != null, "Dedicated LiberaEffectPlayer instantiated"):
 		return
 	_player = instance
 	root.add_child(_player)
 	if not check(_player.has_signal("game_io_event"),
-			"LibraEffectPlayer does not expose game_io_event; child output-signal routing cannot be verified"):
+			"LiberaEffectPlayer does not expose game_io_event; child output-signal routing cannot be verified"):
 		return
 	_player.connect("game_io_event", _on_game_io_event)
 	_transport = Node.new()

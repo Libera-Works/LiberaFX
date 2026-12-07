@@ -28,8 +28,8 @@ namespace LiberaFx.Unity.Editor
         private static LiberaFxUnityBindingAsset bindingsAsset;
         private static Material cpuMaterial, gpuMaterial;
         private static Mesh cubeMesh;
-        private static LibraGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
-        private static LibraGpuParticle[] zeroDeltaBaseline;
+        private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
+        private static LiberaGpuParticle[] zeroDeltaBaseline;
         private static uint zeroDeltaFrame;
         private static int zeroDeltaDispatchCount, zeroDeltaDrawCount, rootGpuDispatchCountBeforeEnd;
         private static string finiteGpuNodeId, rootGpuNodeId;
@@ -151,7 +151,7 @@ namespace LiberaFx.Unity.Editor
                     var runtimes = ActiveGpuRuntimes();
                     if (runtimes.Length != 1) return;
                     zeroDeltaRuntime = runtimes[0];
-                    zeroDeltaBaseline = new LibraGpuParticle[zeroDeltaRuntime.Capacity];
+                    zeroDeltaBaseline = new LiberaGpuParticle[zeroDeltaRuntime.Capacity];
                     zeroDeltaRuntime.ReadbackForDiagnostics(zeroDeltaBaseline);
                     zeroDeltaFrame = ReadFrame(zeroDeltaRuntime);
                     zeroDeltaDispatchCount = zeroDeltaRuntime.DispatchCount;
@@ -277,35 +277,35 @@ namespace LiberaFx.Unity.Editor
             proof.Add("PASS: Legacy authored GPU snapshot without executable payload rejected before native OnStart.");
         }
 
-        private static void VerifyGpuReadback(LibraGpuParticleRuntime runtime)
+        private static void VerifyGpuReadback(LiberaGpuParticleRuntime runtime)
         {
             Require(runtime && runtime.IsConfigured && runtime.IsRunning &&
                 runtime.SourceContentHash != null && runtime.Program != null,
                 "GPU runtime did not retain the imported executable program.");
-            var particles = new LibraGpuParticle[runtime.Capacity];
+            var particles = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
             Require(particles.Any(particle => particle.alive != 0),
                 "D3D11 particle-buffer readback contained no live spawned particles.");
         }
 
-        private static bool HasLiveParticles(LibraGpuParticleRuntime runtime)
+        private static bool HasLiveParticles(LiberaGpuParticleRuntime runtime)
         {
-            var particles = new LibraGpuParticle[runtime.Capacity];
+            var particles = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
             return particles.Any(particle => particle.alive != 0);
         }
 
-        private static uint ReadFrame(LibraGpuParticleRuntime runtime)
+        private static uint ReadFrame(LiberaGpuParticleRuntime runtime)
         {
-            var field = typeof(LibraGpuParticleRuntime).GetField("frame",
+            var field = typeof(LiberaGpuParticleRuntime).GetField("frame",
                 BindingFlags.Instance | BindingFlags.NonPublic);
             Require(field != null, "GPU frame diagnostic field is missing.");
             return (uint)field.GetValue(runtime);
         }
 
-        private static bool ReadbackEquals(LibraGpuParticleRuntime runtime, LibraGpuParticle[] expected)
+        private static bool ReadbackEquals(LiberaGpuParticleRuntime runtime, LiberaGpuParticle[] expected)
         {
-            var actual = new LibraGpuParticle[runtime.Capacity];
+            var actual = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(actual);
             if (actual.Length != expected.Length) return false;
             for (var index = 0; index < actual.Length; ++index)
@@ -328,7 +328,7 @@ namespace LiberaFx.Unity.Editor
             cubeMesh = primitive.GetComponent<MeshFilter>().sharedMesh;
             UnityEngine.Object.DestroyImmediate(primitive);
             var cpuShader = Shader.Find("Unlit/Color");
-            var gpuShader = Shader.Find("Libra/GPU Particle Billboard");
+            var gpuShader = Shader.Find("Libera/GPU Particle Billboard");
             Require(cpuShader != null && cpuShader.isSupported &&
                 gpuShader != null && gpuShader.isSupported,
                 "CPU or GPU verification shader is missing or unsupported.");
@@ -372,10 +372,10 @@ namespace LiberaFx.Unity.Editor
                 Texture2D.whiteTexture;
         }
 
-        private static LibraGpuParticleRuntime[] ActiveGpuRuntimes() =>
-            target ? target.GetComponentsInChildren<LibraGpuParticleRuntime>()
+        private static LiberaGpuParticleRuntime[] ActiveGpuRuntimes() =>
+            target ? target.GetComponentsInChildren<LiberaGpuParticleRuntime>()
                 .Where(runtime => runtime && runtime.isActiveAndEnabled && runtime.IsConfigured)
-                .ToArray() : Array.Empty<LibraGpuParticleRuntime>();
+                .ToArray() : Array.Empty<LiberaGpuParticleRuntime>();
 
         private static void SetEffect(string path)
         {

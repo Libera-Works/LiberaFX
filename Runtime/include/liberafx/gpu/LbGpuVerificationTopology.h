@@ -20,7 +20,7 @@ public:
     VerificationTopologyFrame(const VerificationTopologyFrame&) = delete;
     auto operator=(const VerificationTopologyFrame&) -> VerificationTopologyFrame& = delete;
     struct RibbonCopy {
-        std::vector<LibraSpriteVertex> vertices;
+        std::vector<LiberaSpriteVertex> vertices;
         std::vector<std::uint32_t> indices;
     };
     auto nodeCount() const noexcept -> std::size_t { return state_.view.nodeCount; }
@@ -183,12 +183,12 @@ public:
             auto queue = std::vector<std::size_t>(capacity);
             auto paths = std::vector<topology::Path>(capacity);
             auto indices = std::vector<std::size_t>(capacity * 2);
-            auto points = std::vector<LibraRibbonPoint>(capacity);
+            auto points = std::vector<LiberaRibbonPoint>(capacity);
             auto ranges = std::vector<topology::RibbonPath>(capacity);
             auto candidate = RibbonCopy{};
             candidate.vertices.resize(capacity * 2);
             candidate.indices.resize(capacity * 6);
-            auto options = LibraRibbonOptions{};
+            auto options = LiberaRibbonOptions{};
             options.upY = 1; options.repeatLength = 1;
             auto counts = topology::RibbonCounts{};
             auto diagnostic = topology::RibbonDiagnostic{};

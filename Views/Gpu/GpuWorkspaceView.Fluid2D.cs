@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
@@ -20,7 +20,7 @@ public partial class GpuWorkspaceView
         {
             Name = "FluidFieldsSummary",
             Text = LocalizationService.Shared.Get("Field.Published") + "\n" + string.Join("\n",
-                (vm.State.Fluid3D is not null ? LibraGpu.Core.Fields.FieldProviders.Fluid3D : LibraGpu.Core.Fields.FieldProviders.Fluid2D).Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
+                (vm.State.Fluid3D is not null ? LiberaGpu.Core.Fields.FieldProviders.Fluid3D : LiberaGpu.Core.Fields.FieldProviders.Fluid2D).Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
             TextWrapping = TextWrapping.Wrap
         });
     }

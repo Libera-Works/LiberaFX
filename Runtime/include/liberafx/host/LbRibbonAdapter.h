@@ -28,16 +28,16 @@ struct Input {
 struct Definition {
     Id source{};
     std::vector<Input> inputs;
-    std::vector<LibraRibbonPoint> points;
+    std::vector<LiberaRibbonPoint> points;
     std::uint32_t capacity = 0;
     double maxAge = 0;
-    LibraRibbonOptions options{};
+    LiberaRibbonOptions options{};
     bool history = false;
     bool crossRibbon = false;
     // Particle source (W3-2): source is the CPU particle system; the topology
-    // rule turns its live particles into strips (libra_ribbon_topology_*).
+    // rule turns its live particles into strips (libera_ribbon_topology_*).
     bool particles = false;
-    LibraRibbonTopologyDesc topology{};
+    LiberaRibbonTopologyDesc topology{};
     // Field topology (W4): >= 0 reads what this Field (index in the effect's
     // Field table) captured instead of a particle system (engines call
     // SpawnableHost::cpuFieldRead); source is then only an identity.
@@ -45,9 +45,9 @@ struct Definition {
 };
 
 // The supplied read callback executes on the owning engine thread.
-using Read = std::function<LibraResult(const Id&, double*, std::uint8_t&)>;
+using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
-using ReadParticles = std::function<LibraResult(std::uint32_t first, LibraCpuParticleSnapshot* output,
+using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
 
 inline auto finiteFloat(double value) -> bool
@@ -104,8 +104,8 @@ inline auto validate(const Definition& definition) -> bool
     {
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && topology.rule <= LIBRA_RIBBON_TOPOLOGY_RADIAL &&
-            topology.maxParticles >= 1 && topology.maxParticles <= LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
+            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_RADIAL &&
+            topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
     }
     if (definition.history)
@@ -150,12 +150,12 @@ inline auto validate(const Definition& definition) -> bool
 }
 
 inline auto readInput(const Definition& definition, const char* name, const Read& read,
-                      std::array<double, 4>& output) -> LibraResult
+                      std::array<double, 4>& output) -> LiberaResult
 {
     const auto* item = input(definition, name);
     if (!item)
     {
-        return LIBRA_INVALID_BINARY;
+        return LIBERA_INVALID_BINARY;
     }
     output = item->defaults;
     if (item->connected)
@@ -164,16 +164,16 @@ inline auto readInput(const Definition& definition, const char* name, const Read
         auto width = std::uint8_t{};
         if (!read)
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
         const auto result = read(item->source, values.data(), width);
-        if (result != LIBRA_OK)
+        if (result != LIBERA_OK)
         {
             return result;
         }
         if (width > 4 || item->component + item->width > width)
         {
-            return LIBRA_INVALID_BINARY;
+            return LIBERA_INVALID_BINARY;
         }
         output = {};
         for (auto lane = 0u; lane < item->width; ++lane)
@@ -185,10 +185,10 @@ inline auto readInput(const Definition& definition, const char* name, const Read
     {
         if (!finiteFloat(output[lane]))
         {
-            return LIBRA_NON_FINITE;
+            return LIBERA_NON_FINITE;
         }
     }
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
 inline auto sameInput(const Input& a, const Input& b) -> bool
@@ -199,12 +199,12 @@ inline auto sameInput(const Input& a, const Input& b) -> bool
 
 class HistoryScope final {
     struct Entry {
-        LibraRibbonHistory history{};
-        std::vector<LibraRibbonTimedPoint> storage;
+        LiberaRibbonHistory history{};
+        std::vector<LiberaRibbonTimedPoint> storage;
         std::array<Input, 3> inputs;
         double maxAge = 0;
         double sampleTime = 0;
-        LibraRibbonPoint sample{};
+        LiberaRibbonPoint sample{};
         bool sampled = false;
     };
     std::map<Id, Entry> entries_;
@@ -218,8 +218,8 @@ public:
             pair.second.sampled = false;
         }
     }
-    auto sample(const Definition& definition, double time, const LibraRibbonPoint& point,
-                std::vector<LibraRibbonPoint>& output, std::uint32_t& count) -> LibraResult
+    auto sample(const Definition& definition, double time, const LiberaRibbonPoint& point,
+                std::vector<LiberaRibbonPoint>& output, std::uint32_t& count) -> LiberaResult
     {
         auto found = entries_.find(definition.source);
         if (found == entries_.end())
@@ -237,7 +237,7 @@ public:
             !sameInput(entry.inputs[1], *input(definition, "pointWidth")) ||
             !sameInput(entry.inputs[2], *input(definition, "pointColor")))
         {
-            return LIBRA_INVALID_BINARY;
+            return LIBERA_INVALID_BINARY;
         }
         if (entry.sampled)
         {
@@ -246,14 +246,14 @@ public:
                 prior.z != point.z || prior.width != point.width || prior.r != point.r ||
                 prior.g != point.g || prior.b != point.b || prior.a != point.a)
             {
-                return LIBRA_INVALID_ARGUMENT;
+                return LIBERA_INVALID_ARGUMENT;
             }
         }
         else
         {
-            const auto result = libra_ribbon_history_update(&entry.history, entry.storage.data(),
+            const auto result = libera_ribbon_history_update(&entry.history, entry.storage.data(),
                 static_cast<std::uint32_t>(entry.storage.size()), time, entry.maxAge, &point);
-            if (result != LIBRA_OK)
+            if (result != LIBERA_OK)
             {
                 return result;
             }
@@ -261,7 +261,7 @@ public:
             entry.sampleTime = time;
             entry.sample = point;
         }
-        return libra_ribbon_history_copy(&entry.history, entry.storage.data(),
+        return libera_ribbon_history_copy(&entry.history, entry.storage.data(),
             static_cast<std::uint32_t>(entry.storage.size()), output.data(),
             static_cast<std::uint32_t>(output.size()), &count);
     }
@@ -269,21 +269,21 @@ public:
 
 class Geometry final {
     struct TopologyDeleter {
-        void operator()(LibraRibbonTopology* topology) const { libra_ribbon_topology_destroy(topology); }
+        void operator()(LiberaRibbonTopology* topology) const { libera_ribbon_topology_destroy(topology); }
     };
-    std::vector<LibraRibbonPoint> points_;
-    std::vector<LibraSpriteVertex> vertices_;
+    std::vector<LiberaRibbonPoint> points_;
+    std::vector<LiberaSpriteVertex> vertices_;
     std::vector<std::uint32_t> indices_;
-    LibraRibbonCounts counts_{};
-    std::unique_ptr<LibraRibbonTopology, TopologyDeleter> topology_;
-    std::vector<LibraCpuParticleSnapshot> particles_;
-    LibraResult created_ = LIBRA_OK;
+    LiberaRibbonCounts counts_{};
+    std::unique_ptr<LiberaRibbonTopology, TopologyDeleter> topology_;
+    std::vector<LiberaCpuParticleSnapshot> particles_;
+    LiberaResult created_ = LIBERA_OK;
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
-                         double time, const LibraRibbonOptions& options) -> LibraResult
+                         double time, const LiberaRibbonOptions& options) -> LiberaResult
     {
-        if (created_ != LIBRA_OK) return created_;
-        if (!readParticles) return LIBRA_INVALID_ARGUMENT;
+        if (created_ != LIBERA_OK) return created_;
+        if (!readParticles) return LIBERA_INVALID_ARGUMENT;
         // Read one past the limit so too many particles is an error, not a silent cut.
         constexpr auto page = 256u;
         const auto limit = definition.topology.maxParticles + 1u;
@@ -294,31 +294,31 @@ class Geometry final {
             if (particles_.size() < count + want) particles_.resize(count + want);
             auto written = 0u;
             const auto result = readParticles(count, particles_.data() + count, want, written);
-            if (result != LIBRA_OK) return result;
-            if (written > want) return LIBRA_INVALID_BINARY;
+            if (result != LIBERA_OK) return result;
+            if (written > want) return LIBERA_INVALID_BINARY;
             count += written;
             if (written < want) break;
         }
-        auto result = libra_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
+        auto result = libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
         auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
-        if (result == LIBRA_OK) result = readInput(definition, "width", read, width);
-        if (result == LIBRA_OK) result = readInput(definition, "tint", read, tint);
-        if (result != LIBRA_OK) return result;
-        if (width[0] < 0) return LIBRA_INVALID_ARGUMENT;
+        if (result == LIBERA_OK) result = readInput(definition, "width", read, width);
+        if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);
+        if (result != LIBERA_OK) return result;
+        if (width[0] < 0) return LIBERA_INVALID_ARGUMENT;
         const float color[4] = {static_cast<float>(tint[0]), static_cast<float>(tint[1]),
             static_cast<float>(tint[2]), static_cast<float>(tint[3])};
         const auto mode = definition.crossRibbon ? 1u : 0u;
-        result = libra_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
+        result = libera_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
             nullptr, 0, nullptr, 0, &counts_);
-        if (result == LIBRA_INSUFFICIENT_WORK)
+        if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
             if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
-            result = libra_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
+            result = libera_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
                 vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
-        if (result != LIBRA_OK) counts_ = {};
+        if (result != LIBERA_OK) counts_ = {};
         return result;
     }
 public:
@@ -326,8 +326,8 @@ public:
     {
         if (definition.particles)
         {
-            auto* topology = static_cast<LibraRibbonTopology*>(nullptr);
-            created_ = libra_ribbon_topology_create(&definition.topology, &topology);
+            auto* topology = static_cast<LiberaRibbonTopology*>(nullptr);
+            created_ = libera_ribbon_topology_create(&definition.topology, &topology);
             topology_.reset(topology);
             return;
         }
@@ -339,18 +339,18 @@ public:
     // Seek, reuse or a restarted system.
     void reset()
     {
-        if (topology_) libra_ribbon_topology_reset(topology_.get());
+        if (topology_) libera_ribbon_topology_reset(topology_.get());
     }
-    auto vertices() const -> const std::vector<LibraSpriteVertex>& { return vertices_; }
+    auto vertices() const -> const std::vector<LiberaSpriteVertex>& { return vertices_; }
     auto indices() const -> const std::vector<std::uint32_t>& { return indices_; }
-    auto counts() const -> LibraRibbonCounts { return counts_; }
+    auto counts() const -> LiberaRibbonCounts { return counts_; }
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
-                float cameraX, float cameraY, float cameraZ, const ReadParticles& readParticles = {}) -> LibraResult
+                float cameraX, float cameraY, float cameraZ, const ReadParticles& readParticles = {}) -> LiberaResult
     {
         if (!std::isfinite(time) || !finiteFloat(cameraX) || !finiteFloat(cameraY) || !finiteFloat(cameraZ))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
         if (definition.particles)
         {
@@ -362,27 +362,27 @@ public:
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};
-        auto result = LibraResult{LIBRA_OK};
+        auto result = LiberaResult{LIBERA_OK};
         if (definition.history)
         {
             result = readInput(definition, "position", read, position);
-            if (result == LIBRA_OK)
+            if (result == LIBERA_OK)
             {
                 result = readInput(definition, "pointWidth", read, width);
             }
-            if (result == LIBRA_OK)
+            if (result == LIBERA_OK)
             {
                 result = readInput(definition, "pointColor", read, color);
             }
-            if (result != LIBRA_OK || width[0] < 0)
+            if (result != LIBERA_OK || width[0] < 0)
             {
-                return result == LIBRA_OK ? LIBRA_INVALID_ARGUMENT : result;
+                return result == LIBERA_OK ? LIBERA_INVALID_ARGUMENT : result;
             }
-            auto point = LibraRibbonPoint{static_cast<float>(position[0]), static_cast<float>(position[1]),
+            auto point = LiberaRibbonPoint{static_cast<float>(position[0]), static_cast<float>(position[1]),
                 static_cast<float>(position[2]), static_cast<float>(width[0]), static_cast<float>(color[0]),
                 static_cast<float>(color[1]), static_cast<float>(color[2]), static_cast<float>(color[3])};
             result = history.sample(definition, time, point, points_, count);
-            if (result != LIBRA_OK)
+            if (result != LIBERA_OK)
             {
                 return result;
             }
@@ -399,7 +399,7 @@ public:
                     continue;
                 }
                 result = readInput(definition, name.c_str(), read, position);
-                if (result != LIBRA_OK)
+                if (result != LIBERA_OK)
                 {
                     return result;
                 }
@@ -409,13 +409,13 @@ public:
             }
         }
         result = readInput(definition, "width", read, width);
-        if (result == LIBRA_OK)
+        if (result == LIBERA_OK)
         {
             result = readInput(definition, "tint", read, color);
         }
-        if (result != LIBRA_OK || width[0] < 0)
+        if (result != LIBERA_OK || width[0] < 0)
         {
-            return result == LIBRA_OK ? LIBRA_INVALID_ARGUMENT : result;
+            return result == LIBERA_OK ? LIBERA_INVALID_ARGUMENT : result;
         }
         for (auto index = 0u; index < count; ++index)
         {
@@ -424,7 +424,7 @@ public:
                 p.g * color[1], p.b * color[2], p.a * color[3]};
             if (!std::all_of(values.begin(), values.end(), finiteFloat))
             {
-                return LIBRA_ARITHMETIC_OVERFLOW;
+                return LIBERA_ARITHMETIC_OVERFLOW;
             }
             p.width = static_cast<float>(values[0]);
             p.r = static_cast<float>(values[1]);
@@ -436,7 +436,7 @@ public:
         options.cameraX = cameraX;
         options.cameraY = cameraY;
         options.cameraZ = cameraZ;
-        return libra_ribbon_generate_ribbon(points_.data(), count, &options,
+        return libera_ribbon_generate_ribbon(points_.data(), count, &options,
             definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);

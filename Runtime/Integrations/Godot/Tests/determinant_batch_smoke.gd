@@ -12,7 +12,7 @@ func run() -> void:
 				"Extension loaded"):
 			return
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -89,7 +89,7 @@ func run() -> void:
 
 
 func check_draw_local_scale(ids: Dictionary) -> bool:
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

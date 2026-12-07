@@ -110,7 +110,7 @@ internal static class GodotPackagePreviewTests
             var errorPath = resultPath + ".error";
             var invitation = JsonSerializer.Serialize(new
             {
-                type = "librafx_preview_connection",
+                type = "liberafx_preview_connection",
                 version = 1,
                 host = "localhost",
                 port,

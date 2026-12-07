@@ -34,7 +34,7 @@ struct SessionStagingMemory final {
 // Local memory, NOT a transport identifier. The caller owns this object and all
 // backing resources. After an accepted request, do not access/reuse/destroy it
 // until returned by a consumed completion. No allocation is done by the session.
-class LIBRA_RUNTIME_CORE_API SessionEffect {
+class LIBERA_RUNTIME_CORE_API SessionEffect {
 public:
     virtual ~SessionEffect() = default;
     SessionEffect() = default;
@@ -64,7 +64,7 @@ private:
 // Program/bytecode/descriptors/work/defaults must outlive the return completion.
 // Only pure v1/v2 programs are supported: no signal/event/child routing is
 // silently omitted. Use SpawnableSessionEffect for packages.
-class LIBRA_RUNTIME_CORE_API LifecycleSessionEffect final : public SessionEffect {
+class LIBERA_RUNTIME_CORE_API LifecycleSessionEffect final : public SessionEffect {
 public:
     LifecycleSessionEffect(const Program& program, double* work, std::size_t workCount,
                            double* defaults, std::size_t defaultsCount,
@@ -96,7 +96,7 @@ private:
 // Host construction/allocation remains an owner-thread host responsibility.
 // Advance preserves SpawnableHost's child/Destroy/continuation draining rules.
 // Live state migration/restart is deliberately unsupported for this resource.
-class LIBRA_RUNTIME_CORE_API SpawnableSessionEffect final : public SessionEffect {
+class LIBERA_RUNTIME_CORE_API SpawnableSessionEffect final : public SessionEffect {
 public:
     explicit SpawnableSessionEffect(SpawnableHost& host) noexcept : host_(&host) {}
 protected:
@@ -144,7 +144,7 @@ struct InstanceRequestStorage final {
 // Busy on overlap/reentry. Evaluation completes synchronously before unlock;
 // no native job or engine resource is freed during evaluation. Workers ONLY
 // submit/takeCompletion. No method is an engine-thread dispatcher.
-class LIBRA_RUNTIME_CORE_API InstanceSession final {
+class LIBERA_RUNTIME_CORE_API InstanceSession final {
 public:
     using OwnerOperation = Result (*)(void* context, SessionEffect& effect) noexcept;
     InstanceSession(SessionId id, InstanceSlot* slots, std::size_t slotCount,

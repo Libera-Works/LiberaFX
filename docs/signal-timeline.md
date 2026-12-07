@@ -82,9 +82,9 @@ GPUを含むグラフは、このCPU用Converterでは書き出せません。
   Play Modeへ移行し、完了時にEditorを終了するため、非同期実行を途中終了する
   `-quit` は付けません。インポート、実際のUpdate、プレビューキーの除外、
   名前付きGame I/O、ネイティブ由来のインスタンスローカルSignal、再開始・停止を確認します。
-- Unreal: `LibraSignalTimelineFixtures=<出力ディレクトリ>` を指定し、
-  Automationの `Libra.Runtime.Spawnable.SignalTimeline` を実行します。
-  組み込みC++ホストの出力イベントと、`ULibraSpawnableComponent` の
+- Unreal: `LiberaSignalTimelineFixtures=<出力ディレクトリ>` を指定し、
+  Automationの `Libera.Runtime.Spawnable.SignalTimeline` を実行します。
+  組み込みC++ホストの出力イベントと、`ULiberaSpawnableComponent` の
   Play／Tick／完了／再開始／停止を確認します。
 
 2026-11-17にUnity 7000.0.0a16の実Play ModeとUE5.7で上記を確認しました。

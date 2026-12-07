@@ -24,24 +24,24 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_pool_create(byte* bytes, ulong count, ref PreparedHostOptions options, out ulong pool);
+        internal static extern NativeResult libera_spawnable_host_pool_create(byte* bytes, ulong count, ref PreparedHostOptions options, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_pool_create_with_cpu_topology(byte* bytes, ulong count,
+        internal static extern NativeResult libera_spawnable_host_pool_create_with_cpu_topology(byte* bytes, ulong count,
             ref PreparedHostOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_pool_acquire(ulong pool, out ulong host);
+        internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_pool_release(ulong pool);
+        internal static extern NativeResult libera_spawnable_host_pool_release(ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_worker_safe(ulong host, out uint safe);
+        internal static extern NativeResult libera_spawnable_host_worker_safe(ulong host, out uint safe);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_execution_capabilities(ulong host, out uint flags);
+        internal static extern NativeResult libera_spawnable_host_execution_capabilities(ulong host, out uint flags);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_effect_world_create(uint maximumEffects, uint workers, out ulong world);
+        internal static extern NativeResult libera_effect_world_create(uint maximumEffects, uint workers, out ulong world);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
+        internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_effect_world_release(ulong world);
+        internal static extern NativeResult libera_effect_world_release(ulong world);
     }
     // Explicit loading-time preparation. Dispose hosts on their creating thread
     // before disposing the pool; Busy does not silently discard its handle.
@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
             NativeResult result;
             ulong value;
             fixed (byte* source = bytes)
-                result = PreparedNative.libra_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out value);
+                result = PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }
@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
             NativeResult result;
             ulong value;
             fixed (byte* source = bytes)
-                result = PreparedNative.libra_spawnable_host_pool_create_with_cpu_topology(
+                result = PreparedNative.libera_spawnable_host_pool_create_with_cpu_topology(
                     source, (ulong)bytes.Length, ref options, ref journal, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
@@ -84,7 +84,7 @@ namespace LiberaFx.Unity
         {
             if (bytes == null || bytes.Length == 0) throw new ArgumentException("Empty effect package.");
             fixed (byte* source = bytes)
-                NativeInstance.Check(PreparedNative.libra_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out handle));
+                NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out handle));
             returned = OnReturn;
         }
         public NativeResult Acquire(out NativeSpawnableHost host)
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
             if (owner != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             if (handle == 0) return NativeResult.InvalidHandle;
             if (retiring) return NativeResult.NotReady;
-            var result = PreparedNative.libra_spawnable_host_pool_acquire(handle, out var value);
+            var result = PreparedNative.libera_spawnable_host_pool_acquire(handle, out var value);
             if (result == NativeResult.Ok) { ++active; host = new NativeSpawnableHost(value, returned); }
             return result;
         }
@@ -101,7 +101,7 @@ namespace LiberaFx.Unity
         {
             if (owner != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             if (handle == 0) return NativeResult.Ok;
-            var result = PreparedNative.libra_spawnable_host_pool_release(handle);
+            var result = PreparedNative.libera_spawnable_host_pool_release(handle);
             if (result == NativeResult.Ok) handle = 0;
             return result;
         }

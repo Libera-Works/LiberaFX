@@ -27,7 +27,7 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 ![Resource declarations and simulation passes in the editor](images/editor/fluid-2d-flow-en.png)
 ![Output and renderer settings in the editor](images/editor/fluid-2d-output-en.png)
 
-These are actual development-editor captures in English with LibraDark, not engine playback images.
+These are actual development-editor captures in English with LiberaDark, not engine playback images.
 
 | Model | Simulation | Dedicated renderer |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ Particle-only executable payloads retain version 1; ordinary fluid payloads use 
 
 Real GPU checks passed on Windows with Radeon RX 6700 XT: Unity 7000.0.0a16 D3D11 with Built-in RP fallback; Unreal 5.7 D3D11 SM5; and Godot 4.7.2 Vulkan Mobile / Forward+. They cover water mass/rest, finite fields, hot/cold fuel, dedicated rendering, ordinary generated-texture consumers, Stop and fresh replay. Unreal passed a full Clang compile, individual Clang compilation of the final changed files, final MSVC linking and real GPU checks. Godot Compatibility has no compute fallback. Other APIs, consoles and exported players need separate acceptance. UE 5.8 / 5.9 follow-up is tracked separately; it is not established by a UE 5.7 run.
 
-The portable resource plan declares ownership, versions, explicit pass access, dependencies, hazards and allocation lifetimes. General Texture3D simulations, arbitrary runtime compute passes, previous-frame cross-container sharing and writable engine main targets require additional adapter capabilities; their declarations alone do not establish execution support. [Resource-led Flow proposal](https://github.com/Libra-Works/LibraFX/issues/68).
+The portable resource plan declares ownership, versions, explicit pass access, dependencies, hazards and allocation lifetimes. General Texture3D simulations, arbitrary runtime compute passes, previous-frame cross-container sharing and writable engine main targets require additional adapter capabilities; their declarations alone do not establish execution support. [Resource-led Flow proposal](https://github.com/Libera-Works/LiberaFX/issues/68).
 
 `ColorOutput` uses the engine's ordinary image UV orientation. `DyeOutput` and `FieldOutput` retain solver coordinates with row zero at the lower edge; they are intended for explicit data sampling or materials that handle that orientation. Native ColorOutput publication flips rows on Unreal/Godot so ordinary draws need no special shader UV code.
 

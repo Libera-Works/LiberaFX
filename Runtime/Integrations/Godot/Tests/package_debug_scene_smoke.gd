@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraFxDebugPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxDebugPlayer")
 	root.add_child(player)
 	var package := FileAccess.get_file_as_bytes("res://adapter.lfxp")
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
@@ -37,7 +37,7 @@ func run() -> void:
 	if not check(status["result"] == 0 and status["visual_preview"]
 			and status["render_result"] == 0, "Initial worker publishes the scene: %s" % status):
 		return
-	var root_scope := player.get_node_or_null("LibraFxRootScope") as Node3D
+	var root_scope := player.get_node_or_null("LiberaFxRootScope") as Node3D
 	var root_draw: MeshInstance3D
 	if root_scope != null:
 		root_draw = root_scope.get_node_or_null(str(ids["rootDrawNodeId"])) as MeshInstance3D

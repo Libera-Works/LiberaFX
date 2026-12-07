@@ -6,11 +6,11 @@
   "schemaVersion": 1,
   "id": "gpu-particle",
   "version": 1,
-  "prefix": "LibraGpu",
+  "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "rwBuffer", "type": "LibraParticle" },
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Custom attributes: Instructions[3].y words per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
@@ -114,9 +114,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuInterpreter.usf" },
-        "unity": { "path": "Runtime/Resources/LibraGpuParticle.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuParticle.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticle" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuInterpreter.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuParticle.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticle.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticle" }
       }
     }
   }

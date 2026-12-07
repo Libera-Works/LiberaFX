@@ -32,7 +32,7 @@ remains unchanged. Undo to compare. Use `Ctrl+P` to find a node if you lose your
 ## 3. Preview in Unreal
 
 Install the [Unreal SDK](production-workflow.md#unreal). Open
-**Window → LIBERA FX Preview → Connect to Libra**. Set the timeline to **60 FPS**,
+**Window → LIBERA FX Preview → Connect to Libera**. Set the timeline to **60 FPS**,
 **End = 144**. Play or scrub; around frames **54–63**, both parts can be seen together.
 Frame the ring face-on.
 

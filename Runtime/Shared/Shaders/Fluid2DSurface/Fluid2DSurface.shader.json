@@ -5,7 +5,7 @@
   "schemaVersion": 1,
   "id": "fluid-2d-surface",
   "version": 1,
-  "prefix": "LibraFluid2DSurface",
+  "prefix": "LiberaFluid2DSurface",
   "source": "Fluid2DSurface.lsl",
   "resources": [
     { "name": "Dye", "kind": "texture2D", "sampler": "Linear" },
@@ -45,7 +45,7 @@
         "unreal": { "before": "snippets/unreal-shading.ush" }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraFluid2DSurface.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid2DSurface.usf" }
       }
     }
   }

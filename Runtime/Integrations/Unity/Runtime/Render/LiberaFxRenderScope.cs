@@ -25,14 +25,14 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, LiberaFxProceduralResource> proceduralResources = new Dictionary<string, LiberaFxProceduralResource>(StringComparer.Ordinal);
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
         private readonly List<LiberaFxProceduralDraw> proceduralDraws = new List<LiberaFxProceduralDraw>();
-        private readonly List<LibraGpuParticleRuntime> gpuPrograms = new List<LibraGpuParticleRuntime>();
-        private readonly List<LibraFluid2DInstance> fluidPrograms = new List<LibraFluid2DInstance>();
-        private readonly Dictionary<LibraGpuParticleRuntime, LiberaFxPreparedGpuProgram> gpuDrawTransforms =
-            new Dictionary<LibraGpuParticleRuntime, LiberaFxPreparedGpuProgram>();
-        private readonly Dictionary<LibraGpuParticleRuntime, double> gpuBurstCounters =
-            new Dictionary<LibraGpuParticleRuntime, double>();
-        private readonly Dictionary<LibraGpuParticleRuntime, uint> gpuPendingBursts =
-            new Dictionary<LibraGpuParticleRuntime, uint>();
+        private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
+        private readonly List<LiberaFluid2DInstance> fluidPrograms = new List<LiberaFluid2DInstance>();
+        private readonly Dictionary<LiberaGpuParticleRuntime, LiberaFxPreparedGpuProgram> gpuDrawTransforms =
+            new Dictionary<LiberaGpuParticleRuntime, LiberaFxPreparedGpuProgram>();
+        private readonly Dictionary<LiberaGpuParticleRuntime, double> gpuBurstCounters =
+            new Dictionary<LiberaGpuParticleRuntime, double>();
+        private readonly Dictionary<LiberaGpuParticleRuntime, uint> gpuPendingBursts =
+            new Dictionary<LiberaGpuParticleRuntime, uint>();
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private GameObject scopeObject;
         private double previousLocalTime;
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
                 foreach (var producer in scope.proceduralResources.Values)
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
-                    scope.fluidPrograms.Add(new LibraFluid2DInstance(renderParent, fluid, statistics));
+                    scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics));
                 foreach (var node in prepared.renderNodes)
                 {
                     if (node.proceduralDraw != null)
@@ -139,12 +139,12 @@ namespace LiberaFx.Unity
                 }
                 foreach (var gpu in prepared.gpuPrograms)
                 {
-                    var textures = new List<LibraGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LibraGpuTextureBinding>());
+                    var textures = new List<LiberaGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LiberaGpuTextureBinding>());
                     foreach (var reference in gpu.generatedResources)
                     {
                         if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.outputId, out var texture, out var source) || !texture)
                             throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
-                        textures.Add(new LibraGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
+                        textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
                             premultipliedAlpha = reference.outputId == "DyeOutput", generatedSource = source });
                     }
                     var gpuAdditive = gpu.additiveBlend;
@@ -156,7 +156,7 @@ namespace LiberaFx.Unity
                         if (!scope.proceduralResources.TryGetValue(proceduralId, out var proc) || !proc.texture)
                             throw new InvalidOperationException("GPU particle procedural material/texture is outside this resource scope.");
                         textures.RemoveAll(t => t.resourceId == "billboardTexture");
-                        textures.Add(new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = proc.texture });
+                        textures.Add(new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = proc.texture });
                         if (!string.IsNullOrEmpty(gpu.proceduralMaterial))
                         {
                             gpuAdditive = proc.definition.recipe.blend == "additive";
@@ -166,7 +166,7 @@ namespace LiberaFx.Unity
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
                     gpuObject.layer = scope.scopeObject.layer;
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
-                    var runtime = gpuObject.AddComponent<LibraGpuParticleRuntime>();
+                    var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
                     runtime.ConfigureForSpawnable(gpu.program,
                         gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
                         SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
@@ -360,7 +360,7 @@ namespace LiberaFx.Unity
             if (!gpuEmissionOpen) gpuPendingBursts.Clear();
         }
 
-        private uint ConsumeBurst(LibraGpuParticleRuntime gpu)
+        private uint ConsumeBurst(LiberaGpuParticleRuntime gpu)
         {
             if (!gpuPendingBursts.TryGetValue(gpu, out var burst)) return 0;
             gpuPendingBursts.Remove(gpu);
@@ -429,7 +429,7 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        private bool TryGetGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILibraGpuFieldSource source)
+        private bool TryGetGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILiberaGpuFieldSource source)
         {
             texture = null; source = null;
             foreach (var fluid in fluidPrograms)
@@ -444,12 +444,12 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        internal bool TryGetFluidStats(string nodeId, out LibraFluid2DFrameStats stats)
+        internal bool TryGetFluidStats(string nodeId, out LiberaFluid2DFrameStats stats)
         {
             foreach (var fluid in fluidPrograms)
                 if (fluid.NodeId == nodeId)
                 {
-                    stats = new LibraFluid2DFrameStats
+                    stats = new LiberaFluid2DFrameStats
                     {
                         Substeps = fluid.LastSubsteps,
                         DiscardedDelta = fluid.DiscardedDelta

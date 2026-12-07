@@ -1,4 +1,4 @@
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -29,7 +29,7 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
 /// on the GPU to a hash table of Slots coarse cells (Cell in simulation units) and reads it back
-/// asynchronously while a Collect Libra Particles Field takes the tags (see GpuFieldReadback).
+/// asynchronously while a Collect Libera Particles Field takes the tags (see GpuFieldReadback).
 /// </summary>
 public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int Slots);
 /// <summary>
@@ -207,9 +207,9 @@ public static class GpuProgramDeliveryService
             if (field.Provider is not { } provider) continue;
             if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || !producer.IsFluid)
                 errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in the same scope.")));
-            else if (producer.Fluid2D is not null && !LibraGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
+            else if (producer.Fluid2D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
-            else if (producer.Fluid3D is not null && !LibraGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
+            else if (producer.Fluid3D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 3D does not publish field output '{provider.OutputId}'.")));
             else if (provider.ProducerNodeId == id)
                 errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' cannot be provided by its own node.")));
@@ -500,7 +500,7 @@ public static class GpuProgramDeliveryService
         foreach (var field in state.Program.Fields ?? [])
             if (field.Provider is { } provider)
                 bindings[field.Name] = new(provider.ProducerNodeId,
-                    LibraGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
+                    LiberaGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
         return bindings.Count > 0 ? bindings : null;
     }
 

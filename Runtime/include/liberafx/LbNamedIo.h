@@ -39,7 +39,7 @@ struct NamedIoEvent final {
 // owner-thread facade around one initialized Instance. Descriptors and
 // names are copied at creation; the Instance and its Program must outlive it.
 // Events are queued data, never callbacks into host objects during evaluation.
-class LIBRA_RUNTIME_CORE_API NamedIo final {
+class LIBERA_RUNTIME_CORE_API NamedIo final {
 public:
     static Result create(Instance& instance, const NamedIoPort* ports,
                          std::size_t count, std::size_t eventCapacity,

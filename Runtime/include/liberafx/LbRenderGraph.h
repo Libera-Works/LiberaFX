@@ -49,7 +49,7 @@ struct RenderGraphOutput final {
 };
 
 // Immutable, validated LFRG program. Shareable across threads and evaluators.
-class LIBRA_RUNTIME_CORE_API RenderGraphProgram final {
+class LIBERA_RUNTIME_CORE_API RenderGraphProgram final {
 public:
     static Result load(const void* bytes, std::size_t size, std::shared_ptr<const RenderGraphProgram>& out) noexcept;
     ~RenderGraphProgram();
@@ -74,7 +74,7 @@ private:
 
 // Single-thread evaluator owning one VM instance. Create one per thread that
 // evaluates (for example the render thread proxy). Not reentrant.
-class LIBRA_RUNTIME_CORE_API RenderGraphEvaluator final {
+class LIBERA_RUNTIME_CORE_API RenderGraphEvaluator final {
 public:
     static Result create(std::shared_ptr<const RenderGraphProgram> program,
                          std::unique_ptr<RenderGraphEvaluator>& out) noexcept;
@@ -103,11 +103,11 @@ private:
 // Its local axes use host conventions, so for Unreal pass the view's
 // rotation/translation matrix (local X forward, Y right, Z up): the result's
 // columns are then Right, Up, Forward and Position in effect space.
-LIBRA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
+LIBERA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
     const double hostCameraToWorld[16], double out[16]) noexcept;
 
 // Converts evaluated outputs of count particles from effect space to host space
 // in place, by each slot's declared RenderGraphSpace. Colours and None slots are unchanged.
-LIBRA_RUNTIME_CORE_API Result convertRenderOutputsToHost(const RenderGraphProgram& program,
+LIBERA_RUNTIME_CORE_API Result convertRenderOutputsToHost(const RenderGraphProgram& program,
     const CoordinateBasis& basis, double* values, std::size_t count) noexcept;
 }

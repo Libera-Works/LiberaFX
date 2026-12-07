@@ -26,10 +26,10 @@ namespace LiberaFx.Unity
             var renderBindings = delivery.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
             if (renderBindings.Length != 1 || renderBindings[0] == null)
                 throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
-            LibraGpuProgram gpuProgram;
+            LiberaGpuProgram gpuProgram;
             try
             {
-                gpuProgram = LibraGpuProgram.Create(delivery.canonicalJson, delivery.metadata, delivery.registerKernels,
+                gpuProgram = LiberaGpuProgram.Create(delivery.canonicalJson, delivery.metadata, delivery.registerKernels,
                     delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph);
             }
             catch (ArgumentException error)
@@ -94,14 +94,14 @@ namespace LiberaFx.Unity
             }
             try
             {
-                LibraGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
+                LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
                     customGpuMaterial ? customGpuMaterial : configured.billboardMaterial, configured.textures, generatedIds);
             }
             catch (ArgumentException error)
             {
                 throw new InvalidOperationException("Unity GPU binding " + nodeId + " is invalid: " + error.Message, error);
             }
-            var topologyDraws = delivery.topologyDraws ?? Array.Empty<LibraGpuTopologyDrawPayload>();
+            var topologyDraws = delivery.topologyDraws ?? Array.Empty<LiberaGpuTopologyDrawPayload>();
             if (topologyDraws.Length > 8)
                 throw new InvalidOperationException("Invalid GPU topology draws: at most 8 per program (" + nodeId + ").");
             var topologyTextures = new Texture[topologyDraws.Length];
@@ -137,11 +137,11 @@ namespace LiberaFx.Unity
             };
         }
 
-        private static void ValidateGpuTextures(LibraGpuMetadata metadata,
-            LibraGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null)
+        private static void ValidateGpuTextures(LiberaGpuMetadata metadata,
+            LiberaGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null)
         {
-            var byId = new Dictionary<string, LibraGpuTextureBinding>(StringComparer.Ordinal);
-            foreach (var binding in bindings ?? Array.Empty<LibraGpuTextureBinding>())
+            var byId = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
+            foreach (var binding in bindings ?? Array.Empty<LiberaGpuTextureBinding>())
                 if (binding == null || string.IsNullOrWhiteSpace(binding.resourceId) || !binding.texture ||
                     byId.ContainsKey(binding.resourceId))
                     throw new InvalidOperationException("Unity GPU texture bindings contain an unresolved or duplicate resource for " + nodeId + ".");
@@ -202,7 +202,7 @@ namespace LiberaFx.Unity
             if (manifest == null || manifest.version != 4 ||
                 manifest.programs == null || manifest.programs.Length > 16)
                 throw new InvalidOperationException("GPU executable payload must use the current manifest schema.");
-            var resources = LibraFluid2DManifestValidation.Read(json);
+            var resources = LiberaFluid2DManifestValidation.Read(json);
             generatedDrawBindings = resources.drawBindings;
             foreach (var program in manifest.programs)
                 program.generatedResources = resources.generated.TryGetValue(CanonicalGuid(program.nodeId), out var generated)
@@ -231,7 +231,7 @@ namespace LiberaFx.Unity
             foreach (var fluid in fluids)
             {
                 if (fluid == null || !TryCanonicalGuid(fluid.nodeId, out var id) || !ids.Add(id) ||
-                    fluid.settings == null || fluid.renderer == null || fluid.renderer.material != LibraFluid2DSettings.MaterialFor(fluid.settings.ModelId) ||
+                    fluid.settings == null || fluid.renderer == null || fluid.renderer.material != LiberaFluid2DSettings.MaterialFor(fluid.settings.ModelId) ||
                     float.IsNaN(fluid.renderer.sizeScale) || float.IsInfinity(fluid.renderer.sizeScale) ||
                     fluid.renderer.sizeScale <= 0 || fluid.renderer.sizeScale > 10000)
                     throw new InvalidOperationException("GPU fluid program is invalid or duplicated.");
@@ -240,7 +240,7 @@ namespace LiberaFx.Unity
             }
             if (ids.Count != authoredIds.Count || authoredIds.Any(id => !ids.Contains(id)))
                 throw new InvalidOperationException("GPU authored node IDs do not match compiled executable programs.");
-            if (fluids.Length != 0) LibraFluid2DInstance.ValidateAssets();
+            if (fluids.Length != 0) LiberaFluid2DInstance.ValidateAssets();
             return programs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray();
         }
 

@@ -37,7 +37,7 @@ func run() -> void:
 	camera.make_current()
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	owner.add_child(player)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -219,9 +219,9 @@ internal static class SequenceNodeTests
         ulong host = 0;
         try
         {
-            Check(Fn<CreateHost>("libra_spawnable_host_create")(binary, (ulong)binary.Length,
+            Check(Fn<CreateHost>("libera_spawnable_host_create")(binary, (ulong)binary.Length,
                 32, 4 * 1024 * 1024, 128, 10000, out host));
-            Check(Fn<Advance>("libra_spawnable_host_advance")(host, 0, 0));
+            Check(Fn<Advance>("libera_spawnable_host_advance")(host, 0, 0));
             var firstIndex = (uint)package.GameIoPorts.ToList().FindIndex(port => port.Name == "First");
             var secondIndex = (uint)package.GameIoPorts.ToList().FindIndex(port => port.Name == "Second");
             var games = new List<uint>();
@@ -229,7 +229,7 @@ internal static class SequenceNodeTests
             {
                 for (var index = 0; index < 128; index++)
                 {
-                    Check(Fn<PopGame>("libra_spawnable_host_next_game_io_event")(host, out var item, out var has));
+                    Check(Fn<PopGame>("libera_spawnable_host_next_game_io_event")(host, out var item, out var has));
                     if (has == 0) return;
                     games.Add(item.PortIndex);
                 }
@@ -241,23 +241,23 @@ internal static class SequenceNodeTests
             var local = new List<Guid>();
             for (var index = 0; index < 128; index++)
             {
-                Check(Fn<PopEvent>("libra_spawnable_host_next_event")(host, out var item, out var has));
+                Check(Fn<PopEvent>("libera_spawnable_host_next_event")(host, out var item, out var has));
                 if (has == 0) break;
                 if (item.Kind == 4) local.Add(new Guid(item.Signal.ToByteArray(), bigEndian: true));
             }
             Require(local.SequenceEqual([childA.Id, childB.Id]), "Spawnable Sequence did not execute top to bottom.");
-            Check(Fn<FireSignal>("libra_spawnable_host_fire_game_signal")(host, Encoding.UTF8.GetBytes("Again\0")));
+            Check(Fn<FireSignal>("libera_spawnable_host_fire_game_signal")(host, Encoding.UTF8.GetBytes("Again\0")));
             DrainGames();
             Require(games.SequenceEqual([firstIndex, secondIndex, firstIndex]),
                 "A merged Signal input must execute immediately on each independent arrival.");
-            Check(Fn<Advance>("libra_spawnable_host_advance")(host, 0.5, 0.5));
+            Check(Fn<Advance>("libera_spawnable_host_advance")(host, 0.5, 0.5));
             DrainGames();
             Require(games.SequenceEqual([firstIndex, secondIndex, firstIndex, firstIndex]),
                 "Delay did not resume independently after the other Sequence outputs.");
         }
         finally
         {
-            if (host != 0) Check(Fn<Release>("libra_spawnable_host_release")(host));
+            if (host != 0) Check(Fn<Release>("libera_spawnable_host_release")(host));
             NativeLibrary.Free(library);
         }
     }

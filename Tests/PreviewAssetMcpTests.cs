@@ -25,7 +25,7 @@ internal static class PreviewAssetMcpTests
         var model = new MainViewModel();
         var peer = Guid.NewGuid();
         var peerConnected = false;
-        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "librafx-preview-mcp-" + Guid.NewGuid().ToString("N"));
+        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "liberafx-preview-mcp-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporaryDirectory);
         var metadata = new AssetMetadataStore(Path.Combine(temporaryDirectory, "assets.json"));
         var pendingCatalogReplies = 0;

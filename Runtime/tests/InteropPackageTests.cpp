@@ -34,25 +34,25 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
     assert(!bytes.empty());
     auto hash = UINT64_C(14695981039346656037);
     for (auto b : bytes) hash = (hash ^ b) * UINT64_C(1099511628211);
-    auto host = LibraSpawnableHostHandle{}, foreign = LibraSpawnableHostHandle{};
+    auto host = LiberaSpawnableHostHandle{}, foreign = LiberaSpawnableHostHandle{};
     for (auto* handle : {&host, &foreign})
-        assert(libra_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, handle) == LIBRA_OK);
-    assert(libra_spawnable_host_advance(host, 0, 0) == LIBRA_OK);
-    assert(libra_spawnable_host_fire_game_signal(host, "spawn") == LIBRA_OK);
-    assert(libra_spawnable_host_fire_game_signal(host, "spawn") == LIBRA_OK);
-    auto spawned = std::vector<LibraSpawnableHostEvent>{};
+        assert(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, handle) == LIBERA_OK);
+    assert(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
+    assert(libera_spawnable_host_fire_game_signal(host, "spawn") == LIBERA_OK);
+    assert(libera_spawnable_host_fire_game_signal(host, "spawn") == LIBERA_OK);
+    auto spawned = std::vector<LiberaSpawnableHostEvent>{};
     for (;;) {
-        auto item = LibraSpawnableHostEvent{};
+        auto item = LiberaSpawnableHostEvent{};
         auto has = uint32_t{};
-        assert(libra_spawnable_host_next_event(host, &item, &has) == LIBRA_OK);
+        assert(libera_spawnable_host_next_event(host, &item, &has) == LIBERA_OK);
         if (!has) break;
         if (item.kind == 1) spawned.push_back(item);
     }
     assert(spawned.size() == 2 && spawned[0].instanceId != spawned[1].instanceId);
     auto generation = uint64_t{};
-    assert(libra_spawnable_debug_generation(host, &generation) == LIBRA_OK && generation != 0);
-    assert(libra_spawnable_debug_attach(foreign, generation, nullptr, 0, "") == LIBRA_INVALID_HANDLE);
-    auto verify = [&](const LibraSpawnableHostEvent* child, double time) {
+    assert(libera_spawnable_debug_generation(host, &generation) == LIBERA_OK && generation != 0);
+    assert(libera_spawnable_debug_attach(foreign, generation, nullptr, 0, "") == LIBERA_INVALID_HANDLE);
+    auto verify = [&](const LiberaSpawnableHostEvent* child, double time) {
         auto invitation = std::string("a3b102031405060708090a0b");
         invitation.back() = child ? '2' : '1';
         auto processId = static_cast<std::uint32_t>(GetCurrentProcessId());
@@ -63,8 +63,8 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
             PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 4096, 4096, 0, nullptr);
         assert(pipe != INVALID_HANDLE_VALUE);
-        assert(libra_spawnable_debug_attach(host, generation, child ? child->containerId : nullptr,
-            child ? child->instanceId : 0, invitation.c_str()) == LIBRA_OK);
+        assert(libera_spawnable_debug_attach(host, generation, child ? child->containerId : nullptr,
+            child ? child->instanceId : 0, invitation.c_str()) == LIBERA_OK);
         auto until = [](auto predicate) {
             auto end = std::chrono::steady_clock::now() + std::chrono::seconds(4);
             while (!predicate()) {
@@ -90,26 +90,26 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
         assert(attached[960] == (child ? static_cast<uint8_t>(child->instanceId) : 0));
         if (child) assert(std::memcmp(attached.data() + 968, child->containerId, 16) == 0);
         assert(exchange(4)[5] == 0);
-        assert(libra_spawnable_debug_submit(host, 0, time, .01, nullptr, 0, nullptr, nullptr) == LIBRA_OK);
+        assert(libera_spawnable_debug_submit(host, 0, time, .01, nullptr, 0, nullptr, nullptr) == LIBERA_OK);
         until([&] { return exchange(0)[4] == 2; });
         auto count = uint64_t{};
-        assert(libra_spawnable_host_active_count(host, &count) == LIBRA_BUSY);
-        assert(libra_spawnable_host_fire_game_signal(host, "spawn") == LIBRA_BUSY);
-        assert(libra_spawnable_debug_submit(host, 0, time, .01, nullptr, 0, nullptr, nullptr) == LIBRA_BUSY);
+        assert(libera_spawnable_host_active_count(host, &count) == LIBERA_BUSY);
+        assert(libera_spawnable_host_fire_game_signal(host, "spawn") == LIBERA_BUSY);
+        assert(libera_spawnable_debug_submit(host, 0, time, .01, nullptr, 0, nullptr, nullptr) == LIBERA_BUSY);
         assert(exchange(5)[5] == 0);
         until([&] { return exchange(0)[4] == 2; });
         CloseHandle(pipe); // Lose the editor while the real worker is paused.
-        auto work = static_cast<LibraResult>(LIBRA_NOT_READY);
-        until([&] { return libra_spawnable_debug_poll(host, &work) == LIBRA_OK; });
-        assert(work == LIBRA_OK);
-        assert(libra_spawnable_debug_detach(host) == LIBRA_OK);
-        assert(libra_spawnable_host_active_count(host, &count) == LIBRA_OK && count == 2);
+        auto work = static_cast<LiberaResult>(LIBERA_NOT_READY);
+        until([&] { return libera_spawnable_debug_poll(host, &work) == LIBERA_OK; });
+        assert(work == LIBERA_OK);
+        assert(libera_spawnable_debug_detach(host) == LIBERA_OK);
+        assert(libera_spawnable_host_active_count(host, &count) == LIBERA_OK && count == 2);
     };
     verify(nullptr, .1);
     verify(&spawned[0], .2);
-    assert(libra_spawnable_host_force_terminate(host, 1, spawned[0].containerId, spawned[0].instanceId) == LIBRA_OK);
-    assert(libra_spawnable_debug_attach(host, generation, spawned[0].containerId, spawned[0].instanceId, "") == LIBRA_INVALID_HANDLE);
-    assert(libra_spawnable_host_release(host) == LIBRA_OK && libra_spawnable_host_release(foreign) == LIBRA_OK);
+    assert(libera_spawnable_host_force_terminate(host, 1, spawned[0].containerId, spawned[0].instanceId) == LIBERA_OK);
+    assert(libera_spawnable_debug_attach(host, generation, spawned[0].containerId, spawned[0].instanceId, "") == LIBERA_INVALID_HANDLE);
+    assert(libera_spawnable_host_release(host) == LIBERA_OK && libera_spawnable_host_release(foreign) == LIBERA_OK);
 }
 
 #endif
@@ -123,34 +123,34 @@ void verifyCpuParticleReadFixture(const std::filesystem::path& directory)
     auto id=std::array<std::uint8_t,16>{}, scope=std::array<std::uint8_t,16>{};
     idFile.read(reinterpret_cast<char*>(id.data()),id.size());
     assert(idFile.gcount()==16);
-    LibraSpawnableHostHandle host=0;
-    assert(libra_spawnable_host_create(bytes.data(),bytes.size(),8,4*1024*1024,128,10000,&host)==LIBRA_OK);
-    assert(libra_spawnable_host_advance(host,0,0)==LIBRA_OK);
-    assert(libra_spawnable_host_advance(host,1.0/60,1.0/60)==LIBRA_OK);
+    LiberaSpawnableHostHandle host=0;
+    assert(libera_spawnable_host_create(bytes.data(),bytes.size(),8,4*1024*1024,128,10000,&host)==LIBERA_OK);
+    assert(libera_spawnable_host_advance(host,0,0)==LIBERA_OK);
+    assert(libera_spawnable_host_advance(host,1.0/60,1.0/60)==LIBERA_OK);
     std::uint32_t count=0;
-    assert(libra_spawnable_host_cpu_particle_count(host,id.data(),&count)==LIBRA_OK && count==1000);
-    std::array<LibraCpuParticleSnapshot,258> snapshots{};
-    std::array<LibraCpuParticleTiming,258> timings{};
+    assert(libera_spawnable_host_cpu_particle_count(host,id.data(),&count)==LIBERA_OK && count==1000);
+    std::array<LiberaCpuParticleSnapshot,258> snapshots{};
+    std::array<LiberaCpuParticleTiming,258> timings{};
     snapshots.front().id=snapshots.back().id=UINT64_MAX;
     timings.front().age=timings.back().age=-123;
     for (auto first=0u;first<count;first+=256) {
         std::uint32_t written=999;
-        assert(libra_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),first,
-            snapshots.data()+1,timings.data()+1,256,&written)==LIBRA_OK && written==std::min(256u,count-first));
+        assert(libera_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),first,
+            snapshots.data()+1,timings.data()+1,256,&written)==LIBERA_OK && written==std::min(256u,count-first));
         assert(snapshots.front().id==UINT64_MAX && snapshots.back().id==UINT64_MAX && timings.front().age==-123 && timings.back().age==-123);
         for (auto index=0u;index<written;++index) {
-            auto expected=LibraCpuParticleSnapshot{};
+            auto expected=LiberaCpuParticleSnapshot{};
             auto age=0.0, life=0.0;
-            assert(libra_spawnable_host_cpu_particle_at(host,id.data(),first+index,&expected)==LIBRA_OK);
+            assert(libera_spawnable_host_cpu_particle_at(host,id.data(),first+index,&expected)==LIBERA_OK);
             assert(std::memcmp(&expected,&snapshots[index+1],sizeof(expected))==0);
-            assert(libra_spawnable_host_scoped_cpu_particle_timing(host,scope.data(),0,id.data(),first+index,&age,&life)==LIBRA_OK);
+            assert(libera_spawnable_host_scoped_cpu_particle_timing(host,scope.data(),0,id.data(),first+index,&age,&life)==LIBERA_OK);
             assert(age==timings[index+1].age && life==timings[index+1].life);
         }
     }
     std::uint32_t written=999;
-    assert(libra_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),count,snapshots.data(),nullptr,1,&written)==LIBRA_OK && written==0);
-    assert(libra_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),count+1,snapshots.data(),nullptr,1,&written)==LIBRA_INVALID_ARGUMENT && written==0);
-    assert(libra_spawnable_host_release(host)==LIBRA_OK);
+    assert(libera_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),count,snapshots.data(),nullptr,1,&written)==LIBERA_OK && written==0);
+    assert(libera_spawnable_host_scoped_cpu_particle_read(host,scope.data(),0,id.data(),count+1,snapshots.data(),nullptr,1,&written)==LIBERA_INVALID_ARGUMENT && written==0);
+    assert(libera_spawnable_host_release(host)==LIBERA_OK);
 }
 
 

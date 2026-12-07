@@ -45,7 +45,7 @@ void vertex() {
     uint smoothing;
     uint end;
     uint right;
-    LibraTopologyStripCorner(vertex_id, uint(max(topology_planes, 1)), steps, segment, plane, smoothing, end, right);
+    LiberaTopologyStripCorner(vertex_id, uint(max(topology_planes, 1)), steps, segment, plane, smoothing, end, right);
     uint built = min(floatBitsToUint(topology_texel(0).y), uint(topology_segment_capacity));
     if (segment < built) {
         uint a = topology_segment(segment);
@@ -56,7 +56,7 @@ void vertex() {
             uint b = a + 1u;
             float t = float(smoothing + end) / float(steps);
             vec3 derivative;
-            vec3 position = LibraTopologyStripCurve(topology_point(a > first ? a - 1u : a, 0u).xyz, topology_point(a, 0u).xyz,
+            vec3 position = LiberaTopologyStripCurve(topology_point(a > first ? a - 1u : a, 0u).xyz, topology_point(a, 0u).xyz,
                 topology_point(b, 0u).xyz, topology_point(b < last ? b + 1u : b, 0u).xyz, t, derivative);
             vec4 point_a = topology_point(a, 0u);
             vec4 point_b = topology_point(b, 0u);
@@ -65,9 +65,9 @@ void vertex() {
             float u = mix(strip.x, topology_point(b, 2u).x, t);
             mat4 sim_to_world = MODEL_MATRIX * topology_sim_to_host;
             vec3 host = (sim_to_world * vec4(position, 1.0)).xyz;
-            vec3 tangent = LibraTopologyStripSafeNormal((sim_to_world * vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+            vec3 tangent = LiberaTopologyStripSafeNormal((sim_to_world * vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
             vec3 reference = topology_facing ? INV_VIEW_MATRIX[3].xyz - host : (sim_to_world * vec4(topology_up, 0.0)).xyz;
-            vec3 side = LibraTopologyStripSide(tangent, reference, plane);
+            vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
             float half_width = 0.5 * width * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));

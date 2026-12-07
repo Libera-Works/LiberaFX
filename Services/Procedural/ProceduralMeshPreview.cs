@@ -26,11 +26,11 @@ internal static class ProceduralMeshPreview
             var descriptor = memory + 32;
             var modifiers = memory + 116;
             var count = (uint)recipe.Modifiers.Length;
-            var predict = Marshal.GetDelegateForFunctionPointer<Predict>(NativeLibrary.GetExport(library, "libra_procedural_model_predict"));
-            var create = Marshal.GetDelegateForFunctionPointer<Create>(NativeLibrary.GetExport(library, "libra_procedural_model_create"));
-            var evaluate = Marshal.GetDelegateForFunctionPointer<Evaluate>(NativeLibrary.GetExport(library, "libra_procedural_model_evaluate"));
-            var getView = Marshal.GetDelegateForFunctionPointer<GetView>(NativeLibrary.GetExport(library, "libra_procedural_model_view"));
-            release = Marshal.GetDelegateForFunctionPointer<Release>(NativeLibrary.GetExport(library, "libra_procedural_model_release"));
+            var predict = Marshal.GetDelegateForFunctionPointer<Predict>(NativeLibrary.GetExport(library, "libera_procedural_model_predict"));
+            var create = Marshal.GetDelegateForFunctionPointer<Create>(NativeLibrary.GetExport(library, "libera_procedural_model_create"));
+            var evaluate = Marshal.GetDelegateForFunctionPointer<Evaluate>(NativeLibrary.GetExport(library, "libera_procedural_model_evaluate"));
+            var getView = Marshal.GetDelegateForFunctionPointer<GetView>(NativeLibrary.GetExport(library, "libera_procedural_model_view"));
+            release = Marshal.GetDelegateForFunctionPointer<Release>(NativeLibrary.GetExport(library, "libera_procedural_model_release"));
             Check(predict(descriptor, modifiers, count, out var counts));
             if (counts.Vertices > 262144 || counts.Indices > 1572864)
                 throw new InvalidDataException("The mesh exceeds the local preview budget.");

@@ -16,7 +16,7 @@ internal static class AppUpdateServiceTests
             "draft": false,
             "prerelease": false,
             "body": "## Changes\n- Added Reroute",
-            "html_url": "https://github.com/Libra-Works/LibraFX/releases/tag/v2026.12.0",
+            "html_url": "https://github.com/Libera-Works/LiberaFX/releases/tag/v2026.12.0",
             "assets": [
               {
                 "name": "LiberaFX-win-x64-2026.12.0.zip",

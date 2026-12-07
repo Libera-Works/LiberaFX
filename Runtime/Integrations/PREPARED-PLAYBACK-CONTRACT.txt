@@ -267,7 +267,7 @@ snapshot support; the private fixture still excludes those capabilities.
 UE: TickSelectedVerification(0,0,true) prepares on GT, records/waits the same
 RT/GPU path and includes the real Host batch in atomic Selected publication.
 The selected view renderer and selected diagnostic reject terminal frames.
-ClaimLibraSelectedHost/AcknowledgeLibraSelectedHost use only current selected
+ClaimLiberaSelectedHost/AcknowledgeLiberaSelectedHost use only current selected
 scope/admission on GT; no application callback or VM execution moves onto RT.
 
 Godot: private spatial operations 14=force, 15=claim actual event, 16=ACK last

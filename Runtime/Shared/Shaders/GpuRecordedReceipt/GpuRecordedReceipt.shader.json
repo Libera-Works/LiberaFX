@@ -5,11 +5,11 @@
   "schemaVersion": 1,
   "id": "gpu-recorded-receipt",
   "version": 1,
-  "prefix": "LibraGpuReceipt",
+  "prefix": "LiberaGpuReceipt",
   "source": "GpuRecordedReceipt.lsl",
   "resources": [
-    { "name": "SourceParticles", "kind": "buffer", "type": "LibraReceiptParticle" },
-    { "name": "CandidateParticles", "kind": "buffer", "type": "LibraReceiptParticle" },
+    { "name": "SourceParticles", "kind": "buffer", "type": "LiberaReceiptParticle" },
+    { "name": "CandidateParticles", "kind": "buffer", "type": "LiberaReceiptParticle" },
     { "name": "SourceIds", "kind": "buffer", "type": "uint2" },
     // The source frame's receipt (9 words, see Receipt).
     { "name": "SourceReceipt", "kind": "buffer", "type": "uint" },
@@ -41,9 +41,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuRecordedReceipt.usf" },
-        "unity": { "path": "Runtime/Resources/LibraParticleReceipt.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuRecordedReceipt.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "recordedReceipt" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuRecordedReceipt.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaParticleReceipt.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuRecordedReceipt.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "recordedReceipt" }
       }
     }
   }

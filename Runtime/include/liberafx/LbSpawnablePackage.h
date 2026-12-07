@@ -107,7 +107,7 @@ struct SpawnablePackage final {
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes
 // only on success. GPU snapshots remain opaque UTF-8 JSON host payloads.
-LIBRA_RUNTIME_CORE_API auto loadSpawnablePackage(
+LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(
     const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out) noexcept -> Result;
 
 }

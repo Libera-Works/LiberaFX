@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Effect player registered"):
 		return
 	root.add_child(player)
@@ -26,7 +26,7 @@ func run() -> void:
 	if not check(preview.consume(frame(1, 1, 0, 0.1, package))["result"] == 0 and preview.tick() == 0,
 			"Compiled preview package plays at the editor time"):
 		return
-	if not check(player.get_node_or_null("LibraFxRootScope") != null, "Preview rendered the root scene"):
+	if not check(player.get_node_or_null("LiberaFxRootScope") != null, "Preview rendered the root scene"):
 		return
 	var mismatched_delta := JSON.stringify({"type": "parameter_delta", "sequence": 3, "updates": []}).to_utf8_buffer()
 	if not check(preview.consume(frame(5, 2, 1, 0.1, mismatched_delta))["result"] != 0,

@@ -140,7 +140,7 @@ an automatically generated list of guessed name matches.
 `.lfxrm` contains mapping diagnostics and compiled data, but cannot currently
 be imported as a normal Unity/Unreal/Godot effect. It does not solve mapped
 offline package export, and `batch` does not accept mapping export options.
-See the [identity format and snapshot specification](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt).
+See the [identity format and snapshot specification](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt).
 
 ## Working from source
 

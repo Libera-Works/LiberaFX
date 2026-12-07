@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
             this.parent = parent; definition = draw;
             if (!resources.TryGetValue(draw.proceduralModel, out model) || !model.mesh)
                 throw new InvalidOperationException("Procedural draw model is outside this resource scope.");
-            var shader = Resources.Load<Shader>("LibraProcedural");
+            var shader = Resources.Load<Shader>("LiberaProcedural");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
             try
             {

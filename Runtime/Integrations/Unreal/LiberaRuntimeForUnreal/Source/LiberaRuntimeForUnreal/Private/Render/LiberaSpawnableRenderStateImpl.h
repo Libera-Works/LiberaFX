@@ -1,0 +1,578 @@
+// FLiberaSpawnableRenderState::FImpl (private): render definitions and instances of a Spawnable
+// package. Methods: LiberaSpawnableRenderState.cpp (public API, scopes, failure),
+// LiberaSpawnableRenderDraws.cpp, LiberaSpawnableRenderGpu.cpp, LiberaSpawnableRenderSpawn.cpp,
+// LiberaSpawnableRenderUpdate.cpp.
+#pragma once
+#include "LiberaSpawnableRenderState.h"
+#include "LiberaScopedGpuKey.h"
+#include "LiberaMixedGpuScene.h"
+#include "LiberaGpuScopeRetirement.h"
+#include "LiberaGpuFrameBoundary.h"
+#include "LiberaParticleSpriteData.h"
+#include "LiberaDebugDrawScope.h"
+#include "LiberaRibbonRenderer.h"
+#include "LiberaProceduralScope.h"
+#include "LiberaProceduralMaterial.h"
+#include "LiberaProceduralGpu.h"
+#include "LiberaNativeRenderPrimitives.h"
+#include "LiberaRenderGraphSpritePrimitive.h"
+#include "Misc/Base64.h"
+#include "Materials/Material.h"
+
+#include "LiberaSpawnableComponent.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaGpuEffectAsset.h"
+#include "LiberaGpuEffectRuntime.h"
+#include "LiberaFluid2DJson.h"
+#include "LiberaFluid3DJson.h"
+#include "liberafx/gpu/LbFluid2D.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "TextureResource.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformProperties.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Math/RotationMatrix.h"
+#include "Misc/PackageName.h"
+#include "RHI.h"
+#if WITH_EDITOR
+#include "LevelEditorViewport.h"
+#endif
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
+#include "liberafx/LbSceneBindings.h"
+#include "LiberaSpriteCompositionRender.h"
+#include "liberafx/LbSpawnablePackage.h"
+#include <algorithm>
+#include "liberafx/LbRenderMath.h"
+#include "liberafx/LbCpuParticles.h"
+#include "liberafx/LbRenderGraph.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
+
+namespace LiberaCpuParticleRendering
+{
+struct FBatch
+{
+    TMap<uint32,TUniquePtr<FBatch>> Frames;
+    TStrongObjectPtr<UMaterialInstanceDynamic> Material;
+    TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
+    // Render Graph (#94) per-view sprite primitive of the main CPU path.
+    TUniquePtr<FLiberaRenderGraphSpritePrimitive> GraphPrimitive;
+    TArray<FTransform> Transforms;
+    TArray<FLinearColor> Colors;
+    TArray<LiberaParticleMaterialValues> ParticleValues;
+    TArray<float> ExtraValues;
+    TArray<float> ExtraReadBatch;
+    uint32 ExtraCount = 0;
+    TStrongObjectPtr<UTexture2D> ExtraTexture;
+    TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
+};
+inline bool UploadMaterialValues(FBatch& batch)
+{
+    using namespace liberafx::procedural;
+    const auto rows = static_cast<int32>(particleMaterialRows(batch.ParticleValues.Num()));
+    if (rows == 0)
+    {
+        return true;
+    }
+    const auto byteCount = particleMaterialWidth * rows * 16;
+    if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
+    {
+        auto* texture = UTexture2D::CreateTransient(particleMaterialWidth, rows, PF_A32B32G32R32F);
+        if (!texture)
+        {
+            return false;
+        }
+        texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
+        auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+        FMemory::Memzero(pixels, byteCount); FMemory::Memcpy(pixels, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LiberaParticleMaterialValues));
+        mip.BulkData.Unlock(); texture->UpdateResource(); batch.ParticleValuesTexture.Reset(texture);
+    }
+    else
+    {
+        auto* bytes = new uint8[byteCount]{};
+        FMemory::Memcpy(bytes, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LiberaParticleMaterialValues));
+        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, particleMaterialWidth, rows);
+        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, particleMaterialWidth * 16, 16, bytes,
+            [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+    }
+    batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());
+    batch.Material->SetScalarParameterValue(TEXT("ParticleExtraCount"), batch.ExtraCount);
+    if (batch.ExtraCount)
+    {
+        const auto layout = particleCustomTextureLayout(batch.ParticleValues.Num(), batch.ExtraCount, GMaxTextureDimensions);
+        if (!layout || layout.width * layout.height * 16 > MAX_int32 || layout.floats != static_cast<SIZE_T>(batch.ExtraValues.Num())) return false;
+        const auto extraBytes = layout.width * layout.height * 16;
+        if (!batch.ExtraTexture.IsValid() || batch.ExtraTexture->GetSizeX() != layout.width || batch.ExtraTexture->GetSizeY() != layout.height)
+        {
+            auto* texture = UTexture2D::CreateTransient(layout.width, layout.height, PF_A32B32G32R32F);
+            if (!texture) return false;
+            texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
+            auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memzero(pixels, extraBytes); FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
+            mip.BulkData.Unlock(); texture->UpdateResource(); batch.ExtraTexture.Reset(texture);
+        }
+        else
+        {
+            auto* pixels = new uint8[extraBytes]{};
+            FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
+            auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, layout.width, layout.height);
+            batch.ExtraTexture->UpdateTextureRegions(0, 1, region, layout.width * 16, 16, pixels,
+                [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+        }
+        batch.Material->SetTextureParameterValue(TEXT("ParticleExtraValues"), batch.ExtraTexture.Get());
+        batch.Material->SetScalarParameterValue(TEXT("ParticleExtraWidth"), layout.width);
+    }
+    return true;
+}
+template<class Batch, class Visit> void ForEach(Batch& batch, Visit visit)
+{
+    visit(batch);
+    for (auto& pair : batch.Frames) visit(*pair.Value);
+}
+
+}
+
+namespace LiberaOpaqueBatching
+{
+inline auto HasSafePositiveInstanceTransform(const FTransform& worldTransform,
+    const FTransform& primitiveTransform) -> bool
+{
+    const auto worldMatrix = worldTransform.ToMatrixWithScale();
+    const auto relativeTransform = worldTransform.GetRelativeTransform(primitiveTransform);
+    const auto relativeMatrix = relativeTransform.ToMatrixWithScale();
+    const auto worldDeterminant = worldMatrix.Determinant();
+    const auto relativeDeterminant = relativeMatrix.Determinant();
+    return !worldMatrix.ContainsNaN() && !relativeMatrix.ContainsNaN() &&
+        liberafx::hasSafePositiveDeterminant(worldDeterminant, relativeDeterminant);
+}
+}
+
+namespace LiberaSpawnableRender {
+inline auto Text(const std::vector<std::uint8_t>& bytes) -> FString
+{
+    if (bytes.empty()) return {};
+    auto converted = FUTF8ToTCHAR(reinterpret_cast<const ANSICHAR*>(bytes.data()), bytes.size());
+    return FString(converted.Length(), converted.Get());
+}
+
+inline auto Guid(const std::array<std::uint8_t, 16>& bytes) -> FGuid
+{
+    auto words = std::array<uint32, 4>{};
+    for (auto index = 0; index < 4; ++index)
+        for (auto lane = 0; lane < 4; ++lane)
+            words[index] = (words[index] << 8) | bytes[index * 4 + lane];
+    return FGuid(words[0], words[1], words[2], words[3]);
+}
+
+inline bool Integer(const TSharedPtr<FJsonObject>& object, const TCHAR* name, int32& value)
+{
+    auto number = double{};
+    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
+        number < MIN_int32 || number > MAX_int32 || FMath::FloorToDouble(number) != number) return false;
+    value = static_cast<int32>(number);
+    return true;
+}
+
+inline bool ReadFluid2DFloat(const TSharedPtr<FJsonObject>& object, const TCHAR* name, float& value)
+{
+    auto number = double{};
+    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
+        number < -double(MAX_flt) || number > double(MAX_flt)) return false;
+    value = static_cast<float>(number);
+    return FMath::IsFinite(value);
+}
+
+inline bool ReadFluid2DUint(const TSharedPtr<FJsonObject>& object, const TCHAR* name,
+    uint32 minimum, uint32 maximum, uint32& value)
+{
+    auto number = double{};
+    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
+        number < minimum || number > maximum || FMath::FloorToDouble(number) != number) return false;
+    value = static_cast<uint32>(number);
+    return true;
+}
+
+inline bool ReadFluid2DSettings(const TSharedPtr<FJsonObject>& object,
+    liberafx::gpu::Fluid2DSettings& settings)
+{
+    using namespace liberafx::gpu;
+    if (!LiberaReadFluidModelProperties(object, settings))
+    {
+        return false;
+    }
+
+    settings.vorticity = 0;
+    return ReadFluid2DUint(object, TEXT("version"), 1, 1, settings.version) &&
+        ReadFluid2DUint(object, TEXT("width"), 8, 1024, settings.width) &&
+        ReadFluid2DUint(object, TEXT("height"), 8, 1024, settings.height) &&
+        ReadFluid2DFloat(object, TEXT("domainWidth"), settings.domainWidth) &&
+        ReadFluid2DFloat(object, TEXT("domainHeight"), settings.domainHeight) &&
+        ReadFluid2DUint(object, TEXT("pressureIterations"), 1, 128, settings.pressureIterations) &&
+        ReadFluid2DFloat(object, TEXT("maximumStep"), settings.maximumStep) &&
+        ReadFluid2DUint(object, TEXT("maximumSubsteps"), 1, 64, settings.maximumSubsteps) &&
+        ReadFluid2DFloat(object, TEXT("velocityDissipation"), settings.velocityDissipation) &&
+        ReadFluid2DFloat(object, TEXT("densityDissipation"), settings.densityDissipation) &&
+        object->TryGetBoolField(TEXT("sourceEnabled"), settings.sourceEnabled) &&
+        ReadFluid2DFloat(object, TEXT("sourceX"), settings.sourceX) &&
+        ReadFluid2DFloat(object, TEXT("sourceY"), settings.sourceY) &&
+        ReadFluid2DFloat(object, TEXT("sourceRadius"), settings.sourceRadius) &&
+        ReadFluid2DFloat(object, TEXT("sourceDensity"), settings.sourceDensity) &&
+        ReadFluid2DFloat(object, TEXT("sourceVelocityX"), settings.sourceVelocityX) &&
+        ReadFluid2DFloat(object, TEXT("sourceVelocityY"), settings.sourceVelocityY) &&
+        ReadFluid2DFloat(object, TEXT("buoyancy"), settings.buoyancy) &&
+        ReadFluid2DFloat(object, TEXT("colorR"), settings.colorR) &&
+        ReadFluid2DFloat(object, TEXT("colorG"), settings.colorG) &&
+        ReadFluid2DFloat(object, TEXT("colorB"), settings.colorB) &&
+        ReadFluid2DFloat(object, TEXT("colorA"), settings.colorA) &&
+        (!object->HasField(TEXT("vorticity")) || ReadFluid2DFloat(object, TEXT("vorticity"), settings.vorticity)) &&
+        validFluid2DSettings(settings);
+}
+
+struct FFluidProgram
+{
+    FGuid NodeId;
+    liberafx::gpu::Fluid2DSettings Settings;
+    float SizeScale = 100;
+    bool bAutomaticPlane = true;
+};
+
+// Fluid 3D (docs/design/fluid-3d.md): one fluid3DPrograms entry.
+struct FFluid3DProgram
+{
+    FGuid NodeId;
+    liberafx::gpu::Fluid3DSettings Settings;
+    FLiberaGpuFieldSource FieldSource;
+};
+
+inline bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DProgram& program, FString& error)
+{
+    FString id;
+    const TSharedPtr<FJsonObject>* settings = nullptr;
+    TArray<int32> indices;
+    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, program.NodeId) ||
+        !program.NodeId.IsValid() || !object->TryGetObjectField(TEXT("settings"), settings) ||
+        !LiberaReadFluid3DWorldFieldIndices(object, indices) ||
+        !LiberaReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, program.Settings))
+    {
+        error = TEXT("Invalid Fluid3D program settings or World force lowering.");
+        return false;
+    }
+    return LiberaReadGpuFieldSource(object, program.FieldSource, error);
+}
+
+inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgram& program)
+{
+    if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0)) return false;
+    if (object->HasField(TEXT("automaticPlane")) && !object->TryGetBoolField(TEXT("automaticPlane"), program.bAutomaticPlane)) return false;
+    FString nodeId;
+    FGuid parsedNodeId;
+    const TSharedPtr<FJsonObject>* settings = nullptr;
+    const TSharedPtr<FJsonObject>* renderer = nullptr;
+    FString material;
+    auto sizeScale = double{};
+    if (!object->TryGetStringField(TEXT("nodeId"), nodeId) || !FGuid::Parse(nodeId, parsedNodeId) ||
+        !parsedNodeId.IsValid() || !object->TryGetObjectField(TEXT("settings"), settings) ||
+        !object->TryGetObjectField(TEXT("renderer"), renderer) || !renderer->IsValid() ||
+        !renderer->Get()->TryGetStringField(TEXT("material"), material) ||
+        !LiberaFluidMaterialMatches(*settings, material) ||
+        !renderer->Get()->TryGetNumberField(TEXT("sizeScale"), sizeScale) ||
+        !FMath::IsFinite(sizeScale) || sizeScale <= 0 || sizeScale > 10000 ||
+        float(sizeScale) <= 0 || !ReadFluid2DSettings(*settings, program.Settings))
+        return false;
+    program.NodeId = parsedNodeId;
+    program.SizeScale = static_cast<float>(sizeScale);
+    return true;
+}
+
+inline bool Finite(const FVector4& value)
+{
+    for (auto index = 0; index < 4; ++index)
+        if (!FMath::IsFinite(value[index]) || FMath::Abs(value[index]) > MAX_flt) return false;
+    return true;
+}
+
+inline bool HasParameter(UMaterialInterface* material, const FMaterialParameterInfo& info, const FString& kind)
+{
+    auto infos = TArray<FMaterialParameterInfo>{};
+    auto ids = TArray<FGuid>{};
+    if (kind == TEXT("scalar")) material->GetAllScalarParameterInfo(infos, ids);
+    else if (kind == TEXT("vector")) material->GetAllVectorParameterInfo(infos, ids);
+    else if (kind == TEXT("texture")) material->GetAllTextureParameterInfo(infos, ids);
+    return infos.Contains(info);
+}
+
+struct FInput
+{
+    FString Id, Kind;
+    FGuid Source;
+    int32 Width = 0, Component = 0, Slot = 0;
+    FVector4 Defaults{0, 0, 0, 0};
+    FMaterialParameterInfo Parameter;
+    bool bMaterial = false;
+};
+
+struct FSpriteCell
+{
+    FGuid Id;
+    int32 PixelWidth = 0, PixelHeight = 0;
+    float U = 0, V = 0, Width = 0, Height = 0;
+};
+
+struct FSpriteFrame
+{
+    FGuid Id, CellId;
+    int32 CellIndex = INDEX_NONE;
+    double DurationFrames = 0;
+};
+
+struct FSpriteAnimation
+{
+    bool bPresent = false, bLoop = true;
+    int32 TextureWidth = 0, TextureHeight = 0, StartFrame = 0, EndFrame = 0;
+    double Fps = 0;
+    int32 Version = 0;
+    FLiberaSpriteCompositionRender Composition;
+    TArray<FSpriteCell> Cells;
+    TArray<FSpriteFrame> Frames;
+    TArray<double> Durations;
+};
+
+struct FDraw
+{
+    FGuid Id;
+    bool bSprite = false, bBillboard = false, bOpaqueBatchCandidate = false, bGeneratedMain = false;
+    FSpriteAnimation SpriteAnimation;
+    TStrongObjectPtr<UStaticMesh> Mesh;
+    TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
+    struct FTexture { int32 Slot; FMaterialParameterInfo Parameter; TStrongObjectPtr<UTexture> Texture; };
+    TArray<FTexture> Textures;
+    TArray<FInput> Inputs;
+    // Draws are evaluated synchronously on the game thread; reuse definition
+    // scratch across every instance rather than building a map in each tick.
+    TMap<FString, FVector4> Values;
+    TArray<TPair<int32, FName>> TintTargets;
+};
+
+struct FCpuParticleDraw
+{
+    TArray<uint32> MaterialCustomSlots;
+    bool HasSpriteAnimation = false;
+    liberafx::ParticleSpriteAnimation SpriteAnimation;
+    TArray<FGuid> DrawRows;
+    FGuid Id;
+    float DrawScale = 1;
+    bool bAdditive = false;
+    FString TextureIdentity;
+    TStrongObjectPtr<UStaticMesh> Mesh;
+    TStrongObjectPtr<UTexture> Texture;
+    TStrongObjectPtr<UMaterialInterface> Material;
+    FString ProceduralTexture;
+    FString ProceduralMaterial;
+    bool bCustomMaterial = false;
+    // Scene identity of the slot-0 custom material; empty otherwise.
+    FString MaterialIdentity;
+    // Compiled Render Graph (mandatory for every CPU renderer).
+    std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
+};
+
+struct FRibbonDraw
+{
+    FLiberaRibbonDefinition Definition;
+    TStrongObjectPtr<UTexture> Texture;
+    TStrongObjectPtr<UMaterialInterface> Material;
+    TArray<TPair<FName, TStrongObjectPtr<UTexture>>> HostTextures;
+};
+
+struct FDrawBatch
+{
+    FString Key;
+    TArray<int32> DrawIndices;
+    TArray<FTransform> Transforms;
+    TArray<FLinearColor> CustomData;
+    TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
+};
+
+struct FGeneratedDrawTexture
+{
+    FGuid NodeId, ProducerNodeId;
+    FMaterialParameterInfo Parameter;
+    int32 Slot = 0;
+    FString OutputId;
+    bool bMainTexture = false;
+};
+
+struct FDefinition
+{
+    TSharedPtr<FLiberaProceduralDefinition> Procedural;
+    TSharedPtr<FJsonObject> DebugConfiguration;
+    int32 DebugCount = 0;
+    TArray<FDraw> Draws;
+    TArray<FCpuParticleDraw> CpuParticles;
+    TArray<FRibbonDraw> Ribbons;
+    TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
+    TArray<FGuid> GpuNodeIds;
+    TArray<FFluidProgram> FluidPrograms;
+    TArray<FFluid3DProgram> Fluid3DPrograms;
+    TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
+    TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
+    TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
+    TMap<FGuid, FGuid> GpuEmitterPositions;
+    TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
+    TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
+    TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
+    uint64 GpuBytes = 0;
+};
+
+struct FInstance
+{
+    TUniquePtr<FLiberaProceduralScope> Procedural;
+    TUniquePtr<FLiberaDebugDrawScope> Debug;
+    FGuid Container;
+    int64 Id = 0;
+    double Started = 0, Previous = 0;
+    double GpuEmissionSeconds = 0;
+    bool bGpuEmissionOpen = true;
+    FTransform PresentationRootTransform = FTransform::Identity;
+    bool bHasPresentationRootTransform = false;
+    FDefinition* Definition = nullptr;
+    TArray<TUniquePtr<FLiberaNativeMeshPrimitive>> Draws;
+    TArray<FTransform> DrawLocalTransforms;
+    TArray<FDrawBatch> DrawBatches;
+    TArray<TArray<TStrongObjectPtr<UMaterialInstanceDynamic>>> DrawMaterials;
+    TArray<LiberaCpuParticleRendering::FBatch> CpuDraws;
+    TArray<TUniquePtr<FLiberaRibbonRenderer>> Ribbons;
+    FLiberaRibbonHistoryScope RibbonHistory;
+    TArray<TStrongObjectPtr<ULiberaGpuEffectRuntime>> Gpu;
+    TArray<FGuid> GpuRuntimeNodeIds;
+    TArray<bool> GpuRuntimeIsFluid;
+    TMap<FGuid, double> GpuBurstCounters;
+    ~FInstance()
+    {
+        for (auto& runtime : Gpu)
+        {
+            if (runtime.IsValid())
+            {
+                runtime->Stop();
+            }
+        }
+    }
+};
+}
+using namespace LiberaSpawnableRender;
+
+struct FLiberaSpawnableRenderState::FImpl
+{
+    ULiberaSpawnableComponent& Owner;
+    bool PrivateSharedSpriteStaged = false;
+    bool PrivateSharedSpriteEverStaged = false;
+    double PrivateSharedSpriteTime = 0;
+    FMatrix PrivateSharedSpriteWorld = FMatrix::Identity;
+    FTransform PrivateSharedSpriteRoot;
+    bool PrivateSharedSpriteVisible = false;
+    TWeakObjectPtr<UWorld> PrivateSharedSpriteWorldOwner;
+    TWeakObjectPtr<USceneComponent> PrivateSharedSpriteRootOwner;
+    TWeakObjectPtr<UObject> PrivateSharedSpriteCamera;
+    FQuat PrivateSharedSpriteView = FQuat::Identity;
+    bool PrivateSharedSpriteNeedsCamera = false;
+    // Last staged particle frame, kept so a paused scope can be re-presented
+    // without advancing or resampling the simulation.
+    TArray<liberafx::CpuParticleSnapshot> PrivateSharedSpriteParticles;
+    // Fixed at prepare; the retained frame and the instance batch are
+    // reserved to it so staging never reallocates.
+    SIZE_T PrivateSharedSpriteCapacity = 0;
+    FGuid PrivateSharedSpriteSystem;
+    bool PrivateSharedSpritePiePreview = false;
+    // Set only by PreparePrivateSharedCpuSprite: admits the shared Sprite's
+    // own slot-0 material. LFSA16 Sprite topology stays builtin-only.
+    bool PrivateSharedSprite = false;
+    EBlendMode SpriteMaterialBlend = BLEND_Opaque;
+
+    bool SharedSpriteHostAllowed(const UWorld* world) const;
+    FGuid SpriteMaterialState;
+    TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
+    TArray<TUniquePtr<FInstance>> Instances;
+    // Non-owning index of the runtimes pinned by Instances. One registry for
+    // this effect's existing Host; never another Host per system or renderer.
+    TMap<FLiberaScopedGpuKey, ULiberaGpuEffectRuntime*> GpuScopes;
+    TArray<FLiberaScopedGpuDispatch> PendingGpuDispatches;
+    // W6-3: GPU Field sources registered on the native host, and those seen this frame.
+    TSet<uint32> GpuFieldSources, GpuFieldSourcesSeen, GpuFieldSourcesWithPoints;
+    bool bGpuAdmissionClosed = false;
+    bool bGpuFrameStaged = false;
+    bool bGpuBoundaryOnlyStaged = false;
+    bool bMixedGpuOnly = false;
+    uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
+    uint64 GpuBytes = 0;
+    ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
+    explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
+    bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
+
+    bool ValidateGpuScope(const FInstance& instance, bool registered = true);
+
+    bool RegisterGpuScope(const FInstance& instance);
+
+    void RetireScope(FGuid container, int64 instance);
+
+    bool ReconcileGpuScopes();
+
+    bool ReadSharedSpriteCamera(UObject*& object, FQuat& view) const;
+
+    bool SharedSpriteCameraCurrent() const;
+
+    FString DrawBatchKey(const FDraw& draw) const;
+
+    template<class T> T* Resolve(const FString& identity, ELiberaPackageResourceKind kind,
+        bool bAllowPackageOverride = true)
+    {
+        for (const auto& binding : Owner.AssetBindings)
+            if (binding.Identity == identity) return Cast<T>(binding.Asset);
+        if (bAllowPackageOverride && Owner.Package)
+            if (auto* asset = Owner.Package->FindResourceOverride(identity, kind))
+                return Cast<T>(asset);
+        if (!FPackageName::IsValidObjectPath(identity)) return nullptr;
+        return LoadObject<T>(nullptr, *identity);
+    }
+
+    bool ReadParameter(const TSharedPtr<FJsonObject>& object, FMaterialParameterInfo& info, int32& slot);
+
+    bool ReadSpriteAnimation(const TSharedPtr<FJsonObject>& object, FSpriteAnimation& animation, bool billboard);
+
+    TStrongObjectPtr<UTexture2D> RadialGlow;
+    UTexture2D* MakeWhiteTexture(bool radial = false);
+
+    bool ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition);
+
+    bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
+        FDefinition& definition, FGuid container);
+
+    bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
+        FGuid container, int64 instance,
+        FMatrix44f& matrix, bool& connected, bool emitterBinding = false);
+
+    bool Spawn(FGuid container, int64 id, double time, uint64 seed);
+
+    bool UpdateOpaqueDrawBatches(FInstance* instance);
+
+    bool StageUpdate(double time, bool boundaryOnly = false);
+
+    bool ValidatePendingGpuDispatches();
+
+    bool IssueGpuFrame();
+
+    bool Update(double time)
+    {
+        return StageUpdate(time) && IssueGpuFrame();
+    }
+};

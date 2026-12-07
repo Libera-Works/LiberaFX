@@ -146,8 +146,8 @@ instead of substituting placeholder resources.
 ## Additive public C ABI and engine owner facades
 
 `include/liberafx/LbInteropSession.h` and `Core/LbInteropSession.cpp` provide additive
-ABI v1 exports named `libra_session_*`. No old function, structure, handle
-registry or `libra_abi_version` changes. New session/request/instance records
+ABI v1 exports named `libera_session_*`. No old function, structure, handle
+registry or `libera_abi_version` changes. New session/request/instance records
 contain only integer nonces, incarnation, sequence, generation and slot. The C
 header defines packing, sizes and offsets; it remains a host ABI, not a wire
 format. Never encode the caller's bytecode pointer as an ID.
@@ -171,7 +171,7 @@ submission may transiently allocate one bounded validation copy under the
 resource mutex. Allocation is per effect/request, never per node evaluation.
 Allocation failure is reported through the C ABI, not turned into success.
 
-`libra_session_create` captures the native calling thread. Only that thread may
+`libera_session_create` captures the native calling thread. Only that thread may
 process/advance/read/close/release; wrong-thread owner operations return
 INVALID_ARGUMENT. submit/take are worker-safe. A mutex-protected registry retains
 the service while any API call is using it, including calls racing release.
@@ -204,8 +204,8 @@ Dispose refuses active work instead of auto-stopping. There is no finalizer.
 Unity construction/polling is not permission to create GameObjects or touch
 render/material resources on workers.
 
-Unreal: `Public/LibraInstanceSession.h` and `Private/LibraInstanceSession.cpp`
-provide FLibraInstanceSession, using the SAME C++ host service, not a second
+Unreal: `Public/LiberaInstanceSession.h` and `Private/LiberaInstanceSession.cpp`
+provide FLiberaInstanceSession, using the SAME C++ host service, not a second
 interpreter or the C DLL. Create/Process/Advance/Read/CloseAndRelease explicitly
 check IsInGameThread; worker Submit*/TakeCompletion use retained, thread-safe
 state snapshots. It uses FGuid::NewGuid on the game thread, not UObject pointers
@@ -217,7 +217,7 @@ allocator OOM, not return a fabricated successful request.
 
 ## Engine / transport limitations — issues remain open
 
-* Legacy global LibraInstance / LibraSpawnableHostHandle registries are unchanged.
+* Legacy global LiberaInstance / LiberaSpawnableHostHandle registries are unchanged.
   Do not advertise them as process/session-scoped IDs or serialize them over
   connections. Use only the new integer session records for this contract.
 * New Unity/Unreal facades create/evaluate actual native pure graph instances and
@@ -263,7 +263,7 @@ failed/successful graph restart, stale IDs, natural finish and concurrent churn.
 It can run as a Unity Editor menu contract test (uses UnityInstanceSession), or
 via its dedicated LiberaFx.InstanceSessionTests.csproj (NativeInstanceSession).
 The Unreal automation source registers AND implements
-Libra.Runtime.Session.WorkerRequestsAndRestart, using Async worker submission/
+Libera.Runtime.Session.WorkerRequestsAndRestart, using Async worker submission/
 consumption and game-thread processing/graph replacement/read/destruction.
 None of these tests asserts observed rendering or remote live transport.
 
@@ -291,12 +291,12 @@ With Ninja, select CMAKE_BUILD_TYPE at configure; use an isolated absolute -B
 outside the repository and keep vcvars64 setup/configure/build in one cmd process.
 Do not invoke tests as part of a compile-only authorization.
 
-The new LbInteropSession.cpp is guarded by LIBRA_INTEROP_BUILD (already defined by
+The new LbInteropSession.cpp is guarded by LIBERA_INTEROP_BUILD (already defined by
 the native shared target). Unreal's source installer automatically discovers Core
 cpp sources; its generated wrapper is intentionally empty without that macro.
 No ABI import/export redefinition or extra Unreal DLL is required. Refresh the
 installed plugin Core/include and the new runtime facade/test files after source
-settles; existing module dependencies already include LibraRuntimeCore.
+settles; existing module dependencies already include LiberaRuntimeCore.
 
 Unity native plugin must be refreshed with the parent-built DLL exposing the new
 session symbols before invoking the managed wrapper. No existing LiberaFxNative.cs

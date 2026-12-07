@@ -7,7 +7,7 @@ using Avalonia.Threading;
 using Avalonia.Platform;
 using Avalonia.LogicalTree;
 using ModelContextProtocol;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;

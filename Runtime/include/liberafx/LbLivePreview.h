@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-#ifndef LIBRA_RUNTIME_CORE_API
-#define LIBRA_RUNTIME_CORE_API
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
 #endif
 
 namespace liberafx::livepreview {
@@ -30,10 +30,10 @@ struct FrameView final {
     std::size_t payloadLength = 0;
 };
 
-LIBRA_RUNTIME_CORE_API auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult;
+LIBERA_RUNTIME_CORE_API auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult;
 
 // Validate before handling; commit only after the adapter has accepted the frame.
-class LIBRA_RUNTIME_CORE_API SequenceCursor final {
+class LIBERA_RUNTIME_CORE_API SequenceCursor final {
 public:
     auto validate(const FrameView& frame) const noexcept -> SequenceResult;
     auto commit(const FrameView& frame) noexcept -> SequenceResult;

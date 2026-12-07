@@ -5,41 +5,41 @@ namespace LiberaFx.Shaders;
 
 /// <summary>
 /// The portable shader language (.lsl): HLSL spelling limited to what GLSL and
-/// the Godot shading language can express, plus LIBRA_* intrinsics that
+/// the Godot shading language can express, plus LIBERA_* intrinsics that
 /// backends expand. Helpers here work on tokens, never inside comments.
 /// </summary>
 public static partial class PortableSource
 {
-    public const string Load = "LIBRA_LOAD";               // LIBRA_LOAD(Resource, index)
-    public const string Store = "LIBRA_STORE";             // LIBRA_STORE(Resource, coord, value)
-    public const string SampleLevel = "LIBRA_SAMPLE_LEVEL"; // LIBRA_SAMPLE_LEVEL(Resource, uv, lod)
-    public const string Const = "LIBRA_CONST";             // LIBRA_CONST(Constant)
-    public const string Splat4 = "LIBRA_SPLAT4";           // LIBRA_SPLAT4(scalar) -> float4
-    public const string Transform = "LIBRA_TRANSFORM";     // LIBRA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v
-    public const string Count = "LIBRA_COUNT";             // LIBRA_COUNT(BufferResource) -> uint element count
-    public const string AtomicAdd = "LIBRA_ATOMIC_ADD";    // LIBRA_ATOMIC_ADD(RwBuffer of uint, index, value) -> the value before the add
-    public const string AtomicCompareExchange = "LIBRA_ATOMIC_COMPARE_EXCHANGE"; // (RwBuffer of uint, index, compare, value) -> the value before; stores value only if it was compare
-    public const string AtomicOr = "LIBRA_ATOMIC_OR";      // LIBRA_ATOMIC_OR(RwBuffer of uint, index, value) -> the value before the or
-    public const string Discard = "LIBRA_DISCARD";         // LIBRA_DISCARD; in pixel code
-    public const string Insert = "LIBRA_INSERT";           // LIBRA_INSERT(name) on its own line
-    public const string Declarations = "LIBRA_DECLARATIONS"; // resource declarations go here (default: top)
-    public const string Kernels = "LIBRA_KERNELS";         // the rest of the file is compute-only (kernel *Main functions)
-    public const string ContextParams = "LIBRA_CONTEXT_PARAMS";
-    public const string ContextArgs = "LIBRA_CONTEXT_ARGS";
-    public const string Unroll = "LIBRA_UNROLL";
-    public const string Loop = "LIBRA_LOOP";
+    public const string Load = "LIBERA_LOAD";               // LIBERA_LOAD(Resource, index)
+    public const string Store = "LIBERA_STORE";             // LIBERA_STORE(Resource, coord, value)
+    public const string SampleLevel = "LIBERA_SAMPLE_LEVEL"; // LIBERA_SAMPLE_LEVEL(Resource, uv, lod)
+    public const string Const = "LIBERA_CONST";             // LIBERA_CONST(Constant)
+    public const string Splat4 = "LIBERA_SPLAT4";           // LIBERA_SPLAT4(scalar) -> float4
+    public const string Transform = "LIBERA_TRANSFORM";     // LIBERA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v
+    public const string Count = "LIBERA_COUNT";             // LIBERA_COUNT(BufferResource) -> uint element count
+    public const string AtomicAdd = "LIBERA_ATOMIC_ADD";    // LIBERA_ATOMIC_ADD(RwBuffer of uint, index, value) -> the value before the add
+    public const string AtomicCompareExchange = "LIBERA_ATOMIC_COMPARE_EXCHANGE"; // (RwBuffer of uint, index, compare, value) -> the value before; stores value only if it was compare
+    public const string AtomicOr = "LIBERA_ATOMIC_OR";      // LIBERA_ATOMIC_OR(RwBuffer of uint, index, value) -> the value before the or
+    public const string Discard = "LIBERA_DISCARD";         // LIBERA_DISCARD; in pixel code
+    public const string Insert = "LIBERA_INSERT";           // LIBERA_INSERT(name) on its own line
+    public const string Declarations = "LIBERA_DECLARATIONS"; // resource declarations go here (default: top)
+    public const string Kernels = "LIBERA_KERNELS";         // the rest of the file is compute-only (kernel *Main functions)
+    public const string ContextParams = "LIBERA_CONTEXT_PARAMS";
+    public const string ContextArgs = "LIBERA_CONTEXT_ARGS";
+    public const string Unroll = "LIBERA_UNROLL";
+    public const string Loop = "LIBERA_LOOP";
 
     private static readonly (Regex Pattern, string Message)[] Rules =
     [
-        (new(@"\[\s*(unroll|loop)\s*\]"), "write LIBRA_UNROLL / LIBRA_LOOP instead of [unroll] / [loop]"),
-        (new(@"\.\s*(SampleLevel|Sample|Load|GetDimensions)\s*\("), "read textures with LIBRA_SAMPLE_LEVEL / LIBRA_LOAD"),
+        (new(@"\[\s*(unroll|loop)\s*\]"), "write LIBERA_UNROLL / LIBERA_LOOP instead of [unroll] / [loop]"),
+        (new(@"\.\s*(SampleLevel|Sample|Load|GetDimensions)\s*\("), "read textures with LIBERA_SAMPLE_LEVEL / LIBERA_LOAD"),
         (new(@"\bmul\s*\("), "mul() is not portable yet (matrix conventions differ)"),
         (new(@"\bstatic\s+const\b[^;=]*\["), "static const arrays are not portable"),
         (new(@"\b(SV_\w+)\b"), "system values belong to the backend's entry point"),
         (new(@"#\s*pragma\b"), "pragmas belong to the backend"),
         (new(@"\b(any|all)\s*\([^()]*(<|>|==|!=)"), "vector comparisons differ between HLSL and GLSL; compare components"),
         (new(@"\bcase\s+-?\d+\s*:"), "case labels need a u suffix (Godot does not convert int to uint)"),
-        (new(@"\bclip\s*\(|\bdiscard\b"), "write LIBRA_DISCARD instead of clip() / discard"),
+        (new(@"\bclip\s*\(|\bdiscard\b"), "write LIBERA_DISCARD instead of clip() / discard"),
         (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point"),
         (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
             "reserved word in GLSL or the Godot shading language"),

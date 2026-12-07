@@ -26,7 +26,7 @@ namespace liberafx::topology {
 // All buffers and written must be caller-owned and non-overlapping. On failure
 // written is zero and output is unchanged. No allocation, retained pointers,
 // simulation access, synchronization or renderer submission.
-LIBRA_RUNTIME_CORE_API Result convertCpuTopologyEvents(NodeRef domain,
+LIBERA_RUNTIME_CORE_API Result convertCpuTopologyEvents(NodeRef domain,
     const CpuParticleLifecycleEvent* events, std::size_t eventCount,
     SequentialEvent* output, std::size_t outputCapacity,
     std::size_t& written) noexcept;

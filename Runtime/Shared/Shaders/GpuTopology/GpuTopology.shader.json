@@ -5,10 +5,10 @@
   "schemaVersion": 1,
   "id": "gpu-topology",
   "version": 1,
-  "prefix": "LibraGpuTopology",
+  "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LibraTopologyParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaTopologyParticle" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, width).
     { "name": "History", "kind": "rwBuffer", "type": "float4" },
     // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive).
@@ -49,9 +49,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuTopologyBuild.usf" },
-        "unity": { "path": "Runtime/Resources/LibraGpuTopology.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopology.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopology" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyBuild.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopology.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopology.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopology" }
       }
     }
   }

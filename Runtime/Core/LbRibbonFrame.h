@@ -12,7 +12,7 @@ inline auto cross(Vec3 a, Vec3 b) -> Vec3
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 inline auto length(Vec3 a) -> double { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
-inline auto position(const LibraRibbonPoint& p) -> Vec3 { return {p.x, p.y, p.z}; }
+inline auto position(const LiberaRibbonPoint& p) -> Vec3 { return {p.x, p.y, p.z}; }
 inline auto normalized(Vec3 value) -> Vec3
 {
     auto magnitude = length(value);
@@ -28,8 +28,8 @@ struct Frame { Vec3 tangent, side; };
 // previous/current/next are distinct neighbors; at an endpoint the missing
 // neighbor is represented by current. A 180-degree reversal uses the
 // outgoing direction, matching Ribbon's existing behavior.
-inline auto frame(const LibraRibbonPoint* points, uint32_t previous, uint32_t current,
-    uint32_t next, const LibraRibbonOptions& options) -> Frame
+inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t current,
+    uint32_t next, const LiberaRibbonOptions& options) -> Frame
 {
     auto p = position(points[current]);
     auto direction = next != current ? subtract(position(points[next]), p)

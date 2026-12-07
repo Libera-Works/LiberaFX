@@ -14,7 +14,7 @@ public static class PreviewConnectionInvitation
             throw new ArgumentException("Invalid preview connection information.");
         return JsonSerializer.Serialize(new
         {
-            type = "librafx_preview_connection", version = 1, host = uri.Host, port = uri.Port,
+            type = "liberafx_preview_connection", version = 1, host = uri.Host, port = uri.Port,
             accessToken, certificateFingerprint
         });
     }

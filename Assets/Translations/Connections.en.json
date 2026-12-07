@@ -1,7 +1,7 @@
 {
   "Connections.Title": "Preview connections",
   "Connections.Hint": "Connected engines and viewers. Reconnect targets only the selected editor; unsupported peers are never silently redirected.",
-  "Connections.ConnectHint": "On Windows, find a local viewer below, or click Connect to Libra in Unreal's LIBERA FX Preview. Startup connection is an opt-in viewer setting. Manual connection information contains a temporary access token; do not share or save it.",
+  "Connections.ConnectHint": "On Windows, find a local viewer below, or click Connect to Libera in Unreal's LIBERA FX Preview. Startup connection is an opt-in viewer setting. Manual connection information contains a temporary access token; do not share or save it.",
   "Connections.FindViewers": "Find local viewers",
   "Connections.AvailableViewers": "Available local viewers",
   "Connections.ConnectViewer": "Connect selected viewer",

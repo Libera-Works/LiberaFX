@@ -1,0 +1,130 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+
+// Ribbon Draw of particles (#82 W3-2) in a real Unreal world: the CPU fountain
+// alone, with a Trail and with a Chain of its particles drawn by Ribbon Draw.
+// The particles are identical (same seed), so the ribbon's geometry is the
+// difference in submitted bytes. Fixtures: `CommentImageSmokeTests --topology-fixtures <new dir>`.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaTopologyRibbonTest, "Libera.Runtime.TopologyRibbon",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaTopologyRibbonTest::RunTest(const FString &)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaTopologyFixtures="), directory))
+    {
+        AddWarning(TEXT("Topology fixtures not supplied; pass -LiberaTopologyFixtures=<dir> to execute this test."));
+        return true;
+    }
+    auto init = UWorld::InitializationValues()
+                    .AllowAudioPlayback(false)
+                    .CreatePhysicsScene(false)
+                    .RequiresHitProxies(false)
+                    .CreateNavigation(false)
+                    .CreateAISystem(false)
+                    .ShouldSimulatePhysics(false);
+    auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world))
+    {
+        return false;
+    }
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+    };
+    auto *material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    material->BlendMode = BLEND_Additive;
+    material->TwoSided = true;
+    material->SetShadingModel(MSM_Unlit);
+    auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+    auto *texture = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
+    texture->ParameterName = TEXT("Texture");
+    texture->Texture = white;
+    material->GetExpressionCollection().AddExpression(texture);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
+    auto needsRecompile = false;
+    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->PostEditChange();
+
+    const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain")};
+    ULiberaSpawnableComponent *effects[3] = {};
+    for (auto i = 0; i < 3; ++i)
+    {
+        TArray<uint8> bytes;
+        if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(names[i]) + TEXT(".lfxp")))))
+        {
+            return false;
+        }
+        auto *package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        auto *actor = world->SpawnActor<AActor>();
+        auto *root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectAxes = FIntVector(1, 2, 3);
+        effect->HostUnitsPerMetre = 1;
+        auto *camera = NewObject<UCameraComponent>(actor);
+        camera->RegisterComponent();
+        camera->SetWorldLocation(FVector(0, -10, 1));
+        effect->EffectCameraOverride = camera;
+        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), material});
+        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), material});
+        effect->AssetBindings.Add({TEXT("builtin:ribbon"), material});
+        effect->AssetBindings.Add({TEXT("/Game/T_Ribbon"), white});
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        const auto prepared = effect->PrewarmEffect();
+        const auto played = effect->Play();
+        AddInfo(FString::Printf(TEXT("%s prepare=%d play=%d detail=%s"), names[i], static_cast<int32>(prepared),
+                                static_cast<int32>(played), *effect->LastError));
+        if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        effects[i] = effect;
+    }
+    uint64 bytes[3] = {};
+    for (auto step = 0; step < 30; ++step)
+    {
+        for (auto *effect : effects)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+        }
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    }
+    FlushRenderingCommands();
+    for (auto i = 0; i < 3; ++i)
+    {
+        TestEqual(FString::Printf(TEXT("%s advanced"), names[i]), effects[i]->LastResult, ELiberaRuntimeResult::Ok);
+        TestTrue(FString::Printf(TEXT("%s has no error (%s)"), names[i], *effects[i]->LastError), effects[i]->LastError.IsEmpty());
+        int32 logical = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
+        effects[i]->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, live, capacity, bytes[i]);
+        AddInfo(FString::Printf(TEXT("%s: primitives=%d live=%d bytes=%llu"), names[i], primitives, live, bytes[i]));
+        TestTrue(FString::Printf(TEXT("%s has live particles"), names[i]), live > 2);
+    }
+    TestTrue(TEXT("The Trail ribbon submits geometry"), bytes[1] > bytes[0]);
+    TestTrue(TEXT("The Chain ribbon submits geometry"), bytes[2] > bytes[0]);
+    return true;
+}
+#endif

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
@@ -48,14 +48,14 @@ internal static class WorldFieldTests
         try
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var create = Export<CreateHost>("libra_spawnable_host_create");
-            var release = Export<Release>("libra_spawnable_host_release");
-            var setWorld = Export<SetWorld>("libra_spawnable_host_set_world_matrix");
-            var count = Export<Count>("libra_spawnable_host_cpu_particle_count");
-            var particle = Export<Particle>("libra_spawnable_host_cpu_particle_at");
-            var createWorld = Export<CreateWorld>("libra_effect_world_create");
-            var advanceWorld = Export<AdvanceWorld>("libra_effect_world_advance");
-            var releaseWorld = Export<ReleaseWorld>("libra_effect_world_release");
+            var create = Export<CreateHost>("libera_spawnable_host_create");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var setWorld = Export<SetWorld>("libera_spawnable_host_set_world_matrix");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+            var createWorld = Export<CreateWorld>("libera_effect_world_create");
+            var advanceWorld = Export<AdvanceWorld>("libera_effect_world_advance");
+            var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
             var crystalBytes = SpawnableGroupPackageBinary.Serialize(crystalPackage);
             var auraBytes = SpawnableGroupPackageBinary.Serialize(auraPackage);
             Check(create(crystalBytes, (ulong)crystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var crystalHost));
@@ -101,7 +101,7 @@ internal static class WorldFieldTests
                 Require(Near(far[0], -.5 * 2) && Near(far[3], .5), $"The far Aura particle is pulled with weight 0.5: {string.Join(", ", far)}");
 
                 // Advanced on its own (outside an EffectWorld) a host sees an empty world.
-                Check(Export<Advance>("libra_spawnable_host_advance")(auraHost, .3, .1));
+                Check(Export<Advance>("libera_spawnable_host_advance")(auraHost, .3, .1));
                 var alone = Color(auraHost, aura, "Aura", 1);
                 Require(alone[0] == 0 && alone[3] == 0, $"Outside an EffectWorld nothing is collected: {string.Join(", ", alone)}");
 
@@ -112,7 +112,7 @@ internal static class WorldFieldTests
                 Check(create(gpuBytes, (ulong)gpuBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var gpuHost));
                 try
                 {
-                    var gpuData = Export<GpuData>("libra_spawnable_host_world_field_gpu_data");
+                    var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
                     for (var step = 0; step < 3; ++step)
                     {
                         frames[0] = new EffectFrame { Host = gpuHost, Time = 1 + step * .1, Delta = step == 0 ? 0 : .1 };
@@ -199,10 +199,10 @@ internal static class WorldFieldTests
         try
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var create = Export<CreateHost>("libra_spawnable_host_create");
-            var release = Export<Release>("libra_spawnable_host_release");
-            var advance = Export<Advance>("libra_spawnable_host_advance");
-            var read = Export<FieldRead>("libra_spawnable_host_cpu_field_read");
+            var create = Export<CreateHost>("libera_spawnable_host_create");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var read = Export<FieldRead>("libera_spawnable_host_cpu_field_read");
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var snapshots = Marshal.AllocHGlobal(80 * 512);
@@ -248,7 +248,7 @@ internal static class WorldFieldTests
     }
 
     // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field Graph.
-    // Unreal acceptance (Libra.Runtime.WorldField): the Crystal and Aura
+    // Unreal acceptance (Libera.Runtime.WorldField): the Crystal and Aura
     // packages plus their CPU system ids, one "name lfxp-file system-guid" per line.
     public static void WriteFixtures(string directory)
     {
@@ -267,7 +267,7 @@ internal static class WorldFieldTests
             lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
         }
         File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
-        // W6-3 (Libra.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
+        // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = Crystal();
         File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crystal)));
@@ -384,8 +384,8 @@ internal static class WorldFieldTests
         Require(aura is not null && aura["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki"]) &&
             (double)aura["cell"]! == 0.5 && (int)aura["slots"]! == GpuFieldReadback.Slots, "A GPU system of a tagged effect is a Field source.");
         // Node tags join the effect's; an untagged system in an untagged effect is not a source (zero cost).
-        var own = Source(WithGpuSystem(Aura(), ["Libra.Debris"], cell: 2));
-        Require(own!["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki", "Libra.Debris"]) && (double)own["cell"]! == 2,
+        var own = Source(WithGpuSystem(Aura(), ["Libera.Debris"], cell: 2));
+        Require(own!["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki", "Libera.Debris"]) && (double)own["cell"]! == 2,
             "A GPU system's own tags join the effect's.");
         Require(Source(WithGpuSystem(Crystal(), [])) is null, "An untagged GPU system reads nothing back.");
         Expect(() => SpawnableGroupPackage.Compile(WithGpuSystem(Aura(), [], cell: 0)), "Field readback cell");
@@ -396,7 +396,7 @@ internal static class WorldFieldTests
         Require(GpuFieldReadback.Sources(crystal, collector).Count == 0, "Exclude this effect skips the document's own GPU systems.");
         var including = collector with { Parameters = [.. collector.Parameters!.Where(p => p.Id != "excludeSelf"), Parameter("excludeSelf", "bool", false)] };
         Require(GpuFieldReadback.Sources(crystal, including).Count == 1, "A collector that includes this effect reads its Ki.Spark GPU system back.");
-        Require(GpuFieldReadback.Sources(WithGpuSystem(Crystal(), ["Libra.Debris"]), including).Count == 0, "Other tags are not read back.");
+        Require(GpuFieldReadback.Sources(WithGpuSystem(Crystal(), ["Libera.Debris"]), including).Count == 0, "Other tags are not read back.");
         Require(GpuFieldReadback.TransferBytes == 16 + 1024 * 20, "One readback is the 1024-slot table.");
         var gpuKi = Source(GpuKi());
         Require(gpuKi is not null && gpuKi["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki.Spark"]), "A GPU-only tagged effect is a Field source.");
@@ -449,7 +449,7 @@ internal static class WorldFieldTests
         return graph with { Nodes = [.. graph.Nodes, gpu] };
     }
 
-    // Crystal: publishes "Pull" (tag Libra.Attractor, radius 10, strength 2) and
+    // Crystal: publishes "Pull" (tag Libera.Attractor, radius 10, strength 2) and
     // collects "Ki" particles within 4.5. Its one particle records the Ki field.
     private static GraphSnapshot Crystal()
     {
@@ -464,7 +464,7 @@ internal static class WorldFieldTests
                 new(rgba.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
         });
         var graph = new GraphSnapshot([system], []);
-        graph = WithField(graph, Field("WorldFieldPublishAttractor", "Pull", ["Libra.Attractor"], ("radius", 10d), ("strength", 2d)));
+        graph = WithField(graph, Field("WorldFieldPublishAttractor", "Pull", ["Libera.Attractor"], ("radius", 10d), ("strength", 2d)));
         return WithField(graph, Field("WorldFieldCollectParticles", "Ki", ["Ki"], ("radius", 4.5d)));
     }
 
@@ -490,7 +490,7 @@ internal static class WorldFieldTests
                 new(force.Id, rgba.Id, "b", "z"), new(field.Id, rgba.Id, "a", "influence"),
                 new(rgba.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
         }, burst: 2);
-        var graph = WithField(new GraphSnapshot([system], []), Field("WorldFieldCollectFields", "World", ["Libra.Attractor"]));
+        var graph = WithField(new GraphSnapshot([system], []), Field("WorldFieldCollectFields", "World", ["Libera.Attractor"]));
         var container = GraphLayers.Find(graph, GraphLayer.Field)!;
         return graph with
         {

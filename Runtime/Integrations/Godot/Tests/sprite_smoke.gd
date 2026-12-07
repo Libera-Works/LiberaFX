@@ -16,7 +16,7 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://composition.lfxp")
 	if not check(not package.is_empty(), "Compiler-produced sprite composition package exists"):
 		return
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
@@ -43,7 +43,7 @@ func run() -> void:
 
 	var scope: Node3D
 	for child in player.get_children():
-		if child is Node3D and str(child.name).begins_with("LibraFxRootScope"):
+		if child is Node3D and str(child.name).begins_with("LiberaFxRootScope"):
 			scope = child
 			break
 	if not check(scope != null, "Root render scope exists"):

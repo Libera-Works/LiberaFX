@@ -4,13 +4,13 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Assets;
 
-// Merges the Core tag list shipped with Libra and the active project's
+// Merges the Core tag list shipped with Libera and the active project's
 // Project.tags.json (in its group library folder). Reloaded at startup, when
 // the active project changes, and when the project list file changes on disk.
 public sealed class TagCatalog : IDisposable
 {
     public const string ProjectFileName = "Project.tags.json";
-    private static LibraTagRegistry _current = LoadCore(out _) is { } core ? LibraTagRegistry.Merge([core]) : LibraTagRegistry.Empty;
+    private static LiberaTagRegistry _current = LoadCore(out _) is { } core ? LiberaTagRegistry.Merge([core]) : LiberaTagRegistry.Empty;
     private readonly TeamProfilesService _profiles;
     private FileSystemWatcher? _watcher;
     private string? _watchedDirectory;
@@ -21,8 +21,8 @@ public sealed class TagCatalog : IDisposable
     public static TagCatalog? Shared { get; private set; }
 
     // The registry the last created catalog loaded (Core only until then).
-    public static LibraTagRegistry Current => Volatile.Read(ref _current);
-    public LibraTagRegistry Registry { get; private set; } = Current;
+    public static LiberaTagRegistry Current => Volatile.Read(ref _current);
+    public LiberaTagRegistry Registry { get; private set; } = Current;
     public string Warnings => string.Join(Environment.NewLine, Registry.Diagnostics);
     public string? ProjectFile => _profiles.Active.GroupDirectory is { Length: > 0 } directory ? Path.Combine(directory, ProjectFileName) : null;
     public event EventHandler? Changed;
@@ -35,33 +35,33 @@ public sealed class TagCatalog : IDisposable
         Refresh();
     }
 
-    public static LibraTagList LoadCore(out string source)
+    public static LiberaTagList LoadCore(out string source)
     {
         source = "Core.tags.json";
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Tags", source);
         try
         {
-            if (File.Exists(path)) return LibraTagList.Parse(source, File.ReadAllBytes(path));
+            if (File.Exists(path)) return LiberaTagList.Parse(source, File.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         using var stream = BuiltInAssets.Open("Tags", "Core.tags");
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
-        return LibraTagList.Parse(source, memory.ToArray());
+        return LiberaTagList.Parse(source, memory.ToArray());
     }
 
     public void Refresh()
     {
         if (_disposed) return;
-        var lists = new List<LibraTagList> { LoadCore(out _) };
+        var lists = new List<LiberaTagList> { LoadCore(out _) };
         var extra = new List<string>();
         if (ProjectFile is { } project && File.Exists(project))
         {
-            try { lists.Add(LibraTagList.Parse(ProjectFileName, File.ReadAllBytes(project))); }
+            try { lists.Add(LiberaTagList.Parse(ProjectFileName, File.ReadAllBytes(project))); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { extra.Add($"{ProjectFileName}: {ex.Message}"); }
         }
-        var registry = LibraTagRegistry.Merge(lists);
-        if (extra.Count > 0) registry = LibraTagRegistry.Merge([.. lists, new LibraTagList(ProjectFileName, [], [], extra)]);
+        var registry = LiberaTagRegistry.Merge(lists);
+        if (extra.Count > 0) registry = LiberaTagRegistry.Merge([.. lists, new LiberaTagList(ProjectFileName, [], [], extra)]);
         Registry = registry;
         Volatile.Write(ref _current, registry);
         try { UpdateWatcher(); }
@@ -74,15 +74,15 @@ public sealed class TagCatalog : IDisposable
     public void AddProjectTag(string tag, string description = "")
     {
         tag = tag ?? string.Empty;
-        if (LibraTag.Error(tag) is { } error) throw new ArgumentException(error, nameof(tag));
+        if (LiberaTag.Error(tag) is { } error) throw new ArgumentException(error, nameof(tag));
         if (Registry.Contains(tag)) return;
         var file = ProjectFile ?? throw new InvalidOperationException("Set the project's group library folder before adding project tags.");
-        var existing = File.Exists(file) ? LibraTagList.Parse(ProjectFileName, File.ReadAllBytes(file)) : new LibraTagList(ProjectFileName, [], [], []);
+        var existing = File.Exists(file) ? LiberaTagList.Parse(ProjectFileName, File.ReadAllBytes(file)) : new LiberaTagList(ProjectFileName, [], [], []);
         if (existing.Diagnostics.Count > 0)
             throw new InvalidDataException("Fix the project tag list before adding tags: " + existing.Diagnostics[0]);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temporary = file + ".tmp";
-        File.WriteAllText(temporary, LibraTagList.Serialize([.. existing.Tags, new LibraTagEntry(tag, description.Trim(), ProjectFileName)], existing.Redirects));
+        File.WriteAllText(temporary, LiberaTagList.Serialize([.. existing.Tags, new LiberaTagEntry(tag, description.Trim(), ProjectFileName)], existing.Redirects));
         File.Move(temporary, file, overwrite: true);
         Refresh();
     }

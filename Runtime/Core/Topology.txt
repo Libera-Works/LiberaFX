@@ -43,7 +43,7 @@ identity. Do not mix separately allocated scope domains without a collision-free
 host policy.
 
 The opt-in snapshot is also exposed by
-`libra_spawnable_host_cpu_topology_snapshot` and Unity
+`libera_spawnable_host_cpu_topology_snapshot` and Unity
 `NativeSpawnableHostBase.CpuTopologySnapshot`. Both require the current host
 generation and separate caller-owned output and scratch. The C ABI uses
 8-byte-aligned raw scratch of at least 104 bytes per output-capacity entry;
@@ -72,7 +72,7 @@ generation/identity scheme is needed before GPU integration.
 ## Particle ribbons
 
 Particle Trail and Chain ribbons are drawn by the Topology graph's Ribbon Draw
-through `libra_ribbon_topology_*` (see `LbRibbonDraw.h`). The former private
+through `libera_ribbon_topology_*` (see `LbRibbonDraw.h`). The former private
 CPU Ribbon owner, playback, queue and consumer APIs were removed in #82 W3-2.
 
 ## Sequential lifecycle producer and C++ host boundary

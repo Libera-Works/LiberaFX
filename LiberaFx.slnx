@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/Gpu/">
-    <Project Path="Gpu/LibraGpu.Core/LibraGpu.Core.csproj" />
+    <Project Path="Gpu/LiberaGpu.Core/LiberaGpu.Core.csproj" />
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/BundledInspector.ColorRgb/BundledInspector.ColorRgb.csproj" />

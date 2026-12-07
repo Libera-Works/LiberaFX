@@ -179,7 +179,7 @@ failure, out-of-order completion or logical cancellation. This is diagnostic
 infrastructure for an eventual author-visible effect workflow, not a delivered
 authoring or spatial rendering feature.
 
-LibraFxGodotGpuSelected.inc is included inside Impl only with TEST_HOOKS.
+LiberaFxGodotGpuSelected.inc is included inside Impl only with TEST_HOOKS.
 stageFromExpectedSource calls the existing recordInactiveFrame and derives the
 expected nine-word tuple from actual source particle/receipt readback and the
 recorded admission range. It retains the expected snapshot and its scope and
@@ -419,7 +419,7 @@ strictly private subset: an exclusively owned native offscreen 3D scene.
 It is NOT permission for ordinary SceneTree/World3D/MultiMesh attachment.
 attachEmitter still refuses selected owners. Normal playback is unchanged.
 
-LibraFxGodotGpuSpatial.inc creates an ACTUAL RenderingServer scenario, viewport,
+LiberaFxGodotGpuSpatial.inc creates an ACTUAL RenderingServer scenario, viewport,
 camera, environment and instance, using the existing selected billboard shader,
 real GPU simulation output, expected receipt/header and native MultiMesh.
 The 64x64 viewport is never attached to a screen or foreign viewport. No node,

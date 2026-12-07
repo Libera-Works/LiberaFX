@@ -11,7 +11,7 @@
         KeyDown="OnMainKeyDown"
         x:DataType="vmMain:MainViewModel"
         Title="LIBERA FX"
-        Icon="avares://LiberaFx/Assets/Brand/LibraFx.ico"
+        Icon="avares://LiberaFx/Assets/Brand/LiberaFx.ico"
         Background="{DynamicResource EffectWindowBackgroundBrush}">
 
     <Design.DataContext>

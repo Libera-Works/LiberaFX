@@ -165,7 +165,7 @@ try {
             Copy-Item -LiteralPath (Join-Path $nativeBuild 'Release\liberafx_native.dll') -Destination (Join-Path $dllDir 'liberafx_native.dll')
             & (Join-Path $repository 'Tools\Stage-CopyReadyEngineFolder.ps1') -Engine Unity -ArtifactRoot $unityOut
             & (Join-Path $repository 'Tests\Verify-EngineSdkPackaging.ps1') -Engine Unity -ArtifactRoot $unityOut
-            $script:stagedUnityArtifact = Join-Path $unityOut 'works.libra.liberafx'
+            $script:stagedUnityArtifact = Join-Path $unityOut 'works.libera.liberafx'
             'Unity binary package verified (PE exports/imports, .meta, layout)'
         }
 
@@ -219,7 +219,7 @@ try {
                 [IO.File]::WriteAllText((Join-Path $proj 'Packages\manifest.json'),
                     '{"dependencies":{"com.unity.modules.jsonserialize":"1.0.0"}}',
                     [Text.UTF8Encoding]::new($false))
-                Copy-Item -LiteralPath $stagedUnityArtifact -Destination (Join-Path $proj 'Packages\works.libra.liberafx') -Recurse
+                Copy-Item -LiteralPath $stagedUnityArtifact -Destination (Join-Path $proj 'Packages\works.libera.liberafx') -Recurse
                 $logFile = Join-Path $workRoot 'unity-batch.log'
                 & $unityPath -batchmode -quit -nographics -noUpm -disable-assembly-updater -projectPath $proj -logFile $logFile
                 if ($LASTEXITCODE -ne 0) {

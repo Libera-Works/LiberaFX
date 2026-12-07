@@ -85,7 +85,7 @@ internal static class PreviewTelemetryTests
     {
         var history = new PreviewProfileHistory();
         PreviewProfile Sample(ulong id, ulong calls, ulong exclusive, long program = 1) =>
-            new(program, id, 0, new[] { new PreviewMetric("Libra.Node", Node, calls, exclusive, exclusive, 1, exclusive) });
+            new(program, id, 0, new[] { new PreviewMetric("Libera.Node", Node, calls, exclusive, exclusive, 1, exclusive) });
         history.Add(Sample(1, 2, 2_000_000), 10);
         Require(history.Samples.Single().Baseline && history.Samples.Single().TotalMs == 0 &&
             history.Samples.Single().CumulativeMs == 2, "First cumulative counters must not invent interval work.");
@@ -114,7 +114,7 @@ internal static class PreviewTelemetryTests
     {
         var history = new PreviewProfileHistory();
         void Add(ulong id) => history.Add(new PreviewProfile(1, id, 0,
-            new[] { new PreviewMetric("Libra.Node", Node, id, id * 1_000_000, id * 1_000_000, 1, 1_000_000) }), id);
+            new[] { new PreviewMetric("Libera.Node", Node, id, id * 1_000_000, id * 1_000_000, 1, 1_000_000) }), id);
         Add(1);
         Add(2);
         var chart = new ProfilerHistoryChart();
@@ -138,7 +138,7 @@ internal static class PreviewTelemetryTests
 
     private static void VerifySettingsPersistence()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "librafx-profiler-settings-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Path.GetTempPath(), "liberafx-profiler-settings-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "preview-profiler.json");
         try
@@ -233,7 +233,7 @@ internal static class PreviewTelemetryTests
         var store = model.PreviewTelemetry;
         var id = Guid.NewGuid();
         store.Connect(id, 3, _ => Task.CompletedTask);
-        var settingsDirectory = Path.Combine(Path.GetTempPath(), "librafx-profiler-panel-" + Guid.NewGuid().ToString("N"));
+        var settingsDirectory = Path.Combine(Path.GetTempPath(), "liberafx-profiler-panel-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(settingsDirectory);
         var settingsPath = Path.Combine(settingsDirectory, "preview-profiler.json");
         var savedSettings = new PreviewProfilerSettings(false, true, 1400);

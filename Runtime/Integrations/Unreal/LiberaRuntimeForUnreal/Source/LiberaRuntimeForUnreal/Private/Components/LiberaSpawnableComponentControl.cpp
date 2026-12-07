@@ -1,0 +1,286 @@
+// Game-facing control: signals, game and node properties, owner matrix, time scale, instance targets and values.
+#include "LiberaSpawnableComponent.h"
+#include "LiberaSpawnableComponentPrivate.h"
+
+auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (!nodeId.IsValid()) return Report(ELiberaRuntimeResult::InvalidArgument);
+    auto generation = HostGeneration;
+    uint8 bytes[16]{};
+    LiberaNodeIdBytes(nodeId, bytes);
+#if PLATFORM_WINDOWS
+    if (DebugState) {
+        if (EventDrainDepth) return ELiberaRuntimeResult::Busy;
+        auto request = liberafx::host::SpawnableDebugJob::Request{};
+        request.operation = liberafx::host::SpawnableDebugOperation::Signal;
+        FMemory::Memcpy(request.node.data(), bytes, 16);
+        auto result = DebugState->Submit(request);
+        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
+        return ToLiberaResult(result);
+    }
+#endif
+    auto result = NativeHost->dispatchSignal(bytes);
+    DrainEvents();
+    if (generation != HostGeneration || !RefreshRendering()) return LastResult;
+    return Report(ToLiberaResult(result));
+}
+
+auto ULiberaSpawnableComponent::FireGameSignal(const FString& name) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
+    auto generation = HostGeneration;
+    auto utf8Name = FTCHARToUTF8(*name);
+#if PLATFORM_WINDOWS
+    if (DebugState) {
+        if (EventDrainDepth) return ELiberaRuntimeResult::Busy;
+        auto request = liberafx::host::SpawnableDebugJob::Request{};
+        if (static_cast<size_t>(utf8Name.Length()) >= request.name.size()) return ELiberaRuntimeResult::InvalidArgument;
+        request.operation = liberafx::host::SpawnableDebugOperation::GameSignal;
+        FMemory::Memcpy(request.name.data(), utf8Name.Get(), utf8Name.Length());
+        auto result = DebugState->Submit(request);
+        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
+        return ToLiberaResult(result);
+    }
+#endif
+    auto result = NativeHost->fireGameSignal(utf8Name.Get());
+    DrainEvents();
+    if (generation != HostGeneration || !RefreshRendering()) return LastResult;
+    return Report(ToLiberaResult(result));
+}
+
+auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (name.IsEmpty() || values.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto utf8Name = FTCHARToUTF8(*name);
+    return Report(ToLiberaResult(NativeHost->setGameProperty(utf8Name.Get(), values.GetData(), values.Num())));
+}
+
+liberafx::CoordinateBasis ULiberaSpawnableComponent::EffectCoordinateBasis() const
+{
+    return NativeHost ? NativeHost->coordinateBasis() :
+        liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+}
+
+FMatrix ULiberaSpawnableComponent::EffectToHostMatrix() const
+{
+    const auto coordinates = NativeHost ? NativeHost->coordinateBasis() :
+        liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+    auto lanes = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    if (liberafx::convertCoordinates(coordinates, liberafx::SpatialValueKind::CanonicalDrawTransform,
+        true, lanes.data(), lanes.size(), lanes.data()) != liberafx::Result::Ok) return FMatrix::Identity;
+    auto matrix = FMatrix::Identity;
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) matrix.M[column][row] = lanes[row * 4 + column];
+    return matrix;
+}
+
+auto ULiberaSpawnableComponent::SetGameBoolProperty(const FString& name, bool value) -> ELiberaRuntimeResult
+{
+    return SetGameProperty(name, TArray<double>{value ? 1.0 : 0.0});
+}
+
+auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (values.Num() != 16) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    return Report(ToLiberaResult(NativeHost->setOwnerMatrix(values.GetData(), values.Num())));
+}
+
+auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (NativeHost) {
+        const auto result = NativeHost->setTimeScale(ratio);
+        if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    }
+    PlayRate = ratio;
+    return Report(ELiberaRuntimeResult::Ok);
+}
+
+auto ULiberaSpawnableComponent::SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
+    uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue) -> ELiberaRuntimeResult
+{
+    if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
+    auto update = liberafx::host::ParameterDeltaUpdate{};
+    if (containerId.IsValid()) LiberaNodeIdBytes(containerId, update.containerId);
+    LiberaNodeIdBytes(nodeId, update.nodeId);
+    update.inputSlot = inputSlot;
+    update.component = component;
+    update.isInt32 = isInt32;
+    update.intValue = intValue;
+    update.floatValue = floatValue;
+    return SetNodeParameters(&update, 1);
+}
+
+auto ULiberaSpawnableComponent::SetNodeParameters(
+    const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!updates && updateCount != 0) return ELiberaRuntimeResult::InvalidArgument;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto* current = NativeHost.Get();
+    auto generation = HostGeneration;
+    auto result = current->setNodeParameters(updates, updateCount);
+    if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    if (!bIsPlaying)
+    {
+        result = current->advance(RealTimeSeconds, 0);
+        if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+        auto snapshot = current->timeSnapshot();
+        RealTimeSeconds = snapshot.realTime;
+        TimeSeconds = snapshot.effectTime;
+        DrainEvents();
+        if (NativeHost.Get() != current || HostGeneration != generation) return LastResult;
+        if (!RefreshRendering()) return LastResult;
+    }
+    return Report(ELiberaRuntimeResult::Ok);
+}
+
+auto ULiberaSpawnableComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    generation = 0;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto scope = liberafx::SpawnableScope{};
+    scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, scope.containerId);
+    scope.instanceId = static_cast<uint64>(instanceId);
+    auto target = liberafx::SpawnableDebugTarget{};
+    auto result = NativeHost->debugTarget(scope, target);
+    if (result == liberafx::Result::Ok) generation = static_cast<int64>(target.hostGeneration);
+    return ToLiberaResult(result);
+}
+
+auto ULiberaSpawnableComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto target = liberafx::SpawnableDebugTarget{};
+    target.hostGeneration = static_cast<uint64>(generation);
+    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, target.scope.containerId);
+    target.scope.instanceId = static_cast<uint64>(instanceId);
+    auto utf8 = FTCHARToUTF8(*name);
+    return ToLiberaResult(NativeHost->setInstanceProperty(target, utf8.Get(), values.GetData(), values.Num()));
+}
+
+auto ULiberaSpawnableComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    values.Reset();
+    if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto target = liberafx::SpawnableDebugTarget{};
+    target.hostGeneration = static_cast<uint64>(generation);
+    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, target.scope.containerId);
+    target.scope.instanceId = static_cast<uint64>(instanceId);
+    auto utf8 = FTCHARToUTF8(*name);
+    auto lanes = std::array<double, 16>{};
+    auto width = uint8{};
+    auto result = NativeHost->instanceProperty(target, utf8.Get(), lanes.data(), width);
+    if (result == liberafx::Result::Ok) values.Append(lanes.data(), width);
+    return ToLiberaResult(result);
+}
+
+auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+#if PLATFORM_WINDOWS
+    if (DebugState) return ELiberaRuntimeResult::Busy;
+#endif
+    auto target = liberafx::SpawnableDebugTarget{};
+    target.hostGeneration = static_cast<uint64>(generation);
+    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, target.scope.containerId);
+    target.scope.instanceId = static_cast<uint64>(instanceId);
+    auto utf8 = FTCHARToUTF8(*name);
+    auto ownerGeneration = HostGeneration;
+    auto result = NativeHost->fireInstanceSignal(target, utf8.Get());
+    DrainEvents();
+    if (ownerGeneration != HostGeneration || !RefreshRendering()) return LastResult;
+    return Report(ToLiberaResult(result));
+}
+
+auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
+    int32& componentCount) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    value = FVector4(0, 0, 0, 0);
+    componentCount = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
+    uint8 nodeBytes[16]{};
+    auto values = std::array<double, 4>{};
+    auto width = uint8{};
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    auto result = NativeHost->rootValue(nodeBytes, values.data(), width);
+    if (result != liberafx::Result::Ok) return ToLiberaResult(result);
+    value = FVector4(values[0], values[1], values[2], values[3]);
+    componentCount = width;
+    return ELiberaRuntimeResult::Ok;
+}
+
+auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
+    FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    value = FVector4(0, 0, 0, 0);
+    componentCount = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!containerId.IsValid() || !nodeId.IsValid() || instanceId <= 0)
+        return ELiberaRuntimeResult::InvalidArgument;
+    uint8 containerBytes[16]{};
+    uint8 nodeBytes[16]{};
+    auto values = std::array<double, 4>{};
+    auto width = uint8{};
+    LiberaNodeIdBytes(containerId, containerBytes);
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    auto result = NativeHost->childValue(containerBytes, static_cast<liberafx::GeneratorInstanceId>(instanceId),
+        nodeBytes, values.data(), width);
+    if (result != liberafx::Result::Ok) return ToLiberaResult(result);
+    value = FVector4(values[0], values[1], values[2], values[3]);
+    componentCount = width;
+    return ELiberaRuntimeResult::Ok;
+}
+
+auto ULiberaSpawnableComponent::ReadScopeEmissionEnd(FGuid containerId, int64 instanceId,
+    double& endTime) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    endTime = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        if (instanceId <= 0) return ELiberaRuntimeResult::InvalidArgument;
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    return ToLiberaResult(NativeHost->scopeEmissionEnd(scope, endTime));
+}

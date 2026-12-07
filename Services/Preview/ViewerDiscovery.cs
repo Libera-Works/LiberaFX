@@ -15,7 +15,7 @@ public sealed record AvailableViewer(string PipeName, int ProcessId, Guid Instan
 
 public sealed class ViewerDiscovery
 {
-    public const string Prefix = "LibraFX.Viewer.";
+    public const string Prefix = "LiberaFX.Viewer.";
     private readonly Func<NamedPipeClientStream, int, bool> _trust;
 
     public ViewerDiscovery() : this(TrustServer) { }
@@ -44,10 +44,10 @@ public sealed class ViewerDiscovery
     {
         var processId = ProcessId(pipeName);
         var reply = await ExchangeAsync(pipeName, processId,
-            new { type = "librafx_viewer_query", version = 1 }, cancellation);
+            new { type = "liberafx_viewer_query", version = 1 }, cancellation);
         try
         {
-            if (reply.GetProperty("type").GetString() != "librafx_viewer" ||
+            if (reply.GetProperty("type").GetString() != "liberafx_viewer" ||
                 reply.GetProperty("version").GetInt32() != 1 ||
                 reply.GetProperty("processId").GetInt32() != processId ||
                 !Guid.TryParse(reply.GetProperty("instanceId").GetString(), out var instanceId) || instanceId == Guid.Empty)
@@ -71,11 +71,11 @@ public sealed class ViewerDiscovery
         if (current.InstanceId != viewer.InstanceId || current.ProcessId != viewer.ProcessId)
             throw new InvalidDataException("The viewer restarted. Search again.");
         using var parsed = JsonDocument.Parse(invitation);
-        if (parsed.RootElement.GetProperty("type").GetString() != "librafx_preview_connection" ||
+        if (parsed.RootElement.GetProperty("type").GetString() != "liberafx_preview_connection" ||
             invitation.Length > 4096) throw new InvalidDataException("Invalid invitation.");
         var result = await ExchangeAsync(viewer.PipeName, viewer.ProcessId, new
         {
-            type = "librafx_viewer_connect", version = 1, instanceId = viewer.InstanceId, invitation
+            type = "liberafx_viewer_connect", version = 1, instanceId = viewer.InstanceId, invitation
         }, cancellation);
         if (!result.TryGetProperty("accepted", out var accepted) || accepted.ValueKind != JsonValueKind.True)
             throw new IOException("Viewer rejected the request or is busy.");

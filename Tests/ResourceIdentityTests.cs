@@ -10,7 +10,7 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Main;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 
 // Parent test runner must call Run(); this file does not start an editor or engine.
 internal static class ResourceIdentityTests

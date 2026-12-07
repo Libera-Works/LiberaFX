@@ -1,4 +1,4 @@
 // The GPU particle interpreter already binds 64 texture SRVs (the SM5 limit),
 // so the packed World Field data binds as a UAV that is only read.
-RWStructuredBuffer<uint> LibraWorldFieldData;
-uint LibraWorldFieldWordCount;
+RWStructuredBuffer<uint> LiberaWorldFieldData;
+uint LiberaWorldFieldWordCount;

@@ -15,16 +15,16 @@ and offline gameplay. See [Batch conversion](batch-conversion.md) for automation
 
 See [engine and file terms](glossary.md#engine) for SDK, runtime, editable projects, and compiled effects.
 
-Download the matching SDK from the latest [Preview release](https://github.com/Libra-Works/LibraFX/releases).
+Download the matching SDK from the latest [Preview release](https://github.com/Libera-Works/LiberaFX/releases).
 Use the editor, converter and SDK from the same release. Production playback and Live Preview use the compiled `.lfxp` package format. Preserve the editable `.lfxproj` and re-export it with the matching converter when updating an effect; renaming a file does not convert its contents. Unity import validation also requires the matching native plugin.
 Close the engine before installing. Extract the archive and copy only the
 top-level install folder shown below. Each folder includes `VERSION.json`.
 
 | SDK | Install folder in your project | Included runtime |
 | --- | --- | --- |
-| LibraForUnity | `Packages/works.libra.liberafx` | Windows x64 native bridge |
-| LibraForUnreal | `Plugins/LibraRuntimeForUnreal` | Source plugin, including the portable Core |
-| LibraForGodot | `addons/liberafx` | Windows x64 Godot 4.7 GDExtension |
+| LiberaForUnity | `Packages/works.libera.liberafx` | Windows x64 native bridge |
+| LiberaForUnreal | `Plugins/LiberaRuntimeForUnreal` | Source plugin, including the portable Core |
+| LiberaForGodot | `addons/liberafx` | Windows x64 Godot 4.7 GDExtension |
 
 Back up any existing installation before updating. For Unity, keep existing
 `.meta` files for unchanged assets and remove duplicate package or native
@@ -155,19 +155,19 @@ or call `Play()` explicitly. Inspect `LastError` on failure and use
 ### Unreal Engine
 
 Build the project's Editor target after copying the plugin. Import the compiled
-`.lfxp` package in the Content Browser as a `ULibraSpawnableAsset`. Add
-`ULibraEffectComponent` to an actor and assign the asset to **Package**, or place
-an `ALibraEffectActor` and assign its component's **Package**. The component
+`.lfxp` package in the Content Browser as a `ULiberaSpawnableAsset`. Add
+`ULiberaEffectComponent` to an actor and assign the asset to **Package**, or place
+an `ALiberaEffectActor` and assign its component's **Package**. The component
 plays the package automatically by default; inspect `LastError` if playback
 fails and use `OnGameIoEvent` to observe authored outputs. The internal
-`ULibraSpawnableComponent` is created and managed by `ULibraEffectComponent`;
+`ULiberaSpawnableComponent` is created and managed by `ULiberaEffectComponent`;
 authors do not need to add it separately. GPU-only assets remain available as
-`ULibraGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
+`ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
 for complete compiled effects.
 
 ### Godot
 
-Place the `.lfxp` under `res://`, add a `LibraEffectPlayer`, and call
+Place the `.lfxp` under `res://`, add a `LiberaEffectPlayer`, and call
 `play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` after the
 player enters the scene tree. A result of `0` means the package loaded; wait
 for the first process tick before firing a game input signal. Observe authored
@@ -186,7 +186,7 @@ remain at their engine-thread boundaries.
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
-| Unreal | Assigned `.lfxp` packages are prepared by `ULibraEffectComponent` during `BeginPlay`. | **Use Shared Simulation** is exposed under `Libra Runtime\|Performance`; package capacity and worker counts use runtime defaults. |
+| Unreal | Assigned `.lfxp` packages are prepared by `ULiberaEffectComponent` during `BeginPlay`. | **Use Shared Simulation** is exposed under `Libera Runtime\|Performance`; package capacity and worker counts use runtime defaults. |
 | Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
@@ -210,7 +210,7 @@ still require their normal resource setup, including Unreal's CPU Sprite materia
 Custom native nodes can separately declare `reusable`, `workerSafe` and
 `parallelPreparation` in `CustomNodePolicy`. Unity/Godot provide policies through
 `host::ProjectNodeRegistry`; Unreal uses
-`FLibraNativeNodes::Register(descriptors, policies)`. Rebuild project modules with
+`FLiberaNativeNodes::Register(descriptors, policies)`. Rebuild project modules with
 the matching SDK. The existing descriptor ABI-1 layout is unchanged.
 
 With no declaration, a used custom callback cannot enter a prepared pool and
@@ -247,7 +247,7 @@ how to keep the tools and SDK in sync.
   and child programs of the `.lfxp` package. Use a native node when the graph needs the
   result within the current evaluation.
 
-See the [SDK distribution reference](https://github.com/Libra-Works/LibraFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
+See the [SDK distribution reference](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
 for registration steps, working code examples, and the supported verification
 matrix. The Preview's Windows bridge binaries do not certify other target
 platforms, render backends, or console SDKs.

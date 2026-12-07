@@ -49,7 +49,7 @@ func run() -> void:
 	for sample in ["Slash", "Shockwave", "Beam"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		owner.add_child(player)
 		if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return

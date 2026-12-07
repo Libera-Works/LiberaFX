@@ -14,7 +14,7 @@ layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customV
 // Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
 layout(set = 0, binding = 5, std430) readonly buffer RenderOutputBuffer { float renderOutputs[]; };
 layout(set = 0, binding = 6, rgba32f) uniform writeonly image2D renderOutput;
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
 layout(set = 0, binding = 3, std430) readonly buffer ReceiptBuffer { uint receipt[]; };
 layout(set = 0, binding = 4, std430) readonly buffer SelectorBuffer { uint frameSelector[]; };
 // Every uint is two EXACT 16-bit integers in float channels, never one float.
@@ -37,7 +37,7 @@ void main() {
         }
         imageStore(renderOutput, renderBase + ivec2(int(texel), 0), value);
     }
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
     uint source = receipt[6];
     uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);
     bool ready = receipt[0] == 1u && (source >> 1u) != 0u &&

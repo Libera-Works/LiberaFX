@@ -1,6 +1,6 @@
 # Godot package live preview
 
-Use an idle, dedicated `LibraEffectPlayer` in the running Godot scene. Configure
+Use an idle, dedicated `LiberaEffectPlayer` in the running Godot scene. Configure
 its mesh, texture and material bindings before connecting. Add a Node with
 `liberafx_live_preview.gd`, and keep `liberafx_package_preview.gd` beside it.
 Call `connect_package_local(player, invitation_json, public_certificate_pem)`.
@@ -32,4 +32,4 @@ Use matching builds of the editor and Godot extension.
 To exercise the real local WSS connection and Editor Send on Windows, set
 LIBERAFX_DATA_ROOT to an isolated absolute directory, then run:
 
-  dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-package-preview C:\Godot\godot_console.exe C:\LibraBuild\bin\liberafx_godot.dll
+  dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-package-preview C:\Godot\godot_console.exe C:\LiberaBuild\bin\liberafx_godot.dll

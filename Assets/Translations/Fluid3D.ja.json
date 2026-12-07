@@ -66,5 +66,5 @@
   "Fluid3D.WorldForceOutput.Force": "Force（力）",
   "Fluid3D.WorldForceOutput.Pull": "Pull（方向 × 影響）",
   "Fluid3D.AddWorldForce": "ワールドフォースを追加",
-  "Fluid3D.PublishHint": "このノードにタグを付けるとワールドフィールドに公開されます。そのタグを集める Collect Libra Particles には、密度の高い粗いセル（フィールド読み戻しセル）ごとに 1 点が、数フレーム遅れて見えます。"
+  "Fluid3D.PublishHint": "このノードにタグを付けるとワールドフィールドに公開されます。そのタグを集める Collect Libera Particles には、密度の高い粗いセル（フィールド読み戻しセル）ごとに 1 点が、数フレーム遅れて見えます。"
 }

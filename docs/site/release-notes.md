@@ -21,4 +21,4 @@ Each release keeps its own page. Update the editor, converter and engine SDKs to
 | [2026.11.72 Preview](releases/2026.11.72.md) | 2026-11-22 | Sprite editor animations for CPU/GPU particles, Unity camera submission and prepared/shared playback. |
 
 Versioned Pages notes start with 2026.11.72. Earlier release notes and all downloads
-remain available in [GitHub Releases](https://github.com/Libra-Works/LibraFX/releases).
+remain available in [GitHub Releases](https://github.com/Libera-Works/LiberaFX/releases).

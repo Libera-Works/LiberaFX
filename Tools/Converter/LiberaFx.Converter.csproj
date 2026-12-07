@@ -8,7 +8,7 @@
     <DefineConstants>$(DefineConstants);LIBERAFX_CONVERTER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Gpu\LibraGpu.Core\LibraGpu.Core.csproj" />
+    <ProjectReference Include="..\..\Gpu\LiberaGpu.Core\LiberaGpu.Core.csproj" />
     <ProjectReference Include="..\..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <Compile Include="..\..\Models\Commands\UndoHistoryArchive.cs" Link="Models\Commands\UndoHistoryArchive.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />
@@ -37,7 +37,7 @@
     <Compile Include="..\..\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
     <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
-    <Compile Include="..\..\Models\Graph\LibraTags.cs" Link="Models\LibraTags.cs" />
+    <Compile Include="..\..\Models\Graph\LiberaTags.cs" Link="Models\LiberaTags.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphContract.cs" Link="Models\RenderGraphContract.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphSchema.cs" Link="Models\RenderGraphSchema.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphCompilation.cs" Link="Services\RenderGraphCompilation.cs" />

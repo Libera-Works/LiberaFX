@@ -18,7 +18,7 @@ func run() -> void:
 			"Spawnable ModelDraw fixture and IDs are available"):
 		return
 
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
@@ -44,7 +44,7 @@ func run() -> void:
 
 	var root_scope: Node3D
 	for child in player.get_children():
-		if child is Node3D and str(child.name).begins_with("LibraFxRootScope"):
+		if child is Node3D and str(child.name).begins_with("LiberaFxRootScope"):
 			root_scope = child
 			break
 	if not check(root_scope != null, "Root render scope exists"):

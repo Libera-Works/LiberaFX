@@ -18,7 +18,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
 		return
 	active_player = player

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace LiberaFx.Shaders.Backends;
 
-/// <summary>The backends LibraFX ships with. They implement the public SDK contract like any plugin.</summary>
+/// <summary>The backends LiberaFX ships with. They implement the public SDK contract like any plugin.</summary>
 public static class BuiltInShaderBackends
 {
     public static IReadOnlyList<IShaderBackend> All { get; } = [new UnrealShaderBackend(), new UnityShaderBackend(), new GodotShaderBackend()];
@@ -29,7 +29,7 @@ public sealed class UnrealShaderBackend : BuiltInShaderBackend
 {
     public override string Id => "unreal";
     public override string Name => "Unreal Engine (USF)";
-    public override string PluginRoot => "Runtime/Integrations/Unreal/LibraRuntimeForUnreal";
+    public override string PluginRoot => "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal";
 
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {
@@ -73,9 +73,9 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         var name = output.ShaderName ?? throw new InvalidDataException($"Shader module '{module.Id}': Unity raster outputs need shaderName.");
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append($"Shader \"{name}\"\n{{\n");
-        // An alpha pass blends SrcAlpha onto [_LibraDstBlend]: OneMinusSrcAlpha (10) by default, One (1) for additive.
+        // An alpha pass blends SrcAlpha onto [_LiberaDstBlend]: OneMinusSrcAlpha (10) by default, One (1) for additive.
         if (module.Passes.Any(pass => (pass.State ?? new ShaderRasterState()).Blend == "alpha"))
-            text.Append("    Properties\n    {\n        [HideInInspector] _LibraDstBlend (\"Destination blend\", Float) = 10\n    }\n");
+            text.Append("    Properties\n    {\n        [HideInInspector] _LiberaDstBlend (\"Destination blend\", Float) = 10\n    }\n");
         text.Append("    SubShader\n    {\n");
         IReadOnlyList<ShaderBinding> bindings = [];
         foreach (var pass in module.Passes)
@@ -87,7 +87,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
             text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {(state.DepthTest == "always" ? "Always" : "LEqual")}\n");
             var blend = state.Blend switch
             {
-                "alpha" => "Blend SrcAlpha [_LibraDstBlend]",
+                "alpha" => "Blend SrcAlpha [_LiberaDstBlend]",
                 "additive" => "Blend SrcAlpha One",
                 "premultiplied" => "Blend One OneMinusSrcAlpha",
                 _ => null

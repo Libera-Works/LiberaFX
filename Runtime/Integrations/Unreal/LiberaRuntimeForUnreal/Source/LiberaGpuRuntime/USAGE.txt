@@ -1,0 +1,292 @@
+Libera GPU Unreal integration (experimental, requires UE 5.7 SM5).
+
+For whole effects, prefer an `.lfxp` package assigned to **Package** on
+`ULiberaEffectComponent` (or its `ALiberaEffectActor`). It manages the internal
+`ULiberaSpawnableComponent`; authors do not add that helper separately. The
+standalone GPU path remains available through the component's `GpuEffect` slot:
+`ULiberaGpuEffectAsset` is still produced by the GPU export/import pipeline and
+is not the removed raw LFXB effect asset. The APIs below also describe the
+internal helper and `.lfxgpu` GPU bundle for specialized GPU-only workflows.
+
+Import a .lfxgpu JSON bundle created by LiberaGpu.UnrealExport or the frontend
+gpu_export_bundle tool (programSequence/nodeId/canonicalJson/metadata/
+registerKernels[{id,stage,base64}]/resourceAssetPaths). No packet re-lowering or
+external converter is required. Each texture binding must explicitly select
+builtin:white or resolve to UTexture2D at import; the resulting
+ULiberaGpuEffectAsset holds hard UObject references for real texture assets and
+a serialized discriminator for the engine's runtime white texture. Missing
+bindings never silently fall back to white. Invalid replacement packets and unresolved
+texture references leave an existing asset's program unchanged. There is no
+per-effect shader: the packets run on the shared LiberaGpuInterpreter.usf.
+FlowMap2D resources use the same UTexture2D binding. SampleFlowMap decodes RG
+from [0,1] to [-1,1]; Float2 coordinates are UVs and Float3 coordinates use
+the resource's selected world-axis pair and bounds. Any Texture2D can be
+assigned, with Linear vector data recommended.
+
+ULiberaGpuEffectRuntime is an internal UObject, not an actor component.
+The internal `ULiberaSpawnableComponent` owned by `ULiberaEffectComponent` ticks
+it during package playback; editor preview owners drive their own runtimes. SoftEffect is loaded with the
+engine streamable manager. The owner actor location supplies emitterPosition;
+the owning tick supplies time and deltaTime. Each runtime holds separate GPU
+buffers. The execution mode is the fixed GpuRegisterInterpreter shader:
+it executes validated LGPK packets, not per-asset generated HLSL. Packet limits
+are 256 registers per kernel, 64 kernels, and 256 MiB total particle and
+per-particle register storage. StorageTexture2D/Buffer resources and
+unsupported pass kinds fail
+import. Asset changes are snapshotted at ResetEffect and do not mutate a running
+render-thread instance.
+
+GPU Fluid2D smoke/ink
+  Compiled Fluid2D is represented by the optional `fluidPrograms` array in the
+  current Version=4 executable GPU package manifest, not by a standalone
+  `.lfxgpu` particle asset. Assign the package to `ULiberaEffectComponent`; its
+  internal helper uses the same SetPackage/Play/Pause/Stop lifecycle as other
+  package content. Root and SpawnableGroup template scopes may contain fluid
+  programs, including mixed scopes with the existing particle `programs` array. Each fluid uses the
+  shipped LiberaFluid2D global shader, seven independent float4 grid buffers,
+  and a native RGBA16F dye texture. Package shader source is retained only as
+  compiler metadata and is never compiled or executed by this adapter.
+  The display is a premultiplied-alpha local XY plane submitted by the existing
+  effect-owned post-tonemap view extension. Only builtin:fluid-alpha is
+  supported; arbitrary UE material graphs and per-fluid Components are not.
+  Plane dimensions are domainWidth/domainHeight * renderer.sizeScale, with
+  sizeScale defaulting to 100 Unreal centimeters.
+  A connected draw Matrix is a world-space override; otherwise the plane
+  follows the actor. OwnerMatrix is supplied explicitly with SetOwnerMatrix,
+  not copied automatically from the actor transform. Simulation uses bounded
+  substeps; a zero-delta frame does not inject or advance, and excess long-frame
+  time is discarded. Stop retires all seven buffers and the output texture.
+  Manifest settings, renderer token, IDs, total scope count and combined GPU
+  memory are validated before package state is created. The parser accepts the
+  current Version=4 manifest; optional fluid content is determined by the
+  presence and type of `fluidPrograms`, not a historical version branch.
+
+  Focused automation:
+    Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer
+    Libera.Runtime.Spawnable.Fluid2DCompilerFixtures
+  The second test accepts compiler-produced .lfxp fixtures in
+  -LiberaFluidFixtures=<fixture directory> and exercises fluid-only, mixed,
+  SpawnableGroup child, odd-grid, draw-matrix and owner-matrix fixtures.
+  Use a fresh project/output/data-root and a real
+  SM5 graphics RHI; NullRHI is expected to fail these checks. Do not copy or
+  delete the user's plugin Binaries/Intermediate directories.
+
+Billboards are instanced directly from the particle GPU buffer in a post-tonemap
+view extension. This initial pass is unlit and does not depth-test, sort
+transparency, participate in shadows, or evaluate native UE material graphs.
+Texture2D bindings and actual alpha/additive fixed-shader presets are supported.
+It must not be presented as a production renderer.
+
+Renderer contract (root of either bundle/delivery JSON). Required; there is no
+fallback for a sprite step without a Render Graph:
+  "rendererBindingsVersion": 5,
+  "rendererBindings": [
+    {"flowId":"renderStep","renderer":"builtin:sprite",
+     "material":"builtin:unlit-alpha","sizeScale":100,
+     "renderGraph":{"base64":"<LGPK stage 2>","stride":15,"outputs":[
+       {"id":"position","offset":0,"width":3,"space":"Position"},
+       {"id":"right","offset":3,"width":3,"space":"Direction"},
+       {"id":"up","offset":6,"width":3,"space":"Direction"},
+       {"id":"size","offset":9,"width":2,"space":"Length"},
+       {"id":"color","offset":11,"width":4,"space":"None"}]}}
+  ]
+Supply exactly one entry for each metadata.flow RenderSprite id, and no
+unknown/duplicate flow entries. renderGraph is the renderer's compiled Render
+Graph: a Render-stage register packet (stage 2) that reads particles, time,
+sizeScale and the view/draw rows and writes only its output row. Per view, the
+runtime dispatches LiberaGpuRenderGraph.usf over live particles, then the sprite
+vertex shader builds quads from position/right/up/size/color. Effect space is
+converted with SetRenderBasis (spawnables pass the effect coordinate basis):
+position is transformed, right/up rotated and normalized, size multiplied by
+unitsPerMetre. Without a basis, effect space is Unreal world space. Only
+builtin:unlit-alpha and builtin:unlit-additive are supported; the latter
+actually changes GPU blend state. /Game material paths and unknown
+renderer/material tokens reject atomically.
+sizeScale is an optional finite float, 0<sizeScale<=10000, multiplying quad
+half-extents only. It is NOT simulation/position/velocity/physics-unit conversion.
+Rendering uses UE world centimeters and the runtime supplies native world XYZ
+to emitterPosition. Canonical CreateEmitter Size0.1 is therefore subpixel at
+ordinary UE camera distances without an explicit scale. A UE starter can
+explicitly choose sizeScale100 (10cm half-extents); its velocity3 remains
+3cm/second along UE Y, not a silently converted meters/Y-up simulation.
+
+Runtime GetPreviewBounds(FBox&) returns false when LocalPreviewBounds is
+invalid/unknown. An explicitly supplied conservative emitter-relative
+LocalPreviewBounds is shifted by owner actor translation into world space;
+it is not readback, alive-particle bounds, or inferred arbitrary-IR bounds.
+For the canonical starter with sizeScale100, an explicitly selected
+[-100,+100]cm box covers its lifetime/gravity/quad extent. Preview owners must
+route Frame to this box only when their authored bounds/policy is known.
+Preview cache/reuse identity must include full rendererBindingsVersion and
+rendererBindings: changing alpha/additive/sizeScale must replace the snapshot.
+
+Focused new cases:
+  Libera.GPU.Assets.ExplicitBuiltinRendererBindings
+  Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite
+The renderer case uses canonical exported CreateEmitter packets with unchanged
+Size0.1, actual runtime Spawn/Update/Pause/Resume, the production explicit
+builtin texture resolver, a 200cm perspective camera and framebuffer readback.
+It compares sizeScale100 vs1 and actual alpha vs additive framebuffer colors.
+Regenerate the canonical starter fixture with:
+  dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
+    -- --white-fixture <plugin>\Source\LiberaGpuRuntime\Private\Tests\Fixtures\white-emitter.lfxgpu
+Package-write test is opt-in for isolated projects ONLY:
+  -LiberaGpuWriteBindingFixture
+  Automation RunTests Libera.GPU.Assets.SaveExplicitBuiltinPackage
+It refuses existing files and writes /Game/LiberaGpuBindingValidation/FX_ExplicitWhite.
+Run NativePackageGameplayLifecycle in a fresh process with that object path
+to prove serialized builtin loading. Save alone does not prove reload/cook.
+For nondefault renderer reload assertions additionally pass:
+  -LiberaGpuExpectedMaterial=builtin:unlit-additive -LiberaGpuExpectedSizeScale=100
+Quote the full -LiberaGpuAsset=/Game/...Asset.Asset argument in PowerShell.
+
+Local binding validation on 2026-11-15 (isolated source/project copies only):
+  .NET exporter tests and UE Editor/Development game builds passed.
+  An initially empty private filesystem DDC compiled engine/plugin shaders;
+  explicit builtin/native GPU cases passed. The canonical starter at Size0.1
+  produced 36 pixels at 200cm with sizeScale100, versus zero at legacy scale1.
+  Alpha/additive framebuffer differences and actual Spawn/Update/Pause/Resume
+  passed. Exact frontend registerKernels/resourceAssetPaths and
+  renderer bindings were accepted; rejected candidates retained working state.
+  A saved native white/additive/scale100 package reloaded in a fresh process
+  and passed hard/soft loading, GC and gameplay lifecycle checks.
+  Focused Windows cook completed: 435 cooked +7 platform-skipped packages,
+  zero warnings/errors. This follow-up does not claim staged standalone-game
+  framebuffer proof; the earlier standalone proof remains baseline-only.
+
+Tests requiring a real rendering RHI:
+  Libera.GPU.Assets.TransactionalPacketValidation
+  Libera.GPU.Compute.SpawnUpdateReadback
+  Libera.GPU.Render.BillboardFramebuffer
+  Libera.GPU.Assets.NativePackageGameplayLifecycle
+For the last case, run in a NEW process with
+  -LiberaGpuAsset=/Game/Folder/Effect.Effect
+  -LiberaGpuTexture=/Game/Folder/Texture.Texture
+The asset argument is mandatory for package proof; without it that one case
+reports fixture not selected, not package validation. It loads without an
+importer, validates serialized packets/hashes/typed texture dependencies, creates
+a real isolated game world, and checks hard/soft binding, GC, async loading,
+Play/Pause/Reset/Stop and rejected asset replacement. It never rewrites the
+selected user package.
+
+Engine shader support: SM5 or later. Runtime modules have no UnrealEd dependency;
+global shaders are cooked by the engine shader pipeline, not generated on load.
+The runtime uses engine-bundled OpenSSL only for SHA256 integrity checks.
+Native asset data validation checks packet bounds, inactive fields, types, flow,
+hard dependencies, and exact SHA256 canonical-IR/source integrity.
+
+Example focused cook (engine command line, use your own project paths):
+  UnrealEditor-Cmd.exe Project.uproject -run=Cook -TargetPlatform=Windows
+    -Map=/Engine/Maps/Entry -CookDir="Project\Content\LiberaFXSamples"
+    -unattended -stdout -FullStdOutLogOutput
+Cook the owning map or specify the effect's content directory; a loose soft
+reference is not automatically a primary asset cook rule. Hard texture
+dependencies are retained by UPROPERTY references. Gameplay may use cooked
+hard references or cooked soft references selected by game content/cook rules.
+GPU tests explicitly fail with NullRHI. They do not establish packaged-game,
+platform shader-cook proof. The parameterized case establishes reload/lifecycle
+only when a previously saved package is supplied in a fresh process. Shader source alone
+and standalone DXC compilation are not evidence of Unreal GPU execution.
+
+Local UE 5.7 validation on 2026-11-15:
+  All four Libera.GPU cases passed in a fresh graphics-enabled editor commandlet.
+  The frontend .lfxgpu delivery imported through UFactory, saved as a native
+  asset, and reloaded for hard/soft-reference gameplay tests.
+  Focused Windows cook: 534 packages, zero warnings/errors, exit 0.
+These observations do not establish packaged standalone-game execution or
+support for future IR operations beyond the current validated opcode set.
+
+Development game smoke command (excluded from Shipping):
+  Libera.GPU.Smoke /Game/Folder/Effect.Effect
+It loads a native asset in the current game world, creates a gameplay component,
+dispatches its actual packets, reads at most 32 particles for this explicit
+diagnostic, requires finite live GPU results, and destroys the actor safely.
+Success logs LIBERA_GPU_GAME_SMOKE_PASSED. This does not itself establish
+framebuffer pixels or async soft loading; those have separate automation cases.
+An effect intentionally producing no live particles does not pass this smoke.
+
+Build a Development game target with normal UBT:
+  Build.bat MyProject28 Win64 Development -Project="...\MyProject28.uproject" -WaitMutex
+Run the staged/cooked game (not UnrealEditor) with a graphics RHI:
+  MyProject28.exe /Engine/Maps/Entry
+    -ExecCmds="Libera.GPU.Smoke /Game/Folder/Effect.Effect,Quit" -log -stdout
+The game needs staged engine content, shader libraries and cooked assets;
+copying a single .uasset beside an executable is not a valid package test.
+
+Local standalone proof on 2026-11-15: Development game UBT and UAT stage/pak
+succeeded. The staged cooked MyProject28.exe ran without UnrealEditor or MCP,
+loaded the native GPU asset, and logged LIBERA_GPU_GAME_SMOKE_PASSED:
+capacity=4096, sampled=32, alive=1, nativeTextures=1; exit 0.
+This validates the baseline interpreter only, not future appended opcodes.
+
+Append-only interpreter extension source now implements opcode19..40: numeric
+Abs/Sign/Mod; guarded float Floor/Ceil/Round/Frac/Pow/Sqrt/Exp/Log/Lerp/
+Smoothstep/Remap/Saturate; typed Dot/Cross/Distance; GradientNoise3D, FBM,
+Turbulence and analytic CurlNoise. StoreAttribute remains opcode18. Quaternion,
+custom attributes, arbitrary loops, texture compute and unknown opcodes fail.
+The math and noise helpers are generated by the Libera Shader SDK from
+Runtime/Shared/Shaders/GpuShared/GpuSupport.lsl into LiberaGpuInterpreter.usf.
+Noise octave/gain runtime guards return zero outside their supported domain.
+Analytic curl is divergence-free only for spatially fixed seed/octaves/gain,
+inside the documented bounded coordinate domain.
+
+New real-GPU tests:
+  Libera.GPU.Compute.ExtendedMathCanonicalReferences
+  Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence
+  Libera.GPU.Compute.FlowMapTextureSampling
+The math/noise cases initialize test-only particle buffers from Core reference
+inputs and compare actual GPU results: 54 math cases/18 kernels; 16 noise cases,
+seed/domain/parameter guards and central curl divergence. Production simulation
+never uploads per-particle updates or performs readback.
+
+Regenerate owned canonical fixtures after a Core helper/contract change:
+  dotnet run --project Gpu\LiberaGpu.Core.Tests\LiberaGpu.Core.Tests.csproj
+    -- --export Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
+  dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
+    -- --ue-fixtures Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
+    Runtime\Integrations\Unreal\LiberaRuntimeForUnreal\Source\LiberaGpuRuntime\Private\Tests\Fixtures
+Remove only that known GeneratedCore directory afterward. Re-run UBT and GPU
+automation; source export, Unity execution and standalone DXC do not establish
+UE execution of these appended operations.
+
+Local extended-op proof on 2026-11-15: editor UBT succeeded and all seven
+Libera.GPU automation cases passed on a real graphics RHI, including 54 math
+references, 16 noise references, parameter guards, seed variation, analytic
+curl divergence, helper identity, baseline compute/framebuffer and native
+package lifecycle. The staged standalone-game proof above predates this
+extension and does not establish packaged-game execution of noise opcodes.
+
+UE 5.7.4 / D3D11 (SM5) on Radeon RX 6700 XT: the fixed interpreter
+passed the shared helper byte check, canonical math/noise and FlowMap
+readback, and authored emitter and draw Matrix framebuffer tests. The
+Matrix test observed 1024 identity, 640 translated, and 0 dead-particle
+pixels. This is Editor automation, not a packaged-game or console result.
+
+Packaged follow-up on UE 5.7.4 / Win64 Development / D3D11 (RX 6700 XT):
+BuildCookRun built, cooked, staged and archived the compiler-produced noise,
+root GPU and child GPU assets after native import. Three separate staged game
+runs loaded the cooked assets with the original .lfxgpu/.lfxp files unavailable.
+Each returned real GPU readback (30 live particles out of 32 sampled) and no
+active GPU instance after retirement, using natural end for the root and Stop
+for the standalone emitter and child package. This complements the Editor
+canonical noise value comparisons; the packaged smoke checks particle
+liveness, not individual noise values. D3D12/SM6 shader compilation passed, but
+baseline and canonical math readbacks timed out. Console SDKs were not tested.
+
+Live-preview owner integration (game thread, module dependency LiberaGpuRuntime):
+  auto candidate = ULiberaGpuEffectAsset::CreateInMemory(owner, compiledBundleJson, error);
+  if (!candidate) return; // Keep the previous effect/component unchanged.
+  if (!component->SetEffect(candidate)) return;
+  component->ConfigureEmitter(100, 1);
+  component->Play();
+CreateInMemory accepts the exact gpu_export_bundle frontend DTO or .lfxgpu
+exporter envelope. It validates packets/source hashes/resources atomically,
+loads only typed texture dependencies on the game thread, and needs neither
+UFactory nor disk package creation. Component Effect holds the candidate as a
+hard reference. ValidateProgram(error), GetCapacity, GetKernels/GetFlow/
+GetTextures and GetContentHash/GetSourceHash are public. Engine frame/tick
+ordering dispatches plain snapshots only; no UObject traversal occurs on RT.
+Changing an existing asset does not mutate the running snapshot: call
+ResetEffect or SetEffect+Play after an accepted update. The transport owner
+must reject stale programSequence messages and route container IDs; this
+module does not flatten graph children or own the existing editor transport.

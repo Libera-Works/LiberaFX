@@ -1,0 +1,618 @@
+// GPU programs and their scopes: reading, admission, registration and retirement.
+#include "LiberaSpawnableRenderStateImpl.h"
+
+bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
+{
+    if (GpuHostGeneration && GpuHostGeneration != Owner.GetRenderHostGeneration())
+    {
+        return Fail(TEXT("GPU scope belongs to a replaced Host generation."));
+    }
+    if (!instance.Definition || instance.Gpu.Num() != instance.GpuRuntimeNodeIds.Num() ||
+        instance.Gpu.Num() != instance.GpuRuntimeIsFluid.Num() ||
+        instance.Gpu.Num() != instance.Definition->Gpu.Num() + instance.Definition->FluidPrograms.Num() +
+            instance.Definition->Fluid3DPrograms.Num())
+    {
+        return Fail(TEXT("GPU scope does not match its complete prepared system table."));
+    }
+    auto seen = TSet<FGuid>{};
+    for (auto index = 0; index < instance.Gpu.Num(); ++index)
+    {
+        const auto system = instance.GpuRuntimeNodeIds[index];
+        const auto key = FLiberaScopedGpuKey{instance.Container, instance.Id, system};
+        const auto runtime = instance.Gpu[index].Get();
+        const auto existing = GpuScopes.Find(key);
+        const auto particle = instance.Definition->GpuNodeIds.IndexOfByKey(system);
+        const auto volume = instance.Definition->Fluid3DPrograms.ContainsByPredicate(
+            [&](const auto& entry) { return entry.NodeId == system; });
+        const auto fluid = volume || instance.Definition->FluidPrograms.ContainsByPredicate(
+            [&](const auto& entry) { return entry.NodeId == system; });
+        if (!key.IsValid() || !IsValid(runtime) || !runtime->bIsPlaying || seen.Contains(system) ||
+            fluid != instance.GpuRuntimeIsFluid[index] ||
+            runtime->IsFluid2D() != (fluid && !volume) || runtime->IsFluid3D() != volume ||
+            (fluid ? particle != INDEX_NONE || runtime->Effect != nullptr :
+                !instance.Definition->Gpu.IsValidIndex(particle) ||
+                    runtime->Effect.Get() != instance.Definition->Gpu[particle].Get()) ||
+            (registered ? !existing || *existing != runtime : existing != nullptr))
+        {
+            return Fail(TEXT("GPU runtime stopped, changed key/type/source or aliases another scope: ") + key.Describe());
+        }
+        seen.Add(system);
+    }
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::RegisterGpuScope(const FInstance& instance)
+{
+    if (!instance.Gpu.IsEmpty() || bMixedGpuOnly)
+    {
+        const auto generation = Owner.GetRenderHostGeneration();
+        if (!generation || (GpuHostGeneration && GpuHostGeneration != generation))
+        {
+            return Fail(TEXT("GPU runtime cannot register across Host generations."));
+        }
+        GpuHostGeneration = generation;
+    }
+    // Validate the WHOLE new scope before exposing any of its keys.
+    if (!ValidateGpuScope(instance, false))
+    {
+        return false;
+    }
+    for (auto index = 0; index < instance.Gpu.Num(); ++index)
+    {
+        GpuScopes.Add(FLiberaScopedGpuKey{instance.Container, instance.Id, instance.GpuRuntimeNodeIds[index]},
+            instance.Gpu[index].Get());
+    }
+    PendingGpuDispatches.Reserve(GpuScopes.Num());
+    return true;
+}
+
+void FLiberaSpawnableRenderState::FImpl::RetireScope(FGuid container, int64 instance)
+{
+    for (auto index = Instances.Num() - 1; index >= 0; --index)
+    {
+        if (Instances[index]->Container != container || Instances[index]->Id != instance)
+        {
+            continue;
+        }
+        for (const auto system : Instances[index]->GpuRuntimeNodeIds)
+        {
+            GpuScopes.Remove(FLiberaScopedGpuKey{container, instance, system});
+        }
+        PendingGpuDispatches.RemoveAll([&](const auto& dispatch)
+        {
+            return dispatch.Key.Container == container && dispatch.Key.Instance == instance;
+        });
+        GpuBytes -= Instances[index]->Definition->GpuBytes;
+        // FInstance stops its own runtimes. Their scope/admission closes
+        // now; actual GPU producer/source/consumer fences still own all
+        // admitted physical storage and material pins until retirement.
+        Instances.RemoveAt(index);
+    }
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReconcileGpuScopes()
+{
+    check(IsInGameThread());
+    if (bGpuAdmissionClosed)
+    {
+        return false;
+    }
+    if (bGpuFrameStaged)
+    {
+        return Fail(TEXT("GPU retirement must precede mixed frame staging, not alter a staged plan."));
+    }
+    if (!GpuHostGeneration)
+    {
+        return (GpuScopes.IsEmpty() && !bMixedGpuOnly) ||
+            Fail(TEXT("GPU scope reconciliation requires its registered Host generation."));
+    }
+    auto scopes = TArray<LiberaGpuScopeRetirement::FScope>{};
+    for (const auto& instance : Instances)
+    {
+        if (bMixedGpuOnly || !instance->Gpu.IsEmpty())
+        {
+            scopes.Add({instance->Container, instance->Id});
+        }
+    }
+    auto retired = TArray<LiberaGpuScopeRetirement::FScope>{};
+    auto result = ELiberaRuntimeResult::Ok;
+    auto error = FString{};
+    if (!LiberaGpuScopeRetirement::Build(scopes, GpuHostGeneration,
+        [&]() { return Owner.GetRenderHostGeneration(); },
+        [&](const auto& scope, double& endTime)
+        {
+            return Owner.ReadScopeEmissionEnd(scope.Container, scope.Instance, endTime);
+        }, retired, result, error))
+    {
+        return Fail(error, result);
+    }
+    for (const auto& scope : retired)
+    {
+        RetireScope(scope.Container, scope.Instance);
+    }
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
+    FDefinition& definition, FGuid container)
+{
+    auto expectedParticles = TSet<FGuid>{};
+    auto expectedFluids = TSet<FGuid>{};
+    auto expectedVolumes = TSet<FGuid>{};
+    auto allExpected = TSet<FGuid>{};
+    if (!snapshots.empty())
+    {
+        auto nodes = TArray<TSharedPtr<FJsonValue>>{};
+        auto reader = TJsonReaderFactory<>::Create(Text(snapshots));
+        if (!FJsonSerializer::Deserialize(reader, nodes) || nodes.Num() > 16)
+            return Fail(TEXT("Invalid GPU snapshots or more than 16 emitters per scope."));
+        for (const auto& node : nodes)
+        {
+            auto id = FString{};
+            auto kind = FString{};
+            auto guid = FGuid{};
+            if (!node || node->Type != EJson::Object || !node->AsObject()->TryGetStringField(TEXT("id"), id) ||
+                !node->AsObject()->TryGetStringField(TEXT("kind"), kind) || !LiberaIsGpuSnapshotKind(kind) ||
+                !FGuid::Parse(id, guid) || !guid.IsValid() || allExpected.Contains(guid))
+                return Fail(TEXT("Invalid GPU container identity."));
+            allExpected.Add(guid);
+            // The node kind classifies (#82); a top-level gpuState marker is the older form.
+            auto isFluid = kind == TEXT("Fluid2D");
+            const auto isVolume = kind == TEXT("Fluid3D");
+            const TSharedPtr<FJsonObject>* gpuState = nullptr;
+            if (node->AsObject()->HasField(TEXT("gpuState")))
+            {
+                if (!node->AsObject()->TryGetObjectField(TEXT("gpuState"), gpuState) ||
+                    !gpuState->IsValid())
+                    return Fail(TEXT("Invalid GPU container state metadata."));
+                if ((*gpuState)->HasField(TEXT("fluid2D")))
+                {
+                    const auto* marker = (*gpuState)->Values.Find(TEXT("fluid2D"));
+                    if (!marker || !marker->IsValid() ||
+                        !((*marker)->Type == EJson::Object ||
+                            ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
+                        return Fail(TEXT("gpuState.fluid2D must be true or a fluid-state object."));
+                    if (isVolume) return Fail(TEXT("GPU container kind does not match its fluid marker."));
+                    isFluid = true;
+                }
+                if ((*gpuState)->HasField(TEXT("fluid3D")))
+                {
+                    const TSharedPtr<FJsonObject>* marker = nullptr;
+                    if (!isVolume || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
+                        return Fail(TEXT("gpuState.fluid3D must be a fluid-state object on a Fluid3D node."));
+                }
+            }
+            if (isVolume)
+            {
+                expectedVolumes.Add(guid);
+                continue;
+            }
+            (isFluid ? expectedFluids : expectedParticles).Add(guid);
+        }
+    }
+    const auto markedFluids = expectedFluids;
+    if (bytes.empty())
+        return (allExpected.IsEmpty() && definition.GpuDrawTransforms.IsEmpty() &&
+            definition.GpuEmitterTransforms.IsEmpty() && definition.GpuEmitterPositions.IsEmpty() &&
+            definition.GpuSpawnRates.IsEmpty() && definition.GpuBurstTriggers.IsEmpty()) ||
+            Fail(TEXT("GPU containers or input bindings have no executable program manifest in this scope; re-export the source graph."));
+    auto root = TSharedPtr<FJsonObject>{};
+    auto reader = TJsonReaderFactory<>::Create(Text(bytes));
+    auto version = int32{};
+    const TArray<TSharedPtr<FJsonValue>>* programs = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
+    if (!FJsonSerializer::Deserialize(reader, root) || !root || !Integer(root, TEXT("version"), version) ||
+        version != 4 || !root->TryGetArrayField(TEXT("programs"), programs))
+    {
+        return Fail(TEXT("GPU program manifest must use version 4 and match its containers."));
+    }
+    if (root->HasField(TEXT("ribbonPrograms")))
+    {
+        return Fail(TEXT("The experimental GPU Ribbon payload is no longer supported; re-export the source graph."),
+            ELiberaRuntimeResult::UnsupportedBinary);
+    }
+    auto emptyFluids = TArray<TSharedPtr<FJsonValue>>{};
+    if (root->HasField(TEXT("fluidPrograms")))
+    {
+        if (!root->TryGetArrayField(TEXT("fluidPrograms"), fluids))
+            return Fail(TEXT("fluidPrograms must be an array when present."));
+    }
+    else
+    {
+        if (!expectedFluids.IsEmpty())
+            return Fail(TEXT("GPU snapshots contain Fluid2D nodes but the manifest has no fluidPrograms."));
+        fluids = &emptyFluids;
+    }
+    auto emptyVolumes = TArray<TSharedPtr<FJsonValue>>{};
+    const TArray<TSharedPtr<FJsonValue>>* volumes = &emptyVolumes;
+    if (root->HasField(TEXT("fluid3DPrograms")) && !root->TryGetArrayField(TEXT("fluid3DPrograms"), volumes))
+        return Fail(TEXT("fluid3DPrograms must be an array when present."));
+    if (volumes->Num() != expectedVolumes.Num())
+        return Fail(TEXT("gpuState.fluid3D markers do not match Fluid3DPrograms entries."));
+    if (programs->Num() + fluids->Num() + volumes->Num() > 16)
+        return Fail(TEXT("GPU manifest exceeds the 16-program scope limit."));
+    {
+        auto manifestFluidIds = TSet<FGuid>{};
+        for (const auto& item : *fluids)
+        {
+            auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+            auto id = FString{};
+            auto guid = FGuid{};
+            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
+                !FGuid::Parse(id, guid) || !allExpected.Contains(guid) || manifestFluidIds.Contains(guid))
+                return Fail(TEXT("FluidPrograms contains an invalid, duplicate, or unmatched nodeId."));
+            manifestFluidIds.Add(guid);
+        }
+        if (markedFluids.IsEmpty())
+        {
+            for (const auto& guid : manifestFluidIds)
+            {
+                if (!expectedParticles.Remove(guid))
+                    return Fail(TEXT("FluidPrograms nodeId is already classified as a particle."));
+                expectedFluids.Add(guid);
+            }
+        }
+        else
+        {
+            if (markedFluids.Num() != manifestFluidIds.Num())
+                return Fail(TEXT("gpuState.fluid2D markers do not match FluidPrograms entries."));
+            for (const auto& guid : manifestFluidIds)
+                if (!markedFluids.Contains(guid))
+                    return Fail(TEXT("gpuState.fluid2D markers do not match FluidPrograms entries."));
+        }
+        if (fluids->Num() != expectedFluids.Num() || programs->Num() != expectedParticles.Num())
+            return Fail(TEXT("GPU manifest does not match its container snapshots."));
+    }
+    for (const auto& item : *programs)
+    {
+        auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+        auto id = FString{};
+        auto guid = FGuid{};
+        const TSharedPtr<FJsonObject>* delivery = nullptr;
+        if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, guid) ||
+            !expectedParticles.Remove(guid) || !object->TryGetObjectField(TEXT("delivery"), delivery))
+            return Fail(TEXT("Invalid executable GPU identity."));
+        if (GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
+        const TArray<TSharedPtr<FJsonValue>>* rendererBindings = nullptr;
+        if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), rendererBindings))
+        {
+            for (const auto& value : *rendererBindings)
+            {
+                auto materialId = FString{};
+                auto flowId = FString{};
+                if (value.IsValid() && value->Type == EJson::Object && value->AsObject()->TryGetStringField(TEXT("proceduralMaterial"), materialId))
+                {
+                    if (!value->AsObject()->TryGetStringField(TEXT("flowId"), flowId) || flowId.IsEmpty())
+                        return Fail(TEXT("GPU procedural material requires a renderer flow ID."));
+                    definition.GpuProceduralMaterials.FindOrAdd(guid).Add(flowId, materialId);
+                }
+            }
+        }
+        const TSharedPtr<FJsonObject>* paths = nullptr;
+        if (!(*delivery)->TryGetObjectField(TEXT("resourceAssetPaths"), paths))
+            return Fail(TEXT("GPU resource bindings are missing."));
+        for (auto& entry : (*paths)->Values)
+        {
+            auto identity = FString{};
+            if (!entry.Value || !entry.Value->TryGetString(identity))
+                return Fail(TEXT("Invalid GPU resource identity."));
+            if (identity == TEXT("builtin:white")) continue;
+            auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
+            if (!texture) return Fail(TEXT("Missing GPU Texture2D binding: ") + identity);
+            entry.Value = MakeShared<FJsonValueString>(texture->GetPathName());
+        }
+        // W6-2: textures of the Ribbon Draws this program draws from its particles.
+        const TArray<TSharedPtr<FJsonValue>>* topologyDraws = nullptr;
+        if ((*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws))
+        {
+            for (const auto& value : *topologyDraws)
+            {
+                const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto identity = FString{};
+                if (!draw || !draw->TryGetStringField(TEXT("texture"), identity))
+                    return Fail(TEXT("Invalid GPU topology draw."));
+                if (identity == TEXT("builtin:white")) continue;
+                auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
+                if (!texture) return Fail(TEXT("Missing GPU topology Texture2D binding: ") + identity);
+                draw->SetStringField(TEXT("texture"), texture->GetPathName());
+            }
+        }
+        auto text = FString{};
+        auto writer = TJsonWriterFactory<>::Create(&text);
+        FJsonSerializer::Serialize(delivery->ToSharedRef(), writer);
+        writer->Close();
+        auto error = FString{};
+        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(
+            ULiberaGpuEffectAsset::CreateInMemory(&Owner, text, error));
+        if (!asset.IsValid()) return Fail(TEXT("GPU program rejected: ") + error);
+        auto registers = uint64{};
+        auto packetBytes = uint64{};
+        for (const auto& kernel : asset->GetKernels())
+        {
+            if (kernel.Bytes.Num() < 20) return Fail(TEXT("Truncated GPU kernel."));
+            auto count = uint32{};
+            for (auto lane = 0; lane < 4; ++lane) count |= uint32(kernel.Bytes[16 + lane]) << (8 * lane);
+            registers = FMath::Max(registers, uint64(count));
+            packetBytes += kernel.Bytes.Num();
+        }
+        auto topologyBytes = uint64{};
+        for (const auto& draw : asset->GetTopologyDraws())
+        {
+            const auto points = uint64(draw.PointCapacity(asset->GetCapacity()));
+            topologyBytes += points * 52 + 64 + (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * 48ull + 16) : 16);
+        }
+        // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
+        if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
+        const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 16) + packetBytes + topologyBytes;
+        if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+            return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
+        definition.GpuBytes += requiredBytes;
+        definition.GpuNodeIds.Add(guid);
+        definition.Gpu.Add(MoveTemp(asset));
+    }
+    if (fluids)
+    {
+        for (const auto& item : *fluids)
+        {
+            auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+            auto program = FFluidProgram{};
+            if (!ReadFluidProgram(object, program) || !expectedFluids.Remove(program.NodeId))
+                return Fail(TEXT("Invalid, duplicate, or unmatched FluidPrograms entry."));
+            const auto fluidBytes = uint64(program.Settings.width) * program.Settings.height * 144;
+            if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+                return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
+            definition.GpuBytes += fluidBytes;
+            definition.FluidPrograms.Add(MoveTemp(program));
+        }
+    }
+    for (const auto& item : *volumes)
+    {
+        auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+        auto program = FFluid3DProgram{};
+        auto error = FString{};
+        if (!ReadFluid3DProgram(object, program, error)) return Fail(error);
+        if (!expectedVolumes.Remove(program.NodeId))
+            return Fail(TEXT("Duplicate or unmatched Fluid3DPrograms entry."));
+        if (GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
+        // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
+        // and the World Field cell table with its readback ring.
+        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::fluid3DNodeVectors * 16;
+        if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
+        if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+            return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
+        definition.GpuBytes += volumeBytes;
+        definition.Fluid3DPrograms.Add(MoveTemp(program));
+    }
+    if (!expectedParticles.IsEmpty() || !expectedFluids.IsEmpty() || !expectedVolumes.IsEmpty())
+        return Fail(TEXT("GPU manifest omits one or more validated container programs."));
+    for (const auto& asset : definition.Gpu)
+    {
+        for (const auto& texture : asset->GetTextures())
+        {
+            if (!texture.IsGenerated())
+            {
+                continue;
+            }
+            FGuid producer;
+            const auto volume = texture.GeneratedOutputId == TEXT("VolumeOutput");
+            if (!FGuid::Parse(texture.GeneratedProducerNodeId, producer) ||
+                (volume ? !definition.Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })
+                    : !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })))
+            {
+                return Fail(TEXT("Generated texture producer must be in the same GPU execution scope."));
+            }
+        }
+    }
+    if (root->HasField(TEXT("generatedDrawBindings")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* entries = nullptr;
+        if (!root->TryGetArrayField(TEXT("generatedDrawBindings"), entries) || entries->Num() > 64)
+        {
+            return Fail(TEXT("Generated draw bindings must be an array with at most 64 entries."));
+        }
+        for (const auto& value : *entries)
+        {
+            const auto object = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
+            auto binding = FGeneratedDrawTexture{};
+            auto target = FString{}, producer = FString{}, name = FString{};
+            auto association = int32{}, index = int32{};
+            if (!object || object->Values.Num() != 8 ||
+                !object->TryGetStringField(TEXT("nodeId"), target) || !FGuid::Parse(target, binding.NodeId) ||
+                !object->TryGetStringField(TEXT("producerNodeId"), producer) || !FGuid::Parse(producer, binding.ProducerNodeId) ||
+                !object->TryGetStringField(TEXT("outputId"), binding.OutputId) ||
+                !object->TryGetStringField(TEXT("name"), name) || name.Len() > 256 ||
+                !Integer(object, TEXT("slot"), binding.Slot) || binding.Slot < 0 || binding.Slot > 255 ||
+                !Integer(object, TEXT("association"), association) || association < 0 || association > 2 ||
+                !Integer(object, TEXT("index"), index) || index < -1 ||
+                !object->TryGetBoolField(TEXT("mainTexture"), binding.bMainTexture) ||
+                !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == binding.ProducerNodeId; }) ||
+                (binding.OutputId != TEXT("ColorOutput") && binding.OutputId != TEXT("DyeOutput") && binding.OutputId != TEXT("FieldOutput")) ||
+                (binding.bMainTexture && binding.OutputId != TEXT("ColorOutput")))
+            {
+                return Fail(TEXT("Invalid or cross-scope generated draw source."));
+            }
+            binding.Parameter = FMaterialParameterInfo(*name, EMaterialParameterAssociation(association), index);
+            auto* draw = definition.Draws.FindByPredicate([&](const auto& item) { return item.Id == binding.NodeId; });
+            const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
+            if (binding.bMainTexture)
+            {
+                if (!((draw && draw->bSprite && draw->bGeneratedMain) ||
+                    (plane && plane->Definition.assetPath == TEXT("builtin:generated-texture"))))
+                {
+                    return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
+                }
+                binding.Slot = 0;
+                binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
+            }
+            else if (!draw || draw->bSprite || name.IsEmpty() || !draw->Materials.IsValidIndex(binding.Slot) ||
+                !HasParameter(draw->Materials[binding.Slot].Get(), binding.Parameter, TEXT("texture")))
+            {
+                return Fail(TEXT("Generated material texture parameter is unavailable."));
+            }
+            if (definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& other) {
+                return other.NodeId == binding.NodeId && other.Slot == binding.Slot && other.Parameter == binding.Parameter;
+            }))
+            {
+                return Fail(TEXT("Duplicate generated material texture binding."));
+            }
+            if (draw)
+            {
+                draw->bOpaqueBatchCandidate = false;
+            }
+            definition.GeneratedDrawTextures.Add(MoveTemp(binding));
+        }
+    }
+    for (const auto& draw : definition.Draws)
+    {
+        if (draw.bGeneratedMain && !definition.GeneratedDrawTextures.ContainsByPredicate(
+            [&](const auto& binding) { return binding.NodeId == draw.Id && binding.bMainTexture; }))
+        {
+            return Fail(TEXT("Generated sprite marker has no executable source binding."));
+        }
+    }
+    for (const auto& plane : definition.Ribbons)
+    {
+        if (plane.Definition.assetPath == TEXT("builtin:generated-texture") &&
+            !definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& binding) {
+                return binding.NodeId == plane.Definition.nodeId && binding.bMainTexture;
+            }))
+        {
+            return Fail(TEXT("Generated Ribbon marker has no executable source binding."));
+        }
+    }
+    for (const auto& transform : definition.GpuDrawTransforms)
+    {
+        auto isParticle = definition.GpuNodeIds.Contains(transform.Key);
+        auto isFluid = definition.FluidPrograms.ContainsByPredicate(
+            [&transform](const auto& program) { return program.NodeId == transform.Key; });
+        if (!isParticle && !isFluid)
+            return Fail(TEXT("GPU draw Matrix binding does not match an executable GPU container."));
+    }
+    for (const auto& transform : definition.GpuEmitterTransforms)
+        if (!definition.GpuNodeIds.Contains(transform.Key))
+            return Fail(TEXT("Emitter Matrix requires an executable particle container."));
+    for (const auto& position : definition.GpuEmitterPositions)
+    {
+        return Fail(TEXT("GPU Emitter Position is not supported. Connect an Emitter Matrix instead."));
+    }
+    for (auto index = 0; index < definition.Gpu.Num(); ++index)
+        if (definition.Gpu[index]->HasDynamicSpawnRate() != definition.GpuSpawnRates.Contains(definition.GpuNodeIds[index]))
+            return Fail(TEXT("GPU spawn rate metadata and scope binding do not match."));
+    for (const auto& rate : definition.GpuSpawnRates)
+        if (!definition.GpuNodeIds.Contains(rate.Key))
+            return Fail(TEXT("GPU spawn rate requires an executable particle container."));
+    for (const auto& burst : definition.GpuBurstTriggers)
+    {
+        if (!definition.GpuNodeIds.Contains(burst.Key))
+        {
+            return Fail(TEXT("GPU burst requires an executable particle container in the same scope; Fluid does not consume particle bursts."));
+        }
+    }
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
+    FGuid container, int64 instance,
+    FMatrix44f& matrix, bool& connected, bool emitterBinding)
+{
+    const auto* rows = (emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms).Find(nodeId);
+    if (!rows)
+    {
+        matrix = FMatrix44f::Identity;
+        connected = false;
+        return true;
+    }
+    if (!rows || rows->Num() != 4)
+        return Fail(TEXT("GPU draw Matrix binding is incomplete."));
+    connected = true;
+    matrix = FMatrix44f::Identity;
+    for (auto row = 0; row < 4; ++row)
+    {
+        auto value = FVector4{};
+        auto width = int32{};
+        auto result = container.IsValid()
+            ? Owner.ReadChildValue(container, instance, (*rows)[row], value, width)
+            : Owner.ReadRootValue((*rows)[row], value, width);
+        if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
+            return Fail(TEXT("GPU draw Matrix row could not be read as a finite FloatX4 from its matching scope."));
+        for (auto column = 0; column < 4; ++column)
+            matrix.M[row][column] = static_cast<float>(value[column]);
+    }
+    if (!emitterBinding) matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ValidatePendingGpuDispatches()
+{
+    auto scheduled = TSet<FLiberaScopedGpuKey>{};
+    for (const auto& dispatch : PendingGpuDispatches)
+    {
+        if (!LiberaGpuFrameBoundary::CanIssue(dispatch, bGpuBoundaryOnlyStaged))
+        {
+            return Fail(TEXT("A nonadvancing GPU boundary contains simulation or burst mutation."));
+        }
+        const auto runtime = GpuScopes.Find(dispatch.Key);
+        const auto definition = Definitions.Find(dispatch.Key.Container);
+        if (!dispatch.Key.IsValid() || !runtime || !IsValid(*runtime) || scheduled.Contains(dispatch.Key))
+        {
+            return Fail(TEXT("GPU frame contains a missing or duplicate scoped producer: ") + dispatch.Key.Describe());
+        }
+        if (!definition)
+        {
+            return Fail(TEXT("GPU staged system lost its prepared definition: ") + dispatch.Key.Describe());
+        }
+        scheduled.Add(dispatch.Key);
+    }
+    if (scheduled.Num() != GpuScopes.Num())
+    {
+        return Fail(TEXT("GPU frame omitted an owned system; no producer was submitted."));
+    }
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
+{
+    check(IsInGameThread());
+    if (bGpuAdmissionClosed)
+    {
+        return false;
+    }
+    if (!bGpuFrameStaged)
+    {
+        return Fail(TEXT("GPU issue requires one complete staged frame, not another Host advance."));
+    }
+    // CPU scene submission must not turn a stale GPU plan into success.
+    // Recheck the same owners and async revocation immediately before
+    // issuing any producer; no borrowed Host storage survives Stage.
+    for (const auto& instance : Instances)
+    {
+        if (!ValidateGpuScope(*instance))
+        {
+            return false;
+        }
+    }
+    if (!ValidatePendingGpuDispatches())
+    {
+        return false;
+    }
+    for (const auto& dispatch : PendingGpuDispatches)
+    {
+        const auto runtime = GpuScopes.FindChecked(dispatch.Key);
+        if (dispatch.bClearBursts)
+        {
+            runtime->ClearPendingBursts();
+        }
+        if (dispatch.Burst > 0)
+        {
+            runtime->QueueBurst(dispatch.Burst);
+        }
+        if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch))
+        {
+            runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
+        }
+    }
+    bGpuFrameStaged = false;
+    bGpuBoundaryOnlyStaged = false;
+    PendingGpuDispatches.Reset();
+    return true;
+}

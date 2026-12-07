@@ -23,7 +23,7 @@ func run() -> void:
 		quit(1)
 		return
 	# The shader SDK's generated Godot header (gpu-particle); the GLSL sits in one raw string.
-	var header_text := FileAccess.get_file_as_string("res://LibraGpuParticle.h")
+	var header_text := FileAccess.get_file_as_string("res://LiberaGpuParticle.h")
 	var begin := header_text.find("R\"LFX(")
 	var end := header_text.rfind(")LFX\"")
 	if begin < 0 or end <= begin:

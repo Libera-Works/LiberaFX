@@ -4,7 +4,7 @@ using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 
 namespace LiberaFx.Services.Assets;
 

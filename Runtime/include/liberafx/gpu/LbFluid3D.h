@@ -1,6 +1,6 @@
 #pragma once
 
-// Fluid 3D (docs/design/fluid-3d.md). Mirrors Gpu/LibraGpu.Core/Fluid3D/Fluid3DSettings.cs:
+// Fluid 3D (docs/design/fluid-3d.md). Mirrors Gpu/LiberaGpu.Core/Fluid3D/Fluid3DSettings.cs:
 // settings validation, the per-substep pass plan, stepping and the constant/node layouts of
 // the SDK module Runtime/Shared/Shaders/Fluid3D.
 

@@ -1,0 +1,73 @@
+// The shared effect world and the GDExtension entry point.
+#include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGpuFieldReadback.h"
+
+namespace liberafx::godot_adapter {
+
+bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta)
+{
+    if (pending_.size() == 1024) { return false; }
+    if (!world_) {
+        const auto result = EffectWorld::create({}, world_);
+        if (result != Result::Ok) { return false; }
+    }
+    const auto id = static_cast<uint64_t>(player.get_instance_id());
+    for (const auto& pending : pending_) { if (pending.player == id) { return false; } }
+    pending_.push_back({id, generation, time, delta, player.shared_revision()});
+    return true;
+}
+void LiberaSharedEffectWorld::_process(double)
+{
+    if (pending_.empty()) { return; }
+    pending_.swap(ready_);
+    auto count = std::size_t{};
+    for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
+        const auto& next = ready_[entry];
+        frameIndices_[entry] = SIZE_MAX;
+        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
+        auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
+        if (host) { frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta}; }
+    }
+    const auto status = world_->advance(frames_.data(), count);
+    for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
+        const auto& next = ready_[entry];
+        const auto index = frameIndices_[entry];
+        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
+        auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
+        // Event handlers may stop/free/restart another player after the join.
+        if (host && index < count && frames_[index].host == host) {
+            player->record_shared_frame(count, world_->stats().lastExecutingLanes);
+            const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
+            player->complete_shared(next.generation, next.time, result);
+        }
+    }
+    ready_.clear();
+}
+
+void initialize(godot::ModuleInitializationLevel level)
+{
+    if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
+        godot::ClassDB::register_internal_class<LiberaRenderScopeNode>();
+        registerFluid2DClasses();
+        godot::ClassDB::register_internal_class<gpu_detail::GpuFieldReadbackSink>();
+        godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
+        godot::ClassDB::register_class<LiberaEffectPlayer>();
+        registerGodotDebugPlayback();
+    }
+}
+
+void uninitialize(godot::ModuleInitializationLevel) {}
+
+}
+
+extern "C" GDExtensionBool GDE_EXPORT liberafx_godot_init(
+    GDExtensionInterfaceGetProcAddress getProcAddress, GDExtensionClassLibraryPtr library,
+    GDExtensionInitialization* initialization)
+{
+    auto init = godot::GDExtensionBinding::InitObject(getProcAddress, library, initialization);
+    init.register_initializer(liberafx::godot_adapter::initialize);
+    init.register_terminator(liberafx::godot_adapter::uninitialize);
+    init.set_minimum_library_initialization_level(godot::MODULE_INITIALIZATION_LEVEL_SCENE);
+    return init.init();
+}
+

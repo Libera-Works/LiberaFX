@@ -58,7 +58,7 @@ internal static class ModuleAssembler
         var options = profile.Backends.GetValueOrDefault(backendId) ?? new ShaderProfileBackend();
         var compute = profileName == ShaderProfiles.Compute;
 
-        // Code after a LIBRA_KERNELS line (the kernels' *Main functions) exists only in compute output.
+        // Code after a LIBERA_KERNELS line (the kernels' *Main functions) exists only in compute output.
         var sourceText = module.SourceText;
         var kernels = Regex.Match(sourceText, @"^[ \t]*" + PortableSource.Kernels + @"[ \t]*\n", RegexOptions.Multiline);
         if (kernels.Success)
@@ -79,7 +79,7 @@ internal static class ModuleAssembler
             [PortableSource.Loop] = dialect.Loop,
             [PortableSource.Discard] = dialect.Discard(stage)
         };
-        // "uint kind LIBRA_CONTEXT_PARAMS" becomes "uint kind, Context context" (or "uint kind").
+        // "uint kind LIBERA_CONTEXT_PARAMS" becomes "uint kind, Context context" (or "uint kind").
         source = PortableSource.MapCode(source, code => Regex.Replace(code,
             @"[ \t]*\b(" + PortableSource.ContextParams + "|" + PortableSource.ContextArgs + @")\b", match => context[match.Groups[1].Value]));
         source = PortableSource.ReplaceIdentifiers(source, context);

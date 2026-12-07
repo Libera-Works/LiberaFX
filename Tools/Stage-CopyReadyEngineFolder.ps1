@@ -12,7 +12,7 @@ $source = Join-Path $ArtifactRoot 'Source'
 $adapter = Join-Path $source "Runtime\Integrations\$Engine"
 $native = Join-Path $ArtifactRoot 'Native'
 if ($Engine -eq 'Unity') {
-    $target = Join-Path $ArtifactRoot 'works.libra.liberafx'
+    $target = Join-Path $ArtifactRoot 'works.libera.liberafx'
     $items = @('package.json', 'Runtime', 'Editor', 'USAGE.txt', 'GPU-USAGE.txt')
     $requiredNative = @(
         @{ Source = 'win-x64\liberafx_native.dll'; Target = 'Runtime\Plugins\x86_64\liberafx_native.dll' }

@@ -5,7 +5,7 @@
   "schemaVersion": 1,
   "id": "fluid-3d-volume",
   "version": 1,
-  "prefix": "LibraFluid3DVolume",
+  "prefix": "LiberaFluid3DVolume",
   "source": "Fluid3DVolume.lsl",
   "resources": [
     // Fluid3D Published: per cell xyz velocity, w density; at cells + cell x temperature, y smoke, z water fraction.
@@ -39,7 +39,7 @@
   "profiles": {
     "raster": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraFluid3DVolume.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolume.usf" }
       }
     }
   }

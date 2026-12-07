@@ -169,7 +169,7 @@ public static class Issue71E2ECheck
             Copy-Item -LiteralPath $GodotExtensionDll -Destination (Join-Path $addonDir 'bin\liberafx_godot.dll')
         } else {
             $relZip = Join-Path $workRoot 'LibraForGodot-2026.11.99.zip'
-            Invoke-WebRequest -Uri 'https://github.com/Libra-Works/LibraFX/releases/download/v2026.11.99/LibraForGodot-2026.11.99.zip' -OutFile $relZip
+            Invoke-WebRequest -Uri 'https://github.com/Libera-Works/LiberaFX/releases/download/v2026.11.99/LibraForGodot-2026.11.99.zip' -OutFile $relZip
             $unzipped = Join-Path $workRoot 'godot-rel'
             Expand-Archive -LiteralPath $relZip -DestinationPath $unzipped -Force
             Copy-Item -LiteralPath (Join-Path $unzipped 'liberafx\bin\liberafx_godot.dll') -Destination (Join-Path $addonDir 'bin\liberafx_godot.dll')

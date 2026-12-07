@@ -29,7 +29,7 @@ func run() -> void:
 	viewport.add_child(camera)
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	owner.add_child(player)
 	for restart in range(2):
 		if not check(player.play_package(bytes) == 0, "Nested CPU package starts"):

@@ -1,6 +1,6 @@
 @tool
 extends EditorImportPlugin
-## Imports .lfxp compiled effect packages as LibraFxPackage resources.
+## Imports .lfxp compiled effect packages as LiberaFxPackage resources.
 
 const PackageScript := preload("liberafx_package.gd")
 

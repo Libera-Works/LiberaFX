@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraProceduralDescriptor
+    internal struct LiberaProceduralDescriptor
     {
         public uint version, shape, segmentsU, segmentsV;
         public Vector3 size;
@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         public uint maxVertices, maxTriangles, pivotVertex, reserved;
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraProceduralModifier
+    internal struct LiberaProceduralModifier
     {
         public uint kind, axis, flags, count, seed, reserved0, reserved1, reserved2;
         public Vector4 a, b, c, d;
@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         }
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraProceduralVertex
+    internal struct LiberaProceduralVertex
     {
         public Vector3 position, normal;
         public Vector4 tangent;
@@ -33,7 +33,7 @@ namespace LiberaFx.Unity
         public Color color;
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraProceduralView
+    internal struct LiberaProceduralView
     {
         public IntPtr vertices, indices;
         public uint vertexCount, indexCount;
@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         public Vector3 boundsMin, boundsMax, pivot;
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraPixelOperation
+    internal struct LiberaPixelOperation
     {
         public uint kind, inputA, inputB, seed;
         public Vector4 a, b, c;
@@ -51,10 +51,10 @@ namespace LiberaFx.Unity
         }
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraPixelProgram { public uint version, operationCount, outputRegister, domain; }
+    internal struct LiberaPixelProgram { public uint version, operationCount, outputRegister, domain; }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LibraProceduralCounts { public uint vertices, indices; public ulong retainedBytes; }
-    internal static class LibraProceduralNative
+    internal struct LiberaProceduralCounts { public uint vertices, indices; public ulong retainedBytes; }
+    internal static class LiberaProceduralNative
     {
 #if UNITY_IOS && !UNITY_EDITOR
         private const string Library = "__Internal";
@@ -62,27 +62,27 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_predict(ref LibraProceduralDescriptor descriptor,
-            [In] LibraProceduralModifier[] modifiers, uint count, out LibraProceduralCounts counts);
+        internal static extern NativeResult libera_procedural_model_predict(ref LiberaProceduralDescriptor descriptor,
+            [In] LiberaProceduralModifier[] modifiers, uint count, out LiberaProceduralCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_create(ref LibraProceduralDescriptor descriptor,
-            [In] LibraProceduralModifier[] modifiers, uint count, out IntPtr instance);
+        internal static extern NativeResult libera_procedural_model_create(ref LiberaProceduralDescriptor descriptor,
+            [In] LiberaProceduralModifier[] modifiers, uint count, out IntPtr instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_evaluate(IntPtr instance, ref LibraProceduralDescriptor descriptor,
-            [In] LibraProceduralModifier[] modifiers, uint count, double time, out uint changed);
+        internal static extern NativeResult libera_procedural_model_evaluate(IntPtr instance, ref LiberaProceduralDescriptor descriptor,
+            [In] LiberaProceduralModifier[] modifiers, uint count, double time, out uint changed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_view(IntPtr instance, out LibraProceduralView view);
+        internal static extern NativeResult libera_procedural_model_view(IntPtr instance, out LiberaProceduralView view);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_copy_vertices(IntPtr instance,
-            [Out] LibraProceduralVertex[] vertices, uint capacity);
+        internal static extern NativeResult libera_procedural_model_copy_vertices(IntPtr instance,
+            [Out] LiberaProceduralVertex[] vertices, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_model_copy_indices(IntPtr instance,
+        internal static extern NativeResult libera_procedural_model_copy_indices(IntPtr instance,
             [Out] uint[] indices, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libra_procedural_model_release(IntPtr instance);
+        internal static extern void libera_procedural_model_release(IntPtr instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_procedural_pixel_validate(ref LibraPixelProgram program,
-            [In] LibraPixelOperation[] operations, uint count, out uint usesTime);
+        internal static extern NativeResult libera_procedural_pixel_validate(ref LiberaPixelProgram program,
+            [In] LiberaPixelOperation[] operations, uint count, out uint usesTime);
     }
     [Serializable] internal sealed class LiberaFxProceduralModifierPayload
     {

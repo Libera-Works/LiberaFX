@@ -55,7 +55,7 @@ Velocity is in effect axes, so particles use it directly. Out-of-bounds policy a
 
 ### The fluid publishes itself to World Fields
 
-Give the Fluid 3D node tags. A **Collect Libra Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell**, and the density cut-off is **World Field publish threshold**. Points arrive a few frames late (asynchronous GPU readback, never a stall). With no tags, or while no Field collects them, this costs nothing.
+Give the Fluid 3D node tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell**, and the density cut-off is **World Field publish threshold**. Points arrive a few frames late (asynchronous GPU readback, never a stall). With no tags, or while no Field collects them, this costs nothing.
 
 ## Samples
 
@@ -65,7 +65,7 @@ Give the Fluid 3D node tags. A **Collect Libra Particles** Field that takes thos
 | Fluid3DFire | Burning fuel with temperature emission |
 | Fluid3DWater | Grid water filling the box |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
-| Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libra.Smoke` and seeker particles follow it |
+| Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
 
 ## Limits
 

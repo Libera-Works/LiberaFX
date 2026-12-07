@@ -11,7 +11,7 @@ an engine; set up an engine preview when you want to see particle rendering.
 
 ## 1. Install the editor
 
-Download your OS package from [GitHub Releases](https://github.com/Libra-Works/LibraFX/releases).
+Download your OS package from [GitHub Releases](https://github.com/Libera-Works/LiberaFX/releases).
 Choose the editor and SDKs from the **same release**. Read the [release notes](release-notes.md)
 when updating an existing project.
 
@@ -48,7 +48,7 @@ Follow [Connect and deliver](production-workflow.md) for your engine:
 
 | Engine | Start with |
 | --- | --- |
-| Unreal Engine | The dedicated **LIBERA FX Preview** window and **Connect to Libra**. |
+| Unreal Engine | The dedicated **LIBERA FX Preview** window and **Connect to Libera**. |
 | Unity | The SDK's explicitly enabled editor preview and project-local asset bindings. |
 | Godot | The SDK player and scripted preview connection. |
 

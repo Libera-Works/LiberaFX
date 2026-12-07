@@ -47,7 +47,7 @@ struct CpuParticleLifecycleEvent final {
 // (effect-host)-owned work/default slabs; no per-node/per-frame allocations.
 // Descriptors and payload must outlive the world. Calls are serialized by the
 // owning host; EffectWorld may exclusively hand eligible hosts to joined workers.
-class LIBRA_RUNTIME_CORE_API CpuParticleWorld final {
+class LIBERA_RUNTIME_CORE_API CpuParticleWorld final {
 public:
     static Result create(const std::uint8_t* payload, std::size_t bytes,
         const CustomNodeDescriptor* registry, std::size_t registryCount,
@@ -146,7 +146,7 @@ public:
     Result drainLifecycleJournal(const std::uint8_t systemId[16],
         CpuParticleLifecycleEvent* events, std::size_t capacity, std::size_t& written) noexcept;
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
-        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
+        LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr) const noexcept;
     // Render Graph input boundary: copies a bounded range (same order as read())
     // in simulation space. When customStride > 0, custom receives slots
@@ -175,5 +175,5 @@ private:
 };
 
 // Only the two effect-level emitter nodes belong to the global registry.
-LIBRA_RUNTIME_CORE_API const CustomNodeDescriptor* cpuEmitterNodes(std::size_t& count) noexcept;
+LIBERA_RUNTIME_CORE_API const CustomNodeDescriptor* cpuEmitterNodes(std::size_t& count) noexcept;
 }

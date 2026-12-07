@@ -1,4 +1,4 @@
-# World Layers — Field / Topology / Effect と Libra 中間シェーダー
+# World Layers — Field / Topology / Effect と Libera 中間シェーダー
 
 - Status: 設計合意（2026-12-06）。未実装。
 - 関連 Issue: #82（Field）、#84（Ribbon を介した空間的 Particle 相互作用）、#81 / #83（Topology）、#68（GPU リソース宣言）、#94（Render Graph）
@@ -19,27 +19,27 @@
 
 ## 1. 決定事項（2026-12-06 合意）
 
-1. **Field は Libra 全体の層にする。** Field はエフェクトの中だけでなく、Libra System が読み込んでいるすべてのエフェクトをまたぐ。
+1. **Field は Libera 全体の層にする。** Field はエフェクトの中だけでなく、Libera System が読み込んでいるすべてのエフェクトをまたぐ。
 2. **Field のライブラリファイル（別ファイル）は作らない。** ファイルと版の管理が増え、複雑になるため。エフェクトをまたぐ共有は、タグによる自動マージで行う。
 3. **公開と収集の両方を持つ。**
    - 公開: エフェクトが Field をタグ付きで世界に出す。
-   - 収集: システムが用意するカテゴリノード（All Libra Particles / Draws / Ribbons / Fields）で、タグ条件に合うものを自動で集める。
+   - 収集: システムが用意するカテゴリノード（All Libera Particles / Draws / Ribbons / Fields）で、タグ条件に合うものを自動で集める。
 4. **タグは UE の Gameplay Tag 方式にする。** 複数付けられ、ドット区切りの親子関係を持つ。エフェクトのファイルにも、個々のノードにも付けられる。タグはコアとプロジェクトのタグ一覧（JSON）から選び、手入力はしない（§3）。
 5. **1 つのファイルは 3 つのグラフを持つ。** Field Graph / Topology Graph / Effect Graph。新規作成では 3 枚のカードを矢印なしで横に並べ、どこから作り始めるかを選ぶ。
 6. **Effect Graph で使える Field と Topology は、そのファイルの Field Graph / Topology Graph で足したものだけ。** エフェクトが世界と何をやり取りするかを明示するため。
 7. **Topology は独立した層にする。** パーティクルシステムの持ち物ではなく「ID の安定した点の集まりに対する規則」とする。リボン、稲妻などの描画は、どこから来たトポロジーでも描ける。
 8. **GPU から CPU への読み戻しは、明示的に選んだときだけ許可する。** 条件は 3 つ: 非同期のみ、GPU 上で縮めてから読む、エディターでバッジ表示する。CPU から GPU へのアップロードは常に許可する。
 9. **最初の試作は CPU パーティクル同士（読み戻しなし）で作る。** GPU 版と読み戻しはその後に足す。
-10. **エンジンごとのシェーダーの手書きをやめる。** Libra 中間シェーダー（HLSL + 薄い互換層）を 1 回書き、各エンジン向けに変換する。変換器は差し替え可能にする（§9）。
+10. **エンジンごとのシェーダーの手書きをやめる。** Libera 中間シェーダー（HLSL + 薄い互換層）を 1 回書き、各エンジン向けに変換する。変換器は差し替え可能にする（§9）。
 11. **使わなければコストはゼロ。** Field Graph / Topology Graph が空のエフェクトは、今まで通りの処理だけで動く。登録簿の索引、過去点バッファ、読み戻しは、それを問い合わせるエフェクトが 1 つでも読み込まれたときにだけ作る。使う場合も、上限と診断、エディターでのコスト表示（ソース数、索引のサイズ、読み戻しの量）で重さが見えるようにする。
-12. **Field に書き込める。** 「このあたりだけ風が強い」「風を起こすエフェクトが力を足す」「爆発」を、タグ付きの Field の公開と、順番に依存しない合成で表す。送り先は Libra のエフェクトと、エンジンの物理世界から選べる（§4.6、§8）。
-13. **カリングは Libra のコアが自動で行い、作る人には見せない。** 描画に使うトポロジーの区切りを、カリングの単位として使う（§12）。
+12. **Field に書き込める。** 「このあたりだけ風が強い」「風を起こすエフェクトが力を足す」「爆発」を、タグ付きの Field の公開と、順番に依存しない合成で表す。送り先は Libera のエフェクトと、エンジンの物理世界から選べる（§4.6、§8）。
+13. **カリングは Libera のコアが自動で行い、作る人には見せない。** 描画に使うトポロジーの区切りを、カリングの単位として使う（§12）。
 14. 破壊的変更は許容する（prerelease）。Unreal を先行する。エンジンのビルド・起動・テストは事前にユーザーへ確認する。
 
 ## 2. 全体像
 
 ```
-Libra System（ワールドに 1 つ。ネイティブ。エンジンはグルーだけ書く）
+Libera System（ワールドに 1 つ。ネイティブ。エンジンはグルーだけ書く）
  ├─ 登録簿:   読み込まれた全エフェクトの描画・パーティクル・Field（タグ付き）
  ├─ 空間索引: 誰かが問い合わせているカテゴリだけ作る
  ├─ 過去点バッファ: ルートの Trail が有効なときだけ作る（§6）
@@ -68,7 +68,7 @@ Ki.Goku      Ki.Krillin      Element.Fire      Team.Ally
 タグをただの文字列にすると、打ち間違いやコピー時に混ざった空白で、気づかないまま一致しなくなる。そこで、タグは一覧から選ぶ。
 
 ```
-Assets/Tags/Core.tags.json     Libra が同梱するタグ（例: Libra.Wind、Libra.Heat）
+Assets/Tags/Core.tags.json     Libera が同梱するタグ（例: Libera.Wind、Libera.Heat）
 <グループライブラリのフォルダー>/Project.tags.json  プロジェクトが足すタグ
         ↓ ツール起動時と設定の再読み込み時にマージ
 エディター内のタグ一覧（木構造）
@@ -103,7 +103,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 ```
 ◇ Pull                     [CPU] [GPU]     公開タグ: Crystal
   レイヤー
-    [収集] All Libra Particles (Ki)   加算
+    [収集] All Libera Particles (Ki)   加算
     [入力] 自分のリボン                最大
     [内蔵] 吸引点                     加算
   出力
@@ -126,7 +126,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 1. **自分自身は含めない:** 既定で、読む側のエフェクトのインスタンス自身を除く。含めたい場合だけ明示する。
 2. **フレーム開始時の状態を読む:** 実行順に関係なく結果が決まり、循環しない（M3 と同じ方式）。
 3. **上限:** Field ごとに最大ソース数、セグメント数、半径を持つ。超えたら診断を出す。空間索引で半径内だけを見る（M3 の `field::PolylineIndex` を拡張する）。
-4. **対象は Libra が管理するもの:** Libra のエフェクトのソースと、エンジンのグルーが渡す外部形状（§8）だけ。
+4. **対象は Libera が管理するもの:** Libera のエフェクトのソースと、エンジンのグルーが渡す外部形状（§8）だけ。
 5. **必要なものだけ作る:** Field Graph に書かれたカテゴリとタグだけを、ランタイムは読み込み時に知る。誰も問い合わせないカテゴリの索引は作らない。
 
 ### 4.4 ライフタイム
@@ -151,7 +151,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 世界の風を 1 つのデータとして持つのではなく、同じタグの Field をみんなで足し合わせたものを「世界の風」とする。
 
 ```
-世界の風 = Σ All Libra Fields (tag: Wind)  ← 読む側で合成
+世界の風 = Σ All Libera Fields (tag: Wind)  ← 読む側で合成
   ├─ 背景の風            （常に弱く吹く）
   ├─ このあたりだけ強風   （箱の形・ずっと）
   ├─ 竜巻エフェクト       （渦・生きている間）
@@ -161,17 +161,17 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 - **書き込み = 公開:** 風を起こすエフェクトは、自分の Field を `Wind` タグで公開する。「このあたりだけ強風」は、箱の形の Field を公開するだけで作れる。
 - **時間の形:** 一瞬（衝撃）/ 減衰しながら / ずっと。
 - **合成は順番に依存しないものだけ:** 加算、最大、最小。書き込みは次のフレームの開始時に反映するので、誰が先に書いても結果が同じになる。
-- **残る風（共有グリッド）:** 爆発の後もしばらく空気が渦巻く表現のために、Libra System が共有のグリッドを持ち、書き込みを溜めて減衰と流れを計算する。誰かが読んでいるときだけ作る。Fluid 2D に力として書き込むこともできる（爆風で煙が渦を巻く）。
+- **残る風（共有グリッド）:** 爆発の後もしばらく空気が渦巻く表現のために、Libera System が共有のグリッドを持ち、書き込みを溜めて減衰と流れを計算する。誰かが読んでいるときだけ作る。Fluid 2D に力として書き込むこともできる（爆風で煙が渦を巻く）。
 - **送り先:** 書き込みノードごとに選ぶ。
 
 ```
 ◇ Blast   球・半径 5m・減衰 0.3 秒
   送り先
-    ☑ Libra のエフェクト   タグ: Wind     ← エフェクトにだけ作用させる
+    ☑ Libera のエフェクト   タグ: Wind     ← エフェクトにだけ作用させる
     ☑ エンジンの物理                      ← 物理世界にも入れる（§8）
 ```
 
-  - Libra のエフェクト: Field に書くだけで、エンジンには何も送らない。タグで反応させるエフェクトを絞れる（煙と火花は揺らし、魔法陣は揺らさない）。
+  - Libera のエフェクト: Field に書くだけで、エンジンには何も送らない。タグで反応させるエフェクトを絞れる（煙と火花は揺らし、魔法陣は揺らさない）。
   - エンジンの物理: グルーに物理イベントを送る（§8）。
 - **CPU と GPU:** エフェクト単位の書き込み（パラメーターやスポーンが起点）は CPU で発生するので、物理へそのまま送れる。GPU パーティクル 1 粒ずつが物理に力をかける場合は、条件付き読み戻しのルールを適用する。
 
@@ -260,7 +260,7 @@ Field / Topology の対応範囲は、使っているソースの対応範囲の
 - **重複させない:** 同じソースは 1 本だけ記録する。長さは要求された中で最大のもの。
 - **記録:** フレーム開始時の状態を 1 つずつ追加する。間隔は「毎フレーム」「k フレームごと」「一定距離ごと」から選ぶ。点の間は描画側でスプライン補間する。
 - **パーティクル以外も記録できる:** モデル描画やソケットの位置履歴から、剣やアクターの軌跡を作れる。
-- **持ち主:** バッファはエフェクトではなく Libra System が持つ。持ち主のエフェクトが消えても、尾が縮み切るまで残る。
+- **持ち主:** バッファはエフェクトではなく Libera System が持つ。持ち主のエフェクトが消えても、尾が縮み切るまで残る。
 - **整理:** 今のパーティクルの Trail の中身も、この共有バッファに寄せる。
 
 点ごとに時間の情報を持たせ、ぱっと出る・ぱっと消えるのを防ぐ。
@@ -303,15 +303,15 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 
 ## 8. 物理エンジンとの統合
 
-各物理エンジン（Chaos、PhysX、Jolt、Godot Physics …）を Libra のコアに直接つながない。グルーに向きの決まった 3 つの口だけを用意する。
+各物理エンジン（Chaos、PhysX、Jolt、Godot Physics …）を Libera のコアに直接つながない。グルーに向きの決まった 3 つの口だけを用意する。
 
-1. **外部ソース（エンジン → Libra）:** グルーが毎フレーム、タグ付きの基本形状（球、カプセル、箱、ハイトフィールド）と速度を Libra System に渡す。Field Graph では `All External Shapes (tag: …)` として収集する。
-   - 最初は **Libra Field Source コンポーネント**（アクターに付けると、球やカプセルをタグ付きで渡す）で作る。物理エンジンを一切使わない。プラズマボールの「手」はこれで作れる。
-   - UE ではアクターの Gameplay Tag やコリジョンチャンネルを Libra のタグに変換する。
-2. **Field の問い合わせ（Libra → エンジン、続く力）:** グルーから CPU で「この位置の Field `Wind` の値」を問い合わせる。剛体への力の適用はエンジン側のコードで行う。
-   - 問い合わせるのは **Libra Field Receiver コンポーネント**を付けた剛体だけにする。全剛体に毎フレーム問い合わせると重いため。
+1. **外部ソース（エンジン → Libera）:** グルーが毎フレーム、タグ付きの基本形状（球、カプセル、箱、ハイトフィールド）と速度を Libera System に渡す。Field Graph では `All External Shapes (tag: …)` として収集する。
+   - 最初は **Libera Field Source コンポーネント**（アクターに付けると、球やカプセルをタグ付きで渡す）で作る。物理エンジンを一切使わない。プラズマボールの「手」はこれで作れる。
+   - UE ではアクターの Gameplay Tag やコリジョンチャンネルを Libera のタグに変換する。
+2. **Field の問い合わせ（Libera → エンジン、続く力）:** グルーから CPU で「この位置の Field `Wind` の値」を問い合わせる。剛体への力の適用はエンジン側のコードで行う。
+   - 問い合わせるのは **Libera Field Receiver コンポーネント**を付けた剛体だけにする。全剛体に毎フレーム問い合わせると重いため。
    - GPU の Field を使う場合は、条件付き読み戻しのルールを適用する。
-3. **物理イベント（Libra → エンジン、一瞬の力）:** 爆発などの書き込みで「エンジンの物理」が選ばれていると、Libra はグルーに位置・半径・強さ・減衰を送る。グルーは各エンジンの標準の関数を呼ぶ（UE: `AddRadialImpulse`、Unity: `Rigidbody.AddExplosionForce`、Godot: `apply_impulse`）。
+3. **物理イベント（Libera → エンジン、一瞬の力）:** 爆発などの書き込みで「エンジンの物理」が選ばれていると、Libera はグルーに位置・半径・強さ・減衰を送る。グルーは各エンジンの標準の関数を呼ぶ（UE: `AddRadialImpulse`、Unity: `Rigidbody.AddExplosionForce`、Godot: `apply_impulse`）。
 
 **エンジンが持つ GPU の場:** UE の Global Distance Field、Godot の Collision SDF、深度バッファなどを「エンジン提供の GPU Field」として扱う。GPU パーティクルが CPU を通らずに世界と衝突できる。
 
@@ -319,7 +319,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 
 | 段階 | 内容 | 難しさ |
 |---|---|---|
-| W7a | Libra Field Source コンポーネント | 易しい（物理エンジンを使わない） |
+| W7a | Libera Field Source コンポーネント | 易しい（物理エンジンを使わない） |
 | W7b | Field の問い合わせ、Receiver コンポーネント、物理イベント | 易しい |
 | W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む） |
 | W7d | コリジョン形状の自動収集 | 難しい（物理エンジンごとに違う）。後回し |
@@ -327,20 +327,20 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 
 元気玉とプラズマボールは W7a と W7b だけで作れる。
 
-## 9. Libra 中間シェーダー
+## 9. Libera 中間シェーダー
 
 ### 9.1 問題
 
 機能を足すたびに、各エンジンのシェーダーを手で書いている。
 
 - Unreal（`.usf` / `.ush`）と Unity（`.compute` / `.hlsl`）でそれぞれ約 30 ファイル、合わせて約 9,000 行（2026-12-05 計測）。
-- Godot は GLSL を C++ に埋め込んでいる（例: `src/Gpu/Shaders/*.glsl.inc`、`src/Fluid2D/LibraFluid2DShaderSource.h`）。
+- Godot は GLSL を C++ に埋め込んでいる（例: `src/Gpu/Shaders/*.glsl.inc`、`src/Fluid2D/LiberaFluid2DShaderSource.h`）。
 
-対応エンジンが増えるほど、この作業が増える。一方で、生成されるカーネルは C# の `Gpu/LibraGpu.Core/ShaderEmitter.cs` がすでに複数の形式（`ShaderFormat.Usf` / `UnityCompute` / `HlslInclude`）に出し分けている。
+対応エンジンが増えるほど、この作業が増える。一方で、生成されるカーネルは C# の `Gpu/LiberaGpu.Core/ShaderEmitter.cs` がすでに複数の形式（`ShaderFormat.Usf` / `UnityCompute` / `HlslInclude`）に出し分けている。
 
 ### 9.2 方針
 
-- **書く言語:** HLSL に薄い互換層（Libra のマクロと型）を足したもの。リソースの宣言は、シェーダー本体ではなく**バインディング・マニフェスト**（スロット、型、用途）に書く。
+- **書く言語:** HLSL に薄い互換層（Libera のマクロと型）を足したもの。リソースの宣言は、シェーダー本体ではなく**バインディング・マニフェスト**（スロット、型、用途）に書く。
 - **変換の時期:** ビルド時、または書き出し時。実行時には変換しない。
 - **変換器は差し替え可能:** エンジンごとの変換器を独立したモジュール（DLL）にする。新しいエンジンへの対応は、変換器を 1 つ足すだけで済む。
   - Unreal: `.usf` へ（ほぼ HLSL のまま、互換層を UE のマクロに置き換える）。
@@ -375,7 +375,7 @@ API: UE の RHI GPU Readback、Unity の AsyncGPUReadback、Godot の RenderingD
 
 ## 12. カリング（コア内部）
 
-作る人には見せず、Libra のコアが描画ごとに自動で行う。作る人に見えるのは、デバッグ用の統計表示（何個描いて何個捨てたか）だけ。
+作る人には見せず、Libera のコアが描画ごとに自動で行う。作る人に見えるのは、デバッグ用の統計表示（何個描いて何個捨てたか）だけ。
 
 ### 12.1 何が減るのか
 
@@ -413,20 +413,20 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 | Field 契約（C# / ネイティブ）、`field::PolylineIndex`、2D 格子サンプル | そのまま土台にする |
 | GPU の `SampleField` / `FieldInside`（命令 52 / 53） | Effect Graph の Field ノードの GPU 実装として使う |
 | Fluid 2D ノード | Field Graph 専用のノードに移す |
-| `CpuParticleRibbonField`（名前で別システムを指定） | 済: Collect Libra Particles の Shape = Ribbon と World Field の Along / Tangent に置き換えた（ノードと op 0x6E は削除） |
+| `CpuParticleRibbonField`（名前で別システムを指定） | 済: Collect Libera Particles の Shape = Ribbon と World Field の Along / Tangent に置き換えた（ノードと op 0x6E は削除） |
 | field-core.md の M4（GPU Ribbon Field） | W6 に吸収する |
 
 ## 14. マイルストーン
 
 - [ ] **S1 中間シェーダーの検証:** 互換層とバインディング・マニフェストを決める。1 つのシェーダーを Unreal / Unity / Godot（DXC → SPIR-V）へ変換し、手書き版と一致させる。変換器のモジュール境界を決める。
 - [x] **W1 3 つのグラフの土台:** ファイル形式（Field / Topology / Effect）、新規作成の 3 枚のカードとタブ、グラフの種類ごとに置けるノード、性質の照合、検証・ペースト・MCP での制限。
-- [x] **W2 世界の Field（CPU）:** ネイティブの Libra System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
+- [x] **W2 世界の Field（CPU）:** ネイティブの Libera System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
 - [x] **W3 ルートのトポロジーと描画の統合（Unreal。Unity / Godot は W8）:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Ribbon（旧 Flexible Plane）とパーティクルのリボンを 1 つの「トポロジーを描くもの」に移す。
 - [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
 - [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。**
-- [ ] **W8 Unity / Godot:** 中間シェーダーの変換器と、グルー（Libra System の保持、外部形状、問い合わせ、物理イベント）。W4 / W6 までの Field とトポロジー（W8-1〜W8-5、命令 52 / 53）は 2026-12-07 に完了。W5 / W7 の分は、Unreal に入ってから足す。
+- [ ] **W8 Unity / Godot:** 中間シェーダーの変換器と、グルー（Libera System の保持、外部形状、問い合わせ、物理イベント）。W4 / W6 までの Field とトポロジー（W8-1〜W8-5、命令 52 / 53）は 2026-12-07 に完了。W5 / W7 の分は、Unreal に入ってから足す。
 - [ ] **W9 後回し:** W7d コリジョン形状の自動収集、W7e UE の Global Distance Field。
 
 カリング（W と並行して進められる）:
@@ -454,21 +454,21 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 
 **W6-1 の進み具合（2026-12-06、Unreal で完了）**
 
-- ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ v7（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libra_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
+- ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ v7（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libera_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
 - C#: GPU の命令 `WorldField`（54）、DSL `worldField("Field:output", position)`（出力を省くと Influence）、`GpuProgram.WorldFields`（エフェクトの Field 表。コンパイル時に `GpuWorldFieldBinding` が入れ、読む Field に GPU フラグを立てる）。Field 表に無い名前はエラー。World Field を読む GPU プログラムは Unreal / Unity / Godot で動く（Unity / Godot は W8 で対応）。GPU ワークスペースでノードを追加し、インスペクターで Field と出力を選べる。
-- シェーダー: SDK のモジュール `Runtime/Shared/Shaders/WorldField/`（`material` プロファイルの関数ライブラリ）から `LibraWorldField.ush` を生成し、インタープリターが含める。インタープリターはテクスチャの SRV が SM5 の上限の 64 に達しているので、データは読むだけの UAV で渡し、語数は定数で渡す（`GetDimensions` は使わない）。
+- シェーダー: SDK のモジュール `Runtime/Shared/Shaders/WorldField/`（`material` プロファイルの関数ライブラリ）から `LiberaWorldField.ush` を生成し、インタープリターが含める。インタープリターはテクスチャの SRV が SM5 の上限の 64 に達しているので、データは読むだけの UAV で渡し、語数は定数で渡す（`GetDimensions` は使わない）。
 - 粒子の位置はエフェクト空間として読む（Draw Matrix をつながない GPU パーティクルはエフェクト空間でシミュレーションする）。Draw Matrix をつないだ GPU パーティクルの空間の変換は、W6-2 で決める。
-- 確認: Unreal の実 RHI で `Libra.Runtime.WorldField` に GPU パーティクルを足し、原点の GPU 粒子と CPU 粒子が同じ Ki の値（Influence 0.111、Inside 1、Distance 4、Count 1、Nearest x 4）になることを確かめた。`Libra.GPU` の失敗 7 件は変更前の HEAD でも同じだった。
+- 確認: Unreal の実 RHI で `Libera.Runtime.WorldField` に GPU パーティクルを足し、原点の GPU 粒子と CPU 粒子が同じ Ki の値（Influence 0.111、Inside 1、Distance 4、Count 1、Nearest x 4）になることを確かめた。`Libera.GPU` の失敗 7 件は変更前の HEAD でも同じだった。
 - ついでに直したもの: ルートで GPU ワークスペースを編集すると Field / Topology のレイヤーが落ちていた（インライン編集の経路に `KeepLayers` が無かった）。
 
 **W6-2 GPU パーティクルをトポロジーのソースにする**
 
 - Topology の Source に GPU パーティクルシステムの Source 名を入れられるようにし、Ribbon Draw が描く。Trail / Chain / Radial の規則を GPU の計算パスで作り（SDK のモジュール）、頂点と添字を GPU 上に書いて、インダイレクト描画で 1 回で描く。CPU は読まない。
-- 今の実験的な GPU リボン（`LibraGpuTrailRibbon` / `OrderedRibbon` / `TopologyGraph` などの手書き usf、GPU リボンの下書きと書き出し、プロパティの GPU リボン欄）は、置き換えたあとで消す。
+- 今の実験的な GPU リボン（`LiberaGpuTrailRibbon` / `OrderedRibbon` / `TopologyGraph` などの手書き usf、GPU リボンの下書きと書き出し、プロパティの GPU リボン欄）は、置き換えたあとで消す。
 
 **W6-3 GPU パーティクルを Field に集める（条件付きの読み戻し、§11）**
 
-- Collect Libra Particles が GPU パーティクルのシステムも集める。GPU 上で粗いグリッドの個数・代表点に縮めてから、非同期で読み戻す（2〜3 フレーム遅れ）。
+- Collect Libera Particles が GPU パーティクルのシステムも集める。GPU 上で粗いグリッドの個数・代表点に縮めてから、非同期で読み戻す（2〜3 フレーム遅れ）。
 - エディターでは、収集ノードに「GPU 読み戻し」のバッジ（遅れのフレーム数と転送量の目安）を出す。
 
 **W6-2 の進み具合（2026-12-07、Unreal で完了）**
@@ -476,25 +476,25 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - 作る側: GPU Particle ノードに Source name。Topology の Trail / Chain / Radial のソースに入れると、`TopologyLayer.Lower` が Ribbon Draw に GPU の経路（`ParticleRoute.Gpu`）を付ける。その Ribbon Draw は描画設定から外れ、GPU プログラムの配信に `topologyDraws` として載る（1 プログラム 8 個まで）。Trail の点数 × 容量は 2M まで。GPU の経路は固定のシェーダーで描くので、エンジンのマテリアル、プロシージャルのマテリアル / テクスチャ、Width / Tint の配線はエラーにする。Ribbon Draw に Additive（GPU パーティクル用）を足した。
 - シェーダー: SDK のモジュール `GpuTopology`（Trail が粒子のスロットごとの履歴を更新、Build が点と区間を不可分な加算で詰める、Args が描画の引数を書く）と `GpuTopologyDraw`（Catmull-Rom で分割し、カメラ向きまたは十字の帯を 1 回のインダイレクト描画で描く）。
 - CPU との違い: Chain は GPU のエミッターがリング状に埋めるスロットの順をたどる（64 スロット以内の次の生きた粒子が若ければつなぐ）。再利用されたスロットは新しい Trail を始める。尾の細り方は制御点で計算する。
-- Unreal: `LibraGpuTopology.h/.cpp`。シミュレーションの各ステップの後に Trail / Build / Args を記録し、Counters の 4..7 を間接描画の引数バッファへコピーする。ビルボードの後に同じポストプロセスのパスで描く（深度は見ない、ビルボードと同じ）。幅はスプライトと同じ換算（Size × Width × SizeScale × 2 × UnitsPerMetre）。CPU は何も読まない。
-- テスト: `--topology`（Lower、配信、上限、配線のエラー）、`--shader-sdk`（全カーネルを DXC で）。Unreal の `Libra.Runtime.GpuTopology`（実 RHI で Trail / Chain / Radial の点と区間と描画の引数を読み戻して確かめる。テストだけが読む）が実 RHI で通った。
+- Unreal: `LiberaGpuTopology.h/.cpp`。シミュレーションの各ステップの後に Trail / Build / Args を記録し、Counters の 4..7 を間接描画の引数バッファへコピーする。ビルボードの後に同じポストプロセスのパスで描く（深度は見ない、ビルボードと同じ）。幅はスプライトと同じ換算（Size × Width × SizeScale × 2 × UnitsPerMetre）。CPU は何も読まない。
+- テスト: `--topology`（Lower、配信、上限、配線のエラー）、`--shader-sdk`（全カーネルを DXC で）。Unreal の `Libera.Runtime.GpuTopology`（実 RHI で Trail / Chain / Radial の点と区間と描画の引数を読み戻して確かめる。テストだけが読む）が実 RHI で通った。
 - 古い実験的な GPU リボン（手書きの usf、プライベートな LFGD / クックの配信とアセット、承認と authority、プレビューと素材のレーン、共有 Topology、TopologyGraph / TopologyPrepare とその試作、Unity / Godot の版、エディターと MCP の GPU リボン操作、仕様書）は消した（2026-12-07）。GPU の実行マニフェストはバージョン 4 だけで、`ribbonPrograms` は断る。GPU Particle の Emitter Position は断り、Emitter Matrix をつなぐよう案内する。Unity / Godot はビルドしていない（W8 で確かめる）。
 
 **W6-3 の進み具合（2026-12-07、Unreal で完了）**
 
 - タグ（エフェクトのタグ ∪ ノードのタグ）を持つ GPU パーティクルのシステムが Field のソースになる。コンパイル時に `GpuFieldReadback.Bind` がタグを記録し、配信に `fieldSource`（タグ、セルの大きさ = GPU Particle の Field readback cell、スロット 1024）を載せる。タグが無ければ何も起きない（コストはゼロ）。
-- ネイティブ: `SpawnableHost::setGpuFieldSource`（エフェクト空間の代表点と id）と `gpuFieldSourceCollected`。`world_field::Frame` のソースに `collected` の印を足し、Collect Libra Particles がそのソースを取ったときに立てる。
+- ネイティブ: `SpawnableHost::setGpuFieldSource`（エフェクト空間の代表点と id）と `gpuFieldSourceCollected`。`world_field::Frame` のソースに `collected` の印を足し、Collect Libera Particles がそのソースを取ったときに立てる。
 - シェーダー: SDK のモジュール `GpuFieldReduce`。生きた粒子ごとに粗いセル（±512 セル）を求め、ハッシュ表の枠を compare-exchange で取り、個数とセル内の位置の合計を足す。CPU は占められた枠ごとに、粒子の平均の位置に代表点を 1 つ置く。
-- Unreal: `LibraGpuFieldReadback.h/.cpp`。どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
-- エディター: Collect Libra Particles に「GPU 読み戻し · 2〜3 フレーム遅れ · 約 20 KB/フレーム」を表示する（このエフェクトの GPU システムを集める場合はその数も）。
+- Unreal: `LiberaGpuFieldReadback.h/.cpp`。どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
+- エディター: Collect Libera Particles に「GPU 読み戻し · 2〜3 フレーム遅れ · 約 20 KB/フレーム」を表示する（このエフェクトの GPU システムを集める場合はその数も）。
 - 位置はシミュレーション空間をエフェクト空間として読む（W6-1 と同じ。Draw Matrix をつないだ GPU パーティクルは未対応）。代表点 1 つはセル 1 つなので、Count はセルの数になる。
-- テスト: `--world-fields`（配信、タグ、ゼロコスト、セルの範囲、バッジの数）、ネイティブの `liberafx_world_field_memory_tests`（`collected` の印）。Unreal の `Libra.Runtime.GpuFieldReadback`（GPU だけのエフェクトの粒子を CPU の Crystal が数フレーム遅れで 1 点、約 2 の距離に数える）が実 RHI で通った。
+- テスト: `--world-fields`（配信、タグ、ゼロコスト、セルの範囲、バッジの数）、ネイティブの `liberafx_world_field_memory_tests`（`collected` の印）。Unreal の `Libera.Runtime.GpuFieldReadback`（GPU だけのエフェクトの粒子を CPU の Crystal が数フレーム遅れで 1 点、約 2 の距離に数える）が実 RHI で通った。
 
 ## 15. 未決事項
 
 - 同じタグの Field が複数あるときの既定の合成方法（加算 / 最大 / 最寄り）。
 - 上限の既定値（ソース数、セグメント数、過去点の長さ）。
-- Libra System とエンジンのワールドの対応（UE の `UWorld` ごとに 1 つ、エディターのプレビューは独立）。
+- Libera System とエンジンのワールドの対応（UE の `UWorld` ごとに 1 つ、エディターのプレビューは独立）。
 - Field Graph のプレビューに置く代役ソースの保存先（ファイルに保存するか、エディターの設定にするか）。
 - 共有グリッド（残る風）の解像度と範囲（ワールド全体か、読む側の周囲だけか）。
 - C2 を自動で有効にする判断の閾値。
@@ -504,20 +504,20 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 ## 16. 進捗メモ
 
 - W1（2026-12-06）:
-  - タグ: `Models/Graph/LibraTags.cs`（書式検査、行番号つき診断、マージ、親の補完、転送、Any/All/None）、`Assets/Tags/Core.tags.json`、`Services/Assets/TagCatalog.cs`（アクティブなプロジェクトのグループライブラリのフォルダーにある `Project.tags.json` を、起動時・プロジェクト切り替え時・ファイル変更時にマージ）。
+  - タグ: `Models/Graph/LiberaTags.cs`（書式検査、行番号つき診断、マージ、親の補完、転送、Any/All/None）、`Assets/Tags/Core.tags.json`、`Services/Assets/TagCatalog.cs`（アクティブなプロジェクトのグループライブラリのフォルダーにある `Project.tags.json` を、起動時・プロジェクト切り替え時・ファイル変更時にマージ）。
   - 3 つのグラフ: `Models/Graph/GraphLayers.cs`。Field / Topology グラフは、ルートにある非表示のコンテナノード（`FieldLayer` / `TopologyLayer`）の子グラフとして持つ。既存のパス処理、Undo、保存、コピー、MCP がそのまま使える。Effect のキャンバスには出さず、コンパイル時に外す。ノード定義の `layers`（既定は `effect`）で置けるグラフを決め、検証と Add Node で照合する。プロジェクト形式 30。
-  - タグの保存: ノードのパラメーター `liberafxTags`（型 `libraTags`）。エフェクトのタグは Field コンテナに付ける。
+  - タグの保存: ノードのパラメーター `liberafxTags`（型 `liberaTags`）。エフェクトのタグは Field コンテナに付ける。
   - 画面: グラフ上部の Field / Topology / Effect タブ、新規作成時の 3 枚のカード（矢印なし）、タグのチェックボックスの木（検索、タグを追加、一覧にないタグを赤で表示）。
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。
 - W2（2026-12-06）:
   - ネイティブ: `Runtime/Core/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
-  - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libra_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。
+  - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libera_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。
   - CPU パッケージ v5: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。Field もタグも無いエフェクトは従来の形式のまま（使わなければコストゼロ）。
-  - Field グラフのノード: Collect Libra Particles / Publish Attractor / Collect Libra Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
+  - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
   - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
-  - 近接セット: Collect Libra Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libra.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
-  - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libra.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
+  - 近接セット: Collect Libera Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libera.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
+  - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libera.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
   - 残り: エディターのプレビューで複数エフェクト（他のエフェクトを代役として置く）、Unity / Godot のワールド行列。
 - W3-1（2026-12-06、エディターとコンパイラーのみ。エンジンに渡す形は変えない）:
   - ノード: Topology グラフの Source（`source` = Source 名）と Topology Output（`name` = ◆名前、入力 `points`）。Ribbon Point List / Point History に `sourceName`、Ribbon Draw に `topology`。Ribbon Draw の `points` 入力は非表示（`inputPorts[].hidden`。つながっているときだけ出る）。
@@ -526,27 +526,27 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - Add Node ▸ Topology ▸ ◆名前（Field の ◇名前と共通の `NamedNodePreset`）。
   - テスト: `--topology`。
 - W3-2（2026-12-06、ネイティブで一本化。Unreal 先行）:
-  - 方針: パーティクルのリボンも Ribbon Draw が描く。点を帯にするのは Point List / History と同じ `libra_ribbon_generate_ribbon`。前からある CPU リボンの仕組み（`LbCpuRibbonOwner` / `Playback` / `CpuConsumer` など）は、移し終えたら外す。
-  - ネイティブ: `Runtime/Core/LbRibbonTopology.cpp`（C ABI は `LbRibbonDraw.h` の `libra_ribbon_topology_*`）。毎フレーム、システムの生きているパーティクル（`LibraCpuParticleSnapshot`）を受け取り、Chain（生まれた順、`maxSegment` より離れたら切る）か Trail（パーティクルごとの過去の位置。死んだら尾が縮んで消える）で帯の列を作る。幅は粒の size.x、色は粒の色に、Ribbon Draw の Width / Tint を掛ける。テスト: `liberafx_ribbon_topology_tests`。
+  - 方針: パーティクルのリボンも Ribbon Draw が描く。点を帯にするのは Point List / History と同じ `libera_ribbon_generate_ribbon`。前からある CPU リボンの仕組み（`LbCpuRibbonOwner` / `Playback` / `CpuConsumer` など）は、移し終えたら外す。
+  - ネイティブ: `Runtime/Core/LbRibbonTopology.cpp`（C ABI は `LbRibbonDraw.h` の `libera_ribbon_topology_*`）。毎フレーム、システムの生きているパーティクル（`LiberaCpuParticleSnapshot`）を受け取り、Chain（生まれた順、`maxSegment` より離れたら切る）か Trail（パーティクルごとの過去の位置。死んだら尾が縮んで消える）で帯の列を作る。幅は粒の size.x、色は粒の色に、Ribbon Draw の Width / Tint を掛ける。テスト: `liberafx_ribbon_topology_tests`。
   - 共通のアダプター（`LbRibbonAdapter.h`）に particles モードと、パーティクルを読む関数を足した。Unreal はアダプターに、描画と同じ範囲（ルート / 子インスタンス）の `ReadCpuParticleBatch` を渡すだけ。HDR の粒の色は頂点色のために 0..1 に丸める。
   - エディター: Topology グラフに Trail（点の数、長さ秒）と Chain（これより離れたら切る）。CPU パーティクルシステムに Source 名。`TopologyLayer.Lower` は、ソースがパーティクルなら配線せず、Ribbon Draw の非表示パラメーター `particleTopology` にシステムと規則を入れる。レンダー設定の ribbon は `sourceKind: "particles"`、`sourceNodeId` = システムの ID（CPU パッケージのシステム ID と同じ）、`topology { rule, trailPoints, maxAge, maxSegment, maxParticles }`。パーティクルに規則が無い、Point List / History に規則がある、容量が 65536 を超える、はエラー。
-  - テスト: `--topology`、Unreal `Libra.Runtime.TopologyRibbon`（`--topology-fixtures` の噴水だけ / Trail / Chain を実 RHI で再生し、リボンの分だけ送る量が増えることを確かめた）。
+  - テスト: `--topology`、Unreal `Libera.Runtime.TopologyRibbon`（`--topology-fixtures` の噴水だけ / Trail / Chain を実 RHI で再生し、リボンの分だけ送る量が増えることを確かめた）。
   - 見た目（4833acb）: Trail / Chain に Tail Width / Tail Alpha（頭が 1、尾がこの値。Trail の既定は 0 で細く薄く消える）、Min Distance（Trail の点の間隔。頭は動き続け、離れたら点を確定）、Smoothing（Catmull-Rom の分割数 1..16）。レンダー設定の `topology` に `tailWidth`、`tailAlpha`、`minDistance`、`subdivisions`。
   - 下書きの移行（155fc29）: 開くときに CPU パーティクルの Trail / Chain の下書きを、Source 名 → Topology グラフの規則 → Topology Output と、システムの横の Ribbon Draw（◆名前）に置き換える。幅、Cross、UV のタイル、Trail の点の数と間隔、幅カーブの尾の比、分割数を引き継ぐ。それ以外の下書きは捨てる。テスト: `--topology` の `VerifyDraftMigration`。
-  - 前の仕組みの削除: エディター（058af36。CPU リボンの書き出し、MCP のツール 14 個と書き出し 6 個、プロパティの CPU 欄）、ネイティブ（`LbCpuRibbon*`、`LbCpuTrailHistory`、`LbCpuTopologyAttributes`、LFXP v7 / v8 / v9 の ribbon と LFXP16 のスプライトのトポロジーの読み込み、ホストの CPU リボン実行モード）、Unreal（`LbUnrealCpuRibbon*`、`LibraCpuRibbonSceneRenderer`、`LibraPrivateCpuRibbonScene`、エディターの CPU リボンの取り込み / 承認 / 詳細、スプライトのトポロジーのイベントバッチ）、Godot / Unity の CPU リボンのオフスクリーン診断。CPU のトポロジーのジャーナル（claim / validate / inspect / capture / commit / abort）と `ParticleTopology` のモデル（移行と GPU の下書きで使う）は残す。
+  - 前の仕組みの削除: エディター（058af36。CPU リボンの書き出し、MCP のツール 14 個と書き出し 6 個、プロパティの CPU 欄）、ネイティブ（`LbCpuRibbon*`、`LbCpuTrailHistory`、`LbCpuTopologyAttributes`、LFXP v7 / v8 / v9 の ribbon と LFXP16 のスプライトのトポロジーの読み込み、ホストの CPU リボン実行モード）、Unreal（`LbUnrealCpuRibbon*`、`LiberaCpuRibbonSceneRenderer`、`LiberaPrivateCpuRibbonScene`、エディターの CPU リボンの取り込み / 承認 / 詳細、スプライトのトポロジーのイベントバッチ）、Godot / Unity の CPU リボンのオフスクリーン診断。CPU のトポロジーのジャーナル（claim / validate / inspect / capture / commit / abort）と `ParticleTopology` のモデル（移行と GPU の下書きで使う）は残す。
   - 残り: Unity / Godot で particles の ribbon を描く（今はコンパイルだけ通る）、GPU パーティクルのリボン（W6 の GPU のトポロジー。今の GPU リボンの下書きと実験的な書き出しはそれまで残す）。
 - W4（2026-12-06、CPU。Unreal 先行）:
-  - Field の記憶（§4.5）: Collect Libra Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ v6（Field の行に memory と forget）。
+  - Field の記憶（§4.5）: Collect Libera Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ v6（Field の行に memory と forget）。
   - World Field に Captured / Time Since Captured / Capture Order（詳細表示。Points 形のとき、最も近い粒子について）。op 0x70 のセレクター 17〜19。
-  - Field のトポロジー（§6.4）: Topology グラフの Source に覚える Field の名前を入れると、Field が今つかまえているものが点になる（id = 入った順で、覚えている間は変わらない。位置はエフェクトの空間）。規則は Trail / Chain / 新しい Radial（中心から 1 点ずつへの線。Field では中心 = Field の中心 + Radial の Center）。`SpawnableHost::cpuFieldRead`（C ABI `libra_spawnable_host_cpu_field_read`）、ネイティブのトポロジーの規則 2（`LIBRA_RIBBON_TOPOLOGY_RADIAL`、`LibraRibbonTopologyDesc` に center）。Ribbon Draw の render config は `sourceKind: "field"` と `field`（Field 表の番号）。Unreal は描画の範囲ごとに `ReadCpuFieldBatch` で読む。Field のトポロジーは、Ribbon Draw の横に CPU パーティクルシステムが要る（Field 表を持つのが CPU パーティクルワールドのため）。
-  - サンプル AkiraField: 半径 5 の球に出る破片（Libra.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
-  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: v6、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libra.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
+  - Field のトポロジー（§6.4）: Topology グラフの Source に覚える Field の名前を入れると、Field が今つかまえているものが点になる（id = 入った順で、覚えている間は変わらない。位置はエフェクトの空間）。規則は Trail / Chain / 新しい Radial（中心から 1 点ずつへの線。Field では中心 = Field の中心 + Radial の Center）。`SpawnableHost::cpuFieldRead`（C ABI `libera_spawnable_host_cpu_field_read`）、ネイティブのトポロジーの規則 2（`LIBERA_RIBBON_TOPOLOGY_RADIAL`、`LiberaRibbonTopologyDesc` に center）。Ribbon Draw の render config は `sourceKind: "field"` と `field`（Field 表の番号）。Unreal は描画の範囲ごとに `ReadCpuFieldBatch` で読む。Field のトポロジーは、Ribbon Draw の横に CPU パーティクルシステムが要る（Field 表を持つのが CPU パーティクルワールドのため）。
+  - サンプル AkiraField: 半径 5 の球に出る破片（Libera.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
+  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: v6、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libera.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
   - 残り: Field 自身の年齢と強さのカーブ（§4.5 の 1 つ目）、Ribbon 形の Field での Captured、他のエフェクトから記憶を読むこと（今は持ち主のエフェクトだけが読める）、Unity / Godot での描画（W8）。
 - W8（2026-12-07〜、Unity / Godot）:
   - 範囲: W8-1 CPU の世界の Field、W8-2 CPU のトポロジー（Ribbon Draw のパーティクル / Field ソース）、W8-3 GPU パーティクルが世界の Field を読む、W8-4 GPU のトポロジー、W8-5 GPU パーティクルを Field に集める。GPU パーティクルが Field テクスチャを読む命令（52 / 53、Sample Field / Field Inside）も Unity / Godot にないので足す。W5 と W7 は Unreal でもまだ無い。Fluid 3D は Unreal だけ（W8 の範囲外）。
-  - W8-1 / W8-3（完了）: Unity（`transform.localToWorldMatrix`）と Godot（いちばん近い Node3D の祖先）が、advance の前にエフェクトのワールド行列を `setWorldMatrix` で渡す（Unreal はアクターのルート）。GPU は命令 54 を受け付け、ホストの `worldFieldGpuData` を毎フレーム `WorldFieldData` に上げ、語数を `WorldFieldWordCount` に入れる（Godot は足りないとバッファを大きくして uniform set を作り直す）。C ABI の `libra_spawnable_host_cpu_field_read` と `libra_spawnable_host_world_field_gpu_data` はコンテナとインスタンスを受け取る（子スコープ用）。`--world-field-fixtures` は Unity が GPU ノードをバインドするための `world-field-gpu.txt` も書く。
-  - 確認: Godot の `world_field_smoke.gd`、Unity の `LibraWorldFieldVerification`（Play Mode）とも、Unreal の `Libra.Runtime.WorldField` と同じ値（Crystal の Ki = 0.111 / 1 / 4 / 1、Aura の引き寄せ -1.2 / 0.6 と -1 / 0.5、GPU の Ki が CPU と一致、最近点 x = 4）。.NET の `--world-fields`。
-  - W8-2（完了）: Unity と Godot が Ribbon Draw のパーティクル / Field ソースを共有の `ribbon_adapter` と C ABI `libra_ribbon_topology_*` で組み、描く（古い CPU リボンの経路は使わない）。確認: Godot `topology_ribbon_smoke.gd`、Unity `LibraTopologyRibbonVerification`、Unreal `Libra.Runtime.TopologyRibbon`。
-  - W8-4（完了）: GPU のトポロジー（Trail / Chain / Radial）。生成カーネル GpuTopologyTrail / Build / Args をシミュレーションの後に回す。Unity は `LibraGpuTopology`。Godot は SDK のコンピュート `gpu-topology-publish` で点・線分・カウンタを RGBA32F 画像（Texture2DRD）に写し、SDK のマテリアルライブラリ `gpu-topology-strip` を使う空間シェーダーが 1024 枚ずつの四角形のまとまりで描く。Godot の push constant は反映された大きさと完全に一致させる（12 バイトの所に 16 バイトを渡すと失敗する）。確認: Godot `gpu_topology_smoke.gd`、Unity `LibraGpuTopologyVerification`、Unreal `Libra.Runtime.GpuTopology`（どれも Trail 2286 点 / 2116 線分などで一致）。
-  - W8-5（完了）: GPU パーティクルを World Field に集める。GpuFieldReduce で粗いセルのハッシュ表（4 語の見出し + 1024 スロット × 5 語）に縮め、非同期で読み戻す（Unity `AsyncGPUReadback`、Godot `buffer_get_data_async`）。3 本まで並べ、空きが無いステップは待たずに飛ばす。メインスレッドで C ABI `libra_spawnable_host_set_gpu_field_source` に渡し、集められたかは `libra_spawnable_host_gpu_field_source_collected` で知る（Unreal と同じ受け渡し規則）。確認: Godot `gpu_field_readback_smoke.gd`、Unity `LibraGpuFieldReadbackVerification`、Unreal `Libra.Runtime.GpuFieldReadback`。
-  - 命令 52 / 53（完了）: Unity と Godot も Field2D スロットを受け付ける。契約（semantic / valueType / unit / backend / sampling / outOfBounds / time と provider の outputId）から Unreal の ReadFieldSlot と同じ符号（チャンネル | 範囲外 << 4 | Nearest << 8）を作り、命令と照らし合わせる。スロットには提供元の `FieldOutput` を貸し、毎フレーム FieldMappings の行（行 0 / 1 = 提供元の UV、行 2 / 3 = 提供元の軸と格子の幅 / 高さ）を計算して上げる。Fluid 3D の体積は Unreal だけ。確認: Godot `fluid_2d_field_consumers_smoke.gd`、Unity `LibraFluid2DFieldConsumersVerification`、Unreal `Libra.GPU.Fluid2D.GeneratedFieldConsumers`。テスト用の `generated-fields` / `generated-mask` は提供元の平面を 100 単位にした（Unreal のテストと同じ）。
+  - W8-1 / W8-3（完了）: Unity（`transform.localToWorldMatrix`）と Godot（いちばん近い Node3D の祖先）が、advance の前にエフェクトのワールド行列を `setWorldMatrix` で渡す（Unreal はアクターのルート）。GPU は命令 54 を受け付け、ホストの `worldFieldGpuData` を毎フレーム `WorldFieldData` に上げ、語数を `WorldFieldWordCount` に入れる（Godot は足りないとバッファを大きくして uniform set を作り直す）。C ABI の `libera_spawnable_host_cpu_field_read` と `libera_spawnable_host_world_field_gpu_data` はコンテナとインスタンスを受け取る（子スコープ用）。`--world-field-fixtures` は Unity が GPU ノードをバインドするための `world-field-gpu.txt` も書く。
+  - 確認: Godot の `world_field_smoke.gd`、Unity の `LiberaWorldFieldVerification`（Play Mode）とも、Unreal の `Libera.Runtime.WorldField` と同じ値（Crystal の Ki = 0.111 / 1 / 4 / 1、Aura の引き寄せ -1.2 / 0.6 と -1 / 0.5、GPU の Ki が CPU と一致、最近点 x = 4）。.NET の `--world-fields`。
+  - W8-2（完了）: Unity と Godot が Ribbon Draw のパーティクル / Field ソースを共有の `ribbon_adapter` と C ABI `libera_ribbon_topology_*` で組み、描く（古い CPU リボンの経路は使わない）。確認: Godot `topology_ribbon_smoke.gd`、Unity `LiberaTopologyRibbonVerification`、Unreal `Libera.Runtime.TopologyRibbon`。
+  - W8-4（完了）: GPU のトポロジー（Trail / Chain / Radial）。生成カーネル GpuTopologyTrail / Build / Args をシミュレーションの後に回す。Unity は `LiberaGpuTopology`。Godot は SDK のコンピュート `gpu-topology-publish` で点・線分・カウンタを RGBA32F 画像（Texture2DRD）に写し、SDK のマテリアルライブラリ `gpu-topology-strip` を使う空間シェーダーが 1024 枚ずつの四角形のまとまりで描く。Godot の push constant は反映された大きさと完全に一致させる（12 バイトの所に 16 バイトを渡すと失敗する）。確認: Godot `gpu_topology_smoke.gd`、Unity `LiberaGpuTopologyVerification`、Unreal `Libera.Runtime.GpuTopology`（どれも Trail 2286 点 / 2116 線分などで一致）。
+  - W8-5（完了）: GPU パーティクルを World Field に集める。GpuFieldReduce で粗いセルのハッシュ表（4 語の見出し + 1024 スロット × 5 語）に縮め、非同期で読み戻す（Unity `AsyncGPUReadback`、Godot `buffer_get_data_async`）。3 本まで並べ、空きが無いステップは待たずに飛ばす。メインスレッドで C ABI `libera_spawnable_host_set_gpu_field_source` に渡し、集められたかは `libera_spawnable_host_gpu_field_source_collected` で知る（Unreal と同じ受け渡し規則）。確認: Godot `gpu_field_readback_smoke.gd`、Unity `LiberaGpuFieldReadbackVerification`、Unreal `Libera.Runtime.GpuFieldReadback`。
+  - 命令 52 / 53（完了）: Unity と Godot も Field2D スロットを受け付ける。契約（semantic / valueType / unit / backend / sampling / outOfBounds / time と provider の outputId）から Unreal の ReadFieldSlot と同じ符号（チャンネル | 範囲外 << 4 | Nearest << 8）を作り、命令と照らし合わせる。スロットには提供元の `FieldOutput` を貸し、毎フレーム FieldMappings の行（行 0 / 1 = 提供元の UV、行 2 / 3 = 提供元の軸と格子の幅 / 高さ）を計算して上げる。Fluid 3D の体積は Unreal だけ。確認: Godot `fluid_2d_field_consumers_smoke.gd`、Unity `LiberaFluid2DFieldConsumersVerification`、Unreal `Libera.GPU.Fluid2D.GeneratedFieldConsumers`。テスト用の `generated-fields` / `generated-mask` は提供元の平面を 100 単位にした（Unreal のテストと同じ）。

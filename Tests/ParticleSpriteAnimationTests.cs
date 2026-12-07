@@ -131,7 +131,7 @@ internal static class ParticleSpriteAnimationTests
                 new() {Id=Guid.NewGuid(),Name="Front",Frames=[Frame(c,4)],Keys=[
                     new(Guid.NewGuid(),0,-16,8,0,1,1),new(Guid.NewGuid(),2,16,-8,90,-1,.5)]}]
         };
-        var asset = new EngineAsset("/Game/LibraTests/ParticleSpriteAtlas.ParticleSpriteAtlas", "Particle sprite atlas", "texture", "Unreal");
+        var asset = new EngineAsset("/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas", "Particle sprite atlas", "texture", "Unreal");
         foreach (var layered in new[] { false, true })
         {
             var compiled = ParticleSpriteAnimation.Compile(layered ? null : sequence, layered ? composition : null)!;
@@ -172,12 +172,12 @@ internal static class ParticleSpriteAnimationTests
                 if (gpu)
                 {
                     var state = GpuParticleEditorService.ReadState(node);
-                    var program = LibraGpu.Core.GpuSamples.CreateEmitter(32) with
+                    var program = LiberaGpu.Core.GpuSamples.CreateEmitter(32) with
                     {
                         SpawnRate = 1,
                         Kernels = [
-                        LibraGpu.Core.GpuDsl.Compile("@Position=emitterPosition; @Velocity=float3(0,0,0); @Lifetime=5; @Size=float2(0.8,0.4); @Color=float4(1,1,1,1);","spawn",LibraGpu.Core.KernelStage.Spawn),
-                        LibraGpu.Core.GpuDsl.Compile("@Position+=@Velocity*dt; @Color=float4(1,1,1,1);","update",LibraGpu.Core.KernelStage.Update)]
+                        LiberaGpu.Core.GpuDsl.Compile("@Position=emitterPosition; @Velocity=float3(0,0,0); @Lifetime=5; @Size=float2(0.8,0.4); @Color=float4(1,1,1,1);","spawn",LiberaGpu.Core.KernelStage.Spawn),
+                        LiberaGpu.Core.GpuDsl.Compile("@Position+=@Velocity*dt; @Color=float4(1,1,1,1);","update",LiberaGpu.Core.KernelStage.Update)]
                     };
                     var parameters = new[] {new NodeParameterSnapshot(GpuParticleEditorService.ParameterId,"gpuState",
                         JsonSerializer.SerializeToElement(state with {Program=program},GpuParticleEditorService.Json))};
@@ -266,7 +266,7 @@ internal static class ParticleSpriteAnimationTests
                 }
                 if (gpu)
                 {
-                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
+                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
                     // Applying a sprite animation turns the GPU Sprite renderer into a Sprite Animation renderer, as on CPU.
                     Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.SpriteAnimation &&
                         GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteAnimationRendererKind,

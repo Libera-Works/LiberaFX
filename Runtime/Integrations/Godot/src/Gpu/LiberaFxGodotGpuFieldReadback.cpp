@@ -1,0 +1,185 @@
+// GPU World Field readback in Godot (#82 W8-5). See LiberaFxGodotGpuFieldReadback.h.
+#include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotGpuDetail.h"
+#include "Shaders/LiberaGpuFieldReduce.h"
+
+#include <godot_cpp/classes/rd_shader_source.hpp>
+#include <godot_cpp/classes/rd_shader_spirv.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
+
+#include <cstring>
+
+namespace liberafx::godot_adapter::gpu_detail {
+
+using namespace godot;
+
+namespace {
+constexpr auto reducePushBytes = 12u; // Capacity, SlotCount, Cell (the reflected std430 size)
+}
+
+void GpuFieldReadbackState::received(std::uint32_t slot, const std::uint32_t* words, std::size_t count)
+{
+    auto decoded = std::vector<double>{};
+    auto keys = std::vector<std::uint64_t>{};
+    if (count >= Words)
+    {
+        const auto size = static_cast<double>(cell);
+        for (auto index = 0u; index < Slots; ++index)
+        {
+            const auto* entry = words + HeaderWords + index * SlotWords;
+            if (entry[0] == 0 || entry[1] == 0) continue;
+            const auto key = entry[0] - 1u;
+            const auto particles = static_cast<double>(entry[1]);
+            const double grid[3] = {double(key & 1023u) - 512, double((key >> 10) & 1023u) - 512, double((key >> 20) & 1023u) - 512};
+            for (auto axis = 0; axis < 3; ++axis)
+                decoded.push_back((grid[axis] + (double(entry[2 + axis]) + 0.5 * particles) / (particles * 1024.0)) * size);
+            keys.push_back(key);
+        }
+    }
+    std::lock_guard<std::mutex> guard(lock);
+    if (slot < Ring) pending[slot] = false;
+    if (count < Words) return;
+    points = std::move(decoded);
+    ids = std::move(keys);
+    latencySteps = slot < Ring ? static_cast<int>(step - enqueued[slot]) : 0;
+    dropped = words[1];
+    fresh = true;
+}
+
+auto GpuFieldReadbackState::consume(std::vector<double>& outPoints, std::vector<std::uint64_t>& outIds, int& latency) -> bool
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (!fresh) return false;
+    outPoints = points;
+    outIds = ids;
+    latency = latencySteps;
+    fresh = false;
+    return true;
+}
+
+void GpuFieldReadbackSink::received(const PackedByteArray& bytes)
+{
+    if (const auto state = state_.lock())
+        state->received(slot_, reinterpret_cast<const std::uint32_t*>(bytes.ptr()), static_cast<std::size_t>(bytes.size()) / 4u);
+}
+
+auto GpuFieldReducePipeline::create(RenderingDevice& device, String& error) -> Result
+{
+    auto source = Ref<RDShaderSource>{};
+    source.instantiate();
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::gpuFieldReduce);
+    const auto spirv = device.shader_compile_spirv_from_source(source);
+    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+        return fail(error, "Godot could not compile the GPU Field reduction" + (spirv.is_null() ? String{} :
+            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
+    shader = device.shader_create_from_spirv(spirv, "LiberaFX GPU Field reduction");
+    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
+    return pipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the GPU Field reduction", Result::NotReady);
+}
+
+void GpuFieldReducePipeline::release(RenderingDevice& device)
+{
+    if (pipeline.is_valid()) device.free_rid(pipeline);
+    if (shader.is_valid()) device.free_rid(shader);
+    pipeline = shader = RID{};
+}
+
+auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const RID& particles,
+    const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
+{
+    if (config.tags.empty()) return Result::Ok;
+    if (!pipeline.pipeline.is_valid() || !particles.is_valid())
+        return fail(error, "The GPU Field reduction is not ready", Result::NotReady);
+    auto state = std::make_shared<GpuFieldReadbackState>();
+    state->cell = config.cell;
+    auto zero = PackedByteArray{};
+    zero.resize(GpuFieldReadbackState::Words * 4);
+    zero.fill(0);
+    state->cells = device.storage_buffer_create(GpuFieldReadbackState::Words * 4, zero);
+    if (!state->cells.is_valid()) return fail(error, "Could not allocate the GPU Field cell table", Result::InsufficientWork);
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
+    bindings.append(gpu_runtime_detail::storageUniform(1, state->cells));
+    state->uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
+    if (!state->uniforms.is_valid())
+    {
+        device.free_rid(state->cells);
+        return fail(error, "Could not bind the GPU Field reduction", Result::NotReady);
+    }
+    for (auto slot = 0u; slot < GpuFieldReadbackState::Ring; ++slot)
+    {
+        auto sink = Ref<GpuFieldReadbackSink>{};
+        sink.instantiate();
+        sink->bind(state, slot);
+        state->sinks[slot] = sink;
+    }
+    out = std::move(state);
+    return Result::Ok;
+}
+
+auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
+    GpuFieldReadbackState& state) -> bool
+{
+    auto free = -1;
+    {
+        std::lock_guard<std::mutex> guard(state.lock);
+        ++state.step;
+        if (!state.enabled.load()) return true;
+        for (auto slot = 0u; slot < GpuFieldReadbackState::Ring && free < 0; ++slot)
+            if (!state.pending[slot]) free = static_cast<int>(slot);
+        if (free < 0) return true; // every download in flight: skip, never wait
+        state.pending[free] = true;
+        state.enqueued[free] = state.step;
+    }
+    auto push = PackedByteArray{};
+    push.resize(reducePushBytes);
+    push.fill(0);
+    putWord(push.ptrw(), capacity);
+    putWord(push.ptrw() + 4, GpuFieldReadbackState::Slots);
+    putFloat(push.ptrw() + 8, state.cell);
+    if (device.buffer_clear(state.cells, 0, GpuFieldReadbackState::Words * 4) != OK) return false;
+    const auto list = device.compute_list_begin();
+    if (list < 0) return false;
+    device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
+    device.compute_list_bind_uniform_set(list, state.uniforms, 0);
+    device.compute_list_set_push_constant(list, push, reducePushBytes);
+    device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
+    device.compute_list_end();
+    auto* sink = Object::cast_to<GpuFieldReadbackSink>(state.sinks[free].ptr());
+    const auto queued = sink && device.buffer_get_data_async(state.cells,
+        create_custom_callable_function_pointer(sink, &GpuFieldReadbackSink::received), 0, GpuFieldReadbackState::Words * 4) == OK;
+    if (!queued)
+    {
+        std::lock_guard<std::mutex> guard(state.lock);
+        state.pending[free] = false;
+    }
+    return queued;
+}
+
+void releaseFieldReadback(RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state)
+{
+    if (!state) return;
+    // Godot frees a uniform set with any resource it references: free only a live set.
+    if (state->uniforms.is_valid() && device.uniform_set_is_valid(state->uniforms)) device.free_rid(state->uniforms);
+    if (state->cells.is_valid()) device.free_rid(state->cells);
+    state->uniforms = state->cells = RID{};
+    state.reset(); // pending downloads find no state and are dropped
+}
+
+auto fieldSourceId(const std::array<std::uint8_t, 16>& container, std::uint64_t instance,
+    const std::array<std::uint8_t, 16>& node) -> std::uint32_t
+{
+    // FNV-1a over the instance's container, instance id and the program's node id.
+    auto hash = 2166136261u;
+    const auto mix = [&](const std::uint8_t* bytes, std::size_t count) {
+        for (auto index = std::size_t{}; index < count; ++index) hash = (hash ^ bytes[index]) * 16777619u;
+    };
+    mix(container.data(), container.size());
+    std::uint8_t id[8];
+    std::memcpy(id, &instance, sizeof(id));
+    mix(id, sizeof(id));
+    mix(node.data(), node.size());
+    return hash;
+}
+
+} // namespace liberafx::godot_adapter::gpu_detail

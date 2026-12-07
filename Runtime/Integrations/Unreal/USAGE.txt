@@ -1,4 +1,4 @@
-LIBRA RUNTIME FOR UNREAL - SOURCE INTEGRATION
+LIBERA RUNTIME FOR UNREAL - SOURCE INTEGRATION
 
 Prepared/shared simulation
   Sprite editor sequences/compositions can be applied to CPU/GPU Particle.
@@ -10,7 +10,7 @@ Prepared/shared simulation
   The GPU asset serializes and validates its timeline for standalone playback.
   The package host defaults to capacity 256 per package/options pool and four
   preparation workers. These are runtime defaults, not separate author-facing
-  controls. `ULibraEffectComponent` exposes Use Shared Simulation under Performance.
+  controls. `ULiberaEffectComponent` exposes Use Shared Simulation under Performance.
   BeginPlay prepares assigned packages before automatic playback. The game-world
   service joins bounded UE tasks after actor ticks, then publishes rendering.
   See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
@@ -19,7 +19,7 @@ Scope
   Engine-independent CPU bytecode evaluation, project-native nodes, bound values
   and parameters, explicit game-thread signals, and live editor communication.
   Spawnable playback creates bound mesh/sprite renderers and delegates GPU
-  compute/billboards to the separate LibraGpuRuntime module.
+  compute/billboards to the separate LiberaGpuRuntime module.
   Source targets UE 5.7 and later. UHT and the Win64 Development Editor build
   succeeded using the local UE 5.7.4 SDK and MyProject28 linked installation.
   Engine task/render snapshot and independent recorder automation passed locally.
@@ -44,7 +44,7 @@ Ribbon
   vertex-colored pixels and a clear target after Stop for the fixed-up fixture.
 
 Install (PowerShell 7)
-  .\Install-LibraRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject"
+  .\Install-LiberaRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject"
   Use -Update for a previous installer-managed installation. Modified and
   conflicting unowned files are preserved; the update stops instead of replacing
   them. Project files and Config are not edited. Build the project yourself.
@@ -53,15 +53,15 @@ Install (PowerShell 7)
   The standalone C ABI bridge (LbInterop.cpp) is not part of the Unreal module.
 
 Linked development installation (no source copying)
-  .\Install-LibraRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject" -Link
+  .\Install-LiberaRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject" -Link
   Add -Update to convert an installer-managed copy. Changed/unowned source stops
   conversion. The previous directory, including build output, is retained in a
-  unique .libra-plugin-backup-* directory outside Plugins. Close UE before switching.
+  unique .libera-plugin-backup-* directory outside Plugins. Close UE before switching.
   Windows uses a directory junction (works across drives, no symlink privilege);
   PowerShell on Linux/macOS uses a directory symbolic link. Hard links are not
   suitable for folders and do not follow editor save-by-replacement operations.
   The plugin link points directly to this repository's plugin sources. An ignored
-  .libra-core-source-path file points UBT at the live native Core/include directories.
+  .libera-core-source-path file points UBT at the live native Core/include directories.
   Source edits are immediately visible; recompilation is still your responsibility.
   Core runtime and live-preview translation units are included explicitly. If a
   new Core .cpp is added, add a matching module wrapper for linked development.
@@ -81,7 +81,7 @@ GPU Fluid2D smoke/ink
   substep before divergence and pressure projection. It introduces no extra
   field allocation or CPU readback. Grid.w is the strength in the unchanged
   512-byte uniform block. Use matching updated plugin shaders.
-  Libra.GPU.Fluid2D.VorticityConfinement compares projected GPU velocities
+  Libera.GPU.Fluid2D.VorticityConfinement compares projected GPU velocities
   against a disabled control and checks finite values and closed boundaries.
   Executable GPU payload manifests use the current Version=4 shape. The existing
   programs array remains the particle path; optional fluidPrograms carries
@@ -91,7 +91,7 @@ GPU Fluid2D smoke/ink
   host. Settings are validated transactionally, including IDs, scope limits and
   the 256 MiB native-buffer/texture budget. Optional content is determined by
   field presence and type, not a historical manifest-version branch.
-  Unreal dispatches the shipped LibraFluid2D global shader only; package shader
+  Unreal dispatches the shipped LiberaFluid2D global shader only; package shader
   source is never compiled or executed. Each fluid owns seven float4 grid
   buffers and an RGBA16F dye texture, and renders a premultiplied-alpha local XY
   plane through the effect-owned post-tonemap view extension. The only supported
@@ -100,8 +100,8 @@ GPU Fluid2D smoke/ink
   uses domainWidth/domainHeight * renderer.sizeScale (default 100 Unreal cm).
   Pause holds simulation while owner transform/visibility presentation remains
   updated; Stop, reset and child retirement release the fluid GPU state.
-  Focused automation is Libra.GPU.Fluid2D.ExecutionAndPlaneFramebuffer and
-  Libra.Runtime.Spawnable.Fluid2DCompilerFixtures. It requires a real SM5 GPU
+  Focused automation is Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer and
+  Libera.Runtime.Spawnable.Fluid2DCompilerFixtures. It requires a real SM5 GPU
   and fails on NullRHI. See the GPU module USAGE for isolated fixture and build
   commands. Liquid on this plane is the separate free-surface model.
 
@@ -109,17 +109,17 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Optional fluid3DPrograms carries {nodeId, settings, worldFieldIndices?,
   fieldSource?}. Snapshots are classified by node kind (GpuParticle, Fluid2D,
   Fluid3D); a top-level gpuState marker is accepted only when it agrees.
-  Unreal dispatches the shipped LibraFluid3D kernels (Shader SDK output, never
+  Unreal dispatches the shipped LiberaFluid3D kernels (Shader SDK output, never
   package source) over eight pooled float4 grids (144 bytes per cell, counted
   in the 256 MiB scope budget) and draws the domain box by ray marching
-  (LibraFluid3DVolume, after tonemap, no depth test yet). The Draw Matrix (or
+  (LiberaFluid3DVolume, after tonemap, no depth test yet). The Draw Matrix (or
   the owner) places the box; World forces read the effect's packed World Field
   data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
   sample a Fluid3D through Field slots bound as (producer, "VolumeOutput"),
   op 52/53 flag 0x200, one volume per program. Real SM5 GPU only. A root
   Fluid3D, like other root GPU systems, needs AutoDestroyWhenIdle off.
-  Automation: Libra.Runtime.Spawnable.Fluid3DSamples with
-    -LibraFluid3DSamples=<dir of the Fluid3D*.lfxp samples>
+  Automation: Libera.Runtime.Spawnable.Fluid3DSamples with
+    -LiberaFluid3DSamples=<dir of the Fluid3D*.lfxp samples>
   (CommentImageSmokeTests --particle-samples with
   LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir>). It plays each sample through the
   public component and checks the Published buffer (rising smoke, heat,
@@ -139,18 +139,18 @@ Graph-authored ModelDraw Cube verification
   Generate Cube.lfxproj and Cube.lfxp with the isolated --model-draw fixture
   selector described in the Unity USAGE.txt. The same compiler-produced package
   is consumed by both adapters; it is not the handcrafted native cube program.
-  Run Automation RunTests Libra.Editor.ModelDraw.CubePackage with
-    -LibraModelDrawFixture=C:\isolated\cube-fixture
+  Run Automation RunTests Libera.Editor.ModelDraw.CubePackage with
+    -LiberaModelDrawFixture=C:\isolated\cube-fixture
   using a rendering-capable Editor (not NullRHI). It checks the public
-  ULibraEffectComponent, actual mesh/transform/material values and camera pixels,
+  ULiberaEffectComponent, actual mesh/transform/material values and camera pixels,
   and writes Cube.Unreal.png beside the fixture.
   To also create a persistent demo in a dedicated project, explicitly pass
-    -LibraModelDrawSaveDemo
-    -LibraModelDrawVerificationProject=C:\isolated\YourProject.uproject
+    -LiberaModelDrawSaveDemo
+    -LiberaModelDrawVerificationProject=C:\isolated\YourProject.uproject
   This refuses existing sample assets/maps and writes
   /Game/LiberaFxModelDrawSample/Cube. Open that map and press Play.
   In a subsequent Editor process, run
-  Automation RunTests Libra.Editor.ModelDraw.SavedScenePlay with only the
+  Automation RunTests Libera.Editor.ModelDraw.SavedScenePlay with only the
   verification-project argument to check map reload and automatic Play without
   access to the original compiler fixture directory.
   The map contains an Effect component with an embedded package, project-local
@@ -162,12 +162,12 @@ Graph-authored ModelDraw Cube verification
 
   For independent material selection and white/blue animation, generate the
   --model-material-animation fixture described in the Unity USAGE.txt.
-  Add -LibraModelDrawMaterialAnimation to the CubePackage automation command
-  and point -LibraModelDrawFixture to that new directory. Time/Cos/LerpVector4
+  Add -LiberaModelDrawMaterialAnimation to the CubePackage automation command
+  and point -LiberaModelDrawFixture to that new directory. Time/Cos/LerpVector4
   drive the selected material's dynamic Color pin. The check verifies material
   values and actual camera pixels at 0/1/2/4 seconds on the same mesh/MID.
   With the guarded save arguments it creates /Game/LiberaFxMaterialSample/MaterialPulse.
-  Run SavedScenePlay in a fresh process with -LibraModelDrawMaterialAnimation
+  Run SavedScenePlay in a fresh process with -LiberaModelDrawMaterialAnimation
   and the verification-project argument to check embedded playback and color
   against the running effect clock. The original Cube demo is preserved.
 
@@ -187,11 +187,11 @@ Import and use
   Export compiled effects as `.lfxp` packages. The package importer validates
   the LFXP signature and package structure; a suffix or magic value alone does
   not make corrupt content loadable. Renaming a file does not convert it.
-  Import the package in the Content Browser as `ULibraSpawnableAsset`. Add
-  `ULibraEffectComponent` to an actor and assign the asset to **Package**, or
-  place `ALibraEffectActor` and assign the package to its effect component.
-  `ULibraEffectComponent` is the author-facing entry point; it creates and
-  manages the internal `ULibraSpawnableComponent`, which authors should not add
+  Import the package in the Content Browser as `ULiberaSpawnableAsset`. Add
+  `ULiberaEffectComponent` to an actor and assign the asset to **Package**, or
+  place `ALiberaEffectActor` and assign the package to its effect component.
+  `ULiberaEffectComponent` is the author-facing entry point; it creates and
+  manages the internal `ULiberaSpawnableComponent`, which authors should not add
   separately. Assign required project-local resource bindings as needed;
   `.lfxp` contains compiled effect data, not copies of engine assets.
 Package asset inspector
@@ -219,13 +219,13 @@ Package asset inspector
   the `.lfxproj` file handler. Otherwise the platform file association is used.
   If LIBERA FX is already running, open the source in its existing window.
 
-  Automation source: Libra.Editor.Resources.SourceProjectPath (no launch),
-  Libra.Editor.Spawnable.ReimportFixture with -LibraSpawnableFixture=<Cube.lfxp>,
-  and Libra.Editor.ModelDraw.CubePackage with the compiler fixture above.
+  Automation source: Libera.Editor.Resources.SourceProjectPath (no launch),
+  Libera.Editor.Spawnable.ReimportFixture with -LiberaSpawnableFixture=<Cube.lfxp>,
+  and Libera.Editor.ModelDraw.CubePackage with the compiler fixture above.
 
 Effect package playback
-  `ULibraEffectComponent` plays an assigned `ULibraSpawnableAsset` package
-  through its internal `ULibraSpawnableComponent`. The internal helper drives
+  `ULiberaEffectComponent` plays an assigned `ULiberaSpawnableAsset` package
+  through its internal `ULiberaSpawnableComponent`. The internal helper drives
   the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
   Unreal frame delta. Blueprint events expose Spawn/Stop/Destroy/Signal and
   named game-I/O records; methods accept game signals/properties and read root
@@ -300,13 +300,13 @@ Effect package playback
   and call RequestNaturalEnd or Stop. Per-template named game I/O is unsupported;
   use root game I/O with Spawnable Capture/Live and instance-identified outputs.
   UE 5.7.4 isolated Clang compilation and MSVC Editor linking passed. The
-  Libra.Runtime.Spawnable.ComponentFixture passed in the user's isolated
+  Libera.Runtime.Spawnable.ComponentFixture passed in the user's isolated
   Editor session with the compiler-produced Fireworks LFXP fixture. It checks
   package asset validation, component startup, child draining, root completion
-  and explicit Stop. Supply -LibraSpawnableFixture=<absolute path> and run
-  "Automation RunTests Libra.Runtime.Spawnable.ComponentFixture" in Output Log.
+  and explicit Stop. Supply -LiberaSpawnableFixture=<absolute path> and run
+  "Automation RunTests Libera.Runtime.Spawnable.ComponentFixture" in Output Log.
   Fireworks.lfxp was imported through Content Browser and the resulting
-  LibraSpawnableAsset and source import data were confirmed in the asset editor.
+  LiberaSpawnableAsset and source import data were confirmed in the asset editor.
   The ordinary Draw fixture was run in the isolated UE 5.7.4 Editor with
   NullRHI; it verifies zero per-Draw UStaticMeshComponents, native primitive
   counts, evaluated transform/bounds snapshots, overlapping scopes, paused
@@ -314,10 +314,10 @@ Effect package playback
   visible pixels, GPU rendering, or console SDK behavior. The native primitive
   automation verifies CPU instance data/custom RGBA staging, bounds, capacity,
   payload accounting, Ribbon geometry and no ISM Components.
-  Libra.Runtime.Rendering.OpaqueBatchCompatibility, supplied the isolated
+  Libera.Runtime.Rendering.OpaqueBatchCompatibility, supplied the isolated
   opaque-batch .lfxp fixture, observes compatible logical Draws merged into one
   native opaque batch/primitive and verifies translucent material state is
-  excluded from opaque instancing. Libra.Runtime.Rendering.CpuSpriteNativePrimitive,
+  excluded from opaque instancing. Libera.Runtime.Rendering.CpuSpriteNativePrimitive,
   supplied the compiler-produced CPU particle package, verifies effect-component
   startup, live CPU particles, one native CPU emitter primitive, capacity/payload
   stats, no ISM Component and Stop cleanup. It does not verify visible particles
@@ -326,18 +326,18 @@ Effect package playback
   The focused component fixture additionally exercises actual renderer objects,
   two overlapping instances with independent local clocks, and resource cleanup.
   These lifecycle/rendering fixtures exercise the package playback path through
-  the effect component. Libra.Editor.Effect.ViewportAssetPlacement verifies that
+  the effect component. Libera.Editor.Effect.ViewportAssetPlacement verifies that
   the package factory places the public effect actor/component, rejects unrelated
   assets, and retains package and standalone GPU asset assignments.
   Isolated UE 5.7 D3D11 automation also passed GameIoRendering (root properties,
   named spawn signals and overlapping Capture/Live values) and GpuFixture
   (actual particle dispatch/readback, independent local clocks, paused playback,
   natural scope release, Stop and component destruction). Supply the matching
-  compiler-produced fixtures using -LibraSpawnableGameIoFixture=<absolute path>
-  and -LibraSpawnableGpuFixture=<absolute path to spawnable.gpu.lfxp>, then run
-  "Automation RunTests Libra.Runtime.Spawnable". RootGpuFixture additionally passed actual root dispatch/readback, natural
+  compiler-produced fixtures using -LiberaSpawnableGameIoFixture=<absolute path>
+  and -LiberaSpawnableGpuFixture=<absolute path to spawnable.gpu.lfxp>, then run
+  "Automation RunTests Libera.Runtime.Spawnable". RootGpuFixture additionally passed actual root dispatch/readback, natural
   teardown and auto-idle rejection; supply
-  -LibraSpawnableRootGpuFixture=<RootGpu.lfxp>. The isolated test project's
+  -LiberaSpawnableRootGpuFixture=<RootGpu.lfxp>. The isolated test project's
   --spawnable-adapter-fixtures command emits the root GPU and game I/O package
   fixtures, including an unsupported non-executable snapshot case.
   RealRhiAcceptance renders through SceneCapture readback on a real D3D11 or
@@ -352,15 +352,15 @@ Effect package playback
   axes and captures it from above.
   Generate the opaque and Ribbon packages with --real-rhi-fixtures
   <new-isolated-directory> on the managed smoke executable (OpaqueBatch.lfxp,
-  Ribbon.lfxp). Run "Automation RunTests Libra.Runtime.Rendering.RealRhiAcceptance"
-  with -d3d11 or -d3d12, -LibraOpaqueBatchFixture=<OpaqueBatch.lfxp>,
-  -LibraCpuParticleFixture=<cpu-particles-render.lfxp>, optionally
-  -LibraRhiCpuTinted, -LibraRibbonFixture=<Ribbon.lfxp>, and optionally
-  -LibraRealRenderOutput=<absolute-isolated-output-directory>.
+  Ribbon.lfxp). Run "Automation RunTests Libera.Runtime.Rendering.RealRhiAcceptance"
+  with -d3d11 or -d3d12, -LiberaOpaqueBatchFixture=<OpaqueBatch.lfxp>,
+  -LiberaCpuParticleFixture=<cpu-particles-render.lfxp>, optionally
+  -LiberaRhiCpuTinted, -LiberaRibbonFixture=<Ribbon.lfxp>, and optionally
+  -LiberaRealRenderOutput=<absolute-isolated-output-directory>.
   --cpu-particle-fixture <new-isolated-directory> on the managed smoke executable
   emits both the ordinary CPU fixture and this authored tinted/half-alpha variant.
-  -LibraRhiPrimitiveLifetimeOnly selects the one-sided lifetime variant without
-  package fixtures. -LibraRhiCpuSpriteOnly selects the CPU fixture alone.
+  -LiberaRhiPrimitiveLifetimeOnly selects the one-sided lifetime variant without
+  package fixtures. -LiberaRhiCpuSpriteOnly selects the CPU fixture alone.
   These checks do not certify every transparent scene, history mode, platform,
   RHI, engine version, packaged game or console SDK. Renderer migration is newer
   source than the published 2026.11.22 archives.
@@ -376,23 +376,23 @@ Effect package playback
   Save the asset after reimporting. Source files are not needed for playback.
   Content Browser's asset type filters include a LIBERA FX category containing
   "LIBERA FX Compiled Effect" and "LIBERA FX Spawnable Package".
-  Isolated UE automation Libra.Editor.Spawnable.AssetFilters and
-  Libra.Editor.Spawnable.ReimportFixture verified category/filter registration,
+  Isolated UE automation Libera.Editor.Spawnable.AssetFilters and
+  Libera.Editor.Spawnable.ReimportFixture verified category/filter registration,
   source-to-embedded binary replacement through the reimport manager, and
   preservation of embedded data when the source is invalid or missing.
   Visual placement and clicking the new details button still need a UI check.
   Unified-format coverage added (not built or executed for this change):
-  `Libra.Editor.Spawnable.ReimportFixture` checks `.lfxp` package validation,
+  `Libera.Editor.Spawnable.ReimportFixture` checks `.lfxp` package validation,
   corruption rejection, resource overrides and source-link persistence through
   save/reload/reimport.
-  Supply a compiler-produced package using -LibraSpawnableFixture=<absolute path>;
-  use -LibraSpawnableRequiredKinds=Model,Texture,Material when the fixture
+  Supply a compiler-produced package using -LiberaSpawnableFixture=<absolute path>;
+  use -LiberaSpawnableRequiredKinds=Model,Texture,Material when the fixture
   actually contains all those resources. Old fixture contents are not rewritten.
   Effect Age, root Instance Age and unscaled Delta Time were verified in an
   isolated UE 5.7 MSVC automation world using compiler-produced bytecode and a
   0.5 playback rate. UE 5.7 Win64 Clang compilation was checked separately
   without linking; this does not verify a console SDK or Clang-linked UE.
-  Libra.Runtime.Binding.ChildDelayFixture also verifies an authored child
+  Libera.Runtime.Binding.ChildDelayFixture also verifies an authored child
   OnStart -> Delay(3) -> Delay(1) chain against the Core embedded in Unreal:
   Life Time(2) retains pending work, Instance Age advances after the deadline,
   game Delta Time stays unscaled, and Destroy exposes the actual final value
@@ -402,8 +402,8 @@ Effect package playback
 Live editor connection
   Start LIBERA FX and show its Preview panel. Use that session's access token
   and SHA-256 certificate fingerprint; neither is written into level assets.
-  Add a Libra Editor Connection component to the host actor and set **Target**
-  to its `ULibraEffectComponent`. Set Host, Port (default 8766), AccessToken and
+  Add a Libera Editor Connection component to the host actor and set **Target**
+  to its `ULiberaEffectComponent`. Set Host, Port (default 8766), AccessToken and
   CertificateFingerprint, then call ConnectToEditor from Blueprint or C++. Use
   PIE or a running standalone game. The client uses /preview?protocol=3 with
   certificate-pinned TLS, authenticates before subscribing, and accepts compiled
@@ -432,8 +432,8 @@ Project-native nodes
   policies preserves those defaults. Nested Spawnables and Core procedural
   mesh emitters support prepared/shared playback. Rebuild native modules with
   the matching SDK; descriptor ABI-1 itself is unchanged.
-  Add LibraRuntimeForUnreal to your module's Build.cs dependencies.
-  Register descriptors with FLibraNativeNodes::Register in your module startup.
+  Add LiberaRuntimeForUnreal to your module's Build.cs dependencies.
+  Register descriptors with FLiberaNativeNodes::Register in your module startup.
   The same registry is used by the root and spawned templates embedded in an
   effect package. Register before package playback.
   Use the same type UUID, ABI version, numeric input order/widths, output width
@@ -458,7 +458,7 @@ Profiling and native feedback
   signal dispatch are idle. UE Insights is an optional parallel sink, not required.
   With the CPU trace channel enabled, standalone effects expose named component,
   scheduler, lifecycle and task scopes; optional node scopes use
-  Libra.Node.<runtime-node-UUID>. Matrix-lowered rows are measured separately by
+  Libera.Node.<runtime-node-UUID>. Matrix-lowered rows are measured separately by
   their runtime UUID; the trace does not reconstruct a parent Matrix aggregate.
   Package playback exposes a SpawnableAdvance aggregate but still rejects
   standalone per-node recording flags.
@@ -466,10 +466,10 @@ Profiling and native feedback
   and -tracefile=<absolute-path>. Reproduce the effect across multiple game
   frames on a graphics RHI and open the trace in Unreal Insights. On UE 5.7,
   set r.RDG.Events 2 to include nested scopes, or 3 for pass labels containing
-  the owning runtime path and interpreter kernel ID. Look for LibraGpu.Simulate
-  and LibraGpu.Billboards on a GPU track. LibraGpu_SubmitFrame,
-  LibraGpu_SetDrawTransform (validation and rebasing) and
-  LibraGpu_ApplyDrawTransform (render-thread handoff) are CPU scopes, not GPU
+  the owning runtime path and interpreter kernel ID. Look for LiberaGpu.Simulate
+  and LiberaGpu.Billboards on a GPU track. LiberaGpu_SubmitFrame,
+  LiberaGpu_SetDrawTransform (validation and rebasing) and
+  LiberaGpu_ApplyDrawTransform (render-thread handoff) are CPU scopes, not GPU
   timings. Compare the same emitter, camera and spawn settings with and without
   the Matrix input. GPU scopes are pass timings, not instruction timings.
   Use TimingInsights.ExportTimers to check the timer types and
@@ -506,10 +506,10 @@ Profiling and native feedback
   Asset catalog/metadata exchange is not implemented by these capabilities.
 
 Engine task and rendering boundaries
-  FLibraTaskScheduler owns UE Tasks, prevents replacing running jobs and joins
+  FLiberaTaskScheduler owns UE Tasks, prevents replacing running jobs and joins
   before Core instance storage is released. Submit/wait belong to one owner thread.
-  FLibraRenderDispatcher snapshots borrowed command/vertex/index buffers on GT,
-  then calls ILibraRenderBackend on UE's render thread. Oversized snapshots leave
+  FLiberaRenderDispatcher snapshots borrowed command/vertex/index buffers on GT,
+  then calls ILiberaRenderBackend on UE's render thread. Oversized snapshots leave
   Core buffers intact. Completion means backend submission, not GPU completion.
   The default snapshot budget is 16 MiB. Mesh/material resolution and a concrete
   GPU particle backend remain separate work; this interface is not a renderer.
@@ -522,14 +522,14 @@ Explicit local automation (disabled by default)
   LIBERAFX_MCP_DEBUG=1 enables the editor's current-user-only named pipe
   LiberaFx.Editor.Debug.<PID> for local credential bootstrap. Credentials remain
   in process memory; never persist them in scripts, logs, source or config.
-  LIBRA_AUTOMATION_PREVIEW=1 enables an independent transient EditorPreview world
+  LIBERA_AUTOMATION_PREVIEW=1 enables an independent transient EditorPreview world
   in the UE editor module, without modifying the user's level or requiring PIE.
-  Set LIBRA_PREVIEW_PORT, LIBRA_PREVIEW_TOKEN and LIBRA_PREVIEW_FINGERPRINT in the
+  Set LIBERA_PREVIEW_PORT, LIBERA_PREVIEW_TOKEN and LIBERA_PREVIEW_FINGERPRINT in the
   launched UE child's environment using the paired editor session. Host is local.
   These opt-ins are for local validation, not production asset discovery.
 
 Optional example project plugin
-  From this repository, copy Runtime\Integrations\Unreal\Examples\LibraProjectNodes
+  From this repository, copy Runtime\Integrations\Unreal\Examples\LiberaProjectNodes
   into your project's Plugins directory.
   Its native parameter Scale and signal Route match
   Runtime\examples\CustomNodes\CustomScale.json and CustomRoute.json in this repo.
@@ -546,14 +546,14 @@ Validation sources
   UE automation includes asset ownership, GUID identity and transport checks.
   Tests\CommentImageSmokeTests.csproj --runtime-integration selects focused managed
   protocol, telemetry UI and MCP parameter checks. These passed locally.
-  Libra.Runtime.Adapters and Libra.Runtime.Profiling.IndependentRecording passed
+  Libera.Runtime.Adapters and Libera.Runtime.Profiling.IndependentRecording passed
   in UE 5.7.4 Win64. Other automation cases and Linux/macOS execution remain
   separate validation requirements.
 
 CPU particle Sprite billboards
   CPU packages use LFXP format 4/package 12 with `cpuParticleVersion: 1`.
   Template CPU systems or nested Spawnables use format 5/package 13.
-  Play through the `ULibraEffectComponent` package path; its internal helper owns one instanced native primitive per
+  Play through the `ULiberaEffectComponent` package path; its internal helper owns one instanced native primitive per
   emitter and dynamic scope, not an instanced mesh component. Resolve each texture through
   AssetBindings or package resource overrides, or use `builtin:white`.
 
@@ -585,7 +585,7 @@ CPU particle Sprite billboards
   is by emitter, not by particle. The private Ribbon-shared Sprite scene still
   uses the effect camera override or first player camera.
 
-  Blueprint/C++ callers use `ULibraEffectComponent`'s `PopCpuParticleEvent` on the game
+  Blueprint/C++ callers use `ULiberaEffectComponent`'s `PopCpuParticleEvent` on the game
   thread until `hasEvent` is false. Kind 1 is Property and kind 2 is Signal;
   Width gives the meaningful lanes of Values. ParticleId is an unsigned
   decimal string so Blueprint retains all 64 bits. Rendering does not consume
@@ -596,10 +596,10 @@ CPU particle Sprite billboards
   but particles and descendants retain their scope and renderer until done.
   Rebuild the complete plugin for format 5. To exercise the compiler-produced
   nested-cpu-only-retention fixture with real D3D11 or D3D12 pixels, run
-  Libra.Runtime.Rendering.RealRhiAcceptance with -LibraRhiCpuSpriteOnly
-  -LibraRhiNestedCpuSprite -LibraCpuParticleFixture=<absolute fixture path>.
+  Libera.Runtime.Rendering.RealRhiAcceptance with -LiberaRhiCpuSpriteOnly
+  -LiberaRhiNestedCpuSprite -LiberaCpuParticleFixture=<absolute fixture path>.
   This checks rendering after both parent/child deadlines, natural retirement,
-  resource cleanup and restart through `ULibraEffectComponent`.
+  resource cleanup and restart through `ULiberaEffectComponent`.
 
 Development: water, combustion and generated fields
 --------------------------------------------------

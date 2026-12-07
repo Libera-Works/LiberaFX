@@ -23,7 +23,7 @@ public static class GraphLayers
     // Effect-level tags live on the Field layer container: they describe how the
     // effect meets the world. Node tags use the same parameter on any node.
     public const string TagsParameterId = "liberafxTags";
-    public const string TagsParameterType = "libraTags";
+    public const string TagsParameterType = "liberaTags";
     public const int MaxTags = 64;
 
     public const int ProjectFormatVersion = 30;
@@ -109,7 +109,7 @@ public static class GraphLayers
     {
         var sorted = tags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
         foreach (var tag in sorted)
-            if (LibraTag.Error(tag) is { } error) throw new ArgumentException(error, nameof(tags));
+            if (LiberaTag.Error(tag) is { } error) throw new ArgumentException(error, nameof(tags));
         if (sorted.Length > MaxTags) throw new ArgumentException($"A node has at most {MaxTags} tags.", nameof(tags));
         var rest = (parameters ?? []).Where(parameter => parameter.Id != TagsParameterId).ToList();
         if (sorted.Length > 0) rest.Add(new NodeParameterSnapshot(TagsParameterId, TagsParameterType, JsonSerializer.SerializeToElement(sorted)));
@@ -118,7 +118,7 @@ public static class GraphLayers
 
     public static bool IsValidTagsValue(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= MaxTags &&
-        value.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String && LibraTag.IsValid(item.GetString()));
+        value.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String && LiberaTag.IsValid(item.GetString()));
 
     // Validates the layer structure of a document root: at most one container per
     // layer, only at the root, and every node inside allowed in that layer.

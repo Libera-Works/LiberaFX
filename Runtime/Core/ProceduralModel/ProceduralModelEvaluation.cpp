@@ -27,7 +27,7 @@ struct Affine {
     auto apply(Vec3 p) const -> Vec3 { return x * p.x + y * p.y + z * p.z + translation; }
 };
 
-static auto copyTransform(const LibraProceduralModelModifier& m, std::uint32_t copy, Vec3 pivot) -> Affine
+static auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t copy, Vec3 pivot) -> Affine
 {
     const auto factor = static_cast<float>(copy);
     const auto angles = Vec3{m.values[3], m.values[4], m.values[5]} * factor;
@@ -37,7 +37,7 @@ static auto copyTransform(const LibraProceduralModelModifier& m, std::uint32_t c
     out.y = rotateEuler({0, scale.y, 0}, angles);
     out.z = rotateEuler({0, 0, scale.z}, angles);
     auto offset = Vec3{m.values[0], m.values[1], m.values[2]} * factor;
-    if ((m.flags & LIBRA_MOD_RADIAL_ARRAY) != 0)
+    if ((m.flags & LIBERA_MOD_RADIAL_ARRAY) != 0)
     {
         const auto divisor = m.count > 1 && std::abs(m.values[10]) < 359.999f ? m.count - 1 : m.count;
         const auto angle = m.values[10] * degrees * factor / static_cast<float>(divisor);
@@ -52,7 +52,7 @@ static auto copyTransform(const LibraProceduralModelModifier& m, std::uint32_t c
     return out;
 }
 
-static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralModelVertex& vertex,
+static auto deform(const LiberaProceduralModelModifier& m, const LiberaProceduralModelVertex& vertex,
     const Bounds& bounds, Vec3 pivot, double time) -> Vec3
 {
     auto p = position(vertex);
@@ -60,9 +60,9 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
     const auto extent = std::max(bounds.maximum[m.axis] - bounds.minimum[m.axis], 1.e-6f);
     switch (m.kind)
     {
-    case LIBRA_MOD_TWIST:
+    case LIBERA_MOD_TWIST:
         return pivot + rotateAxis(relative, m.axis, m.values[0] * degrees * relative[m.axis] / extent);
-    case LIBRA_MOD_BEND:
+    case LIBERA_MOD_BEND:
     {
         const auto curvature = m.values[0] * degrees / extent;
         if (std::abs(curvature) <= 1.e-7f)
@@ -77,7 +77,7 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
         relative[m.axis] = sine / curvature - across * sine;
         return pivot + relative;
     }
-    case LIBRA_MOD_TAPER:
+    case LIBERA_MOD_TAPER:
     {
         const auto t = std::clamp((p[m.axis] - bounds.minimum[m.axis]) / extent, 0.0f, 1.0f);
         const auto scale = 1 + (m.values[0] - 1) * t;
@@ -85,13 +85,13 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
         relative[(m.axis + 2) % 3] *= scale;
         return pivot + relative;
     }
-    case LIBRA_MOD_WAVE:
+    case LIBERA_MOD_WAVE:
     {
         const auto phase = std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 1.0);
         p[m.axis] += m.values[0] * std::sin(2 * pi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
         return p;
     }
-    case LIBRA_MOD_SWIRL:
+    case LIBERA_MOD_SWIRL:
     {
         const auto b = (m.axis + 1) % 3, c = (m.axis + 2) % 3;
         const auto radius = m.values[1] > 0 ? m.values[1] :
@@ -100,7 +100,7 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
         const auto weight = std::clamp(1 - distance / std::max(radius, 1.e-6f), 0.0f, 1.0f);
         return pivot + rotateAxis(relative, m.axis, m.values[0] * degrees * weight * weight);
     }
-    case LIBRA_MOD_NOISE:
+    case LIBERA_MOD_NOISE:
     {
         const auto phase = static_cast<float>(std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 4096.0));
         const auto coordinate = relative * m.values[1] + Vec3{phase, phase * .73f, phase * .37f};
@@ -111,20 +111,20 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
         }
         return p;
     }
-    case LIBRA_MOD_ROUND:
+    case LIBERA_MOD_ROUND:
     {
         const auto radius = m.values[1] > 0 ? m.values[1] : .5f *
             std::max({bounds.maximum.x - bounds.minimum.x, bounds.maximum.y - bounds.minimum.y, bounds.maximum.z - bounds.minimum.z});
         const auto target = dot(relative, relative) > 1.e-20f ? normalized(relative) * radius : Vec3{};
         return pivot + relative * (1 - m.values[0]) + target * m.values[0];
     }
-    case LIBRA_MOD_INFLATE:
+    case LIBERA_MOD_INFLATE:
         return p + normal(vertex) * m.values[0];
-    case LIBRA_MOD_TRANSFORM:
+    case LIBERA_MOD_TRANSFORM:
         relative = {relative.x * m.values[6], relative.y * m.values[7], relative.z * m.values[8]};
         return pivot + rotateEuler(relative, {m.values[3], m.values[4], m.values[5]}) +
             Vec3{m.values[0], m.values[1], m.values[2]};
-    case LIBRA_MOD_MIRROR:
+    case LIBERA_MOD_MIRROR:
         p[m.axis] = 2 * pivot[m.axis] - p[m.axis];
         return p;
     default:
@@ -132,9 +132,9 @@ static auto deform(const LibraProceduralModelModifier& m, const LibraProceduralM
     }
 }
 
-static auto midpoint(const LibraProceduralModelVertex& a, const LibraProceduralModelVertex& b) -> LibraProceduralModelVertex
+static auto midpoint(const LiberaProceduralModelVertex& a, const LiberaProceduralModelVertex& b) -> LiberaProceduralModelVertex
 {
-    auto out = LibraProceduralModelVertex{};
+    auto out = LiberaProceduralModelVertex{};
     for (auto i = 0u; i < 3; ++i)
     {
         out.position[i] = (a.position[i] + b.position[i]) * .5f;
@@ -154,7 +154,7 @@ static auto midpoint(const LibraProceduralModelVertex& a, const LibraProceduralM
 }
 
 static void weldDisplacements(const Topology& topology,
-    const std::vector<LibraProceduralModelVertex>& vertices, EvaluationWork& work)
+    const std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work)
 {
     std::fill_n(work.normalSums.begin(), topology.weldCount, Vec3{});
     std::fill_n(work.tangentSums.begin(), topology.weldCount, Vec3{1, 0, 0});
@@ -181,9 +181,9 @@ static void weldDisplacements(const Topology& topology,
     }
 }
 
-auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor& d,
-    const LibraProceduralModelModifier* modifiers, double time,
-    EvaluationWork& work, Geometry& result, std::size_t stageLimit) -> LibraResult
+auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& d,
+    const LiberaProceduralModelModifier* modifiers, double time,
+    EvaluationWork& work, Geometry& result, std::size_t stageLimit) -> LiberaResult
 {
     const auto& plan = *definition.plan;
     const auto limit = std::min(stageLimit, plan.stages.size());
@@ -195,7 +195,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
     auto bounds = Bounds{};
     auto pivot = Vec3{};
     auto dirtyNormals = false;
-    if (definition.prefix && definition.staticPrefix <= limit && (d.flags & LIBRA_PROCEDURAL_ANIMATED_BASE) == 0)
+    if (definition.prefix && definition.staticPrefix <= limit && (d.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) == 0)
     {
         const auto& prefix = *definition.prefix;
         std::copy(prefix.vertices.begin(), prefix.vertices.end(), work.vertices[0].begin());
@@ -205,7 +205,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
         bounds = prefix.bounds;
         const auto& base = *definition.baseGeometry;
         const auto resolved = resolvePivot(d, base.vertices, base.bounds, pivot);
-        if (resolved != LIBRA_OK)
+        if (resolved != LIBERA_OK)
         {
             return resolved;
         }
@@ -216,7 +216,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
         std::copy(base.vertices.begin(), base.vertices.end(), work.vertices[0].begin());
         bounds = base.bounds;
         const auto resolved = resolvePivot(d, base.vertices, base.bounds, pivot);
-        if (resolved != LIBRA_OK)
+        if (resolved != LIBERA_OK)
         {
             return resolved;
         }
@@ -224,7 +224,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
     else
     {
         const auto generated = generateBase(d, plan, work, result);
-        if (generated != LIBRA_OK)
+        if (generated != LIBERA_OK)
         {
             return generated;
         }
@@ -238,19 +238,19 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
         const auto& m = modifiers[stage.modifierIndex];
         auto& input = work.vertices[current];
         auto& output = work.vertices[current ^ 1u];
-        if (dirtyNormals && (m.kind == LIBRA_MOD_INFLATE || m.kind == LIBRA_MOD_SOLIDIFY))
+        if (dirtyNormals && (m.kind == LIBERA_MOD_INFLATE || m.kind == LIBERA_MOD_SOLIDIFY))
         {
             rebuildNormals(*topology, activeSigns, globalParity, input, work, false);
             dirtyNormals = false;
         }
-        const auto center = (m.flags & LIBRA_MOD_CUSTOM_PIVOT) != 0 ?
+        const auto center = (m.flags & LIBERA_MOD_CUSTOM_PIVOT) != 0 ?
             Vec3{m.values[12], m.values[13], m.values[14]} : pivot;
         const auto inputCount = stage.input->vertexCount;
-        if (m.kind == LIBRA_MOD_SOLIDIFY || m.kind == LIBRA_MOD_INFLATE)
+        if (m.kind == LIBERA_MOD_SOLIDIFY || m.kind == LIBERA_MOD_INFLATE)
         {
             weldDisplacements(*stage.input, input, work);
         }
-        if (m.kind == LIBRA_MOD_SUBDIVIDE)
+        if (m.kind == LIBERA_MOD_SUBDIVIDE)
         {
             std::copy_n(input.begin(), inputCount, output.begin());
             for (auto i = std::size_t{}; i < stage.edges.size(); ++i)
@@ -258,7 +258,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
                 output[inputCount + i] = midpoint(input[stage.edges[i][0]], input[stage.edges[i][1]]);
             }
         }
-        else if (m.kind == LIBRA_MOD_SOLIDIFY)
+        else if (m.kind == LIBERA_MOD_SOLIDIFY)
         {
             const auto outerDistance = m.values[0] * .5f * (1 + m.values[1]);
             const auto innerDistance = m.values[0] * .5f * (m.values[1] - 1);
@@ -286,7 +286,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
                 }
             }
         }
-        else if (m.kind == LIBRA_MOD_INFLATE)
+        else if (m.kind == LIBERA_MOD_INFLATE)
         {
             for (auto i = 0u; i < inputCount; ++i)
             {
@@ -294,9 +294,9 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
                 setPosition(output[i], position(input[i]) + work.normalSums[stage.input->welds[i]] * m.values[0]);
             }
         }
-        else if (m.kind == LIBRA_MOD_ARRAY)
+        else if (m.kind == LIBERA_MOD_ARRAY)
         {
-            auto matrices = std::array<Affine, LIBRA_PROCEDURAL_MAX_COPIES>{};
+            auto matrices = std::array<Affine, LIBERA_PROCEDURAL_MAX_COPIES>{};
             for (auto copy = 0u; copy < m.count; ++copy)
             {
                 matrices[copy] = copyTransform(m, copy, center);
@@ -307,7 +307,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
                 setPosition(output[i], matrices[i / inputCount].apply(position(output[i])));
             }
         }
-        else if (m.kind == LIBRA_MOD_MIRROR && (m.flags & LIBRA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
+        else if (m.kind == LIBERA_MOD_MIRROR && (m.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
         {
             std::copy_n(input.begin(), inputCount, output.begin());
             for (auto i = 0u; i < inputCount; ++i)
@@ -330,7 +330,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
             const auto p = position(output[i]);
             if (!finite(p))
             {
-                return LIBRA_NON_FINITE;
+                return LIBERA_NON_FINITE;
             }
             bounds.add(p);
         }
@@ -342,7 +342,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
     if (dirtyNormals)
     {
         rebuildNormals(*topology, activeSigns, globalParity, work.vertices[current], work,
-            (d.flags & LIBRA_PROCEDURAL_TANGENTS) != 0);
+            (d.flags & LIBERA_PROCEDURAL_TANGENTS) != 0);
     }
     result.vertices.resize(topology->vertexCount);
     std::copy_n(work.vertices[current].begin(), topology->vertexCount, result.vertices.begin());
@@ -367,7 +367,7 @@ auto evaluate(const Definition& definition, const LibraProceduralModelDescriptor
     }
     result.bounds = bounds;
     result.pivot = pivot;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
 }

@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Compilation;
 
 namespace LiberaFx.Views.Gpu;

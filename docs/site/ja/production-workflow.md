@@ -39,14 +39,14 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | 「コンテンツ」からエンジンリソースを一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
 | Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応（`godot.res-path.v1`） |
 | デスクトップからのプレビュー | Unreal 専用プレビュー画面 | Unity 専用プレビュー画面（Paste Connection 対応） | Godot EditorPlugin ドック（またはスクリプト接続） |
-| ゲーム内での通常再生 | `.lfxp` をインポート | `.lfxp` をインポートしリソースを割り当て | `.lfxp` をインポート（`LibraFxPackage` / `LibraFxEffect`） |
+| ゲーム内での通常再生 | `.lfxp` をインポート | `.lfxp` をインポートしリソースを割り当て | `.lfxp` をインポート（`LiberaFxPackage` / `LiberaFxEffect`） |
 
 **Resource Identity 対応付けの通常 `.lfxp` 出力にも対応しました。**
 GUI の **Export VFX...**（対応エンジン接続時）および Converter CLI（`--resource-export-project` と `--resource-snapshot` 指定時の `.lfxp` 出力）から、解決済みの `.lfxp` を直接書き出せます（`.lfxrm` 診断マニフェスト出力も引き続き利用可能です）。未接続・未解決 ID のままでは安全のため出力を拒否します。
-[リソース ID の仕様](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt)に詳細があります。
+[リソース ID の仕様](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt)に詳細があります。
 
 この工程差の解消と、ID 対応付けから通常配布までの完結は
-[issue #71](https://github.com/Libra-Works/LibraFX/issues/71)で追跡します。
+[issue #71](https://github.com/Libera-Works/LiberaFX/issues/71)で追跡します。
 
 <span id="unreal"></span>
 
@@ -54,8 +54,8 @@ GUI の **Export VFX...**（対応エンジン接続時）および Converter CL
 
 ### 1. エンジンへインストール
 
-Unreal を終了し、同じビルド番号の `LibraForUnreal` を展開します。
-`LibraRuntimeForUnreal` を `<Project>\Plugins\LibraRuntimeForUnreal` にコピーし、
+Unreal を終了し、同じビルド番号の `LiberaForUnreal` を展開します。
+`LiberaRuntimeForUnreal` を `<Project>\Plugins\LiberaRuntimeForUnreal` にコピーし、
 プロジェクトの **Editor target** を再ビルドして起動します。
 全バージョン共通のビルド済みプラグインではなく、ソースプラグインです。
 [導入・検証環境の詳細](engine-integration.md)も確認してください。
@@ -64,9 +64,9 @@ Unreal を終了し、同じビルド番号の `LibraForUnreal` を展開しま�
 
 `LiberaFx.exe` を起動し、**File → New / Open** で文書を作成・読込します。
 チームの制作フォルダーへ `.lfxproj` を保存します。
-Unreal で **Window → LIBERA FX Preview → Connect to Libra** を選びます。
+Unreal で **Window → LIBERA FX Preview → Connect to Libera** を選びます。
 
-Windows では有効なローカル接続先が1つなら接続し、複数なら **Select Libra** で明示的に選びます。
+Windows では有効なローカル接続先が1つなら接続し、複数なら **Select Libera** で明示的に選びます。
 手動接続は LIBERA FX の **View → Preview connections** から
 **Copy manual connection information** を実行し、Unreal の **Paste Connection** へ渡します。
 一時招待情報は公開・保存しないでください。LIBERA FX を再起動したら再接続が必要です。
@@ -100,7 +100,7 @@ Unreal の GPU プレビューは前方シーク未対応で、後方シーク�
 ### 5. エンジン用アセットを作成しゲームで再生
 
 通常出力できる文書を保存し、**File → Export VFX...** で `.lfxp` を書き出します。
-Unreal の **Content Browser** で `ULibraSpawnableAsset` としてインポートし、
+Unreal の **Content Browser** で `ULiberaSpawnableAsset` としてインポートし、
 Spawnable コンポーネントの再生経路に割り当てます。Blueprint／C++ では
 `OnGameIoEvent` からグラフの通知を受け取れます。Unreal の最終的な公開配置・
 コンポーネントの入口はエンジン統合マイルストーンの対象です。製品用 Actor に
@@ -132,8 +132,8 @@ CPU／GPU・Fluid2Dの出力は[一括コンバーター](batch-conversion.md)�
 
 ### 1. エンジンへインストール
 
-Unity を終了し、`LibraForUnity` の `works.libra.liberafx` を
-`<Project>\Packages\works.libra.liberafx` へコピーします。
+Unity を終了し、`LiberaForUnity` の `works.libera.liberafx` を
+`<Project>\Packages\works.libera.liberafx` へコピーします。
 配布用フォルダーには Windows x64 native bridge が同梱されています。
 `Assets` に同じプラグインを重複導入しないでください。
 Unity を開き直し、パッケージ・native 読込エラーを先に解消します。
@@ -221,16 +221,16 @@ Unity シーン・割り当てアセット・Player ビルドは生成しませ�
 
 ### 1. エンジンへインストール
 
-Godot を終了し、`LibraForGodot` の `liberafx` を `<Project>\addons\liberafx` へコピーします。
+Godot を終了し、`LiberaForGodot` の `liberafx` を `<Project>\addons\liberafx` へコピーします。
 `.gdextension` と `bin` をセットで維持してください。
 同梱版は **Godot 4.7** 向け（Windows x64 / Linux x64 / macOS ARM64 対応）で、
 それ以外の環境では対応するビルドが必要です。
-開き直して `LibraEffectPlayer` が利用できることを確認します。
+開き直して `LiberaEffectPlayer` が利用できることを確認します。
 これは GDExtension であり、接続ツールバーを持つ EditorPlugin ではありません。
 
 ### 2. LIBERA FX 起動とシーンの準備
 
-LIBERA FX で `.lfxproj` を開いて保存し、Godot には `LibraEffectPlayer`、
+LIBERA FX で `.lfxproj` を開いて保存し、Godot には `LiberaEffectPlayer`、
 Camera3D、必要な照明・環境を持つ検証シーンを用意します。
 ライブプレビューは**停止中の専用 Player**を使い、ゲーム再生中の Player と兼用しません。
 Player と接続用 Node の両方をシーンツリーへ入れてから接続します。
@@ -242,8 +242,8 @@ Player と接続用 Node の両方をシーンツリーへ入れてから接続�
 が利用できます。ゲーム実行時は、停止中の Player に Mesh／Texture2D／Material を登録します。
 
 ```gdscript
-$LibraEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-$LibraEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
+$LiberaEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
+$LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 ```
 
 文字列は**グラフ側の参照キーの例**であり、Godot のファイルパスでも
@@ -267,7 +267,7 @@ func _ready() -> void:
 
 func connect_desktop(invitation_json: String, public_pem: String) -> Error:
     return desktop_preview.connect_package_local(
-        $LibraEffectPlayer, invitation_json, public_pem)
+        $LiberaEffectPlayer, invitation_json, public_pem)
 ```
 
 引数は一時的なローカル接続 UI などからメモリー上で渡します。
@@ -279,7 +279,7 @@ func connect_desktop(invitation_json: String, public_pem: String) -> Error:
 接続中の専用 Player を別途 Play／Stop／advance しないでください。
 後方シークは再生成・再実行、上限120秒です。追い付き処理には上限があり、
 GPU を任意フレームへ完全復元する保証ではありません。
-[Godot ライブプレビュー詳細](https://github.com/Libra-Works/LibraFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt)も参照してください。
+[Godot ライブプレビュー詳細](https://github.com/Libera-Works/LiberaFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt)も参照してください。
 
 ### 5. 通常再生用データを読み込む
 
@@ -287,7 +287,7 @@ GPU を任意フレームへ完全復元する保証ではありません。
 ゲーム用 Player をシーンツリーへ入れ、同じ明示的リソースバインドを設定した後に読み込みます。
 
 ```gdscript
-var result = $LibraEffectPlayer.play_package(
+var result = $LiberaEffectPlayer.play_package(
     FileAccess.get_file_as_bytes("res://effects/firework.lfxp"))
 if result != 0:
     push_error("LIBERA FX package load failed: %s" % result)

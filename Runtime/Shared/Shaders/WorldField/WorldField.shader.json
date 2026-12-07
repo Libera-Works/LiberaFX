@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "world-field",
   "version": 1,
-  "prefix": "LibraWorldField",
+  "prefix": "LiberaWorldField",
   "source": "WorldField.lsl",
   // The packed bindings (world_field::pack in Runtime/Core/LbWorldField.h), one uint per word.
   "resources": [ { "name": "WorldFieldData", "kind": "buffer", "type": "uint" } ],
@@ -17,12 +17,12 @@
         "unreal": {
           "declareResources": false,
           "before": "snippets/unreal-interpreter-before.ush",
-          "loads": { "WorldFieldData": "LibraWorldFieldData[{0}]" },
-          "constants": { "WorldFieldWordCount": "LibraWorldFieldWordCount" }
+          "loads": { "WorldFieldData": "LiberaWorldFieldData[{0}]" },
+          "constants": { "WorldFieldWordCount": "LiberaWorldFieldWordCount" }
         }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraWorldField.ush", "guard": "LIBRA_WORLD_FIELD_INCLUDED" }
+        "unreal": { "path": "Shaders/Private/LiberaWorldField.ush", "guard": "LIBERA_WORLD_FIELD_INCLUDED" }
       }
     }
   }

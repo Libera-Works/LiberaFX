@@ -40,7 +40,7 @@ struct RibbonWidthWave final {
     double phaseCycles = 0;
 };
 
-LIBRA_RUNTIME_CORE_API Result validateRibbonWidthWave(RibbonWidthWave wave) noexcept;
+LIBERA_RUNTIME_CORE_API Result validateRibbonWidthWave(RibbonWidthWave wave) noexcept;
 
 enum class RibbonProfileDiagnostic : std::uint8_t {
     None, Curve, Point, CollapsedPosition, TooManyPoints, Sample
@@ -48,7 +48,7 @@ enum class RibbonProfileDiagnostic : std::uint8_t {
 
 // Validate the static profile and sampling parameters even for an empty
 // topology. No points or output are required, and no data are retained.
-LIBRA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
+LIBERA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
     RibbonProfileSampling sampling, RibbonProfileDiagnostic& diagnostic) noexcept;
 
 // One already-ordered open path per call; branch paths independently restart
@@ -57,7 +57,7 @@ LIBRA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
 // applying max(0, curve(distance)) to width. Original endpoints are retained.
 // Each edge is divided into at least minimumSegmentsPerEdge and enough equal
 // segments that its normalized arc step is <= maxNormalizedStep (0,1].
-// The cap is LIBRA_RIBBON_MAX_POINTS including inserted points. This controls
+// The cap is LIBERA_RIBBON_MAX_POINTS including inserted points. This controls
 // sampling resolution, not geometric smoothness or curve approximation error.
 //
 // Keys are strictly ordered, 1..10000, distance in [0,1], value in [0,1e6],
@@ -75,20 +75,20 @@ LIBRA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
 // On InsufficientWork, written is the required point count; on any other
 // failure it is zero. No output is modified on failure. Empty/single-point
 // paths are invalid. No geometry, GPU upload, or animated profile is produced.
-LIBRA_RUNTIME_CORE_API Result prepareRibbonProfile(
-    const LibraRibbonPoint* points, std::size_t pointCount,
+LIBERA_RUNTIME_CORE_API Result prepareRibbonProfile(
+    const LiberaRibbonPoint* points, std::size_t pointCount,
     RibbonProfile profile, RibbonProfileSampling sampling,
-    LibraRibbonPoint* output, std::size_t outputCapacity,
+    LiberaRibbonPoint* output, std::size_t outputCapacity,
     std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept;
 
 // The same atomic static-profile preparation, with an explicit finite wave.
 // The center and color are unchanged; width is additionally multiplied by
 // max(0, 1 + amplitude*sin(2*pi*(distanceCycles*distance -
 // cyclesPerSecond*effectTime + phaseCycles))). Distance restarts per path.
-LIBRA_RUNTIME_CORE_API Result prepareRibbonProfile(
-    const LibraRibbonPoint* points, std::size_t pointCount,
+LIBERA_RUNTIME_CORE_API Result prepareRibbonProfile(
+    const LiberaRibbonPoint* points, std::size_t pointCount,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave,
-    LibraRibbonPoint* output, std::size_t outputCapacity,
+    LiberaRibbonPoint* output, std::size_t outputCapacity,
     std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept;
 
 }

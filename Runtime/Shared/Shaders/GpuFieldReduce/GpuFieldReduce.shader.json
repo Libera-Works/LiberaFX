@@ -6,10 +6,10 @@
   "schemaVersion": 1,
   "id": "gpu-field-reduce",
   "version": 1,
-  "prefix": "LibraGpuFieldReduce",
+  "prefix": "LiberaGpuFieldReduce",
   "source": "GpuFieldReduce.lsl",
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LibraFieldParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaFieldParticle" },
     // Words 0 occupied cells, 1 dropped particles, 2..3 reserved; then per slot 5 words:
     // cell key + 1 (0 empty), count, and the summed offsets inside the cell (x, y, z in 1/1024 cells).
     { "name": "Cells", "kind": "rwBuffer", "type": "uint" }
@@ -25,9 +25,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuFieldReduce.usf" },
-        "unity": { "path": "Runtime/Resources/LibraGpuFieldReduce.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuFieldReduce.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldReduce" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuFieldReduce.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuFieldReduce.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldReduce" }
       }
     }
   }

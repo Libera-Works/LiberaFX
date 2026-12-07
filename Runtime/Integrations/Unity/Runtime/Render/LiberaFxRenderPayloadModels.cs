@@ -183,7 +183,7 @@ namespace LiberaFx.Unity
     [Serializable] internal sealed class LiberaFxFluidManifestProgram
     {
         public string nodeId;
-        public LibraFluid2DSettings settings;
+        public LiberaFluid2DSettings settings;
         public LiberaFxFluidRenderer renderer;
         public bool automaticPlane = true;
     }
@@ -207,13 +207,13 @@ namespace LiberaFx.Unity
     {
         public int rendererBindingsVersion;
         public string canonicalJson;
-        public LibraGpuMetadata metadata;
-        public LibraGpuKernelPacket[] registerKernels;
+        public LiberaGpuMetadata metadata;
+        public LiberaGpuKernelPacket[] registerKernels;
         public LiberaFxGpuRendererBinding[] rendererBindings;
         // W6-2: Ribbon Draws of this program's particles, built and drawn on the GPU.
-        public LibraGpuTopologyDrawPayload[] topologyDraws;
+        public LiberaGpuTopologyDrawPayload[] topologyDraws;
         // W6-3 / W8-5: the tags this system publishes to World Fields through GPU readback.
-        public LibraGpuFieldSourcePayload fieldSource;
+        public LiberaGpuFieldSourcePayload fieldSource;
     }
 
     [Serializable] internal sealed class LiberaFxGpuRendererBinding
@@ -228,7 +228,7 @@ namespace LiberaFx.Unity
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxRenderInputPayload[] inputs;
-        public LibraGpuRenderGraph renderGraph;
+        public LiberaGpuRenderGraph renderGraph;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -278,8 +278,8 @@ namespace LiberaFx.Unity
         public float spawnRate;
         public string nodeId;
         public LiberaFxUnityGpuProgramBinding binding;
-        public LibraGpuProgram program;
-        public LibraGpuMetadata packageMetadata;
+        public LiberaGpuProgram program;
+        public LiberaGpuMetadata packageMetadata;
         public float sizeScale;
         public bool additiveBlend;
         public byte[][] drawMatrixRowNodeBytes;
@@ -291,15 +291,15 @@ namespace LiberaFx.Unity
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public string proceduralTexture, proceduralMaterial;
         public Material customMaterial;
-        public LibraGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LibraGpuTopologyDrawPayload>();
+        public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
-        public LibraGpuFieldSourcePayload fieldSource; // null: not a World Field source
+        public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
     }
 
     internal sealed class LiberaFxPreparedFluidProgram
     {
         public string nodeId;
-        public LibraFluid2DSettings settings;
+        public LiberaFluid2DSettings settings;
         public float sizeScale;
         public bool additiveBlend;
         public byte[][] drawMatrixRowNodeBytes;

@@ -25,11 +25,11 @@ internal static class RibbonFieldTests
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
-            var create = Export<CreateHost>("libra_spawnable_host_create");
-            var advance = Export<Advance>("libra_spawnable_host_advance");
-            var release = Export<Release>("libra_spawnable_host_release");
-            var count = Export<Count>("libra_spawnable_host_cpu_particle_count");
-            var particle = Export<Particle>("libra_spawnable_host_cpu_particle_at");
+            var create = Export<CreateHost>("libera_spawnable_host_create");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var memory = Marshal.AllocHGlobal(80);
@@ -106,10 +106,10 @@ internal static class RibbonFieldTests
         try
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var advance = Export<Advance>("libra_spawnable_host_advance");
-            var count = Export<Count>("libra_spawnable_host_cpu_particle_count");
-            var particle = Export<Particle>("libra_spawnable_host_cpu_particle_at");
-            Check(Export<CreateHost>("libra_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+            Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var memory = Marshal.AllocHGlobal(80);
             try
             {
@@ -128,13 +128,13 @@ internal static class RibbonFieldTests
                 }
                 Require(alive > 20 && near > .5 && far < .2, $"Sparks near the stream glow ({near}) and far sparks stay dim ({far}).");
             }
-            finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libra_spawnable_host_release")(host)); }
+            finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libera_spawnable_host_release")(host)); }
         }
         finally { NativeLibrary.Free(library); }
     }
 
-    // "Ribbon" (tagged Libra.Trail): four particles at (k, k, k), k = 1..4.
-    // The Field Graph's "Stream" collects Libra.Trail particles as a ribbon
+    // "Ribbon" (tagged Libera.Trail): four particles at (k, k, k), k = 1..4.
+    // The Field Graph's "Stream" collects Libera.Trail particles as a ribbon
     // (radius 1, this effect included). "Sparks": two particles at
     // (2.5k, 2.5k, 2.5k) whose Color records (influence, inside, distance,
     // along), or (tangent xyz, along) when tangent is set.
@@ -147,7 +147,7 @@ internal static class RibbonFieldTests
             nodes.AddRange([id, position]);
             edges.AddRange([new(id.Id, position.Id, "a", "value"), new(position.Id, output.Id, "position")]);
         }, null);
-        ribbon = ribbon with { Parameters = GraphLayers.WithTags(ribbon.Parameters, ["Libra.Trail"]) };
+        ribbon = ribbon with { Parameters = GraphLayers.WithTags(ribbon.Parameters, ["Libera.Trail"]) };
         var sparks = System("Sparks", 2, (spawn, output, nodes, edges) =>
         {
             var id = Node("CpuParticleId");
@@ -176,7 +176,7 @@ internal static class RibbonFieldTests
         var graph = GraphLayers.Ensure(new GraphSnapshot([ribbon, sparks], []), GraphLayer.Field, out var container);
         var stream = Node("WorldFieldCollectParticles", Parameter("fieldName", "string", "Stream"), Parameter("radius", "float", 1d),
             Parameter("excludeSelf", "bool", false), Parameter("shape", "int", 1));
-        stream = stream with { Parameters = GraphLayers.WithTags(stream.Parameters, ["Libra.Trail"]) };
+        stream = stream with { Parameters = GraphLayers.WithTags(stream.Parameters, ["Libera.Trail"]) };
         return graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = new GraphSnapshot([stream], []) } : node).ToArray()

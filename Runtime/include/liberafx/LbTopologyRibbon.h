@@ -30,14 +30,14 @@ struct RibbonWork final {
     std::size_t pathCapacity = 0;
     std::size_t* pathIndices = nullptr;
     std::size_t pathIndexCapacity = 0;
-    LibraRibbonPoint* points = nullptr;
+    LiberaRibbonPoint* points = nullptr;
     std::size_t pointCapacity = 0;
 };
 
 struct RibbonOutput final {
     RibbonPath* paths = nullptr;
     std::size_t pathCapacity = 0;
-    LibraSpriteVertex* vertices = nullptr;
+    LiberaSpriteVertex* vertices = nullptr;
     std::size_t vertexCapacity = 0;
     std::uint32_t* indices = nullptr;
     std::size_t indexCapacity = 0;
@@ -66,7 +66,7 @@ struct RibbonProfileWork final {
     RibbonProfile profile{};
     RibbonProfileSampling sampling{};
     // Separate from RibbonWork::points: holds the prepared longest path.
-    LibraRibbonPoint* preparedPoints = nullptr;
+    LiberaRibbonPoint* preparedPoints = nullptr;
     std::size_t preparedPointCapacity = 0;
 };
 
@@ -86,16 +86,16 @@ struct RibbonProfileWork final {
 // widths, colors and UVs. Indices are global, not relative to the range.
 // Sums and global indices must fit uint32. On any failure counts are zero;
 // work and output are unspecified. Topology detail is in pathDiagnostic.
-LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
+    const LiberaRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic) noexcept;
 
 // Explicit mode overload; the original overload remains Single.
-LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
+    const LiberaRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic, RibbonMode mode) noexcept;
 
@@ -115,9 +115,9 @@ LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
 // failure; work and preparedPoints are unspecified. This requires immutable,
 // non-overlapping inputs and an unchanged floating-point environment throughout
 // the preflight and write passes.
-LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
+    const LiberaRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic) noexcept;
@@ -129,17 +129,17 @@ LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
 // on success, empty paths, other shortages and all other failures. It does not
 // size the input scratch or output geometry. The reference must not overlap
 // any inputs, scratch, outputs or other result/diagnostic references.
-LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
+    const LiberaRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept;
 
 // Explicit opt-in width wave; the existing overloads remain static.
-LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
+LIBERA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
+    const LiberaRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork, RibbonWidthWave wave,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept;

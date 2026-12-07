@@ -61,7 +61,7 @@ missing asset. Async desktop requests have correlation and timeouts. Unity proje
 and exact resource/property helpers run through the live Editor bridge; Unreal project
 identity/resource/schema requests are routed by its authenticated editor connection.
 Unity stores its project GUID in LiberaFxUnityResourceProjectIdentity and its clone decision in
-an ignored Library marker. Unreal stores its GUID in Config/LibraFxResourceIdentity.ini and its
+an ignored Library marker. Unreal stores its GUID in Config/LiberaFxResourceIdentity.ini and its
 clone decision in Saved. Existing Game config identities remain readable when the new file is
 absent. Keep the project config with the project, but do not distribute the local marker with a
 clone. Missing local markers are CloneDecisionRequired, never implicitly adopted. The Unity
@@ -143,11 +143,11 @@ It names nonexistent legacy mesh and material paths and checks exact Unity Mesh 
 Material object identity and framebuffer output in both live and package modes.
 
 For the Unreal integration check, initialize the dedicated project with
-Libra.Editor.Resources.Identity and -LibraInitializeResourceProject, then run
+Libera.Editor.Resources.Identity and -LiberaInitializeResourceProject, then run
 --unreal-gpu-preview with LIBERAFX_UNREAL_DISCOVERY=1, LIBERAFX_UNREAL_MAPPED_MODEL=1 and
 LIBERAFX_UNREAL_MAPPED_PACKAGE pointing to a new local .lfxp file. Run the Unreal resource
-automation again with -LibraIdentityMappedPackage pointing to that file and a real graphics
-device. In both resource automation runs, pass -LibraResourceProject with the exact isolated
+automation again with -LiberaIdentityMappedPackage pointing to that file and a real graphics
+device. In both resource automation runs, pass -LiberaResourceProject with the exact isolated
 .uproject path.
 
 For the Unity integration check, set LIBERAFX_UNITY_EDITOR to Unity.exe,

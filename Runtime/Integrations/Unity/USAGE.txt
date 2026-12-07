@@ -154,11 +154,11 @@ ABI and ownership
 -----------------
 LbInterop.h compiles as C or C++; cdecl exports use uint64 program/instance handles,
 uint32 instance-local binding tokens, int32 result codes and fixed-layout POD.
-LibraValue is 40 bytes; LibraAtlasFrame 20; LibraSpriteVertex 36.
+LiberaValue is 40 bytes; LiberaAtlasFrame 20; LiberaSpriteVertex 36.
 Host ABI records are not wire overlays. The C header asserts every field offset,
 size and alignment even inside a caller's pack(1) include; C# uses explicit
 FieldOffset/Size/Pack and tests Marshal.SizeOf/OffsetOf during program creation.
-LibraValue requires 8-byte alignment; atlas and sprite vertices require 4 bytes.
+LiberaValue requires 8-byte alignment; atlas and sprite vertices require 4 bytes.
 Their array strides remain 40/20/36 bytes: no 16-byte SIMD alignment is assumed.
 Unity's position/UV vertex stream is explicitly packed to 20 bytes, with offsets
 0/12. Sprite vertex position/UV/color offsets are 0/12/20, not SIMD vector offsets.
@@ -317,7 +317,7 @@ Metadata access does not advance time or fire OnStart. It remains valid until
 the native host is disposed; the component releases its host on Stop and then
 returns NotReady. Use a matching rebuilt native DLL for these additive APIs.
 The component also uses these payloads to create and update render scopes.
-The root equivalent is `libra_spawnable_host_copy_root_payload`; both copy APIs
+The root equivalent is `libera_spawnable_host_copy_root_payload`; both copy APIs
 return caller-owned bytes and retain metadata after native host Stop.
 
 Payload kinds include `RenderConfiguration`, `GpuContainers` (authored
@@ -347,7 +347,7 @@ iOS / IL2CPP
 ------------
 For iOS link Core + LbInterop.cpp statically into the Xcode player (build for iOS,
 not a desktop dylib), keep cdecl exports visible, and ensure linker dead-strip
-does not remove the package-host `libra_*` exports. P/Invoke uses __Internal on iOS
+does not remove the package-host `libera_*` exports. P/Invoke uses __Internal on iOS
 players and liberafx_native elsewhere. Android needs the target ABI's .so and
 matching Plugin Inspector selection. These platforms were not built here.
 Forward P/Invoke uses pinned blittable arrays, not Marshal.Copy or delegates.
@@ -390,8 +390,8 @@ sorting is by emitter, not by particle. `drawScale` multiplies effect-local
 position and XY particle size. Native snapshots are read on the main thread.
 
 The managed C ABI wrapper requires a native SDK/plugin that exports
-`libra_spawnable_host_cpu_particle_count`, `libra_spawnable_host_cpu_particle_at`,
-and `libra_spawnable_host_cpu_particle_pop_event` (80-byte snapshots, 88-byte
+`libera_spawnable_host_cpu_particle_count`, `libera_spawnable_host_cpu_particle_at`,
+and `libera_spawnable_host_cpu_particle_pop_event` (80-byte snapshots, 88-byte
 events). On the main thread, call `LiberaFxSpawnableComponent.PopCpuParticleEvent`
 or the native managed host equivalent until `hasEvent` is false. Kind 1 is
 Property and kind 2 is Signal; read `Width` lanes from X/Y/Z/W. Rendering does
@@ -405,7 +405,7 @@ Use PopScopedCpuParticleEvent(containerId, instanceId, ...) for a child queue;
 the original PopCpuParticleEvent continues to read only the root queue.
 The native plugin must additionally export the scoped_cpu_particle_count,
 scoped_cpu_particle_at and scoped_cpu_particle_pop_event functions under the
-libra_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
+libera_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
 does not support format 5. LiberaFxHierarchyVerification.Run exercises a
 compiler-produced nested fixture, retained pixels, subtree force and restart.
 

@@ -108,7 +108,7 @@ struct EffectTimeSnapshot final {
 // advance/notifications for same-tick priority. Already executed side effects
 // cannot be undone. Force discards queued target events before publishing its
 // own cleanup notice; the adapter must invalidate matching render snapshots.
-class LIBRA_RUNTIME_CORE_API SpawnableHost final {
+class LIBERA_RUNTIME_CORE_API SpawnableHost final {
 public:
     static Result create(SpawnablePackage package, const SpawnableHostOptions& options,
                          std::unique_ptr<SpawnableHost>& out);
@@ -151,7 +151,7 @@ public:
     // advance captures them like a tagged CPU system. tagCount == 0 removes the source.
     Result setGpuFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
         const double* points, const std::uint64_t* ids, std::size_t count);
-    // Whether a Collect Libra Particles Field took GPU source `source` in the last advance.
+    // Whether a Collect Libera Particles Field took GPU source `source` in the last advance.
     // Engines reduce and read back only while this is true (and once to find out).
     [[nodiscard]] bool gpuFieldSourceCollected(std::uint32_t source) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
@@ -357,7 +357,7 @@ public:
     Result validateCpuTopologyJournal(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
         CpuTopologyCoordinator coordinator, std::uint64_t epoch) noexcept;
     Result cpuParticleReadMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
-        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
+        LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr) const noexcept;
     Result cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,

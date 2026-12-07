@@ -315,7 +315,7 @@ struct SpawnableHost::Impl final {
     std::vector<std::string> tags;
     std::vector<double> points;
     std::vector<std::uint64_t> ids;
-    bool collected = false; // a Collect Libra Particles definition took it in the last bind
+    bool collected = false; // a Collect Libera Particles definition took it in the last bind
   };
   std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;
   double frameDelta = 0;

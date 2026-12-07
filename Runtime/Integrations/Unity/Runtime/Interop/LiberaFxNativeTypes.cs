@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
         [FieldOffset(32)] public float A;
     }
 
-    // liberafx::RenderParticle / LibraRenderParticle: one particle as simulated.
+    // liberafx::RenderParticle / LiberaRenderParticle: one particle as simulated.
     [StructLayout(LayoutKind.Sequential, Pack = 8, Size = 120)]
     internal unsafe struct NativeRenderParticle
     {
@@ -354,167 +354,167 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint libra_abi_version();
+        internal static extern uint libera_abi_version();
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_sample_sprite_atlas(double frame, uint columns, uint rows, out AtlasFrame atlas);
+        internal static extern NativeResult libera_sample_sprite_atlas(double frame, uint columns, uint rows, out AtlasFrame atlas);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_sample_sprite_rect(uint frameIndex, float u, float v, float width, float height, out AtlasFrame atlas);
+        internal static extern NativeResult libera_sample_sprite_rect(uint frameIndex, float u, float v, float width, float height, out AtlasFrame atlas);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_sample_sprite_sequence(double frameInput, double elapsedSeconds, double fps, double* durationFrames, uint frameCount, uint startFrame, uint endFrame, uint loop, uint playing, out uint frameIndex);
+        internal static extern NativeResult libera_sample_sprite_sequence(double frameInput, double elapsedSeconds, double fps, double* durationFrames, uint frameCount, uint startFrame, uint endFrame, uint loop, uint playing, out uint frameIndex);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_sample_sprite_composition(double elapsedSeconds, double fps, double durationFrames, uint loop, double* durations, uint frameCount, double* keys, uint keyCount, out uint frameIndex, double* pose);
+        internal static extern NativeResult libera_sample_sprite_composition(double elapsedSeconds, double fps, double durationFrames, uint loop, double* durations, uint frameCount, double* keys, uint keyCount, out uint frameIndex, double* pose);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_make_sprite_quad(in AtlasFrame atlas, float width, float height, SpriteVertex* vertices);
+        internal static extern NativeResult libera_make_sprite_quad(in AtlasFrame atlas, float width, float height, SpriteVertex* vertices);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_create(byte* bytes, ulong count, uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate, uint eventCapacity, uint instructionBudget, out ulong host);
+        internal static extern NativeResult libera_spawnable_host_create(byte* bytes, ulong count, uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate, uint eventCapacity, uint instructionBudget, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_create_with_cpu_topology(byte* bytes, ulong count,
+        internal static extern NativeResult libera_spawnable_host_create_with_cpu_topology(byte* bytes, ulong count,
             uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate, uint eventCapacity, uint instructionBudget,
             ref CpuTopologyJournalOptions journal, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_release(ulong host);
+        internal static extern NativeResult libera_spawnable_host_release(ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_advance(ulong host, double time, double frameDelta);
+        internal static extern NativeResult libera_spawnable_host_advance(ulong host, double time, double frameDelta);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_quality(ulong host, byte availability, byte tier, byte source, ulong frameSerial);
+        internal static extern NativeResult libera_spawnable_host_set_quality(ulong host, byte availability, byte tier, byte source, ulong frameSerial);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_node_parameter(ulong host, byte* containerId, byte* nodeId, uint inputSlot, uint component, byte isInt32, int intValue, double floatValue);
+        internal static extern NativeResult libera_spawnable_host_set_node_parameter(ulong host, byte* containerId, byte* nodeId, uint inputSlot, uint component, byte isInt32, int intValue, double floatValue);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_apply_parameter_delta(ulong host, byte* jsonUtf8, ulong length);
+        internal static extern NativeResult libera_spawnable_host_apply_parameter_delta(ulong host, byte* jsonUtf8, ulong length);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_dispatch_signal(ulong host, byte* nodeId);
+        internal static extern NativeResult libera_spawnable_host_dispatch_signal(ulong host, byte* nodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_fire_game_signal(ulong host, byte* name);
+        internal static extern NativeResult libera_spawnable_host_fire_game_signal(ulong host, byte* name);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_instance_target(ulong host, byte* container, ulong instance, out ulong generation);
+        internal static extern NativeResult libera_spawnable_host_instance_target(ulong host, byte* container, ulong instance, out ulong generation);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_get_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, out uint width);
+        internal static extern NativeResult libera_spawnable_host_get_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, out uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_fire_instance_signal(ulong host, ulong generation, byte* container, ulong instance, byte* name);
+        internal static extern NativeResult libera_spawnable_host_fire_instance_signal(ulong host, ulong generation, byte* container, ulong instance, byte* name);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_copy_instance_game_io_port_name(ulong host, byte* container, uint index, byte* destination, ulong capacity, out ulong byteCount);
+        internal static extern NativeResult libera_spawnable_host_copy_instance_game_io_port_name(ulong host, byte* container, uint index, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_game_property(ulong host, byte* name, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_game_property(ulong host, byte* name, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_owner_matrix(ulong host, double* values);
+        internal static extern NativeResult libera_spawnable_host_set_owner_matrix(ulong host, double* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_world_matrix(ulong host, double* values);
+        internal static extern NativeResult libera_spawnable_host_set_world_matrix(ulong host, double* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_coordinate_convert(ref CoordinateBasis basis, uint kind, uint toHost, double[] source, uint width, [Out] double[] destination);
+        internal static extern NativeResult libera_coordinate_convert(ref CoordinateBasis basis, uint kind, uint toHost, double[] source, uint width, [Out] double[] destination);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_coordinate_basis(ulong host, ref CoordinateBasis basis);
+        internal static extern NativeResult libera_spawnable_host_set_coordinate_basis(ulong host, ref CoordinateBasis basis);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_time_scale(ulong host, double ratio);
+        internal static extern NativeResult libera_spawnable_host_set_time_scale(ulong host, double ratio);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_time_snapshot(ulong host, out EffectTimeSnapshot snapshot);
+        internal static extern NativeResult libera_spawnable_host_time_snapshot(ulong host, out EffectTimeSnapshot snapshot);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_game_spatial_property(ulong host, byte* name, uint kind, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_game_spatial_property(ulong host, byte* name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_request_natural_end(ulong host);
+        internal static extern NativeResult libera_spawnable_host_request_natural_end(ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_stop(ulong host);
+        internal static extern NativeResult libera_spawnable_host_stop(ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_force_terminate(ulong host, uint scopeKind, byte* containerId, ulong instance);
+        internal static extern NativeResult libera_spawnable_host_force_terminate(ulong host, uint scopeKind, byte* containerId, ulong instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_notify_end_request(ulong host, uint scopeKind, byte* containerId, ulong instance, byte* userSignalNodeId);
+        internal static extern NativeResult libera_spawnable_host_notify_end_request(ulong host, uint scopeKind, byte* containerId, ulong instance, byte* userSignalNodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_root_value(ulong host, byte* nodeId, out NativeValue value);
+        internal static extern NativeResult libera_spawnable_host_root_value(ulong host, byte* nodeId, out NativeValue value);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_particle_count(ulong host, byte* systemId, out uint count);
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_count(ulong host, byte* systemId, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_particle_at(ulong host, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_at(ulong host, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_particle_pop_event(ulong host, out CpuParticleEvent particleEvent, out uint hasEvent);
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_pop_event(ulong host, out CpuParticleEvent particleEvent, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_count(ulong host, byte* containerId, ulong instance, byte* systemId, out uint count);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_count(ulong host, byte* containerId, ulong instance, byte* systemId, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_create(byte* bytes, ulong size, out IntPtr graph);
+        internal static extern NativeResult libera_render_graph_create(byte* bytes, ulong size, out IntPtr graph);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_destroy(IntPtr graph);
+        internal static extern NativeResult libera_render_graph_destroy(IntPtr graph);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_info(IntPtr graph, out uint stride, out uint outputCount, out uint customSlotCount);
+        internal static extern NativeResult libera_render_graph_info(IntPtr graph, out uint stride, out uint outputCount, out uint customSlotCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_output(IntPtr graph, uint index, out NativeRenderGraphOutput output);
+        internal static extern NativeResult libera_render_graph_output(IntPtr graph, uint index, out NativeRenderGraphOutput output);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_set_view(IntPtr graph, double* cameraToWorld);
+        internal static extern NativeResult libera_render_graph_set_view(IntPtr graph, double* cameraToWorld);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
+        internal static extern NativeResult libera_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
+        internal static extern NativeResult libera_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
             double* custom, ulong customStride, double* output);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_render(ulong host, byte* containerId, ulong instance,
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_render(ulong host, byte* containerId, ulong instance,
             byte* systemId, uint first, NativeRenderParticle* particles, uint capacity, out uint written, double* custom, uint customStride);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instance, uint field, uint first, NativeCpuParticleSnapshot* output, uint capacity, out uint written);
+        internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instance, uint field, uint first, NativeCpuParticleSnapshot* output, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
+        internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_set_gpu_field_source(ulong host, uint source, IntPtr* tags, uint tagCount, double* points, ulong* ids, uint count);
+        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source(ulong host, uint source, IntPtr* tags, uint tagCount, double* points, ulong* ids, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_gpu_field_source_collected(ulong host, uint source, out uint collected);
+        internal static extern NativeResult libera_spawnable_host_gpu_field_source_collected(ulong host, uint source, out uint collected);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_topology_snapshot(ulong host, ulong generation,
+        internal static extern NativeResult libera_spawnable_host_cpu_topology_snapshot(ulong host, ulong generation,
             byte* containerId, ulong instance, byte* systemId, CpuTopologyNode* nodes,
             uint capacity, void* scratch, ulong scratchBytes, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_topology_capture(ulong host, ulong generation,
+        internal static extern NativeResult libera_spawnable_host_cpu_topology_capture(ulong host, ulong generation,
             byte* containerId, ulong instance, byte* systemId, CpuTopologyLifecycleEvent* events, uint eventCapacity,
             void* eventScratch, ulong eventScratchBytes, out uint eventCount, CpuTopologyNode* nodes,
             uint nodeCapacity, void* nodeScratch, ulong nodeScratchBytes, out uint nodeCount,
             out ulong epoch, out ulong token);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_topology_commit(ulong host, ulong generation,
+        internal static extern NativeResult libera_spawnable_host_cpu_topology_commit(ulong host, ulong generation,
             byte* containerId, ulong instance, byte* systemId, ulong token);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_topology_abort(ulong host, ulong generation,
+        internal static extern NativeResult libera_spawnable_host_cpu_topology_abort(ulong host, ulong generation,
             byte* containerId, ulong instance, byte* systemId, ulong token);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_cpu_topology_validate(ulong host, ulong generation,
+        internal static extern NativeResult libera_spawnable_host_cpu_topology_validate(ulong host, ulong generation,
             byte* containerId, ulong instance, byte* systemId, ulong epoch);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_material(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material_mapped(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* customSlots, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_material_mapped(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* customSlots, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_particle_custom_texture_layout(ulong particles, uint channels, uint maxDimension, out uint width, out uint height, out ulong floats);
+        internal static extern NativeResult libera_particle_custom_texture_layout(ulong particles, uint channels, uint maxDimension, out uint width, out uint height, out ulong floats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material_custom(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* slots, uint slotCount, float* values, uint capacity, out uint written);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_material_custom(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* slots, uint slotCount, float* values, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_pop_event(ulong host, byte* containerId, ulong instance, out CpuParticleEvent particleEvent, out uint hasEvent);
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_pop_event(ulong host, byte* containerId, ulong instance, out CpuParticleEvent particleEvent, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_child_value(ulong host, byte* containerId, ulong instance, byte* nodeId, out NativeValue value);
+        internal static extern NativeResult libera_spawnable_host_child_value(ulong host, byte* containerId, ulong instance, byte* nodeId, out NativeValue value);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_next_event(ulong host, out NativeSpawnableHostEvent value, out uint hasEvent);
+        internal static extern NativeResult libera_spawnable_host_next_event(ulong host, out NativeSpawnableHostEvent value, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_next_game_io_event(ulong host, out NativeGameIoEvent value, out uint hasEvent);
+        internal static extern NativeResult libera_spawnable_host_next_game_io_event(ulong host, out NativeGameIoEvent value, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_copy_game_io_port_name(ulong host, uint index, byte* destination, ulong capacity, out ulong count);
+        internal static extern NativeResult libera_spawnable_host_copy_game_io_port_name(ulong host, uint index, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_active_count(ulong host, out ulong count);
+        internal static extern NativeResult libera_spawnable_host_active_count(ulong host, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_root_finished(ulong host, out uint finished);
+        internal static extern NativeResult libera_spawnable_host_root_finished(ulong host, out uint finished);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_scope_emission_end(ulong host, uint scopeKind,
+        internal static extern NativeResult libera_spawnable_host_scope_emission_end(ulong host, uint scopeKind,
             byte* containerId, ulong instance, out double endTime);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_template_count(ulong host, out ulong count);
+        internal static extern NativeResult libera_spawnable_host_template_count(ulong host, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_template_id(ulong host, ulong index, byte* containerId);
+        internal static extern NativeResult libera_spawnable_host_template_id(ulong host, ulong index, byte* containerId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_copy_template_payload(ulong host, byte* containerId, SpawnableTemplatePayloadKind kind, byte* destination, ulong capacity, out ulong count);
+        internal static extern NativeResult libera_spawnable_host_copy_template_payload(ulong host, byte* containerId, SpawnableTemplatePayloadKind kind, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_spawnable_host_copy_root_payload(ulong host, SpawnableTemplatePayloadKind kind, byte* destination, ulong capacity, out ulong count);
+        internal static extern NativeResult libera_spawnable_host_copy_root_payload(ulong host, SpawnableTemplatePayloadKind kind, byte* destination, ulong capacity, out ulong count);
     }
 
     public sealed class NativeSignal

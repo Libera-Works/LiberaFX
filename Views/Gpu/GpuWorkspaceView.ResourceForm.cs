@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Settings;
 

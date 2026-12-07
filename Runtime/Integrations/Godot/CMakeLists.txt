@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LibraFxGodot LANGUAGES CXX)
+project(LiberaFxGodot LANGUAGES CXX)
 
 if(NOT IS_DIRECTORY "${GODOT_CPP_DIR}/gdextension")
     message(FATAL_ERROR "Set GODOT_CPP_DIR to a godot-cpp checkout with Godot 4.7 API support.")
@@ -13,40 +13,40 @@ add_subdirectory("${GODOT_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp")
 set(LIBERAFX_BUILD_INTEROP OFF)
 set(LIBERAFX_BUILD_TESTS OFF)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR}/core")
-# LibraRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
+# LiberaRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
 # The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 
 add_library(liberafx_godot SHARED
-    src/Player/LibraFxGodot.cpp
-    src/Player/LibraFxGodotPlayer.cpp
-    src/Player/LibraFxGodotPlayerGameIo.cpp
-    src/Player/LibraFxGodotPlayerBindings.cpp
-    src/Player/LibraFxGodotPlayerTestHooks.cpp
-    src/Render/LibraFxGodotRender.cpp
-    src/Render/LibraFxGodotRenderables.cpp
-    src/Render/LibraFxGodotCpuParticles.cpp
-    src/Render/LibraFxGodotRenderScopes.cpp
-    src/Render/LibraFxGodotRenderConfig.cpp
-    src/Render/LibraFxGodotRenderSubmission.cpp
-    src/Render/LibraFxGodotRibbon.cpp
-    src/Gpu/LibraFxGodotGpu.cpp
-    src/Gpu/LibraFxGodotGpuResources.cpp
-    src/Gpu/LibraFxGodotGpuImpl.cpp
-    src/Gpu/LibraFxGodotGpuSelected.cpp
-    src/Gpu/LibraFxGodotGpuRecorded.cpp
-    src/Gpu/LibraFxGodotGpuSpatial.cpp
-    src/Gpu/LibraFxGodotGpuTestHooks.cpp
-    src/Gpu/LibraFxGodotGpuManifest.cpp
-    src/Gpu/LibraFxGodotGpuJson.cpp
-    src/Gpu/LibraFxGodotGpuPacket.cpp
-    src/Gpu/LibraFxGodotGpuFluid2DManifest.cpp
-    src/Gpu/LibraFxGodotGpuTopology.cpp
-    src/Gpu/LibraFxGodotGpuFieldReadback.cpp
-    src/Fluid2D/LibraFxGodotFluid2D.cpp
-    src/Fluid2D/LibraFxGodotFluid2DBridge.cpp
-    src/Procedural/LibraFxGodotProcedural.cpp
-    src/Procedural/LibraFxGodotProceduralMesh.cpp
-    src/Procedural/LibraFxGodotProceduralGpu.cpp)
+    src/Player/LiberaFxGodot.cpp
+    src/Player/LiberaFxGodotPlayer.cpp
+    src/Player/LiberaFxGodotPlayerGameIo.cpp
+    src/Player/LiberaFxGodotPlayerBindings.cpp
+    src/Player/LiberaFxGodotPlayerTestHooks.cpp
+    src/Render/LiberaFxGodotRender.cpp
+    src/Render/LiberaFxGodotRenderables.cpp
+    src/Render/LiberaFxGodotCpuParticles.cpp
+    src/Render/LiberaFxGodotRenderScopes.cpp
+    src/Render/LiberaFxGodotRenderConfig.cpp
+    src/Render/LiberaFxGodotRenderSubmission.cpp
+    src/Render/LiberaFxGodotRibbon.cpp
+    src/Gpu/LiberaFxGodotGpu.cpp
+    src/Gpu/LiberaFxGodotGpuResources.cpp
+    src/Gpu/LiberaFxGodotGpuImpl.cpp
+    src/Gpu/LiberaFxGodotGpuSelected.cpp
+    src/Gpu/LiberaFxGodotGpuRecorded.cpp
+    src/Gpu/LiberaFxGodotGpuSpatial.cpp
+    src/Gpu/LiberaFxGodotGpuTestHooks.cpp
+    src/Gpu/LiberaFxGodotGpuManifest.cpp
+    src/Gpu/LiberaFxGodotGpuJson.cpp
+    src/Gpu/LiberaFxGodotGpuPacket.cpp
+    src/Gpu/LiberaFxGodotGpuFluid2DManifest.cpp
+    src/Gpu/LiberaFxGodotGpuTopology.cpp
+    src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
+    src/Fluid2D/LiberaFxGodotFluid2D.cpp
+    src/Fluid2D/LiberaFxGodotFluid2DBridge.cpp
+    src/Procedural/LiberaFxGodotProcedural.cpp
+    src/Procedural/LiberaFxGodotProceduralMesh.cpp
+    src/Procedural/LiberaFxGodotProceduralGpu.cpp)
 target_include_directories(liberafx_godot PRIVATE
     src
     src/Player
@@ -54,7 +54,7 @@ target_include_directories(liberafx_godot PRIVATE
     src/Gpu
     src/Fluid2D
     src/Procedural)
-target_link_libraries(liberafx_godot PRIVATE godot::cpp LibraRuntimeCore)
+target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)

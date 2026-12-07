@@ -26,7 +26,7 @@ using PlaybackHost = std::unique_ptr<SpawnableHost, PreparedHostDeleter>;
 // new preparation; existing leases retain the matching old pool until returned.
 // Topology journal and coordinator options are part of host compatibility,
 // including their reserved capacities.
-class LIBRA_RUNTIME_CORE_API PreparedPlaybackCache final
+class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
 {
     struct Impl;
     std::unique_ptr<Impl> impl_;

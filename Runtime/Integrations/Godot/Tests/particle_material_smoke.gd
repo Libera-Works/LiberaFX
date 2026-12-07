@@ -28,7 +28,7 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 4.0
 	camera.current = true
-	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	viewport.add_child(player)
 	if not check(player.play_package(FileAccess.get_file_as_bytes("res://TwoParticles.lfxp")) == 0, "Particle package failed: " + player.get_gpu_error()):
 		return

@@ -22,7 +22,7 @@ inline auto particleCustomTextureLayout(std::size_t particles, std::size_t chann
     return height <= maxDimension ? ParticleCustomTextureLayout{width, height, floats} : ParticleCustomTextureLayout{};
 }
 inline constexpr std::size_t particleMaterialColumns = 256;
-inline constexpr std::size_t particleMaterialTexels = sizeof(LibraParticleMaterialValues) / (4 * sizeof(float));
+inline constexpr std::size_t particleMaterialTexels = sizeof(LiberaParticleMaterialValues) / (4 * sizeof(float));
 inline constexpr std::size_t particleMaterialWidth = particleMaterialColumns * particleMaterialTexels;
 inline constexpr auto particleMaterialRows(std::size_t count) -> std::size_t
 {
@@ -30,11 +30,11 @@ inline constexpr auto particleMaterialRows(std::size_t count) -> std::size_t
 }
 // Portable RGBA32F program texture: four texels per row. All metadata is
 // represented exactly as finite floats, including all 32 seed bits.
-inline auto materialProgramTexels(const LibraProceduralPixelOperation* operations, std::size_t count)
-    -> std::array<float, LIBRA_PIXEL_MAX_OPERATIONS * 16>
+inline auto materialProgramTexels(const LiberaProceduralPixelOperation* operations, std::size_t count)
+    -> std::array<float, LIBERA_PIXEL_MAX_OPERATIONS * 16>
 {
-    auto output = std::array<float, LIBRA_PIXEL_MAX_OPERATIONS * 16>{};
-    for (auto i = std::size_t{}; i < count && i < LIBRA_PIXEL_MAX_OPERATIONS; ++i)
+    auto output = std::array<float, LIBERA_PIXEL_MAX_OPERATIONS * 16>{};
+    for (auto i = std::size_t{}; i < count && i < LIBERA_PIXEL_MAX_OPERATIONS; ++i)
     {
         const auto& op = operations[i];
         auto* row = output.data() + i * 16;

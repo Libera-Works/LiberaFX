@@ -104,7 +104,7 @@ namespace LiberaFx.Unity
             ManualConnectionInvitation invitation = null;
             try { invitation = JsonUtility.FromJson<ManualConnectionInvitation>(json.Trim()); }
             catch (ArgumentException) { }
-            if (invitation == null || invitation.type != "librafx_preview_connection" ||
+            if (invitation == null || invitation.type != "liberafx_preview_connection" ||
                 invitation.version != 1 || string.IsNullOrWhiteSpace(invitation.host) ||
                 invitation.port < 1 || invitation.port > 65535 ||
                 string.IsNullOrEmpty(invitation.accessToken) || string.IsNullOrEmpty(invitation.certificateFingerprint))

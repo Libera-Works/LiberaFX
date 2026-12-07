@@ -4,7 +4,7 @@
   "schemaVersion": 1,
   "id": "gpu-topology-publish",
   "version": 1,
-  "prefix": "LibraGpuTopologyPublish",
+  "prefix": "LiberaGpuTopologyPublish",
   "source": "GpuTopologyPublish.lsl",
   "resources": [
     { "name": "Points", "kind": "buffer", "type": "float4" },
@@ -24,7 +24,7 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyPublish.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyPublish" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyPublish.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyPublish" }
       }
     }
   }

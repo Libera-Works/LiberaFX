@@ -1,0 +1,205 @@
+/* Match Assets/ColorSchemes/LiberaDark.json. */
+:root[data-bs-theme="dark"] {
+  --libera-region: #151821;
+  --libera-surface: #1e222e;
+  --libera-text: #f1f2f8;
+  --libera-muted: #9fa6be;
+  --libera-border: #2f3547;
+  --libera-accent: #8a7cff;
+  --libera-link: #b6adff;
+  --libera-signal: #f59e56;
+  --libera-curve: #4fd6b8;
+  --bs-body-bg: var(--libera-region);
+  --bs-body-color: var(--libera-text);
+  --bs-secondary-color: var(--libera-muted);
+  --bs-border-color: var(--libera-border);
+  --bs-link-color: var(--libera-link);
+  --bs-link-color-rgb: 182, 173, 255;
+  --bs-link-hover-color-rgb: 220, 215, 255;
+  --bs-code-color: var(--libera-curve);
+}
+
+body {
+  background-color: var(--libera-region);
+  background-image:
+    linear-gradient(#1b1f2b 1px, transparent 1px),
+    linear-gradient(90deg, #1b1f2b 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--libera-text);
+}
+
+.site-toolbar, .site-panel {
+  background: var(--libera-surface);
+  border: 1px solid var(--libera-border);
+}
+
+.site-toolbar { border-width: 0 0 1px; }
+.site-panel { border-radius: .65rem; }
+.site-brand {
+  color: var(--libera-text);
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-decoration: none;
+}
+
+.btn-language {
+  --bs-btn-color: var(--libera-text);
+  --bs-btn-border-color: var(--libera-muted);
+  --bs-btn-hover-color: var(--libera-text);
+  --bs-btn-hover-bg: var(--libera-border);
+  --bs-btn-hover-border-color: var(--libera-muted);
+  --bs-btn-active-bg: var(--libera-accent);
+  --bs-btn-active-border-color: var(--libera-accent);
+  --bs-btn-active-color: var(--libera-region);
+}
+
+.docs-nav .nav {
+  --bs-nav-link-color: var(--libera-text);
+  --bs-nav-link-hover-color: var(--libera-link);
+  --bs-nav-pills-link-active-color: var(--libera-region);
+  --bs-nav-pills-link-active-bg: var(--libera-accent);
+}
+
+.docs-nav .nav-link { font-size: .9rem; }
+.docs-nav .nav-link:not(.active):hover { background: var(--libera-border); }
+#main-content { min-width: 0; }
+.docs-content { overflow-wrap: anywhere; }
+.docs-content h1 { font-weight: 750; margin-bottom: 1rem; }
+.docs-content h2 {
+  border-bottom: 1px solid var(--libera-border);
+  margin: 2rem 0 1rem;
+  padding-bottom: .5rem;
+}
+.docs-content h3, .docs-content h4 { margin-top: 1.5rem; }
+.docs-content h5 { margin-top: 1.25rem; }
+.docs-content a { text-underline-offset: .15em; }
+.docs-content img {
+  border: 1px solid var(--libera-border);
+  border-radius: .45rem;
+  height: auto;
+  max-width: 100%;
+}
+.docs-content table {
+  background: var(--libera-region);
+  border: 1px solid var(--libera-border);
+  margin-bottom: 1.25rem;
+  width: 100%;
+}
+.docs-content th, .docs-content td {
+  border-bottom: 1px solid var(--libera-border);
+  padding: .65rem .75rem;
+  vertical-align: top;
+}
+.docs-content th { background: var(--libera-border); }
+.docs-content blockquote {
+  border-left: .2rem solid var(--libera-signal);
+  color: var(--libera-muted);
+  padding-left: 1rem;
+}
+.docs-content pre {
+  background: var(--libera-region);
+  border: 1px solid var(--libera-border);
+  border-radius: .45rem;
+  padding: 1rem;
+}
+.docs-content pre code { overflow-wrap: normal; }
+.docs-content .highlighter-rouge:not(div) {
+  background: var(--libera-region);
+  border-radius: .25rem;
+  padding: .1em .3em;
+}
+
+.skip-link {
+  background: var(--libera-region);
+  display: inline-block;
+  padding: .5rem 1rem;
+}
+:focus-visible { outline: 2px solid var(--libera-accent); outline-offset: 3px; }
+
+@media (min-width: 992px) {
+  .docs-nav { position: sticky; top: 1rem; }
+}
+@media (max-width: 575px) {
+  .docs-content th, .docs-content td { padding: .45rem; }
+}
+
+/* Reading and task-based navigation. Native details also works without JS. */
+.docs-content { line-height: 1.8; }
+.docs-content h1 { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.docs-content :is(h2,h3,h4,[id]) { scroll-margin-top: 1rem; }
+.docs-content > p, .docs-content > ul, .docs-content > ol { max-width: 78ch; }
+.docs-content pre { overflow-x: auto; }
+.table-scroll { overflow-x: auto; margin-bottom: 1.25rem; }
+.docs-content table { min-width: 34rem; margin-bottom: 0; }
+.docs-content > p:has(img) { max-width: none; }
+.docs-content summary { cursor: pointer; font-weight: 600; }
+.docs-content details { margin: 1.5rem 0; padding: .75rem 1rem; border: 1px solid var(--libera-border); border-radius: .45rem; }
+.documentation-baseline { font-size: .85rem; color: var(--libera-muted); }
+.nav-group + .nav-group { margin-top: 1.25rem; }
+.nav-group h2 { color: var(--libera-muted); font-size: .8rem; font-weight: 700; margin: .75rem .75rem .5rem; }
+.docs-nav .nav-link { padding: .4rem .75rem; }
+.mobile-navigation { display: none; }
+@media (min-width: 992px) { .desktop-navigation { max-height: calc(100vh - 2rem); overflow-y: auto; } }
+@media (max-width: 991px) {
+  .desktop-navigation { display: none; }
+  .mobile-navigation { display: block; }
+  .mobile-navigation summary { cursor: pointer; }
+}
+
+/* Blender Manual / Foundry Nuke style category cards and badges */
+.doc-hero {
+  background: var(--libera-surface);
+  border: 1px solid var(--libera-border);
+  border-radius: .75rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+}
+.doc-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  background: var(--libera-surface);
+  border: 1px solid var(--libera-border);
+  border-radius: .65rem;
+  padding: 1rem 1.15rem;
+  text-decoration: none;
+  color: var(--libera-text);
+  transition: border-color .15s ease, transform .15s ease;
+}
+.doc-card:hover {
+  border-color: var(--libera-accent);
+  transform: translateY(-2px);
+}
+.doc-card-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--libera-link);
+}
+.doc-card-desc {
+  margin: 0;
+  font-size: .9rem;
+  color: var(--libera-muted);
+  line-height: 1.5;
+}
+.doc-badge {
+  display: inline-block;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.doc-badge-dev {
+  background: rgba(245, 158, 86, .16);
+  color: var(--libera-signal);
+  border: 1px solid rgba(245, 158, 86, .45);
+}

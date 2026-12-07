@@ -101,12 +101,12 @@ verify rendering.
 
 The native C ABI is `Runtime/include/liberafx/LbRibbonDraw.h`; implementation
 is `Runtime/Core/LbRibbonDraw.cpp`. Build it into the native plugin with
-`LIBRA_INTEROP_BUILD`, or into a static host with `LIBRA_RIBBON_STATIC` for
+`LIBERA_INTEROP_BUILD`, or into a static host with `LIBERA_RIBBON_STATIC` for
 both its compilation and consumers. A host whose core is a separate shared
-module can instead define `LIBRA_RIBBON_API` to that module's export/import
-macro for both core and consumers. `libra_ribbon_generate` accepts
+module can instead define `LIBERA_RIBBON_API` to that module's export/import
+macro for both core and consumers. `libera_ribbon_generate` accepts
 caller-owned point, vertex and 32-bit index buffers. Call with empty buffers
-to obtain counts (`LIBRA_INSUFFICIENT_WORK` for nonempty output), reserve and
+to obtain counts (`LIBERA_INSUFFICIENT_WORK` for nonempty output), reserve and
 retry. On failure it does not write vertex/index buffers; check the result,
 including invalid inputs and arithmetic overflow. The maximum is 4096 input
 points. Input/output buffers must not overlap. It emits two vertices per

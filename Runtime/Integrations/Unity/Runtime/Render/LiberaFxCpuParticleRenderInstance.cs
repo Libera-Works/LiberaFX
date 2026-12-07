@@ -173,7 +173,7 @@ namespace LiberaFx.Unity
             {
                 extraSlots ??= definition.materialCustomSlots.Skip(16).ToArray();
                 extraBatch ??= new float[checked(256 * extraCount)];
-                if (Native.libra_particle_custom_texture_layout(count, (uint)extraCount, (uint)SystemInfo.maxTextureSize,
+                if (Native.libera_particle_custom_texture_layout(count, (uint)extraCount, (uint)SystemInfo.maxTextureSize,
                     out var width, out var height, out _) != NativeResult.Ok)
                     throw new InvalidOperationException("Particle custom data exceeds this graphics device's texture limits.");
                 if (!extraTexture || extraTexture.width != (int)width || extraTexture.height != (int)height)
@@ -236,7 +236,7 @@ namespace LiberaFx.Unity
             }
             var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
             renderGraph.SetContext(drawMatrix, definition.drawScale);
-            renderGraph.SetView(LibraGpuParticleRuntime.RenderView(cam, effectToWorld));
+            renderGraph.SetView(LiberaGpuParticleRuntime.RenderView(cam, effectToWorld));
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             var stride = renderGraph.Stride;
             // Part-major submission preserves the Sprite editor's layer order.

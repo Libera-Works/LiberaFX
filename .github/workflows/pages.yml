@@ -2,10 +2,10 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LibraFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
   push:
     branches: [main]
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LibraFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
   workflow_dispatch:
 
 permissions:
@@ -26,8 +26,8 @@ jobs:
           cp docs/site/_config.yml pages-source/
           python3 Tools/Stage-Documentation.py pages-source
           cp docs/site/_layouts/bilingual.html pages-source/_layouts/
-          cp docs/site/assets/css/libradark.css pages-source/assets/css/
-          cp Assets/Brand/LibraFx.ico pages-source/assets/libera-fx.ico
+          cp docs/site/assets/css/liberadark.css pages-source/assets/css/
+          cp Assets/Brand/LiberaFx.ico pages-source/assets/libera-fx.ico
           cp docs/images/{afterimage-gate-editor,sprite-animation-en,sprite-animation-ja}.png pages-source/images/
           cp docs/site/images/editor/{chat,content,crash-reports,engine-connection,f-curve,gpu-dsl,gpu-flow,gpu-kernel,history,inspector,live-game,log,node-list,outliner,profiler,revision-history,search,settings-appearance,settings-extensions,settings-inspectors,settings-projects,settings-servers,settings-shortcuts,sprite,startup,timeline,workspace,workspace-graph}.png pages-source/images/editor/
           cp docs/site/images/editor/cpu-particles-*.png pages-source/images/editor/
@@ -50,16 +50,16 @@ jobs:
               if [ "$lang" = ja ]; then rendered="pages-output/ja/$file"; fi
               grep -Fq "<html lang=\"$lang\" data-bs-theme=\"dark\">" "$rendered"
               grep -Fq 'bootstrap@5.3.3/dist/css/bootstrap.min.css' "$rendered"
-              grep -Fq 'href="/LibraFX/assets/css/libradark.css"' "$rendered"
+              grep -Fq 'href="/LiberaFX/assets/css/liberadark.css"' "$rendered"
               grep -Fq 'aria-current="page"' "$rendered"
             done
             route="$file"
             if [ "$file" = index.html ]; then route=""; fi
-            grep -Fq "href=\"/LibraFX/ja/$route\" hreflang=\"ja\"" "pages-output/$file"
-            grep -Fq "href=\"/LibraFX/$route\" hreflang=\"en\"" "pages-output/ja/$file"
+            grep -Fq "href=\"/LiberaFX/ja/$route\" hreflang=\"ja\"" "pages-output/$file"
+            grep -Fq "href=\"/LiberaFX/$route\" hreflang=\"en\"" "pages-output/ja/$file"
           done
           python3 Tools/Test-RenderedDocumentation.py pages-output
-          test -s pages-output/assets/css/libradark.css
+          test -s pages-output/assets/css/liberadark.css
           python3 Tools/Stage-ReleaseNotes.py pages-output --verify-rendered
           test -s pages-output/assets/libera-fx.ico
           test -s pages-output/images/afterimage-gate-editor.png

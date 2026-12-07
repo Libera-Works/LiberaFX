@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "sdk-raster-fixture",
-  "prefix": "LibraSdkFixture",
+  "prefix": "LiberaSdkFixture",
   "source": "Raster.lsl",
   "resources": [
     { "name": "Vertices", "kind": "buffer", "type": "float4" },
@@ -24,8 +24,8 @@
     "raster": {
       "outputs": {
         "unreal": { "path": "Fixture/Raster.usf" },
-        "unity": { "path": "Fixture/Raster.shader", "shaderName": "Hidden/Libra/SdkRasterFixture" },
-        "godot": { "path": "Fixture/Raster.h", "cppNamespace": "libra_fixture", "cppSymbol": "raster" }
+        "unity": { "path": "Fixture/Raster.shader", "shaderName": "Hidden/Libera/SdkRasterFixture" },
+        "godot": { "path": "Fixture/Raster.h", "cppNamespace": "libera_fixture", "cppSymbol": "raster" }
       }
     }
   }

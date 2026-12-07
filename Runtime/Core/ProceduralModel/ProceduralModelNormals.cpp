@@ -3,7 +3,7 @@
 namespace liberafx::procedural_model {
 
 void rebuildNormals(const Topology& topology, std::uint32_t activeSigns, std::uint32_t globalParity,
-    std::vector<LibraProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents)
+    std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents)
 {
     std::fill_n(work.normalSums.begin(), topology.normalGroupCount, Vec3{});
     if (tangents)
@@ -65,7 +65,7 @@ void rebuildNormals(const Topology& topology, std::uint32_t activeSigns, std::ui
     }
 }
 
-auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LibraResult
+auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LiberaResult
 {
     for (auto& vertices : work.vertices)
     {
@@ -76,11 +76,11 @@ auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> L
     work.bitangentSums.resize(plan.maximumVertices);
     result.vertices.reserve(plan.maximumVertices);
     result.indices.reserve(plan.maximumIndices);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-auto generateBase(const LibraProceduralModelDescriptor& d, const Plan& plan,
-    EvaluationWork& work, Geometry& result) -> LibraResult
+auto generateBase(const LiberaProceduralModelDescriptor& d, const Plan& plan,
+    EvaluationWork& work, Geometry& result) -> LiberaResult
 {
     result.vertices.resize(plan.samples.size());
     result.bounds = Bounds{};
@@ -90,10 +90,10 @@ auto generateBase(const LibraProceduralModelDescriptor& d, const Plan& plan,
         const auto p = basePosition(d, sample);
         if (!finite(p))
         {
-            return LIBRA_NON_FINITE;
+            return LIBERA_NON_FINITE;
         }
         auto& vertex = result.vertices[i];
-        vertex = LibraProceduralModelVertex{};
+        vertex = LiberaProceduralModelVertex{};
         setPosition(vertex, p);
         if ((sample.patch & 0x10000000u) != 0)
         {
@@ -111,15 +111,15 @@ auto generateBase(const LibraProceduralModelDescriptor& d, const Plan& plan,
         result.bounds.add(p);
     }
     const auto pivot = resolvePivot(d, result.vertices, result.bounds, result.pivot);
-    if (pivot != LIBRA_OK)
+    if (pivot != LIBERA_OK)
     {
         return pivot;
     }
-    rebuildNormals(*plan.base, 0, 0, result.vertices, work, (d.flags & LIBRA_PROCEDURAL_TANGENTS) != 0);
+    rebuildNormals(*plan.base, 0, 0, result.vertices, work, (d.flags & LIBERA_PROCEDURAL_TANGENTS) != 0);
     result.indices.assign(plan.base->indices.begin(), plan.base->indices.end());
     result.indexTopology = plan.base.get();
     result.indexSignature = 0;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
 }

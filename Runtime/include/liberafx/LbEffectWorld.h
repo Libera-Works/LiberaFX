@@ -32,7 +32,7 @@ struct EffectWorldStats final
 // Independent hosts run on workers only when all used callbacks opt in. Unknown
 // or owner-affine callbacks execute on the owner after joining the worker phase.
 // Debug-hooked/busy hosts are rejected before any entry executes.
-class LIBRA_RUNTIME_CORE_API EffectWorld final
+class LIBERA_RUNTIME_CORE_API EffectWorld final
 {
   public:
     static Result create(const EffectWorldOptions &, std::unique_ptr<EffectWorld> &out) noexcept;

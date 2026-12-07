@@ -101,12 +101,12 @@ internal static class ResourceIdentityExportTests
 
         EngineAssetPath.Validate("/Game/VFX/Cube.Cube");
         EngineAssetPath.Validate("Assets/VFX/Cube.fbx");
-        EngineAssetPath.Validate("Packages/works.libra.liberafx/Cube.fbx");
+        EngineAssetPath.Validate("Packages/works.libera.liberafx/Cube.fbx");
         EngineAssetPath.Validate("res://models/cube.mesh");
         Require(EngineAssetFolder.Normalize("res://") == "res://", "Godot root folder normalization");
         Require(EngineAssetFolder.Contains("res://", "res://models/cube.mesh"), "Godot root contains");
         Require(EngineAssetFolder.Parent("res://models") == "res://", "Godot root parent");
-        Require(EngineAssetFolder.Normalize("Packages/works.libra.liberafx/") == "Packages/works.libra.liberafx", "Unity package folder normalization");
+        Require(EngineAssetFolder.Normalize("Packages/works.libera.liberafx/") == "Packages/works.libera.liberafx", "Unity package folder normalization");
 
         VerifyAtomicStorageWrite(godotLfxp);
     }

@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Libera Project Nodes Example",
+  "Description": "Optional project-owned native parameter and owner-thread signal nodes.",
+  "Category": "FX",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Plugins": [{ "Name": "LiberaRuntimeForUnreal", "Enabled": true }],
+  "Modules": [{ "Name": "LiberaProjectNodes", "Type": "Runtime", "LoadingPhase": "PreDefault" }]
+}

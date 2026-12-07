@@ -72,7 +72,7 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 
 - 設定 `WorldForces`（最大 4）: Field 名、出力（Force または Direction × Influence）、強さ。
 - コンパイル時に Field 表の番号に下ろし、GPU の読み手として登録する（W6-1 と同じフラグ）。
-- ApplyForces が `LibraWorldField.ush` の `LibraWorldFieldRead` をセルの中心（エフェクト空間）で呼ぶ。
+- ApplyForces が `LiberaWorldField.ush` の `LiberaWorldFieldRead` をセルの中心（エフェクト空間）で呼ぶ。
 
 ### 6.3 流体を世界の Field に集める
 
@@ -100,7 +100,7 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 - [x] F1 設定とネイティブ（`LbFluid3D.h`、`Fluid3DSettings`、プリセット、C# とネイティブの契約テスト）
 - [x] F2 SDK のシェーダー（`Fluid3D`、`Fluid3DVolume`、DXC で確認）
 - [x] F3 エディター（ノード、ワークスペース、翻訳、MCP、配信）
-- [x] F4 Unreal の実行と描画（`LibraGpuFluid3D.h/.cpp`、パッケージの事前検証、描画状態）。UE 5.7 の D3D12 で、自動テスト `Libra.Runtime.Spawnable.Fluid3DSamples` が通った（2026-12-07）
+- [x] F4 Unreal の実行と描画（`LiberaGpuFluid3D.h/.cpp`、パッケージの事前検証、描画状態）。UE 5.7 の D3D12 で、自動テスト `Libera.Runtime.Spawnable.Fluid3DSamples` が通った（2026-12-07）
 - [x] F5 Field（パーティクルが読む、世界の力、世界への公開）。Unreal で、パーティクルが流れに乗ること、読み戻しで点が届くこと、その点を粒子が追うことを確認した
 - [x] F6 サンプル、C# テスト、ドキュメント（docs/site/fluid-3d.md）、Unreal の自動テスト
 - Unity / Godot は `fluid3DPrograms` を明示的に断る（W8 で対応）。

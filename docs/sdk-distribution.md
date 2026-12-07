@@ -1,7 +1,7 @@
 # Engine SDK source distributions
 
-The SDKs still live in this repository. `Libra-Works/ForUnity` and
-`Libra-Works/ForUnreal` have **not** been created or migrated by this tooling.
+The SDKs still live in this repository. `Libera-Works/ForUnity` and
+`Libera-Works/ForUnreal` have **not** been created or migrated by this tooling.
 Repository creation, history migration, removal of the originals, releases and
 pushes require a separate approved migration.
 
@@ -26,11 +26,11 @@ and file format versions are independent and are not rewritten by the workflow.
 
 | Product | Artifact and CI boundary |
 | --- | --- |
-| LibraFX | Editor and converter for Windows x64 (MSI or portable ZIP), Apple Silicon macOS (unsigned `.app` in a ZIP), and Linux x64 (tar.gz). CI packages them but does not exercise their desktop UI or sign/notarize the macOS app. |
-| LibraSDK | Portable C++ Core sources, public headers, CMake files and compatibility manifest. CI builds Core with Clang and runs the Runtime tests on Linux. |
-| LibraForUnreal | Copy-ready source plugin plus the source SDK. CI verifies packaging and update protections without running UnrealBuildTool or Unreal Editor. |
-| LibraForUnity | Copy-ready embedded package with the Windows x64 native bridge, plus the source SDK. CI builds the native DLL; it does not run Unity. |
-| LibraForGodot | Copy-ready Windows x64 Godot 4.7 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run Godot. |
+| LiberaFX | Editor and converter for Windows x64 (MSI or portable ZIP), Apple Silicon macOS (unsigned `.app` in a ZIP), and Linux x64 (tar.gz). CI packages them but does not exercise their desktop UI or sign/notarize the macOS app. |
+| LiberaSDK | Portable C++ Core sources, public headers, CMake files and compatibility manifest. CI builds Core with Clang and runs the Runtime tests on Linux. |
+| LiberaForUnreal | Copy-ready source plugin plus the source SDK. CI verifies packaging and update protections without running UnrealBuildTool or Unreal Editor. |
+| LiberaForUnity | Copy-ready embedded package with the Windows x64 native bridge, plus the source SDK. CI builds the native DLL; it does not run Unity. |
+| LiberaForGodot | Copy-ready Windows x64 Godot 4.7 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run Godot. |
 
 Engine artifacts keep the source export and its hash manifest in `Source`.
 `VERSION.json` is at the artifact root and records the distribution build and source revision.
@@ -45,9 +45,9 @@ Create the destination parent directory if it is missing.
 
 | Artifact | Copy this folder | Destination in your project |
 | --- | --- | --- |
-| LibraForUnity | `works.libra.liberafx` | `Packages/works.libra.liberafx` |
-| LibraForUnreal | `LibraRuntimeForUnreal` | `Plugins/LibraRuntimeForUnreal` |
-| LibraForGodot | `liberafx` | `addons/liberafx` |
+| LiberaForUnity | `works.libera.liberafx` | `Packages/works.libera.liberafx` |
+| LiberaForUnreal | `LiberaRuntimeForUnreal` | `Plugins/LiberaRuntimeForUnreal` |
+| LiberaForGodot | `liberafx` | `addons/liberafx` |
 
 Each install folder contains `VERSION.json`. Unreal is source-only and still
 needs the project's Editor target built. Unity and Godot include Windows x64
@@ -67,7 +67,7 @@ at its root. Keep the `Editor` and `Converter` directories alongside the launche
 The Actions artifact ZIP wraps both the MSI and portable ZIP; extract it first
 when downloading from a workflow run.
 
-On Linux, extract the inner `LibraFX-<version>-linux-x64.tar.gz` and launch `Editor/LiberaFx`
+On Linux, extract the inner `LiberaFX-<version>-linux-x64.tar.gz` and launch `Editor/LiberaFx`
 from a graphical session with Avalonia's system dependencies installed.
 The tarball preserves executable permissions.
 
@@ -76,8 +76,8 @@ The tarball preserves executable permissions.
 LIBERA FX engine integrations follow two distribution tracks:
 
 - **Binary package (end users / artists)**: Copy-ready plugin/package containing
-  prebuilt native binaries (`works.libra.liberafx` for Unity, `liberafx` for
-  Godot, or a prebuilt `LibraRuntimeForUnreal` produced by `Build-UnrealBinaryPlugin.ps1`).
+  prebuilt native binaries (`works.libera.liberafx` for Unity, `liberafx` for
+  Godot, or a prebuilt `LiberaRuntimeForUnreal` produced by `Build-UnrealBinaryPlugin.ps1`).
   No C++ compiler is needed for supported prebuilt targets.
 - **Source package (`Source/` + `sdk-manifest.json`, developers / studios)**:
   Full engine-independent C++ Core and adapter sources for adding project-native
@@ -86,28 +86,28 @@ LIBERA FX engine integrations follow two distribution tracks:
 ### Prebuilt Unreal binary plugin (compiler-free)
 
 GitHub Hosted Runners do not include an Unreal Engine installation, so CI
-publishes the copy-ready Unreal source plugin (`LibraRuntimeForUnreal`). To
+publishes the copy-ready Unreal source plugin (`LiberaRuntimeForUnreal`). To
 produce a compiler-free binary plugin (`Binaries/` + `Installed: true`) on a
 machine or self-hosted runner with Unreal Engine installed:
 
 ```powershell
 .\Tools\Build-UnrealBinaryPlugin.ps1 `
   -UnrealEngineRoot "C:\Program Files\Epic Games\UE_5.7" `
-  -OutputDirectory C:\SdkStaging\LibraUnrealBinary `
+  -OutputDirectory C:\SdkStaging\LiberaUnrealBinary `
   -TargetPlatforms Win64
 ```
 
-This writes a versioned directory such as `C:\SdkStaging\LibraUnrealBinary\UE5.7\LibraRuntimeForUnreal`
+This writes a versioned directory such as `C:\SdkStaging\LiberaUnrealBinary\UE5.7\LiberaRuntimeForUnreal`
 (automatically detected from `Build.version`, or specified via `-EngineVersion 5.8` / `5.9` / `6.0`).
 Use `-DryRun` to stage and validate the plugin layout without invoking `RunUAT`.
 Prebuilt Unreal binaries are specific to each engine minor version (e.g. `5.7`, `5.8`, `5.9`, `6.0`)
-and target platform; copy the inner `LibraRuntimeForUnreal` folder from the matching `UE<version>`
+and target platform; copy the inner `LiberaRuntimeForUnreal` folder from the matching `UE<version>`
 directory into your project's `Plugins/` folder.
 
 For release publishing, `Tools/Package-UnrealBinaryReleases.ps1` auto-discovers installed
 Unreal Engine 5.7+ versions (or accepts `-UnrealEngineRoots`) and emits separate per-version
-release archives (`LibraForUnreal-<BuildVersion>-UE<Major>.<Minor>-win64.zip`) alongside
-the CI-built `LibraForUnreal-<BuildVersion>.zip` source plugin:
+release archives (`LiberaForUnreal-<BuildVersion>-UE<Major>.<Minor>-win64.zip`) alongside
+the CI-built `LiberaForUnreal-<BuildVersion>.zip` source plugin:
 
 ```powershell
 .\Tools\Package-UnrealBinaryReleases.ps1 `
@@ -120,7 +120,7 @@ the CI-built `LibraForUnreal-<BuildVersion>.zip` source plugin:
 From PowerShell 7, export into a **new absolute directory outside the repository**:
 
 ```powershell
-.\Tools\Export-EngineSdk.ps1 -Engine Core -OutputDirectory C:\SdkStaging\LibraSDK
+.\Tools\Export-EngineSdk.ps1 -Engine Core -OutputDirectory C:\SdkStaging\LiberaSDK
 .\Tools\Export-EngineSdk.ps1 -Engine Unity -OutputDirectory C:\SdkStaging\ForUnity
 .\Tools\Export-EngineSdk.ps1 -Engine Unreal -OutputDirectory C:\SdkStaging\ForUnreal
 .\Tools\Export-EngineSdk.ps1 -Engine Godot -OutputDirectory C:\SdkStaging\ForGodot
@@ -144,7 +144,7 @@ Compiler/editor sources are not runtime dependencies.
 ## First effect in a new project
 
 New exports have two user-facing files: the editable `.lfxproj` source and the compiled `.lfxp` package. `.lfxp` is the single compiled format for production playback and Live Preview, including graphs without children. Internal instruction blobs are implementation details inside the package, not standalone files or a second preview format. Use editor, converter and SDK builds from the same source revision; the published 2026.11.8 binaries do not support this unified package path.
-The [2026.11.22 Preview](https://github.com/Libra-Works/LibraFX/releases/tag/v2026.11.22)
+The [2026.11.22 Preview](https://github.com/Libera-Works/LiberaFX/releases/tag/v2026.11.22)
 includes the unified exports and the CPU particle, Ribbon and Quaternion/
 Random additions. Later renderer and authoring changes in source are not
 retroactive updates to those archives.
@@ -199,7 +199,7 @@ dotnet run --project Tools\Converter -- convert C:\Effects\input.lfxproj C:\Effe
 | Step | Unity | Unreal | Godot |
 | --- | --- | --- | --- |
 | Install | Add the local package and the matching `liberafx_native` plugin. | Copy-install with the script below into a blank C++ project, then build its Editor target. | Install the built GDExtension descriptor and matching library. |
-| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxSpawnableComponent`. | Import `.lfxp` as `ULibraSpawnableAsset` and assign it through the Spawnable component playback path. The final public Unreal placement/component entry point remains to be confirmed in M4. | Copy `.lfxp` under `res://`, add `LibraEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
+| Load | Copy `.lfxp` into Assets and assign the imported asset to `LiberaFxSpawnableComponent`. | Import `.lfxp` as `ULiberaSpawnableAsset` and assign it through the Spawnable component playback path. The final public Unreal placement/component entry point remains to be confirmed in M4. | Copy `.lfxp` under `res://`, add `LiberaEffectPlayer`, and pass the file bytes to `play_package` after the node enters the tree. |
 | Start | Enter Play mode with Play On Enable set, or call `Play()`. Check `LastError` if startup is rejected. | Start Play In Editor with Auto Play set, or call `Play()` and check its result. | Check `play_package` returns `0` before issuing game I/O. |
 | Drive and observe | Use `SetGameProperty` / `FireGameSignal` and subscribe to `GameIoEventReceived`. | Use `SetGameProperty` / `FireGameSignal` and bind `OnGameIoEvent`. | Use `set_game_property` / `fire_game_signal` and connect `game_io_event`. |
 | Retire | Call `Stop()` or disable the component. | Call `Stop()` or destroy the actor. | Call `stop()` or remove the player from the scene tree. |
@@ -253,15 +253,15 @@ effect, use a material/shader that supplies the authored properties in that SRP.
 
 ## Unreal entry point
 
-From the `LibraForUnreal` artifact, copy the top-level `LibraRuntimeForUnreal`
+From the `LiberaForUnreal` artifact, copy the top-level `LiberaRuntimeForUnreal`
 folder into `<Project>/Plugins/`. It includes the native Core sources, license,
 and `VERSION.json`; do not copy the raw plugin folder from inside `Source`.
 To update, close Unreal, back up any local changes outside `Plugins`, and replace
-the entire old `LibraRuntimeForUnreal` folder instead of merging files. Do not
+the entire old `LiberaRuntimeForUnreal` folder instead of merging files. Do not
 delete through a development link: unlink it first without deleting its target.
 
 For a local source export or a guarded update, use the exported adapter's
-`Install-LibraRuntimeForUnreal.ps1` with an explicit `.uproject`.
+`Install-LiberaRuntimeForUnreal.ps1` with an explicit `.uproject`.
 It copies the plugin and Core sources into the project;
 `-Update` protects locally modified files. Prefer copy installation for a release;
 `-Link` is an explicit local development convenience, not a redistributable SDK.
@@ -270,7 +270,7 @@ For a first Windows install, start from a C++ Blank project and build its
 `<ProjectName>Editor` Win64 Development target after installing the plugin.
 Launch the project only after the build succeeds; the plugin is source-only.
 
-Use the `.lfxp` `ULibraSpawnableAsset` and Spawnable component playback path for Unreal. The public placement/whole-effect entry point is being finalized in M4: the currently inspected `ULibraSpawnableComponent` header is marked `HideDropdown` / `Internal`, so confirm the final exposed API and Blueprint workflow before publishing those setup steps. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.7+ is the current declared minimum. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
+Use the `.lfxp` `ULiberaSpawnableAsset` and Spawnable component playback path for Unreal. The public placement/whole-effect entry point is being finalized in M4: the currently inspected `ULiberaSpawnableComponent` header is marked `HideDropdown` / `Internal`, so confirm the final exposed API and Blueprint workflow before publishing those setup steps. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.7+ is the current declared minimum. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
 
 ## Project-defined nodes in Spawnable packages
 
@@ -282,7 +282,7 @@ all three engine adapters.
 
 | Engine | Where to register native implementations |
 | --- | --- |
-| Unreal | Call `FLibraNativeNodes::Register` from a separate project module's `StartupModule`, before loading effects. See `Runtime/Integrations/Unreal/Examples/LibraProjectNodes`. |
+| Unreal | Call `FLiberaNativeNodes::Register` from a separate project module's `StartupModule`, before loading effects. See `Runtime/Integrations/Unreal/Examples/LiberaProjectNodes`. |
 | Unity | Build the C ABI plugin from the source SDK with `-DLIBERAFX_PROJECT_NODE_SOURCES=<absolute-source-path>` and replace the bundled native library with the result for each target platform. |
 | Godot | Build the GDExtension from the source SDK with the same CMake option and replace the matching extension library. Keep the `.gdextension` and DLL layout unchanged. |
 
@@ -312,7 +312,7 @@ player.Play();
 player.FireGameSignal("sample");
 ```
 
-In Godot, bind on a `LibraEffectPlayer` that's in the scene tree before starting
+In Godot, bind on a `LiberaEffectPlayer` that's in the scene tree before starting
 playback. `package_bytes` holds the exported `.lfxp` package:
 
 ```gdscript
@@ -432,7 +432,7 @@ not part of CPU stepping.
 
 Build `Runtime\Integrations\Godot` from the staged source with a separate
 `godot-cpp` checkout supplying the 4.7 API. Copy `liberafx.gdextension` and
-the matching DLL into the Godot project and add a `LibraEffectPlayer` node.
+the matching DLL into the Godot project and add a `LiberaEffectPlayer` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring
 repository before copying the bytecode into the project. See the included
 `Runtime\Integrations\Godot\USAGE.txt` for exact build, installation, and smoke

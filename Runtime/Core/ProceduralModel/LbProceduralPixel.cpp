@@ -14,7 +14,7 @@ static auto smooth(float lo, float hi, float x) -> float
     return t * t * (3 - 2 * t);
 }
 static auto scalar(float x) -> Pixel { return {x, x, x, x}; }
-static auto fractal(float x, float y, const LibraProceduralPixelOperation& op, bool ridged) -> float
+static auto fractal(float x, float y, const LiberaProceduralPixelOperation& op, bool ridged) -> float
 {
     auto result = 0.0f, weight = 1.0f, total = 0.0f;
     const auto octaves = static_cast<unsigned>(op.values[4]);
@@ -35,96 +35,96 @@ static auto fractal(float x, float y, const LibraProceduralPixelOperation& op, b
 }
 }
 
-extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_validate(
-    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
+    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
     uint32_t count, uint32_t* usesTime)
 {
-    if (!program || !operations || !usesTime || program->version != LIBRA_PIXEL_VERSION ||
-        count == 0 || count > LIBRA_PIXEL_MAX_OPERATIONS || program->operationCount != count ||
+    if (!program || !operations || !usesTime || program->version != LIBERA_PIXEL_VERSION ||
+        count == 0 || count > LIBERA_PIXEL_MAX_OPERATIONS || program->operationCount != count ||
         program->outputRegister == 0 || program->outputRegister > count || program->domain > 1)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     uint32_t time = 0;
     for (auto i = 0u; i < count; ++i)
     {
         const auto& op = operations[i];
-        if (op.kind >= LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBRA_PIXEL_FLIPBOOK_UV &&
-            program->domain != LIBRA_PIXEL_DOMAIN_MATERIAL)
+        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_FLIPBOOK_UV &&
+            program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL)
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
-        if (op.kind >= LIBRA_PIXEL_KIND_COUNT || op.inputA > i || op.inputB > i)
+        if (op.kind >= LIBERA_PIXEL_KIND_COUNT || op.inputA > i || op.inputB > i)
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
         for (auto value : op.values)
         {
             if (!std::isfinite(value) || std::abs(value) > 1000000)
             {
-                return LIBRA_NON_FINITE;
+                return LIBERA_NON_FINITE;
             }
         }
-        if (op.kind == LIBRA_PIXEL_COMPOSE_VECTOR3 || op.kind == LIBRA_PIXEL_COMPOSE_VECTOR4)
+        if (op.kind == LIBERA_PIXEL_COMPOSE_VECTOR3 || op.kind == LIBERA_PIXEL_COMPOSE_VECTOR4)
         {
-            const auto extra = op.kind == LIBRA_PIXEL_COMPOSE_VECTOR3 ? 1u : 2u;
+            const auto extra = op.kind == LIBERA_PIXEL_COMPOSE_VECTOR3 ? 1u : 2u;
             for (auto c = 0u; c < extra; ++c)
                 if (op.values[c] < 0 || op.values[c] > i || op.values[c] != std::floor(op.values[c]))
-                    return LIBRA_INVALID_ARGUMENT;
+                    return LIBERA_INVALID_ARGUMENT;
         }
-        if ((op.kind == LIBRA_PIXEL_FRACTAL || op.kind == LIBRA_PIXEL_RIDGED) &&
-            (op.values[4] < 1 || op.values[4] > static_cast<float>(LIBRA_PIXEL_MAX_OCTAVES) ||
+        if ((op.kind == LIBERA_PIXEL_FRACTAL || op.kind == LIBERA_PIXEL_RIDGED) &&
+            (op.values[4] < 1 || op.values[4] > static_cast<float>(LIBERA_PIXEL_MAX_OCTAVES) ||
              op.values[4] != std::floor(op.values[4]) || op.values[5] < 0 || op.values[5] > 1))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
-        if ((op.kind == LIBRA_PIXEL_CHANNEL && (op.values[0] < 0 || op.values[0] > 3 ||
+        if ((op.kind == LIBERA_PIXEL_CHANNEL && (op.values[0] < 0 || op.values[0] > 3 ||
             op.values[0] != std::floor(op.values[0]))) ||
-            (op.kind == LIBRA_PIXEL_TEXTURE_SAMPLE && (program->domain != LIBRA_PIXEL_DOMAIN_MATERIAL ||
-            op.values[0] < 0 || op.values[0] >= static_cast<float>(LIBRA_PIXEL_MAX_TEXTURES) || op.values[0] != std::floor(op.values[0]))))
+            (op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE && (program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
+            op.values[0] < 0 || op.values[0] >= static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES) || op.values[0] != std::floor(op.values[0]))))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
-        if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM &&
+        if (op.kind == LIBERA_PIXEL_PARTICLE_PARAM &&
             (op.values[3] < 0 || op.values[3] > 2 || op.values[3] != std::floor(op.values[3]) ||
              op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]) ||
              op.values[1] < 0 || op.values[1] > 3 || op.values[1] != std::floor(op.values[1]) ||
              op.values[2] < 1 || op.values[2] > 4 || op.values[2] != std::floor(op.values[2]) ||
              op.values[1] + op.values[2] > 4))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
-        if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM && op.values[3] == 1)
+        if (op.kind == LIBERA_PIXEL_PARTICLE_PARAM && op.values[3] == 1)
         {
             for (auto c = 0u; c < static_cast<unsigned>(op.values[2]); ++c)
                 if (op.values[4 + c] < 0 || op.values[4 + c] >= 1000000 ||
                     op.values[4 + c] != std::floor(op.values[4 + c]) || op.values[8 + c] < 0 || op.values[8 + c] > 3 ||
-                    op.values[8 + c] != std::floor(op.values[8 + c])) return LIBRA_INVALID_ARGUMENT;
+                    op.values[8 + c] != std::floor(op.values[8 + c])) return LIBERA_INVALID_ARGUMENT;
         }
-        if (op.kind == LIBRA_PIXEL_FLIPBOOK_UV &&
+        if (op.kind == LIBERA_PIXEL_FLIPBOOK_UV &&
             (op.values[0] < 1 || op.values[0] > 64 || op.values[0] != std::floor(op.values[0]) ||
              op.values[1] < 1 || op.values[1] > 64 || op.values[1] != std::floor(op.values[1]) ||
              op.values[0] * op.values[1] > 4096 || (op.values[2] != 0 && op.values[2] != 1) ||
              op.values[3] < 0 || op.values[3] >= op.values[0] * op.values[1] || op.values[3] != std::floor(op.values[3])))
         {
-            return LIBRA_INVALID_ARGUMENT;
+            return LIBERA_INVALID_ARGUMENT;
         }
-        if (op.kind == LIBRA_PIXEL_TIME ||
-            ((op.kind >= LIBRA_PIXEL_VALUE_NOISE && op.kind <= LIBRA_PIXEL_CURL) &&
+        if (op.kind == LIBERA_PIXEL_TIME ||
+            ((op.kind >= LIBERA_PIXEL_VALUE_NOISE && op.kind <= LIBERA_PIXEL_CURL) &&
              (op.values[2] != 0 || op.values[3] != 0)))
         {
             time = 1;
         }
     }
     *usesTime = time;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
 static auto evaluateRange(
-    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
-    uint32_t limitCount, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
-    void* context, const LibraParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, int depth,
-    std::array<liberafx::procedural_pixel::Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LibraResult
+    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
+    uint32_t limitCount, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
+    void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, int depth,
+    std::array<liberafx::procedural_pixel::Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LiberaResult
 {
     using namespace liberafx::procedural_pixel;
     namespace noise = liberafx::procedural_noise;
@@ -140,25 +140,25 @@ static auto evaluateRange(
         const auto y = static_cast<float>(a[1] * p[1] + time * p[3]);
         switch (op.kind)
         {
-        case LIBRA_PIXEL_UV: result = registers[0]; break;
-        case LIBRA_PIXEL_CONSTANT: result = {p[0], p[1], p[2], p[3]}; break;
-        case LIBRA_PIXEL_TIME: result = scalar(static_cast<float>(time)); break;
-        case LIBRA_PIXEL_COMPOSE_VECTOR2: result = {a[0], b[0], 0, 0}; break;
-        case LIBRA_PIXEL_COMPOSE_VECTOR3:
-        case LIBRA_PIXEL_COMPOSE_VECTOR4:
+        case LIBERA_PIXEL_UV: result = registers[0]; break;
+        case LIBERA_PIXEL_CONSTANT: result = {p[0], p[1], p[2], p[3]}; break;
+        case LIBERA_PIXEL_TIME: result = scalar(static_cast<float>(time)); break;
+        case LIBERA_PIXEL_COMPOSE_VECTOR2: result = {a[0], b[0], 0, 0}; break;
+        case LIBERA_PIXEL_COMPOSE_VECTOR3:
+        case LIBERA_PIXEL_COMPOSE_VECTOR4:
             result = {a[0], b[0], registers[static_cast<uint32_t>(p[0])][0],
-                op.kind == LIBRA_PIXEL_COMPOSE_VECTOR4 ? registers[static_cast<uint32_t>(p[1])][0] : 0};
+                op.kind == LIBERA_PIXEL_COMPOSE_VECTOR4 ? registers[static_cast<uint32_t>(p[1])][0] : 0};
             break;
-        case LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE:
-        case LIBRA_PIXEL_PARTICLE_AGE:
-        case LIBRA_PIXEL_PARTICLE_LIFE:
-        case LIBRA_PIXEL_PARTICLE_SEED:
-            result = scalar(particle ? particle->standard[op.kind - LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE] : 0);
+        case LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE:
+        case LIBERA_PIXEL_PARTICLE_AGE:
+        case LIBERA_PIXEL_PARTICLE_LIFE:
+        case LIBERA_PIXEL_PARTICLE_SEED:
+            result = scalar(particle ? particle->standard[op.kind - LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE] : 0);
             break;
-        case LIBRA_PIXEL_PARTICLE_COLOR:
+        case LIBERA_PIXEL_PARTICLE_COLOR:
             result = particle ? Pixel{particle->color[0], particle->color[1], particle->color[2], particle->color[3]} : Pixel{};
             break;
-        case LIBRA_PIXEL_PARTICLE_PARAM:
+        case LIBERA_PIXEL_PARTICLE_PARAM:
         {
             result = {};
             if (particle && p[3] != 2)
@@ -187,7 +187,7 @@ static auto evaluateRange(
             }
             break;
         }
-        case LIBRA_PIXEL_FLIPBOOK_UV:
+        case LIBERA_PIXEL_FLIPBOOK_UV:
         {
             // Phase is measured in frames: Time * FPS or NormalizedAge * frame count.
             const auto cells = p[0] * p[1];
@@ -197,7 +197,7 @@ static auto evaluateRange(
             result = {(a[0] + cell - row * p[0]) / p[0], (a[1] + row) / p[1], a[2], a[3]};
             break;
         }
-        case LIBRA_PIXEL_TRANSFORM_UV:
+        case LIBERA_PIXEL_TRANSFORM_UV:
         {
             const auto angle = p[4] * 0.0174532925199433f;
             const auto sx = (a[0] - p[5]) * p[0], sy = (a[1] - p[6]) * p[1];
@@ -205,65 +205,65 @@ static auto evaluateRange(
                 std::sin(angle) * sx + std::cos(angle) * sy + p[6] + p[3], a[2], a[3]};
             break;
         }
-        case LIBRA_PIXEL_LINEAR: result = scalar(a[0] * p[0] + a[1] * p[1] + p[2]); break;
-        case LIBRA_PIXEL_RADIAL: result = scalar(std::hypot(a[0] - p[0], a[1] - p[1]) * p[2]); break;
-        case LIBRA_PIXEL_RING: result = scalar(1 - smooth(p[3], p[3] + std::max(p[4], 1e-6f),
+        case LIBERA_PIXEL_LINEAR: result = scalar(a[0] * p[0] + a[1] * p[1] + p[2]); break;
+        case LIBERA_PIXEL_RADIAL: result = scalar(std::hypot(a[0] - p[0], a[1] - p[1]) * p[2]); break;
+        case LIBERA_PIXEL_RING: result = scalar(1 - smooth(p[3], p[3] + std::max(p[4], 1e-6f),
             std::abs(std::hypot(a[0] - p[0], a[1] - p[1]) - p[2]))); break;
-        case LIBRA_PIXEL_STRIPES: result = scalar(.5f + .5f * std::sin((a[0] * p[0] + a[1] * p[1] + p[2]) * 6.28318530718f)); break;
-        case LIBRA_PIXEL_CHECKER: result = scalar(std::fmod(std::abs(std::floor(a[0] * p[0]) + std::floor(a[1] * p[1])), 2)); break;
-        case LIBRA_PIXEL_VALUE_NOISE: result = scalar(noise::value2(x, y, op.seed)); break;
-        case LIBRA_PIXEL_GRADIENT_NOISE: result = scalar(noise::gradient2(x, y, op.seed)); break;
-        case LIBRA_PIXEL_CELLULAR: result = scalar(noise::cellular2(x, y, op.seed, false)); break;
-        case LIBRA_PIXEL_CELL_EDGES: result = scalar(noise::cellular2(x, y, op.seed, true)); break;
-        case LIBRA_PIXEL_FRACTAL: result = scalar(fractal(x, y, op, false)); break;
-        case LIBRA_PIXEL_RIDGED: result = scalar(fractal(x, y, op, true)); break;
-        case LIBRA_PIXEL_CURL:
+        case LIBERA_PIXEL_STRIPES: result = scalar(.5f + .5f * std::sin((a[0] * p[0] + a[1] * p[1] + p[2]) * 6.28318530718f)); break;
+        case LIBERA_PIXEL_CHECKER: result = scalar(std::fmod(std::abs(std::floor(a[0] * p[0]) + std::floor(a[1] * p[1])), 2)); break;
+        case LIBERA_PIXEL_VALUE_NOISE: result = scalar(noise::value2(x, y, op.seed)); break;
+        case LIBERA_PIXEL_GRADIENT_NOISE: result = scalar(noise::gradient2(x, y, op.seed)); break;
+        case LIBERA_PIXEL_CELLULAR: result = scalar(noise::cellular2(x, y, op.seed, false)); break;
+        case LIBERA_PIXEL_CELL_EDGES: result = scalar(noise::cellular2(x, y, op.seed, true)); break;
+        case LIBERA_PIXEL_FRACTAL: result = scalar(fractal(x, y, op, false)); break;
+        case LIBERA_PIXEL_RIDGED: result = scalar(fractal(x, y, op, true)); break;
+        case LIBERA_PIXEL_CURL:
         {
             constexpr float e = .01f;
             result = {(noise::value2(x, y + e, op.seed) - noise::value2(x, y - e, op.seed)) / (2 * e),
                 -(noise::value2(x + e, y, op.seed) - noise::value2(x - e, y, op.seed)) / (2 * e), 0, 1};
             break;
         }
-        case LIBRA_PIXEL_WARP_UV: result = {a[0] + (b[0] - p[1]) * p[0], a[1] + (b[1] - p[1]) * p[0], a[2], a[3]}; break;
-        case LIBRA_PIXEL_CHANNEL: result = scalar(a[static_cast<unsigned>(p[0])]); break;
-        case LIBRA_PIXEL_ALPHA_MASK: result[3] = a[3] * b[0]; break;
-        case LIBRA_PIXEL_TEXTURE_SAMPLE:
+        case LIBERA_PIXEL_WARP_UV: result = {a[0] + (b[0] - p[1]) * p[0], a[1] + (b[1] - p[1]) * p[0], a[2], a[3]}; break;
+        case LIBERA_PIXEL_CHANNEL: result = scalar(a[static_cast<unsigned>(p[0])]); break;
+        case LIBERA_PIXEL_ALPHA_MASK: result[3] = a[3] * b[0]; break;
+        case LIBERA_PIXEL_TEXTURE_SAMPLE:
         {
             if (!sampler)
             {
-                return LIBRA_INVALID_ARGUMENT;
+                return LIBERA_INVALID_ARGUMENT;
             }
             const auto status = sampler(context, static_cast<unsigned>(p[0]), a[0], a[1], result.data());
-            if (status != LIBRA_OK)
+            if (status != LIBERA_OK)
             {
                 return status;
             }
             break;
         }
-        case LIBRA_PIXEL_NORMAL_MAP:
+        case LIBERA_PIXEL_NORMAL_MAP:
         {
             const auto strength = p[0];
             const auto eps = std::clamp(p[1] > 0.0f ? p[1] : 0.005f, 1e-4f, 0.25f);
             const auto flipY = p[2] >= 0.5f;
-            auto sampleHeight = [&](float su, float sv, float& outHeight) -> LibraResult
+            auto sampleHeight = [&](float su, float sv, float& outHeight) -> LiberaResult
             {
                 if (op.inputA == 0 || depth >= 1)
                 {
                     outHeight = op.inputA == 0 ? su : a[0];
-                    return LIBRA_OK;
+                    return LIBERA_OK;
                 }
-                std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> subRegs{};
+                std::array<Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1> subRegs{};
                 const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, particle, extraCustom, extraCount, depth + 1, subRegs);
-                if (st != LIBRA_OK) return st;
+                if (st != LIBERA_OK) return st;
                 outHeight = subRegs[op.inputA][0];
-                return LIBRA_OK;
+                return LIBERA_OK;
             };
             float hL = 0, hR = 0, hD = 0, hU = 0;
-            LibraResult st;
-            if ((st = sampleHeight(u - eps, v, hL)) != LIBRA_OK ||
-                (st = sampleHeight(u + eps, v, hR)) != LIBRA_OK ||
-                (st = sampleHeight(u, v - eps, hD)) != LIBRA_OK ||
-                (st = sampleHeight(u, v + eps, hU)) != LIBRA_OK)
+            LiberaResult st;
+            if ((st = sampleHeight(u - eps, v, hL)) != LIBERA_OK ||
+                (st = sampleHeight(u + eps, v, hR)) != LIBERA_OK ||
+                (st = sampleHeight(u, v - eps, hD)) != LIBERA_OK ||
+                (st = sampleHeight(u, v + eps, hU)) != LIBERA_OK)
             {
                 return st;
             }
@@ -281,17 +281,17 @@ static auto evaluateRange(
             {
                 switch (op.kind)
                 {
-                case LIBRA_PIXEL_ADD: result[c] = a[c] + b[c]; break;
-                case LIBRA_PIXEL_MULTIPLY: result[c] = a[c] * b[c]; break;
-                case LIBRA_PIXEL_SUBTRACT: result[c] = a[c] - b[c]; break;
-                case LIBRA_PIXEL_MIN: result[c] = std::min(a[c], b[c]); break;
-                case LIBRA_PIXEL_MAX: result[c] = std::max(a[c], b[c]); break;
-                case LIBRA_PIXEL_LERP: result[c] = a[c] + (b[c] - a[c]) * p[0]; break;
-                case LIBRA_PIXEL_POWER: result[c] = std::pow(std::max(a[c], 1e-6f), std::clamp(p[0], -32.0f, 32.0f)); break;
-                case LIBRA_PIXEL_SATURATE: result[c] = saturate(a[c]); break;
-                case LIBRA_PIXEL_INVERT: result[c] = 1 - a[c]; break;
-                case LIBRA_PIXEL_SMOOTHSTEP: result[c] = smooth(p[0], p[1], a[c]); break;
-                case LIBRA_PIXEL_COLOR_RAMP: result[c] = p[c] + (p[c + 4] - p[c]) * smooth(p[8], p[9], a[0]); break;
+                case LIBERA_PIXEL_ADD: result[c] = a[c] + b[c]; break;
+                case LIBERA_PIXEL_MULTIPLY: result[c] = a[c] * b[c]; break;
+                case LIBERA_PIXEL_SUBTRACT: result[c] = a[c] - b[c]; break;
+                case LIBERA_PIXEL_MIN: result[c] = std::min(a[c], b[c]); break;
+                case LIBERA_PIXEL_MAX: result[c] = std::max(a[c], b[c]); break;
+                case LIBERA_PIXEL_LERP: result[c] = a[c] + (b[c] - a[c]) * p[0]; break;
+                case LIBERA_PIXEL_POWER: result[c] = std::pow(std::max(a[c], 1e-6f), std::clamp(p[0], -32.0f, 32.0f)); break;
+                case LIBERA_PIXEL_SATURATE: result[c] = saturate(a[c]); break;
+                case LIBERA_PIXEL_INVERT: result[c] = 1 - a[c]; break;
+                case LIBERA_PIXEL_SMOOTHSTEP: result[c] = smooth(p[0], p[1], a[c]); break;
+                case LIBERA_PIXEL_COLOR_RAMP: result[c] = p[c] + (p[c + 4] - p[c]) * smooth(p[8], p[9], a[0]); break;
                 default: break;
                 }
             }
@@ -301,52 +301,52 @@ static auto evaluateRange(
         {
             if (!std::isfinite(value) || std::abs(value) > 1e20f)
             {
-                return LIBRA_NON_FINITE;
+                return LIBERA_NON_FINITE;
             }
         }
         registers[i + 1] = result;
     }
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample(
-    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
+    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
+    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
     void* context, float rgba[4])
 {
-    return libra_procedural_pixel_sample_particle(program, operations, count, u, v, time, sampler, context, nullptr, rgba);
+    return libera_procedural_pixel_sample_particle(program, operations, count, u, v, time, sampler, context, nullptr, rgba);
 }
 
-extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle(
-    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
-    void* context, const LibraParticleMaterialValues* particle, float rgba[4])
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
+    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
+    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
+    void* context, const LiberaParticleMaterialValues* particle, float rgba[4])
 {
-    return libra_procedural_pixel_sample_particle_custom(program, operations, count, u, v, time, sampler, context, particle, nullptr, 0, rgba);
+    return libera_procedural_pixel_sample_particle_custom(program, operations, count, u, v, time, sampler, context, particle, nullptr, 0, rgba);
 }
 
-extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle_custom(
-    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
-    void* context, const LibraParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4])
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
+    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
+    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
+    void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4])
 {
     using namespace liberafx::procedural_pixel;
     uint32_t usesTime = 0;
-    const auto validation = libra_procedural_pixel_validate(program, operations, count, &usesTime);
-    if (validation != LIBRA_OK)
+    const auto validation = libera_procedural_pixel_validate(program, operations, count, &usesTime);
+    if (validation != LIBERA_OK)
     {
         return validation;
     }
     if (!rgba || (extraCount && !extraCustom) || !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(time) || std::abs(time) > 1e9)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
-    std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> registers{};
+    std::array<Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1> registers{};
     const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, particle, extraCustom, extraCount, 0, registers);
-    if (status != LIBRA_OK)
+    if (status != LIBERA_OK)
     {
         return status;
     }
     std::copy(registers[program->outputRegister].begin(), registers[program->outputRegister].end(), rgba);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }

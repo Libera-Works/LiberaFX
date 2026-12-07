@@ -98,12 +98,12 @@ version 1 の `ribbon` を返します。source は `list` または
 
 C ABI は `Runtime/include/liberafx/LbRibbonDraw.h`、実装は
 `Runtime/Core/LbRibbonDraw.cpp` です。ネイティブプラグインでは
-`LIBRA_INTEROP_BUILD`、静的ホストではコンパイル元と利用元の両方に
-`LIBRA_RIBBON_STATIC` を定義します。コアが別の共有モジュールの場合は
-代わりに両側で `LIBRA_RIBBON_API` をそのモジュールの export/import
+`LIBERA_INTEROP_BUILD`、静的ホストではコンパイル元と利用元の両方に
+`LIBERA_RIBBON_STATIC` を定義します。コアが別の共有モジュールの場合は
+代わりに両側で `LIBERA_RIBBON_API` をそのモジュールの export/import
 マクロに定義できます。生成 API は呼び出し側所有の
 点・頂点・32-bit index バッファーを使用します。空バッファーで必要数を
-取得し（非空なら `LIBRA_INSUFFICIENT_WORK`）、確保後に再実行できます。
+取得し（非空なら `LIBERA_INSUFFICIENT_WORK`）、確保後に再実行できます。
 失敗時に頂点・index バッファーは変更されません。不正入力や算術
 オーバーフローを含め結果を確認してください。入力は最大 4096 点で、
 入出力バッファーの重複は禁止です。異なる点ごとに２頂点、区間ごとに

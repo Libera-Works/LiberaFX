@@ -49,7 +49,7 @@ owner's GameObject. Unity bone paths are relative to the configured skeleton
 root, and the selected transform must still belong to the renderer's current
 `bones` array.
 
-For Unreal, add one `Libra Skeletal Pose Target` component to the intended
+For Unreal, add one `Libera Skeletal Pose Target` component to the intended
 actor, assign its `Skeletal Mesh` component, and set `Registration Key` for
 keyed acquisition. It registers that exact weak mesh reference while the
 component is registered. Owner selection requires exactly one such target
@@ -70,7 +70,7 @@ SOURCE snapshot publication is supported only for the root of a compiled
   Valid inputs through `NativeSpawnableHost` in `LateUpdate` before the first
   and each subsequent native advance. Low-level `NativeSpawnableHost` alone
   does not resolve bones.
-* Unreal `ULibraSpawnableComponent` publishes them on the game thread in its
+* Unreal `ULiberaSpawnableComponent` publishes them on the game thread in its
   post-pose tick before the first and each subsequent native advance.
 
 This is not a general raw-CPU program feature. `VfxProgram.Compile` rejects
@@ -101,10 +101,10 @@ writes `source-batch-skeletal-*.png` into the isolated project.
 
 For Unreal, also set `LIBERAFX_UNREAL_TEST_BONE_PATH` to an exact child-bone
 path when generating the fixtures. Run
-`Libra.Runtime.SkeletalPose.AnimatedPackage` in the test project with
-`-LibraSkeletalFixture` pointing to the generated
-`UnrealAnimatedSkeletalSpaces.lfxp`, `-LibraSkeletalBone` set to the same bone
-path, and `-LibraSkeletalMesh` and `-LibraSkeletalAnimation` set to the Unreal
+`Libera.Runtime.SkeletalPose.AnimatedPackage` in the test project with
+`-LiberaSkeletalFixture` pointing to the generated
+`UnrealAnimatedSkeletalSpaces.lfxp`, `-LiberaSkeletalBone` set to the same bone
+path, and `-LiberaSkeletalMesh` and `-LiberaSkeletalAnimation` set to the Unreal
 object paths of an existing mesh and clip that share a skeleton. Use a real
 graphics device, not NullRHI. The test writes `unreal-source-*.png` next to
 the fixture. Without these flags, general automation runs skip this

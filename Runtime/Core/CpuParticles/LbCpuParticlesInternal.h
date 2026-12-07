@@ -336,11 +336,11 @@ struct System final {
         // Destroy them before member destruction releases those descriptors.
         sharedUpdate.reset();
         sharedSpawn.reset();
-        if (emitterModel) libra_procedural_model_release(emitterModel);
+        if (emitterModel) libera_procedural_model_release(emitterModel);
     }
     std::vector<std::uint8_t> emitterDefinitionBytes;
     procedural_adapter::Definition emitterDefinition;
-    LibraProceduralModelInstance* emitterModel = nullptr;
+    LiberaProceduralModelInstance* emitterModel = nullptr;
     std::uint64_t emitterVertexRevision = 0;
     std::array<float, 3> emitterPivot{};
     // Replaced only after a complete geometry revision has been validated.

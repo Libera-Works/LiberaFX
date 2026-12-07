@@ -28,7 +28,7 @@ inline auto staticIdentity(const Definition& definition) -> Identity
     {
         auto* values = definition.kind == 0 ? modifiers[i / blocks].values + i % blocks * 4 :
             operations[i / blocks].values + i % blocks * 4;
-        if (definition.inputs[i].width != 4 || read(definition.inputs[i], {}, values) != LIBRA_OK)
+        if (definition.inputs[i].width != 4 || read(definition.inputs[i], {}, values) != LIBERA_OK)
         {
             return {};
         }
@@ -51,7 +51,7 @@ inline auto staticIdentity(const Definition& definition) -> Identity
     else
     {
         auto time = std::uint32_t{};
-        if (libra_procedural_pixel_validate(&definition.pixel, operations.data(), operations.size(), &time) != LIBRA_OK || time != 0)
+        if (libera_procedural_pixel_validate(&definition.pixel, operations.data(), operations.size(), &time) != LIBERA_OK || time != 0)
         {
             return {};
         }

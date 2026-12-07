@@ -25,7 +25,7 @@ internal static class ShaderCommand
                 default: Console.Error.WriteLine($"Unknown shaders option '{args[index]}'."); return 2;
             }
         }
-        root ??= FindRepositoryRoot(Environment.CurrentDirectory) ?? throw new DirectoryNotFoundException("Run inside the LibraFX repository or pass --root.");
+        root ??= FindRepositoryRoot(Environment.CurrentDirectory) ?? throw new DirectoryNotFoundException("Run inside the LiberaFX repository or pass --root.");
         var registry = BuiltInShaderBackends.CreateRegistry();
         foreach (var folder in plugins)
             foreach (var id in registry.LoadPlugins(folder)) Console.WriteLine($"Loaded shader backend {id}.");
@@ -34,7 +34,7 @@ internal static class ShaderCommand
         var stale = ShaderGenerator.Write(root, shaders, verify);
         foreach (var path in stale)
             Console.WriteLine($"{(verify ? "stale" : "wrote")}: {Path.GetRelativePath(root, path).Replace('\\', '/')}");
-        Console.WriteLine($"Libra Shader SDK {ShaderSdk.Version} (ABI {ShaderSdk.ShaderAbi}): {modules.Count} module(s), {shaders.Count} output(s), {stale.Count} {(verify ? "stale" : "updated")}.");
+        Console.WriteLine($"Libera Shader SDK {ShaderSdk.Version} (ABI {ShaderSdk.ShaderAbi}): {modules.Count} module(s), {shaders.Count} output(s), {stale.Count} {(verify ? "stale" : "updated")}.");
         if (verify && stale.Count != 0)
         {
             Console.Error.WriteLine("Generated shaders are out of date. Run: LiberaFxConverter shaders");

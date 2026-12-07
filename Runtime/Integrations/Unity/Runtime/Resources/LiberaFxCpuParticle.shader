@@ -26,8 +26,8 @@ Shader "LiberaFx/CPU Particle"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            #include "LibraParticleCustom.hlsl"
-            #include "LibraPixelProgram.hlsl"
+            #include "LiberaParticleCustom.hlsl"
+            #include "LiberaPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             struct Vertex { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 offset : TEXCOORD1; float4 color : COLOR; float4 standard : TEXCOORD2; float4 custom0 : TEXCOORD3; float4 custom1 : TEXCOORD4; float4 custom2 : TEXCOORD5; float4 custom3 : TEXCOORD6; float2 particleIndex : TEXCOORD7; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float4 standard : TEXCOORD2; float4 custom0 : TEXCOORD3; float4 custom1 : TEXCOORD4; float4 custom2 : TEXCOORD5; float4 custom3 : TEXCOORD6; float2 particleIndex : TEXCOORD7; };
@@ -67,8 +67,8 @@ Shader "LiberaFx/CPU Particle"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            #include "LibraParticleCustom.hlsl"
-            #include "LibraPixelProgram.hlsl"
+            #include "LiberaParticleCustom.hlsl"
+            #include "LiberaPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             struct Vertex { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 offset : TEXCOORD1; float4 color : COLOR; float4 standard : TEXCOORD2; float4 custom0 : TEXCOORD3; float4 custom1 : TEXCOORD4; float4 custom2 : TEXCOORD5; float4 custom3 : TEXCOORD6; float2 particleIndex : TEXCOORD7; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float4 standard : TEXCOORD2; float4 custom0 : TEXCOORD3; float4 custom1 : TEXCOORD4; float4 custom2 : TEXCOORD5; float4 custom3 : TEXCOORD6; float2 particleIndex : TEXCOORD7; };
@@ -105,8 +105,8 @@ Shader "LiberaFx/CPU Particle"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
-            #include "LibraParticleCustom.hlsl"
-            #include "LibraPixelProgram.hlsl"
+            #include "LiberaParticleCustom.hlsl"
+            #include "LiberaPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             struct Vertex
             {

@@ -1,7 +1,7 @@
 @tool
-class_name LibraFxEffect
+class_name LiberaFxEffect
 extends Node3D
-## Inspector-friendly wrapper around LibraEffectPlayer for imported LibraFxPackage assets.
+## Inspector-friendly wrapper around LiberaEffectPlayer for imported LiberaFxPackage assets.
 
 @export var package: Resource
 @export var autoplay: bool = true
@@ -84,9 +84,9 @@ func is_playing() -> bool:
 func _ensure_player() -> void:
 	if _player != null and is_instance_valid(_player):
 		return
-	if not ClassDB.class_exists(&"LibraEffectPlayer"):
+	if not ClassDB.class_exists(&"LiberaEffectPlayer"):
 		return
-	_player = ClassDB.instantiate(&"LibraEffectPlayer") as Node
+	_player = ClassDB.instantiate(&"LiberaEffectPlayer") as Node
 	if _player != null:
-		_player.name = "LibraEffectPlayer"
+		_player.name = "LiberaEffectPlayer"
 		add_child(_player)

@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "procedural",
   "version": 1,
-  "prefix": "LibraProcedural",
+  "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   "resources": [
     { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
@@ -26,9 +26,9 @@
     "compute": {
       "inserts": { "customRead": "snippets/custom-read.lsl" },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraProcedural.usf" },
-        "unity": { "path": "Runtime/Resources/LibraProcedural.compute" },
-        "godot": { "path": "src/Procedural/LibraProceduralShaderSource.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "source" }
+        "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaProcedural.compute" },
+        "godot": { "path": "src/Procedural/LiberaProceduralShaderSource.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "source" }
       }
     },
     // The interpreter as a function library for engine particle/sprite materials.
@@ -60,9 +60,9 @@
         }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraPixelMaterial.ush", "guard": "LIBRA_PIXEL_MATERIAL_INCLUDED" },
-        "unity": { "path": "Runtime/Resources/LibraPixelProgram.hlsl", "guard": "LIBRA_PIXEL_PROGRAM_INCLUDED" },
-        "godot": { "path": "src/Procedural/LibraProceduralMaterialShader.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "material" }
+        "unreal": { "path": "Shaders/Private/LiberaPixelMaterial.ush", "guard": "LIBERA_PIXEL_MATERIAL_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LiberaPixelProgram.hlsl", "guard": "LIBERA_PIXEL_PROGRAM_INCLUDED" },
+        "godot": { "path": "src/Procedural/LiberaProceduralMaterialShader.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "material" }
       }
     }
   }

@@ -52,12 +52,12 @@ def main():
             relative = f"{prefix}releases/{version}"
             if args.verify_rendered:
                 page = PageLinks((args.destination / f"{relative}.html").read_text(encoding="utf-8"))
-                expected = f"/LibraFX/{relative}.html"
-                counterpart = f"/LibraFX/{other}releases/{version}.html"
-                index_links = {urljoin(f"/LibraFX/{prefix}release-notes.html", link) for link in index.links}
+                expected = f"/LiberaFX/{relative}.html"
+                counterpart = f"/LiberaFX/{other}releases/{version}.html"
+                index_links = {urljoin(f"/LiberaFX/{prefix}release-notes.html", link) for link in index.links}
                 page_links = {urljoin(expected, link) for link in page.links}
                 if (index.language != language or page.language != language or expected not in index_links or
-                        counterpart not in page_links or f"/LibraFX/{prefix}release-notes.html" not in page_links):
+                        counterpart not in page_links or f"/LiberaFX/{prefix}release-notes.html" not in page_links):
                     raise ValueError(f"Missing release navigation, language or counterpart: {relative}")
             else:
                 if f"(releases/{version}.md)" not in index:

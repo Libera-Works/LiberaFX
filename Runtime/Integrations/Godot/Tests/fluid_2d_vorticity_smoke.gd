@@ -13,8 +13,8 @@ func run() -> void:
 		return
 	var owner := Node3D.new()
 	root.add_child(owner)
-	var baseline: Variant = ClassDB.instantiate("LibraEffectPlayer")
-	var confined: Variant = ClassDB.instantiate("LibraEffectPlayer")
+	var baseline: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var confined: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	owner.add_child(baseline)
 	owner.add_child(confined)
 	baseline.set_process(false)

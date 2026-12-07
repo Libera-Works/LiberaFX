@@ -39,7 +39,7 @@ The [installation reference](engine-integration.md) and
 | Browse an engine asset catalog in Content | Supported (`/Game/`, `/Engine/`) | Supported (`Assets/`, `Packages/`) | Supported (`res://`) |
 | Exact resource/property lookup through Resource Identity | Supported | Supported | Supported (`godot.res-path.v1`) |
 | Desktop live preview | Dedicated Unreal preview window | Unity preview window (with Paste Connection & preview on by default) | Godot EditorPlugin dock (or script connection) |
-| Create a playable effect for the game | Import `.lfxp` | Import `.lfxp` and assign engine bindings | Import `.lfxp` (`LibraFxPackage` / `LibraFxEffect`) |
+| Create a playable effect for the game | Import `.lfxp` | Import `.lfxp` and assign engine bindings | Import `.lfxp` (`LiberaFxPackage` / `LiberaFxEffect`) |
 
 **Mapped Resource Identity projects can now export directly to `.lfxp`.**
 Both **Export VFX...** in the GUI (with a connected Resource Identity editor) and
@@ -47,9 +47,9 @@ Both **Export VFX...** in the GUI (with a connected Resource Identity editor) an
 `--resource-snapshot`) resolve mappings into the compiled `.lfxp`, while `.lfxrm`
 remains available for diagnostic manifest inspection. Unresolved identities are still
 rejected rather than silently discarded.
-See the [identity specification](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt).
+See the [identity specification](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt).
 
-[Issue #71](https://github.com/Libra-Works/LibraFX/issues/71) tracks unifying
+[Issue #71](https://github.com/Libera-Works/LiberaFX/issues/71) tracks unifying
 these workflows and completing mapped offline export.
 
 <span id="unreal"></span>
@@ -58,8 +58,8 @@ these workflows and completing mapped offline export.
 
 ### 1. Install in the engine project
 
-Close Unreal. Extract the matching `LibraForUnreal` archive and copy its
-`LibraRuntimeForUnreal` folder to `<Project>\Plugins\LibraRuntimeForUnreal`.
+Close Unreal. Extract the matching `LiberaForUnreal` archive and copy its
+`LiberaRuntimeForUnreal` folder to `<Project>\Plugins\LiberaRuntimeForUnreal`.
 Rebuild the project's **Editor target** and open the project. This is a source
 plugin, not a precompiled plugin for every Unreal version. See the
 [installation and verification reference](engine-integration.md).
@@ -68,10 +68,10 @@ plugin, not a precompiled plugin for every Unreal version. See the
 
 Start `LiberaFx.exe`, create/open an effect with **File → New / Open**, then save
 the `.lfxproj` in your team's authoring folder. In Unreal open
-**Window → LIBERA FX Preview → Connect to Libra**.
+**Window → LIBERA FX Preview → Connect to Libera**.
 
 On Windows, a single valid local editor is discovered; with multiple instances,
-use **Select Libra** to choose explicitly. Manual fallback: in LIBERA FX open
+use **Select Libera** to choose explicitly. Manual fallback: in LIBERA FX open
 **View → Preview connections**, click **Copy manual connection information**,
 then click **Paste Connection** in Unreal's preview header.
 Keep this temporary invitation private. Restarting LIBERA FX requires reconnecting.
@@ -108,7 +108,7 @@ requested time. A compilation failure is not a successful preview update.
 
 For an offline-exportable project, save it and use **File → Export VFX...** to
 write `.lfxp`. Import the package in Unreal's **Content Browser** as a
-`ULibraSpawnableAsset`, then use the Spawnable component playback path to
+`ULiberaSpawnableAsset`, then use the Spawnable component playback path to
 assign and run it. Blueprint/C++ can consume `OnGameIoEvent`. The final public
 Unreal placement/component entry point is part of the engine-integration
 milestone; confirm it against that release's adapter guide before wiring a
@@ -141,8 +141,8 @@ then run the project's normal Unreal import/cook pipeline.
 
 ### 1. Install in the engine project
 
-Close Unity. Extract `LibraForUnity` and copy `works.libra.liberafx` to
-`<Project>\Packages\works.libra.liberafx`. The copy-ready package already includes
+Close Unity. Extract `LiberaForUnity` and copy `works.libera.liberafx` to
+`<Project>\Packages\works.libera.liberafx`. The copy-ready package already includes
 the Windows x64 native bridge; do not install a second copy under `Assets`.
 Reopen Unity and resolve package/native-load errors first. Other OS/CPU targets
 need matching native binaries. See [installation](engine-integration.md).
@@ -231,17 +231,17 @@ Unity scenes, binding assets or Player builds.
 
 ### 1. Install in the engine project
 
-Close Godot. Extract `LibraForGodot` and copy `liberafx` to
+Close Godot. Extract `LiberaForGodot` and copy `liberafx` to
 `<Project>\addons\liberafx`. Keep the `.gdextension` and its `bin` folder together.
 The supplied extension targets **Godot 4.7** with Windows x64, Linux x64 and
 macOS ARM64 binaries; other platforms need a matching build. Reopen Godot and
-confirm that `LibraEffectPlayer` is available.
+confirm that `LiberaEffectPlayer` is available.
 This is a GDExtension, not an EditorPlugin with a connection toolbar.
 
 ### 2. Launch LIBERA FX and prepare the scene
 
 Start LIBERA FX, open/save the effect's `.lfxproj`, and make a Godot test scene
-with a `LibraEffectPlayer`, Camera3D and appropriate lighting/environment.
+with a `LiberaEffectPlayer`, Camera3D and appropriate lighting/environment.
 For live preview use a **dedicated, idle player**; do not connect one already
 used by gameplay. Both the player and connection Node must be in the scene tree.
 
@@ -253,8 +253,8 @@ mapping to **View → Content → Resource identity**. For runtime playback, loa
 Godot Mesh/Texture2D/Material objects and bind them while the player is stopped:
 
 ```gdscript
-$LibraEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-$LibraEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
+$LiberaEffectPlayer.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
+$LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 ```
 
 The strings are **example authored lookup keys**, not Godot paths or automatic
@@ -278,7 +278,7 @@ func _ready() -> void:
 
 func connect_desktop(invitation_json: String, public_pem: String) -> Error:
     return desktop_preview.connect_package_local(
-        $LibraEffectPlayer, invitation_json, public_pem)
+        $LiberaEffectPlayer, invitation_json, public_pem)
 ```
 
 Pass the current invitation and certificate through your temporary local
@@ -291,7 +291,7 @@ After connecting, author/play in LIBERA FX and inspect the Godot viewport.
 Do not separately play, stop or advance the dedicated player while attached.
 Backward seeks rebuild/replay up to 120 seconds; catch-up is bounded and not
 frame-exact GPU reconstruction. See the
-[Godot live-preview reference](https://github.com/Libra-Works/LibraFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt).
+[Godot live-preview reference](https://github.com/Libera-Works/LiberaFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt).
 
 ### 5. Load the offline effect
 
@@ -299,7 +299,7 @@ Export an offline-compatible `.lfxp` and place it in the Godot project.
 On a gameplay player in the scene tree, set the same explicit bindings before:
 
 ```gdscript
-var result = $LibraEffectPlayer.play_package(
+var result = $LiberaEffectPlayer.play_package(
     FileAccess.get_file_as_bytes("res://effects/firework.lfxp"))
 if result != 0:
     push_error("LIBERA FX package load failed: %s" % result)

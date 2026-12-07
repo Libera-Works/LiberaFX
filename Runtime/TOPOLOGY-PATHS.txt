@@ -29,7 +29,7 @@ retention must follow the host's scope, lifetime and synchronization rules.
 ## Ribbon boundary
 
 `buildRibbon` offers a portable, caller-buffer geometry step using
-`libra_ribbon_generate` for preflight and emission per path.
+`libera_ribbon_generate` for preflight and emission per path.
 Caller-provided width and color
 are matched to each snapshot node by stable NodeRef. Finite, float-range
 inputs are required. The original `buildRibbon` overload remains a single

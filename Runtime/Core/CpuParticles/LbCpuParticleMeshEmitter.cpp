@@ -4,12 +4,12 @@ namespace liberafx::cpu_particle_detail {
 auto System::refreshEmitter(double time) -> Result {
     if (!emitterModel) return Result::Ok;
     auto changed = std::uint32_t{};
-    auto status = libra_procedural_model_evaluate(emitterModel, &emitterDefinition.model,
+    auto status = libera_procedural_model_evaluate(emitterModel, &emitterDefinition.model,
         emitterDefinition.modifiers.data(), static_cast<std::uint32_t>(emitterDefinition.modifiers.size()), time, &changed);
-    if (status != LIBRA_OK) return static_cast<Result>(status);
-    auto view = LibraProceduralModelView{};
-    status = libra_procedural_model_view(emitterModel, &view);
-    if (status != LIBRA_OK) return static_cast<Result>(status);
+    if (status != LIBERA_OK) return static_cast<Result>(status);
+    auto view = LiberaProceduralModelView{};
+    status = libera_procedural_model_view(emitterModel, &view);
+    if (status != LIBERA_OK) return static_cast<Result>(status);
     if (emitterSurface && view.vertexRevision == emitterVertexRevision &&
         std::equal(emitterPivot.begin(), emitterPivot.end(), view.pivot))
         return Result::Ok;

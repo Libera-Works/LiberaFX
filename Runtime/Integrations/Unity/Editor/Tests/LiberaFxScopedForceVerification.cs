@@ -108,7 +108,7 @@ namespace LiberaFx.Unity.Editor
                 var siblingScope = FindScope(owner, spawns[1]);
                 var rootScope = owner.transform.Find("Libera FX Root Render Scope");
                 Require(firstScope && siblingScope && rootScope, "Expected real root/child render scope objects.");
-                var gpu = firstScope.GetComponentsInChildren<LibraGpuParticleRuntime>(true);
+                var gpu = firstScope.GetComponentsInChildren<LiberaGpuParticleRuntime>(true);
                 if (requireGpu) Require(gpu.Length > 0 && gpu.All(item => item.IsRunning),
                     "GPU fixture must own running GPU work in each child.");
                 var before = component.ActiveRenderScopeCount;

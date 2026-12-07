@@ -5,14 +5,14 @@
   "schemaVersion": 1,
   "id": "fluid-2d-shading",
   "version": 1,
-  "prefix": "LibraFluid2DShading",
+  "prefix": "LiberaFluid2DShading",
   "source": "Fluid2DShading.lsl",
   "profiles": {
     "material": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraFluid2DShading.ush", "guard": "LIBRA_FLUID_2D_SHADING_INCLUDED" },
-        "unity": { "path": "Runtime/Resources/LibraFluid2DShading.hlsl", "guard": "LIBRA_FLUID_2D_SHADING_INCLUDED" },
-        "godot": { "path": "src/Fluid2D/LibraFluid2DShading.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2DShading" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid2DShading.ush", "guard": "LIBERA_FLUID_2D_SHADING_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid2DShading.hlsl", "guard": "LIBERA_FLUID_2D_SHADING_INCLUDED" },
+        "godot": { "path": "src/Fluid2D/LiberaFluid2DShading.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2DShading" }
       }
     }
   }

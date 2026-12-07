@@ -27,8 +27,8 @@ internal static class ProceduralTexturePreview
         try
         {
             Marshal.Copy(bytes, 0, memory, bytes.Length);
-            var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libra_procedural_pixel_validate"));
-            var sample = Marshal.GetDelegateForFunctionPointer<Sample>(NativeLibrary.GetExport(library, "libra_procedural_pixel_sample"));
+            var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
+            var sample = Marshal.GetDelegateForFunctionPointer<Sample>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample"));
             var program = memory + 32;
             var operations = program + 16;
             var count = (uint)recipe.Operations.Length;

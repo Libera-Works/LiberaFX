@@ -6,7 +6,7 @@
   "schemaVersion": 1,
   "id": "fluid-2d",
   "version": 1,
-  "prefix": "LibraFluid",
+  "prefix": "LiberaFluid",
   "source": "Fluid2D.lsl",
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
@@ -56,9 +56,9 @@
         "unity": { "inserts": { "colorRow": "snippets/color-row.lsl" } }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraFluid2D.usf" },
-        "unity": { "path": "Runtime/Fluid2D/LibraFluid2D.compute" },
-        "godot": { "path": "src/Fluid2D/LibraFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid2D.usf" },
+        "unity": { "path": "Runtime/Fluid2D/LiberaFluid2D.compute" },
+        "godot": { "path": "src/Fluid2D/LiberaFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
       }
     }
   }

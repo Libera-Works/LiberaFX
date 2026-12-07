@@ -39,12 +39,12 @@ public sealed class EditorNativeHostSession : IDisposable
         _library = NativeLibrary.Load(library);
         try
         {
-            if (!NativeLibrary.TryGetExport(_library, "libra_spawnable_host_create", out _))
+            if (!NativeLibrary.TryGetExport(_library, "libera_spawnable_host_create", out _))
             {
                 throw new NotSupportedException("The native runtime does not support LFXP package hosts.");
             }
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
-            Check(Fn<Create>("libra_spawnable_host_create")(bytes, (ulong)bytes.Length,
+            Check(Fn<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length,
                 32, 4 * 1024 * 1024, 128, instructionBudget, out _handle));
             _counted = true;
             Interlocked.Increment(ref _activeOwners);
@@ -77,11 +77,11 @@ public sealed class EditorNativeHostSession : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         for (var attempt = 0; attempt < 64; ++attempt)
         {
-            var result = Fn<AdvanceHost>("libra_spawnable_host_advance")(_handle, time, delta);
+            var result = Fn<AdvanceHost>("libera_spawnable_host_advance")(_handle, time, delta);
             Drain();
             if (result == 6) continue;
             Check(result);
-            Check(Fn<Finished>("libra_spawnable_host_root_finished")(_handle, out var finished));
+            Check(Fn<Finished>("libera_spawnable_host_root_finished")(_handle, out var finished));
             _finished = finished != 0;
             return;
         }
@@ -96,9 +96,9 @@ public sealed class EditorNativeHostSession : IDisposable
     public int TrySendSignal(Guid node)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var result = Fn<Dispatch>("libra_spawnable_host_dispatch_signal")(_handle, Id(node));
+        var result = Fn<Dispatch>("libera_spawnable_host_dispatch_signal")(_handle, Id(node));
         Drain();
-        Check(Fn<Finished>("libra_spawnable_host_root_finished")(_handle, out var finished));
+        Check(Fn<Finished>("libera_spawnable_host_root_finished")(_handle, out var finished));
         _finished = finished != 0;
         return result;
     }
@@ -106,7 +106,7 @@ public sealed class EditorNativeHostSession : IDisposable
     public void Stop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<Release>("libra_spawnable_host_stop")(_handle));
+        Check(Fn<Release>("libera_spawnable_host_stop")(_handle));
         Drain();
         _finished = true;
     }
@@ -114,16 +114,16 @@ public sealed class EditorNativeHostSession : IDisposable
     public void End()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<Release>("libra_spawnable_host_request_natural_end")(_handle));
+        Check(Fn<Release>("libera_spawnable_host_request_natural_end")(_handle));
         Drain();
-        Check(Fn<Finished>("libra_spawnable_host_root_finished")(_handle, out var finished));
+        Check(Fn<Finished>("libera_spawnable_host_root_finished")(_handle, out var finished));
         _finished = finished != 0;
     }
 
     public void ForceTerminate(Guid container, ulong instance)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<Force>("libra_spawnable_host_force_terminate")(_handle, 1, Id(container), instance));
+        Check(Fn<Force>("libera_spawnable_host_force_terminate")(_handle, 1, Id(container), instance));
         Drain();
     }
 
@@ -131,7 +131,7 @@ public sealed class EditorNativeHostSession : IDisposable
     {
         while (true)
         {
-            Check(Fn<NextEvent>("libra_spawnable_host_next_event")(_handle, out var item, out var has));
+            Check(Fn<NextEvent>("libera_spawnable_host_next_event")(_handle, out var item, out var has));
             if (has == 0) break;
             var container = new Guid(item.Container, bigEndian: true);
             if (_events.Count >= 100_000)
@@ -150,7 +150,7 @@ public sealed class EditorNativeHostSession : IDisposable
         }
         while (true)
         {
-            Check(Fn<NextGameEvent>("libra_spawnable_host_next_game_io_event")(_handle, out var item, out var has));
+            Check(Fn<NextGameEvent>("libera_spawnable_host_next_game_io_event")(_handle, out var item, out var has));
             if (has == 0) break;
             if (item.Port >= _package.GameIoPorts.Count || item.Width > 16)
                 throw new InvalidDataException("Native preview returned an invalid Game I/O event.");
@@ -165,13 +165,13 @@ public sealed class EditorNativeHostSession : IDisposable
     public SpawnableSessionValue ReadRoot(Guid node)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<ReadRootValue>("libra_spawnable_host_root_value")(_handle, Id(node), out var value));
+        Check(Fn<ReadRootValue>("libera_spawnable_host_root_value")(_handle, Id(node), out var value));
         return Value(value);
     }
     public SpawnableSessionValue Read(Guid container, ulong instance, Guid node)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<ReadChildValue>("libra_spawnable_host_child_value")(_handle, Id(container), instance, Id(node), out var value));
+        Check(Fn<ReadChildValue>("libera_spawnable_host_child_value")(_handle, Id(container), instance, Id(node), out var value));
         return Value(value);
     }
 
@@ -209,7 +209,7 @@ public sealed class EditorNativeHostSession : IDisposable
             {
                 var handle = _handle;
                 _handle = 0;
-                Check(Fn<Release>("libra_spawnable_host_release")(handle));
+                Check(Fn<Release>("libera_spawnable_host_release")(handle));
             }
         }
         finally

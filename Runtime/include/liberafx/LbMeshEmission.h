@@ -22,7 +22,7 @@ struct MeshEmissionSample final {
 // Configure once per geometry revision, then sample without allocations.
 // Selection weights are triangle areas in source space, never vertex counts.
 // Degenerate faces are skipped; an entirely empty surface is rejected.
-class LIBRA_RUNTIME_CORE_API MeshEmissionSurface final {
+class LIBERA_RUNTIME_CORE_API MeshEmissionSurface final {
 public:
     Result configure(const MeshEmissionVertex* vertices, std::size_t vertexCount,
         const std::uint32_t* indices, std::size_t indexCount) noexcept;

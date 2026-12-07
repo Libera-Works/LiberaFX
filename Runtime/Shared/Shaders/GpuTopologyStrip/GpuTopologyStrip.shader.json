@@ -4,12 +4,12 @@
   "schemaVersion": 1,
   "id": "gpu-topology-strip",
   "version": 1,
-  "prefix": "LibraGpuTopologyStrip",
+  "prefix": "LiberaGpuTopologyStrip",
   "source": "GpuTopologyStrip.lsl",
   "profiles": {
     "material": {
       "outputs": {
-        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyStrip.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyStrip" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyStrip" }
       }
     }
   }

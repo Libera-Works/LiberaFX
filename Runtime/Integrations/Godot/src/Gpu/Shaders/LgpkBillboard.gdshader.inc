@@ -28,7 +28,7 @@ varying vec4 particle_color;
 varying vec4 particle_standard;
 varying vec4 particle_custom0;
 varying flat float gpu_particle_index;
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
 uniform vec4 selected_frame_header[5];
 bool selected_frame_ready() {
     if (selected_frame_header[0].x != 1.0 || selected_frame_header[0].y != 0.0) return false;
@@ -40,7 +40,7 @@ bool selected_frame_ready() {
 #endif
 
 void vertex() {
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
     if (!selected_frame_ready()) {
         VERTEX = vec3(0.0);
         particle_color = vec4(0.0);
@@ -51,7 +51,7 @@ void vertex() {
 #endif
     gpu_particle_index=float(INSTANCE_ID);
     ivec2 base = ivec2((INSTANCE_ID % particle_state_columns) * particle_state_stride, INSTANCE_ID / particle_state_columns);
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
     base.y += 1;
 #endif
     vec4 position_age = texelFetch(particle_state, base, 0);
@@ -61,9 +61,9 @@ void vertex() {
     particle_standard=ParticleMaterialStandard(position_age.w,velocity_life.w,seed_alive.x);
     particle_custom0=vec4(size_rotation.w,seed_alive.zw,0.0);
     vec4 sprite_uv=vec4(0.0,0.0,1.0,1.0);vec2 sprite_offset=vec2(0.0),sprite_size=vec2(1.0);float sprite_angle=0.0;
-    if(sprite_enabled){LibraSpriteSample(uint(UV2.x),position_age.w,sprite_uv,sprite_offset,sprite_size,sprite_angle);}
+    if(sprite_enabled){LiberaSpriteSample(uint(UV2.x),position_age.w,sprite_uv,sprite_offset,sprite_size,sprite_angle);}
     // The quad's vertices span [-1, 1], the corner the shared particle-sprite library expects.
-    UV=LibraParticleSpriteUv(VERTEX.xy,sprite_uv);
+    UV=LiberaParticleSpriteUv(VERTEX.xy,sprite_uv);
     vec3 position;
     if (render_graph) {
         // Same contract as every engine: position transformed, directions rotated and normalized,
@@ -76,14 +76,14 @@ void vertex() {
         vec3 world_center = (host_matrix * vec4(render_vector(row, render_slots.x), 1.0)).xyz;
         // Host units per effect unit along the sprite axes (the basis conversion's scale).
         vec2 units = vec2(length(effect_to_host[0].xyz), length(effect_to_host[1].xyz));
-        vec2 offset=LibraParticleCorner(VERTEX.xy,size*units,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
+        vec2 offset=LiberaParticleCorner(VERTEX.xy,size*units,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
         right *= inversesqrt(max(dot(right, right), 1e-20));
         up *= inversesqrt(max(dot(up, up), 1e-20));
         position = (VIEW_MATRIX * vec4(world_center + right * offset.x + up * offset.y, 1.0)).xyz;
         particle_color = vec4(render_float(row, render_color_slot), render_float(row, render_color_slot + 1),
             render_float(row, render_color_slot + 2), render_float(row, render_color_slot + 3));
     } else {
-        vec2 offset=LibraParticleCorner(VERTEX.xy,size_rotation.xy*particle_size_scale,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
+        vec2 offset=LiberaParticleCorner(VERTEX.xy,size_rotation.xy*particle_size_scale,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
         mat4 particle_matrix = draw_is_world ? draw_matrix : MODEL_MATRIX * draw_matrix;
         vec3 center = (VIEW_MATRIX * particle_matrix * vec4(position_age.xyz, 1.0)).xyz;
         vec3 quad = vec3(offset, 0.0);
@@ -94,7 +94,7 @@ void vertex() {
     bool valid_position = all(lessThan(abs(position), vec3(3.0e38))) && all(lessThan(abs(particle_color), vec4(3.0e38)));
     VERTEX = valid_position ? position : vec3(0.0);
     if (seed_alive.y < 0.5 || !valid_position) particle_color = vec4(0.0);
-#ifdef LIBRA_GPU_SELECTED_IMAGE
+#ifdef LIBERA_GPU_SELECTED_IMAGE
     }
 #endif
 }

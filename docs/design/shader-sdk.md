@@ -1,4 +1,4 @@
-# シェーダー SDK（Libra Shader SDK）
+# シェーダー SDK（Libera Shader SDK）
 
 状態: 設計（2026-12-06）。順番は「シェーダー SDK の土台 → W3（world-layers.md）→ Field 以外のシェーダーの移行」とユーザーが決めた。
 
@@ -12,14 +12,14 @@
 | C# の文字列で HLSL と GLSL の両方を組み立てる | `Fluid2DShaders`（`#define float4 vec4` などで共通部分を共有） |
 | PowerShell の正規表現で HLSL を GLSL / gdshader に書き換える | `Runtime/tools/Generate-ProceduralShaders.ps1` |
 | `ShaderEmitter` の中で出力形式を決め打ちする | `ShaderFormat { HlslInclude, Usf, UnityCompute }` |
-| 同じファイルをコピーする | `LibraGpuSupport.hlsl`（3 か所） |
+| 同じファイルをコピーする | `LiberaGpuSupport.hlsl`（3 か所） |
 
 これを 1 つの SDK にまとめる。
 
 - シェーダーは「ポータブルなソース」で 1 回だけ書く。
 - エンジンごとの違い（宣言、バインド、入口、命名、言語の差）は **バックエンド** が受け持つ。
-- UE / Unity / Godot のバックエンドも、外部のバックエンドと同じ SDK の契約で作り、LibraFX に最初から同梱する（Inspector SDK と同じ考え方）。
-- 生成したコードは各エンジンの `LibraRuntimeForXXX` に入れる。手で直さない。
+- UE / Unity / Godot のバックエンドも、外部のバックエンドと同じ SDK の契約で作り、LiberaFX に最初から同梱する（Inspector SDK と同じ考え方）。
+- 生成したコードは各エンジンの `LiberaRuntimeForXXX` に入れる。手で直さない。
 
 ## 2. 構成
 
@@ -43,7 +43,7 @@
   "schemaVersion": 1,
   "id": "procedural",
   "version": 1,
-  "prefix": "LibraProcedural",
+  "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   "resources": [
     { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
@@ -56,7 +56,7 @@
   "profiles": {
     "compute": {
       "inserts": { "customRead": "snippets/custom-read.lsl" },
-      "outputs": { "unreal": { "path": "Shaders/Private/LibraProcedural.usf" } }
+      "outputs": { "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" } }
     },
     "material": {
       "backends": {
@@ -69,7 +69,7 @@
           "constants": { "LocalTime": "context.time" }
         }
       },
-      "outputs": { "unreal": { "path": "Shaders/Private/LibraPixelMaterial.ush", "guard": "LIBRA_PIXEL_MATERIAL_INCLUDED" } }
+      "outputs": { "unreal": { "path": "Shaders/Private/LiberaPixelMaterial.ush", "guard": "LIBERA_PIXEL_MATERIAL_INCLUDED" } }
     }
   }
 }
@@ -81,9 +81,9 @@
 - **profiles**: プロファイルごとに、出力先（`outputs`、バックエンドのプラグインルートからの相対パス）と、バックエンドごとの使い方（`backends`）を書く。
   - `compute`: 計算カーネル。リソースは全部宣言する。
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
-  - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBRA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
+  - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBERA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
   - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
-- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBRA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBRA_KERNELS` は書けない。
+- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。
 - **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
   ```json
   "passes": [ { "name": "Ribbon",
@@ -102,31 +102,31 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 |---|---|---|
 | `float2..4`、`int2..4`、`uint2..4` | そのまま | `vec*`、`ivec*`、`uvec*` |
 | `lerp`、`frac`、`asuint`、`asfloat`、`saturate` | そのまま | `mix`、`fract`、`floatBitsToUint`、`uintBitsToFloat`、関数で定義 |
-| リソースの読み書き | `LIBRA_LOAD(Name, i)`、`LIBRA_STORE(Name, c, v)`、`LIBRA_SAMPLE_LEVEL(Name, uv, lod)` | プロファイルとバックエンドが展開する |
-| 定数 | `LIBRA_CONST(Name)` | Unreal は接頭辞付き、Unity は `_Name`、Godot は `pc.Name`（material では uniform） |
-| スカラーを 4 成分に | `LIBRA_SPLAT4(x)` | HLSL は暗黙に広げるが GLSL は広げないため |
-| リソースを使う関数 | 引数の最後に `LIBRA_CONTEXT_PARAMS`、呼び出しに `LIBRA_CONTEXT_ARGS` | `compute` では空、`material` では引数の並びになる |
-| ループの指示 | `LIBRA_UNROLL`、`LIBRA_LOOP` | GLSL では空 |
-| 行列 | `LIBRA_TRANSFORM(Matrix, v)`（`float4x4` の定数を列ベクトルに掛ける） | Unreal は `mul(v, M)`、Unity は `mul(M, v)`、GLSL は `M * v`（エンジンの行列の渡し方の違いを吸収する） |
-| バッファの要素数 | `LIBRA_COUNT(Buffer)` | HLSL は `GetDimensions` の補助関数、GLSL は `.length()` |
-| 不可分な操作（compute、`uint` の `rwBuffer`） | `LIBRA_ATOMIC_ADD(Name, i, v)`（足す前の値を返す）、`LIBRA_ATOMIC_COMPARE_EXCHANGE(Name, i, compare, v)`（元の値を返し、それが compare のときだけ v を書く） | HLSL は `InterlockedAdd` / `InterlockedCompareExchange` を式にする補助関数、GLSL は `atomicAdd` / `atomicCompSwap` |
-| 捨てる | `LIBRA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
-| 置き場所 | `LIBRA_DECLARATIONS`（ここにリソース宣言）、`LIBRA_INSERT(name)`（断片の差し込み）、`LIBRA_KERNELS`（以降は compute だけ） | — |
+| リソースの読み書き | `LIBERA_LOAD(Name, i)`、`LIBERA_STORE(Name, c, v)`、`LIBERA_SAMPLE_LEVEL(Name, uv, lod)` | プロファイルとバックエンドが展開する |
+| 定数 | `LIBERA_CONST(Name)` | Unreal は接頭辞付き、Unity は `_Name`、Godot は `pc.Name`（material では uniform） |
+| スカラーを 4 成分に | `LIBERA_SPLAT4(x)` | HLSL は暗黙に広げるが GLSL は広げないため |
+| リソースを使う関数 | 引数の最後に `LIBERA_CONTEXT_PARAMS`、呼び出しに `LIBERA_CONTEXT_ARGS` | `compute` では空、`material` では引数の並びになる |
+| ループの指示 | `LIBERA_UNROLL`、`LIBERA_LOOP` | GLSL では空 |
+| 行列 | `LIBERA_TRANSFORM(Matrix, v)`（`float4x4` の定数を列ベクトルに掛ける） | Unreal は `mul(v, M)`、Unity は `mul(M, v)`、GLSL は `M * v`（エンジンの行列の渡し方の違いを吸収する） |
+| バッファの要素数 | `LIBERA_COUNT(Buffer)` | HLSL は `GetDimensions` の補助関数、GLSL は `.length()` |
+| 不可分な操作（compute、`uint` の `rwBuffer`） | `LIBERA_ATOMIC_ADD(Name, i, v)`（足す前の値を返す）、`LIBERA_ATOMIC_COMPARE_EXCHANGE(Name, i, compare, v)`（元の値を返し、それが compare のときだけ v を書く） | HLSL は `InterlockedAdd` / `InterlockedCompareExchange` を式にする補助関数、GLSL は `atomicAdd` / `atomicCompSwap` |
+| 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
+| 置き場所 | `LIBERA_DECLARATIONS`（ここにリソース宣言）、`LIBERA_INSERT(name)`（断片の差し込み）、`LIBERA_KERNELS`（以降は compute だけ） | — |
 
 GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。
 
 検査（生成のたびに実行し、違反があれば生成しない）:
 
-- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル、`clip(` / `discard`（`LIBRA_DISCARD` を使う）、`gl_*`、GLSL / Godot の予約語（`input`、`output`、`sample`、`filter`、`buffer`、`uniform` など）、HLSL の予約語（`point`、`line`、`triangle`、`vector`、`matrix`、`linear` など）。
+- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル、`clip(` / `discard`（`LIBERA_DISCARD` を使う）、`gl_*`、GLSL / Godot の予約語（`input`、`output`、`sample`、`filter`、`buffer`、`uniform` など）、HLSL の予約語（`point`、`line`、`triangle`、`vector`、`matrix`、`linear` など）。
 - 符号なしの値に対するシフトと `switch` の `case` には、`u` の付いたリテラルを使う。gdshader は int と uint を自動で変換しないため。
 
 ### 3.3 名前とバインド
 
-モジュールでは名前を 1 回だけ決める。エンジンでの名前とバインド番号はバックエンドが決め、生成する一覧（`LibraShaders.manifest.json`）に書く。エンジン側のつなぎのコードは、この一覧の名前と番号を使う。
+モジュールでは名前を 1 回だけ決める。エンジンでの名前とバインド番号はバックエンドが決め、生成する一覧（`LiberaShaders.manifest.json`）に書く。エンジン側のつなぎのコードは、この一覧の名前と番号を使う。
 
 | バックエンド | 例: `Operations` | 理由 |
 |---|---|---|
-| unreal | `LibraProceduralOperations` | UE の定数バッファの解析は、先頭が英字の名前を求める |
+| unreal | `LiberaProceduralOperations` | UE の定数バッファの解析は、先頭が英字の名前を求める |
 | unity | `_Operations` | Unity の慣習 |
 | godot | `binding = 0`（GLSL の名前は `_Operations`） | RenderingDevice は番号でつなぐ |
 
@@ -148,8 +148,8 @@ public interface IShaderBackend
 ```
 
 - 標準の 3 つは `BuiltInShaderBackends.CreateRegistry()` に入る。外部のものは `ShaderBackendRegistry.LoadPlugins(folder)` が `liberafx-shader-backend.json`（`assembly` と `type`）から同じ契約で読み込む（契約のアセンブリはホストと共有）。
-- `ShaderGenerator.Generate` → `Write(root, shaders, verify)` で出力と `LibraShaders.manifest.json`（バックエンドごと。Unity は `.meta` を置ける `Runtime/Resources/`）を書く。
-- 生成ファイルの先頭には必ず次の 1 行を入れる: `AUTO-GENERATED by Libra Shader SDK <版> from <モジュール>@<モジュール版>, shader ABI <n>. DO NOT EDIT.`
+- `ShaderGenerator.Generate` → `Write(root, shaders, verify)` で出力と `LiberaShaders.manifest.json`（バックエンドごと。Unity は `.meta` を置ける `Runtime/Resources/`）を書く。
+- 生成ファイルの先頭には必ず次の 1 行を入れる: `AUTO-GENERATED by Libera Shader SDK <版> from <モジュール>@<モジュール版>, shader ABI <n>. DO NOT EDIT.`
 - 使い方: `LiberaFxConverter shaders [--verify] [--root <repo>] [--plugins <dir>]`。
 
 ## 5. 版の約束
@@ -178,7 +178,7 @@ public interface IShaderBackend
 - [x] **S2 描画パス:** 頂点 / ピクセルの入口（W3 のリボンの描画で使う）。今ある GPU リボンの描画パスは、エンジンごとに名前や上限が違うので S3 で移す。
 - [ ] **W3:** world-layers.md の W3 を、この SDK の上で行う。
 - [ ] **S3 移行:** Field 以外のシェーダーを SDK に移す。
-  - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LibraGpuSupport`、`ShaderEmitter`（削除済み）。
+  - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LiberaGpuSupport`、`ShaderEmitter`（削除済み）。
   - パッケージに ABI を記録する。
 - [ ] **S4 外部バックエンド:** プラグインの読み込みとサンプル。
 
@@ -186,32 +186,32 @@ public interface IShaderBackend
 
 - **S1（実装済み）:**
   - `LiberaFx.Shaders.Abstractions`（契約、モジュール読み込み、ポータブル規則、生成と一覧）と `LiberaFx.Shaders.Backends`（unreal / unity / godot、compute / material）を追加。
-  - プロシージャルを `Runtime/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LibraProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
+  - プロシージャルを `Runtime/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LiberaProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
   - `--shader-sdk`: HLSL の全出力（Unity compute / material、Unreal compute / material の 2 種）を DXC でコンパイルして通る。
   - GLSL / gdshader の出力は `--shader-sdk-godot` で Godot 4.7.2 に通した（プロシージャルの compute / material、描画パスの試験用モジュール）。
-  - Unreal を実 RHI で起動したところ、`LibraGpuInterpreter.usf` の trace 版の `RWStructuredBuffer.GetDimensions` が SPIR-V 経由の SM5 変換で壊れることが分かった（今回の変更より前からある問題。NullRHI ではシェーダーをコンパイルしないので見えていなかった）。要素数を C++ から `LibraGpuTraceCount` で渡す形に直した。ポータブル規則でも `.GetDimensions(` を禁止しているので、S3 で移すときに残りも無くなる。
+  - Unreal を実 RHI で起動したところ、`LiberaGpuInterpreter.usf` の trace 版の `RWStructuredBuffer.GetDimensions` が SPIR-V 経由の SM5 変換で壊れることが分かった（今回の変更より前からある問題。NullRHI ではシェーダーをコンパイルしないので見えていなかった）。要素数を C++ から `LiberaGpuTraceCount` で渡す形に直した。ポータブル規則でも `.GetDimensions(` を禁止しているので、S3 で移すときに残りも無くなる。
 - **S2（実装済み）:**
-  - `passes` と `raster` プロファイル、`LIBRA_TRANSFORM`、`LIBRA_COUNT`、`LIBRA_DISCARD`、GLSL の `isfinite`、予約語の検査。
+  - `passes` と `raster` プロファイル、`LIBERA_TRANSFORM`、`LIBERA_COUNT`、`LIBERA_DISCARD`、GLSL の `isfinite`、予約語の検査。
   - 試験用モジュール `Tests/Fixtures/ShaderSdk/Raster/` を Unreal / Unity は DXC（vs_6_0 / ps_6_0）、Godot は実機でコンパイルして確かめた。Godot で、`input` が GLSL の予約語であることが見つかり、検査に足した。
 - **W6（world-layers.md §14.1）で足したもの:**
-  - `LIBRA_ATOMIC_ADD` と `LIBRA_ATOMIC_COMPARE_EXCHANGE`（compute だけ）。HLSL の予約語の検査（`point` を名前に使ったモジュールが DXC で通らなかったため）。
+  - `LIBERA_ATOMIC_ADD` と `LIBERA_ATOMIC_COMPARE_EXCHANGE`（compute だけ）。HLSL の予約語の検査（`point` を名前に使ったモジュールが DXC で通らなかったため）。
   - Unreal の compute / raster の出力は `/Engine/Public/Platform.ush` を含める。`--shader-sdk` は compute の全カーネルを DXC でコンパイルする（以前は最初のエントリだけ）。
   - モジュール: `GpuTopology`（Trail / Build / Args、W6-2）、`GpuTopologyDraw`（raster、インダイレクト描画、W6-2）、`GpuFieldReduce`（Reduce、W6-3）。いずれも Unreal の出力だけ（Unity / Godot は W8）。
 - **S3 / W8（2026-12-07、全ランタイムシェーダーの移行を開始）:** ユーザーの決定で、残りの手書きのシェーダーをすべて .lsl に移し、GPU パーティクルは 3 エンジン共通のインタープリターにする（Unity もエフェクトごとの生成をやめる）。そのあと Field とトポロジーを Unity / Godot で動かす。
-  - Fluid 2D: モジュール `Fluid2D`（13 カーネル、3 エンジン）、`Fluid2DShading`（見た目の関数ライブラリ、3 エンジン）、`Fluid2DSurface`（Unreal の頂点 ID の描画パス）。C# の `Fluid2DShaders`（HLSL / GLSL を文字列で組み立てていたもの）と手書きの `LibraFluid2DDisplay.usf` は削除。Unity と Godot の表示シェーダーは、頂点の扱い（エンジンのメッシュ）だけを持ち、見た目は `LibraFluid2DShade` を呼ぶ。
-  - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（Godot 4.7.2 で全 18 ソース）、Unreal の `Libra.GPU.Fluid2D.*` と `Libra.Runtime.Spawnable.Fluid2DCompilerFixtures`、Godot の `fluid_2d_vorticity_smoke` / `fluid_2d_draw_consumers_smoke`。Godot の `fluid_2d_gpu_smoke` / `fluid_2d_models_smoke` は平面がほとんど描かれず失敗するが、変更前のコードでも同じ（別に直す）。
-  - Particle sprite: モジュール `ParticleSprite`（material、3 エンジン）。スプライトのタイムライン参照（`LibraSpriteSample`、読み出しの `LibraSpriteRead` はエンジン側が用意）、Billboard の角の位置（`LibraParticleCorner`）、セル内の UV（`LibraParticleSpriteUv`）。3 エンジンの GPU Billboard シェーダーはこれを呼び、粒子の取り出し方とカメラ行列だけを持つ。Godot の GPU Billboard は大きさが 2 倍になっていた（[-1, 1] の四角形に大きさをそのまま掛けていた）のが、CPU / Unreal / Unity と同じ半分の大きさにそろった。
-  - GLSL の補助関数（prelude）は `LIBRA_SDK_PRELUDE` で囲む。Godot の 1 つのマテリアルに生成ライブラリを複数入れられる（GPU Billboard は Procedural のマテリアルと Particle sprite を両方入れる）。
-  - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（19 ソース）、Unreal の `Libra.GPU.*`（19 件、BillboardFramebuffer と ParticleSpriteAnimation を含む）と `Libra.Runtime.ParticleSpriteAnimation`、Unity の built-in 用 Billboard のコンパイル、Godot で組み立てた GPU Billboard マテリアル 2 種のコンパイル。Unity と Godot の GPU Billboard の描画は、両エンジンの GPU パーティクルが今のパッケージ（RenderSprite、renderer bindings v5）を再生できないため、共通インタープリターに移ってから確かめる。
-  - Recorded receipt: モジュール `GpuRecordedReceipt`（compute、カーネル `Seal`、3 エンジン）。3 つあった手書きのコピー（Unreal の usf、Unity の compute、Godot の GLSL）を置き換えた。違いだった点は、バッファの大きさを下限で確かめる（Unreal のバッファプールは切り上げる）、容量の上限を 1,000,000 にそろえる（エンジンごとの上限はホストが確かめる）、の 2 つにまとめた。SDK に `LIBRA_ATOMIC_OR` を追加し、`DeviceMemoryBarrier` を GLSL の `memoryBarrierBuffer` に読み替える。
-  - 確認: DXC、Godot のコンパイル（20 ソース）、Unreal の `Libra.GPU.*`（`InactiveRecording` が受け取り確認と frame selector を読み戻して確かめる）、Unity の compute のコンパイル。Godot の実行（`gpu_scope_smoke`）は、Godot の GPU パーティクルが Render Graph のスプライトを再生できるようになってから。
-  - GPU パーティクルのインタープリター: モジュール `GpuParticle`（シミュレーション、カーネル `Simulate`）と `GpuRenderGraph`（Render Graph、カーネル `Render`）、3 エンジン。どちらも `imports` で `GpuShared/GpuSupport.lsl`（数学とノイズ。手書きの `LibraGpuSupport.ush` / `.hlsl` の置き換え）と `GpuShared/GpuInterpreterCore.lsl`（粒子の構造体、レジスターの読み出し、粒子の外を読まない命令）を共有し、`GpuParticle` は World Field（`WorldField/WorldField.lsl`。リソースと定数は `WorldFieldData` / `WorldFieldWordCount` に改名）も差し込む。フローマップは 64 枚の `Texture2D`。記録したフレームの trace は `uint` 2 語ずつ（通った回数、生まれた回数）に変え、permutation をやめて `TraceCount = 0` で切る（使わないときは小さな代わりのバッファを渡す）。受け取り確認（`GpuRecordedReceipt`）と Unity の trace も同じ並びにした。
-  - Unreal は生成された `LibraGpuInterpreter.usf` / `LibraGpuRenderGraph.usf` を使う。手書きの `LibraGpuSupport.ush`、`LibraGpuExecutionTrace.ush`、テスト `Libra.GPU.Assets.CanonicalSharedShaderSupport` は削除。
-  - 確認: DXC、Godot のコンパイル（22 ソース）、Unreal の `Libra.GPU.*`（18 件。数学 / ノイズの正解値、FlowMap、InactiveRecording、Billboard を含む）、`Libra.Runtime.WorldField` / `GpuFieldReadback` / `AkiraField` / `GpuTopology` / `TopologyRibbon`。Unity のつなぎ（共通インタープリターへの切り替え）はこのあと。
-  - Godot のつなぎ: 手書きの `LgpkCompute.glsl.inc` を削除し、生成された `LibraGpuParticle.h` / `LibraGpuRenderGraph.h` を使う。シミュレーションは 128 バイトの push constant（Godot の RD は compute list を開いている間に buffer_update できないため）、Render Graph は別の compute list と 144 バイトの uniform buffer。フローマップはスロットごとの RGBA32F テクスチャ（候補の凍結はテクスチャのコピー）。Godot 独自のフローの符号化 1 / 2 と生成平面の座標は削除。renderer bindings v5（`RenderSprite`、`builtin:sprite`、`renderGraph`）だけを受け付け、Billboard は Render Graph の出力（位置、右、上、大きさ、色）を `render_state` テクスチャから読む（publish のパスが出力の行をテクスチャに写す）。ビューの行は今のビューポートのカメラを `renderViewFromHost` でエフェクトの空間に直したもの。
+  - Fluid 2D: モジュール `Fluid2D`（13 カーネル、3 エンジン）、`Fluid2DShading`（見た目の関数ライブラリ、3 エンジン）、`Fluid2DSurface`（Unreal の頂点 ID の描画パス）。C# の `Fluid2DShaders`（HLSL / GLSL を文字列で組み立てていたもの）と手書きの `LiberaFluid2DDisplay.usf` は削除。Unity と Godot の表示シェーダーは、頂点の扱い（エンジンのメッシュ）だけを持ち、見た目は `LiberaFluid2DShade` を呼ぶ。
+  - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（Godot 4.7.2 で全 18 ソース）、Unreal の `Libera.GPU.Fluid2D.*` と `Libera.Runtime.Spawnable.Fluid2DCompilerFixtures`、Godot の `fluid_2d_vorticity_smoke` / `fluid_2d_draw_consumers_smoke`。Godot の `fluid_2d_gpu_smoke` / `fluid_2d_models_smoke` は平面がほとんど描かれず失敗するが、変更前のコードでも同じ（別に直す）。
+  - Particle sprite: モジュール `ParticleSprite`（material、3 エンジン）。スプライトのタイムライン参照（`LiberaSpriteSample`、読み出しの `LiberaSpriteRead` はエンジン側が用意）、Billboard の角の位置（`LiberaParticleCorner`）、セル内の UV（`LiberaParticleSpriteUv`）。3 エンジンの GPU Billboard シェーダーはこれを呼び、粒子の取り出し方とカメラ行列だけを持つ。Godot の GPU Billboard は大きさが 2 倍になっていた（[-1, 1] の四角形に大きさをそのまま掛けていた）のが、CPU / Unreal / Unity と同じ半分の大きさにそろった。
+  - GLSL の補助関数（prelude）は `LIBERA_SDK_PRELUDE` で囲む。Godot の 1 つのマテリアルに生成ライブラリを複数入れられる（GPU Billboard は Procedural のマテリアルと Particle sprite を両方入れる）。
+  - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（19 ソース）、Unreal の `Libera.GPU.*`（19 件、BillboardFramebuffer と ParticleSpriteAnimation を含む）と `Libera.Runtime.ParticleSpriteAnimation`、Unity の built-in 用 Billboard のコンパイル、Godot で組み立てた GPU Billboard マテリアル 2 種のコンパイル。Unity と Godot の GPU Billboard の描画は、両エンジンの GPU パーティクルが今のパッケージ（RenderSprite、renderer bindings v5）を再生できないため、共通インタープリターに移ってから確かめる。
+  - Recorded receipt: モジュール `GpuRecordedReceipt`（compute、カーネル `Seal`、3 エンジン）。3 つあった手書きのコピー（Unreal の usf、Unity の compute、Godot の GLSL）を置き換えた。違いだった点は、バッファの大きさを下限で確かめる（Unreal のバッファプールは切り上げる）、容量の上限を 1,000,000 にそろえる（エンジンごとの上限はホストが確かめる）、の 2 つにまとめた。SDK に `LIBERA_ATOMIC_OR` を追加し、`DeviceMemoryBarrier` を GLSL の `memoryBarrierBuffer` に読み替える。
+  - 確認: DXC、Godot のコンパイル（20 ソース）、Unreal の `Libera.GPU.*`（`InactiveRecording` が受け取り確認と frame selector を読み戻して確かめる）、Unity の compute のコンパイル。Godot の実行（`gpu_scope_smoke`）は、Godot の GPU パーティクルが Render Graph のスプライトを再生できるようになってから。
+  - GPU パーティクルのインタープリター: モジュール `GpuParticle`（シミュレーション、カーネル `Simulate`）と `GpuRenderGraph`（Render Graph、カーネル `Render`）、3 エンジン。どちらも `imports` で `GpuShared/GpuSupport.lsl`（数学とノイズ。手書きの `LiberaGpuSupport.ush` / `.hlsl` の置き換え）と `GpuShared/GpuInterpreterCore.lsl`（粒子の構造体、レジスターの読み出し、粒子の外を読まない命令）を共有し、`GpuParticle` は World Field（`WorldField/WorldField.lsl`。リソースと定数は `WorldFieldData` / `WorldFieldWordCount` に改名）も差し込む。フローマップは 64 枚の `Texture2D`。記録したフレームの trace は `uint` 2 語ずつ（通った回数、生まれた回数）に変え、permutation をやめて `TraceCount = 0` で切る（使わないときは小さな代わりのバッファを渡す）。受け取り確認（`GpuRecordedReceipt`）と Unity の trace も同じ並びにした。
+  - Unreal は生成された `LiberaGpuInterpreter.usf` / `LiberaGpuRenderGraph.usf` を使う。手書きの `LiberaGpuSupport.ush`、`LiberaGpuExecutionTrace.ush`、テスト `Libera.GPU.Assets.CanonicalSharedShaderSupport` は削除。
+  - 確認: DXC、Godot のコンパイル（22 ソース）、Unreal の `Libera.GPU.*`（18 件。数学 / ノイズの正解値、FlowMap、InactiveRecording、Billboard を含む）、`Libera.Runtime.WorldField` / `GpuFieldReadback` / `AkiraField` / `GpuTopology` / `TopologyRibbon`。Unity のつなぎ（共通インタープリターへの切り替え）はこのあと。
+  - Godot のつなぎ: 手書きの `LgpkCompute.glsl.inc` を削除し、生成された `LiberaGpuParticle.h` / `LiberaGpuRenderGraph.h` を使う。シミュレーションは 128 バイトの push constant（Godot の RD は compute list を開いている間に buffer_update できないため）、Render Graph は別の compute list と 144 バイトの uniform buffer。フローマップはスロットごとの RGBA32F テクスチャ（候補の凍結はテクスチャのコピー）。Godot 独自のフローの符号化 1 / 2 と生成平面の座標は削除。renderer bindings v5（`RenderSprite`、`builtin:sprite`、`renderGraph`）だけを受け付け、Billboard は Render Graph の出力（位置、右、上、大きさ、色）を `render_state` テクスチャから読む（publish のパスが出力の行をテクスチャに写す）。ビューの行は今のビューポートのカメラを `renderViewFromHost` でエフェクトの空間に直したもの。
   - 確認: Godot の `RunGpuCanonical.ps1`（数学 / ノイズ 393 比較、失敗 0）、`gpu_scope_smoke`（Mobile / Forward+）、`fluid_2d_field_consumers_smoke`（Field の命令は「Fields」のメッセージで拒否）、`fluid_2d_draw_consumers_smoke` / `fluid_2d_vorticity_smoke`。`gpu_scope_smoke` は Godot 4.7.2 に合わせて直した（`Texture2DRD` は空の RID を入れても値が残るので、テクスチャが解放されたかで確かめる。0.2 m のスプライトに合わせたカメラ。選んだシーンの版の確認を 4.7.x に）。`fluid_2d_generated_smoke` は流体の dye が描かれない既知の問題（`fluid_2d_gpu_smoke` と同じ）で失敗する。
-  - エフェクトごとのシェーダー生成の削除: `LibraGpu.Core` の `ShaderEmitter`、`GpuShaderSupport`、`Shaders/LibraGpuSupport.hlsl`、`ShaderFormat` / `ShaderBindings` を削除。`CompiledGpuProgram` はパケットとメタデータだけを持ち、メタデータから `sourceHash`、`format`、`uniformBufferBytes`、`particleBuffer` / `uniformBuffer`、`uniforms`、`generatedFieldMappings`、カーネルの `entryPoint`、リソースの `shaderName` を外した。配信（`GpuProgramDelivery`）から `shaderSource` を、パッケージの GPU プログラムから `unityMetadataJson` / `unityShaderSource` を外し、エンジン共通の配信のキーを `"unreal"` から `"delivery"` に改名（`{"nodeId":"...","delivery":{...}}`）。エディターと MCP の書き出し形式は `json` / `packets` / `resources`。`LibraGpu.UnrealExport` のバンドルから `usf` を外した。`ValidateShaders.ps1`（エフェクトごとのシェーダーの DXC 検査）は削除。
-  - 確認: `LibraGpu.Core.Tests`（44 件）、.NET の全テスト（既知の 3 件以外は通る: GroupBoundary、PreviewProtocol、Timeline。いずれも今回の変更の前から）と `--gpu-editor` / `--fluid-2d` / `--topology` / `--world-fields` / `--engine-parity` など、Unreal の `Libra.GPU.*` 18 件と `Libra.Runtime.Spawnable` / `Gpu` / `GpuTopology` / `GpuFieldReadback` / `WorldField` / `TopologyRibbon` / `AkiraField`（`Spawnable.GpuFixture` と `RootGpuFixture` は、テストの進め方と兄弟ファイルの古さで以前から失敗）、ネイティブの `liberafx_spawnable_package_tests`、Godot の `gpu_scope_smoke` と `RunGpuCanonical.ps1`（393 比較、失敗 0）。
-  - Unity のつなぎ: エフェクトごとの compute とメタデータをやめ、共通インタープリターの `Resources/LibraGpuParticle.compute`（`Simulate`）と `LibraGpuRenderGraph.compute`（`Render`）をランタイムごとに複製して使う。プログラムは配信の JSON（`LibraGpuProgram.Parse`）。Unity の HLSL ダイアレクトはインラインのサンプラー（`_linear_clamp` 付きの名前）を使う。`Tools/GpuFixtureGenerator` は削除し、低レベルの確認の配信は `Tests -- --unity-gpu-fixtures`、数学 / ノイズ / FlowMap は `LibraGpuInterpreterProbe` で `.lgpk` を実行する。前から壊れていた点も直した: 受け取り確認のカーネル名（`Seal`）、選んだフレームの描画の登録、D3D12 で `_Operations` が空だと描画が飛ばされる件、古いフィクスチャ。
-  - CPU パーティクル: Unity（C ABI の `libra_render_graph_*`）と Godot（Core の `RenderGraphEvaluator`）とも、ペイロードの `renderGraph` を評価して四角形の角（中心、右、上、大きさ、色）を作る。`billboard` フラグは廃止。Godot は MultiMesh の各インスタンスの変換に角を入れ、エンジンの Billboard とシェーダーの owner 行列をやめた。
-  - 確認: Unity 7000.0.0a16 の `LibraGpuVerification`（D3D11 / D3D12）、Scoped、PlayMode（選んだフレームの確認は D3D12）、MathNoise、ParticleSprite カメラ 5 件、Fluid2D 全部、ParticleMaterial（CPU / GPU）。Godot の `particle_material_smoke`（Forward+ / Mobile）、`cpu_render_submission_smoke`（停止後の確認を、常に入る `simulation_*` キーに合わせて直した）、`sprite_smoke`。未実行: Unity の `LiberaFxSpawnableGpuIntegrationVerification` と Godot の `nested_cpu_render_smoke`（フィクスチャを作る手段が今はない）。
+  - エフェクトごとのシェーダー生成の削除: `LiberaGpu.Core` の `ShaderEmitter`、`GpuShaderSupport`、`Shaders/LiberaGpuSupport.hlsl`、`ShaderFormat` / `ShaderBindings` を削除。`CompiledGpuProgram` はパケットとメタデータだけを持ち、メタデータから `sourceHash`、`format`、`uniformBufferBytes`、`particleBuffer` / `uniformBuffer`、`uniforms`、`generatedFieldMappings`、カーネルの `entryPoint`、リソースの `shaderName` を外した。配信（`GpuProgramDelivery`）から `shaderSource` を、パッケージの GPU プログラムから `unityMetadataJson` / `unityShaderSource` を外し、エンジン共通の配信のキーを `"unreal"` から `"delivery"` に改名（`{"nodeId":"...","delivery":{...}}`）。エディターと MCP の書き出し形式は `json` / `packets` / `resources`。`LiberaGpu.UnrealExport` のバンドルから `usf` を外した。`ValidateShaders.ps1`（エフェクトごとのシェーダーの DXC 検査）は削除。
+  - 確認: `LiberaGpu.Core.Tests`（44 件）、.NET の全テスト（既知の 3 件以外は通る: GroupBoundary、PreviewProtocol、Timeline。いずれも今回の変更の前から）と `--gpu-editor` / `--fluid-2d` / `--topology` / `--world-fields` / `--engine-parity` など、Unreal の `Libera.GPU.*` 18 件と `Libera.Runtime.Spawnable` / `Gpu` / `GpuTopology` / `GpuFieldReadback` / `WorldField` / `TopologyRibbon` / `AkiraField`（`Spawnable.GpuFixture` と `RootGpuFixture` は、テストの進め方と兄弟ファイルの古さで以前から失敗）、ネイティブの `liberafx_spawnable_package_tests`、Godot の `gpu_scope_smoke` と `RunGpuCanonical.ps1`（393 比較、失敗 0）。
+  - Unity のつなぎ: エフェクトごとの compute とメタデータをやめ、共通インタープリターの `Resources/LiberaGpuParticle.compute`（`Simulate`）と `LiberaGpuRenderGraph.compute`（`Render`）をランタイムごとに複製して使う。プログラムは配信の JSON（`LiberaGpuProgram.Parse`）。Unity の HLSL ダイアレクトはインラインのサンプラー（`_linear_clamp` 付きの名前）を使う。`Tools/GpuFixtureGenerator` は削除し、低レベルの確認の配信は `Tests -- --unity-gpu-fixtures`、数学 / ノイズ / FlowMap は `LiberaGpuInterpreterProbe` で `.lgpk` を実行する。前から壊れていた点も直した: 受け取り確認のカーネル名（`Seal`）、選んだフレームの描画の登録、D3D12 で `_Operations` が空だと描画が飛ばされる件、古いフィクスチャ。
+  - CPU パーティクル: Unity（C ABI の `libera_render_graph_*`）と Godot（Core の `RenderGraphEvaluator`）とも、ペイロードの `renderGraph` を評価して四角形の角（中心、右、上、大きさ、色）を作る。`billboard` フラグは廃止。Godot は MultiMesh の各インスタンスの変換に角を入れ、エンジンの Billboard とシェーダーの owner 行列をやめた。
+  - 確認: Unity 7000.0.0a16 の `LiberaGpuVerification`（D3D11 / D3D12）、Scoped、PlayMode（選んだフレームの確認は D3D12）、MathNoise、ParticleSprite カメラ 5 件、Fluid2D 全部、ParticleMaterial（CPU / GPU）。Godot の `particle_material_smoke`（Forward+ / Mobile）、`cpu_render_submission_smoke`（停止後の確認を、常に入る `simulation_*` キーに合わせて直した）、`sprite_smoke`。未実行: Unity の `LiberaFxSpawnableGpuIntegrationVerification` と Godot の `nested_cpu_render_smoke`（フィクスチャを作る手段が今はない）。

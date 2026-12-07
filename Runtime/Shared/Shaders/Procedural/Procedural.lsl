@@ -1,5 +1,5 @@
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
-// Portable Libra shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 struct PixelOperation
 {
     uint kind;
@@ -10,7 +10,7 @@ struct PixelOperation
     float4 q;
     float4 r;
 };
-LIBRA_DECLARATIONS
+LIBERA_DECLARATIONS
 
 uint phash(int2 p, uint seed)
 {
@@ -54,9 +54,9 @@ float pcell(float2 p, uint seed, bool edge)
 {
     p = p - floor(p / 4096.0) * 4096.0;
     int2 i=int2(floor(p)); float nearest=16.0; float second=16.0;
-    LIBRA_UNROLL for(int y=-1;y<=1;++y)
+    LIBERA_UNROLL for(int y=-1;y<=1;++y)
     {
-        LIBRA_UNROLL for(int x=-1;x<=1;++x)
+        LIBERA_UNROLL for(int x=-1;x<=1;++x)
         {
             int2 cell=i+int2(x,y);
             float2 delta=float2(cell)+float2(punit(phash(cell,seed)),punit(phash(cell,seed^0x68bc21ebu)))-p;
@@ -73,7 +73,7 @@ float psmooth(float lo,float hi,float value)
 float pfractal(float2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
-    LIBRA_LOOP for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+    LIBERA_LOOP for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
         if(ridged) v=1.0-abs(2.0*v-1.0);
@@ -105,26 +105,26 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
     float4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
     return lanes[channel%4u];
 }
-LIBRA_INSERT(customRead)
-float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind LIBRA_CONTEXT_PARAMS)
+LIBERA_INSERT(customRead)
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
-    return LIBRA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
+    return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return float4(life>0.0?saturate(age/life):0.0,age,life,seed);
 }
-float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, ParticleMaterialValues particle LIBRA_CONTEXT_PARAMS)
+float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, ParticleMaterialValues particle LIBERA_CONTEXT_PARAMS)
 {
     float4 v=a;
-    float2 uv=a.xy*op.p.xy+LIBRA_CONST(LocalTime)*op.p.zw;
+    float2 uv=a.xy*op.p.xy+LIBERA_CONST(LocalTime)*op.p.zw;
     switch(op.kind)
     {
     case 0u: v=reg0; break;
     case 1u: v=op.p; break;
-    case 2u: v=LIBRA_SPLAT4(LIBRA_CONST(LocalTime)); break;
+    case 2u: v=LIBERA_SPLAT4(LIBERA_CONST(LocalTime)); break;
     case 3u:
     {
         float angle=op.q.x*.0174532925199433;
@@ -132,17 +132,17 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         v.xy=float2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y)+op.q.yz+op.p.zw;
         break;
     }
-    case 4u: v=LIBRA_SPLAT4(dot(a.xy,op.p.xy)+op.p.z); break;
-    case 5u: v=LIBRA_SPLAT4(length(a.xy-op.p.xy)*op.p.z); break;
-    case 6u: v=LIBRA_SPLAT4(1.0-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
-    case 7u: v=LIBRA_SPLAT4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
-    case 8u: v=LIBRA_SPLAT4(fmod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2.0)); break;
-    case 9u: v=LIBRA_SPLAT4(pvalue(uv,op.seed)); break;
-    case 10u: v=LIBRA_SPLAT4(pgrad(uv,op.seed)); break;
-    case 11u: v=LIBRA_SPLAT4(pcell(uv,op.seed,false)); break;
-    case 12u: v=LIBRA_SPLAT4(pcell(uv,op.seed,true)); break;
-    case 13u: v=LIBRA_SPLAT4(pfractal(uv,op,false)); break;
-    case 14u: v=LIBRA_SPLAT4(pfractal(uv,op,true)); break;
+    case 4u: v=LIBERA_SPLAT4(dot(a.xy,op.p.xy)+op.p.z); break;
+    case 5u: v=LIBERA_SPLAT4(length(a.xy-op.p.xy)*op.p.z); break;
+    case 6u: v=LIBERA_SPLAT4(1.0-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
+    case 7u: v=LIBERA_SPLAT4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
+    case 8u: v=LIBERA_SPLAT4(fmod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2.0)); break;
+    case 9u: v=LIBERA_SPLAT4(pvalue(uv,op.seed)); break;
+    case 10u: v=LIBERA_SPLAT4(pgrad(uv,op.seed)); break;
+    case 11u: v=LIBERA_SPLAT4(pcell(uv,op.seed,false)); break;
+    case 12u: v=LIBERA_SPLAT4(pcell(uv,op.seed,true)); break;
+    case 13u: v=LIBERA_SPLAT4(pfractal(uv,op,false)); break;
+    case 14u: v=LIBERA_SPLAT4(pfractal(uv,op,true)); break;
     case 15u: v=float4((pvalue(uv+float2(0,.01),op.seed)-pvalue(uv-float2(0,.01),op.seed))/.02,
         -(pvalue(uv+float2(.01,0),op.seed)-pvalue(uv-float2(.01,0),op.seed))/.02,0,1); break;
     case 16u: v.xy=a.xy+(b.xy-op.p.yy)*op.p.x; break;
@@ -152,12 +152,12 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
     case 20u: v=min(a,b); break;
     case 21u: v=max(a,b); break;
     case 22u: v=lerp(a,b,op.p.x); break;
-    case 23u: v=pow(max(a,LIBRA_SPLAT4(1e-6)),LIBRA_SPLAT4(clamp(op.p.x,-32.0,32.0))); break;
+    case 23u: v=pow(max(a,LIBERA_SPLAT4(1e-6)),LIBERA_SPLAT4(clamp(op.p.x,-32.0,32.0))); break;
     case 24u: v=saturate(a); break;
     case 25u: v=1.0-a; break;
     case 26u: v=float4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;
     case 27u: v=lerp(op.p,op.q,psmooth(op.r.x,op.r.y,a.x)); break;
-    case 28u: v=LIBRA_SPLAT4(a[min(uint(op.p.x),3u)]); break;
+    case 28u: v=LIBERA_SPLAT4(a[min(uint(op.p.x),3u)]); break;
     case 29u: v.w=a.w*b.x; break;
     case 33u: v=particle.standard.xxxx; break;
     case 34u: v=particle.standard.yyyy; break;
@@ -169,12 +169,12 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         float4 block=op.p.x<.5?particle.custom0:op.p.x<1.5?particle.custom1:op.p.x<2.5?particle.custom2:particle.custom3;
         uint lane=min(uint(op.p.y),3u); uint width=min(uint(op.p.z),4u);
         v=float4(0,0,0,0);
-        LIBRA_UNROLL for(uint c=0u;c<4u;++c)
+        LIBERA_UNROLL for(uint c=0u;c<4u;++c)
         {
             if(op.p.w!=2.0 && (width==1u || c<width))
             {
                 uint component=width==1u?0u:c;
-                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component]) LIBRA_CONTEXT_ARGS):block[min(lane+component,3u)];
+                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component]) LIBERA_CONTEXT_ARGS):block[min(lane+component,3u)];
             }
         }
         break;
@@ -192,38 +192,38 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
     case 30u:
         switch(uint(op.p.x))
         {
-        case 0u: v=LIBRA_SAMPLE_LEVEL(Texture0,a.xy,0); break;
-        case 1u: v=LIBRA_SAMPLE_LEVEL(Texture1,a.xy,0); break;
-        case 2u: v=LIBRA_SAMPLE_LEVEL(Texture2,a.xy,0); break;
-        default: v=LIBRA_SAMPLE_LEVEL(Texture3,a.xy,0); break;
+        case 0u: v=LIBERA_SAMPLE_LEVEL(Texture0,a.xy,0); break;
+        case 1u: v=LIBERA_SAMPLE_LEVEL(Texture1,a.xy,0); break;
+        case 2u: v=LIBERA_SAMPLE_LEVEL(Texture2,a.xy,0); break;
+        default: v=LIBERA_SAMPLE_LEVEL(Texture3,a.xy,0); break;
         }
         break;
     default: break;
     }
     return v;
 }
-float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle LIBRA_CONTEXT_PARAMS)
+float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle LIBERA_CONTEXT_PARAMS)
 {
     if(limit==0u) return suv.x;
     float4 sub[33]; sub[0]=float4(suv,0,1);
-    LIBRA_LOOP for(uint j=0u;j<min(limit,32u);++j)
+    LIBERA_LOOP for(uint j=0u;j<min(limit,32u);++j)
     {
-        PixelOperation sop=LIBRA_LOAD(Operations,j);
+        PixelOperation sop=LIBERA_LOAD(Operations,j);
         float4 sv;
         if(sop.kind==41u || sop.kind==42u)
             sv=float4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
         else if(sop.kind==32u) sv=sub[min(sop.inputA,j)];
-        else sv=EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle LIBRA_CONTEXT_ARGS);
-        sub[j+1u]=pfinite(sv)?clamp(sv,LIBRA_SPLAT4(-65504.0),LIBRA_SPLAT4(65504.0)):float4(0,0,0,0);
+        else sv=EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle LIBERA_CONTEXT_ARGS);
+        sub[j+1u]=pfinite(sv)?clamp(sv,LIBERA_SPLAT4(-65504.0),LIBERA_SPLAT4(65504.0)):float4(0,0,0,0);
     }
     return sub[min(limit,32u)].x;
 }
-float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBRA_CONTEXT_PARAMS)
+float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_PARAMS)
 {
     float4 regs[33]; regs[0]=float4(uv,0,1);
-    LIBRA_LOOP for(uint i=0u;i<min(LIBRA_CONST(OperationCount),32u);++i)
+    LIBERA_LOOP for(uint i=0u;i<min(LIBERA_CONST(OperationCount),32u);++i)
     {
-        PixelOperation op=LIBRA_LOAD(Operations,i);
+        PixelOperation op=LIBERA_LOAD(Operations,i);
         float4 v;
         if(op.kind==41u || op.kind==42u)
             v=float4(regs[min(op.inputA,i)].x,regs[min(op.inputB,i)].x,regs[min(uint(op.p.x),i)].x,op.kind==42u?regs[min(uint(op.p.y),i)].x:0.0);
@@ -232,29 +232,29 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBRA_CONTEXT_PA
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
             float flipY=op.p.z>=.5?1.0:-1.0;
-            float hL=EvalHeightAt(regs[0].xy-float2(eps,0),op.inputA,particle LIBRA_CONTEXT_ARGS);
-            float hR=EvalHeightAt(regs[0].xy+float2(eps,0),op.inputA,particle LIBRA_CONTEXT_ARGS);
-            float hD=EvalHeightAt(regs[0].xy-float2(0,eps),op.inputA,particle LIBRA_CONTEXT_ARGS);
-            float hU=EvalHeightAt(regs[0].xy+float2(0,eps),op.inputA,particle LIBRA_CONTEXT_ARGS);
+            float hL=EvalHeightAt(regs[0].xy-float2(eps,0),op.inputA,particle LIBERA_CONTEXT_ARGS);
+            float hR=EvalHeightAt(regs[0].xy+float2(eps,0),op.inputA,particle LIBERA_CONTEXT_ARGS);
+            float hD=EvalHeightAt(regs[0].xy-float2(0,eps),op.inputA,particle LIBERA_CONTEXT_ARGS);
+            float hU=EvalHeightAt(regs[0].xy+float2(0,eps),op.inputA,particle LIBERA_CONTEXT_ARGS);
             float3 n=normalize(float3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
             v=float4(n*.5+.5,1.0);
         }
         else
         {
-            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle LIBRA_CONTEXT_ARGS);
+            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle LIBERA_CONTEXT_ARGS);
         }
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        regs[i+1u]=pfinite(v)?clamp(v,LIBRA_SPLAT4(-65504.0),LIBRA_SPLAT4(65504.0)):float4(0,0,0,0);
+        regs[i+1u]=pfinite(v)?clamp(v,LIBERA_SPLAT4(-65504.0),LIBERA_SPLAT4(65504.0)):float4(0,0,0,0);
     }
-    return regs[min(min(LIBRA_CONST(OutputRegister),LIBRA_CONST(OperationCount)),32u)];
+    return regs[min(min(LIBERA_CONST(OutputRegister),LIBERA_CONST(OperationCount)),32u)];
 }
-LIBRA_KERNELS
+LIBERA_KERNELS
 void GenerateMain(uint3 id)
 {
-    if(id.x>=LIBRA_CONST(Resolution) || id.y>=LIBRA_CONST(Resolution)) return;
+    if(id.x>=LIBERA_CONST(Resolution) || id.y>=LIBERA_CONST(Resolution)) return;
     ParticleMaterialValues particle;
     particle.index=0.0;
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
-    LIBRA_STORE(Output,id.xy,EvaluatePixel((float2(id.xy)+.5)/float(LIBRA_CONST(Resolution)),particle LIBRA_CONTEXT_ARGS));
+    LIBERA_STORE(Output,id.xy,EvaluatePixel((float2(id.xy)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }

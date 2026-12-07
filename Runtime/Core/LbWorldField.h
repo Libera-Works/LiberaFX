@@ -52,7 +52,7 @@ struct Definition final
     Shape shape = Shape::Points;
     std::uint32_t maxSources = 4096;
     std::array<double, 3> offset{};
-    // Memory (W4, world-layers.md §4.5), Collect Libra Particles only: the
+    // Memory (W4, world-layers.md §4.5), Collect Libera Particles only: the
     // Field remembers each collected particle that came within radius of its
     // center (offset): when it came in and in which order. A particle that has
     // been outside (or gone) for longer than forget seconds is forgotten.
@@ -77,7 +77,7 @@ struct SourceSet final
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
     std::vector<std::uint64_t> ids; // one per point
-    // W6-3: set when a Collect Libra Particles definition matched this source in a
+    // W6-3: set when a Collect Libera Particles definition matched this source in a
     // bind (GPU sources reduce and read back only while something collects them).
     bool *collected = nullptr;
 };

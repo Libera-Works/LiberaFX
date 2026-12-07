@@ -70,11 +70,11 @@ template <class T> struct AlignedAllocator {
 struct NativeGeneratorPool;
 struct SpawnContext {
   std::shared_ptr<NativeGeneratorPool> owner;
-  LibraSpawnableBinding binding{};
+  LiberaSpawnableBinding binding{};
 };
 struct SpawnSignalInputContext {
   std::shared_ptr<NativeGeneratorPool> owner;
-  LibraSpawnableSignalInputBinding binding{};
+  LiberaSpawnableSignalInputBinding binding{};
 };
 struct NativeProgram {
   std::vector<std::uint8_t> bytes;
@@ -153,62 +153,62 @@ struct NativeSpawnableHost final {
 };
 
 extern std::mutex registryMutex;
-extern std::unordered_map<LibraProgram, std::shared_ptr<NativeProgram>>
+extern std::unordered_map<LiberaProgram, std::shared_ptr<NativeProgram>>
     programs;
-extern std::unordered_map<LibraInstance, std::unique_ptr<NativeInstance>>
+extern std::unordered_map<LiberaInstance, std::unique_ptr<NativeInstance>>
     instances;
-extern std::unordered_map<LibraGeneratorPool,
+extern std::unordered_map<LiberaGeneratorPool,
                           std::shared_ptr<NativeGeneratorPool>>
     generatorPools;
-extern std::unordered_map<LibraSpawnableHostHandle, NativeSpawnableHost>
+extern std::unordered_map<LiberaSpawnableHostHandle, NativeSpawnableHost>
     spawnableHosts;
 extern std::uint64_t nextHandle;
 void reserveSpawnableHostHandles(std::size_t additionalPoolCapacity = 0);
-auto releasePooledSpawnableHost(LibraSpawnableHostHandle handle) -> LibraResult;
+auto releasePooledSpawnableHost(LiberaSpawnableHostHandle handle) -> LiberaResult;
 
-auto toLibraResult(liberafx::Result result) noexcept -> LibraResult;
-auto findInstance(LibraInstance handle) -> NativeInstance *;
-auto findSpawnableHost(LibraSpawnableHostHandle handle)
+auto toLiberaResult(liberafx::Result result) noexcept -> LiberaResult;
+auto findInstance(LiberaInstance handle) -> NativeInstance *;
+auto findSpawnableHost(LiberaSpawnableHostHandle handle)
     -> liberafx::SpawnableHost *;
-auto ownedSpawnableHost(LibraSpawnableHostHandle handle,
-                        liberafx::SpawnableHost *&out) -> LibraResult;
+auto ownedSpawnableHost(LiberaSpawnableHostHandle handle,
+                        liberafx::SpawnableHost *&out) -> LiberaResult;
 auto readSpawnableScope(std::uint32_t kind, const std::uint8_t *container,
-                        LibraGeneratorInstance instance,
+                        LiberaGeneratorInstance instance,
                         liberafx::SpawnableScope &out) -> bool;
 auto inlineEnqueue(void *context, liberafx::Job job, void *data) noexcept -> bool;
-auto checkValues(NativeInstance &native, const LibraBinding *bindings,
-                 std::uint32_t count, LibraValue *out) -> LibraResult;
-auto readValues(NativeInstance &native, const LibraBinding *bindings,
-                std::uint32_t count, LibraValue *out) -> LibraResult;
+auto checkValues(NativeInstance &native, const LiberaBinding *bindings,
+                 std::uint32_t count, LiberaValue *out) -> LiberaResult;
+auto readValues(NativeInstance &native, const LiberaBinding *bindings,
+                std::uint32_t count, LiberaValue *out) -> LiberaResult;
 auto parameterValueType(const NativeInstance &native,
                         const liberafx::ParameterHandle &handle,
-                        LibraValueType &outType) noexcept -> LibraResult;
+                        LiberaValueType &outType) noexcept -> LiberaResult;
 
 template <class Function>
-auto guarded(Function function) noexcept -> LibraResult {
+auto guarded(Function function) noexcept -> LiberaResult {
   try {
     auto lock = std::lock_guard<std::mutex>(registryMutex);
     return function();
   } catch (const std::bad_alloc &) {
-    return LIBRA_OUT_OF_MEMORY;
+    return LIBERA_OUT_OF_MEMORY;
   } catch (...) {
-    return LIBRA_INTERNAL_ERROR;
+    return LIBERA_INTERNAL_ERROR;
   }
 }
 template <class Function>
-auto guardedSpawnable(LibraSpawnableHostHandle handle, Function function,
-                      bool evaluates = false) noexcept -> LibraResult {
-  return guarded([&]() -> LibraResult {
+auto guardedSpawnable(LiberaSpawnableHostHandle handle, Function function,
+                      bool evaluates = false) noexcept -> LiberaResult {
+  return guarded([&]() -> LiberaResult {
     auto found = spawnableHosts.find(handle);
     if (found == spawnableHosts.end())
-      return LIBRA_INVALID_HANDLE;
+      return LIBERA_INVALID_HANDLE;
     auto &owner = found->second;
     if (owner.ownerThread != std::this_thread::get_id()) {
-      return LIBRA_BUSY;
+      return LIBERA_BUSY;
     }
 #if defined(_WIN32)
     if (owner.debug && (owner.debug->job.pending() || evaluates)) {
-      return LIBRA_BUSY;
+      return LIBERA_BUSY;
     }
 #else
     (void)evaluates;

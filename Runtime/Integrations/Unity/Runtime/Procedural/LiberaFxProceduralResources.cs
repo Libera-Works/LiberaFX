@@ -110,16 +110,16 @@ namespace LiberaFx.Unity
             }
             else
             {
-                var operations = new LibraPixelOperation[recipe.operations.Length];
+                var operations = new LiberaPixelOperation[recipe.operations.Length];
                 for (var i = 0; i < operations.Length; ++i)
                 {
                     var stage = recipe.operations[i]; Merge(stage.id, stage.values); stage.id = "";
-                    operations[i] = new LibraPixelOperation { kind = stage.kind, inputA = stage.inputA, inputB = stage.inputB, seed = stage.seed,
+                    operations[i] = new LiberaPixelOperation { kind = stage.kind, inputA = stage.inputA, inputB = stage.inputB, seed = stage.seed,
                         a = LiberaFxProceduralValues.Block(stage.values, 0, 12), b = LiberaFxProceduralValues.Block(stage.values, 1, 12), c = LiberaFxProceduralValues.Block(stage.values, 2, 12) };
                 }
-                var program = new LibraPixelProgram { version = 1, domain = payload.kind == "ProceduralMaterial" ? 1u : 0u,
+                var program = new LiberaPixelProgram { version = 1, domain = payload.kind == "ProceduralMaterial" ? 1u : 0u,
                     operationCount = (uint)operations.Length, outputRegister = recipe.outputRegister };
-                LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_pixel_validate(ref program, operations, (uint)operations.Length, out var time));
+                LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_pixel_validate(ref program, operations, (uint)operations.Length, out var time));
                 if (time != 0) return null;
             }
             // Dictionary hashes accelerate lookup; complete canonical settings remain the equality key.
@@ -135,15 +135,15 @@ namespace LiberaFx.Unity
         internal RenderTexture texture;
         internal Vector3 pivot;
         internal ulong revision;
-        private LibraProceduralDescriptor descriptor;
-        private LibraProceduralModifier[] modifiers;
-        private LibraPixelOperation[] operations;
+        private LiberaProceduralDescriptor descriptor;
+        private LiberaProceduralModifier[] modifiers;
+        private LiberaPixelOperation[] operations;
         private readonly List<LiberaFxProceduralBinding> bindings = new List<LiberaFxProceduralBinding>();
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
         private readonly Texture[] fragmentTextures = new Texture[4];
         private readonly ulong[] dependencyRevisions = new ulong[4];
         private IntPtr native;
-        private LibraProceduralVertex[] vertices;
+        private LiberaProceduralVertex[] vertices;
         private UploadVertex[] uploadVertices;
         private struct UploadVertex
         {
@@ -174,17 +174,17 @@ namespace LiberaFx.Unity
             var recipe = payload.recipe;
             if (model)
             {
-                descriptor = new LibraProceduralDescriptor { version = 1, shape = (uint)recipe.shape,
+                descriptor = new LiberaProceduralDescriptor { version = 1, shape = (uint)recipe.shape,
                     segmentsU = recipe.segmentsU, segmentsV = recipe.segmentsV,
                     size = LiberaFxProceduralValues.Vector(recipe.size), innerRadius = recipe.innerRadius,
                     sweepDegrees = recipe.sweepDegrees, turns = recipe.turns, tubeRadius = recipe.tubeRadius,
                     pivotMode = recipe.pivotMode, pivot = LiberaFxProceduralValues.Vector(recipe.pivot),
                     pivotVertex = recipe.pivotVertex, flags = (recipe.capped ? 1u : 0u) | 2u | (recipe.animatedBase ? 12u : 0u) };
-                modifiers = new LibraProceduralModifier[recipe.modifiers.Length];
+                modifiers = new LiberaProceduralModifier[recipe.modifiers.Length];
                 for (var i = 0; i < modifiers.Length; ++i)
                 {
                     var m = recipe.modifiers[i];
-                    modifiers[i] = new LibraProceduralModifier { kind = (uint)m.kind, axis = (uint)m.axis, flags = m.flags,
+                    modifiers[i] = new LiberaProceduralModifier { kind = (uint)m.kind, axis = (uint)m.axis, flags = m.flags,
                         count = m.count, seed = m.seed, a = LiberaFxProceduralValues.Block(m.values, 0, 16),
                         b = LiberaFxProceduralValues.Block(m.values, 1, 16), c = LiberaFxProceduralValues.Block(m.values, 2, 16),
                         d = LiberaFxProceduralValues.Block(m.values, 3, 16) };
@@ -201,16 +201,16 @@ namespace LiberaFx.Unity
                     }
                 }
                 // Connected inputs are initialized from their saved defaults before the first VM frame.
-                LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_predict(ref descriptor,
+                LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_predict(ref descriptor,
                     modifiers, (uint)modifiers.Length, out var counts));
                 statistics?.ReserveProcedural((long)counts.retainedBytes);
                 reservedBytes = (long)counts.retainedBytes;
                 try
                 {
-                    LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_create(ref descriptor,
+                    LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_create(ref descriptor,
                         modifiers, (uint)modifiers.Length, out native));
-                    LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_view(native, out var view));
-                    vertices = new LibraProceduralVertex[view.vertexCount]; indices = new uint[view.indexCount];
+                    LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_view(native, out var view));
+                    vertices = new LiberaProceduralVertex[view.vertexCount]; indices = new uint[view.indexCount];
                     uploadVertices = new UploadVertex[view.vertexCount];
                     mesh = new Mesh { name = "Libera FX Procedural Model" };
                     if ((descriptor.flags & 12) != 0) mesh.MarkDynamic();
@@ -228,11 +228,11 @@ namespace LiberaFx.Unity
             }
             else
             {
-                operations = new LibraPixelOperation[recipe.operations.Length];
+                operations = new LiberaPixelOperation[recipe.operations.Length];
                 for (var i = 0; i < operations.Length; ++i)
                 {
                     var op = recipe.operations[i];
-                    operations[i] = new LibraPixelOperation { kind = op.kind, inputA = op.inputA, inputB = op.inputB, seed = op.seed,
+                    operations[i] = new LiberaPixelOperation { kind = op.kind, inputA = op.inputA, inputB = op.inputB, seed = op.seed,
                         a = LiberaFxProceduralValues.Block(op.values, 0, 12), b = LiberaFxProceduralValues.Block(op.values, 1, 12), c = LiberaFxProceduralValues.Block(op.values, 2, 12) };
                     Bind(op.id, i, 3);
                 }
@@ -241,7 +241,7 @@ namespace LiberaFx.Unity
                 ValidatePixel();
                 if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
                     throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
-                var source = Resources.Load<ComputeShader>("LibraProcedural");
+                var source = Resources.Load<ComputeShader>("LiberaProcedural");
                 if (!source) throw new InvalidOperationException("Shipped procedural compute shader is missing.");
                 var bytes = (long)recipe.resolution * recipe.resolution * 8 + operations.Length * 64 * 4;
                 statistics?.ReserveProcedural(bytes); reservedBytes = bytes;
@@ -309,11 +309,11 @@ namespace LiberaFx.Unity
             }
             if (model)
             {
-                LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_evaluate(native, ref descriptor,
+                LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_evaluate(native, ref descriptor,
                     modifiers, (uint)modifiers.Length, time, out var changed));
                 if (changed != 0)
                 {
-                    LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_view(native, out var view)); Upload(view);
+                    LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_view(native, out var view)); Upload(view);
                 }
             }
             else
@@ -335,9 +335,9 @@ namespace LiberaFx.Unity
         }
         private void ValidatePixel()
         {
-            var program = new LibraPixelProgram { version = 1, domain = definition.kind == "ProceduralMaterial" ? 1u : 0u,
+            var program = new LiberaPixelProgram { version = 1, domain = definition.kind == "ProceduralMaterial" ? 1u : 0u,
                 operationCount = (uint)operations.Length, outputRegister = definition.recipe.outputRegister };
-            LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_pixel_validate(ref program, operations,
+            LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_pixel_validate(ref program, operations,
                 (uint)operations.Length, out usesTime));
             if (connected)
             {
@@ -359,14 +359,14 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < 4; ++slot)
                 material.SetTexture("_Texture" + slot, fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }
-        private void Upload(LibraProceduralView view)
+        private void Upload(LiberaProceduralView view)
         {
             if (view.vertexCount != vertices.Length || view.indexCount != indices.Length)
                 throw new InvalidOperationException("Procedural topology changed during playback.");
             var flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
             if (vertexRevision != view.vertexRevision)
             {
-                LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_copy_vertices(native, vertices, view.vertexCount));
+                LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_copy_vertices(native, vertices, view.vertexCount));
                 for (var i = 0; i < vertices.Length; ++i)
                 {
                     var v = vertices[i];
@@ -378,7 +378,7 @@ namespace LiberaFx.Unity
             }
             if (indexRevision != view.indexRevision)
             {
-                LiberaFxProceduralValues.Check(LibraProceduralNative.libra_procedural_model_copy_indices(native, indices, view.indexCount));
+                LiberaFxProceduralValues.Check(LiberaProceduralNative.libera_procedural_model_copy_indices(native, indices, view.indexCount));
                 mesh.SetIndexBufferData(indices, 0, 0, indices.Length, flags); indexRevision = view.indexRevision;
                 mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, indices.Length, MeshTopology.Triangles), flags);
@@ -391,7 +391,7 @@ namespace LiberaFx.Unity
             if (disposed || --leases > 0) return;
             disposed = true;
             if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
-            if (native != IntPtr.Zero) { LibraProceduralNative.libra_procedural_model_release(native); native = IntPtr.Zero; }
+            if (native != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_model_release(native); native = IntPtr.Zero; }
             operationBuffer?.Dispose(); operationBuffer = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
             if (compute) { Destroy(compute); compute = null; }

@@ -40,31 +40,31 @@ static void prune(std::unordered_map<std::string, std::weak_ptr<const T>>& cache
     }
 }
 
-static auto topologyKey(const LibraProceduralModelDescriptor& d,
-    const LibraProceduralModelModifier* modifiers, std::uint32_t count) -> std::string
+static auto topologyKey(const LiberaProceduralModelDescriptor& d,
+    const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> std::string
 {
     auto key = std::string{};
     keyAppend(key, d.shape);
     keyAppend(key, d.segmentsU);
     keyAppend(key, d.segmentsV);
-    keyAppend(key, d.flags & LIBRA_PROCEDURAL_CAPPED);
+    keyAppend(key, d.flags & LIBERA_PROCEDURAL_CAPPED);
     for (auto i = 0u; i < count; ++i)
     {
         const auto& m = modifiers[i];
         keyAppend(key, m.kind);
-        keyAppend(key, m.flags & (LIBRA_MOD_ENABLED | LIBRA_MOD_MIRROR_KEEP_ORIGINAL));
+        keyAppend(key, m.flags & (LIBERA_MOD_ENABLED | LIBERA_MOD_MIRROR_KEEP_ORIGINAL));
         keyAppend(key, m.count);
     }
     return key;
 }
 
-static auto usesTime(const LibraProceduralModelModifier* modifiers, std::size_t count) -> bool
+static auto usesTime(const LiberaProceduralModelModifier* modifiers, std::size_t count) -> bool
 {
     for (auto i = std::size_t{}; i < count; ++i)
     {
         const auto& m = modifiers[i];
-        if ((m.flags & LIBRA_MOD_ENABLED) != 0 &&
-            (m.kind == LIBRA_MOD_WAVE || m.kind == LIBRA_MOD_NOISE) && m.values[0] != 0 && m.values[3] != 0)
+        if ((m.flags & LIBERA_MOD_ENABLED) != 0 &&
+            (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[0] != 0 && m.values[3] != 0)
         {
             return true;
         }
@@ -74,13 +74,13 @@ static auto usesTime(const LibraProceduralModelModifier* modifiers, std::size_t 
 
 static auto geometryBytes(const Geometry& geometry) -> std::uint64_t
 {
-    return geometry.vertices.capacity() * sizeof(LibraProceduralModelVertex) +
+    return geometry.vertices.capacity() * sizeof(LiberaProceduralModelVertex) +
         geometry.indices.capacity() * sizeof(std::uint32_t);
 }
 
 static auto definitionBytes(const Definition& definition) -> std::uint64_t
 {
-    auto bytes = definition.plan->retainedBytes + definition.modifiers.capacity() * sizeof(LibraProceduralModelModifier);
+    auto bytes = definition.plan->retainedBytes + definition.modifiers.capacity() * sizeof(LiberaProceduralModelModifier);
     if (definition.baseGeometry)
     {
         bytes += geometryBytes(*definition.baseGeometry);
@@ -96,9 +96,9 @@ static auto definitionBytes(const Definition& definition) -> std::uint64_t
     return bytes;
 }
 
-static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
-    const LibraProceduralModelModifier* modifiers, std::uint32_t count,
-    std::shared_ptr<const Definition>& result, bool& topologyBuilt, bool& geometryBuilt) -> LibraResult
+static auto obtainDefinition(const LiberaProceduralModelDescriptor& descriptor,
+    const LiberaProceduralModelModifier* modifiers, std::uint32_t count,
+    std::shared_ptr<const Definition>& result, bool& topologyBuilt, bool& geometryBuilt) -> LiberaResult
 {
     auto key = std::string{};
     keyAppend(key, descriptor);
@@ -114,7 +114,7 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
             result = found->second.lock();
             if (result)
             {
-                return LIBRA_OK;
+                return LIBERA_OK;
             }
         }
     }
@@ -132,12 +132,12 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
     {
         auto created = std::make_shared<Plan>();
         auto status = buildBase(descriptor, *created);
-        if (status != LIBRA_OK)
+        if (status != LIBERA_OK)
         {
             return status;
         }
         status = compileStages(modifiers, count, *created);
-        if (status != LIBRA_OK)
+        if (status != LIBERA_OK)
         {
             return status;
         }
@@ -169,18 +169,18 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
     auto base = std::make_shared<Geometry>();
     geometryBuilt = true;
     auto status = generateBase(descriptor, *plan, work, *base);
-    if (status != LIBRA_OK)
+    if (status != LIBERA_OK)
     {
         return status;
     }
     definition->baseGeometry = base;
-    if ((descriptor.flags & LIBRA_PROCEDURAL_ANIMATED_BASE) == 0)
+    if ((descriptor.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) == 0)
     {
         while (definition->staticPrefix < plan->stages.size())
         {
             const auto& m = modifiers[plan->stages[definition->staticPrefix].modifierIndex];
-            if ((m.flags & LIBRA_MOD_ANIMATED) != 0 ||
-                ((m.kind == LIBRA_MOD_WAVE || m.kind == LIBRA_MOD_NOISE) && m.values[3] != 0))
+            if ((m.flags & LIBERA_MOD_ANIMATED) != 0 ||
+                ((m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[3] != 0))
             {
                 break;
             }
@@ -197,7 +197,7 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
             prefix->vertices.reserve(topology->vertexCount);
             prefix->indices.reserve(topology->indices.size());
             status = evaluate(*definition, descriptor, modifiers, 0, work, *prefix, definition->staticPrefix);
-            if (status != LIBRA_OK)
+            if (status != LIBERA_OK)
             {
                 return status;
             }
@@ -211,20 +211,20 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
     else
     {
         status = evaluate(*definition, descriptor, modifiers, 0, work, *initial);
-        if (status != LIBRA_OK)
+        if (status != LIBERA_OK)
         {
             return status;
         }
     }
     definition->initial = initial;
-    if ((descriptor.flags & LIBRA_PROCEDURAL_ANIMATED_BASE) == 0 && definition->staticPrefix == plan->stages.size())
+    if ((descriptor.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) == 0 && definition->staticPrefix == plan->stages.size())
     {
         definition->prefix = initial;
     }
     definition->id = nextId.fetch_add(1, std::memory_order_relaxed);
-    if (definitionBytes(*definition) > LIBRA_PROCEDURAL_MAX_WORK_BYTES)
+    if (definitionBytes(*definition) > LIBERA_PROCEDURAL_MAX_WORK_BYTES)
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     {
         const auto lock = std::lock_guard<std::mutex>{cacheMutex};
@@ -240,10 +240,10 @@ static auto obtainDefinition(const LibraProceduralModelDescriptor& descriptor,
             }
         }
     }
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-static void initializeInstance(LibraProceduralModelInstance& instance, std::shared_ptr<const Definition> definition)
+static void initializeInstance(LiberaProceduralModelInstance& instance, std::shared_ptr<const Definition> definition)
 {
     instance.definition = std::move(definition);
     instance.sharedGeometry = instance.definition->initial;
@@ -251,33 +251,33 @@ static void initializeInstance(LibraProceduralModelInstance& instance, std::shar
     instance.previousDescriptor = instance.definition->descriptor;
     instance.previousModifiers = instance.definition->modifiers;
     instance.stats.sharedDefinitionBytes = definitionBytes(*instance.definition);
-    if ((instance.previousDescriptor.flags & LIBRA_PROCEDURAL_ANIMATED) != 0)
+    if ((instance.previousDescriptor.flags & LIBERA_PROCEDURAL_ANIMATED) != 0)
     {
         allocateWork(*instance.definition->plan, instance.work, instance.published);
         allocateWork(*instance.definition->plan, instance.work, instance.staging);
     }
-    instance.stats.retainedBytes = sizeof(instance) + instance.previousModifiers.capacity() * sizeof(LibraProceduralModelModifier) +
+    instance.stats.retainedBytes = sizeof(instance) + instance.previousModifiers.capacity() * sizeof(LiberaProceduralModelModifier) +
         geometryBytes(instance.published) + geometryBytes(instance.staging);
     for (const auto& vertices : instance.work.vertices)
     {
-        instance.stats.retainedBytes += vertices.capacity() * sizeof(LibraProceduralModelVertex);
+        instance.stats.retainedBytes += vertices.capacity() * sizeof(LiberaProceduralModelVertex);
     }
     instance.stats.retainedBytes += (instance.work.normalSums.capacity() + instance.work.tangentSums.capacity() +
         instance.work.bitangentSums.capacity()) * sizeof(Vec3);
 }
 
-static auto geometry(const LibraProceduralModelInstance& instance) -> const Geometry&
+static auto geometry(const LiberaProceduralModelInstance& instance) -> const Geometry&
 {
     return instance.ownsGeometry ? instance.published : *instance.sharedGeometry;
 }
 
-static auto hasRootPivotDeformation(const std::vector<LibraProceduralModelModifier>& modifiers) -> bool
+static auto hasRootPivotDeformation(const std::vector<LiberaProceduralModelModifier>& modifiers) -> bool
 {
     for (const auto& m : modifiers)
     {
-        if ((m.flags & LIBRA_MOD_ENABLED) != 0 && (m.flags & LIBRA_MOD_CUSTOM_PIVOT) == 0 &&
-            m.kind != LIBRA_MOD_WAVE && m.kind != LIBRA_MOD_INFLATE && m.kind != LIBRA_MOD_SUBDIVIDE &&
-            m.kind != LIBRA_MOD_SOLIDIFY)
+        if ((m.flags & LIBERA_MOD_ENABLED) != 0 && (m.flags & LIBERA_MOD_CUSTOM_PIVOT) == 0 &&
+            m.kind != LIBERA_MOD_WAVE && m.kind != LIBERA_MOD_INFLATE && m.kind != LIBERA_MOD_SUBDIVIDE &&
+            m.kind != LIBERA_MOD_SOLIDIFY)
         {
             return true;
         }
@@ -285,15 +285,15 @@ static auto hasRootPivotDeformation(const std::vector<LibraProceduralModelModifi
     return false;
 }
 
-static auto samePivotValues(const LibraProceduralModelDescriptor& a, const LibraProceduralModelDescriptor& b) -> bool
+static auto samePivotValues(const LiberaProceduralModelDescriptor& a, const LiberaProceduralModelDescriptor& b) -> bool
 {
     return a.pivotMode == b.pivotMode && a.pivotVertex == b.pivotVertex && std::memcmp(a.pivot, b.pivot, sizeof(a.pivot)) == 0;
 }
 
-static auto compatibleValues(const Definition& definition, const LibraProceduralModelDescriptor& descriptor,
-    const LibraProceduralModelModifier* modifiers) -> bool
+static auto compatibleValues(const Definition& definition, const LiberaProceduralModelDescriptor& descriptor,
+    const LiberaProceduralModelModifier* modifiers) -> bool
 {
-    if ((descriptor.flags & LIBRA_PROCEDURAL_ANIMATED_BASE) == 0 &&
+    if ((descriptor.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) == 0 &&
         (!sameBaseValues(definition.descriptor, descriptor) ||
             (!samePivotValues(definition.descriptor, descriptor) && hasRootPivotDeformation(definition.modifiers))))
     {
@@ -302,7 +302,7 @@ static auto compatibleValues(const Definition& definition, const LibraProcedural
     for (auto i = std::size_t{}; i < definition.modifiers.size(); ++i)
     {
         const auto& m = definition.modifiers[i];
-        if ((m.flags & LIBRA_MOD_ANIMATED) == 0 &&
+        if ((m.flags & LIBERA_MOD_ANIMATED) == 0 &&
             (m.seed != modifiers[i].seed || std::memcmp(m.values, modifiers[i].values, sizeof(m.values)) != 0))
         {
             return false;
@@ -315,32 +315,32 @@ static auto compatibleValues(const Definition& definition, const LibraProcedural
 
 extern "C" {
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_predict(const LibraProceduralModelDescriptor* descriptor,
-    const LibraProceduralModelModifier* modifiers, uint32_t count, LibraProceduralModelCounts* counts)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_predict(const LiberaProceduralModelDescriptor* descriptor,
+    const LiberaProceduralModelModifier* modifiers, uint32_t count, LiberaProceduralModelCounts* counts)
 {
     if (!descriptor || !counts)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
-    auto result = LibraProceduralModelCounts{};
+    auto result = LiberaProceduralModelCounts{};
     const auto status = liberafx::procedural_model::predict(*descriptor, modifiers, count, result);
-    if (status == LIBRA_OK)
+    if (status == LIBERA_OK)
     {
         *counts = result;
     }
     return status;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_create(const LibraProceduralModelDescriptor* descriptor,
-    const LibraProceduralModelModifier* modifiers, uint32_t count, LibraProceduralModelInstance** instance)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_create(const LiberaProceduralModelDescriptor* descriptor,
+    const LiberaProceduralModelModifier* modifiers, uint32_t count, LiberaProceduralModelInstance** instance)
 {
     if (!descriptor || !instance)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
-    auto counts = LibraProceduralModelCounts{};
+    auto counts = LiberaProceduralModelCounts{};
     const auto status = liberafx::procedural_model::predict(*descriptor, modifiers, count, counts);
-    if (status != LIBRA_OK)
+    if (status != LIBERA_OK)
     {
         return status;
     }
@@ -350,65 +350,65 @@ LibraResult LIBRA_INTEROP_CALL libra_procedural_model_create(const LibraProcedur
         auto built = false;
         auto geometryBuilt = false;
         const auto created = liberafx::procedural_model::obtainDefinition(*descriptor, modifiers, count, definition, built, geometryBuilt);
-        if (created != LIBRA_OK)
+        if (created != LIBERA_OK)
         {
             return created;
         }
-        auto result = std::make_unique<LibraProceduralModelInstance>();
+        auto result = std::make_unique<LiberaProceduralModelInstance>();
         liberafx::procedural_model::initializeInstance(*result, std::move(definition));
         result->stats.topologyBuilds = built ? 1 : 0;
         result->stats.vertexEvaluations = geometryBuilt ? 1 : 0;
         *instance = result.release();
-        return LIBRA_OK;
+        return LIBERA_OK;
     }
     catch (const std::bad_alloc&)
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     catch (...)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_clone(const LibraProceduralModelInstance* source,
-    LibraProceduralModelInstance** instance)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_clone(const LiberaProceduralModelInstance* source,
+    LiberaProceduralModelInstance** instance)
 {
     if (!source || !instance)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     try
     {
-        auto result = std::make_unique<LibraProceduralModelInstance>();
+        auto result = std::make_unique<LiberaProceduralModelInstance>();
         liberafx::procedural_model::initializeInstance(*result, source->definition);
         *instance = result.release();
-        return LIBRA_OK;
+        return LIBERA_OK;
     }
     catch (const std::bad_alloc&)
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     catch (...)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_evaluate(LibraProceduralModelInstance* instance,
-    const LibraProceduralModelDescriptor* descriptor, const LibraProceduralModelModifier* modifiers,
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_evaluate(LiberaProceduralModelInstance* instance,
+    const LiberaProceduralModelDescriptor* descriptor, const LiberaProceduralModelModifier* modifiers,
     uint32_t count, double time, uint32_t* changed)
 {
     using namespace liberafx::procedural_model;
     if (!instance || !descriptor || !changed || !std::isfinite(time) || std::abs(time) > 1.e9)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     const auto status = validate(*descriptor, modifiers, count);
-    if (status != LIBRA_OK || !sameTopology(instance->definition->descriptor, *descriptor,
+    if (status != LIBERA_OK || !sameTopology(instance->definition->descriptor, *descriptor,
         instance->definition->modifiers, modifiers, count) || !compatibleValues(*instance->definition, *descriptor, modifiers))
     {
-        return status == LIBRA_OK ? LIBRA_INVALID_ARGUMENT : status;
+        return status == LIBERA_OK ? LIBERA_INVALID_ARGUMENT : status;
     }
     auto modifierChanged = false;
     for (auto i = 0u; i < count; ++i)
@@ -427,7 +427,7 @@ LibraResult LIBRA_INTEROP_CALL libra_procedural_model_evaluate(LibraProceduralMo
             const auto& base = *instance->definition->baseGeometry;
             auto pivot = Vec3{};
             const auto resolved = resolvePivot(*descriptor, base.vertices, base.bounds, pivot);
-            if (resolved != LIBRA_OK)
+            if (resolved != LIBERA_OK)
             {
                 return resolved;
             }
@@ -436,16 +436,16 @@ LibraResult LIBRA_INTEROP_CALL libra_procedural_model_evaluate(LibraProceduralMo
         instance->previousDescriptor = *descriptor;
         instance->previousTime = time;
         ++instance->stats.skippedEvaluations;
-        *changed = pivotChanged ? LIBRA_PROCEDURAL_CHANGED_PIVOT : 0;
-        return LIBRA_OK;
+        *changed = pivotChanged ? LIBERA_PROCEDURAL_CHANGED_PIVOT : 0;
+        return LIBERA_OK;
     }
-    if ((descriptor->flags & LIBRA_PROCEDURAL_ANIMATED) == 0)
+    if ((descriptor->flags & LIBERA_PROCEDURAL_ANIMATED) == 0)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     const auto started = std::chrono::steady_clock::now();
     const auto evaluated = evaluate(*instance->definition, *descriptor, modifiers, time, instance->work, instance->staging);
-    if (evaluated != LIBRA_OK)
+    if (evaluated != LIBERA_OK)
     {
         return evaluated;
     }
@@ -472,21 +472,21 @@ LibraResult LIBRA_INTEROP_CALL libra_procedural_model_evaluate(LibraProceduralMo
     ++instance->stats.vertexEvaluations;
     instance->stats.lastEvaluationMicroseconds = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - started).count();
     instance->stats.maximumEvaluationMicroseconds = std::max(instance->stats.maximumEvaluationMicroseconds, instance->stats.lastEvaluationMicroseconds);
-    *changed = LIBRA_PROCEDURAL_CHANGED_VERTICES | LIBRA_PROCEDURAL_CHANGED_BOUNDS |
-        (indexChanged ? LIBRA_PROCEDURAL_CHANGED_INDICES : 0) |
-        (actualPivotChanged ? LIBRA_PROCEDURAL_CHANGED_PIVOT : 0);
-    return LIBRA_OK;
+    *changed = LIBERA_PROCEDURAL_CHANGED_VERTICES | LIBERA_PROCEDURAL_CHANGED_BOUNDS |
+        (indexChanged ? LIBERA_PROCEDURAL_CHANGED_INDICES : 0) |
+        (actualPivotChanged ? LIBERA_PROCEDURAL_CHANGED_PIVOT : 0);
+    return LIBERA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_view(const LibraProceduralModelInstance* instance,
-    LibraProceduralModelView* view)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_view(const LiberaProceduralModelInstance* instance,
+    LiberaProceduralModelView* view)
 {
     if (!instance || !view)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     const auto& data = liberafx::procedural_model::geometry(*instance);
-    auto result = LibraProceduralModelView{};
+    auto result = LiberaProceduralModelView{};
     result.vertices = data.vertices.data();
     result.indices = data.indices.data();
     result.vertexCount = static_cast<std::uint32_t>(data.vertices.size());
@@ -501,53 +501,53 @@ LibraResult LIBRA_INTEROP_CALL libra_procedural_model_view(const LibraProcedural
         result.pivot[axis] = instance->resolvedPivot[axis];
     }
     *view = result;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_stats(const LibraProceduralModelInstance* instance,
-    LibraProceduralModelStats* stats)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_stats(const LiberaProceduralModelInstance* instance,
+    LiberaProceduralModelStats* stats)
 {
     if (!instance || !stats)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     *stats = instance->stats;
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_copy_vertices(const LibraProceduralModelInstance* instance,
-    LibraProceduralModelVertex* vertices, uint32_t capacity)
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_copy_vertices(const LiberaProceduralModelInstance* instance,
+    LiberaProceduralModelVertex* vertices, uint32_t capacity)
 {
     if (!instance || !vertices)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     const auto& data = liberafx::procedural_model::geometry(*instance);
     if (capacity < data.vertices.size())
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     std::copy(data.vertices.begin(), data.vertices.end(), vertices);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_procedural_model_copy_indices(const LibraProceduralModelInstance* instance,
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_copy_indices(const LiberaProceduralModelInstance* instance,
     uint32_t* indices, uint32_t capacity)
 {
     if (!instance || !indices)
     {
-        return LIBRA_INVALID_ARGUMENT;
+        return LIBERA_INVALID_ARGUMENT;
     }
     const auto& data = liberafx::procedural_model::geometry(*instance);
     if (capacity < data.indices.size())
     {
-        return LIBRA_INSUFFICIENT_WORK;
+        return LIBERA_INSUFFICIENT_WORK;
     }
     std::copy(data.indices.begin(), data.indices.end(), indices);
-    return LIBRA_OK;
+    return LIBERA_OK;
 }
 
-void LIBRA_INTEROP_CALL libra_procedural_model_release(LibraProceduralModelInstance* instance)
+void LIBERA_INTEROP_CALL libera_procedural_model_release(LiberaProceduralModelInstance* instance)
 {
     delete instance;
 }

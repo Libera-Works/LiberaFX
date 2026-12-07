@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraFxDebugPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxDebugPlayer")
 	if not check(player != null, "Debug player registered"):
 		return
 	root.add_child(player)

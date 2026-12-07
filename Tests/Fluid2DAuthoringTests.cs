@@ -8,7 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using LibraGpu.Core;
+using LiberaGpu.Core;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
@@ -294,7 +294,7 @@ internal static class Fluid2DAuthoringTests
             if (mode is "generated-sprite" or "generated-ribbon")
             {
                 var draw = scope.CreateNode(new(mode == "generated-sprite" ? "SpriteDraw" : "RibbonDraw"));
-                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LibraTests/UnusedTexture.UnusedTexture"));
+                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
                 if (mode == "generated-sprite")
                 {
                     scope.SetParameter(draw, "scale", JsonSerializer.SerializeToElement(new[] { 100d, 100d, 100d }));
@@ -316,10 +316,10 @@ internal static class Fluid2DAuthoringTests
             if (mode.StartsWith("generated-material", StringComparison.Ordinal))
             {
                 var draw = scope.CreateNode(new("ModelDraw"));
-                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LibraTests/GeneratedMesh.GeneratedMesh"));
+                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/GeneratedMesh.GeneratedMesh"));
                 scope.SetParameter(draw, "scale", JsonSerializer.SerializeToElement(new[] { 1d, 1d, 1d }));
-                var asset = new EngineAsset("/Game/LibraTests/GeneratedMesh.GeneratedMesh", "Generated test mesh", "model", "Unreal", Materials:
-                    [new(0, "/Game/LibraTests/GeneratedMaterial.GeneratedMaterial", "Generated test material",
+                var asset = new EngineAsset("/Game/LiberaTests/GeneratedMesh.GeneratedMesh", "Generated test mesh", "model", "Unreal", Materials:
+                    [new(0, "/Game/LiberaTests/GeneratedMaterial.GeneratedMaterial", "Generated test material",
                         [new("FluidTexture", "texture", JsonSerializer.SerializeToElement(""))])]);
                 RenderNodeAuthoring.AssignAsset(scope, draw, asset);
                 var schema = RenderNodeSchema.Encode(asset);
@@ -383,7 +383,7 @@ internal static class Fluid2DAuthoringTests
                 "Force nodes must support Undo/Redo.");
             var before = graph.CreateSnapshot();
             var draw = graph.CreateNode(new("SpriteDraw"));
-            graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LibraTests/UnusedTexture.UnusedTexture"));
+            graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
             GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
             var package = SpawnableGroupPackage.Compile(snapshot);
@@ -417,10 +417,10 @@ internal static class Fluid2DAuthoringTests
     private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, Guid producer, bool mask)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        var output = LibraGpu.Core.Fields.FieldProviders.Fluid2D[mask ? 1 : 0];
+        var output = LiberaGpu.Core.Fields.FieldProviders.Fluid2D[mask ? 1 : 0];
         GpuParticleEditorService.Apply(graph, consumer.Id, [
             new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "field-add", Field = LibraGpu.Core.Fields.FieldProviders.Describe(output, producer, "generatedField") },
+            new() { Action = "field-add", Field = LiberaGpu.Core.Fields.FieldProviders.Describe(output, producer, "generatedField") },
             new() { Action = "text", KernelId = "spawn", Text =
                 "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
             new() { Action = "text", KernelId = "update", Text = mask
@@ -452,7 +452,7 @@ internal static class Fluid2DAuthoringTests
         var consumer = CreateGeneratedFieldConsumer(graph, producer.Id, mask: false);
         var state = GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id));
         var field = state.Program.Fields!.Single();
-        Require(field.Semantic == LibraGpu.Core.Fields.FieldSemantic.Velocity && field.Provider!.ProducerNodeId == producer.Id &&
+        Require(field.Semantic == LiberaGpu.Core.Fields.FieldSemantic.Velocity && field.Provider!.ProducerNodeId == producer.Id &&
             GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count == 0, "A GPU Particle declares a valid Fluid 2D velocity field.");
         var snapshot = graph.CreateSnapshot();
         using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
@@ -467,9 +467,9 @@ internal static class Fluid2DAuthoringTests
                 "The package carries the field contract and binds its slot to the provider's field texture.");
         }
         GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update",
-            Field = field with { OutOfBounds = LibraGpu.Core.Fields.FieldOutOfBounds.Zero } }], requireValid: true);
+            Field = field with { OutOfBounds = LiberaGpu.Core.Fields.FieldOutOfBounds.Zero } }], requireValid: true);
         Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Fields!.Single().OutOfBounds ==
-            LibraGpu.Core.Fields.FieldOutOfBounds.Zero, "Field policy edits apply.");
+            LiberaGpu.Core.Fields.FieldOutOfBounds.Zero, "Field policy edits apply.");
         GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update", Field = field with { Name = "flow" } }], requireValid: true);
         Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Kernels
             .SelectMany(kernel => kernel.Nodes).Single(node => node.Op == GpuOp.SampleField).Resource == "flow",
@@ -485,7 +485,7 @@ internal static class Fluid2DAuthoringTests
         try
         {
             GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-add",
-                Field = field with { Id = Guid.NewGuid(), Name = "bad", Unit = LibraGpu.Core.Fields.FieldUnit.Metres } }]);
+                Field = field with { Id = Guid.NewGuid(), Name = "bad", Unit = LiberaGpu.Core.Fields.FieldUnit.Metres } }]);
             throw new InvalidOperationException("A field with a mismatched unit was accepted.");
         }
         catch (ArgumentException) { }

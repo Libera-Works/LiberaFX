@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Load extension"):
 			return
-	var player: Variant = ClassDB.instantiate("LibraFxDebugPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxDebugPlayer")
 	if not check(player != null, "Find Godot debug player"):
 		return
 	root.add_child(player)
@@ -37,7 +37,7 @@ func run() -> void:
 		await create_timer(0.1).timeout
 		var status: Dictionary = player.poll()
 		while status["busy"] and Time.get_ticks_msec() < deadline:
-			var scope := player.get_node_or_null("LibraFxRootScope") as Node3D
+			var scope := player.get_node_or_null("LiberaFxRootScope") as Node3D
 			if not check(scope != null and scope.visible and scope.get_child_count() == 1
 					and scope.get_child(0) is MeshInstance3D, "Debug scene stays visible while paused"):
 				return

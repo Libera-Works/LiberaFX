@@ -1,7 +1,7 @@
 extends SceneTree
 
 # CPU Topology ribbons (#82 W8-2): Ribbon Draw of particles (W3-2) and of what a Field captured
-# (W4) in Godot. Same expectations as Unreal's Libra.Runtime.TopologyRibbon and AkiraField:
+# (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and AkiraField:
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
 # copy plain/trail/chain/akira/akira-plain .lfxp next to this script.
@@ -30,7 +30,7 @@ func run() -> void:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
 		if not check(not bytes.is_empty(), "Fixture " + name + " exists"):
 			return
-		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
 		player.set_texture_binding("/Game/T_Ribbon", white)
 		player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)

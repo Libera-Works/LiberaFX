@@ -62,7 +62,7 @@ public sealed record ShaderProfileOutput(string Path, string? Guard = null, stri
 
 public sealed record ShaderProfile
 {
-    // Inserts shared by every backend (LIBRA_INSERT(name) lines in the source).
+    // Inserts shared by every backend (LIBERA_INSERT(name) lines in the source).
     public Dictionary<string, string> Inserts { get; init; } = [];
     public Dictionary<string, ShaderProfileBackend> Backends { get; init; } = [];
     public Dictionary<string, ShaderProfileOutput> Outputs { get; init; } = [];
@@ -78,7 +78,7 @@ public sealed record ShaderModule
     public required string Source { get; init; }
     /// <summary>
     /// Shared .lsl files (paths relative to the module folder, inside the shaders root) spliced
-    /// into this module's source: their part before LIBRA_DECLARATIONS (types) goes before the
+    /// into this module's source: their part before LIBERA_DECLARATIONS (types) goes before the
     /// declarations, the rest (functions) after them. They use this module's resources and constants.
     /// </summary>
     public List<string> Imports { get; init; } = [];

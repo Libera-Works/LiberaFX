@@ -23,9 +23,9 @@ TestResults/
 .mcp.json
 .vscode/mcp.json
 Assets/Inspectors/
-/Runtime/Integrations/Unreal/LibraRuntimeForUnreal/.libra-core-source-path
-/Runtime/Integrations/Unreal/LibraRuntimeForUnreal/Binaries/
-/Runtime/Integrations/Unreal/LibraRuntimeForUnreal/Intermediate/
+/Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/.libera-core-source-path
+/Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Binaries/
+/Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Intermediate/
 
 # Unity .meta files are generated locally; the 23 already tracked stay tracked (add new ones with git add -f).
 *.meta

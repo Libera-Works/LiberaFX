@@ -5,8 +5,8 @@ namespace LiberaFx.Services.Preview;
 
 public sealed class PreviewDiscoveryPipe : IDisposable
 {
-    public const string Prefix = "LibraFX.Preview.";
-    public const string Request = "librafx_preview_connection\n";
+    public const string Prefix = "LiberaFX.Preview.";
+    public const string Request = "liberafx_preview_connection\n";
     private readonly CancellationTokenSource _stop = new();
     private readonly NamedPipeServerStream? _pipe;
     private readonly Task _task;

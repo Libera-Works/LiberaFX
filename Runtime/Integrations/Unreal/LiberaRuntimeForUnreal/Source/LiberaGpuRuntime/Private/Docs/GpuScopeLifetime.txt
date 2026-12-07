@@ -1,0 +1,208 @@
+# UE private particle scope lifetime — 2026-12-01
+
+Internal implementation record, not a released feature or a playback-mode guide.
+Baseline: `0380cad` plus the pre-existing uncommitted UE particle/receipt work.
+No build, automation test, engine launch, GPU execution, or UI observation was
+performed for this change. Existing worktree changes are retained.
+
+## Authoring goal and bounded result
+
+An effect may retain the next recorded particle generation after its previous
+physical buffers retire. Stopping/resetting the owning effect or mutating its
+simulation inputs must still revoke outstanding work. Retaining a payload is
+neither permission to publish it nor proof that the GPU has finished with it.
+
+Normal playback retains its previous mutable scheduling. A private automation
+entry now connects a restricted selected transaction to actual Tick, postprocess
+draw and diagnostic readback. This is serialized validation infrastructure,
+not public/general-input transactional playback.
+
+## Candidate-local GPU finalization (unverified)
+
+The real inactive dispatch now allocates and clears a one-word FrameSelector,
+then executes the existing receipt shader's phase 2 after seal. Phase 2 validates
+the exact Ready status and recorded scope, nonce and source selector, and CASes
+zero to the derived next selector. This cell belongs exclusively to the
+candidate; it is not an active registry and its value is not a CPU commit.
+Finalization does not modify the receipt; subsequent receipt dispatches return
+without changing a finalized candidate. The same allocation is retained with
+the candidate through the existing private final-consumer retirement fence.
+The existing actual-adapter automation reads both the receipt and selector for
+two generations and verifies that a rejected legacy-live bootstrap leaves the
+selector zero. These additions have not been built or executed.
+
+Unity's HLSL mirror and Godot's GLSL now carry the same candidate-local
+finalization semantics. Unity additionally has an unpublished validation-only
+selected snapshot in the actual MonoBehaviour draw/readback path; Godot's
+selection remains a diagnostic session without spatial draw. UE now has the
+bounded GT/RT path below; cross-engine/general-input parity remains incomplete.
+
+## Private actual GT/RT bridge (new; unbuilt/unrun)
+
+BeginSelectedVerification is friend-only, WITH_DEV_AUTOMATION_TESTS, and accepts
+a fresh identity-presentation particle scope with capacity <=4096, builtin-white
+non-generated textures, no sprites, custom stride, renderer materials or pixel
+program. It does not substitute white for an authored texture. Changing material,
+generated binding, rate/configuration or matrices is explicitly refused while
+selected; Reset/SetEffect leaves this mode. This is not a public opt-in.
+
+TickSelectedVerification prepares next elapsed/remainder/cursor/frame/burst
+without changing current scalars. Actual RecordInactiveFrame runs on RT against
+the expected owner. Heap-owned readbacks retain source/candidate/program buffers.
+Only a submitted RHI GPU fence Poll AND all three readback IsReady checks permit
+mapping. Actual source liveness and circular admission determine expected births/
+last ID; all nine receipt words and the exact candidate selector must match.
+Timeout quarantines the readback staging objects as well as payload/programs.
+FlushRenderingCommands and FlushRHIThread are not GPU-completion evidence.
+
+GT then rechecks source snapshot identity, captured physical/admission/input
+revisions, scope, State identity,
+playing state, pending burst, rate/seed and position. Only success updates scalar
+mirrors and atomic-stores one shared_ptr<const FLiberaGpuSelectedFrame>. Render
+and VerifyGpuSmoke acquire this same synchronized registry, never the mutable
+RT ownership anchor. Old selected admission/physical admission close, not the
+shared scope. Pause/burst changes invalidate SelectionInputs, leaving the last
+committed frame renderable; Stop/reset close its scope/admission.
+
+The selected VS permutation requires exact Ready1 and matching descriptor-local
+selector/derived target before reading particles. Render still uses State's
+Flow/material/texture tables: accepted inputs are frozen by the narrow entry/
+mutation guards, NOT a completed general-input snapshot design. Diagnostic
+readback holds the selected owner, waits a real fence and rechecks admission.
+The blocking GT->RT->GPU->GT roundtrip is deliberately too expensive for public
+gameplay. General async acknowledgement, input/producer leases, device-loss and
+shutdown behavior have not been established.
+
+## Three independent facts
+
+| Fact | UE owner / evidence | Meaning |
+| --- | --- | --- |
+| Logical admission | `FLiberaGpuState::ScopeEpoch` | Stable shared token; GT can cancel without reading RT's selected `ParticleResources`. |
+| Physical admission | `FLiberaGpuParticleResources::Epoch` | Only this payload's mutation/retirement invalidates this token. |
+| GPU completion / successful simulation | Actual GPU fence and validated receipt | Neither epoch, `bWriteSealed`, an RDG execution call, nor a shared reference establishes this. |
+
+`ScopeEpoch` handles and candidate `SourceTicket` provenance are immutable after
+construction. A candidate inherits the **scope** ticket, never its physical
+source's epoch. A consumer snapshots both its own physical ticket and the scope
+ticket and checks origin identity as well as revision. A different scope with an
+equal numeric revision is not interchangeable.
+
+Destroying a physical root or intermediate candidate closes only its own Epoch.
+It does not close/invalidate ScopeEpoch and does not retain an ancestor's physical
+payload through SourceTicket. The state destructor likewise does not implicitly
+cancel descendants merely because the source State was released.
+
+## Actual cancellation paths
+
+- GT Stop closes State's stable ScopeEpoch before detaching State/view extension.
+  Existing SetEffect, SetFluid2D, Initialize and BeginDestroy paths use Stop.
+- ResetEffect invalidates outstanding scope work on entry, including failed
+  attempts. A rejected reset preserves the old legacy playback state at a newer
+  revision; a successful replacement closes the old scope and gets a new token.
+- In ordinary mode accepted emitter configuration/rate/Matrix changes, nonempty burst additions
+  and clears, Pause, accepted draw Matrix/material changes, and normal particle
+  Tick invalidate the scope. Rejected setters do not mutate it.
+- Queued draw Matrix/material application invalidates again at actual RT
+  mutation, as does direct legacy particle dispatch. Inactive copy/simulation
+  only invalidates the candidate's own physical Epoch.
+- Closed scopes reject subsequent particle dispatch. Epoch exhaustion remains
+  terminal; no replacement token is silently installed for the same scope.
+- RecordInactiveFrame rejects foreign scope provenance and checks the source
+  lease before and after actual command recording. Cancellation returns an
+  explicit abort reason, not a write-sealed successful candidate.
+
+Public spawn-rate/seed values are captured/rechecked by the private Tick; they
+are not general transactional setters. Ordinary Tick remains unchanged.
+
+## Consumer boundary
+
+Ordinary-mode billboard acquisition and the two development diagnostics
+VerifyGpuSmoke / VerifyGeneratedTextureFramebuffer use AcquireLegacy. They
+snapshot one const physical owner, reject closed/revoked admission, and reject
+recorded candidate provenance even before a receipt has been allocated.
+Particle/custom-data registrations for that acquisition use that same owner.
+The raster pass retains its lease and checks CanSubmit before recording;
+the diagnostic readbacks recheck after their existing completion wait.
+Its legacy branch deliberately ignores nonterminal revision changes: GT can be
+scheduling frame N+1 while RT records normal mutable frame N. IsCurrent still
+revokes old speculative/immutable admission, but using it to drop a normal
+RT draw would change legacy playback. Terminal scope/physical close suppresses
+submission. Private recorded owners are always refused by this legacy gate.
+
+AcquireImmutable remains a **private recording lease**, not a Ready validator.
+It is used only by private automation coverage. In particular a failed GPU
+receipt may still have immutable storage worth inspecting. No receipt status
+other than exactly 1 is Ready, and no new publication path is inferred from this
+lease API. The receipt remains a 9-uint layout; FrameSelector is separate.
+
+These legacy admission guards are not a transaction and cannot recall submitted
+work. The separate private selected branch requires immutable physical, scope
+AND selected-admission tickets from the atomic registry described above.
+
+## Selected consumer retirement (unverified)
+
+RetirePhysical closes admission while old CPU leases can retain physical bytes;
+it never closes ScopeEpoch. Each actually executed selected raster pass registers
+its own fence and writes it on that pass's FRHICommandList after draw (also on
+an admission-cancelled no-draw path). Culled RDG passes register nothing. Fence
+creation is on RT; owner registration is mutex-protected for parallel recording.
+Missing fences fail closed; at most 1024 outstanding fences are retained.
+
+After the final CPU owner drops, an explicitly queued render-thread task (not
+potentially-inline ENQUEUE_RENDER_COMMAND) owns all buffers/fences. It writes/
+submits an additional immediate fence and requires Poll success for it AND every
+actual consumer fence. Missing/5-second timeout quarantines instead of freeing.
+Recorded/strict owners retain immutable program-buffer refs too, including a
+recording-aborted candidate; State destruction cannot drop those inputs early.
+The extra immediate fence alone is never called parallel/multiview completion.
+Actual engine scheduling, device loss, module shutdown and final-consumer
+equivalence remain UNVERIFIED. Legacy payloads retain normal RDG/RHI lifetime;
+the private empty root explicitly requests the strict path. No slot reuse.
+
+## Focused coverage added/updated — not run
+
+- `Libera.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants`: no RHI buffers
+  or synthetic GPU Ready state; checks two ancestor destructions, local physical
+  revocation versus scope revocation, origin mismatch, terminal close, actual
+  GT input/burst/Pause/reset cancellation and Stop without physical retirement.
+- `Libera.GPU.Compute.InactiveRecording`: extends the existing real adapter
+  copy/prepare/interpreter/seal fixture with descendant admission surviving
+  physical parent close and being revoked by actual legacy dispatch. Existing
+  receipt/readback assertions remain separate from admission assertions. It
+  also checks all nine expected receipt words and both candidate selectors for
+  the two deterministic generations, plus a zero selector on failure.
+- `Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite`: adds old scope closure
+  and new scope identity assertions to the existing accepted replacement case
+  and explicit ResetEffect. It now also enters private selection on that real
+  adapter; aborts AFTER real GPU candidate completion (CPU abort injection, NOT
+  GPU failure), retries, verifies clock/cursor/burst/selector commit and actual
+  selected readback, records a selected raster pass to an extracted 4x4 target,
+  checks consumer-fence registration, advances a descendant, and checks stale
+  admission/pinned bytes, Pause/resume, rejected input and reset scope closure.
+  The new raster assertion is command-recording coverage, NOT a pixel assertion
+  or a claim that the registered fence has completed.
+
+Only source inspection and `git diff --check` for tracked files have been performed. Compilation,
+automation outcomes, GPU behavior and pixels remain unverified. These tests are
+not instructions to run anything without the user's current authorization.
+
+## Still blocked / next integration boundary
+
+1. Normal Tick still schedules in-place legacy playback. The private synchronous
+   proof path does not deliver a public asynchronous scheduler or general inputs.
+2. Freeze/retain complete Flow, arbitrary matrices, sprite/material/custom
+   payloads and producer textures in each immutable selected cohort before
+   relaxing entry guards. Do not select buffers while independently using
+   mutable presentation or generated-producer generations.
+3. Execute focused lifecycle/failure/fork/force/parallel/multiview tests on actual
+   supported RHIs, including receipt failure, lost fences, delayed consumers,
+   native retirement and observed selected pixels. None have run here.
+4. Godot still has no selected spatial image header/final-consumer integration;
+   its normal external host clock is not part of the diagnostic transaction.
+   Unity is also a restricted private subset. Cross-engine parity is not met.
+5. Only an empty legacy source can bootstrap actual stable birth IDs. Existing
+   live legacy storage still fails the real receipt validation. No invented
+   identities, placeholder payloads, or successful fallback are introduced.
+
+Until these boundaries are implemented and separately verified, keep this work
+private and leave the existing production playback mode unchanged.

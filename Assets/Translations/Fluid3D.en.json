@@ -66,5 +66,5 @@
   "Fluid3D.WorldForceOutput.Force": "Force",
   "Fluid3D.WorldForceOutput.Pull": "Pull (direction × influence)",
   "Fluid3D.AddWorldForce": "Add World force",
-  "Fluid3D.PublishHint": "Give this node tags to publish it to World Fields: Collect Libra Particles with those tags sees one point per dense coarse cell (Field readback cell), a few frames late."
+  "Fluid3D.PublishHint": "Give this node tags to publish it to World Fields: Collect Libera Particles with those tags sees one point per dense coarse cell (Field readback cell), a few frames late."
 }

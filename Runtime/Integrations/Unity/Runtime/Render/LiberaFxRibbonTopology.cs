@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace LiberaFx.Unity
 {
     // W3-2 / W4 (#82 W8-2): Ribbon Draw of a CPU particle system or of what a Field captured.
-    // The topology rule turns the live particles into strips natively (libra_ribbon_topology_*),
+    // The topology rule turns the live particles into strips natively (libera_ribbon_topology_*),
     // as Unreal's and Godot's ribbon_adapter::Geometry do.
     [Serializable] internal sealed class LiberaFxRibbonTopologyPayload
     {
@@ -35,14 +35,14 @@ namespace LiberaFx.Unity
 #endif
         internal const uint MaxParticles = 65536;
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_topology_create(ref LiberaFxRibbonTopologyDesc desc, out IntPtr topology);
+        internal static extern NativeResult libera_ribbon_topology_create(ref LiberaFxRibbonTopologyDesc desc, out IntPtr topology);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libra_ribbon_topology_destroy(IntPtr topology);
+        internal static extern void libera_ribbon_topology_destroy(IntPtr topology);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_topology_update(IntPtr topology, double time,
+        internal static extern NativeResult libera_ribbon_topology_update(IntPtr topology, double time,
             [In] NativeCpuParticleSnapshot[] particles, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libra_ribbon_topology_generate(IntPtr topology, ref LiberaFxRibbonOptions options,
+        internal static extern NativeResult libera_ribbon_topology_generate(IntPtr topology, ref LiberaFxRibbonOptions options,
             uint ribbonMode, float widthScale, [In] float[] tint, [Out] SpriteVertex[] vertices, uint vertexCapacity,
             [Out] uint[] indices, uint indexCapacity, out LiberaFxRibbonCounts counts);
     }
@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
             this.desc = desc;
             this.system = system;
             this.field = field;
-            var result = LiberaFxRibbonTopologyNative.libra_ribbon_topology_create(ref desc, out handle);
+            var result = LiberaFxRibbonTopologyNative.libera_ribbon_topology_create(ref desc, out handle);
             if (result != NativeResult.Ok || handle == IntPtr.Zero)
             {
                 throw new InvalidOperationException("Ribbon topology could not be created: " + result);
@@ -129,7 +129,7 @@ namespace LiberaFx.Unity
                     break;
                 }
             }
-            var update = LiberaFxRibbonTopologyNative.libra_ribbon_topology_update(handle, time, particles, count);
+            var update = LiberaFxRibbonTopologyNative.libera_ribbon_topology_update(handle, time, particles, count);
             if (update != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Ribbon topology update failed: " + update);
@@ -138,13 +138,13 @@ namespace LiberaFx.Unity
             tint[1] = color.y;
             tint[2] = color.z;
             tint[3] = color.w;
-            var generated = LiberaFxRibbonTopologyNative.libra_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
+            var generated = LiberaFxRibbonTopologyNative.libera_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
                 vertices, (uint)vertices.Length, indices, (uint)indices.Length, out var counts);
             if (generated == NativeResult.InsufficientWork)
             {
                 if (vertices.Length < counts.vertices) vertices = new SpriteVertex[Math.Max(counts.vertices, (uint)vertices.Length * 2)];
                 if (indices.Length < counts.indices) indices = new uint[Math.Max(counts.indices, (uint)indices.Length * 2)];
-                generated = LiberaFxRibbonTopologyNative.libra_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
+                generated = LiberaFxRibbonTopologyNative.libera_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
                     vertices, (uint)vertices.Length, indices, (uint)indices.Length, out counts);
             }
             if (generated != NativeResult.Ok)
@@ -174,7 +174,7 @@ namespace LiberaFx.Unity
         {
             if (handle != IntPtr.Zero)
             {
-                LiberaFxRibbonTopologyNative.libra_ribbon_topology_destroy(handle);
+                LiberaFxRibbonTopologyNative.libera_ribbon_topology_destroy(handle);
                 handle = IntPtr.Zero;
             }
         }

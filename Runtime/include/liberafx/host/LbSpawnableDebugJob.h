@@ -10,7 +10,7 @@ enum class SpawnableDebugOperation : std::uint8_t { Advance, Signal, GameSignal,
 
 // Exactly one copied request. The owner may access the host only after poll
 // has acquired completion; no engine object is captured in this task.
-class LIBRA_RUNTIME_CORE_API SpawnableDebugJob final {
+class LIBERA_RUNTIME_CORE_API SpawnableDebugJob final {
 public:
     struct Request final {
         SpawnableDebugOperation operation = SpawnableDebugOperation::Advance;

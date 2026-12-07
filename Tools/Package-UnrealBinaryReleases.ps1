@@ -78,15 +78,15 @@ try {
 
         $ueVersionDirs = Get-ChildItem -LiteralPath $stageDir -Directory
         foreach ($verDir in $ueVersionDirs) {
-            $pluginDir = Join-Path $verDir.FullName 'LibraRuntimeForUnreal'
+            $pluginDir = Join-Path $verDir.FullName 'LiberaRuntimeForUnreal'
             if (-not (Test-Path -LiteralPath $pluginDir -PathType Container)) { continue }
-            $zipName = "LibraForUnreal-$BuildVersion-$($verDir.Name)-$platformTag.zip"
+            $zipName = "LiberaForUnreal-$BuildVersion-$($verDir.Name)-$platformTag.zip"
             $zipPath = Join-Path $output $zipName
             if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
             $zipRoot = Join-Path $scratch ('zip-' + $verDir.Name)
             if (Test-Path -LiteralPath $zipRoot) { Remove-Item -LiteralPath $zipRoot -Recurse -Force }
             [IO.Directory]::CreateDirectory($zipRoot) | Out-Null
-            Copy-Item -LiteralPath $pluginDir -Destination (Join-Path $zipRoot 'LibraRuntimeForUnreal') -Recurse
+            Copy-Item -LiteralPath $pluginDir -Destination (Join-Path $zipRoot 'LiberaRuntimeForUnreal') -Recurse
             [System.IO.Compression.ZipFile]::CreateFromDirectory(
                 $zipRoot, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
             Write-Host "Packaged $zipPath"

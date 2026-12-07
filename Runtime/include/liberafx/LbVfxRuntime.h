@@ -8,8 +8,8 @@
 #include "liberafx/LbExecutionDebugHooks.h"
 #include "liberafx/LbHostSignalContext.h"
 
-#ifndef LIBRA_RUNTIME_CORE_API
-#define LIBRA_RUNTIME_CORE_API
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
 #endif
 
 namespace liberafx {
@@ -97,7 +97,7 @@ using LogicalNodeUpdate = Result (*)(LogicalNodeInvocation&) noexcept;
 using LogicalNodeSignal = Result (*)(LogicalNodeInvocation&) noexcept;
 using LogicalNodeCommit = void (*)(LogicalNodeInvocation&) noexcept;
 
-struct LIBRA_RUNTIME_CORE_API LogicalNodeDescriptor final {
+struct LIBERA_RUNTIME_CORE_API LogicalNodeDescriptor final {
     std::uint8_t typeId[16]{};
     std::uint32_t abiVersion = 0;
     std::uint8_t inputCount = 0;
@@ -149,8 +149,8 @@ struct ProgramGameIoPort final {
 };
 
 // Immutable process-lifetime descriptors. IDs use Guid.TryWriteBytes(bigEndian: true).
-LIBRA_RUNTIME_CORE_API const CustomNodeDescriptor* builtinNodes(std::size_t& count) noexcept;
-LIBRA_RUNTIME_CORE_API const LogicalNodeDescriptor* logicalNodes(std::size_t& count) noexcept;
+LIBERA_RUNTIME_CORE_API const CustomNodeDescriptor* builtinNodes(std::size_t& count) noexcept;
+LIBERA_RUNTIME_CORE_API const LogicalNodeDescriptor* logicalNodes(std::size_t& count) noexcept;
 
 struct ValueHandle final {
     const void* programIdentity = nullptr;
@@ -197,7 +197,7 @@ struct DeferredSignal final {
 };
 static_assert(sizeof(DeferredSignal) == 16, "DeferredSignal ABI size must remain stable.");
 
-class LIBRA_RUNTIME_CORE_API Program final {
+class LIBERA_RUNTIME_CORE_API Program final {
 public:
     // The program and its bytecode must remain immutable and alive while instances use them.
     static Result load(const void* bytes, std::size_t size, Program& out,
@@ -257,7 +257,7 @@ private:
     std::uint32_t logicalSignalRouteCount_ = 0;
 };
 
-class LIBRA_RUNTIME_CORE_API Instance final {
+class LIBERA_RUNTIME_CORE_API Instance final {
 public:
     ~Instance();
     // Owner thread only, not during evaluation/signal dispatch. Context and

@@ -1,17 +1,17 @@
 // Fluid 2D surface shading. Inputs are what the Render passes of the Fluid2D module wrote:
 // dye = RenderDye / RenderColor (premultiplied), field = RenderFields (xy velocity, z density
 // or water depth, w temperature). The result is premultiplied colour.
-// Portable Libra shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Water height slope (d depth / d metre) from the depths one texel left, right, below and above.
-float2 LibraFluid2DSlope(float left, float right, float down, float up, float2 texel, float2 domain)
+float2 LiberaFluid2DSlope(float left, float right, float down, float up, float2 texel, float2 domain)
 {
     return float2((right - left) / max(2.0 * texel.x * domain.x, 0.000001), (up - down) / max(2.0 * texel.y * domain.y, 0.000001));
 }
 
 // model: 0 smoke, 1 side-view water, 2 shallow water, 3 combustion. normal, view and
 // lightDirection are unit vectors in one space (view points from the surface to the camera).
-float4 LibraFluid2DShade(float4 dye, float4 field, uint model, float ignition, float3 normal, float3 view, float3 lightDirection)
+float4 LiberaFluid2DShade(float4 dye, float4 field, uint model, float ignition, float3 normal, float3 view, float3 lightDirection)
 {
     if (model == 0u) return dye;
     if (model == 3u)

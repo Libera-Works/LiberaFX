@@ -40,14 +40,14 @@ internal static class UnrealPeerMcpTests
                 metadata, model.Playback, model);
             var start = new ProcessStartInfo(executable) { UseShellExecute = false };
             foreach (var argument in new[] { project, "/Engine/Maps/Entry", "-unattended", "-NoCrashDialog",
-                         "-nosplash", "-NoP4", "-d3d11", "-LibraPreview", "-UserDir=" + scratch,
+                         "-nosplash", "-NoP4", "-d3d11", "-LiberaPreview", "-UserDir=" + scratch,
                          "-AbsLog=" + Path.Combine(scratch, "unreal.log") })
             {
                 start.ArgumentList.Add(argument);
             }
-            start.Environment["LIBRA_PREVIEW_PORT"] = previewPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            start.Environment["LIBRA_PREVIEW_TOKEN"] = preview.AccessToken;
-            start.Environment["LIBRA_PREVIEW_FINGERPRINT"] = preview.Fingerprint;
+            start.Environment["LIBERA_PREVIEW_PORT"] = previewPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            start.Environment["LIBERA_PREVIEW_TOKEN"] = preview.AccessToken;
+            start.Environment["LIBERA_PREVIEW_FINGERPRINT"] = preview.Fingerprint;
             unreal = Process.Start(start) ?? throw new InvalidOperationException("Unreal Editor did not start.");
 
             async Task WaitAsync(Func<bool> ready, string operation)
@@ -100,7 +100,7 @@ internal static class UnrealPeerMcpTests
                 model.PreviewTelemetry.Clients().All(item => item.ClientId != first),
                 "the new peer's acknowledged snapshot and old peer retirement");
             var replacement = ReadyPeer(first)!.ClientId;
-            const string missing = "/Game/LibraVerification/MissingPeerMcpTexture.MissingPeerMcpTexture";
+            const string missing = "/Game/LiberaVerification/MissingPeerMcpTexture.MissingPeerMcpTexture";
             await CallAsync("libera_graph_set_parameter", new { nodeId = sprite, parameterId = "assetPath", value = missing });
             await WaitAsync(() => model.PreviewAssets.RenderStatus(replacement) is { } status &&
                 status.GetProperty("errors").EnumerateArray().Any(error =>

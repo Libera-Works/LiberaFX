@@ -8,6 +8,6 @@ float ParticleExtraRaw(float index, uint lane)
     uint texel=scalar/4u;
     return texelFetch(particle_extra_values,ivec2(int(texel%uint(particle_extra_width)),int(texel/uint(particle_extra_width))),0)[scalar%4u];
 }
-#ifndef LIBRA_PARTICLE_CUSTOM_READ
-#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
+#ifndef LIBERA_PARTICLE_CUSTOM_READ
+#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
 #endif

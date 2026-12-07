@@ -2,13 +2,13 @@
 // the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
 // Catmull-Rom between the points. One quad per segment, plane and smoothing step;
-// the vertex count comes from the indirect arguments. Portable Libra shader
+// the vertex count comes from the indirect arguments. Portable Libera shader
 // source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
-LIBRA_DECLARATIONS
+LIBERA_DECLARATIONS
 
-float3 LibraTopologyDrawPosition(uint pointIndex)
+float3 LiberaTopologyDrawPosition(uint pointIndex)
 {
-    return LIBRA_LOAD(Points, pointIndex * 3u).xyz;
+    return LIBERA_LOAD(Points, pointIndex * 3u).xyz;
 }
 
 TopologyVaryings TopologyVertexMain(uint vertexId)
@@ -18,37 +18,37 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     o.color = float4(0.0, 0.0, 0.0, 0.0);
     o.uv = float2(0.0, 0.0);
     o.valid = 0u;
-    uint steps = max(LIBRA_CONST(Subdivisions), 1u);
+    uint steps = max(LIBERA_CONST(Subdivisions), 1u);
     uint segment;
     uint plane;
     uint smoothing;
     uint end;
     uint right;
-    LibraTopologyStripCorner(vertexId, max(LIBRA_CONST(Planes), 1u), steps, segment, plane, smoothing, end, right);
-    if (segment >= min(LIBRA_LOAD(Counters, 1u), LIBRA_CONST(SegmentCapacity))) return o;
-    uint a = LIBRA_LOAD(Segments, segment);
-    float4 strip = LIBRA_LOAD(Points, a * 3u + 2u);
+    LiberaTopologyStripCorner(vertexId, max(LIBERA_CONST(Planes), 1u), steps, segment, plane, smoothing, end, right);
+    if (segment >= min(LIBERA_LOAD(Counters, 1u), LIBERA_CONST(SegmentCapacity))) return o;
+    uint a = LIBERA_LOAD(Segments, segment);
+    float4 strip = LIBERA_LOAD(Points, a * 3u + 2u);
     uint first = asuint(strip.z);
     uint last = asuint(strip.w);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
-    float3 position = LibraTopologyStripCurve(LibraTopologyDrawPosition(a > first ? a - 1u : a), LibraTopologyDrawPosition(a),
-        LibraTopologyDrawPosition(b), LibraTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
-    float4 pointA = LIBRA_LOAD(Points, a * 3u);
-    float4 pointB = LIBRA_LOAD(Points, b * 3u);
+    float3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(a > first ? a - 1u : a), LiberaTopologyDrawPosition(a),
+        LiberaTopologyDrawPosition(b), LiberaTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
+    float4 pointA = LIBERA_LOAD(Points, a * 3u);
+    float4 pointB = LIBERA_LOAD(Points, b * 3u);
     float width = lerp(pointA.w, pointB.w, t);
-    float4 color = lerp(LIBRA_LOAD(Points, a * 3u + 1u), LIBRA_LOAD(Points, b * 3u + 1u), t);
-    float u = lerp(strip.x, LIBRA_LOAD(Points, b * 3u + 2u).x, t);
-    float3 host = LIBRA_TRANSFORM(SimToHost, float4(position, 1.0)).xyz + LIBRA_CONST(PreViewTranslation).xyz;
-    float3 tangent = LibraTopologyStripSafeNormal(LIBRA_TRANSFORM(SimToHost, float4(derivative, 0.0)).xyz, float3(1.0, 0.0, 0.0));
-    float3 reference = LIBRA_CONST(Facing) != 0u ? LIBRA_CONST(Camera).xyz - host
-        : LIBRA_TRANSFORM(SimToHost, float4(LIBRA_CONST(Up).xyz, 0.0)).xyz;
-    float3 side = LibraTopologyStripSide(tangent, reference, plane);
-    float halfWidth = 0.5 * width * LIBRA_CONST(WidthToHost);
+    float4 color = lerp(LIBERA_LOAD(Points, a * 3u + 1u), LIBERA_LOAD(Points, b * 3u + 1u), t);
+    float u = lerp(strip.x, LIBERA_LOAD(Points, b * 3u + 2u).x, t);
+    float3 host = LIBERA_TRANSFORM(SimToHost, float4(position, 1.0)).xyz + LIBERA_CONST(PreViewTranslation).xyz;
+    float3 tangent = LiberaTopologyStripSafeNormal(LIBERA_TRANSFORM(SimToHost, float4(derivative, 0.0)).xyz, float3(1.0, 0.0, 0.0));
+    float3 reference = LIBERA_CONST(Facing) != 0u ? LIBERA_CONST(Camera).xyz - host
+        : LIBERA_TRANSFORM(SimToHost, float4(LIBERA_CONST(Up).xyz, 0.0)).xyz;
+    float3 side = LiberaTopologyStripSide(tangent, reference, plane);
+    float halfWidth = 0.5 * width * LIBERA_CONST(WidthToHost);
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
-    float4 projected = LIBRA_TRANSFORM(ViewProjection, float4(corner3, 1.0));
+    float4 projected = LIBERA_TRANSFORM(ViewProjection, float4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
@@ -60,6 +60,6 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
 
 float4 TopologyPixelMain(TopologyVaryings varyings)
 {
-    if (varyings.valid != 1u) LIBRA_DISCARD;
-    return LIBRA_SAMPLE_LEVEL(Texture, varyings.uv, 0.0) * varyings.color;
+    if (varyings.valid != 1u) LIBERA_DISCARD;
+    return LIBERA_SAMPLE_LEVEL(Texture, varyings.uv, 0.0) * varyings.color;
 }

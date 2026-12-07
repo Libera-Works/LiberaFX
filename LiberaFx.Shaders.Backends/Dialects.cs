@@ -9,14 +9,14 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
 {
     // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
     public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
-    public override string Count(ShaderModule module, ShaderResource resource) => $"LibraCount_{ResourceName(module, resource)}()";
+    public override string Count(ShaderModule module, ShaderResource resource) => $"LiberaCount_{ResourceName(module, resource)}()";
     // InterlockedAdd is a statement with an out parameter; a helper makes it an expression like GLSL's atomicAdd.
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
-        $"LibraAtomicAdd_{ResourceName(module, resource)}({index},{value})";
+        $"LiberaAtomicAdd_{ResourceName(module, resource)}({index},{value})";
     public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
-        $"LibraAtomicCompareExchange_{ResourceName(module, resource)}({index},{compare},{value})";
+        $"LiberaAtomicCompareExchange_{ResourceName(module, resource)}({index},{compare},{value})";
     public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
-        $"LibraAtomicOr_{ResourceName(module, resource)}({index},{value})";
+        $"LiberaAtomicOr_{ResourceName(module, resource)}({index},{value})";
     public override string Discard(ShaderStage stage) => "discard";
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ??
         (inlineSamplers && resource.Kind == ShaderResourceKind.Sampler ? name(module, resource.Name) + "_linear_clamp" : name(module, resource.Name));
@@ -60,14 +60,14 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         foreach (var resource in module.Resources.Where(item => usage.Counted.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
-            output.Append($"uint LibraCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count; }}\n");
+            output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count; }}\n");
         }
         foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
-            output.Append($"uint LibraAtomicAdd_{engine}(uint index, uint value) {{ uint original; InterlockedAdd({engine}[index], value, original); return original; }}\n");
-            output.Append($"uint LibraAtomicCompareExchange_{engine}(uint index, uint compare, uint value) {{ uint original; InterlockedCompareExchange({engine}[index], compare, value, original); return original; }}\n");
-            output.Append($"uint LibraAtomicOr_{engine}(uint index, uint value) {{ uint original; InterlockedOr({engine}[index], value, original); return original; }}\n");
+            output.Append($"uint LiberaAtomicAdd_{engine}(uint index, uint value) {{ uint original; InterlockedAdd({engine}[index], value, original); return original; }}\n");
+            output.Append($"uint LiberaAtomicCompareExchange_{engine}(uint index, uint compare, uint value) {{ uint original; InterlockedCompareExchange({engine}[index], compare, value, original); return original; }}\n");
+            output.Append($"uint LiberaAtomicOr_{engine}(uint index, uint value) {{ uint original; InterlockedOr({engine}[index], value, original); return original; }}\n");
         }
         return bindings;
     }
@@ -142,8 +142,8 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
     // HLSL intrinsics GLSL lacks, with HLSL's meaning (fmod truncates; as* reinterpret bits).
     // Guarded: one Godot material can include several generated libraries.
     public override string Prelude => """
-#ifndef LIBRA_SDK_PRELUDE
-#define LIBRA_SDK_PRELUDE
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -267,16 +267,16 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
         for (var index = 0; index < pass.Varyings.Count; index++)
         {
             var varying = pass.Varyings[index];
-            text.Append($"layout(location={index}) {(varying.IsFlat ? "flat " : "")}{direction} {MapLanguage(varying.Type)} libra_{varying.Name};\n");
+            text.Append($"layout(location={index}) {(varying.IsFlat ? "flat " : "")}{direction} {MapLanguage(varying.Type)} libera_{varying.Name};\n");
         }
         if (stage == ShaderStage.Vertex)
         {
             text.Append($"void main()\n{{\n    {pass.VaryingsType} o={pass.Name}VertexMain(uint(gl_VertexIndex));\n    gl_Position=o.position;\n");
-            foreach (var varying in pass.Varyings) text.Append($"    libra_{varying.Name}=o.{varying.Name};\n");
+            foreach (var varying in pass.Varyings) text.Append($"    libera_{varying.Name}=o.{varying.Name};\n");
             return text.Append("}\n").ToString();
         }
-        text.Append($"layout(location=0) out vec4 libra_target;\nvoid main()\n{{\n    {pass.VaryingsType} i;\n    i.position=gl_FragCoord;\n");
-        foreach (var varying in pass.Varyings) text.Append($"    i.{varying.Name}=libra_{varying.Name};\n");
-        return text.Append($"    libra_target={pass.Name}PixelMain(i);\n}}\n").ToString();
+        text.Append($"layout(location=0) out vec4 libera_target;\nvoid main()\n{{\n    {pass.VaryingsType} i;\n    i.position=gl_FragCoord;\n");
+        foreach (var varying in pass.Varyings) text.Append($"    i.{varying.Name}=libera_{varying.Name};\n");
+        return text.Append($"    libera_target={pass.Name}PixelMain(i);\n}}\n").ToString();
     }
 }

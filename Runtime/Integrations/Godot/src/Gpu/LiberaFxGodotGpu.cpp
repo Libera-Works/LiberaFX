@@ -1,0 +1,809 @@
+// PackageGpuRenderer: creation from a package, attachment, events and the per-frame advance.
+#include "LiberaFxGodotGpuSpatial.h"
+
+namespace liberafx::godot_adapter {
+
+PackageGpuRenderer::PackageGpuRenderer(std::shared_ptr<Impl> impl) noexcept
+    : impl_(std::move(impl))
+{
+}
+
+PackageGpuRenderer::~PackageGpuRenderer()
+{
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    if (spatialControl_)
+    {
+        spatialControl_->cancelled = true;
+        if (spatialControl_->session)
+        {
+            spatialControl_->session->revoke(); // No engine calls/reentry while cancelling.
+        }
+        if (!spatialControl_->busy)
+        {
+            spatialControl_->session.reset();
+        }
+        // An in-flight private call pins the control/Impl and tears down its
+        // session at the outermost boundary, never on a deleted owner's stack.
+        spatialControl_.reset();
+    }
+#endif
+    impl_->stop();
+}
+
+
+auto PackageGpuRenderer::drawBindings(const std::array<std::uint8_t, 16>& container) const
+    -> const std::vector<GeneratedGpuDrawTexture>&
+{
+    if (container == NodeId{})
+    {
+        return impl_->drawBindings;
+    }
+    for (const auto& definition : impl_->templates)
+    {
+        if (definition.containerId == container)
+        {
+            return definition.drawBindings;
+        }
+    }
+    static const auto empty = std::vector<GeneratedGpuDrawTexture>{};
+    return empty;
+}
+
+auto PackageGpuRenderer::outputTexture(const std::array<std::uint8_t, 16>& producer,
+    const std::array<std::uint8_t, 16>& container, const std::uint64_t instance,
+    const godot::String& output) const -> godot::Ref<godot::Texture2D>
+{
+    if (!impl_->fluids || (output != "DyeOutput" && output != "FieldOutput" && output != "ColorOutput"))
+    {
+        return {};
+    }
+    return impl_->fluids->outputTexture(producer, container, instance,
+        output == "FieldOutput", output == "ColorOutput");
+}
+
+auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,
+    std::unique_ptr<PackageGpuRenderer>& out, godot::String& error) -> Result
+{
+    error = godot::String{};
+    if (!godot::Thread::is_main_thread() || out) {
+        return fail(error, "GPU playback must be created on Godot's main thread with an empty result",
+            Result::Busy);
+    }
+    auto impl = std::make_shared<Impl>();
+    auto rootFluids = std::vector<Fluid2DProgram>{};
+    auto rootEmitters = std::vector<EmitterConfig>{};
+    auto result = readEmitters(package.rootGpuContainersJson, package.rootGpuProgramsJson,
+        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, error);
+    if (result == Result::Ok)
+    {
+        result = readGeneratedDrawBindings(package.rootGpuProgramsJson, package.rootRenderConfiguration, rootFluids, impl->drawBindings, error);
+    }
+    if (result != Result::Ok) {
+        return result;
+    }
+    for (auto& config : rootEmitters)
+    {
+        impl->emitters.push_back(impl->makeEmitter(std::move(config)));
+    }
+    if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive &&
+        (!impl->emitters.empty() || !rootFluids.empty())) {
+        return fail(error, "Root GPU playback requires package AutoDestroyWhenIdle to be disabled",
+            Result::UnsupportedBinary);
+    }
+    for (const auto& entry : package.templates) {
+        auto definition = EmitterTemplate{};
+        definition.containerId = entry.containerId;
+        result = readEmitters(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration,
+            textureBindings, definition.emitters, definition.fluids, error);
+        if (result == Result::Ok)
+        {
+            result = readGeneratedDrawBindings(entry.gpuProgramsJson, entry.renderConfiguration, definition.fluids, definition.drawBindings, error);
+        }
+        if (result != Result::Ok) {
+            return result;
+        }
+        if (!definition.emitters.empty() || !definition.fluids.empty()) {
+            impl->templates.push_back(std::move(definition));
+        }
+    }
+    auto fluidTemplates = std::vector<Fluid2DTemplate>{};
+    for (const auto& definition : impl->templates) {
+        if (!definition.fluids.empty()) {
+            fluidTemplates.push_back({definition.containerId, definition.fluids});
+        }
+    }
+    if (!rootFluids.empty() || !fluidTemplates.empty()) {
+        result = PackageFluid2DRenderer::create(std::move(rootFluids), std::move(fluidTemplates),
+            impl->fluids, error);
+        if (result != Result::Ok) {
+            return result;
+        }
+    }
+    if (impl->emitters.empty() && impl->templates.empty() && !impl->fluids) {
+        return Result::Ok;
+    }
+
+    auto* server = godot::RenderingServer::get_singleton();
+    const auto hasParticles = !impl->emitters.empty() ||
+        std::any_of(impl->templates.begin(), impl->templates.end(),
+            [](const auto& definition) { return !definition.emitters.empty(); });
+    for (auto& emitter : impl->emitters)
+    {
+        result = resolveGeneratedEmitterTextures(emitter, impl->fluids.get(), error);
+        if (result != Result::Ok) return result;
+    }
+    if (hasParticles) {
+        result = impl->runOnRenderThread([&]() -> Result {
+            impl->device = server ? server->get_rendering_device() : nullptr;
+            if (!impl->device) {
+                return fail(error, "Godot GPU particles require the global RenderingDevice; "
+                    "Compatibility and headless/null devices are not supported", Result::NotReady);
+            }
+            auto sampler = Ref<RDSamplerState>{};
+            sampler.instantiate(); sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+            sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+            sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+            sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+            impl->fieldSampler = impl->device->sampler_create(sampler);
+            auto format = Ref<RDTextureFormat>{}; format.instantiate();
+            format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
+            format->set_width(1); format->set_height(1); format->set_depth(1); format->set_array_layers(1);
+            format->set_mipmaps(1); format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+            format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
+            auto view = Ref<RDTextureView>{}; view.instantiate();
+            auto blank = PackedByteArray{}; blank.resize(16); blank.fill(0);
+            auto images = TypedArray<PackedByteArray>{}; images.append(blank);
+            impl->emptyField = impl->device->texture_create(format, view, images);
+            if (!impl->fieldSampler.is_valid() || !impl->emptyField.is_valid())
+                return fail(error, "Could not create native generated-field sampling bindings", Result::NotReady);
+            auto source = godot::Ref<godot::RDShaderSource>{};
+            source.instantiate();
+            source->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, computeSource);
+            const auto spirv = impl->device->shader_compile_spirv_from_source(source);
+            if (spirv.is_null()) {
+                return fail(error, "Godot could not compile the embedded LGPK compute shader", Result::NotReady);
+            }
+            const auto compileError = spirv->get_stage_compile_error(godot::RenderingDevice::SHADER_STAGE_COMPUTE);
+            if (!compileError.is_empty()) {
+                return fail(error, "LGPK compute shader: " + compileError, Result::NotReady);
+            }
+            impl->shader = impl->device->shader_create_from_spirv(spirv, "LiberaFX LGPK v1");
+            if (!impl->shader.is_valid()) {
+                return fail(error, "Godot could not create the LGPK compute shader", Result::NotReady);
+            }
+            impl->pipeline = impl->device->compute_pipeline_create(impl->shader);
+            if (!impl->pipeline.is_valid()) {
+                return fail(error, "Godot could not create the LGPK compute pipeline", Result::NotReady);
+            }
+            auto publishSourceObject = Ref<RDShaderSource>{};
+            publishSourceObject.instantiate();
+            publishSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, publishSource);
+            const auto publishSpirv = impl->device->shader_compile_spirv_from_source(publishSourceObject);
+            if (publishSpirv.is_null() || !publishSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            {
+                return fail(error, "Godot could not compile GPU particle presentation", Result::NotReady);
+            }
+            impl->publishShader = impl->device->shader_create_from_spirv(publishSpirv, "LiberaFX GPU particle presentation");
+            if (!impl->publishShader.is_valid())
+            {
+                return fail(error, "Godot could not create GPU particle presentation shader", Result::NotReady);
+            }
+            impl->publishPipeline = impl->device->compute_pipeline_create(impl->publishShader);
+            if (!impl->publishPipeline.is_valid())
+            {
+                return fail(error, "Godot could not create GPU particle presentation pipeline", Result::NotReady);
+            }
+            auto renderSourceObject = Ref<RDShaderSource>{};
+            renderSourceObject.instantiate();
+            renderSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, renderGraphSource);
+            const auto renderSpirv = impl->device->shader_compile_spirv_from_source(renderSourceObject);
+            if (renderSpirv.is_null() || !renderSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            {
+                return fail(error, "Godot could not compile the GPU Render Graph shader" + (renderSpirv.is_null() ? String{} :
+                    ": " + renderSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
+            }
+            impl->renderShader = impl->device->shader_create_from_spirv(renderSpirv, "LiberaFX GPU Render Graph");
+            impl->renderPipeline = impl->renderShader.is_valid() ? impl->device->compute_pipeline_create(impl->renderShader) : RID{};
+            if (!impl->renderPipeline.is_valid())
+            {
+                return fail(error, "Godot could not create the GPU Render Graph pipeline", Result::NotReady);
+            }
+            for (auto& standIn : impl->standIns)
+            {
+                auto zero = PackedByteArray{};
+                zero.resize(32);
+                zero.fill(0);
+                standIn = impl->device->storage_buffer_create(32, zero);
+                if (!standIn.is_valid())
+                {
+                    return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
+                }
+            }
+            const auto hasTopologies = [](const std::vector<EmitterConfig>& configs) {
+                return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.topologyDraws.empty(); });
+            };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), [](const auto& emitter) { return !emitter.topologyDraws.empty(); }) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) { return hasTopologies(definition.emitters); }))
+            {
+                result = impl->topologyPipelines.create(*impl->device, error);
+                if (result != Result::Ok) return result;
+            }
+            const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
+                return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
+            };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), [](const auto& emitter) { return !emitter.fieldSource.tags.empty(); }) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) { return hasFieldSources(definition.emitters); }))
+            {
+                result = impl->fieldReducePipeline.create(*impl->device, error);
+                if (result != Result::Ok) return result;
+            }
+            if (impl->parameters.resize(pushConstantBytes) != godot::OK) {
+                return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
+            }
+            auto flowBytes = std::uint64_t{};
+            for (auto& definition : impl->templates) {
+                definition.flowBindings.resize(definition.emitters.size());
+                for (auto index = std::size_t{}; index < definition.emitters.size(); ++index) {
+                    result = uploadFlowMaps(*impl->device, definition.emitters[index], definition.flowBindings[index],
+                        impl->flowTextures, flowBytes, error);
+                    if (result != Result::Ok) {
+                        return result;
+                    }
+                }
+            }
+            for (auto& emitter : impl->emitters) {
+                impl->activeCapacity += emitter.capacity;
+                result = uploadFlowMaps(*impl->device, emitter, emitter.flowMaps,
+                    impl->flowTextures, flowBytes, error);
+                if (result == Result::Ok) {
+                    result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
+                        impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
+                }
+                if (result == Result::Ok) {
+                    result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.capacity,
+                        emitter.topologyDraws, emitter.topologies, error);
+                }
+                if (result == Result::Ok) {
+                    result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,
+                        emitter.fieldSource, emitter.fieldReadback, error);
+                }
+                if (result != Result::Ok) {
+                    return result;
+                }
+            }
+            return Result::Ok;
+        }, error);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
+    out = std::unique_ptr<PackageGpuRenderer>(new PackageGpuRenderer(std::move(impl)));
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result
+{
+        if (emitter.privateValidation || emitter.particleReceipt.is_valid() || emitter.writeSealed ||
+            emitter.sourceTicket.origin)
+        {
+            return fail(error, "Selected GPU spatial draw requires final scene-consumer tracking and a host clock transaction; attachment rejected",
+                Result::NotReady);
+        }
+        auto& resourceOwner = emitter.particleResources();
+        const auto shader = makeParticleMaterialShader(emitter.additive, false);
+        auto material = godot::Ref<godot::ShaderMaterial>{};
+        material.instantiate();
+        material->set_shader(shader);
+        resourceOwner.material = material;
+        resourceOwner.outputTexture.instantiate();
+        resourceOwner.outputTexture->set_texture_rd_rid(resourceOwner.output);
+        material->set_shader_parameter("particle_state", resourceOwner.outputTexture);
+        material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
+        material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
+        material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
+        if (resourceOwner.renderUniforms.is_valid())
+        {
+            resourceOwner.renderOutputTexture.instantiate();
+            resourceOwner.renderOutputTexture->set_texture_rd_rid(resourceOwner.renderOutput);
+            material->set_shader_parameter("render_graph", true);
+            material->set_shader_parameter("render_state", resourceOwner.renderOutputTexture);
+            material->set_shader_parameter("render_state_texels", static_cast<int>((emitter.renderStride + 3u) / 4u));
+            material->set_shader_parameter("render_slots", Vector4i(emitter.renderSlots[0], emitter.renderSlots[1],
+                emitter.renderSlots[2], emitter.renderSlots[3]));
+            material->set_shader_parameter("render_color_slot", static_cast<int>(emitter.renderSlots[4]));
+        }
+        material->set_shader_parameter("particle_size_scale", emitter.sizeScale);
+        material->set_shader_parameter("sprite_enabled", emitter.hasSpriteAnimation);
+        if (emitter.hasSpriteAnimation && !emitter.spriteAnimation.values().empty())
+        {
+            const auto &source = emitter.spriteAnimation.values();
+            const auto height = static_cast<int>((source.size() / 4 + 255) / 256);
+            auto bytes = PackedByteArray{};
+            bytes.resize(static_cast<int64_t>(256) * height * 16);
+            auto *pixels = reinterpret_cast<float *>(bytes.ptrw());
+            std::fill_n(pixels, 256 * height * 4, 0.0f);
+            for (auto i = std::size_t{}; i < source.size(); ++i)
+            {
+                pixels[i] = static_cast<float>(source[i]);
+            }
+            auto image = Image::create_from_data(256, height, false, Image::FORMAT_RGBAF, bytes);
+            material->set_shader_parameter("sprite_timeline", ImageTexture::create_from_image(image));
+        }
+        material->set_shader_parameter("use_draw_matrix", emitter.hasMatrix);
+        material->set_shader_parameter("texture_premultiplied", emitter.generatedTexture && emitter.textureOutput == "DyeOutput");
+        material->set_shader_parameter("texture_flip_y", emitter.generatedTexture && emitter.textureOutput != "ColorOutput");
+        if (emitter.texture.is_valid()) {
+            material->set_shader_parameter("particle_texture", emitter.texture);
+            material->set_shader_parameter("use_particle_texture", true);
+        }
+        auto quad = godot::Ref<godot::QuadMesh>{};
+        quad.instantiate();
+        quad->set_size(godot::Vector2(2, 2));
+        resourceOwner.multiMesh.instantiate();
+        if (emitter.hasSpriteAnimation)
+        {
+            const auto parts = std::max(std::size_t{1}, emitter.spriteAnimation.partCount());
+            auto vertices = godot::PackedVector3Array{};
+            auto uv = godot::PackedVector2Array{}, ids = godot::PackedVector2Array{};
+            auto indices = godot::PackedInt32Array{};
+            const godot::Vector3 corners[] = {{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}};
+            const godot::Vector2 tex[] = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+            const int triangles[] = {0, 1, 2, 0, 2, 3};
+            for (auto part = std::size_t{}; part < parts; ++part)
+            {
+                for (auto i = 0; i < 4; ++i)
+                {
+                    vertices.push_back(corners[i]);
+                    uv.push_back(tex[i]);
+                    ids.push_back(godot::Vector2(part, 0));
+                }
+                for (auto i : triangles)
+                {
+                    indices.push_back(static_cast<int32_t>(part * 4 + i));
+                }
+            }
+            auto arrays = Array{};
+            arrays.resize(godot::Mesh::ARRAY_MAX);
+            arrays[godot::Mesh::ARRAY_VERTEX] = vertices;
+            arrays[godot::Mesh::ARRAY_TEX_UV] = uv;
+            arrays[godot::Mesh::ARRAY_TEX_UV2] = ids;
+            arrays[godot::Mesh::ARRAY_INDEX] = indices;
+            auto mesh = Ref<godot::ArrayMesh>{};
+            mesh.instantiate();
+            mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
+            resourceOwner.multiMesh->set_mesh(mesh);
+        }
+        else
+        {
+            resourceOwner.multiMesh->set_mesh(quad);
+        }
+        resourceOwner.multiMesh->set_transform_format(godot::MultiMesh::TRANSFORM_3D);
+        resourceOwner.multiMesh->set_use_colors(false);
+        resourceOwner.multiMesh->set_use_custom_data(false);
+        resourceOwner.multiMesh->set_instance_count(emitter.capacity);
+        for (auto index = 0u; index < emitter.capacity; ++index)
+        {
+            resourceOwner.multiMesh->set_instance_transform(index, Transform3D{});
+        }
+        resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
+        auto* node = memnew(godot::MultiMeshInstance3D);
+        node->set_as_top_level(emitter.hasMatrix);
+        node->set_multimesh(resourceOwner.multiMesh);
+        node->set_material_override(material);
+        // The GPU owns particle positions; no CPU readback is used to recompute bounds.
+        // Keep the single emitter draw eligible for rendering; dead slots are discarded in the shader.
+        if (auto* server = godot::RenderingServer::get_singleton())
+        {
+            server->instance_set_ignore_culling(node->get_instance(), true);
+        }
+        resourceOwner.visualId = node->get_instance_id();
+        root.add_child(node);
+        attachTopologies(root, emitter.hasMatrix, emitter.topologyDraws, resourceOwner.topologies);
+        return Result::Ok;
+}
+
+auto PackageGpuRenderer::attach(godot::Node& owner, godot::String& error) -> Result
+{
+    error = godot::String{};
+    if (!godot::Thread::is_main_thread() || !owner.is_inside_tree() ||
+        impl_->rootId != 0) {
+        return fail(error, "GPU playback requires an active scene owner on Godot's main thread",
+            Result::NotReady);
+    }
+    if (impl_->device != nullptr) {
+        auto* root = memnew(godot::Node3D);
+        root->set_name("LiberaFxGpuRoot");
+        for (auto& emitter : impl_->emitters) {
+            const auto result = Impl::attachEmitter(*root, emitter, error);
+            if (result != Result::Ok)
+            {
+                memdelete(root);
+                return result;
+            }
+        }
+        const auto rootId = root->get_instance_id();
+        owner.add_child(root, true);
+        auto* attached = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(rootId));
+        if (!attached || attached->get_parent() != &owner) {
+            if (attached) {
+                attached->hide();
+                attached->queue_free();
+            }
+            return fail(error, "Godot could not attach the GPU billboard nodes", Result::NotReady);
+        }
+        impl_->rootId = rootId;
+    }
+    if (impl_->fluids && !impl_->fluids->isEmpty()) {
+        const auto result = impl_->fluids->attach(owner, error);
+        if (result != Result::Ok) {
+            return result;
+        }
+    }
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result
+{
+    error = godot::String{};
+    auto containerId = NodeId{};
+    std::copy_n(event.containerId, containerId.size(), containerId.data());
+    auto matches = [&](const Emitter& emitter) {
+        return emitter.instanceId == event.instanceId && emitter.containerId == containerId;
+    };
+    if (event.kind == SpawnableHostEventKind::Spawn) {
+        if (impl_->fluids)
+        {
+            const auto result = impl_->fluids->handleEvent(event, error);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+        }
+        auto definition = std::find_if(impl_->templates.begin(), impl_->templates.end(),
+            [&](const auto& item) { return item.containerId == containerId; });
+        if (definition != impl_->templates.end() && !definition->emitters.empty()) {
+            auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(impl_->rootId));
+            if (!root || event.instanceId == 0 || !std::isfinite(event.time) ||
+                std::any_of(impl_->emitters.begin(), impl_->emitters.end(), matches)) {
+                return fail(error, "Invalid GPU child scope");
+            }
+            auto capacity = impl_->activeCapacity;
+            for (const auto& source : definition->emitters) {
+                if (source.capacity > maxParticles - capacity) {
+                    return fail(error, "Active Godot GPU particle capacity exceeds 1000000",
+                        Result::InsufficientWork);
+                }
+                capacity += source.capacity;
+            }
+            if (definition->flowBindings.size() != definition->emitters.size())
+            {
+                return fail(error, "GPU child FlowMap bindings are not initialized", Result::NotReady);
+            }
+            // Until the complete child scope is ready, local move-only owners
+            // clean up partial setup (including earlier emitters) on any return.
+            auto children = std::vector<Emitter>{};
+            children.reserve(definition->emitters.size());
+            impl_->emitters.reserve(impl_->emitters.size() + definition->emitters.size());
+            for (auto index = std::size_t{}; index < definition->emitters.size(); ++index) {
+                const auto& source = definition->emitters[index];
+                children.push_back(impl_->makeEmitter(source));
+                auto& emitter = children.back();
+                emitter.flowMaps = definition->flowBindings[index];
+                emitter.containerId = containerId;
+                emitter.instanceId = event.instanceId;
+                emitter.startTime = event.time;
+                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), error);
+                if (resolved != Result::Ok)
+                {
+                    return resolved;
+                }
+                emitter.seed ^= static_cast<std::uint32_t>(event.seed ^ (event.seed >> 32));
+                auto result = impl_->runOnRenderThread([&]() {
+                    const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
+                        impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
+                    const auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
+                        emitter.particles, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                    return topologies != Result::Ok ? topologies : setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
+                        emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
+                }, error);
+                if (result != Result::Ok) {
+                    return result;
+                }
+                result = Impl::attachEmitter(*root, emitter, error);
+                if (result != Result::Ok)
+                {
+                    return result;
+                }
+            }
+            for (auto& emitter : children)
+            {
+                impl_->emitters.push_back(std::move(emitter));
+            }
+            impl_->activeCapacity = capacity;
+        }
+    } else if (event.kind == SpawnableHostEventKind::Stop ||
+        event.kind == SpawnableHostEventKind::Destroy ||
+        event.kind == SpawnableHostEventKind::ForceTerminated) {
+        auto all = event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0;
+        auto retired = std::remove_if(impl_->emitters.begin(), impl_->emitters.end(), [&](auto& emitter) {
+            if (!all && !matches(emitter)) {
+                return false;
+            }
+            impl_->activeCapacity -= emitter.capacity;
+            impl_->release(emitter);
+            return true;
+        });
+        impl_->emitters.erase(retired, impl_->emitters.end());
+    }
+    return event.kind != SpawnableHostEventKind::Spawn && impl_->fluids
+        ? impl_->fluids->handleEvent(event, error) : Result::Ok;
+}
+
+auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result
+{
+    for (auto& emitter : impl_->emitters)
+    {
+        if (emitter.proceduralMaterial.empty() || emitter.material.is_null())
+        {
+            continue;
+        }
+        emitter.scopeEpoch->invalidate();
+        if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                emitter.instanceId, emitter.proceduralMaterial, emitter.material))
+        {
+            godot::UtilityFunctions::push_error(godot::String("GPU Procedural Material is unavailable in this scope: ") + emitter.proceduralMaterial.c_str());
+            return Result::InvalidBinary;
+        }
+    }
+    return Result::Ok;
+}
+// Render Graph view rows: the current camera in effect world space (the space of the draw rows),
+// by the same basis conjugation as the CPU Render Graph. Effect world is the host scene under an
+// authored draw Matrix, else the GPU root's local space. Without a camera the rows stay as they were.
+static auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
+{
+    emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
+    auto* viewport = root ? root->get_viewport() : nullptr;
+    auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
+    if (!camera)
+    {
+        return Result::Ok;
+    }
+    auto local = camera->get_global_transform().orthonormalized();
+    if (!emitter.hasMatrix && root) local = root->get_global_transform().affine_inverse() * local;
+    auto lanes = std::array<double, 16>{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = local.basis.rows[row][column];
+        lanes[row * 4 + 3] = local.origin[row];
+    }
+    lanes[15] = 1;
+    auto view = std::array<double, 16>{};
+    const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data());
+    if (converted != Result::Ok) return fail(error, "GPU Render Graph camera conversion failed", converted);
+    for (auto index = 0u; index < 16; ++index) emitter.renderRows[index] = static_cast<float>(view[index]);
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,
+    godot::String& error, double spawnPerSecond) -> Result
+{
+    error = godot::String{};
+    if (!godot::Thread::is_main_thread() ||
+        (!impl_->emitters.empty() &&
+            (impl_->rootId == 0 || !godot::ObjectDB::get_instance(impl_->rootId)))) {
+        return fail(error, "GPU renderer is not attached on Godot's main thread", Result::NotReady);
+    }
+    if (!std::isfinite(elapsed) || elapsed < 0 || elapsed > std::numeric_limits<float>::max() ||
+        !std::isfinite(delta) || delta < 0 || delta > std::numeric_limits<float>::max() ||
+        !std::isfinite(spawnPerSecond) || spawnPerSecond < 0) {
+        return fail(error, "Invalid GPU playback time, delta or spawn rate", Result::InvalidArgument);
+    }
+    if (host.rootFinished()) {
+        return Result::Ok;
+    }
+    // Same rule in every engine adapter: births are limited to the part of
+    // [previous, current] before the host emission end; a step that starts at or
+    // after it neither samples emission inputs nor emits. Released child scopes
+    // whose Stop is still queued are treated as already ended.
+    for (auto& emitter : impl_->emitters)
+    {
+        emitter.epoch->invalidate();
+        emitter.scopeEpoch->invalidate();
+        auto scope = SpawnableScope{};
+        if (emitter.instanceId != 0) {
+            scope.kind = SpawnableScopeKind::Instance;
+            std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+            scope.instanceId = emitter.instanceId;
+        }
+        auto endTime = 0.0;
+        const auto endResult = host.scopeEmissionEnd(scope, endTime);
+        if (endResult == Result::InvalidHandle && emitter.instanceId != 0)
+            endTime = -std::numeric_limits<double>::infinity();
+        else if (endResult != Result::Ok || std::isnan(endTime))
+            return fail(error, "Could not read GPU scope emission end", endResult == Result::Ok ? Result::InvalidArgument : endResult);
+        const auto previous = std::max(elapsed - delta, emitter.startTime);
+        emitter.emissionOpen = previous < endTime;
+        emitter.emissionSeconds = emitter.emissionOpen ? std::max(0.0, std::min(elapsed, endTime) - previous) : 0.0;
+        if (!emitter.emissionOpen) emitter.pendingBurst = 0;
+    }
+    for (auto& emitter : impl_->emitters)
+    {
+        if (emitter.dynamicSpawnRate && emitter.emissionOpen) {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            const auto result = emitter.instanceId == 0 ? host.rootValue(emitter.spawnRateNode.data(), values.data(), width)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.spawnRateNode.data(), values.data(), width);
+            if (result != Result::Ok || emitter.spawnRateComponent >= width)
+                return fail(error, "Could not read GPU spawn rate", Result::InvalidValueType);
+            const auto rate = values[emitter.spawnRateComponent];
+            if (!std::isfinite(rate)) return fail(error, "GPU spawn rate is not finite", Result::NonFinite);
+            if (rate < 0 || rate > 1000000) return fail(error, "GPU spawn rate is outside 0..1000000", Result::InvalidArgument);
+            emitter.sampledSpawnRate = rate;
+        }
+    }
+    if (impl_->fluids)
+    {
+        const auto result = impl_->fluids->advance(host, elapsed, delta, error);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
+    if (impl_->emitters.empty()) {
+        return Result::Ok;
+    }
+    auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
+    for (auto& emitter : impl_->emitters)
+    {
+        auto consumer = Transform3D{};
+        const auto presented = publishParticles(emitter, host, error, &consumer);
+        if (presented != Result::Ok) return presented;
+        const auto mapped = updateFieldMappings(emitter, impl_->fluids.get(), root, consumer, error);
+        if (mapped != Result::Ok) return mapped;
+        const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
+        if (viewed != Result::Ok) return viewed;
+        // W6-1/W8: the World Fields this scope reads, as of this frame's native advance.
+        auto& resourceOwner = emitter.particleResources();
+        auto scope = SpawnableScope{};
+        if (emitter.instanceId != 0)
+        {
+            scope.kind = SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, emitter.containerId.data(), 16);
+            scope.instanceId = emitter.instanceId;
+        }
+        const std::uint32_t* words = nullptr;
+        auto wordCount = std::size_t{};
+        const auto fields = host.worldFieldGpuData(scope, words, wordCount);
+        if (fields == Result::InvalidHandle || wordCount == 0) resourceOwner.worldFieldWords = 0;
+        else if (fields != Result::Ok || wordCount > (1u << 26)) return fail(error, "Cannot read the World Fields of GPU particles", fields);
+        else
+        {
+            if (resourceOwner.worldFieldBytes.size() < static_cast<std::int64_t>(wordCount * 4) &&
+                resourceOwner.worldFieldBytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK)
+                return fail(error, "Could not stage World Fields", Result::InsufficientWork);
+            std::memcpy(resourceOwner.worldFieldBytes.ptrw(), words, wordCount * 4);
+            resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
+        }
+    }
+    const auto fieldSources = impl_->handOffFieldSources(host, error);
+    if (fieldSources != Result::Ok) return fieldSources;
+    if (delta == 0)
+    {
+        return Result::Ok;
+    }
+    for (auto& emitter : impl_->emitters) {
+        if (emitter.hasBurstTrigger && emitter.emissionOpen) {
+            auto countVals = std::array<double, 4>{};
+            auto valVals = std::array<double, 4>{};
+            auto countW = std::uint8_t{}, valW = std::uint8_t{};
+            const auto r1 = emitter.instanceId == 0 ? host.rootValue(emitter.burstCountNode.data(), countVals.data(), countW)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstCountNode.data(), countVals.data(), countW);
+            const auto r2 = emitter.instanceId == 0 ? host.rootValue(emitter.burstValueNode.data(), valVals.data(), valW)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstValueNode.data(), valVals.data(), valW);
+            if (r1 == Result::Ok && r2 == Result::Ok && countW >= 1 && valW >= 1) {
+                const auto total = std::floor(countVals[0]);
+                const auto triggers = std::max(0.0, total - emitter.lastBurstCounter);
+                emitter.lastBurstCounter = total;
+                const auto perTrigger = std::isfinite(valVals[0]) && valVals[0] > 0.0 ? std::floor(valVals[0]) : 0.0;
+                const auto add = static_cast<std::uint32_t>(std::min(double(emitter.capacity), triggers * perTrigger));
+                if (add > 0) {
+                    const auto room = emitter.capacity > emitter.pendingBurst ? emitter.capacity - emitter.pendingBurst : 0u;
+                    emitter.pendingBurst += std::min(room, add);
+                }
+            }
+        }
+        if (!emitter.hasEmitterMatrix) continue;
+        for (auto row = 0u; row < 4; ++row) {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            const auto result = emitter.instanceId == 0 ? host.rootValue(emitter.emitterRows[row].data(), values.data(), width)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.emitterRows[row].data(), values.data(), width);
+            if (result != Result::Ok || width != 4) return fail(error, "Could not read Emitter Matrix", Result::InvalidValueType);
+            for (auto column = 0u; column < 4; ++column) {
+                if (!std::isfinite(values[column]) || std::abs(values[column]) > std::numeric_limits<float>::max())
+                    return fail(error, "Emitter Matrix is not finite", Result::NonFinite);
+                if (row == 3 && std::abs(values[column] - (column == 3 ? 1.0 : 0.0)) > 1e-5)
+                    return fail(error, "Emitter Matrix must be affine", Result::InvalidArgument);
+                emitter.emitterTransform[row * 4 + column] = static_cast<float>(values[column]);
+            }
+        }
+    }
+    const auto dispatchResult = impl_->runOnRenderThread([&]() -> Result {
+        auto& device = *impl_->device;
+        for (auto& emitter : impl_->emitters)
+        {
+            auto& resourceOwner = emitter.particleResources();
+            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, 4096, resourceOwner.fieldMappingData) != OK)
+            {
+                return fail(error, "Could not upload generated field coordinates", Result::NotReady);
+            }
+            if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, resourceOwner))
+            {
+                return fail(error, "Could not upload World Fields", Result::NotReady);
+            }
+        }
+        const auto list = device.compute_list_begin();
+        if (list < 0) {
+            return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
+        }
+        device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
+        for (auto& emitter : impl_->emitters) {
+            auto& resourceOwner = emitter.particleResources();
+            if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond))
+            {
+                device.compute_list_end();
+                return fail(error, "Cannot mutate a sealed or retired GPU generation", Result::NotReady);
+            }
+        }
+        device.compute_list_end();
+        for (auto& emitter : impl_->emitters)
+        {
+            if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+                    emitter.topologyDraws, emitter.particleResources().topologies))
+            {
+                return fail(error, "Could not build GPU topologies", Result::NotReady);
+            }
+            if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, *emitter.fieldReadback))
+            {
+                return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
+            }
+        }
+        for (const auto& emitter : impl_->emitters)
+        {
+            if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
+            {
+                return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
+            }
+            if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
+            {
+                return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
+            }
+        }
+        return Result::Ok;
+    }, error);
+    if (dispatchResult != Result::Ok)
+    {
+        return dispatchResult;
+    }
+    return Result::Ok;
+}
+
+void PackageGpuRenderer::setPreviewOffset(const godot::Vector3& offset)
+{
+    for (auto& emitter : impl_->emitters)
+    {
+        emitter.scopeEpoch->invalidate();
+    }
+    if (auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(impl_->rootId)))
+        root->set_position(offset);
+    if (impl_->fluids) impl_->fluids->setPreviewOffset(offset);
+}
+
+auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t
+{
+    return impl_->emitters.size();
+}
+
+} // namespace liberafx::godot_adapter
