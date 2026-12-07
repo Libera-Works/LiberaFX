@@ -79,6 +79,15 @@ Simulate up to 1,000,000+ particles on the GPU with Ease, Noise, Emitter shapes,
 </div>
 <div class="doc-card" markdown="1">
 
+[Local Field](local-field.md)
+{: .doc-card-title}
+
+Fluids and flow-map textures that an effect makes and its own GPU particles read, scope by scope.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Fluid3D](fluid-3d.md)
 {: .doc-card-title}
 

@@ -25,7 +25,7 @@
 | **Effect Graph** | エフェクトのノードを編集する画面（どう見せるか）。 | Effect（単独）、effect graph、Effect グラフ |
 | **World Field**（グラフ） | World Field を集める・公開するグラフ。ルートの左上のカード。 | Field Graph、Field（単独）、Field グラフ |
 | **World Topology**（グラフ） | World Field から点とつながりを作るグラフ。ルートの左下のカード。 | Topology Graph（ルートのもの）、Topology グラフ |
-| **Local Field**（グラフ） | エフェクトの中の Field（フルイドなど）を編集するグラフ。Effect Graph カードの中のカード。 | Field Graph |
+| **Local Field**（画面） | エフェクトの中の Field（フルイド、Flow Map Field）をスコープごとに並べる画面。Effect Graph カードの中のカードから入る。 | Field Graph |
 | **Topology Graph** | パーティクル（CPU / GPU）の Flow から入る、そのパーティクルの Local Topology を作るグラフ。 | Topology DAG、Local Topology（画面名として）、Topology グラフ |
 | **Flow** | GPU パーティクルや手続きリソースの処理段階を並べる画面。 | フロー（UI ラベルとして） |
 | **Render Graph** | 描画の段取りを決めるグラフ。 | レンダーグラフ、描画グラフ |
@@ -36,12 +36,12 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 
 | 使う | 意味 | 今のノード・UI |
 | --- | --- | --- |
-| **Local Field** | 同じエフェクト（同じスコープ）の中だけで読む Field。提供元が出し、消費側が読む。 | Fluid 2D の出力（Velocity / Density / Temperature）、Sample Field、Field Inside |
+| **Local Field** | 同じエフェクトの中だけで読む Field。提供元が出し、同じスコープか下位スコープの GPU パーティクルが読む（兄弟・子のものは読まない）。 | Fluid 2D / Fluid 3D の出力、Flow Map Field（テクスチャ、コンパイル時に Flow Map リソースへ変換）、GPU パーティクルの Local Field カード、Sample Field、Field Inside |
 | **World Field** | タグを使って、世界のすべての Libera エフェクトと共有する Field。 | World Field グラフの Collect Libera Particles / Publish Attractor / Collect Libera Fields、Effect Graph の World Field ノード |
-| **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | パーティクルの Topology Graph（旧 Topology DAG）、World Topology グラフの Source（このエフェクトの名前。パーティクルへ移す予定） |
+| **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | パーティクルの Topology Graph（旧 Topology DAG）。ルートの World Topology グラフには持たない |
 | **World Topology** | 世界から集めた点で作るトポロジー。 | World Topology グラフの Source（記憶する World Field の名前）、リボンの形で集める World Field |
 
-画面の作り（4 つをどのタブで編集するか）は、UI の直しで決める。今は名前と説明だけ合わせる。
+画面: World Field と World Topology はルートのカード、Local Field は Effect Graph カードの中のカード、Local Topology は各パーティクルの Topology Graph で編集する。
 
 ## 4. 役割の名前
 

@@ -20,4 +20,6 @@ translation_url: /fields/
   - **GPU Particle** カーネル内では、`Gradient Noise 3D`・`FBM`・`Turbulence`・`Curl Noise`・`Flow Map`・`Ease` ノードをそのまま使用できます。
   - **Fluid2D** では、`Acceleration`・`Noise`・`CurlNoise`・`Smoothstep` などのセルフォースと、生成フィールド出力（Generated Field）をすでに利用できます。
 
+エフェクトが自分で作って読むフルイドや Flow Map テクスチャは **Local Field** です。[Local Field](local-field.md) をご覧ください。
+
 現在利用可能な機能は [GPU パーティクル制作](gpu-particles.md)・[CPU パーティクルと Emitter](cpu-particles.md)・[Fluid2D](fluid-2d.md) をご覧ください。

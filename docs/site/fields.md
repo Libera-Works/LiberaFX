@@ -19,4 +19,6 @@ lang: en
   - Inside **GPU Particle** kernels, you can already use `Gradient Noise 3D`, `FBM`, `Turbulence`, `Curl Noise`, `Flow Map`, and `Ease` directly per particle.
   - Inside **Fluid2D**, you can already add built-in grid forces (`Acceleration`, `Noise`, `CurlNoise`, `Smoothstep`) and export generated velocity/density fields.
 
+Fluids and flow-map textures that an effect reads itself are **Local Fields**: see [Local Field](local-field.md).
+
 See [GPU Particle Authoring](gpu-particles.md), [CPU particles and emitters](cpu-particles.md), and [Fluid2D](fluid-2d.md) for features available right now.

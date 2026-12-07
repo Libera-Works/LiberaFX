@@ -1,0 +1,80 @@
+---
+title: Local Field
+---
+
+# Local Field
+
+A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](glossary.md), it is not shared with other effects.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+- [Open the Local Field screen](#open-the-local-field-screen)
+- [Scopes: who can read what](#scopes-who-can-read-what)
+- [Add a field](#add-a-field)
+- [Read a field from GPU particles](#read-a-field-from-gpu-particles)
+- [Flow Map Field](#flow-map-field)
+- [Limits](#limits)
+
+</details>
+
+## Open the Local Field screen
+
+1. Open the file. It starts on the overview cards.
+2. In the **Effect Graph** card, find the **Local Field** card and click **Edit Graph**.
+3. The breadcrumb reads *file › Local Field*. Click the file name to come back.
+
+The screen shows one column per **scope**, side by side, with lines from each parent to its children. Each column lists the fields of that scope as cards.
+
+## Scopes: who can read what
+
+The scopes are the root of the effect and every **Spawnable Group** inside it.
+
+- A scope can read its **own** fields and the fields of **every scope above it** (its parent, the parent's parent, up to the root).
+- It cannot read a **sibling's** fields or a **child's** fields.
+
+For example, with *Root › A › B* and *Root › C*: particles in B can read fields of B, A and Root; particles in C can read fields of C and Root, but never A's or B's. The column header of a nested scope lists what it also sees ("Also sees: A, Root").
+
+At run time each spawned instance remembers the instance that spawned it, so a child always reads the field of **its own** parent instance, even when the parent template has several live instances. This works the same in Unreal, Unity and Godot.
+
+## Add a field
+
+Under each column:
+
+| Button | Adds |
+| --- | --- |
+| **+ Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
+| **+ Fluid 3D** | A [3D fluid](fluid-3d.md) (Unreal only for now). Publishes Volume Velocity, Volume Density and Volume Temperature. |
+| **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity. |
+
+Each addition is one undoable step. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
+
+## Read a field from GPU particles
+
+1. Open the GPU particle. The **Local Field** card is at the top of its Flow.
+2. The card lists every field visible from the particle's scope (its own scope first, then the scopes above). Check the outputs you want.
+3. Each checked output becomes a field with a name (for example `velocity`), shown after the arrow.
+4. In a kernel, read it with `sampleField("velocity", @Position)` or the **Sample Field** node. **Field Inside** tells whether a point is inside a fluid's grid.
+
+Uncheck an output to remove the field.
+
+## Flow Map Field
+
+A Flow Map Field gives particles a fixed velocity field painted in a texture. The texture's RG channels are signed-normalized velocity (0.5 = zero).
+
+Select the node and set, in the Inspector:
+
+| Setting | Meaning |
+| --- | --- |
+| **Texture** | The engine texture asset. Required. |
+| **U axis / V axis** | Which effect axes the texture's U and V follow: 0 = X, 1 = Y, 2 = Z. Default X and Z (a ground plane). |
+| **World minimum / maximum (U, V)** | The world rectangle the texture covers. |
+
+When the effect is built, each particle that reads a Flow Map Field gets the texture as its own flow map resource, with the same name as the field. Runtimes see an ordinary flow map, so nothing extra is needed in the engine.
+
+## Limits
+
+- Only **GPU particles** read Local Fields. CPU particles cannot (that would need a GPU → CPU readback).
+- A GPU particle reads the fields of at most **one Fluid 3D**.
+- **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.
+- Fluid 3D runs on Unreal first; Unity and Godot reject it for now.
