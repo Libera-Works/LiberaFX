@@ -21,9 +21,9 @@ using namespace godot;
 
 namespace {
 
-constexpr auto topologyPushBytes = 112u;
+constexpr auto topologyPushBytes = 128u; // Godot's push constant limit: the GpuTopology constants fill it exactly
 constexpr auto publishPushBytes = 16u;
-constexpr auto counterWords = 8u;
+enum TopologyKernel : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args, Publish };
 constexpr auto maxImageWidth = 4096u;
 // One mesh holds this many quads; the MultiMesh instance picks the chunk (no per-vertex buffers).
 constexpr auto chunkQuads = 1024u;
@@ -90,10 +90,11 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
 {
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuTopologyTrail, gpuTopologyBuild, gpuTopologyArgs, gpuTopologyPublish};
-    const char* names[] = {"LiberaFX GPU topology Trail", "LiberaFX GPU topology Build", "LiberaFX GPU topology Args",
-        "LiberaFX GPU topology Publish"};
-    for (auto index = 0u; index < 4u; ++index)
+    const char* sources[] = {gpuTopologyTrail, gpuTopologyNeighbors, gpuTopologySeed, gpuTopologyRelax, gpuTopologyBuild,
+        gpuTopologyArgs, gpuTopologyPublish};
+    const char* names[] = {"LiberaFX GPU topology Trail", "LiberaFX GPU topology Neighbors", "LiberaFX GPU topology Seed",
+        "LiberaFX GPU topology Relax", "LiberaFX GPU topology Build", "LiberaFX GPU topology Args", "LiberaFX GPU topology Publish"};
+    for (auto index = 0u; index < count; ++index)
     {
         const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
         if (result != Result::Ok) return result;
@@ -103,7 +104,7 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
 
 void GpuTopologyPipelines::release(RenderingDevice& device)
 {
-    for (auto index = 0u; index < 4u; ++index)
+    for (auto index = 0u; index < count; ++index)
     {
         if (pipelines[index].is_valid()) device.free_rid(pipelines[index]);
         if (shaders[index].is_valid()) device.free_rid(shaders[index]);
@@ -129,16 +130,21 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         const auto& draw = draws[index];
         auto& topology = out[index];
         const auto trail = draw.rule == 1;
+        const auto neighbours = draw.neighbours();
         topology.pointCapacity = draw.pointCapacity(capacity);
         topology.texels = 2u + topology.pointCapacity * 3u + (topology.pointCapacity + 3u) / 4u;
         topology.width = std::min(topology.texels, maxImageWidth);
         const auto height = (topology.texels + topology.width - 1u) / topology.width;
         if (height > maxSize) return fail(error, "GPU topology points exceed this device's texture limits", Result::InsufficientWork);
-        topology.history = buffer(device, std::uint64_t{16} * (trail ? std::uint64_t{capacity} * draw.trailPoints * 3u : 1u));
-        topology.meta = buffer(device, std::uint64_t{16} * (trail ? capacity : 1u));
+        // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
+        topology.history = buffer(device, std::uint64_t{16} * (trail ? std::uint64_t{capacity} * draw.trailPoints * 3u :
+            neighbours ? std::uint64_t{capacity} * 18u : 1u));
+        topology.meta = buffer(device, std::uint64_t{16} * (trail || neighbours ? capacity : 1u));
         topology.points = buffer(device, std::uint64_t{48} * topology.pointCapacity);
         topology.segments = buffer(device, std::uint64_t{4} * topology.pointCapacity);
-        topology.counters = buffer(device, counterWords * 4u);
+        // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
+        topology.counterWords = neighbours ? 16u + capacity : 8u;
+        topology.counters = buffer(device, std::uint64_t{topology.counterWords} * 4u);
         auto format = Ref<RDTextureFormat>{};
         format.instantiate();
         format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
@@ -155,7 +161,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         if (!topology.history.is_valid() || !topology.meta.is_valid() || !topology.points.is_valid() ||
             !topology.segments.is_valid() || !topology.counters.is_valid() || !topology.output.is_valid())
             return fail(error, "Could not allocate GPU topology buffers", Result::InsufficientWork);
-        for (auto kernel = 0u; kernel < 3u; ++kernel)
+        for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
         {
             auto bindings = TypedArray<RDUniform>{};
             for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
@@ -168,7 +174,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, topology.output));
-        topology.uniforms[3] = device.uniform_set_create(publish, pipelines.shaders[3], 0);
+        topology.uniforms[Publish] = device.uniform_set_create(publish, pipelines.shaders[Publish], 0);
         for (const auto& uniforms : topology.uniforms)
             if (!uniforms.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
         topology.reset = true;
@@ -188,30 +194,41 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
     {
         const auto& draw = draws[index];
         auto& topology = resources[index];
-        if (device.buffer_clear(topology.counters, 0, counterWords * 4u) != OK) return false;
+        if (device.buffer_clear(topology.counters, 0, topology.counterWords * 4u) != OK) return false;
         push.fill(0);
         auto* bytes = push.ptrw();
         const auto trail = draw.rule == 1;
-        putWords(bytes, {capacity, draw.rule, trail ? draw.trailPoints : 1u, topology.pointCapacity, topology.pointCapacity,
+        const auto neighbours = draw.neighbours();
+        putWords(bytes, {capacity, draw.packedRule(0), trail ? draw.trailPoints : neighbours ? draw.maxNeighbors : 1u,
+            topology.pointCapacity, topology.pointCapacity,
             std::clamp(draw.subdivisions, 1u, 16u), draw.planes(), draw.repeat ? 1u : 0u, topology.reset ? 1u : 0u});
         putFloats(bytes + 36, {time, draw.maxAge, draw.minDistance, draw.maxSegment, draw.tailWidth, draw.tailAlpha,
             draw.width, draw.repeatLength});
-        putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], 0.0f});
+        putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], 0.0f,
+            draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointCapacity, topology.pointCapacity});
         const auto list = device.compute_list_begin();
         if (list < 0) return false;
         const auto groups = (capacity + 63u) / 64u;
-        for (auto kernel = trail ? 0u : 1u; kernel < 3u; ++kernel)
+        const auto dispatch = [&](TopologyKernel kernel, std::uint32_t pass)
         {
+            gpu_detail::putWord(push.ptrw() + 4, draw.packedRule(pass));
             device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
             device.compute_list_bind_uniform_set(list, topology.uniforms[kernel], 0);
             device.compute_list_set_push_constant(list, push, topologyPushBytes);
-            device.compute_list_dispatch(list, kernel == 2u ? 1u : groups, 1, 1);
+            device.compute_list_dispatch(list, kernel == Args ? 1u : groups, 1, 1);
             device.compute_list_add_barrier(list);
-        }
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[3]);
-        device.compute_list_bind_uniform_set(list, topology.uniforms[3], 0);
+        };
+        if (trail) dispatch(Trail, 0);
+        if (neighbours) dispatch(Neighbors, 0);
+        if (draw.rule == 4) dispatch(Seed, 0);
+        if (draw.rule == 4 || draw.rule == 5)
+            for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
+        dispatch(Build, 0);
+        dispatch(Args, 0);
+        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
+        device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
         device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
         device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
         device.compute_list_end();

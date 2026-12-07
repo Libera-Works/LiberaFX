@@ -919,6 +919,11 @@
           "name": "Center",
           "engineName": "_Center",
           "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "_Neighbors",
+          "slot": -1
         }
       ]
     },

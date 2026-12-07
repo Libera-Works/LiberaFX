@@ -979,6 +979,11 @@
           "name": "Center",
           "engineName": "pc.Center",
           "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "pc.Neighbors",
+          "slot": -1
         }
       ]
     },

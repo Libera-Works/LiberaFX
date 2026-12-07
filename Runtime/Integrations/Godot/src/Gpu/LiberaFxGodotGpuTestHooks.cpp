@@ -16,7 +16,7 @@ auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t 
     const auto& topology = topologies[topologyIndex];
     auto counters = PackedByteArray{}, points = PackedByteArray{}, image = PackedByteArray{};
     const auto result = impl_->runOnRenderThread([&]() {
-        counters = impl_->device->buffer_get_data(topology.counters);
+        counters = impl_->device->buffer_get_data(topology.counters, 0, 32); // neighbour rules keep more words after these
         image = impl_->device->texture_get_data(topology.output, 0);
         if (counters.size() != 32 || image.size() < 32) return Result::NotReady;
         auto built = std::uint32_t{};

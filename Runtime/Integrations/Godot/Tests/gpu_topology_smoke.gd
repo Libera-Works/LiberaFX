@@ -1,12 +1,13 @@
 extends SceneTree
 
-# GPU particles as Topology sources (#82 W8-4) in Godot: curl particles with a Trail, a Chain and
-# a Radial that the GPU builds from its particle buffer. The test reads the counters back (playback
+# GPU particles as Topology sources (#82 W8-4) in Godot: curl particles with a Trail, a Chain,
+# a Radial and the restored rules (Spatial, Shortest Path, Propagation, Sequential, a Filtered Chain)
+# that the GPU builds from its particle buffer. The test reads the counters back (playback
 # never reads) and checks the built points: the strips have points and segments, the draw arguments
 # cover them, positions are finite and u runs 0..1 along a strip; the image the spatial material
 # reads carries the same counters. Same expectations as Unreal's Libera.Runtime.GpuTopology and
 # Unity's LiberaGpuTopologyVerification. Fixtures: dotnet run --project Tests -- --topology-fixtures
-# <dir>; copy gpu-trail/gpu-chain/gpu-radial .lfxp and gpu-topology.txt next to this script.
+# <dir>; copy the gpu-*.lfxp fixtures and gpu-topology.txt next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 
@@ -21,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 3, "Three GPU topology fixtures"):
+	if not check(lines.size() == 8, "Eight GPU topology fixtures"):
 		return
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
@@ -79,7 +80,7 @@ func run() -> void:
 				return
 		if not check(players[i].get_gpu_error() == "", name + " has no GPU error: " + players[i].get_gpu_error()):
 			return
-	print("PASS: Godot builds GPU Trail, Chain and Radial topologies like Unreal")
+	print("PASS: Godot builds every GPU topology rule like Unreal")
 	quit(0)
 
 

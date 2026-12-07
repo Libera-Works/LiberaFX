@@ -52,7 +52,8 @@ void vertex() {
         vec4 strip = topology_point(a, 2u);
         uint first = floatBitsToUint(strip.z);
         uint last = floatBitsToUint(strip.w);
-        if (a >= first && a < last) {
+        // 0xffffffff: a segment the Filter removed.
+        if (a != 0xffffffffu && a >= first && a < last) {
             uint b = a + 1u;
             float t = float(smoothing + end) / float(steps);
             vec3 derivative;

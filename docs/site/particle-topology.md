@@ -48,7 +48,7 @@ Two more nodes combine rules:
 
 For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)`, `Merge → Filter → Topology Output`.
 
-Spatial, Shortest Path, Neighbor Propagation, Sequential and Filter run on CPU particles (and on what a World Field remembers). GPU particles support Trail, Chain and Radial for now.
+Every rule runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, Spatial, Shortest Path and Neighbor Propagation compare every pair of particles each step, so their GPU Particle can hold at most 8192 particles. Shortest Path on the GPU is rebuilt each step in 32 relaxation passes: a particle more than 32 links away from the start may stay unconnected.
 
 ## World Topology
 

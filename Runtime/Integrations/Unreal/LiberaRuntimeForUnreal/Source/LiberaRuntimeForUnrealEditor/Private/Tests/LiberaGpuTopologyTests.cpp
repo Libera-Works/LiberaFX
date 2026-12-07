@@ -16,7 +16,8 @@
 #include "UObject/UObjectHash.h"
 
 // GPU particles as Topology sources (#82 W6-2) on a real RHI: curl particles with a
-// Trail, a Chain and a Radial that the GPU builds from its particle buffer. The test
+// Trail, a Chain, a Radial and the restored rules (Spatial, Shortest Path, Propagation,
+// Sequential and a Filtered Chain) that the GPU builds from its particle buffer. The test
 // reads the counters back (only the test does: playback never reads) and checks the
 // built points: the strips have points and segments, the draw arguments cover them,
 // positions are finite and u runs 0..1 along a strip.
@@ -54,9 +55,11 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         world->DestroyWorld(false);
     };
     auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-    const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial")};
-    ULiberaSpawnableComponent *effects[3] = {};
-    for (auto i = 0; i < 3; ++i)
+    const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
+                            TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered")};
+    constexpr auto count = int32(UE_ARRAY_COUNT(names));
+    ULiberaSpawnableComponent *effects[count] = {};
+    for (auto i = 0; i < count; ++i)
     {
         TArray<uint8> bytes;
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(names[i]) + TEXT(".lfxp")))))
@@ -104,7 +107,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
     FlushRenderingCommands();
-    for (auto i = 0; i < 3; ++i)
+    for (auto i = 0; i < count; ++i)
     {
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), names[i], *effects[i]->LastError), effects[i]->LastError.IsEmpty());
         TArray<UObject *> objects;

@@ -10,7 +10,9 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Topology");
     const auto pointCapacity = FMath::Max(draw.PointCapacity(capacity), 2u);
     const auto trail = draw.Rule == 1;
-    const auto historyCount = trail ? uint32(capacity) * draw.TrailPoints * 3 : 1u;
+    const auto neighbours = draw.Neighbours();
+    // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
+    const auto historyCount = trail ? uint32(capacity) * draw.TrailPoints * 3 : neighbours ? uint32(capacity) * 18 : 1u;
     auto reset = 0u;
     const auto persistent = [&](TRefCountPtr<FRDGPooledBuffer>& stored, uint32 stride, uint32 count, const TCHAR* name, bool clear)
     {
@@ -23,12 +25,13 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     };
     if (!topology.Meta) reset = 1u;
     auto history = persistent(topology.History, 16, historyCount, TEXT("LiberaGpu.TopologyHistory"), false);
-    auto meta = persistent(topology.Meta, 16, trail ? uint32(capacity) : 1u, TEXT("LiberaGpu.TopologyMeta"), true);
+    auto meta = persistent(topology.Meta, 16, trail || neighbours ? uint32(capacity) : 1u, TEXT("LiberaGpu.TopologyMeta"), true);
     auto points = persistent(topology.Points, 16, pointCapacity * 3, TEXT("LiberaGpu.TopologyPoints"), false);
     auto segments = persistent(topology.Segments, 4, pointCapacity, TEXT("LiberaGpu.TopologySegments"), false);
-    auto counters = persistent(topology.Counters, 4, 8, TEXT("LiberaGpu.TopologyCounters"), false);
+    // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
+    auto counters = persistent(topology.Counters, 4, neighbours ? 16u + uint32(capacity) : 8u, TEXT("LiberaGpu.TopologyCounters"), false);
     AddClearUAVPass(graph, graph.CreateUAV(counters), 0u);
-    const auto fill = [&](FLiberaGpuTopologyBuildParameters* parameters)
+    const auto fill = [&](FLiberaGpuTopologyBuildParameters* parameters, uint32 pass)
     {
         parameters->LiberaGpuTopologyParticles = graph.CreateSRV(particles);
         parameters->LiberaGpuTopologyHistory = graph.CreateUAV(history);
@@ -37,8 +40,8 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologySegments = graph.CreateUAV(segments);
         parameters->LiberaGpuTopologyCounters = graph.CreateUAV(counters);
         parameters->LiberaGpuTopologyCapacity = uint32(capacity);
-        parameters->LiberaGpuTopologyRule = draw.Rule;
-        parameters->LiberaGpuTopologyTrailPoints = trail ? draw.TrailPoints : 1u;
+        parameters->LiberaGpuTopologyRule = draw.PackedRule(pass);
+        parameters->LiberaGpuTopologyTrailPoints = trail ? draw.TrailPoints : neighbours ? draw.MaxNeighbors : 1u;
         parameters->LiberaGpuTopologyPointCapacity = pointCapacity;
         parameters->LiberaGpuTopologySegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologySubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
@@ -55,25 +58,31 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologyRepeatLength = draw.RepeatLength;
         parameters->LiberaGpuTopologyTint = FVector4f(draw.Tint.R, draw.Tint.G, draw.Tint.B, draw.Tint.A);
         parameters->LiberaGpuTopologyCenter = FVector4f(draw.Center.X, draw.Center.Y, draw.Center.Z, 0);
+        parameters->LiberaGpuTopologyNeighbors = FVector4f(draw.Radius, draw.MaxDistance, draw.BlendWeight, draw.FilterLength);
     };
     auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
     const auto groups = FIntVector(FMath::DivideAndRoundUp(capacity, 64), 1, 1);
-    if (trail)
+    const auto pass = [&](auto shader, const TCHAR* name, uint32 relaxPass)
     {
         auto parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
-        fill(parameters);
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyTrail", profileName),
-            TShaderMapRef<FLiberaGpuTopologyTrailCS>(shaderMap), parameters, groups);
-    }
+        fill(parameters, relaxPass);
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Topology%s", profileName, name), shader, parameters, groups);
+    };
+    if (trail) pass(TShaderMapRef<FLiberaGpuTopologyTrailCS>(shaderMap), TEXT("Trail"), 0);
+    if (neighbours) pass(TShaderMapRef<FLiberaGpuTopologyNeighborsCS>(shaderMap), TEXT("Neighbors"), 0);
+    if (draw.Rule == 4) pass(TShaderMapRef<FLiberaGpuTopologySeedCS>(shaderMap), TEXT("Seed"), 0);
+    if (draw.Rule == 4 || draw.Rule == 5)
+        for (uint32 relax = 0; relax < draw.Passes; ++relax)
+            pass(TShaderMapRef<FLiberaGpuTopologyRelaxCS>(shaderMap), TEXT("Relax"), relax);
     {
         auto parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
-        fill(parameters);
+        fill(parameters, 0);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyBuild", profileName),
             TShaderMapRef<FLiberaGpuTopologyBuildCS>(shaderMap), parameters, groups);
     }
     {
         auto parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
-        fill(parameters);
+        fill(parameters, 0);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyArgs", profileName),
             TShaderMapRef<FLiberaGpuTopologyArgsCS>(shaderMap), parameters, FIntVector(1, 1, 1));
     }

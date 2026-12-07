@@ -12,11 +12,21 @@ namespace LiberaFx.Unity
         public double trailPoints, subdivisions, maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, repeatLength, sizeScale;
         public double[] center, tint, up;
         public bool cameraFacing, crossRibbon, repeat, additive;
+        // Neighbour rules (spatial, shortestPath, propagation) and the Filter length.
+        public double radius, maxNeighbors, maxDistance, metric, falloff, aggregate, passes, blendWeight, filterLength;
+        public bool includeSelf;
 
-        internal uint Rule => rule == "trail" ? 1u : rule == "radial" ? 2u : 0u;
+        static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential" };
+        internal uint Rule => (uint)Math.Max(Array.IndexOf(Rules, rule), 0);
+        internal bool Neighbours => Rule >= 3 && Rule <= 5;
         internal uint Planes => crossRibbon ? 2u : 1u;
-        // Worst-case built points: a trail's history plus its head, two per radial line, one per chain point.
-        internal uint PointCapacity(int capacity) => (uint)capacity * (Rule == 1 ? (uint)trailPoints + 1 : Rule == 2 ? 2u : 1u);
+        // Worst-case built points: a trail's history plus its head, two per radial line or path link,
+        // two per neighbour pair (at most capacity x neighbours), one per chain point.
+        internal uint PointCapacity(int capacity) => (uint)capacity * (Rule == 1 ? (uint)trailPoints + 1 :
+            Rule == 2 || Rule == 4 ? 2u : Rule == 3 || Rule == 5 ? 2u * (uint)maxNeighbors : 1u);
+        // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
+        internal uint PackedRule(uint pass) => Rule | (uint)metric << 8 | (uint)falloff << 10 | (uint)aggregate << 12 |
+            (includeSelf ? 1u : 0u) << 14 | ((uint)passes & 255u) << 16 | (pass & 255u) << 24;
 
         internal void Validate(int capacity)
         {
@@ -28,12 +38,17 @@ namespace LiberaFx.Unity
                 foreach (var value in values) if (!In(value, -3.0e38, 3.0e38)) return false;
                 return true;
             }
-            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || (rule != "chain" && rule != "trail" && rule != "radial") ||
+            static bool Whole(double value, double maximum) => In(value, 0, maximum) && Math.Floor(value) == value;
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || Array.IndexOf(Rules, rule) < 0 ||
                 !In(subdivisions, 1, 16) || Math.Floor(subdivisions) != subdivisions || !In(maxAge, 0, 1e6) || !In(maxSegment, 0, 1e15) ||
                 !In(tailWidth, 0, 1e6) || !In(tailAlpha, 0, 1) || !In(minDistance, 0, 1e6) || !In(width, 0, 1e6) ||
                 !In(repeatLength, 0, 1e15) || !In(sizeScale, 1e-6, 10000) || !Vector(center, 3) || !Vector(tint, 4) || !Vector(up, 3) ||
-                string.IsNullOrWhiteSpace(texture) || (repeat && repeatLength <= 0))
+                string.IsNullOrWhiteSpace(texture) || (repeat && repeatLength <= 0) ||
+                !In(radius, 0, 1e15) || !Whole(maxNeighbors, 64) || !In(maxDistance, 0, 1e15) || !Whole(metric, 1) ||
+                !Whole(falloff, 2) || !Whole(aggregate, 3) || !Whole(passes, 255) || !In(blendWeight, 0, 1) || !In(filterLength, 0, 1e15))
                 throw new InvalidOperationException("Invalid GPU topology draw.");
+            if ((Neighbours && (radius <= 0 || maxNeighbors < 1 || capacity > 8192)) || ((Rule == 4 || Rule == 5) && passes < 1))
+                throw new InvalidOperationException("Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255).");
             if ((Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || Math.Floor(trailPoints) != trailPoints || maxAge <= 0 ||
                     (ulong)capacity * (ulong)trailPoints > 2ul * 1024 * 1024)) || (Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
                 throw new InvalidOperationException("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
@@ -59,14 +74,14 @@ namespace LiberaFx.Unity
             RepeatLengthId = Shader.PropertyToID("_RepeatLength"), TintId = Shader.PropertyToID("_Tint"), CenterId = Shader.PropertyToID("_Center"),
             TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
-            CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
+            NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
             WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend");
-        static readonly uint[] ZeroCounters = new uint[8];
 
         readonly LiberaGpuTopologyDrawPayload draw;
         readonly Texture texture;
         readonly ComputeShader build;
-        readonly int trailKernel, buildKernel, argsKernel;
+        readonly int trailKernel, neighborsKernel, seedKernel, relaxKernel, buildKernel, argsKernel;
+        uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
         GraphicsBuffer history, meta, points, segments, counters, args;
@@ -83,6 +98,9 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("The GPU topology shaders (LiberaGpuTopology, Hidden/LiberaFx/GpuTopologyDraw) are unavailable.");
             build = UnityEngine.Object.Instantiate(source);
             trailKernel = build.FindKernel("Trail");
+            neighborsKernel = build.FindKernel("Neighbors");
+            seedKernel = build.FindKernel("Seed");
+            relaxKernel = build.FindKernel("Relax");
             buildKernel = build.FindKernel("Build");
             argsKernel = build.FindKernel("Args");
             material = new Material(shader) { name = "Libera FX GPU Topology" };
@@ -91,30 +109,35 @@ namespace LiberaFx.Unity
 
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
-        /// <summary>Records Trail (trail rule), Build and Args after the interpreter wrote particles this step.</summary>
+        /// <summary>Records Trail / Neighbors / Seed / Relax (by rule), Build and Args after the interpreter wrote particles this step.</summary>
         internal void Build(ComputeBuffer particles, int particleCapacity, float time)
         {
             if (particles == null || particleCapacity <= 0) return;
             var trail = draw.Rule == 1;
-            var trailPoints = trail ? (uint)draw.trailPoints : 1u;
+            var neighbours = draw.Neighbours;
+            var trailPoints = trail ? (uint)draw.trailPoints : neighbours ? (uint)draw.maxNeighbors : 1u;
             var pointCapacity = Math.Max(draw.PointCapacity(particleCapacity), 2u);
             var reset = 0;
             if (meta == null || capacity != particleCapacity)
             {
                 Release();
                 capacity = particleCapacity;
-                history = Structured(trail ? particleCapacity * (int)trailPoints * 3 : 1, 16);
-                meta = Structured(trail ? particleCapacity : 1, 16);
+                // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
+                history = Structured(trail ? particleCapacity * (int)trailPoints * 3 : neighbours ? particleCapacity * 18 : 1, 16);
+                meta = Structured(trail || neighbours ? particleCapacity : 1, 16);
                 meta.SetData(new uint[meta.count * 4]);
                 points = Structured((int)pointCapacity * 3, 16);
                 segments = Structured((int)pointCapacity, 4);
-                counters = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource, 8, 4);
-                args = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.CopyDestination, 8, 4);
+                // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters;
+                // CopyBuffer needs the arguments buffer as large as the counters.
+                var counterCount = neighbours ? 16 + particleCapacity : 8;
+                zeroCounters = new uint[counterCount];
+                counters = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource, counterCount, 4);
+                args = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.CopyDestination, counterCount, 4);
                 reset = 1;
             }
-            counters.SetData(ZeroCounters);
+            counters.SetData(zeroCounters);
             build.SetInt(CapacityId, particleCapacity);
-            build.SetInt(RuleId, (int)draw.Rule);
             build.SetInt(TrailPointsId, (int)trailPoints);
             build.SetInt(PointCapacityId, (int)pointCapacity);
             build.SetInt(SegmentCapacityId, (int)pointCapacity);
@@ -132,8 +155,19 @@ namespace LiberaFx.Unity
             build.SetFloat(RepeatLengthId, (float)draw.repeatLength);
             build.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
             build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], 0));
+            build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
             var groups = (particleCapacity + 63) / 64;
+            build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (trail) Dispatch(trailKernel, particles, groups);
+            if (neighbours) Dispatch(neighborsKernel, particles, groups);
+            if (draw.Rule == 4) Dispatch(seedKernel, particles, groups);
+            if (draw.Rule == 4 || draw.Rule == 5)
+                for (var relax = 0u; relax < (uint)draw.passes; ++relax)
+                {
+                    build.SetInt(RuleId, (int)draw.PackedRule(relax));
+                    Dispatch(relaxKernel, particles, groups);
+                }
+            build.SetInt(RuleId, (int)draw.PackedRule(0));
             Dispatch(buildKernel, particles, groups);
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
@@ -185,7 +219,7 @@ namespace LiberaFx.Unity
             counterValues = new uint[8];
             pointValues = Array.Empty<Vector4>();
             if (!built) return false;
-            counters.GetData(counterValues);
+            counters.GetData(counterValues, 0, 0, counterValues.Length);
             var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), points.count / 3);
             pointValues = new Vector4[shown * 3];
             if (shown > 0) points.GetData(pointValues, 0, 0, shown * 3);

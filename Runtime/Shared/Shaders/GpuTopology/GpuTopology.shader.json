@@ -39,10 +39,15 @@
     { "name": "WidthScale", "type": "float" },
     { "name": "RepeatLength", "type": "float" },
     { "name": "Tint", "type": "float4" },
-    { "name": "Center", "type": "float4" }
+    { "name": "Center", "type": "float4" },
+    // Neighbour rules: radius, Shortest Path reach, Propagation blend; every rule: the Filter length.
+    { "name": "Neighbors", "type": "float4" }
   ],
   "kernels": [
     { "name": "Trail", "threads": [64, 1, 1] },
+    { "name": "Neighbors", "threads": [64, 1, 1] },
+    { "name": "Seed", "threads": [64, 1, 1] },
+    { "name": "Relax", "threads": [64, 1, 1] },
     { "name": "Build", "threads": [64, 1, 1] },
     { "name": "Args", "threads": [1, 1, 1] }
   ],

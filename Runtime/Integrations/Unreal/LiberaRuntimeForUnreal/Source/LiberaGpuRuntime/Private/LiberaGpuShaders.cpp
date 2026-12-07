@@ -23,6 +23,9 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRenderGraphCS, "/LiberaGpu/Private/LiberaGpuRe
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardVS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardPS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyTrailCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Trail", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyNeighborsCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Neighbors", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologySeedCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Seed", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRelaxCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Relax", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyBuildCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Build", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyArgsCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Args", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawVS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyVS", SF_Vertex);

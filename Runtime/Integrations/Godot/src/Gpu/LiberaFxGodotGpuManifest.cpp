@@ -482,7 +482,10 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
             return fail(error, "Invalid GPU topology draw identity");
         auto draw = GpuTopologyDraw{};
         const auto rule = text(entry, "rule");
-        draw.rule = rule == "trail" ? 1u : rule == "radial" ? 2u : 0u;
+        const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential"};
+        auto known = false;
+        for (auto id = 0u; id < 7u; ++id)
+            if (rule == rules[id]) { draw.rule = id; known = true; }
         const auto trailPoints = number(entry, "trailPoints");
         const auto subdivisions = number(entry, "subdivisions");
         const auto values = std::array<double, 8>{number(entry, "maxAge"), number(entry, "maxSegment"), number(entry, "tailWidth"),
@@ -505,7 +508,26 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
             return value.get_type() == Variant::BOOL;
         };
         const auto texture = text(entry, "texture");
-        if ((rule != "chain" && rule != "trail" && rule != "radial") || !in(subdivisions, 1, 16) ||
+        const auto whole = [&](const char* key, double maximum, std::uint32_t& output) {
+            const auto value = number(entry, key);
+            if (!in(value, 0, maximum) || value != std::floor(value)) return false;
+            output = static_cast<std::uint32_t>(value);
+            return true;
+        };
+        const auto real = [&](const char* key, double maximum, float& output) {
+            const auto value = number(entry, key);
+            output = static_cast<float>(value);
+            return in(value, 0, maximum);
+        };
+        if (!real("radius", 1e15, draw.radius) || !whole("maxNeighbors", 64, draw.maxNeighbors) ||
+            !real("maxDistance", 1e15, draw.maxDistance) || !whole("metric", 1, draw.metric) || !whole("falloff", 2, draw.falloff) ||
+            !whole("aggregate", 3, draw.aggregate) || !whole("passes", 255, draw.passes) ||
+            !real("blendWeight", 1, draw.blendWeight) || !flag("includeSelf", draw.includeSelf) ||
+            !real("filterLength", 1e15, draw.filterLength) ||
+            (draw.neighbours() && (draw.radius <= 0 || draw.maxNeighbors < 1 || capacity > 8192)) ||
+            ((draw.rule == 4 || draw.rule == 5) && draw.passes < 1))
+            return fail(error, "Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255)");
+        if (!known || !in(subdivisions, 1, 16) ||
             subdivisions != std::floor(subdivisions) || !in(values[0], 0, 1e6) || !in(values[1], 0, 1e15) ||
             !in(values[2], 0, 1e6) || !in(values[3], 0, 1) || !in(values[4], 0, 1e6) || !in(values[5], 0, 1e6) ||
             !in(values[6], 0, 1e15) || !in(values[7], 1e-6, 10000) || !vector("center", draw.center.data(), 3) ||

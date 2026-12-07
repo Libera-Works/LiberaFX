@@ -209,7 +209,6 @@ public static class TopologyLayerTests
             "Sequential reaches the engine.");
         Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.SpatialKind, Number("maxNeighbors", 65)))), "1 to 64 neighbours");
         Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.PropagationKind, Number("passes", 5)))), "1 to 4 passes");
-        Reject(() => EffectBinary.Compile(GpuParticles(Node(TopologyLayer.SpatialKind))), "runs on CPU particles for now");
 
         // Source -> Spatial -> Merge.a, Source -> Chain -> Merge.b, Merge -> Filter -> Output: two draws, both filtered.
         var merged = Merged(20, 12, out var With);
@@ -253,6 +252,30 @@ public static class TopologyLayerTests
         };
         broken = With;
         return With(true);
+    }
+
+    // GPU particles drawn as `rule` -> Filter(maxLength) -> Output.
+    private static GraphSnapshot GpuFiltered(GraphNodeSnapshot rule, double maxLength)
+    {
+        var graph = GpuParticles(rule);
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.TopologyKind);
+        var child = layer.ChildGraph!;
+        var output = child.Nodes.Single(node => node.Kind == TopologyLayer.OutputKind);
+        var filter = Node(TopologyLayer.FilterKind, new NodeParameterSnapshot("maxLength", "float", JsonSerializer.SerializeToElement(maxLength)));
+        var toOutput = child.Connections.Single(edge => edge.TargetNodeId == output.Id);
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? layer with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = [.. child.Nodes, filter],
+                    Connections = [.. child.Connections.Where(edge => edge != toOutput),
+                        toOutput with { TargetNodeId = filter.Id, TargetPortId = TopologyLayer.DrawPort },
+                        new(filter.Id, output.Id, TopologyLayer.DrawPort)]
+                }
+            } : node).ToArray()
+        };
     }
 
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
@@ -310,6 +333,30 @@ public static class TopologyLayerTests
         var radial = Node(TopologyLayer.RadialKind, new NodeParameterSnapshot("center", "vector3", JsonSerializer.SerializeToElement(new[] { 0.0, 2.0, 0.0 })));
         draw = GpuTopologyDraws(GpuParticles(radial), out _).EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "radial" && draw.GetProperty("center")[1].GetDouble() == 2, "A GPU Radial reaches the program.");
+        // topology-ops-restore T2: the restored rules run on the GPU too.
+        NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+        draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.SpatialKind, Number("radius", 3), Number("maxNeighbors", 6))), out _)
+            .EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "spatial" && draw.GetProperty("radius").GetDouble() == 3 &&
+                draw.GetProperty("maxNeighbors").GetInt32() == 6 && draw.GetProperty("trailPoints").GetInt32() == 0,
+            "A GPU Spatial reaches the program.");
+        draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.ShortestPathKind, Number("maxDistance", 9), Number("falloff", 1))), out _)
+            .EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "shortestPath" && draw.GetProperty("maxDistance").GetDouble() == 9 &&
+                draw.GetProperty("falloff").GetInt32() == 1 && draw.GetProperty("passes").GetInt32() == TopologyLayer.GpuShortestPathPasses,
+            "A GPU Shortest Path reaches the program with its relaxation passes.");
+        draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.PropagationKind, Number("passes", 3), Number("aggregate", 2))), out _)
+            .EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "propagation" && draw.GetProperty("passes").GetInt32() == 3 &&
+                draw.GetProperty("aggregate").GetInt32() == 2 && draw.GetProperty("includeSelf").GetBoolean(),
+            "A GPU Neighbor Propagation reaches the program.");
+        draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.SequentialKind)), out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "sequential", "A GPU Sequential reaches the program.");
+        draw = GpuTopologyDraws(GpuFiltered(Node(TopologyLayer.ChainKind), 0.75), out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "chain" && draw.GetProperty("filterLength").GetDouble() == 0.75,
+            "A Filter applies to a GPU draw.");
+        Reject(() => EffectBinary.Compile(GpuParticles(Node(TopologyLayer.SpatialKind), capacity: TopologyLayer.GpuNeighbourMaxCapacity + 1)),
+            $"capacity of up to {TopologyLayer.GpuNeighbourMaxCapacity}");
         var longTrail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(64)));
         Reject(() => EffectBinary.Compile(GpuParticles(longTrail, capacity: 65536)), "capacity × Trail points");
         var gpu = GpuParticles(trail);
@@ -451,7 +498,13 @@ public static class TopologyLayerTests
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
-        foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)) })
+        // T2: the restored rules on the GPU (radius 1000 links every close particle; the Filter cuts long chain links).
+        foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)),
+                     ("gpu-spatial", GpuParticles(Node(TopologyLayer.SpatialKind, Wide()))),
+                     ("gpu-shortest-path", GpuParticles(Node(TopologyLayer.ShortestPathKind, Wide()))),
+                     ("gpu-propagation", GpuParticles(Node(TopologyLayer.PropagationKind, Wide()))),
+                     ("gpu-sequential", GpuParticles(Node(TopologyLayer.SequentialKind))),
+                     ("gpu-filtered", GpuFiltered(Node(TopologyLayer.ChainKind), 0.5)) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             // Unity binds GPU programs by node id (W8-4).

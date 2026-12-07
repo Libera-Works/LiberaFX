@@ -361,6 +361,12 @@ public static class RibbonDrawSchema
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
             width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
             Vector(Parameter(node, "up", definition), 3, "up"), repeat, repeatLength,
-            Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale);
+            Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale)
+        {
+            Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
+            Falloff = route.Falloff, Aggregate = route.Aggregate,
+            Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
+            BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength
+        };
     }
 }

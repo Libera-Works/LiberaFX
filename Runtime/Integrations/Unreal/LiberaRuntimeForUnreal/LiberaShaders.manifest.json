@@ -1168,6 +1168,11 @@
           "name": "Center",
           "engineName": "LiberaGpuTopologyCenter",
           "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "LiberaGpuTopologyNeighbors",
+          "slot": -1
         }
       ]
     },

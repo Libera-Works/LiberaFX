@@ -103,6 +103,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     LiberaTopologyStripCorner(vertexId, max(LiberaGpuTopologyDrawPlanes, 1u), steps, segment, plane, smoothing, end, right);
     if (segment >= min(LiberaGpuTopologyDrawCounters[1u], LiberaGpuTopologyDrawSegmentCapacity)) return o;
     uint a = LiberaGpuTopologyDrawSegments[segment];
+    if (a == 0xffffffffu) return o; // a segment the Filter dropped
     float4 strip = LiberaGpuTopologyDrawPoints[a * 3u + 2u];
     uint first = asuint(strip.z);
     uint last = asuint(strip.w);

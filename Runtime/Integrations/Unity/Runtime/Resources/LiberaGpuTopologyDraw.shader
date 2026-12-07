@@ -118,6 +118,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     LiberaTopologyStripCorner(vertexId, max(_Planes, 1u), steps, segment, plane, smoothing, end, right);
     if (segment >= min(_Counters[1u], _SegmentCapacity)) return o;
     uint a = _Segments[segment];
+    if (a == 0xffffffffu) return o; // a segment the Filter dropped
     float4 strip = _Points[a * 3u + 2u];
     uint first = asuint(strip.z);
     uint last = asuint(strip.w);

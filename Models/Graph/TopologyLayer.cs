@@ -303,11 +303,9 @@ public static class TopologyLayer
         {
             // W6-2: the GPU program builds the strips from its particle buffer and draws them.
             if (route.Rule is not { } gpuRule)
-                throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
-            if (!GpuRule(gpuRule.Kind) || route.FilterLength > 0)
-                throw new InvalidDataException($"Topology '{name}': {gpuRule.Name}{(route.FilterLength > 0 ? " with a Filter" : "")} runs on CPU particles for now; GPU particles support Trail, Chain and Radial.");
+                throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(GpuParticle(producer, gpuRule, name).Encode())));
+                JsonSerializer.SerializeToElement(Filtered(GpuParticle(producer, gpuRule, name)).Encode())));
         }
         else if (IsParticleProducer(producer.Kind))
         {
@@ -329,8 +327,10 @@ public static class TopologyLayer
         return draw with { Parameters = rest.Count == 0 ? null : rest };
     }
 
-    /// <summary>Rules the GPU topology builds today (W6-2); the restored neighbour rules follow (topology-ops-restore T2).</summary>
-    public static bool GpuRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind;
+    /// <summary>GPU neighbour rules search every particle slot: their systems hold at most this many particles.</summary>
+    public const int GpuNeighbourMaxCapacity = 8192;
+    /// <summary>Shortest Path relaxation passes per simulation step on the GPU.</summary>
+    public const int GpuShortestPathPasses = 32;
 
     private const int LIBERA_TOPOLOGY_MAX = 65536;
 
@@ -351,6 +351,8 @@ public static class TopologyLayer
         if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX)
             throw new InvalidDataException($"Topology '{name}': a ribbon of GPU particles supports systems with a capacity of 1 to 65536.");
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
+        if (route.Rule is "spatial" or "shortestPath" or "propagation" && capacity > GpuNeighbourMaxCapacity)
+            throw new InvalidDataException($"Topology '{name}': {rule.Name} of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
         if (route.Rule == "trail" && (long)capacity * route.TrailPoints > GpuTopologyMaxTrailPoints)
             throw new InvalidDataException($"Topology '{name}': capacity × Trail points must be at most {GpuTopologyMaxTrailPoints} on the GPU ({capacity} × {route.TrailPoints}).");
         return route;

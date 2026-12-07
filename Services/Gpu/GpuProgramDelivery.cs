@@ -25,7 +25,21 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
     double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
     double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, bool Repeat, double RepeatLength,
-    bool Additive, string Texture, double SizeScale);
+    bool Additive, string Texture, double SizeScale)
+{
+    // Neighbour rules (spatial, shortestPath, propagation) and the Filter length; zero elsewhere.
+    // Passes: Propagation's passes, or Shortest Path's relaxation passes per step on the GPU.
+    public double Radius { get; init; }
+    public int MaxNeighbors { get; init; }
+    public double MaxDistance { get; init; }
+    public int Metric { get; init; }
+    public int Falloff { get; init; }
+    public int Aggregate { get; init; }
+    public int Passes { get; init; }
+    public double BlendWeight { get; init; }
+    public bool IncludeSelf { get; init; }
+    public double FilterLength { get; init; }
+}
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
 /// on the GPU to a hash table of Slots coarse cells (Cell in simulation units) and reads it back
@@ -456,12 +470,20 @@ public static class GpuProgramDeliveryService
         return result.Length == 0 ? null : result;
     }
 
-    // Trail history (3 float4 per point), points (3 float4 each), segments and counters.
+    // History (trail: 3 float4 per point; neighbour rules: 18 float4 per slot), meta, points (3 float4
+    // each), segments and counters (neighbour rules: 16 + one per slot). The engines allocate the same.
     private static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
     {
-        var points = route.Rule switch { "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" => 2UL * capacity, _ => capacity };
-        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16 : 16;
-        return history + points * 48 + points * 4 + 64;
+        var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
+        var points = route.Rule switch
+        {
+            "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" or "shortestPath" => 2UL * capacity,
+            "spatial" or "propagation" => 2UL * capacity * (ulong)route.MaxNeighbors, _ => capacity
+        };
+        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16
+            : neighbours ? (ulong)capacity * 18 * 16 + (ulong)capacity * 16 : 16;
+        var counters = neighbours ? (16UL + capacity) * 4 : 32;
+        return history + points * 48 + points * 4 + counters + 32;
     }
 
     private static void RequireBackendSupport(Guid nodeId, CompiledGpuProgram program,

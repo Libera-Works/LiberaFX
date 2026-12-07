@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 3, "Three GPU topology fixtures.");
+                Require(lines.Length == 8, "Eight GPU topology fixtures (Trail, Chain, Radial and the restored rules).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
@@ -99,7 +99,7 @@ namespace LiberaFx.Unity.Editor
                         Require(along.x >= -1e-4f && along.y >= -1e-4f && along.y <= 1 + 1e-4f, names[i] + " u and the taper run along the strips.");
                     }
                 }
-                File.WriteAllText(ResultPath, report + "PASS: Unity builds GPU Trail, Chain and Radial topologies like Unreal\n");
+                File.WriteAllText(ResultPath, report + "PASS: Unity builds every GPU topology rule like Unreal\n");
                 Finish(null);
             }
             catch (Exception error) { Finish(error); }

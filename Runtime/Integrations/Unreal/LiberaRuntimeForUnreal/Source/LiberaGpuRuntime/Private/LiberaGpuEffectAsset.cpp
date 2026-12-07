@@ -86,7 +86,9 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
         auto trailPoints = 0.0, subdivisions = 0.0;
         float center[3]{}, tint[4]{}, up[3]{};
         if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.NodeId) || !draw.NodeId.IsValid() ||
-            !object->TryGetStringField(TEXT("rule"), rule) || (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial")) ||
+            !object->TryGetStringField(TEXT("rule"), rule) ||
+            (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial") && rule != TEXT("spatial") &&
+                rule != TEXT("shortestPath") && rule != TEXT("propagation") && rule != TEXT("sequential")) ||
             !object->TryGetNumberField(TEXT("trailPoints"), trailPoints) || !object->TryGetNumberField(TEXT("subdivisions"), subdivisions) ||
             subdivisions < 1 || subdivisions > 16 || FMath::FloorToDouble(subdivisions) != subdivisions ||
             !number(object, TEXT("maxAge"), 0, 1e6, draw.MaxAge) || !number(object, TEXT("maxSegment"), 0, 1e15, draw.MaxSegment) ||
@@ -101,7 +103,28 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
             error = TEXT("Invalid GPU topology draw.");
             return false;
         }
-        draw.Rule = rule == TEXT("trail") ? 1u : rule == TEXT("radial") ? 2u : 0u;
+        draw.Rule = rule == TEXT("trail") ? 1u : rule == TEXT("radial") ? 2u : rule == TEXT("spatial") ? 3u
+            : rule == TEXT("shortestPath") ? 4u : rule == TEXT("propagation") ? 5u : rule == TEXT("sequential") ? 6u : 0u;
+        // Neighbour rules and the Filter (GpuProgramDelivery.GpuTopologyDraw); zero for the other rules.
+        auto whole = [&](const TCHAR* name, double maximum, uint32& output)
+        {
+            auto parsed = 0.0;
+            if (!object->TryGetNumberField(name, parsed) || !FMath::IsFinite(parsed) || parsed < 0 || parsed > maximum ||
+                FMath::FloorToDouble(parsed) != parsed) return false;
+            output = uint32(parsed);
+            return true;
+        };
+        if (!number(object, TEXT("radius"), 0, 1e15, draw.Radius) || !whole(TEXT("maxNeighbors"), 64, draw.MaxNeighbors) ||
+            !number(object, TEXT("maxDistance"), 0, 1e15, draw.MaxDistance) || !whole(TEXT("metric"), 1, draw.Metric) ||
+            !whole(TEXT("falloff"), 2, draw.Falloff) || !whole(TEXT("aggregate"), 3, draw.Aggregate) ||
+            !whole(TEXT("passes"), 255, draw.Passes) || !number(object, TEXT("blendWeight"), 0, 1, draw.BlendWeight) ||
+            !object->TryGetBoolField(TEXT("includeSelf"), draw.bIncludeSelf) || !number(object, TEXT("filterLength"), 0, 1e15, draw.FilterLength) ||
+            (draw.Neighbours() && (draw.Radius <= 0 || draw.MaxNeighbors < 1 || capacity > 8192)) ||
+            ((draw.Rule == 4 || draw.Rule == 5) && draw.Passes < 1))
+        {
+            error = TEXT("Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255).");
+            return false;
+        }
         draw.TrailPoints = uint32(trailPoints);
         draw.Subdivisions = uint32(subdivisions);
         if ((draw.Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || FMath::FloorToDouble(trailPoints) != trailPoints || draw.MaxAge <= 0 ||

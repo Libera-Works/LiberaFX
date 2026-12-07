@@ -182,13 +182,31 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() float RepeatLength = 1;
     UPROPERTY() bool bAdditive = false;
     UPROPERTY() float SizeScale = 1;
+    // Neighbour rules (3 spatial, 4 shortest path, 5 propagation; topology-ops-restore T2) and the Filter.
+    UPROPERTY() float Radius = 0;
+    UPROPERTY() uint32 MaxNeighbors = 0;
+    UPROPERTY() float MaxDistance = 0;
+    UPROPERTY() uint32 Metric = 0;
+    UPROPERTY() uint32 Falloff = 0;
+    UPROPERTY() uint32 Aggregate = 0;
+    UPROPERTY() uint32 Passes = 0;
+    UPROPERTY() float BlendWeight = 0;
+    UPROPERTY() bool bIncludeSelf = false;
+    UPROPERTY() float FilterLength = 0;
     // Null draws with the built-in white texture.
     UPROPERTY() TObjectPtr<UTexture2D> Texture;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
-    // Worst-case built points: a trail's history plus its head, two per radial line, one per chain point.
+    bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
+    // Worst-case built points: a trail's history plus its head, two per radial line or path link,
+    // two per neighbour pair (at most capacity x neighbours), one per chain point.
     uint32 PointCapacity(int32 capacity) const
     {
-        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 ? 2u : 1u);
+        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
+    }
+    // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
+    uint32 PackedRule(uint32 pass) const
+    {
+        return Rule | Metric << 8 | Falloff << 10 | Aggregate << 12 | (bIncludeSelf ? 1u : 0u) << 14 | (Passes & 255u) << 16 | (pass & 255u) << 24;
     }
 };
 
