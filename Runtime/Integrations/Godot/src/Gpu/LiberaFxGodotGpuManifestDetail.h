@@ -29,7 +29,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
     std::array<bool, maxFlowResources>& depthUsed, String& error) -> Result;
 // A Field2D slot's contract (#82), as Unreal's ReadFieldSlot: returns the packet encoding
 // (channel | outOfBounds << 4 | nearest << 8) and the sampled components.
-auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, String& error) -> Result;
+auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, bool& volume, String& error) -> Result;
 auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String& error) -> Result;
 auto unsignedSetting(const Dictionary& settings, const char* key, std::uint32_t& output) -> bool;
 auto floatSetting(const Dictionary& settings, const char* key, float& output) -> bool;
@@ -38,9 +38,11 @@ auto readFluid2DSettings(const Dictionary& values, Fluid2DSettings& settings,
 auto readFluid2DPrograms(const Array& entries, std::vector<NodeId>& ids,
     const std::vector<std::pair<NodeId, MatrixRows>>& bindings,
     std::vector<Fluid2DProgram>& programs, String& error) -> Result;
+auto readFluid3DPrograms(const Array& entries, std::vector<NodeId>& ids,
+    const std::vector<std::pair<NodeId, MatrixRows>>& bindings, std::vector<Fluid3DProgram>& programs, String& error) -> Result;
 auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
     std::vector<std::array<std::uint8_t, 16>>& ids, Array& programs,
-    Array& fluidPrograms, String& error) -> Result;
+    Array& fluidPrograms, Array& volumePrograms, String& error) -> Result;
 auto readDrawMatrices(const Bytes& renderConfig, const std::vector<NodeId>& ids,
     std::vector<std::pair<NodeId, MatrixRows>>& bindings, String& error, const char* field = "gpuDrawTransforms") -> Result;
 auto stageIndex(const String& stage) -> int;

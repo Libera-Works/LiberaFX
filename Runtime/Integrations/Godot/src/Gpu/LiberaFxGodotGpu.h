@@ -58,6 +58,7 @@ public:
     // native RIDs, nodes, materials or texture wrappers. Not authored playback.
     auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluidFields(godot::Dictionary& fields, godot::String& error) -> Result;
+    auto testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testDisableFluidSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetFluidPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;
     auto testSetFluidDrawMatrix(const godot::PackedFloat64Array& values,

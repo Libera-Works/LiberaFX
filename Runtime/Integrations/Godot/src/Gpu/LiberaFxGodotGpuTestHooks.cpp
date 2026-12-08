@@ -314,6 +314,12 @@ auto PackageGpuRenderer::testReadFluidFields(godot::Dictionary& fields,
     return impl_->fluids->testReadFields(fields, error);
 }
 
+auto PackageGpuRenderer::testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!impl_ || !impl_->volumes) return fail(error, "Test package has no Fluid 3D renderer", Result::NotReady);
+    return impl_->volumes->testReadPublished(fields, error);
+}
+
 auto PackageGpuRenderer::testDisableFluidSourceAndZeroForces(godot::String& error) -> Result
 {
     if (!impl_ || !impl_->fluids) {

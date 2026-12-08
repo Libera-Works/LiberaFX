@@ -160,20 +160,25 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
 auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& error) -> Result
 {
     auto seen = std::unordered_set<std::uint32_t>{};
+    // GPU particle systems and Fluid 3D volumes (Collect) hand points over the same way.
+    auto items = volumes ? volumes->fieldSources() : std::vector<Fluid3DFieldSource>{};
     for (auto& emitter : emitters)
+        if (emitter.fieldReadback)
+            items.push_back({fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId), &emitter.fieldSource.tags,
+                emitter.fieldReadback});
+    for (auto& item : items)
     {
-        if (!emitter.fieldReadback) continue;
-        const auto source = fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId);
+        const auto source = item.id;
         seen.insert(source);
         auto tags = std::vector<const char*>{};
-        for (const auto& tag : emitter.fieldSource.tags) tags.push_back(tag.c_str());
+        for (const auto& tag : *item.tags) tags.push_back(tag.c_str());
         auto points = std::vector<double>{};
         auto ids = std::vector<std::uint64_t>{};
         auto latency = 0;
         const auto registered = fieldSources.count(source) != 0;
         const auto collected = registered && host.gpuFieldSourceCollected(source);
-        emitter.fieldReadback->enabled.store(collected);
-        const auto fresh = emitter.fieldReadback->consume(points, ids, latency);
+        item.readback->enabled.store(collected);
+        const auto fresh = item.readback->consume(points, ids, latency);
         // Points arrive a few frames late; nobody collecting clears them.
         if (!registered || (fresh && collected) || (!collected && fieldSourcesWithPoints.count(source) != 0))
         {
@@ -211,6 +216,7 @@ void PackageGpuRenderer::Impl::stop()
     }
     stopping = true;
     fluids.reset();
+    volumes.reset();
     if (rootId != 0) {
         if (auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(rootId))) {
             // Playback can end during its owner's tree-exit notification.

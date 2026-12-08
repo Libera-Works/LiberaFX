@@ -41,6 +41,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::vector<Lineage> lineage;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::unique_ptr<PackageFluid2DRenderer> fluids;
+    std::unique_ptr<PackageFluid3DRenderer> volumes;
     std::vector<RID> flowTextures; // Impl-owned immutable flow map textures.
     std::uint32_t activeCapacity = 0;
     std::uint64_t rootId = 0;

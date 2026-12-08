@@ -1,0 +1,372 @@
+#include "LiberaFxGodotFluid3DBridge.h"
+#include "LiberaFluid3DShaderSource.h"
+#include <godot_cpp/classes/rd_shader_source.hpp>
+#include <godot_cpp/classes/rd_shader_spirv.hpp>
+#include <godot_cpp/classes/rd_uniform.hpp>
+#include <godot_cpp/classes/thread.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
+#include <cstring>
+#include <limits>
+
+namespace liberafx::godot_adapter::fluid3d {
+namespace {
+using namespace godot;
+using liberafx::gpu::Fluid3DConstants;
+using liberafx::gpu::Fluid3DDispatch;
+using liberafx::gpu::Fluid3DField;
+using liberafx::gpu::Fluid3DPass;
+
+// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order, then Collect.
+auto source(std::uint32_t kernel) noexcept -> const char*
+{
+    namespace shaders = liberafx::gpu::shaders;
+    static const char* const sources[kernelCount] = {
+        shaders::fluid3DClear, shaders::fluid3DInitializeWater, shaders::fluid3DAdvectVelocity, shaders::fluid3DApplyForces,
+        shaders::fluid3DDivergence, shaders::fluid3DJacobi, shaders::fluid3DProjectVelocity, shaders::fluid3DAdvectState,
+        shaders::fluid3DPublish, shaders::fluid3DOutput, shaders::fluid3DCollect};
+    return kernel < kernelCount ? sources[kernel] : "";
+}
+
+auto storage(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
+{
+    auto uniform = Ref<RDUniform>{};
+    uniform.instantiate();
+    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER);
+    uniform->set_binding(binding);
+    uniform->add_id(resource);
+    return uniform;
+}
+
+auto constantBuffer(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
+{
+    auto uniform = Ref<RDUniform>{};
+    uniform.instantiate();
+    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+    uniform->set_binding(binding);
+    uniform->add_id(resource);
+    return uniform;
+}
+
+auto zeros(std::uint64_t bytes, PackedByteArray& out) -> bool
+{
+    if (bytes > std::numeric_limits<std::int32_t>::max() || out.resize(static_cast<std::int64_t>(bytes)) != OK) return false;
+    out.fill(0);
+    return true;
+}
+
+auto fail(String& target, const String& message, Result result = Result::NotReady) -> Result
+{
+    target = message;
+    return result;
+}
+
+// Collect reads Published; its uniform set key is unused by the plan.
+constexpr Fluid3DDispatch collectDispatch = {Fluid3DPass::Output, Fluid3DField::Published, Fluid3DField::None, Fluid3DField::None};
+} // namespace
+
+void Bridge::enqueue(std::function<void()> task)
+{
+    if (!queue_->enqueue(std::move(task))) recordError("Godot RenderingServer is unavailable");
+}
+
+void Bridge::sync()
+{
+    if (auto* server = RenderingServer::get_singleton()) server->force_sync();
+}
+
+void Bridge::recordError(const String& detail)
+{
+    std::lock_guard<std::mutex> lock(errorMutex_);
+    if (asyncError_.is_empty()) asyncError_ = detail;
+}
+
+auto Bridge::hasError(String& detail) -> bool
+{
+    std::lock_guard<std::mutex> lock(errorMutex_);
+    if (asyncError_.is_empty()) return false;
+    detail = asyncError_;
+    asyncError_ = String{};
+    return true;
+}
+
+auto Bridge::initialize(String& detail) -> Result
+{
+    if (!Thread::is_main_thread()) return fail(detail, "Godot Fluid 3D initialization must run on the main thread", Result::InvalidArgument);
+    auto result = std::make_shared<Result>(Result::NotReady);
+    auto message = std::make_shared<String>();
+    auto self = shared_from_this();
+    enqueue([self, result, message]() { *result = self->initializeOnRenderThread(*message); });
+    sync();
+    detail = *message;
+    return *result;
+}
+
+auto Bridge::initializeOnRenderThread(String& detail) -> Result
+{
+    auto* server = RenderingServer::get_singleton();
+    device_ = server ? server->get_rendering_device() : nullptr;
+    if (!device_)
+        return fail(detail, "Godot Fluid 3D requires a RenderingDevice renderer (Forward+ or Mobile); "
+            "Compatibility and headless/null devices are unsupported");
+    for (auto kernel = 0u; kernel < kernelCount; ++kernel)
+    {
+        auto code = Ref<RDShaderSource>{};
+        code.instantiate();
+        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(source(kernel)));
+        const auto spirv = device_->shader_compile_spirv_from_source(code);
+        if (spirv.is_null()) return fail(detail, "Godot could not compile the Fluid 3D compute shader");
+        const auto compileError = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
+        if (!compileError.is_empty()) return fail(detail, "Fluid 3D compute shader: " + compileError);
+        shaders_[kernel] = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid 3D pass");
+        pipelines_[kernel] = shaders_[kernel].is_valid() ? device_->compute_pipeline_create(shaders_[kernel]) : RID{};
+        if (!pipelines_[kernel].is_valid()) return fail(detail, "Godot could not create a Fluid 3D compute pipeline");
+    }
+    auto zero = PackedByteArray{};
+    if (!zeros(32, zero)) return fail(detail, "Could not allocate Fluid 3D stand-ins", Result::InsufficientWork);
+    dummy_ = device_->storage_buffer_create(32, zero);
+    dummyCells_ = device_->storage_buffer_create(32, zero);
+    dummyWorld_ = device_->storage_buffer_create(32, zero);
+    if (!dummy_.is_valid() || !dummyCells_.is_valid() || !dummyWorld_.is_valid())
+        return fail(detail, "Could not create Fluid 3D stand-in storage");
+    return Result::Ok;
+}
+
+auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
+    const gpu_detail::GpuFieldSourceConfig& collect, Resources& output, String& detail) -> Result
+{
+    auto result = std::make_shared<Result>(Result::NotReady);
+    auto message = std::make_shared<String>();
+    auto resources = std::make_shared<Resources>();
+    auto self = shared_from_this();
+    enqueue([self, settings, plan, collect, resources, result, message]() {
+        *result = self->allocateOnRenderThread(settings, plan, collect, *resources, *message);
+    });
+    sync();
+    detail = *message;
+    if (*result == Result::Ok) output = std::move(*resources);
+    return *result;
+}
+
+auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
+    const gpu_detail::GpuFieldSourceConfig& collect, Resources& resources, String& detail) -> Result
+{
+    if (!device_) return fail(detail, "Godot Fluid 3D RenderingDevice is not initialized");
+    resources.cells = liberafx::gpu::fluid3DCellCount(settings);
+    for (auto index = 0; index < liberafx::gpu::fluid3DFieldCount; ++index)
+    {
+        // Published holds two vectors per cell (motion, then heat).
+        const auto bytes = resources.cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1);
+        auto zero = PackedByteArray{};
+        if (!zeros(bytes, zero)) { releaseOnRenderThread(resources); return fail(detail, "Fluid 3D grid exceeds Godot's buffer limit", Result::InsufficientWork); }
+        resources.fields[index] = device_->storage_buffer_create(static_cast<std::uint32_t>(bytes), zero);
+        if (!resources.fields[index].is_valid())
+        {
+            releaseOnRenderThread(resources);
+            return fail(detail, "Could not allocate a Fluid 3D grid buffer", Result::InsufficientWork);
+        }
+    }
+    const auto nodes = liberafx::gpu::makeFluid3DNodes(settings);
+    auto nodeBytes = PackedByteArray{};
+    nodeBytes.resize(static_cast<std::int64_t>(sizeof(nodes)));
+    std::memcpy(nodeBytes.ptrw(), nodes.data(), sizeof(nodes));
+    resources.nodes = device_->storage_buffer_create(static_cast<std::uint32_t>(sizeof(nodes)), nodeBytes);
+    auto zero = PackedByteArray{};
+    zeros(uniformBytes, zero);
+    resources.uniforms = device_->uniform_buffer_create(static_cast<std::uint32_t>(uniformBytes), zero);
+    if (!resources.nodes.is_valid() || !resources.uniforms.is_valid())
+    {
+        releaseOnRenderThread(resources);
+        return fail(detail, "Could not allocate Fluid 3D node and constant buffers", Result::InsufficientWork);
+    }
+    if (settings.worldForceCount != 0)
+    {
+        // World forces: room for the packed World Fields (grown on demand up to 1 Mi words).
+        resources.worldFieldCapacity = 4096;
+        zeros(resources.worldFieldCapacity * 4u, zero);
+        resources.worldFields = device_->storage_buffer_create(resources.worldFieldCapacity * 4u, zero);
+        if (!resources.worldFields.is_valid())
+        {
+            releaseOnRenderThread(resources);
+            return fail(detail, "Could not allocate the Fluid 3D World Field buffer", Result::InsufficientWork);
+        }
+    }
+    if (!collect.tags.empty())
+    {
+        const auto created = gpu_detail::createFieldReadback(*device_, collect, resources.readback, detail);
+        if (created != Result::Ok) { releaseOnRenderThread(resources); return created; }
+    }
+    // Every set is made here: dispatches run on copies of Resources and only look sets up.
+    const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
+    if (!uniformSet(resources, start).is_valid() || (resources.readback && !uniformSet(resources, collectDispatch).is_valid()))
+    {
+        releaseOnRenderThread(resources);
+        return fail(detail, "Godot could not create a Fluid 3D uniform set");
+    }
+    for (auto index = 0u; index < plan.count; ++index)
+        if (!uniformSet(resources, plan.passes[index]).is_valid())
+        {
+            releaseOnRenderThread(resources);
+            return fail(detail, "Godot could not create a Fluid 3D uniform set");
+        }
+    return Result::Ok;
+}
+
+auto Bridge::uniformSet(Resources& resources, const Fluid3DDispatch& dispatch) -> RID
+{
+    const auto key = std::make_tuple(static_cast<int>(dispatch.read0), static_cast<int>(dispatch.read1),
+        static_cast<int>(dispatch.write0), static_cast<int>(dispatch.write1));
+    if (const auto found = resources.sets.find(key); found != resources.sets.end()) return found->second;
+    const auto field = [&](Fluid3DField value) {
+        return value == Fluid3DField::None ? dummy_ : resources.fields[static_cast<std::size_t>(value)];
+    };
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(storage(0, field(dispatch.read0)));
+    bindings.append(storage(1, field(dispatch.read1)));
+    bindings.append(storage(2, field(dispatch.write0)));
+    bindings.append(storage(3, field(dispatch.write1)));
+    bindings.append(storage(4, resources.nodes));
+    bindings.append(storage(5, resources.readback ? resources.readback->cells : dummyCells_));
+    bindings.append(storage(6, resources.worldFields.is_valid() ? resources.worldFields : dummyWorld_));
+    bindings.append(constantBuffer(7, resources.uniforms));
+    // Every kernel declares the same resources, so one layout serves all pipelines.
+    const auto set = device_->uniform_set_create(bindings, shaders_[0], 0);
+    if (set.is_valid()) resources.sets.emplace(key, set);
+    return set;
+}
+
+void Bridge::dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
+    const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
+    PackedByteArray worldFields, std::array<float, 16> domainToEffect)
+{
+    auto self = shared_from_this();
+    enqueue([self, resources, settings, plan, frame, worldFields, domainToEffect]() {
+        self->dispatchOnRenderThread(resources, settings, plan, frame, worldFields, domainToEffect);
+    });
+}
+
+void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fluid3DSettings& settings,
+    const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
+    const PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect)
+{
+    if (!device_ || !resources.uniforms.is_valid()) return;
+    auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    if (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity) worldWords = 0;
+    if (worldWords != 0 && device_->buffer_update(resources.worldFields, 0, worldWords * 4u, worldFields) != OK)
+    {
+        recordError("Could not upload the Fluid 3D World Fields");
+        return;
+    }
+    // effectToDomain: the inverse of the affine domainToEffect (column-major).
+    auto effectToDomain = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    {
+        const auto& m = domainToEffect;
+        const auto a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+        const auto det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        if (std::abs(det) > 1e-20f)
+        {
+            const float inv[9] = {(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+                (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+                (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det};
+            for (auto row = 0; row < 3; ++row)
+            {
+                for (auto column = 0; column < 3; ++column) effectToDomain[column * 4 + row] = inv[row * 3 + column];
+                effectToDomain[12 + row] = -(inv[row * 3] * m[12] + inv[row * 3 + 1] * m[13] + inv[row * 3 + 2] * m[14]);
+            }
+        }
+    }
+    const auto groups = [&](std::uint32_t n) { return (n + 3u) / 4u; };
+    const auto upload = [&](float delta, bool collect = false) {
+        auto constants = liberafx::gpu::makeFluid3DConstants(settings, delta, *resources.time);
+        constants.domainToEffect = domainToEffect;
+        constants.effectToDomain = effectToDomain;
+        auto bytes = PackedByteArray{};
+        bytes.resize(static_cast<std::int64_t>(uniformBytes));
+        bytes.fill(0);
+        std::memcpy(bytes.ptrw(), &constants, sizeof(constants));
+        // SlotCount, Cell, Threshold, WorldFieldWordCount.
+        const std::uint32_t tail[4] = {collect ? gpu_detail::GpuFieldReadbackState::Slots : 0u, 0u, 0u, worldWords};
+        std::memcpy(bytes.ptrw() + sizeof(constants), tail, sizeof(tail));
+        const float scalars[2] = {collect ? resources.readback->cell : 1.0f, settings.publishThreshold};
+        std::memcpy(bytes.ptrw() + sizeof(constants) + 4, scalars, sizeof(scalars));
+        return device_->buffer_update(resources.uniforms, 0, static_cast<std::uint32_t>(uniformBytes), bytes) == OK;
+    };
+    const auto run = [&](const Fluid3DDispatch* passes, std::uint32_t count, bool collect = false) {
+        const auto list = device_->compute_list_begin();
+        if (list < 0) { recordError("Godot could not begin a Fluid 3D compute list"); return false; }
+        for (auto index = 0u; index < count; ++index)
+        {
+            const auto found = resources.sets.find(std::make_tuple(static_cast<int>(passes[index].read0),
+                static_cast<int>(passes[index].read1), static_cast<int>(passes[index].write0), static_cast<int>(passes[index].write1)));
+            if (found == resources.sets.end()) { device_->compute_list_end(); recordError("A Fluid 3D pass has no uniform set"); return false; }
+            const auto set = found->second;
+            device_->compute_list_bind_compute_pipeline(list,
+                pipelines_[collect ? collectKernel : static_cast<std::size_t>(passes[index].pass)]);
+            device_->compute_list_bind_uniform_set(list, set, 0);
+            device_->compute_list_dispatch(list, groups(settings.width), groups(settings.height), groups(settings.depth));
+            device_->compute_list_add_barrier(list);
+        }
+        device_->compute_list_end();
+        return true;
+    };
+    if (frame.substeps == 0)
+    {
+        // Start: water fills its level, then Published holds the initial state.
+        if (!upload(0)) { recordError("Could not upload the Fluid 3D constants"); return; }
+        const Fluid3DDispatch start[2] = {
+            {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State},
+            {Fluid3DPass::Output, Fluid3DField::Velocity, Fluid3DField::State, Fluid3DField::Published}};
+        run(settings.model == 2 ? start : start + 1, settings.model == 2 ? 2u : 1u);
+        return;
+    }
+    for (auto substep = 0u; substep < frame.substeps; ++substep)
+    {
+        if (!upload(frame.stepDelta)) { recordError("Could not upload the Fluid 3D constants"); return; }
+        *resources.time += frame.stepDelta;
+        if (!run(plan.passes.data(), plan.count)) return;
+    }
+    // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
+    if (!resources.readback) return;
+    const auto slot = gpu_detail::beginFieldReadback(*resources.readback);
+    if (slot < 0) return;
+    const auto filled = device_->buffer_clear(resources.readback->cells, 0, gpu_detail::GpuFieldReadbackState::Words * 4) == OK &&
+        upload(frame.stepDelta, true) && run(&collectDispatch, 1, true);
+    if (!filled || !gpu_detail::queueFieldReadback(*device_, *resources.readback, slot))
+    {
+        std::lock_guard<std::mutex> guard(resources.readback->lock);
+        resources.readback->pending[slot] = false;
+    }
+}
+
+void Bridge::release(Resources resources)
+{
+    auto self = shared_from_this();
+    enqueue([self, resources]() mutable { self->releaseOnRenderThread(resources); });
+}
+
+void Bridge::releaseOnRenderThread(Resources& resources)
+{
+    if (!device_) { resources = Resources{}; return; }
+    for (auto& [key, set] : resources.sets)
+        if (set.is_valid() && device_->uniform_set_is_valid(set)) device_->free_rid(set);
+    resources.sets.clear();
+    gpu_detail::releaseFieldReadback(*device_, resources.readback);
+    for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields})
+        if (rid->is_valid()) { device_->free_rid(*rid); *rid = RID{}; }
+    for (auto& field : resources.fields)
+        if (field.is_valid()) { device_->free_rid(field); field = RID{}; }
+}
+
+void Bridge::shutdown()
+{
+    auto self = shared_from_this();
+    enqueue([self]() {
+        if (!self->device_) return;
+        for (auto& pipeline : self->pipelines_) if (pipeline.is_valid()) { self->device_->free_rid(pipeline); pipeline = RID{}; }
+        for (auto& shader : self->shaders_) if (shader.is_valid()) { self->device_->free_rid(shader); shader = RID{}; }
+        for (auto* rid : {&self->dummy_, &self->dummyCells_, &self->dummyWorld_})
+            if (rid->is_valid()) { self->device_->free_rid(*rid); *rid = RID{}; }
+    });
+    sync();
+}
+
+} // namespace liberafx::godot_adapter::fluid3d

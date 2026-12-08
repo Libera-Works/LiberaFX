@@ -1,0 +1,388 @@
+// PackageFluid3DRenderer: the Fluid 3D domains of a package, their scope instances and World forces.
+#include "LiberaFxGodotFluid3D.h"
+#include "LiberaFxGodotFluid3DBridge.h"
+#include "LiberaFxGodotFluid3DVolume.h"
+#include "LiberaFxGodotCoordinates.h"
+#include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/thread.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/core/object.hpp>
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#endif
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace liberafx::godot_adapter {
+namespace {
+using namespace godot;
+using fluid3d::Bridge;
+using fluid3d::Resources;
+
+constexpr auto maximumActiveVolumes = 8u;
+constexpr auto volumeBudget = 512ull * 1024 * 1024;
+
+auto fail(String& target, const String& message, Result result = Result::NotReady) -> Result
+{
+    target = message;
+    return result;
+}
+
+auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64_t
+{
+    // Seven one-vector grids and the two-vector Published grid.
+    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::fluid3DFieldCount + 1);
+}
+
+struct VolumeState final {
+    Fluid3DProgram program;
+    liberafx::gpu::Fluid3DPlan plan{};
+    Resources resources;
+    Transform3D domainToWorld;
+    bool started = false;
+    std::shared_ptr<fluid3d::VolumeDraw> draw;
+};
+
+// The owner's nearest spatial node (the scope of root volumes), under the preview offset.
+auto ownerTransform(std::uint64_t owner, const Vector3& offset, bool& visible) -> Transform3D
+{
+    // As Fluid 2D: without a spatial owner the volume sits at the world origin and is shown.
+    auto* node = Object::cast_to<Node>(ObjectDB::get_instance(owner));
+    visible = node && node->is_inside_tree();
+    while (node && !Object::cast_to<Node3D>(node))
+    {
+        if (Object::cast_to<Viewport>(node)) node = nullptr;
+        else node = node->get_parent();
+    }
+    auto* spatial = Object::cast_to<Node3D>(node);
+    if (!spatial || !spatial->is_inside_tree()) return Transform3D(Basis(), offset);
+    visible = spatial->is_visible_in_tree();
+    auto transform = spatial->get_global_transform();
+    transform.origin += transform.basis.xform(offset);
+    return transform;
+}
+
+auto rowsToTransform(const std::array<std::array<double, 4>, 4>& m, Transform3D& out) -> bool
+{
+    for (const auto& row : m)
+        for (const auto value : row)
+            if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) return false;
+    if (std::abs(m[3][0]) > 1e-5 || std::abs(m[3][1]) > 1e-5 || std::abs(m[3][2]) > 1e-5 || std::abs(m[3][3] - 1) > 1e-5) return false;
+    out = Transform3D(Basis(Vector3(m[0][0], m[1][0], m[2][0]), Vector3(m[0][1], m[1][1], m[2][1]), Vector3(m[0][2], m[1][2], m[2][2])),
+        Vector3(m[0][3], m[1][3], m[2][3]));
+    return true;
+}
+} // namespace
+
+struct PackageFluid3DRenderer::Impl {
+    std::shared_ptr<Bridge> bridge;
+    std::vector<Fluid3DTemplate> templates;
+    std::vector<std::unique_ptr<VolumeState>> active;
+    std::uint64_t owner = 0;
+    Vector3 previewOffset;
+    std::uint64_t reservedBytes = 0;
+
+    auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
+    {
+        const auto bytes = storageBytes(program.settings);
+        if (bytes > volumeBudget - reservedBytes)
+            return fail(detail, "Active Fluid 3D storage exceeds the 512 MiB effect budget", Result::InsufficientWork);
+        auto state = std::make_unique<VolumeState>();
+        state->program = program;
+        if (!liberafx::gpu::makeFluid3DPlan(program.settings, state->plan))
+            return fail(detail, "Invalid Fluid 3D settings or pass plan", Result::InvalidArgument);
+        auto collect = gpu_detail::GpuFieldSourceConfig{};
+        collect.tags = program.fieldTags;
+        collect.cell = program.fieldCell;
+        const auto result = bridge->allocate(program.settings, state->plan, collect, state->resources, detail);
+        if (result != Result::Ok) return result;
+        state->draw = std::make_shared<fluid3d::VolumeDraw>();
+        state->draw->published = state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
+        state->draw->settings = program.settings;
+        fluid3d::registerVolume(state->draw);
+        reservedBytes += bytes;
+        out = std::move(state);
+        return Result::Ok;
+    }
+
+    void releaseState(std::unique_ptr<VolumeState>& state)
+    {
+        if (!state) return;
+        fluid3d::unregisterVolume(state->draw);
+        bridge->release(std::move(state->resources));
+        reservedBytes -= storageBytes(state->program.settings);
+        state.reset();
+    }
+
+    // domain -> world: the Draw Matrix (world space when exported) or the owner, under the effect basis.
+    auto placement(SpawnableHost& host, const VolumeState& state, Transform3D& domainToWorld, Transform3D& effectToWorld,
+        bool& visible, String& detail) -> Result
+    {
+        const auto scope = ownerTransform(owner, previewOffset, visible);
+        auto basis = Transform3D{};
+        if (effectToHost(host.coordinateBasis(), Transform3D{}, basis) != Result::Ok)
+            return fail(detail, "Invalid effect coordinate basis", Result::InvalidArgument);
+        effectToWorld = scope * basis;
+        if (!state.program.hasMatrix)
+        {
+            domainToWorld = effectToWorld;
+            return Result::Ok;
+        }
+        auto rows = std::array<std::array<double, 4>, 4>{};
+        for (auto row = 0u; row < 4; ++row)
+        {
+            auto width = std::uint8_t{};
+            const auto& program = state.program;
+            const auto read = program.instanceId == 0 ? host.rootValue(program.matrixRows[row].data(), rows[row].data(), width)
+                : host.childValue(program.containerId.data(), program.instanceId, program.matrixRows[row].data(), rows[row].data(), width);
+            if (read != Result::Ok || width != 4) return fail(detail, "Could not read the Fluid 3D Draw Matrix from its scope", Result::InvalidValueType);
+        }
+        auto matrix = Transform3D{};
+        if (!rowsToTransform(rows, matrix)) return fail(detail, "The Fluid 3D Draw Matrix must be finite and affine", Result::InvalidArgument);
+        return effectToHost(host.coordinateBasis(), matrix, domainToWorld);
+    }
+
+    ~Impl()
+    {
+        for (auto& state : active) releaseState(state);
+        if (bridge) bridge->shutdown();
+    }
+};
+
+PackageFluid3DRenderer::PackageFluid3DRenderer(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
+PackageFluid3DRenderer::~PackageFluid3DRenderer() = default;
+
+auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, std::vector<Fluid3DTemplate> templates,
+    std::unique_ptr<PackageFluid3DRenderer>& out, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || out) return fail(detail, "Godot Fluid 3D must be created on the main thread", Result::InvalidArgument);
+    auto total = rootPrograms.size();
+    for (const auto& definition : templates) total += definition.programs.size();
+    if (total == 0) return Result::Ok;
+    const auto valid = [](const Fluid3DProgram& program) { return liberafx::gpu::validFluid3DSettings(program.settings); };
+    if (rootPrograms.size() > maximumActiveVolumes || !std::all_of(rootPrograms.begin(), rootPrograms.end(), valid))
+        return fail(detail, "A Godot Fluid 3D scope runs at most 8 valid volumes", Result::UnsupportedBinary);
+    for (const auto& definition : templates)
+        if (definition.programs.size() > maximumActiveVolumes || !std::all_of(definition.programs.begin(), definition.programs.end(), valid))
+            return fail(detail, "A Godot Fluid 3D scope runs at most 8 valid volumes", Result::UnsupportedBinary);
+    auto impl = std::make_unique<Impl>();
+    impl->templates = std::move(templates);
+    impl->bridge = std::make_shared<Bridge>();
+    auto result = impl->bridge->initialize(detail);
+    if (result != Result::Ok) return result;
+    for (const auto& program : rootPrograms)
+    {
+        auto state = std::unique_ptr<VolumeState>{};
+        result = impl->createState(program, state, detail);
+        if (result != Result::Ok) return result;
+        impl->active.push_back(std::move(state));
+    }
+    out = std::unique_ptr<PackageFluid3DRenderer>(new PackageFluid3DRenderer(std::move(impl)));
+    return Result::Ok;
+}
+
+auto PackageFluid3DRenderer::attach(Node& owner, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !owner.is_inside_tree()) return fail(detail, "Godot Fluid 3D requires an active scene owner");
+    impl_->owner = owner.get_instance_id();
+    fluid3d::ensureVolumeDrawing(owner.get_viewport());
+    return Result::Ok;
+}
+
+auto PackageFluid3DRenderer::handleEvent(const SpawnableHostEvent& event, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread()) return fail(detail, "Godot Fluid 3D lifecycle events must run on the main thread", Result::InvalidArgument);
+    auto containerId = Fluid3DNodeId{};
+    std::copy_n(event.containerId, containerId.size(), containerId.data());
+    const auto matches = [&](const auto& state) {
+        return state->program.instanceId == event.instanceId && state->program.containerId == containerId;
+    };
+    if (event.kind == SpawnableHostEventKind::Spawn)
+    {
+        const auto definition = std::find_if(impl_->templates.begin(), impl_->templates.end(),
+            [&](const auto& item) { return item.containerId == containerId; });
+        if (definition == impl_->templates.end()) return Result::Ok;
+        if (impl_->active.size() + definition->programs.size() > maximumActiveVolumes)
+            return fail(detail, "Godot Fluid 3D runs at most 8 active volumes", Result::InsufficientWork);
+        if (event.instanceId == 0 || !std::isfinite(event.time) || std::any_of(impl_->active.begin(), impl_->active.end(), matches))
+            return fail(detail, "Invalid or duplicate Godot Fluid 3D Spawnable instance", Result::InvalidArgument);
+        auto added = std::vector<std::unique_ptr<VolumeState>>{};
+        for (const auto& source : definition->programs)
+        {
+            auto program = source;
+            program.containerId = containerId;
+            program.instanceId = event.instanceId;
+            program.startTime = event.time;
+            auto state = std::unique_ptr<VolumeState>{};
+            const auto result = impl_->createState(program, state, detail);
+            if (result != Result::Ok)
+            {
+                for (auto& created : added) impl_->releaseState(created);
+                return result;
+            }
+            added.push_back(std::move(state));
+        }
+        for (auto& state : added) impl_->active.push_back(std::move(state));
+        return Result::Ok;
+    }
+    if (event.kind == SpawnableHostEventKind::Stop || event.kind == SpawnableHostEventKind::Destroy ||
+        event.kind == SpawnableHostEventKind::ForceTerminated)
+    {
+        const auto all = event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0;
+        auto retired = std::remove_if(impl_->active.begin(), impl_->active.end(), [&](auto& state) {
+            if (!all && !matches(state)) return false;
+            impl_->releaseState(state);
+            return true;
+        });
+        impl_->active.erase(retired, impl_->active.end());
+    }
+    return Result::Ok;
+}
+
+auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, String& detail) -> Result
+{
+    detail = String{};
+    if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(delta) || delta < 0)
+        return fail(detail, "Invalid Godot Fluid 3D frame time", Result::InvalidArgument);
+    if (impl_->bridge->hasError(detail)) return Result::NotReady;
+    for (auto& state : impl_->active)
+    {
+        auto domainToWorld = Transform3D{}, effectToWorld = Transform3D{};
+        auto visible = false;
+        auto result = impl_->placement(host, *state, domainToWorld, effectToWorld, visible, detail);
+        if (result != Result::Ok) return result;
+        if (std::abs(domainToWorld.basis.determinant()) < 1e-12 || std::abs(effectToWorld.basis.determinant()) < 1e-12)
+            return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
+        state->domainToWorld = domainToWorld;
+        state->draw->update(domainToWorld, visible);
+        const auto localTime = std::max(0.0, elapsed - state->program.startTime);
+        auto frame = liberafx::gpu::Fluid3DFrame{};
+        if (!liberafx::gpu::makeFluid3DFrame(state->program.settings, std::min(delta, localTime), frame))
+            return fail(detail, "Godot rejected a Fluid 3D frame delta", Result::InvalidArgument);
+        if (state->started && frame.substeps == 0) continue;
+        // World forces (world-layers.md §4.6): this scope's World Fields as of this advance.
+        auto words = PackedByteArray{};
+        if (state->program.settings.worldForceCount != 0)
+        {
+            auto scope = SpawnableScope{};
+            if (state->program.instanceId != 0)
+            {
+                scope.kind = SpawnableScopeKind::Instance;
+                std::memcpy(scope.containerId, state->program.containerId.data(), 16);
+                scope.instanceId = state->program.instanceId;
+            }
+            const std::uint32_t* data = nullptr;
+            auto count = std::size_t{};
+            const auto fields = host.worldFieldGpuData(scope, data, count);
+            if (fields == Result::Ok && count != 0 && count <= state->resources.worldFieldCapacity)
+            {
+                words.resize(static_cast<std::int64_t>(count * 4));
+                std::memcpy(words.ptrw(), data, count * 4);
+            }
+            else if (fields != Result::Ok && fields != Result::InvalidHandle)
+                return fail(detail, "Cannot read the World Fields of a Fluid 3D", fields);
+        }
+        const auto domainToEffect = effectToWorld.affine_inverse() * domainToWorld;
+        auto columns = std::array<float, 16>{};
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) columns[column * 4 + row] = static_cast<float>(domainToEffect.basis.rows[row][column]);
+            columns[12 + row] = static_cast<float>(domainToEffect.origin[row]);
+        }
+        columns[15] = 1;
+        if (!state->started)
+        {
+            // Start: allocation is zeroed; water fills its level and Published holds the first state.
+            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, liberafx::gpu::Fluid3DFrame{}, words, columns);
+            state->started = true;
+        }
+        if (frame.substeps != 0)
+            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
+    }
+    return Result::Ok;
+}
+
+void PackageFluid3DRenderer::setPreviewOffset(const Vector3& offset)
+{
+    impl_->previewOffset = offset;
+}
+
+auto PackageFluid3DRenderer::isEmpty() const noexcept -> bool
+{
+    return !impl_ || (impl_->active.empty() && impl_->templates.empty());
+}
+
+auto PackageFluid3DRenderer::published(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance) const -> RID
+{
+    for (const auto& state : impl_->active)
+        if (state->program.nodeId == node && state->program.containerId == container && state->program.instanceId == instance)
+            return state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
+    return RID{};
+}
+
+auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSource>
+{
+    auto sources = std::vector<Fluid3DFieldSource>{};
+    for (const auto& state : impl_->active)
+        if (state->resources.readback)
+            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
+                &state->program.fieldTags, state->resources.readback});
+    return sources;
+}
+
+auto PackageFluid3DRenderer::fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
+    const Transform3D& consumerToWorld, std::array<Vector4, 4>& mapping, String& detail) const -> Result
+{
+    for (const auto& state : impl_->active)
+    {
+        if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
+        if (std::abs(state->domainToWorld.basis.determinant()) < 1e-12)
+            return fail(detail, "The Fluid 3D producer has no placement yet", Result::NotReady);
+        // Consumer simulation positions to the normalized domain (UE LiberaFluid3DFieldMapping).
+        const auto mapped = state->domainToWorld.affine_inverse() * consumerToWorld;
+        const auto& s = state->program.settings;
+        const double extent[3] = {s.domainWidth, s.domainHeight, s.domainDepth};
+        for (auto row = 0; row < 3; ++row)
+            mapping[row] = Vector4(mapped.basis.rows[row][0] / extent[row], mapped.basis.rows[row][1] / extent[row],
+                mapped.basis.rows[row][2] / extent[row], mapped.origin[row] / extent[row]);
+        mapping[3] = Vector4(s.width, s.height, s.depth, static_cast<real_t>(liberafx::gpu::fluid3DCellCount(s)));
+        return Result::Ok;
+    }
+    return fail(detail, "The Fluid 3D Field producer is outside this scope", Result::InvalidArgument);
+}
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto PackageFluid3DRenderer::testReadPublished(Dictionary& out, String& detail) -> Result
+{
+    if (!Thread::is_main_thread() || impl_->active.empty()) return fail(detail, "No active Fluid 3D volume", Result::NotReady);
+    const auto& state = *impl_->active.front();
+    auto bytes = std::make_shared<PackedByteArray>();
+    const auto published = state.resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
+    auto bridge = impl_->bridge;
+    bridge->enqueue([bridge, bytes, published]() {
+        if (bridge->device()) *bytes = bridge->device()->buffer_get_data(published);
+    });
+    bridge->sync();
+    if (bridge->hasError(detail)) return Result::NotReady;
+    const auto& s = state.program.settings;
+    if (static_cast<std::uint64_t>(bytes->size()) != liberafx::gpu::fluid3DCellCount(s) * 32)
+        return fail(detail, "The Fluid 3D Published readback has an unexpected size");
+    out["width"] = static_cast<std::int64_t>(s.width);
+    out["height"] = static_cast<std::int64_t>(s.height);
+    out["depth"] = static_cast<std::int64_t>(s.depth);
+    out["time"] = *state.resources.time;
+    out["published"] = bytes->to_float32_array();
+    return Result::Ok;
+}
+#endif
+
+void registerFluid3DClasses()
+{
+    fluid3d::registerVolumeClasses();
+}
+
+} // namespace liberafx::godot_adapter

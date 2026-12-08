@@ -1,0 +1,84 @@
+// Fluid3DBridge: Fluid 3D domains' GPU resources and passes on Godot's RenderingDevice (render
+// thread), from the shader SDK module fluid-3d (LiberaFluid3DShaderSource.h) and the shared plan of
+// liberafx/gpu/LbFluid3D.h (docs/design/fluid-3d.md). Methods are in LiberaFxGodotFluid3DBridge.cpp.
+#pragma once
+#include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotRenderTaskQueue.h"
+#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/gpu/LbFluid3D.h"
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <array>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <tuple>
+
+namespace liberafx::godot_adapter::fluid3d {
+
+inline constexpr auto kernelCount = 11u; // Fluid3DPass order, then Collect.
+inline constexpr auto collectKernel = 10u;
+// Module constants (LbFluid3D.h Fluid3DConstants), then SlotCount, Cell, Threshold, WorldFieldWordCount (std140).
+inline constexpr auto uniformBytes = sizeof(liberafx::gpu::Fluid3DConstants) + 16u;
+
+struct Resources final {
+    std::array<godot::RID, liberafx::gpu::fluid3DFieldCount> fields{};
+    godot::RID nodes;
+    godot::RID uniforms;
+    godot::RID worldFields;
+    std::uint32_t worldFieldCapacity = 0;
+    // One uniform set per (read0, read1, write0, write1) of the plan and the start passes.
+    std::map<std::tuple<int, int, int, int>, godot::RID> sets;
+    std::shared_ptr<double> time = std::make_shared<double>(0);
+    // W6-3: the Collect table and its downloads while the volume is a World Field source.
+    std::shared_ptr<gpu_detail::GpuFieldReadbackState> readback;
+    std::uint64_t cells = 0;
+    bool started = false;
+};
+
+class Bridge final : public std::enable_shared_from_this<Bridge> {
+public:
+    Bridge() { queue_.instantiate(); }
+
+    auto initialize(godot::String& detail) -> Result;
+    // collect: the World Field source configuration (no tags: not a source).
+    auto allocate(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
+        const gpu_detail::GpuFieldSourceConfig& collect, Resources& output, godot::String& detail) -> Result;
+    // frame.substeps == 0 runs only the start passes (first call): water fill and Published.
+    // domainToEffect: column-major domain metres to effect space.
+    void dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
+        const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
+        godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
+    void release(Resources resources);
+    void shutdown();
+    auto hasError(godot::String& detail) -> bool;
+    auto device() const noexcept -> godot::RenderingDevice* { return device_; }
+    // Render-thread work in queue order (readbacks for tests and Published copies).
+    void enqueue(std::function<void()> task);
+    void sync();
+
+private:
+    auto initializeOnRenderThread(godot::String& detail) -> Result;
+    auto allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
+        const gpu_detail::GpuFieldSourceConfig& collect, Resources& resources, godot::String& detail) -> Result;
+    auto uniformSet(Resources& resources, const liberafx::gpu::Fluid3DDispatch& dispatch) -> godot::RID;
+    void dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fluid3DSettings& settings,
+        const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
+        const godot::PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect);
+    void releaseOnRenderThread(Resources& resources);
+    void recordError(const godot::String& detail);
+
+    godot::Ref<detail::GpuRenderTaskQueue> queue_;
+    std::mutex errorMutex_;
+    godot::String asyncError_;
+    godot::RenderingDevice* device_ = nullptr;
+    std::array<godot::RID, kernelCount> shaders_{};
+    std::array<godot::RID, kernelCount> pipelines_{};
+    godot::RID dummy_, dummyCells_, dummyWorld_;
+};
+
+} // namespace liberafx::godot_adapter::fluid3d

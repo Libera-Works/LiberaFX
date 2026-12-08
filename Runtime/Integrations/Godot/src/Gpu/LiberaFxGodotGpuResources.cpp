@@ -284,7 +284,7 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(1, resourceOwner.customStorage));
     bindings.append(storageUniform(2, resourceOwner.registers));
     bindings.append(storageUniform(3, packet));
-    bindings.append(storageUniform(4, standIns[0]));
+    bindings.append(storageUniform(4, resourceOwner.volumeFields.is_valid() ? resourceOwner.volumeFields : standIns[0]));
     bindings.append(storageUniform(5, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[1]));
     bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
     bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
@@ -585,8 +585,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     return Result::Ok;
 }
 
-auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, String& error,
-    const std::vector<std::pair<NodeId, std::uint64_t>>& scopes) -> Result
+auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes,
+    String& error, const std::vector<std::pair<NodeId, std::uint64_t>>& scopes) -> Result
 {
     auto own = std::vector<std::pair<NodeId, std::uint64_t>>{{emitter.containerId, emitter.instanceId}};
     const auto& candidates = scopes.empty() ? own : scopes;
@@ -610,6 +610,19 @@ auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* f
     for (auto slot = 0u; slot < maxFlowResources; ++slot)
     {
         if (!emitter.fieldSlots[slot]) continue;
+        if (emitter.fieldVolumes[slot])
+        {
+            // Fluid 3D (§6.1): the producer's Published grid at binding 4, from this scope or an ancestor's.
+            auto published = RID{};
+            for (const auto& [container, id] : candidates)
+            {
+                published = volumes ? volumes->published(emitter.fieldProducers[slot], container, id) : RID{};
+                if (published.is_valid()) { emitter.fieldScopes[slot] = container; emitter.fieldInstances[slot] = id; break; }
+            }
+            if (!published.is_valid()) return fail(error, "The Fluid 3D Field producer is unavailable in this scope", Result::NotReady);
+            emitter.volumeFields = published;
+            continue;
+        }
         const auto texture = find(emitter.fieldProducers[slot], true, false, emitter.fieldScopes[slot], emitter.fieldInstances[slot]);
         auto* native = Object::cast_to<Texture2DRD>(texture.ptr());
         if (!native || !native->get_texture_rd_rid().is_valid())
@@ -620,7 +633,8 @@ auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* f
     return Result::Ok;
 }
 
-auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Node3D* root, Transform3D consumer, String& error) -> Result
+auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes, Node3D* root,
+    Transform3D consumer, String& error) -> Result
 {
     // Each Field2D slot's plane mapping (#82), as Unreal: simulation space → producer uv (rows 0-1, w = offset)
     // and the producer's grid axes in simulation space (rows 2-3, w = grid width / height).
@@ -655,8 +669,11 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Node3
     {
         if (!emitter.fieldSlots[slot]) continue;
         auto mapping = std::array<Vector4, 4>{};
-        const auto mapped = fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
-            consumer, mapping, error) : fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
+        const auto mapped = emitter.fieldVolumes[slot]
+            ? volumes ? volumes->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
+                consumer, mapping, error) : fail(error, "The Fluid 3D Field producer is unavailable in this scope", Result::NotReady)
+            : fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
+                consumer, mapping, error) : fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
         if (mapped != Result::Ok) return mapped;
         for (auto row = 0u; row < 4; ++row)
             for (auto lane = 0u; lane < 4; ++lane)

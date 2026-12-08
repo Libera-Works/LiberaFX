@@ -84,12 +84,9 @@ void GpuFieldReducePipeline::release(RenderingDevice& device)
     pipeline = shader = RID{};
 }
 
-auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const RID& particles,
-    const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
+auto createFieldReadback(RenderingDevice& device, const GpuFieldSourceConfig& config,
+    std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
 {
-    if (config.tags.empty()) return Result::Ok;
-    if (!pipeline.pipeline.is_valid() || !particles.is_valid())
-        return fail(error, "The GPU Field reduction is not ready", Result::NotReady);
     auto state = std::make_shared<GpuFieldReadbackState>();
     state->cell = config.cell;
     auto zero = PackedByteArray{};
@@ -97,15 +94,6 @@ auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& p
     zero.fill(0);
     state->cells = device.storage_buffer_create(GpuFieldReadbackState::Words * 4, zero);
     if (!state->cells.is_valid()) return fail(error, "Could not allocate the GPU Field cell table", Result::InsufficientWork);
-    auto bindings = TypedArray<RDUniform>{};
-    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
-    bindings.append(gpu_runtime_detail::storageUniform(1, state->cells));
-    state->uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
-    if (!state->uniforms.is_valid())
-    {
-        device.free_rid(state->cells);
-        return fail(error, "Could not bind the GPU Field reduction", Result::NotReady);
-    }
     for (auto slot = 0u; slot < GpuFieldReadbackState::Ring; ++slot)
     {
         auto sink = Ref<GpuFieldReadbackSink>{};
@@ -117,43 +105,82 @@ auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& p
     return Result::Ok;
 }
 
+auto beginFieldReadback(GpuFieldReadbackState& state) -> int
+{
+    std::lock_guard<std::mutex> guard(state.lock);
+    ++state.step;
+    if (!state.enabled.load()) return -1;
+    for (auto slot = 0u; slot < GpuFieldReadbackState::Ring; ++slot)
+        if (!state.pending[slot])
+        {
+            state.pending[slot] = true;
+            state.enqueued[slot] = state.step;
+            return static_cast<int>(slot);
+        }
+    return -1; // every download in flight: skip, never wait
+}
+
+auto queueFieldReadback(RenderingDevice& device, GpuFieldReadbackState& state, int slot) -> bool
+{
+    auto* sink = slot >= 0 && slot < static_cast<int>(GpuFieldReadbackState::Ring)
+        ? Object::cast_to<GpuFieldReadbackSink>(state.sinks[slot].ptr()) : nullptr;
+    const auto queued = sink && device.buffer_get_data_async(state.cells,
+        create_custom_callable_function_pointer(sink, &GpuFieldReadbackSink::received), 0, GpuFieldReadbackState::Words * 4) == OK;
+    if (!queued && slot >= 0 && slot < static_cast<int>(GpuFieldReadbackState::Ring))
+    {
+        std::lock_guard<std::mutex> guard(state.lock);
+        state.pending[slot] = false;
+    }
+    return queued;
+}
+
+auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const RID& particles,
+    const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
+{
+    if (config.tags.empty()) return Result::Ok;
+    if (!pipeline.pipeline.is_valid() || !particles.is_valid())
+        return fail(error, "The GPU Field reduction is not ready", Result::NotReady);
+    auto state = std::shared_ptr<GpuFieldReadbackState>{};
+    const auto created = createFieldReadback(device, config, state, error);
+    if (created != Result::Ok) return created;
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
+    bindings.append(gpu_runtime_detail::storageUniform(1, state->cells));
+    state->uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
+    if (!state->uniforms.is_valid())
+    {
+        device.free_rid(state->cells);
+        return fail(error, "Could not bind the GPU Field reduction", Result::NotReady);
+    }
+    out = std::move(state);
+    return Result::Ok;
+}
+
 auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
     GpuFieldReadbackState& state) -> bool
 {
-    auto free = -1;
-    {
-        std::lock_guard<std::mutex> guard(state.lock);
-        ++state.step;
-        if (!state.enabled.load()) return true;
-        for (auto slot = 0u; slot < GpuFieldReadbackState::Ring && free < 0; ++slot)
-            if (!state.pending[slot]) free = static_cast<int>(slot);
-        if (free < 0) return true; // every download in flight: skip, never wait
-        state.pending[free] = true;
-        state.enqueued[free] = state.step;
-    }
+    const auto free = beginFieldReadback(state);
+    if (free < 0) return true;
     auto push = PackedByteArray{};
     push.resize(reducePushBytes);
     push.fill(0);
     putWord(push.ptrw(), capacity);
     putWord(push.ptrw() + 4, GpuFieldReadbackState::Slots);
     putFloat(push.ptrw() + 8, state.cell);
-    if (device.buffer_clear(state.cells, 0, GpuFieldReadbackState::Words * 4) != OK) return false;
+    const auto abandon = [&]() {
+        std::lock_guard<std::mutex> guard(state.lock);
+        state.pending[free] = false;
+        return false;
+    };
+    if (device.buffer_clear(state.cells, 0, GpuFieldReadbackState::Words * 4) != OK) return abandon();
     const auto list = device.compute_list_begin();
-    if (list < 0) return false;
+    if (list < 0) return abandon();
     device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
     device.compute_list_bind_uniform_set(list, state.uniforms, 0);
     device.compute_list_set_push_constant(list, push, reducePushBytes);
     device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
     device.compute_list_end();
-    auto* sink = Object::cast_to<GpuFieldReadbackSink>(state.sinks[free].ptr());
-    const auto queued = sink && device.buffer_get_data_async(state.cells,
-        create_custom_callable_function_pointer(sink, &GpuFieldReadbackSink::received), 0, GpuFieldReadbackState::Words * 4) == OK;
-    if (!queued)
-    {
-        std::lock_guard<std::mutex> guard(state.lock);
-        state.pending[free] = false;
-    }
-    return queued;
+    return queueFieldReadback(device, state, free);
 }
 
 void releaseFieldReadback(RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state)

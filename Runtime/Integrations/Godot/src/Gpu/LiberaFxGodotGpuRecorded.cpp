@@ -204,6 +204,7 @@ auto PackageGpuRenderer::Impl::verifyActualRecordedReceipts(const Emitter& origi
     auto empty = makeEmitter(std::move(config));
     empty.privateValidation = true; // Fixture also records real GPU copies.
     empty.flowMaps = original.flowMaps;
+    empty.volumeFields = original.volumeFields;
     const auto setup = runOnRenderThread([&]() -> Result
     {
         const auto result = setupEmitter(*device, shader, publishShader, publishPipeline,

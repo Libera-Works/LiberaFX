@@ -127,6 +127,22 @@ Dictionary LiberaEffectPlayer::_test_read_fluid_fields()
     return fields;
 }
 
+// Fluid 3D: the first root volume's Published grid (two vectors per cell), size and time.
+Dictionary LiberaEffectPlayer::_test_read_fluid_3d()
+{
+    auto fields = Dictionary{};
+    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
+        fields["result"] = code(Result::NotReady);
+        fields["error"] = "No active Fluid 3D package on the main thread";
+        return fields;
+    }
+    auto detail = String{};
+    const auto result = playback_->gpu->testReadFluid3D(fields, detail);
+    fields["result"] = code(result);
+    fields["error"] = detail;
+    return fields;
+}
+
 int LiberaEffectPlayer::_test_disable_fluid_source_and_zero_forces()
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {

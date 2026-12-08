@@ -2,6 +2,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
+#include "LiberaFxGodotFluid3D.h"
 
 namespace liberafx::godot_adapter {
 
@@ -55,6 +56,7 @@ void initialize(godot::ModuleInitializationLevel level)
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         godot::ClassDB::register_internal_class<LiberaRenderScopeNode>();
         registerFluid2DClasses();
+        registerFluid3DClasses();
         godot::ClassDB::register_internal_class<gpu_detail::GpuFieldReadbackSink>();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();

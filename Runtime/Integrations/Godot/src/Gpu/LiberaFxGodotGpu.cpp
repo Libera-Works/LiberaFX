@@ -71,10 +71,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     }
     auto impl = std::make_shared<Impl>();
     auto rootFluids = std::vector<Fluid2DProgram>{};
+    auto rootVolumes = std::vector<Fluid3DProgram>{};
     auto rootEmitters = std::vector<EmitterConfig>{};
     auto rootParents = std::vector<NodeId>{};
     auto result = readEmitters(package.rootGpuContainersJson, package.rootGpuProgramsJson,
-        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, rootParents, error);
+        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, rootVolumes, rootParents, error);
     if (result == Result::Ok)
     {
         result = readGeneratedDrawBindings(package.rootGpuProgramsJson, package.rootRenderConfiguration, rootFluids, impl->drawBindings, error);
@@ -87,7 +88,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         impl->emitters.push_back(impl->makeEmitter(std::move(config)));
     }
     if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive &&
-        (!impl->emitters.empty() || !rootFluids.empty())) {
+        (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty())) {
         return fail(error, "Root GPU playback requires package AutoDestroyWhenIdle to be disabled",
             Result::UnsupportedBinary);
     }
@@ -95,7 +96,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
         result = readEmitters(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration,
-            textureBindings, definition.emitters, definition.fluids, definition.parentScopes, error);
+            textureBindings, definition.emitters, definition.fluids, definition.volumes, definition.parentScopes, error);
         if (result == Result::Ok)
         {
             result = readGeneratedDrawBindings(entry.gpuProgramsJson, entry.renderConfiguration, definition.fluids, definition.drawBindings, error);
@@ -103,7 +104,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         if (result != Result::Ok) {
             return result;
         }
-        if (!definition.emitters.empty() || !definition.fluids.empty()) {
+        if (!definition.emitters.empty() || !definition.fluids.empty() || !definition.volumes.empty()) {
             impl->templates.push_back(std::move(definition));
         }
     }
@@ -120,7 +121,15 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             return result;
         }
     }
-    if (impl->emitters.empty() && impl->templates.empty() && !impl->fluids) {
+    auto volumeTemplates = std::vector<Fluid3DTemplate>{};
+    for (const auto& definition : impl->templates)
+        if (!definition.volumes.empty()) volumeTemplates.push_back({definition.containerId, definition.volumes});
+    if (!rootVolumes.empty() || !volumeTemplates.empty())
+    {
+        result = PackageFluid3DRenderer::create(std::move(rootVolumes), std::move(volumeTemplates), impl->volumes, error);
+        if (result != Result::Ok) return result;
+    }
+    if (impl->emitters.empty() && impl->templates.empty() && !impl->fluids && !impl->volumes) {
         return Result::Ok;
     }
 
@@ -130,7 +139,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             [](const auto& definition) { return !definition.emitters.empty(); });
     for (auto& emitter : impl->emitters)
     {
-        result = resolveGeneratedEmitterTextures(emitter, impl->fluids.get(), error);
+        result = resolveGeneratedEmitterTextures(emitter, impl->fluids.get(), impl->volumes.get(), error);
         if (result != Result::Ok) return result;
     }
     if (hasParticles) {
@@ -441,6 +450,7 @@ auto PackageGpuRenderer::attach(godot::Node& owner, godot::String& error) -> Res
             return result;
         }
     }
+    if (impl_->volumes && !impl_->volumes->isEmpty()) return impl_->volumes->attach(owner, error);
     return Result::Ok;
 }
 
@@ -461,6 +471,11 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
             {
                 return result;
             }
+        }
+        if (impl_->volumes)
+        {
+            const auto result = impl_->volumes->handleEvent(event, error);
+            if (result != Result::Ok) return result;
         }
         auto definition = std::find_if(impl_->templates.begin(), impl_->templates.end(),
             [&](const auto& item) { return item.containerId == containerId; });
@@ -507,7 +522,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 emitter.containerId = containerId;
                 emitter.instanceId = event.instanceId;
                 emitter.startTime = event.time;
-                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), error, scopes);
+                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), impl_->volumes.get(), error, scopes);
                 if (resolved != Result::Ok)
                 {
                     return resolved;
@@ -553,8 +568,13 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
         });
         impl_->emitters.erase(retired, impl_->emitters.end());
     }
-    return event.kind != SpawnableHostEventKind::Spawn && impl_->fluids
-        ? impl_->fluids->handleEvent(event, error) : Result::Ok;
+    if (event.kind == SpawnableHostEventKind::Spawn) return Result::Ok;
+    if (impl_->volumes)
+    {
+        const auto result = impl_->volumes->handleEvent(event, error);
+        if (result != Result::Ok) return result;
+    }
+    return impl_->fluids ? impl_->fluids->handleEvent(event, error) : Result::Ok;
 }
 
 auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result
@@ -668,6 +688,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             return result;
         }
     }
+    if (impl_->volumes)
+    {
+        const auto result = impl_->volumes->advance(host, elapsed, delta, error);
+        if (result != Result::Ok) return result;
+    }
     if (impl_->emitters.empty()) {
         return Result::Ok;
     }
@@ -677,7 +702,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         auto consumer = Transform3D{};
         const auto presented = publishParticles(emitter, host, error, &consumer);
         if (presented != Result::Ok) return presented;
-        const auto mapped = updateFieldMappings(emitter, impl_->fluids.get(), root, consumer, error);
+        const auto mapped = updateFieldMappings(emitter, impl_->fluids.get(), impl_->volumes.get(), root, consumer, error);
         if (mapped != Result::Ok) return mapped;
         const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
         if (viewed != Result::Ok) return viewed;
@@ -816,6 +841,7 @@ void PackageGpuRenderer::setPreviewOffset(const godot::Vector3& offset)
     if (auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(impl_->rootId)))
         root->set_position(offset);
     if (impl_->fluids) impl_->fluids->setPreviewOffset(offset);
+    if (impl_->volumes) impl_->volumes->setPreviewOffset(offset);
 }
 
 auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t

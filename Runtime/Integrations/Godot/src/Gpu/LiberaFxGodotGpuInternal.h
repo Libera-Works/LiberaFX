@@ -5,6 +5,7 @@
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotFluid2D.h"
+#include "LiberaFxGodotFluid3D.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
@@ -92,6 +93,8 @@ struct EmitterConfig {
     std::array<bool, maxFlowResources> fieldSlots{};
     // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
     std::array<bool, maxFlowResources> sceneDepthSlots{};
+    // Fluid 3D volume slots (docs/design/fluid-3d.md §6.1): Field slots reading a Fluid 3D's Published grid.
+    std::array<bool, maxFlowResources> fieldVolumes{};
     std::array<NodeId, maxFlowResources> fieldProducers{};
     std::array<std::uint32_t, maxFlowResources> fieldEncodings{}, fieldComponents{};
     std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
@@ -161,6 +164,7 @@ struct EmitterResources {
         swap(kernelResources, other.kernelResources);
         swap(customStorage, other.customStorage);
         swap(flowMaps, other.flowMaps);
+        swap(volumeFields, other.volumeFields);
         swap(frozenFlowMaps, other.frozenFlowMaps);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
@@ -219,6 +223,7 @@ struct EmitterResources {
     // Flow map textures by resource slot (invalid = unused). Normal mode borrows Impl::flowTextures;
     // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
     std::array<godot::RID, maxFlowResources> flowMaps{};
+    godot::RID volumeFields; // Borrowed: the one Fluid 3D producer's Published grid (binding 4).
     std::array<godot::RID, maxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
     std::uint32_t registerCount = 0;
@@ -329,6 +334,7 @@ struct EmitterTemplate {
     // These are assigned explicitly to a fresh child, never copied with config.
     std::vector<std::array<godot::RID, maxFlowResources>> flowBindings;
     std::vector<Fluid2DProgram> fluids;
+    std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     // Local Field: the scopes above this one, nearest first (empty id = the root); set when it reads ancestor fluids.
     std::vector<NodeId> parentScopes;
@@ -347,6 +353,7 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
     godot::String& error) -> Result;
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
     const Textures& textures, std::vector<EmitterConfig>& out,
-    std::vector<Fluid2DProgram>& fluids, std::vector<NodeId>& parentScopes, godot::String& error) -> Result;
+    std::vector<Fluid2DProgram>& fluids, std::vector<Fluid3DProgram>& volumes, std::vector<NodeId>& parentScopes,
+    godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

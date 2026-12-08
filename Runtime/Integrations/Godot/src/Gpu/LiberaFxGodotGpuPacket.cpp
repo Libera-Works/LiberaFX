@@ -173,10 +173,10 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
         } else if (op == 52 || op == 53) {
             // Sample Field / Field Inside (#82): a Float3 simulation-space position into a Field2D slot.
-            // Integer0 = channel | outOfBounds << 4 | nearest << 8 (Fluid 3D volumes are Unreal only).
+            // Integer0 = channel | outOfBounds << 4 | nearest << 8 | Fluid 3D volume << 9.
             const auto encoding = word(instruction + 48);
             valid = aux < fieldUsed.size() && argType(0) == 5 && (op == 53 ? type == 3 : isFloat(type)) &&
-                (encoding & ~0x1ffu) == 0 && (encoding & 15u) != 1u && (encoding & 15u) <= 3u && ((encoding >> 4) & 15u) <= 2u;
+                (encoding & ~0x3ffu) == 0 && (encoding & 15u) != 1u && (encoding & 15u) <= 3u && ((encoding >> 4) & 15u) <= 2u;
             if (valid) fieldUsed[aux] = true;
         } else if (op == 54) {
             // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
@@ -333,7 +333,7 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
     return Result::Ok;
 }
 
-auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, String& error) -> Result
+auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, bool& volume, String& error) -> Result
 {
     auto field = Dictionary{};
     auto provider = Dictionary{};
@@ -356,10 +356,10 @@ auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std:
     const auto unit = index(text(field, "unit"), {"None", "Normalized", "Metres", "MetresPerSecond", "Kelvin"}, false);
     const auto sampling = index(text(field, "sampling"), {"Linear", "Nearest"}, true);
     const auto policy = index(text(field, "outOfBounds"), {"Clamp", "Zero", "Default"}, true);
-    const auto output = text(provider, "outputId");
+    // Fluid 3D volume outputs (VolumeVelocity / VolumeDensity / VolumeTemperature) read the Published grid.
+    volume = text(provider, "outputId").begins_with("Volume");
+    const auto output = volume ? text(provider, "outputId").substr(6) : text(provider, "outputId");
     const auto channel = output == "Velocity" ? 0 : output == "Density" ? 2 : output == "Temperature" ? 3 : -1;
-    if (output.begins_with("Volume"))
-        return fail(error, "Fluid 3D volume fields run on the Unreal GPU backend only", Result::UnsupportedBinary);
     if (semantic < 0 || type < 0 || unit < 0 || sampling < 0 || policy < 0 || channel < 0)
         return fail(error, "Unknown field semantic, type, unit, policy or provider output");
     const auto time = text(field, "time");
@@ -372,9 +372,11 @@ auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std:
     descriptor.sampling = static_cast<liberafx::field::Sampling>(sampling);
     descriptor.outOfBounds = static_cast<liberafx::field::OutOfBounds>(policy);
     components = static_cast<std::uint32_t>(liberafx::field::components(descriptor.valueType));
-    if (!liberafx::field::validDescriptor(descriptor) || (channel == 0 ? components != 2 && components != 3 : components != 1))
+    if (!liberafx::field::validDescriptor(descriptor) ||
+        (channel == 0 ? (volume ? components != 3 : components != 2 && components != 3) : components != 1))
         return fail(error, "Field contract and provider output disagree");
-    encoding = static_cast<std::uint32_t>(channel) | static_cast<std::uint32_t>(policy) << 4 | static_cast<std::uint32_t>(sampling) << 8;
+    encoding = static_cast<std::uint32_t>(channel) | static_cast<std::uint32_t>(policy) << 4 | static_cast<std::uint32_t>(sampling) << 8 |
+        (volume ? 1u << 9 : 0u);
     return Result::Ok;
 }
 

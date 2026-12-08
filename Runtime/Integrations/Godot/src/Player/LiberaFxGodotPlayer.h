@@ -180,6 +180,7 @@ public:
     Dictionary _test_scene_depth_info();
 
     Dictionary _test_read_fluid_fields();
+    Dictionary _test_read_fluid_3d();
 
     int _test_disable_fluid_source_and_zero_forces();
 

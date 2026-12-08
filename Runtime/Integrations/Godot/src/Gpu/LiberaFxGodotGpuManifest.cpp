@@ -16,7 +16,7 @@ using liberafx::gpu::Fluid2DSettings;
 
 auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
     std::vector<std::array<std::uint8_t, 16>>& ids, Array& programs,
-    Array& fluidPrograms, String& error) -> Result
+    Array& fluidPrograms, Array& volumePrograms, String& error) -> Result
 {
     if (!containers.empty()) {
         const auto value = parseJson(containers);
@@ -43,15 +43,14 @@ auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
             !array(outer, "programs", programs)) {
             return fail(error, "Invalid current GPU program manifest", Result::UnsupportedBinary);
         }
-        if (outer.has("fluid3DPrograms")) {
-            // Fluid 3D runs on Unreal first (docs/design/fluid-3d.md); Godot follows in W8.
-            return fail(error, "Fluid 3D is not supported by the Godot SDK yet", Result::UnsupportedBinary);
+        if (outer.has("fluid3DPrograms") && !array(outer, "fluid3DPrograms", volumePrograms)) {
+            return fail(error, "GPU fluid3DPrograms must be an array");
         }
         if (outer.has("fluidPrograms") && !array(outer, "fluidPrograms", fluidPrograms)) {
             return fail(error, "GPU fluidPrograms must be an array");
         }
     }
-    if (static_cast<std::size_t>(programs.size() + fluidPrograms.size()) != ids.size()) {
+    if (static_cast<std::size_t>(programs.size() + fluidPrograms.size() + volumePrograms.size()) != ids.size()) {
         return fail(error, "GPU program manifest does not match the container snapshots");
     }
     return Result::Ok;
@@ -292,7 +291,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         {
             // Sample Field / Field Inside (#82): the contract fixes the packet encoding; the slot reads
             // its producer's FieldOutput on the producer plane.
-            const auto read = readFieldContract(resource, emitter.fieldEncodings[i], emitter.fieldComponents[i], error);
+            auto volume = false;
+            const auto read = readFieldContract(resource, emitter.fieldEncodings[i], emitter.fieldComponents[i], volume, error);
+            emitter.fieldVolumes[i] = volume;
             if (read != Result::Ok) return read;
             emitter.fieldSlots[i] = true;
         }
@@ -321,7 +322,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             const auto output = text(reference, "outputId");
             if (field)
             {
-                if (output != "FieldOutput") return fail(error, "Generated output and declared sampling format disagree");
+                if (output != (emitter.fieldVolumes[i] ? "VolumeOutput" : "FieldOutput"))
+                    return fail(error, "Generated output and declared sampling format disagree");
                 emitter.fieldProducers[i] = producer;
             }
             else if (billboard)
@@ -676,13 +678,14 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
 
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
     const Textures& textureBindings, std::vector<EmitterConfig>& emitters,
-    std::vector<Fluid2DProgram>& fluids, std::vector<NodeId>& parentScopes, String& error) -> Result
+    std::vector<Fluid2DProgram>& fluids, std::vector<Fluid3DProgram>& volumes, std::vector<NodeId>& parentScopes, String& error) -> Result
 {
     parentScopes.clear();
     auto ids = std::vector<NodeId>{};
     auto programs = godot::Array{};
     auto fluidPrograms = godot::Array{};
-    auto result = readContainerManifest(containers, manifest, ids, programs, fluidPrograms, error);
+    auto volumePrograms = godot::Array{};
+    auto result = readContainerManifest(containers, manifest, ids, programs, fluidPrograms, volumePrograms, error);
     if (result != Result::Ok) {
         return result;
     }
@@ -787,6 +790,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     }
     if (!rateBindings.empty()) return fail(error, "GPU spawn rate requires an executable particle container");
     result = readFluid2DPrograms(fluidPrograms, ids, bindings, fluids, error);
+    if (result == Result::Ok) result = readFluid3DPrograms(volumePrograms, ids, bindings, volumes, error);
     if (result != Result::Ok) {
         return result;
     }
@@ -801,8 +805,10 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         {
             auto entry = Dictionary{};
             auto id = NodeId{};
-            if (!object(entries[i], entry) || text(entry, "kind") != "Fluid2D" || !nodeId(text(entry, "nodeId"), id) ||
-                std::any_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == id; }))
+            if (!object(entries[i], entry) || (text(entry, "kind") != "Fluid2D" && text(entry, "kind") != "Fluid3D") ||
+                !nodeId(text(entry, "nodeId"), id) ||
+                std::any_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == id; }) ||
+                std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) { return volume.nodeId == id; }))
                 return fail(error, "Invalid or unsupported ancestor producer", Result::UnsupportedBinary);
             ancestors.push_back(id);
         }
@@ -819,6 +825,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     }
     const auto visible = [&](const NodeId& producer) {
         return std::any_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == producer; }) ||
+            std::any_of(volumes.begin(), volumes.end(), [&](const auto& volume) { return volume.nodeId == producer; }) ||
             std::find(ancestors.begin(), ancestors.end(), producer) != ancestors.end();
     };
     for (const auto& emitter : emitters)

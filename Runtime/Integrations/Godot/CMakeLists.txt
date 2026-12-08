@@ -42,11 +42,15 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuJson.cpp
     src/Gpu/LiberaFxGodotGpuPacket.cpp
     src/Gpu/LiberaFxGodotGpuFluid2DManifest.cpp
+    src/Gpu/LiberaFxGodotGpuFluid3DManifest.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
     src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
     src/Fluid2D/LiberaFxGodotFluid2D.cpp
     src/Fluid2D/LiberaFxGodotFluid2DBridge.cpp
+    src/Fluid3D/LiberaFxGodotFluid3D.cpp
+    src/Fluid3D/LiberaFxGodotFluid3DBridge.cpp
+    src/Fluid3D/LiberaFxGodotFluid3DVolume.cpp
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
     src/Procedural/LiberaFxGodotProceduralGpu.cpp)
@@ -56,6 +60,7 @@ target_include_directories(liberafx_godot PRIVATE
     src/Render
     src/Gpu
     src/Fluid2D
+    src/Fluid3D
     src/Procedural)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)

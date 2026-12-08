@@ -83,6 +83,15 @@ struct GpuFieldReducePipeline {
     void release(godot::RenderingDevice& device);
 };
 
+// Render thread: the cell table and the download sinks, without a reduction (Fluid 3D's Collect fills it).
+auto createFieldReadback(godot::RenderingDevice& device, const GpuFieldSourceConfig& config,
+    std::shared_ptr<GpuFieldReadbackState>& out, godot::String& error) -> Result;
+
+// Render thread, once per simulation step: the free ring slot to fill, or -1 (disabled or all in flight).
+auto beginFieldReadback(GpuFieldReadbackState& state) -> int;
+// Render thread, after the table was cleared and filled: queue its download into the slot.
+auto queueFieldReadback(godot::RenderingDevice& device, GpuFieldReadbackState& state, int slot) -> bool;
+
 // Render thread: the cell table and its uniform set against the emitter's particle buffer.
 auto setupFieldReadback(godot::RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const godot::RID& particles,
     const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, godot::String& error) -> Result;

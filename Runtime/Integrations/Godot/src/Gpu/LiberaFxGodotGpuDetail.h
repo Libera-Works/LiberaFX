@@ -150,11 +150,11 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     const EmitterResources* copySource = nullptr, bool captureExecution = false) -> Result;
 
 // scopes: where producers may live, nearest first (empty = this emitter's own scope only).
-auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, String& error,
-    const std::vector<std::pair<NodeId, std::uint64_t>>& scopes = {}) -> Result;
+auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes,
+    String& error, const std::vector<std::pair<NodeId, std::uint64_t>>& scopes = {}) -> Result;
 // Main thread, each frame after publishParticles: the Field2D slots' plane mappings for this frame.
-auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, godot::Node3D* root, godot::Transform3D consumer,
-    String& error) -> Result;
+auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes, godot::Node3D* root,
+    godot::Transform3D consumer, String& error) -> Result;
 
 auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform = nullptr) -> Result;
 
