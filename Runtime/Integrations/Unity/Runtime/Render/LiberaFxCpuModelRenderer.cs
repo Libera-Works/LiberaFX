@@ -8,6 +8,9 @@ namespace LiberaFx.Unity
     // (position, xAxis, yAxis, zAxis, scale). Its color is the per-instance custom data _LiberaCustomData
     // (float4), for materials to use (for example texture colour times custom data), as on every engine.
     // One submission per particle and material slot; opaque submissions of equal data share instanced draws.
+    // A Direct Draw model card may draw a Procedural Model instead of the model asset (with the card's Engine
+    // Material, or else the procedural shader and its Procedural Material), and binds generated textures
+    // (Fluid 2D outputs) to its Engine Material.
     internal sealed class LiberaFxCpuModelRenderer : IDisposable
     {
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
@@ -21,15 +24,58 @@ namespace LiberaFx.Unity
         private readonly List<LiberaFxDrawPropertyState[]> states = new List<LiberaFxDrawPropertyState[]>();
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
+        private readonly Mesh mesh;
+        private readonly Material[] materials;
+        private readonly Texture[] generatedTextures;
+        private readonly Matrix4x4 pivot = Matrix4x4.identity;
+        private readonly LiberaFxProceduralResource pixelMaterial;
+        private Material ownedMaterial;
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
         private bool disposed;
 
         internal LiberaFxCpuModelRenderer(Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
-            LiberaFxRenderStatisticsCounter statistics)
+            LiberaFxRenderStatisticsCounter statistics,
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
+            Func<string, string, Texture> resolveGenerated = null)
         {
             this.parent = parent;
             this.definition = definition;
             this.statistics = statistics;
             model = definition.model;
+            mesh = model.mesh;
+            materials = model.materials;
+            if (definition.proceduralModel != null)
+            {
+                if (proceduralResources == null || !proceduralResources.TryGetValue(definition.proceduralModel, out var producer) || !producer.mesh)
+                    throw new InvalidOperationException("CPU model Procedural Model is outside this resource scope.");
+                mesh = producer.mesh;
+                pivot = Matrix4x4.Translate(-producer.pivot);
+                if (materials == null || materials.Length == 0 || !materials[0])
+                {
+                    var shader = Resources.Load<Shader>("LiberaProcedural");
+                    if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
+                    ownedMaterial = new Material(shader) { name = "Libera FX Procedural Material", hideFlags = HideFlags.DontSave };
+                    if (definition.proceduralMaterial != null)
+                    {
+                        if (!proceduralResources.TryGetValue(definition.proceduralMaterial, out pixelMaterial) ||
+                            pixelMaterial.definition.kind != "ProceduralMaterial")
+                            throw new InvalidOperationException("CPU model procedural material is outside this resource scope.");
+                        if (pixelMaterial.texture) ownedMaterial.SetTexture("_MainTex", pixelMaterial.texture);
+                        pixelMaterial.BindFragment(ownedMaterial);
+                        ownedMaterial.SetFloat("_DstBlend", pixelMaterial.definition.recipe.blend == "additive" ? 1 : 10);
+                        ownedMaterial.SetFloat("_Cull", pixelMaterial.definition.recipe.doubleSided ? 0 : 2);
+                        ownedMaterial.SetFloat("_Emission", pixelMaterial.definition.recipe.emission);
+                    }
+                    materials = new[] { ownedMaterial };
+                }
+            }
+            generatedTextures = new Texture[definition.generatedTextures.Length];
+            for (var i = 0; i < generatedTextures.Length; ++i)
+            {
+                var binding = definition.generatedTextures[i];
+                generatedTextures[i] = resolveGenerated?.Invoke(binding.producerNodeId, binding.outputId) ??
+                    throw new InvalidOperationException("Generated texture producer of a CPU model renderer is unavailable in this scope.");
+            }
             renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
             positionSlot = renderGraph.Require("position", 3);
             xSlot = renderGraph.Require("xAxis", 3);
@@ -44,6 +90,7 @@ namespace LiberaFx.Unity
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
+            if (ownedMaterial) pixelMaterial?.BindFragment(ownedMaterial);
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
@@ -93,8 +140,9 @@ namespace LiberaFx.Unity
                 for (var slot = 0; slot < submissions.Length; ++slot)
                 {
                     states[index][slot].SetVector(CustomDataId, customData);
+                    if (ownedMaterial) states[index][slot].SetVector(ColorId, customData);
                     submissions[slot].layer = parent.gameObject.layer;
-                    submissions[slot].SetMatrix(effectToWorld * local);
+                    submissions[slot].SetMatrix(effectToWorld * local * pivot);
                     submissions[slot].enabled = true;
                 }
             }
@@ -108,14 +156,17 @@ namespace LiberaFx.Unity
         {
             while (pool.Count <= index)
             {
-                var slots = model.materials.Length;
+                var slots = materials.Length;
                 var submissions = new LiberaFxRenderSubmission[slots];
                 var slotStates = new LiberaFxDrawPropertyState[slots];
                 for (var slot = 0; slot < slots; ++slot)
                 {
-                    var state = new LiberaFxDrawPropertyState(2 + model.inputs.Length + model.textures.Length);
+                    var state = new LiberaFxDrawPropertyState(3 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                     foreach (var texture in model.textures)
                         if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
+                    for (var i = 0; i < generatedTextures.Length; ++i)
+                        if (definition.generatedTextures[i].slot == slot)
+                            state.SetTexture(Shader.PropertyToID(definition.generatedTextures[i].name), generatedTextures[i]);
                     for (var input = 0; input < model.inputs.Length; ++input)
                     {
                         var parameter = model.inputs[input].materialParameter;
@@ -126,7 +177,7 @@ namespace LiberaFx.Unity
                         else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
                     }
                     var submission = new LiberaFxRenderSubmission(state, statistics) { owner = parent, useMeshRendererLighting = true };
-                    submission.Configure(model.mesh, model.materials[slot], slot, parent.gameObject.layer, statistics);
+                    submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);
                     submissions[slot] = submission;
                     slotStates[slot] = state;
                 }
@@ -156,6 +207,12 @@ namespace LiberaFx.Unity
                 foreach (var submission in submissions) submission.Dispose();
             pool.Clear();
             renderGraph?.Dispose();
+            if (ownedMaterial)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(ownedMaterial);
+                else UnityEngine.Object.DestroyImmediate(ownedMaterial);
+            }
+            ownedMaterial = null;
         }
     }
 }

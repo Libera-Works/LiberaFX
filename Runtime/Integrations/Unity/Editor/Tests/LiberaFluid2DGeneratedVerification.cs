@@ -40,15 +40,13 @@ namespace LiberaFx.Unity.Editor
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(folder + "/Effect.lfxp");
                 Require(package, "Compiler assets failed to import.");
-                material = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true };
+                material = new Material(Shader.Find("Libera/Sprite")) { enableInstancing = true };
                 bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var serialized = new SerializedObject(bindings);
                 var programs = serialized.FindProperty("gpuPrograms"); programs.arraySize = 1;
                 var binding = programs.GetArrayElementAtIndex(0);
                 binding.FindPropertyRelative("nodeId").stringValue = particle.nodeId;
-                binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = material;
                 binding.FindPropertyRelative("spawnRate").floatValue = 64;
-                binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = particle.delivery.rendererBindings[0].material;
                 binding.FindPropertyRelative("sizeScale").floatValue = (float)particle.delivery.rendererBindings[0].sizeScale;
                 binding.FindPropertyRelative("textures").arraySize = 0;
                 serialized.ApplyModifiedPropertiesWithoutUndo();

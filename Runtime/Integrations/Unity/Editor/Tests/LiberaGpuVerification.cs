@@ -60,10 +60,10 @@ namespace LiberaFx.Unity.Editor
                 var program = LiberaGpuProgram.Parse(orangeDelivery);
                 var blue = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
                 Require(program.HasRenderGraph && blue.HasRenderGraph, "Deliveries must carry the sprite Render Graph");
-                var shader = Shader.Find("Libera/GPU Particle Billboard");
-                Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Billboard shader import error");
-                Require(program.Metadata.resources[0].flowMap == null,
-                    "Texture2D metadata keeps omitted FlowMap settings absent");
+                var shader = Shader.Find("Libera/Sprite");
+                Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Sprite shader import error");
+                Require(program.Metadata.resources.Length == 0,
+                    "A v6 sprite program declares no texture: its textures come through its material");
                 RequireMetadataRejection(Mutated(orangeDelivery, m => Array.Reverse(m.flow, 0, 2)),
                     "Unsupported GPU", "Update followed by Spawn was accepted");
                 RequireMetadataRejection(Mutated(orangeDelivery, m => { m.flow[1].kind = m.flow[0].kind; m.flow[1].kernelId = m.flow[0].kernelId; }),
@@ -71,7 +71,7 @@ namespace LiberaFx.Unity.Editor
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
                 var runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
-                var bindings = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } };
+                var bindings = Array.Empty<LiberaGpuTextureBinding>();
                 runtime.Configure(program, material, bindings);
                 Require(!runtime.RuntimeExecuted && runtime.Capacity == 128, "Source export is not runtime execution");
                 var data = new LiberaGpuParticle[128];
@@ -193,7 +193,8 @@ namespace LiberaFx.Unity.Editor
                 try { LiberaGpuMetadata.Parse(Mutated(orangeDelivery, m => m.particleStride = 64)); } catch (ArgumentException) { rejected = true; }
                 Require(rejected, "Invalid particle stride accepted");
                 rejected = false;
-                try { runtime.Configure(program, material, Array.Empty<LiberaGpuTextureBinding>()); } catch (ArgumentException) { rejected = true; }
+                try { runtime.Configure(program, material, new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }); }
+                catch (ArgumentException) { rejected = true; }
                 Require(rejected && runtime.IsConfigured && runtime.SourceContentHash != hash, "Invalid rebind must preserve previous runtime");
                 rejected = false;
                 try { LiberaGpuProgram.Parse(orangeDelivery.Replace("sampleEmitter", "otherEmitter")); } catch (ArgumentException) { rejected = true; }

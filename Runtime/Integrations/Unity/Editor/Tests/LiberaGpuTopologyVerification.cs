@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 10, "Ten GPU topology fixtures (Trail, Chain, Radial, the restored rules and two Custom Topologies).");
+                Require(lines.Length == 11, "Eleven GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies and the placed Chain).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
@@ -52,9 +52,8 @@ namespace LiberaFx.Unity.Editor
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, names[i] + ".lfxp"));
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                    var material = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true };
-                    Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[i][1], billboardMaterial = material,
-                        spawnRate = 1, sizeScale = 1, textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } } } });
+                    Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[i][1],
+                        spawnRate = 1, sizeScale = 1 } });
                     Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Game/T_Ribbon", texture = Texture2D.whiteTexture } });
                     var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                     asset.SetPackageBytes(bytes);

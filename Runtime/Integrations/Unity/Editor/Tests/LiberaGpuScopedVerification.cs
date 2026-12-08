@@ -33,13 +33,11 @@ namespace LiberaFx.Unity.Editor
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
                     "D3D11 graphics are required for scoped GPU verification.");
                 var program = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
-                var shader = Shader.Find("Libera/GPU Particle Billboard");
-                Require(shader != null && shader.isSupported, "Missing supported billboard shader.");
+                var shader = Shader.Find("Libera/Sprite");
+                Require(shader != null && shader.isSupported, "Missing supported sprite shader.");
                 material = new Material(shader) { enableInstancing = true };
-                var bindings = new[]
-                {
-                    new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture }
-                };
+                // A sprite's textures come through its material; the program declares no simulation texture.
+                var bindings = Array.Empty<LiberaGpuTextureBinding>();
 
                 firstObject = new GameObject("LiberaFX Spawnable GPU scope A");
                 secondObject = new GameObject("LiberaFX Spawnable GPU scope B");
@@ -49,11 +47,11 @@ namespace LiberaFx.Unity.Editor
                 try
                 {
                     first.ConfigureForSpawnable(program, material,
-                        Array.Empty<LiberaGpuTextureBinding>(), 1, 10);
+                        new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }, 1, 10);
                 }
                 catch (ArgumentException) { rejected = true; }
                 Require(rejected && !first.IsConfigured,
-                    "Missing GPU texture binding was not rejected before allocating a scope.");
+                    "An undeclared GPU texture binding was not rejected before allocating a scope.");
                 rejected = false;
                 try
                 {

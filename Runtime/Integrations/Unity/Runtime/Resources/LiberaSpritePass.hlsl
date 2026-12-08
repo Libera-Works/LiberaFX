@@ -1,0 +1,129 @@
+// The pass of Resources/LiberaSprite.shader, the built-in sprite material (docs/design/sprite-materials.md):
+// the default sprite (texture _MainTex, white when unbound, through the flipbook, times the Render Graph
+// color) or a Procedural Material's pixel program. The including subshader has done its pipeline include
+// and defines LIBERA_SPRITE_CLIP(objectPosition). LIBERA_GPU_SPRITE: the instances come from a GPU particle
+// (procedural material values read the particle slot), else from a CPU particle (_LiberaSpriteMaterial).
+#ifndef LIBERA_SPRITE_PASS_INCLUDED
+#define LIBERA_SPRITE_PASS_INCLUDED
+#include "../LiberaSprite.hlsl"
+Texture2D _MainTex;
+SamplerState sampler_MainTex;
+int _UsePixelProgram;
+float _Emission;
+#if defined(LIBERA_GPU_SPRITE)
+struct LiberaSpriteGpuParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
+uint _LiberaSpriteParts;
+#include "LiberaGpuParticleCustom.hlsl"
+// A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
+#include "LiberaGpuSelectedFrame.hlsl"
+#else
+// Five float4 per instance: custom 0-15 and (particle index, 0, 0, 0).
+StructuredBuffer<float4> _LiberaSpriteMaterial;
+#include "LiberaParticleCustom.hlsl"
+#endif
+#include "LiberaPixelProgram.hlsl"
+
+struct LiberaSpriteAttributes
+{
+    float4 vertex : POSITION;
+    float2 uv : TEXCOORD0;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+struct LiberaSpriteVaryings
+{
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float4 color : COLOR0;
+    nointerpolation float4 current : TEXCOORD1;
+    nointerpolation float4 next : TEXCOORD2;
+    nointerpolation float4 times : TEXCOORD3;
+    nointerpolation float4 standard : TEXCOORD4;
+    nointerpolation float4 particleColor : TEXCOORD5;
+    nointerpolation float4 custom0 : TEXCOORD6;
+    nointerpolation float4 custom1 : TEXCOORD7;
+    nointerpolation float4 custom2 : TEXCOORD8;
+    nointerpolation float4 custom3 : TEXCOORD9;
+    nointerpolation float particleIndex : TEXCOORD10;
+};
+
+LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
+{
+    LiberaSpriteVaryings o = (LiberaSpriteVaryings)0;
+#if defined(LIBERA_GPU_SPRITE) && defined(LIBERA_GPU_COMMITTED_GENERATION)
+    if (!LiberaSelectedFrameReady())
+    {
+        o.position = float4(2, 2, 2, 1);
+        return o;
+    }
+#endif
+    UNITY_SETUP_INSTANCE_ID(v);
+    o.position = LIBERA_SPRITE_CLIP(v.vertex.xyz);
+    o.uv = v.uv;
+    o.color = LiberaColor();
+    o.current = LiberaFlipbookCurrent();
+    o.next = LiberaFlipbookNext();
+    o.times = float4(LiberaFlipbookBlend(), LiberaFramePosition(), LiberaFrameCount(), LiberaPhase());
+    o.standard = float4(LiberaNormalizedAge(), LiberaAge(), LiberaLifetime(), LiberaRandom());
+    o.particleColor = o.color;
+    o.custom0 = o.custom1 = o.custom2 = o.custom3 = float4(0, 0, 0, 0);
+    o.particleIndex = 0;
+#if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
+    if (_UsePixelProgram != 0)
+    {
+        uint instance = LiberaSpriteInstance();
+#if defined(LIBERA_GPU_SPRITE)
+        uint slot = instance / max(_LiberaSpriteParts, 1u);
+        LiberaSpriteGpuParticle p = _LiberaParticles[slot];
+        o.particleColor = p.color;
+        o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
+        o.particleIndex = float(slot);
+#else
+        uint m = instance * 5u;
+        o.custom0 = _LiberaSpriteMaterial[m];
+        o.custom1 = _LiberaSpriteMaterial[m + 1u];
+        o.custom2 = _LiberaSpriteMaterial[m + 2u];
+        o.custom3 = _LiberaSpriteMaterial[m + 3u];
+        o.particleIndex = _LiberaSpriteMaterial[m + 4u].x;
+#endif
+    }
+#endif
+    return o;
+}
+
+float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
+{
+    if (_UsePixelProgram == 0) return _MainTex.Sample(sampler_MainTex, uv);
+    ParticleMaterialValues particle;
+    particle.standard = i.standard;
+    particle.color = i.particleColor;
+    particle.custom0 = i.custom0;
+    particle.custom1 = i.custom1;
+    particle.custom2 = i.custom2;
+    particle.custom3 = i.custom3;
+    particle.index = i.particleIndex;
+    float4 value = EvaluatePixel(uv, particle);
+    value.rgb *= _Emission;
+    return value;
+}
+
+float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
+{
+    float2 uvA, uvB;
+    float blend;
+    // Cell rects have a top-left origin; Unity uv has v up.
+    LiberaFlipbookUV(float2(i.uv.x, 1.0 - i.uv.y), i.current, i.next, i.times.x, uvA, uvB, blend);
+    uvA.y = 1.0 - uvA.y;
+    uvB.y = 1.0 - uvB.y;
+    float4 value = LiberaSpritePixel(i, uvA);
+    if (blend > 0.0) value = LiberaFlipbookMix(value, LiberaSpritePixel(i, uvB), blend);
+    return value * i.color;
+}
+#endif

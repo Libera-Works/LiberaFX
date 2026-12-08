@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using System.Text;
 using UnityEditor;
@@ -375,8 +376,8 @@ namespace LiberaFx.Unity.Editor
                 Require(mixed.programs.Length == 1 && mixed.fluidPrograms.Length == 1, "Expected mixed compiler output.");
                 var particle = mixed.programs[0];
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                var drawShader = Shader.Find("Libera/GPU Particle Billboard");
-                Require(drawShader && drawShader.isSupported, "Particle billboard shader unavailable.");
+                var drawShader = Shader.Find("Libera/Sprite");
+                Require(drawShader && drawShader.isSupported, "Sprite shader unavailable.");
                 material = new Material(drawShader) { enableInstancing = true };
                 var parsed = particle.delivery.metadata;
                 var renderer = particle.delivery.rendererBindings[0];
@@ -386,16 +387,16 @@ namespace LiberaFx.Unity.Editor
                 array.arraySize = 1;
                 var binding = array.GetArrayElementAtIndex(0);
                 binding.FindPropertyRelative("nodeId").stringValue = particle.nodeId;
-                binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = material;
                 binding.FindPropertyRelative("spawnRate").floatValue = 64;
-                binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = renderer.material;
                 binding.FindPropertyRelative("sizeScale").floatValue = (float)renderer.sizeScale;
+                // Simulation textures only: a sprite's textures come through its material.
+                var bound = parsed.resources.Where(resource => resource.kind != "Texture2D").ToArray();
                 var textures = binding.FindPropertyRelative("textures");
-                textures.arraySize = parsed.resources.Length;
-                for (var i = 0; i < parsed.resources.Length; i++)
+                textures.arraySize = bound.Length;
+                for (var i = 0; i < bound.Length; i++)
                 {
                     var texture = textures.GetArrayElementAtIndex(i);
-                    texture.FindPropertyRelative("resourceId").stringValue = parsed.resources[i].id;
+                    texture.FindPropertyRelative("resourceId").stringValue = bound[i].id;
                     texture.FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
                 }
                 serialized.ApplyModifiedPropertiesWithoutUndo();

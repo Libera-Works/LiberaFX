@@ -77,10 +77,10 @@ namespace LiberaFx.Unity.Editor
                 VerifyScopeLifetime();
                 orangeProgram = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
                 blueProgram = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
-                var shader = Shader.Find("Libera/GPU Particle Billboard");
-                Require(shader != null && shader.isSupported, "Missing billboard shader");
+                var shader = Shader.Find("Libera/Sprite");
+                Require(shader != null && shader.isSupported, "Missing sprite shader");
                 material = new Material(shader) { enableInstancing = true };
-                bindings = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } };
+                bindings = Array.Empty<LiberaGpuTextureBinding>();
                 cameraObject = new GameObject("GPU PlayMode camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.SolidColor;

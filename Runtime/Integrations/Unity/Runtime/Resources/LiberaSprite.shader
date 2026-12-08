@@ -1,0 +1,63 @@
+// The built-in LIBERA FX sprite material (docs/design/sprite-materials.md): builtin:default-sprite-alpha and
+// builtin:default-sprite-additive (texture parameter "Texture" = _MainTex), and Procedural Materials on
+// sprites. Sprites draw the built-in unit quad by procedural instancing (LiberaSprite.hlsl); Engine
+// Materials for sprites follow the same include.
+Shader "Libera/Sprite"
+{
+    Properties
+    {
+        _MainTex ("Texture", 2D) = "white" {}
+        [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
+        [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
+        [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
+        [HideInInspector] _Emission ("Emission", Float) = 1
+        [HideInInspector] _SrcBlend ("Source Blend", Float) = 5
+        [HideInInspector] _DstBlend ("Destination Blend", Float) = 10
+    }
+    SubShader
+    {
+        PackageRequirements { "com.unity.render-pipelines.universal" }
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Blend [_SrcBlend] [_DstBlend]
+        ZWrite Off
+        Cull Off
+        Pass
+        {
+            Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex LiberaSpriteVertex
+            #pragma fragment LiberaSpriteFragment
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaSpriteSetup
+            #pragma multi_compile_local _ LIBERA_GPU_SPRITE
+            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
+            #include "LiberaSpritePass.hlsl"
+            ENDHLSL
+        }
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Blend [_SrcBlend] [_DstBlend]
+        ZWrite Off
+        Cull Off
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex LiberaSpriteVertex
+            #pragma fragment LiberaSpriteFragment
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaSpriteSetup
+            #pragma multi_compile_local _ LIBERA_GPU_SPRITE
+            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
+            #include "UnityCG.cginc"
+            #define LIBERA_SPRITE_CLIP(p) UnityObjectToClipPos(p)
+            #include "LiberaSpritePass.hlsl"
+            ENDCG
+        }
+    }
+}

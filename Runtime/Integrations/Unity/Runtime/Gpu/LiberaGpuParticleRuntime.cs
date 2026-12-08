@@ -39,23 +39,17 @@ namespace LiberaFx.Unity
     /// <summary>
     /// One GPU Particle on the shared interpreter: Resources/LiberaGpuParticle.compute (kernel Simulate)
     /// runs the Spawn and Update register packets, Resources/LiberaGpuRenderGraph.compute (kernel Render)
-    /// evaluates the sprite's Render Graph for the camera, and the billboard shader draws its outputs.
-    /// There is no per-effect shader.
+    /// evaluates the sprite's Render Graph for the camera, and the sprite instance kernel
+    /// (Resources/LiberaGpuSpriteInstances.compute) turns it into quad instances drawn with the sprite's
+    /// material (LiberaGpuParticleRuntime.Sprite.cs). There is no per-effect shader.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class LiberaGpuParticleRuntime : MonoBehaviour, IDisposable
     {
         [SerializeField] TextAsset delivery;
-        [SerializeField] Material billboardMaterial;
-        Material ownedBillboardMaterial;
-        LiberaFxProceduralResource proceduralMaterial;
-        internal void SetProceduralMaterial(LiberaFxProceduralResource resource)
-        {
-            RejectSelectedMutation();
-            resources?.InvalidateScope();
-            proceduralMaterial = resource;
-            resource?.BindFragment(billboardMaterial);
-        }
+        // A sprite's Engine Material (its shader includes LiberaSprite.hlsl); null draws the built-in
+        // default sprite material.
+        [SerializeField] Material spriteMaterialOverride;
         [SerializeField] LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
         [SerializeField] bool playOnEnable = true;
         [NonSerialized] LiberaGpuProgram enabledProgram;
@@ -67,7 +61,7 @@ namespace LiberaFx.Unity
         [SerializeField] Vector3 boundsSize = new Vector3(1000, 1000, 1000);
         LiberaGpuParticleResources resources;
         ParticleSpriteAnimation spriteAnimation;
-        LiberaGpuBillboardSubmission billboardSubmission;
+        LiberaGpuBillboardSubmission billboardSubmission; // the per-camera draw hook
         MaterialPropertyBlock properties;
         // Effect world (the space of the Render Graph outputs) to Unity world, and the authored
         // effect-space draw Matrix the Render Graph applies (its draw rows).
@@ -92,8 +86,6 @@ namespace LiberaFx.Unity
         bool drawTransformConnected;
         LiberaGpuProgram gpuProgram;
         LiberaGpuMetadata program;
-        Texture billboardTexture;
-        int billboardTextureFlags;
         // Simulation interpreter state (per runtime: Unity binds compute resources per shader object).
         ComputeShader simulate, render;
         int simulateKernel, renderKernel;
@@ -102,7 +94,7 @@ namespace LiberaFx.Unity
         ComputeBuffer volumeStandIn, worldFieldStandIn, mappingStandIn, traceStandIn;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
-        // The billboard's procedural pixel program reads _Operations; a plain material binds this one
+        // The sprite's procedural pixel program reads _Operations; a plain material binds this one
         // operation so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer operationsStandIn;
         uint cursor, frame;
@@ -139,22 +131,16 @@ namespace LiberaFx.Unity
 
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
         {
-            // A GPU Model Renderer draws with its model's materials (ConfigureModel), not a billboard one.
-            if (next.IsModel)
-            {
-                if (material != null) throw new ArgumentException("A GPU model renderer takes no billboard material.");
-                if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
-                return;
-            }
-            if (material == null) throw new ArgumentException("A billboard material is required.");
-            if (!material.enableInstancing) throw new ArgumentException("The billboard material must enable GPU instancing.");
-            if (!material.HasProperty("_Color")) throw new ArgumentException("The billboard Material must expose _Color.");
-            if (material.shader == null || !material.shader.isSupported) throw new ArgumentException("The billboard material shader is unsupported.");
+            // A GPU Model Renderer draws with its model's materials (ConfigureModel); a sprite with its
+            // Engine Material, or the built-in default sprite material when none is given.
+            if (next.IsModel && material != null) throw new ArgumentException("A GPU model renderer takes no sprite material.");
+            if (material != null && (material.shader == null || !material.shader.isSupported))
+                throw new ArgumentException("The sprite material shader is unsupported.");
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
             if (Marshal.SizeOf(typeof(LiberaGpuParticle)) != 80) throw new InvalidOperationException("Managed particle ABI is not 80 bytes.");
         }
 
-        // Every declared resource is bound: the billboard Texture2D and each FlowMap2D slot.
+        // Every declared simulation resource is bound: each FlowMap2D and Field2D slot.
         static Texture[] ResolveTextures(LiberaGpuProgram next, LiberaGpuTextureBinding[] bindings, ISet<string> deferred = null)
         {
             var map = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
@@ -168,7 +154,7 @@ namespace LiberaFx.Unity
             foreach (var id in deferred ?? new HashSet<string>())
                 if (!map.ContainsKey(id)) map.Add(id, null);
                 else throw new ArgumentException("A resource has both generated and asset bindings.");
-            foreach (var id in next.UnboundModelTextures())
+            foreach (var id in next.UnboundTextures())
                 if (!map.ContainsKey(id)) map.Add(id, null);
             var metadata = next.Metadata;
             // Scene Depth slots (W7c) read the captured depth (LiberaFxSceneDepth), never a binding.
@@ -190,10 +176,6 @@ namespace LiberaFx.Unity
             ValidateMaterial(material, next);
             var metadata = next.Metadata;
             var slotTextures = ResolveTextures(next, bindings);
-            var billboardBinding = next.IsModel ? null : bindings.First(b => b.resourceId == next.TextureResourceId);
-            var flags = billboardBinding == null ? 0 : (billboardBinding.premultipliedAlpha ? 1 : 0) | (billboardBinding.flipY ? 2 : 0);
-            if (flags != 0 && (!material.HasProperty("_LiberaGpuTexturePremultiplied") || !material.HasProperty("_LiberaGpuTextureFlipY")))
-                throw new ArgumentException("The billboard material cannot interpret generated texture alpha/orientation.");
             var simulateSource = Resources.Load<ComputeShader>("LiberaGpuParticle");
             var renderSource = Resources.Load<ComputeShader>("LiberaGpuRenderGraph");
             if (simulateSource == null || renderSource == null || !simulateSource.HasKernel("Simulate") || !renderSource.HasKernel("Render"))
@@ -263,7 +245,7 @@ namespace LiberaFx.Unity
                 throw;
             }
             Release();
-            delivery = null; billboardMaterial = material; textures = bindings; enabledProgram = next;
+            delivery = null; spriteMaterialOverride = material; textures = bindings; enabledProgram = next;
             gpuProgram = next; program = metadata;
             resources = nextResources;
             simulate = nextSimulate; render = nextRender;
@@ -271,7 +253,6 @@ namespace LiberaFx.Unity
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
             volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; operationsStandIn = nextOperations;
-            billboardTexture = next.IsModel ? null : slotTextures[Array.FindIndex(metadata.resources, r => r.id == next.TextureResourceId)];
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
             if (fieldSources.All(source => source == null)) fieldSources = null;
@@ -280,7 +261,6 @@ namespace LiberaFx.Unity
             if (volumeSources.All(source => source == null)) volumeSources = null;
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
-            billboardTextureFlags = flags;
             // Bindings that never change for this program; per-generation buffers bind at dispatch.
             simulate.SetBuffer(simulateKernel, RegistersId, registers);
             simulate.SetBuffer(simulateKernel, VolumeFieldsId, volumeStandIn);
@@ -303,6 +283,7 @@ namespace LiberaFx.Unity
             }
             if (metadata.AuthoredSpawnRate) spawnRate = metadata.spawnRate;
             properties = CreateProperties(resources);
+            if (!next.IsModel) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
             ConfigureSpriteAnimation(null);
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
@@ -337,33 +318,18 @@ namespace LiberaFx.Unity
 
         // Spawnable scopes own a separate buffer set and are stepped only by their
         // LiberaFxSpawnableComponent. They never use Unity's global frame delta.
+        // material: a sprite's Engine Material (null: the built-in default sprite material, additive when
+        // additiveBlend). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
-            uint seed, float rate, float sizeScale = 1, bool additiveBlend = false, bool ownMaterialCopy = false)
+            uint seed, float rate, float sizeScale = 1, bool additiveBlend = false)
         {
             if (float.IsNaN(rate) || float.IsInfinity(rate) || rate < 0)
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
             if (float.IsNaN(sizeScale) || float.IsInfinity(sizeScale) || sizeScale <= 0 || sizeScale > 10000)
-                throw new ArgumentOutOfRangeException(nameof(sizeScale), "Billboard size scale must be finite and positive.");
-            Material clonedMaterial = null;
-            var effectiveMaterial = material;
-            if ((additiveBlend || ownMaterialCopy) && material != null &&
-                material.HasProperty("_SrcBlend") && material.HasProperty("_DstBlend"))
-            {
-                clonedMaterial = new Material(material);
-                clonedMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                clonedMaterial.SetFloat("_DstBlend", (float)(additiveBlend ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
-                effectiveMaterial = clonedMaterial;
-            }
-            try
-            {
-                Configure(next, effectiveMaterial, bindings);
-            }
-            catch
-            {
-                if (clonedMaterial != null) DestroyOwnedObject(clonedMaterial);
-                throw;
-            }
-            ownedBillboardMaterial = clonedMaterial;
+                throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
+            Configure(next, material, bindings);
+            if (additiveBlend && !next.IsModel)
+                ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material, additive = true }, null);
             automaticUpdate = false;
             playOnEnable = false;
             spawnableStepMode = true;
@@ -432,15 +398,7 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        static Mesh CreateQuad()
-        {
-            var m = new Mesh { name = "Libera GPU billboard quad" };
-            m.vertices = new[] { new Vector3(-.5f,-.5f), new Vector3(.5f,-.5f), new Vector3(.5f,.5f), new Vector3(-.5f,.5f) };
-            m.uv = new[] { new Vector2(0,0), new Vector2(1,0), new Vector2(1,1), new Vector2(0,1) };
-            m.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            m.UploadMeshData(true);
-            return m;
-        }
+        static Mesh CreateQuad() => LiberaFxCpuParticleRenderInstance.CreateQuad();
 
         public void Step(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
@@ -514,7 +472,7 @@ namespace LiberaFx.Unity
         {
             RejectSelectedMutation();
             if (proceduralMaterial != null) resources?.InvalidateScope();
-            proceduralMaterial?.BindFragment(billboardMaterial);
+            spriteMaterial?.Refresh();
             ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, circular);
             var state = resources;
             state.BeginMutation();
@@ -718,28 +676,15 @@ namespace LiberaFx.Unity
                 DrawModel(state, camera, emitterPosition);
                 return;
             }
-            properties.SetBuffer(DrawParticlesId, state.particles);
-            properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
-            properties.SetBuffer("_LiberaSpriteData", presentation.sprite);
-            BindOperationsStandIn(properties);
-            properties.SetMatrix(EffectToWorldId, effectToWorld);
-            properties.SetTexture(TextureId, billboardTexture);
-            properties.SetFloat("_LiberaGpuTexturePremultiplied", (billboardTextureFlags & 1) != 0 ? 1 : 0);
-            properties.SetFloat("_LiberaGpuTextureFlipY", (billboardTextureFlags & 2) != 0 ? 1 : 0);
-            var bounds = drawTransformConnected
-                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
-                : new Bounds(emitterPosition, boundsSize);
-            state.MarkSubmitted();
-            Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, billboardMaterial, bounds, presentation.args, 0, properties,
-                ShadowCastingMode.Off, false, gameObject.layer, camera);
-            DrawCount++;
+            DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material);
         }
 
         // Only when the material runs no pixel program: a block buffer would override its own _Operations.
         internal void BindOperationsStandIn(MaterialPropertyBlock block)
         {
-            if (operationsStandIn != null && billboardMaterial != null &&
-                (!billboardMaterial.HasProperty("_UsePixelProgram") || billboardMaterial.GetInteger("_UsePixelProgram") == 0))
+            var material = spriteMaterial?.material;
+            if (operationsStandIn != null && material != null &&
+                (!material.HasProperty("_UsePixelProgram") || material.GetInteger("_UsePixelProgram") == 0))
                 block.SetBuffer("_Operations", operationsStandIn);
         }
 
@@ -803,9 +748,9 @@ namespace LiberaFx.Unity
             // A program configured from code survives OnDisable (which releases the buffers) like an
             // assigned delivery asset does.
             var next = enabledProgram ?? (delivery != null ? LiberaGpuProgram.Parse(delivery.text) : null);
-            if (playOnEnable && next != null && billboardMaterial != null)
+            if (playOnEnable && next != null)
             {
-                Configure(next, billboardMaterial, textures);
+                Configure(next, spriteMaterialOverride, textures);
                 StartSimulation();
             }
         }
@@ -821,63 +766,7 @@ namespace LiberaFx.Unity
             cursor = (cursor + count) % (uint)program.capacity;
         }
         void OnDisable() => Release();
-        internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
-        {
-            RejectSelectedMutation();
-            animation?.ValidateGpuPrecision();
-            if (animation!=null && !billboardMaterial.HasProperty("_LiberaSpriteEnabled"))
-                throw new InvalidOperationException("GPU sprite animation requires the updated Libera billboard shader.");
-            if (animation!=null && billboardTexture && !animation.TextureMatches(billboardTexture.width,billboardTexture.height))
-                throw new InvalidOperationException("GPU particle sprite source image dimensions do not match its authored cells.");
-            var values=animation?.values;
-            var data=new Vector4[Math.Max(1,(values?.Length ?? 0)/4)];
-            for (var i=0;i<(values?.Length ?? 0);i+=4)
-                data[i/4]=new Vector4((float)values[i],(float)values[i+1],(float)values[i+2],(float)values[i+3]);
-            var next=new ComputeBuffer(data.Length,16,ComputeBufferType.Structured);
-            Mesh nextQuad = null;
-            ComputeBuffer nextArgs = null;
-            try
-            {
-                next.SetData(data);
-                nextQuad = CreateSpriteQuad(Math.Max(1,animation?.partCount ?? 1));
-                nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                nextArgs.SetData(new uint[] {nextQuad.GetIndexCount(0),(uint)program.capacity,nextQuad.GetIndexStart(0),nextQuad.GetBaseVertex(0),0});
-            }
-            catch
-            {
-                next.Release();
-                nextArgs?.Release();
-                if (nextQuad != null) DestroyOwnedObject(nextQuad);
-                throw;
-            }
-            var state = resources;
-            state.ReplacePresentation(new LiberaGpuParticleResources.Presentation(nextArgs, next, nextQuad));
-            spriteAnimation=animation;
-            properties.SetBuffer("_LiberaSpriteData",state.Draw.sprite);
-            properties.SetFloat("_LiberaSpriteEnabled",animation==null ? 0 : 1);
-        }
-        // Generated billboard textures (a fluid's output) replace the bound slot texture.
-        internal void SetBillboardTexture(Texture texture)
-        {
-            if (!IsConfigured || !texture) throw new InvalidOperationException("A configured runtime and texture are required.");
-            billboardTexture = texture;
-        }
         void OnDestroy() => Release();
-        private static Mesh CreateSpriteQuad(int parts)
-        {
-            var vertices=new Vector3[parts*4]; var uv=new Vector2[parts*4]; var partIds=new Vector2[parts*4];
-            var indices=new int[parts*6];
-            var corners=new[] {new Vector3(-.5f,-.5f),new Vector3(.5f,-.5f),new Vector3(.5f,.5f),new Vector3(-.5f,.5f)};
-            var texture=new[] {new Vector2(0,0),new Vector2(1,0),new Vector2(1,1),new Vector2(0,1)};
-            var triangles=new[] {0,1,2,0,2,3};
-            for (var part=0;part<parts;++part)
-            {
-                for (var i=0;i<4;++i) {vertices[part*4+i]=corners[i]; uv[part*4+i]=texture[i]; partIds[part*4+i]=new Vector2(part,0);}
-                for (var i=0;i<6;++i) indices[part*6+i]=part*4+triangles[i];
-            }
-            var result=new Mesh {name="Libera GPU sprite parts",vertices=vertices,uv=uv,uv2=partIds,triangles=indices};
-            result.UploadMeshData(true); return result;
-        }
         public void Dispose() => Release();
         void Release()
         {
@@ -888,6 +777,7 @@ namespace LiberaFx.Unity
             ReleaseTopologies();
             ReleaseFieldReadback();
             ReleaseModel();
+            ReleaseSprite();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();
@@ -904,17 +794,10 @@ namespace LiberaFx.Unity
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);
             simulate = render = null;
-            gpuProgram = null; program = null; billboardTexture = null; properties = null;
+            gpuProgram = null; program = null; properties = null;
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             spawnableStepMode = false;
-            if (ownedBillboardMaterial != null)
-            {
-                if (ReferenceEquals(billboardMaterial, ownedBillboardMaterial))
-                    billboardMaterial = null;
-                DestroyOwnedObject(ownedBillboardMaterial);
-                ownedBillboardMaterial = null;
-            }
             DrawCount = 0;
         }
         static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }

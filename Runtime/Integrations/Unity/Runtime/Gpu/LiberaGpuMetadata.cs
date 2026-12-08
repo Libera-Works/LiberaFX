@@ -143,23 +143,22 @@ namespace LiberaFx.Unity
             if (kernels[0].id == kernels[1].id || flow[2] == null || flow[2].kind != "RenderSprite" ||
                 !string.IsNullOrEmpty(flow[2].kernelId))
                 throw new NotSupportedException("Unsupported GPU Spawn → Update → RenderSprite flow.");
-            // A model render step has no texture (its textures come through its materials only); the
-            // program may still declare an unsampled Texture2D that nothing binds.
-            var modelStep = string.IsNullOrEmpty(flow[2].resourceId);
+            // A render step has no texture: sprite and model textures come through their materials only
+            // (sprite-materials.md); the program may still declare an unsampled Texture2D that nothing binds.
+            if (!string.IsNullOrEmpty(flow[2].resourceId))
+                throw new NotSupportedException("A GPU render step must not reference a texture (renderer bindings version 6).");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var step in flow)
                 if (string.IsNullOrEmpty(step.id) || !ids.Add(step.id))
                     throw new ArgumentException("GPU flow IDs must be unique.");
-            if (resources.Length == 0 || resources.Length > 64) throw new ArgumentException("GPU resource count is invalid.");
+            if (resources.Length > 64) throw new ArgumentException("GPU resource count is invalid.");
             var resourceIds = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < resources.Length; ++i)
             {
                 var r = resources[i];
-                var billboard = r != null && r.id == flow[2].resourceId;
                 if (r == null || string.IsNullOrEmpty(r.id) || r.register != i || !resourceIds.Add(r.id) ||
-                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D" && r.kind != "SceneDepth" &&
-                     !(modelStep && r.kind == "Texture2D")))
-                    throw new ArgumentException("GPU resources must be the billboard Texture2D, FlowMap2D, Field2D and SceneDepth slots.");
+                    r.kind != "FlowMap2D" && r.kind != "Field2D" && r.kind != "SceneDepth" && r.kind != "Texture2D")
+                    throw new ArgumentException("GPU resources must be Texture2D, FlowMap2D, Field2D and SceneDepth slots.");
                 if (r.kind == "Field2D")
                 {
                     if (r.field == null) throw new ArgumentException("Field2D resources require a field contract with a provider.");
@@ -174,10 +173,9 @@ namespace LiberaFx.Unity
                 }
                 else r.flowMap = null; // JsonUtility materializes omitted nested objects.
             }
-            if (!modelStep && !resourceIds.Contains(flow[2].resourceId)) throw new ArgumentException("The billboard texture is undeclared.");
             foreach (var kernel in kernels)
                 foreach (var id in kernel.flowMapResourceIds ?? Array.Empty<string>())
-                    if (string.IsNullOrEmpty(id) || id == flow[2].resourceId || !resourceIds.Contains(id) ||
+                    if (string.IsNullOrEmpty(id) || !resourceIds.Contains(id) ||
                         Array.Exists(resources, r => r.id == id && r.kind == "Texture2D"))
                         throw new ArgumentException("GPU kernel references a missing FlowMap2D resource.");
         }
@@ -201,6 +199,7 @@ namespace LiberaFx.Unity
     [Serializable] internal sealed class LiberaGpuDeliveryRenderer
     {
         public string flowId, renderer, material;
+        public bool frameBlend;
         public double sizeScale;
         public LiberaGpuRenderGraph renderGraph;
     }
@@ -219,7 +218,7 @@ namespace LiberaFx.Unity
 
     /// <summary>
     /// One validated GPU Particle for the shared interpreter: metadata, the Spawn and Update LGPK
-    /// register packets, and the sprite's compiled Render Graph (renderer bindings v5).
+    /// register packets, and the sprite's compiled Render Graph (renderer bindings v6).
     /// </summary>
     public sealed class LiberaGpuProgram
     {
@@ -239,11 +238,10 @@ namespace LiberaFx.Unity
         internal readonly int[] modelSlots = new int[6];
         public bool IsModel { get; }
         public bool HasRenderGraph => renderWords != null;
-        public string TextureResourceId => Metadata.flow[2].resourceId;
-        // A model program's Texture2D resources: never sampled, never bound.
-        internal string[] UnboundModelTextures()
+        // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's
+        // textures come through its material).
+        internal string[] UnboundTextures()
         {
-            if (!IsModel) return Array.Empty<string>();
             var ids = new List<string>();
             foreach (var resource in Metadata.resources)
                 if (resource.kind == "Texture2D") ids.Add(resource.id);
@@ -278,7 +276,7 @@ namespace LiberaFx.Unity
             renderWords = Words(render);
         }
 
-        /// <summary>A packaged delivery: {canonicalJson, metadata, registerKernels, rendererBindingsVersion 5, rendererBindings}.</summary>
+        /// <summary>A packaged delivery: {canonicalJson, metadata, registerKernels, rendererBindingsVersion 6, rendererBindings}.</summary>
         public static LiberaGpuProgram Parse(string deliveryJson)
         {
             LiberaGpuDeliveryDocument document;
@@ -308,14 +306,14 @@ namespace LiberaFx.Unity
             metadata.Validate();
             if (string.IsNullOrEmpty(canonicalJson) || Sha256(canonicalJson) != metadata.contentHash)
                 throw new ArgumentException("GPU canonical IR does not match its content hash.");
-            if (rendererBindingsVersion != 5)
-                throw new NotSupportedException("The Unity GPU backend requires renderer bindings version 5 (sprite Render Graphs).");
+            // 6: sprites are quads drawn with a material (sprite-materials.md). Prerelease: older versions are
+            // not read (version-policy).
+            if (rendererBindingsVersion != 6)
+                throw new NotSupportedException("The Unity GPU backend requires renderer bindings version 6 (sprites drawn with a material).");
             if (rendererFlowId != metadata.flow[2].id)
                 throw new ArgumentException("The GPU renderer binding does not match the sprite flow.");
             if (graph == null || string.IsNullOrEmpty(graph.base64))
                 throw new ArgumentException("A GPU sprite renderer requires its compiled Render Graph.");
-            if (model != string.IsNullOrEmpty(metadata.flow[2].resourceId))
-                throw new ArgumentException("A GPU model step has no texture; a sprite step has one.");
             return new LiberaGpuProgram(metadata, kernels, graph, model);
         }
 

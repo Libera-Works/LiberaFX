@@ -134,11 +134,8 @@ public static class LiberaFxParticleSpriteCameraVerification
         if (name.StartsWith("gpu"))
         {
             var p = JsonUtility.FromJson<Manifest>(File.ReadAllText(Root + name + ".json")).programs[0];
-            var material = new Material(Shader.Find("Libera/GPU Particle Billboard"))
-            {
-                enableInstancing = true
-            };
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, billboardMaterial = material, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1, textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = atlas } } } });
+            // The atlas reaches the sprite through its material (the Engine Material on builtin:default-sprite-alpha).
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1 } });
         }
 
         var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();

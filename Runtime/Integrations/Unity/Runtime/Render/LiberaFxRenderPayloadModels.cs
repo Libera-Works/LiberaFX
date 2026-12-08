@@ -51,7 +51,14 @@ namespace LiberaFx.Unity
         // "model": a CPU Model Renderer drawing model (an ordinary model draw) at each particle; else a Sprite.
         public string kind;
         public LiberaFxRenderNodePayload model;
-        public string assetPath;
+        // A Sprite's material (sprite-materials.md): builtin:default-sprite-alpha/additive,
+        // builtin:procedural-material (proceduralMaterial) or builtin:engine-material (materials slot 0).
+        public string material;
+        public bool frameBlend;
+        // A Direct Draw model card: a Procedural Model drawn instead of the model asset, and the
+        // generated textures (Fluid 2D outputs) bound to its Engine Material.
+        public string proceduralModel;
+        public LiberaFxGeneratedRenderTexturePayload[] generatedTextures;
         public string blendMode;
         public double drawScale;
         // Base64 LFRG: the renderer's compiled Render Graph (Sprite outputs position, right, up, size, color).
@@ -231,6 +238,7 @@ namespace LiberaFx.Unity
         public string flowId;
         public string renderer;
         public string material;
+        public bool frameBlend;
         public double sizeScale;
         public string proceduralTexture, proceduralMaterial;
         public LiberaFxRenderMaterialPayload[] materials;
@@ -291,7 +299,9 @@ namespace LiberaFx.Unity
         public LiberaGpuProgram program;
         public LiberaGpuMetadata packageMetadata;
         public float sizeScale;
-        public bool additiveBlend;
+        // A sprite's material (sprite-materials.md) and whether its flipbook crossfades frames.
+        public LiberaFxPreparedSpriteMaterial spriteMaterial;
+        public bool frameBlend;
         public byte[][] drawMatrixRowNodeBytes;
         public byte[][] emitterMatrixRowNodeBytes;
         public byte[] burstCountNodeBytes;
@@ -299,8 +309,6 @@ namespace LiberaFx.Unity
         public byte[] spawnRateNodeBytes;
         public int spawnRateComponent;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
-        public string proceduralTexture, proceduralMaterial;
-        public Material customMaterial;
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
@@ -337,19 +345,17 @@ namespace LiberaFx.Unity
         public byte[][] drawRows;
         public string nodeId;
         public byte[] nodeIdBytes;
-        public Texture texture;
-        public bool additive;
         public float drawScale;
         public byte[] renderGraph;
         public Camera billboardCamera;
-        public string proceduralTexture, proceduralMaterial;
-        public Material customMaterial;
-        public int[] texturePropertyIds;
-        public Texture[] textureValues;
-        public int[] materialParameterPropertyIds;
-        public float[][] materialParameterDefaults;
+        // A Sprite: its material (sprite-materials.md) and whether the flipbook crossfades frames.
+        public LiberaFxPreparedSpriteMaterial spriteMaterial;
+        public bool frameBlend;
         // A CPU Model Renderer's resolved model draw (Render Graph outputs position, xAxis, yAxis, zAxis, scale, color).
         public LiberaFxPreparedRenderNode model;
+        // A Direct Draw model card's Procedural Model (drawn instead of the model asset) and its generated textures.
+        public string proceduralModel, proceduralMaterial;
+        public LiberaFxGeneratedRenderTexturePayload[] generatedTextures = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
     }
 
 }

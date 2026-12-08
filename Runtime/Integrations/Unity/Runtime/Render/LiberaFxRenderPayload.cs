@@ -120,8 +120,12 @@ namespace LiberaFx.Unity
                 .Any(rate => !gpuPrograms.Any(program => program.nodeId == rate.nodeId)))
                 throw new InvalidOperationException("GPU spawn rate binding does not match an executable particle.");
             var renderIds = renderNodes.ToDictionary(node => CanonicalGuid(node.nodeId), StringComparer.Ordinal);
+            // Generated textures bound to a CPU/Direct model card's Engine Material reach it through its own
+            // cpuParticles entry (generatedTextures); the rest target render nodes.
+            var cpuModelIds = new HashSet<string>(cpuParticles.Where(particle => particle.model != null).Select(particle => particle.nodeId), StringComparer.Ordinal);
             foreach (var binding in generatedDrawBindings)
-                if (!renderIds.ContainsKey(binding.nodeId)) throw new InvalidOperationException("Generated texture target is outside this render scope.");
+                if (!renderIds.ContainsKey(binding.nodeId) && !cpuModelIds.Contains(binding.nodeId))
+                    throw new InvalidOperationException("Generated texture target is outside this render scope.");
             foreach (var node in renderNodes)
                 node.generatedTextures = generatedDrawBindings.Where(binding => binding.nodeId == CanonicalGuid(node.nodeId)).ToArray();
             var transforms = (renderConfiguration.gpuDrawTransforms ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())
@@ -193,8 +197,7 @@ namespace LiberaFx.Unity
                     continue;
                 }
                 if (item == null || !TryCanonicalGuid(item.nodeId, out var nodeId) ||
-                    ids.Contains(nodeId) || string.IsNullOrWhiteSpace(item.assetPath) ||
-                    item.assetPath.Length > 512 || item.blendMode != "Alpha" && item.blendMode != "Additive" ||
+                    ids.Contains(nodeId) || item.blendMode != "Alpha" && item.blendMode != "Additive" ||
                     double.IsNaN(item.drawScale) || double.IsInfinity(item.drawScale) ||
                     item.drawScale <= 0 || !IsFiniteFloat(item.drawScale) ||
                     string.IsNullOrEmpty(item.renderGraph) || item.renderGraph.Length > 4 * 1024 * 1024)
@@ -208,64 +211,10 @@ namespace LiberaFx.Unity
                     graph.Require("position", 3); graph.Require("right", 3); graph.Require("up", 3);
                     graph.Require("size", 2); graph.Require("color", 4);
                 }
-                Texture texture;
-                if (item.assetPath is "builtin:white" or "builtin:procedural-material" or "builtin:procedural-texture")
-                    texture = Texture2D.whiteTexture;
-                else if (item.assetPath == "builtin:radial-glow")
-                    texture = LiberaFxBuiltinParticleTextures.RadialGlow;
-                else if (!renderAssets.TryGetValue(item.assetPath, out var asset) || !asset.texture)
-                    throw new InvalidOperationException(
-                        "No Unity Texture binding exists for CPU particle asset '" + item.assetPath + "'.");
-                else texture = asset.texture;
-
-                Material customMaterial = null;
-                var texturePropertyIds = Array.Empty<int>();
-                var textureValues = Array.Empty<Texture>();
-                var materialParameterPropertyIds = Array.Empty<int>();
-                var materialParameterDefaults = Array.Empty<float[]>();
-                if (item.materials != null && item.materials.Length > 0)
-                {
-                    if (item.materials.Length > 1 || item.materials[0] == null || item.materials[0].slot != 0)
-                        throw new InvalidOperationException("Unity CPU particle rendering supports only material slot zero.");
-                    if (!materials.TryGetValue(item.materials[0].path, out var matBinding) || !matBinding.material)
-                        throw new InvalidOperationException("No Unity Material binding exists for CPU particle material '" + item.materials[0].path + "'.");
-                    customMaterial = matBinding.material;
-                    var texList = new List<int>();
-                    var texValList = new List<Texture>();
-                    foreach (var texParam in item.textures ?? Array.Empty<LiberaFxRenderTexturePayload>())
-                    {
-                        if (texParam == null) continue;
-                        ValidateUnityAssociation(texParam.association, texParam.index);
-                        var propName = ResolveMappedProperty(matBinding, texParam.name, texParam.slot, "texture");
-                        ValidateMappedPropertyType(customMaterial, propName, texParam.name, "texture");
-                        if (!renderAssets.TryGetValue(texParam.path, out var texAsset) || !texAsset.texture)
-                            throw new InvalidOperationException("No Unity Texture binding exists for CPU particle material texture '" + texParam.path + "'.");
-                        texList.Add(Shader.PropertyToID(propName));
-                        texValList.Add(texAsset.texture);
-                    }
-                    texturePropertyIds = texList.ToArray();
-                    textureValues = texValList.ToArray();
-                    var paramIds = new List<int>();
-                    var paramDefaults = new List<float[]>();
-                    foreach (var input in item.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
-                    {
-                        if (input?.materialParameter == null) continue;
-                        var kind = input.defaults != null && input.defaults.Length == 1 ? "scalar" : "vector";
-                        ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
-                        var propName = ResolveMappedProperty(matBinding, input.materialParameter.name, input.materialParameter.slot, kind);
-                        ValidateMappedPropertyType(customMaterial, propName, input.materialParameter.name, kind);
-                        paramIds.Add(Shader.PropertyToID(propName));
-                        paramDefaults.Add((input.defaults ?? new[] { 0d }).Select(value =>
-                        {
-                            if (!IsFiniteFloat(value)) throw new InvalidOperationException("CPU particle material default exceeds finite float range.");
-                            return (float)value;
-                        }).ToArray());
-                    }
-                    materialParameterPropertyIds = paramIds.ToArray();
-                    materialParameterDefaults = paramDefaults.ToArray();
-                }
-
-                if (item.spriteAnimation!=null && !item.spriteAnimation.TextureMatches(texture.width,texture.height))
+                var spriteMaterial = ResolveSpriteMaterial(item.material, item.blendMode == "Additive", item.proceduralMaterial,
+                    item.materials, item.textures, item.inputs, "CPU Sprite " + nodeId);
+                var atlas = spriteMaterial.FirstTexture;
+                if (item.spriteAnimation != null && atlas && !item.spriteAnimation.TextureMatches(atlas.width, atlas.height))
                     throw new InvalidOperationException("CPU particle sprite source image dimensions do not match its authored cells.");
                 result[index] = new LiberaFxPreparedCpuParticleRenderer
                 {
@@ -276,23 +225,13 @@ namespace LiberaFx.Unity
                     spriteAnimation = item.spriteAnimation,
                     nodeId = nodeId,
                     nodeIdBytes = new NativeSignal(nodeId).Id,
-                    texture = texture,
-                    additive = item.blendMode == "Additive",
                     drawScale = (float)item.drawScale,
                     renderGraph = renderGraph,
-                    proceduralTexture = item.proceduralTexture,
-                    proceduralMaterial = item.proceduralMaterial,
-                    customMaterial = customMaterial,
-                    texturePropertyIds = texturePropertyIds,
-                    textureValues = textureValues,
-                    materialParameterPropertyIds = materialParameterPropertyIds,
-                    materialParameterDefaults = materialParameterDefaults
+                    spriteMaterial = spriteMaterial,
+                    frameBlend = item.frameBlend,
                     // JsonUtility can materialize an omitted optional array as
                     // an empty array. Both represent the default owner frame.
-                    , drawRows = item.drawMatrixRowNodeIds == null || item.drawMatrixRowNodeIds.Length == 0 ? null : item.drawMatrixRowNodeIds.Length == 4
-                        ? item.drawMatrixRowNodeIds.Select(id => TryCanonicalGuid(id, out var canonical)
-                            ? new NativeSignal(canonical).Id : throw new InvalidOperationException("Invalid CPU Draw Matrix row.")).ToArray()
-                        : throw new InvalidOperationException("CPU Draw Matrix requires four rows.")
+                    drawRows = DrawRows(item.drawMatrixRowNodeIds)
                 };
             }
             return result;
@@ -312,8 +251,34 @@ namespace LiberaFx.Unity
                 graph.Require("position", 3); graph.Require("xAxis", 3); graph.Require("yAxis", 3);
                 graph.Require("zAxis", 3); graph.Require("scale", 3); graph.Require("color", 4);
             }
-            var model = ResolveRenderNode(item.model, false);
-            if (model.isSprite || model.mesh == null)
+            // A Procedural Model replaces the model asset (its mesh comes from the scope's procedural resources).
+            string proceduralModel = null;
+            if (!string.IsNullOrEmpty(item.proceduralModel))
+            {
+                if (!TryCanonicalGuid(item.proceduralModel, out proceduralModel))
+                    throw new InvalidOperationException("CPU model renderer has an invalid Procedural Model.");
+                if (item.model != null && string.IsNullOrWhiteSpace(item.model.assetPath)) item.model.assetPath = "builtin:procedural-model";
+            }
+            if (item.model == null) throw new InvalidOperationException("CPU model renderer is missing its model.");
+            // The card's Material pin (an Engine Material's slots, textures and inputs) replaces the model's.
+            if (item.materials != null && item.materials.Length > 0)
+            {
+                item.model.materials = item.materials;
+                item.model.textures = item.textures ?? Array.Empty<LiberaFxRenderTexturePayload>();
+                item.model.inputs = (item.model.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
+                    .Concat(item.inputs ?? Array.Empty<LiberaFxRenderInputPayload>()).ToArray();
+            }
+            // JsonUtility materializes an omitted material parameter as an empty one.
+            foreach (var input in item.model.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
+                if (input?.materialParameter != null && string.IsNullOrEmpty(input.materialParameter.name)) input.materialParameter = null;
+            var generated = item.generatedTextures ?? Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
+            foreach (var binding in generated)
+                if (binding == null || !TryCanonicalGuid(binding.nodeId, out var target) || target != nodeId ||
+                    !TryCanonicalGuid(binding.producerNodeId, out _) || string.IsNullOrEmpty(binding.name) || binding.mainTexture)
+                    throw new InvalidOperationException("CPU model renderer generated texture binding is invalid.");
+            item.model.generatedTextures = generated;
+            var model = ResolveRenderNode(item.model, false, proceduralModel != null);
+            if (model.isSprite || model.mesh == null && proceduralModel == null)
                 throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
             return new LiberaFxPreparedCpuParticleRenderer
             {
@@ -322,11 +287,17 @@ namespace LiberaFx.Unity
                 drawScale = 1,
                 renderGraph = renderGraph,
                 model = model,
-                drawRows = item.drawMatrixRowNodeIds == null || item.drawMatrixRowNodeIds.Length == 0 ? null : item.drawMatrixRowNodeIds.Length == 4
-                    ? item.drawMatrixRowNodeIds.Select(id => TryCanonicalGuid(id, out var canonical)
-                        ? new NativeSignal(canonical).Id : throw new InvalidOperationException("Invalid CPU Draw Matrix row.")).ToArray()
-                    : throw new InvalidOperationException("CPU Draw Matrix requires four rows.")
+                proceduralModel = proceduralModel,
+                proceduralMaterial = TryCanonicalGuid(item.proceduralMaterial, out var procedural) ? procedural : null,
+                generatedTextures = model.generatedTextures,
+                drawRows = DrawRows(item.drawMatrixRowNodeIds)
             };
         }
+
+        private static byte[][] DrawRows(string[] ids) =>
+            ids == null || ids.Length == 0 ? null : ids.Length == 4
+                ? ids.Select(id => TryCanonicalGuid(id, out var canonical)
+                    ? new NativeSignal(canonical).Id : throw new InvalidOperationException("Invalid CPU Draw Matrix row.")).ToArray()
+                : throw new InvalidOperationException("CPU Draw Matrix requires four rows.");
     }
 }

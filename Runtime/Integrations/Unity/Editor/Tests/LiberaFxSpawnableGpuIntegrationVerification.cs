@@ -328,13 +328,13 @@ namespace LiberaFx.Unity.Editor
             cubeMesh = primitive.GetComponent<MeshFilter>().sharedMesh;
             UnityEngine.Object.DestroyImmediate(primitive);
             var cpuShader = Shader.Find("Unlit/Color");
-            var gpuShader = Shader.Find("Libera/GPU Particle Billboard");
+            var gpuShader = Shader.Find("Libera/Sprite");
             Require(cpuShader != null && cpuShader.isSupported &&
                 gpuShader != null && gpuShader.isSupported,
                 "CPU or GPU verification shader is missing or unsupported.");
             cpuMaterial = new Material(cpuShader);
             gpuMaterial = new Material(gpuShader) { enableInstancing = true };
-            Require(cpuMaterial.HasProperty("_Color") && gpuMaterial.HasProperty("_Color"),
+            Require(cpuMaterial.HasProperty("_Color") && gpuMaterial.HasProperty("_MainTex"),
                 "Verification materials do not expose required tint properties.");
 
             bindingsAsset = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -361,15 +361,10 @@ namespace LiberaFx.Unity.Editor
         private static void SetGpuBinding(SerializedProperty binding, string nodeId, float spawnRate)
         {
             binding.FindPropertyRelative("nodeId").stringValue = nodeId;
-            binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = gpuMaterial;
             binding.FindPropertyRelative("spawnRate").floatValue = spawnRate;
-            binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = "builtin:unlit-alpha";
             binding.FindPropertyRelative("sizeScale").floatValue = 100;
-            var textures = binding.FindPropertyRelative("textures");
-            textures.arraySize = 1;
-            textures.GetArrayElementAtIndex(0).FindPropertyRelative("resourceId").stringValue = "billboardTexture";
-            textures.GetArrayElementAtIndex(0).FindPropertyRelative("texture").objectReferenceValue =
-                Texture2D.whiteTexture;
+            // A sprite's textures come through its material: no simulation textures here.
+            binding.FindPropertyRelative("textures").arraySize = 0;
         }
 
         private static LiberaGpuParticleRuntime[] ActiveGpuRuntimes() =>

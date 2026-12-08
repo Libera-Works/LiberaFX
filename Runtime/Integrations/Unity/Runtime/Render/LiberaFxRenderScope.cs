@@ -153,7 +153,7 @@ namespace LiberaFx.Unity
                 {
                     scope.cpuParticleRenderers.Add(
                         LiberaFxCpuParticleRenderInstance.Create(
-                            renderParent, cpuParticle, statistics, scope.proceduralResources));
+                            renderParent, cpuParticle, statistics, scope.proceduralResources, Resolve));
                 }
                 foreach (var gpu in prepared.gpuPrograms)
                 {
@@ -174,31 +174,15 @@ namespace LiberaFx.Unity
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
                             premultipliedAlpha = reference.outputId == "DyeOutput", generatedSource = source });
                     }
-                    var gpuAdditive = gpu.additiveBlend;
-                    LiberaFxProceduralResource pixelMaterial = null;
-                    var proceduralId = !string.IsNullOrEmpty(gpu.proceduralMaterial)
-                        ? gpu.proceduralMaterial : gpu.proceduralTexture;
-                    if (!string.IsNullOrEmpty(proceduralId))
-                    {
-                        if (!scope.proceduralResources.TryGetValue(proceduralId, out var proc) || !proc.texture)
-                            throw new InvalidOperationException("GPU particle procedural material/texture is outside this resource scope.");
-                        textures.RemoveAll(t => t.resourceId == "billboardTexture");
-                        textures.Add(new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = proc.texture });
-                        if (!string.IsNullOrEmpty(gpu.proceduralMaterial))
-                        {
-                            gpuAdditive = proc.definition.recipe.blend == "additive";
-                            pixelMaterial = proc;
-                        }
-                    }
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
                     gpuObject.layer = scope.scopeObject.layer;
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
                     var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
-                    runtime.ConfigureForSpawnable(gpu.program,
-                        gpu.model != null ? null : gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
-                        SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
+                    runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(),
+                        SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale);
                     if (gpu.model != null) runtime.ConfigureModel(gpu.model);
-                    runtime.SetProceduralMaterial(pixelMaterial);
+                    // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
+                    else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
                     runtime.ConfigureFieldSource(gpu.fieldSource);

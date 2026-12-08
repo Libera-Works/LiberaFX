@@ -8,7 +8,7 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaGpuParticleRuntime
     {
-        // Private validation subset only: immutable builtin-white billboard,
+        // Private validation subset only: immutable built-in default sprite material,
         // no generated producers, custom attributes, sprites or pixel program.
         // The reference is the commit point, NOT a global GPU selector write.
         sealed class CpuFrame
@@ -258,11 +258,11 @@ namespace LiberaFx.Unity
                 program.capacity > 4096 || gpuProgram.IsModel ||
                 proceduralMaterial != null || spriteAnimation != null || !gpuProgram.HasRenderGraph ||
                 drawTransformConnected || program.customFloatStride != 0 || program.emitterMatrix ||
-                program.emitterDeltaMatrix || billboardMaterial.shader.name != "Libera/GPU Particle Billboard" ||
-                billboardMaterial.GetInteger("_UsePixelProgram") != 0 ||
+                program.emitterDeltaMatrix || spritePrepared == null || spritePrepared.engineMaterial != null ||
+                spritePrepared.textureValues.Length != 0 || SpriteMaterial == null || SpriteMaterial.GetInteger("_UsePixelProgram") != 0 ||
                 !selectionInputs.Capture().IsCurrent ||
                 !SystemInfo.supportsAsyncGPUReadback || !SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
-                throw new NotSupportedException("Selected verification requires a fresh static-white builtin billboard and fences; CPU verification also requires async readback.");
+                throw new NotSupportedException("Selected verification requires a fresh static-white built-in sprite and fences; CPU verification also requires async readback.");
             int draws = 0, simulationStage = 0;
             for (int i = 0; i < program.flow.Length; ++i)
             {
@@ -270,8 +270,6 @@ namespace LiberaFx.Unity
                 {
                     if (simulationStage != 2)
                         throw new NotSupportedException("Topology requires Spawn then Update before rendering.");
-                    if (billboardTexture != Texture2D.whiteTexture || billboardTextureFlags != 0)
-                        throw new NotSupportedException("Selected verification cannot freeze borrowed textures.");
                     draws++;
                 }
                 else if (draws != 0 || program.flow[i].kind != (simulationStage == 0 ? "Spawn" : "Update") ||
@@ -280,8 +278,8 @@ namespace LiberaFx.Unity
                 else simulationStage++;
             }
             if (simulationStage != 2) throw new NotSupportedException("Topology requires complete simulation stages.");
-            if (draws == 0) throw new NotSupportedException("Selected verification requires a billboard draw.");
-            if (program.resources.Length != draws)
+            if (draws == 0) throw new NotSupportedException("Selected verification requires a sprite draw.");
+            if (program.resources.Length != 0)
                 throw new NotSupportedException("Selected verification does not support simulation texture inputs.");
             var cpu = new CpuFrame {cursor = cursor, frame = frame, time = elapsed, fraction = spawnFraction,
                 dynamicFraction = dynamicSpawnFraction, rate = dynamicSpawnRate >= 0 ? dynamicSpawnRate : spawnRate,
@@ -295,7 +293,7 @@ namespace LiberaFx.Unity
                 gameObject.layer, draws, billboardSizeScale, host, null);
             var inputs = new SelectedInputs(cpu.position, cpu.rate, cpu.seed);
             // All managed snapshot allocations precede material ownership.
-            resources.recordedMaterial = new Material(billboardMaterial);
+            resources.recordedMaterial = new Material(SpriteMaterial);
             resources.RequireStrictRetirement();
             resources.verificationHost = host;
             selectionThread = Thread.CurrentThread.ManagedThreadId;
@@ -559,18 +557,11 @@ namespace LiberaFx.Unity
             if (!EvaluateRenderGraph(owner, camera, owner.receipt == null ? 0 : owner.recordedTime, snapshot.size,
                     Matrix4x4.identity, Matrix4x4.identity))
                 return;
-            properties.SetBuffer(DrawParticlesId, owner.particles);
-            properties.SetBuffer("LiberaGpuCustomBuffer", owner.custom);
-            properties.SetBuffer("_LiberaSpriteData", owner.Draw.sprite);
-            BindOperationsStandIn(properties);
+            DispatchSprites(owner, owner.Draw, Matrix4x4.identity);
+            BindSpriteProperties(owner);
             properties.SetBuffer("_LiberaSelectedReceipt", owner.receipt.state);
             properties.SetBuffer("_LiberaSelectedSelector", owner.receipt.selector);
             properties.SetInteger("_LiberaExpectedSelector", unchecked((int)snapshot.selector));
-            properties.SetTexture(TextureId, Texture2D.whiteTexture);
-            properties.SetFloat("_LiberaSpriteEnabled", 0);
-            properties.SetFloat("_LiberaGpuTexturePremultiplied", 0);
-            properties.SetFloat("_LiberaGpuTextureFlipY", 0);
-            properties.SetMatrix(EffectToWorldId, Matrix4x4.identity);
             for (int i = 0; i < snapshot.draws; ++i)
             {
                 if (!lease.IsCurrent) return;
@@ -619,14 +610,12 @@ namespace LiberaFx.Unity
                 custom.SetData(new uint[1]);
                 sprite = new ComputeBuffer(1, 16);
                 sprite.SetData(new Vector4[1]);
-                quad = CreateSpriteQuad(1);
+                quad = CreateQuad();
                 args = new ComputeBuffer(1, 20, ComputeBufferType.IndirectArguments);
-                args.SetData(new uint[] {quad.GetIndexCount(0), (uint)program.capacity,
+                args.SetData(new uint[] {quad.GetIndexCount(0), (uint)SpriteInstanceCount,
                     quad.GetIndexStart(0), quad.GetBaseVertex(0), 0});
                 replacement = new LiberaGpuParticleResources(particles, custom, null, args, quad, sprite);
                 nextProperties = CreateProperties(replacement);
-                nextProperties.SetBuffer("_LiberaSpriteData", sprite);
-                nextProperties.SetFloat("_LiberaSpriteEnabled", 0);
             }
             catch
             {

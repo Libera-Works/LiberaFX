@@ -57,9 +57,8 @@ namespace LiberaFx.Unity.Editor
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     if (gpuNodes.TryGetValue(parts[0], out var gpuNode))
                     {
-                        var material = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true };
-                        Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuNode, billboardMaterial = material,
-                            spawnRate = 1, sizeScale = 1, textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } } } });
+                        Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuNode,
+                            spawnRate = 1, sizeScale = 1 } });
                     }
                     var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                     asset.SetPackageBytes(bytes);

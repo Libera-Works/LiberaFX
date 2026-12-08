@@ -58,20 +58,20 @@ namespace LiberaFx.Unity.Editor
                     var bytes = File.ReadAllBytes(Path.Combine(directory, Names[i] + ".lfxp"));
                     var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                     asset.SetPackageBytes(bytes);
-                    // GPU particles beside the volume need a Unity billboard binding (the manifest's particle programs).
+                    // GPU particles beside the volume need a Unity GPU binding (the manifest's particle programs).
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     var programs = Regex.Matches(Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
                     if (programs.Count != 0)
                         typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings,
                             programs.Cast<Match>().Select(match => new LiberaFxUnityGpuProgramBinding
                             {
-                                nodeId = match.Groups[1].Value, spawnRate = 1, sizeScale = 1,
-                                billboardMaterial = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true },
-                                textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } }
+                                nodeId = match.Groups[1].Value, spawnRate = 1, sizeScale = 1
                             }).ToArray());
                     // Far apart: one sample's Fields must not reach another.
                     var owner = new GameObject(Names[i]);
-                    owner.transform.position = new Vector3(i * 50, 0, 0);
+                    // The Field layer's Core attractor is not placed by the Owner Matrix (#92: an unplaced source sits
+                    // at the world origin), so the World Field sample plays at the origin and the others beside it.
+                    owner.transform.position = Names[i] == "Fluid3DWorldField" ? Vector3.zero : new Vector3((i + 1) * 50, 0, 0);
                     owner.SetActive(false);
                     effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
                     Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok,

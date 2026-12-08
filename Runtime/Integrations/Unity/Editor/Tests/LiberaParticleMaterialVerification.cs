@@ -44,7 +44,7 @@ namespace LiberaFx.Unity.Editor
                 var packageName = gpu ? "GpuRendererLinked.lfxp" : "TwoParticles.lfxp";
                 File.Copy(Path.Combine(directory, packageName), "Assets/ParticleMaterialFixtures/" + packageName, true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                var shaders = new[] { Resources.Load<Shader>("LiberaFxCpuParticle"), Resources.Load<Shader>("LiberaProcedural"), Shader.Find("Libera/GPU Particle Billboard") };
+                var shaders = new[] { Resources.Load<Shader>("LiberaSprite"), Resources.Load<Shader>("LiberaProcedural") };
                 foreach (var shader in shaders)
                 {
                     if (!shader) throw new Exception("Particle material shader is missing.");
@@ -55,18 +55,14 @@ namespace LiberaFx.Unity.Editor
                 if (gpu)
                 {
                     bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                    gpuMaterial = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true };
+                    gpuMaterial = new Material(Shader.Find("Libera/Sprite")) { enableInstancing = true };
                     var data = new SerializedObject(bindings);
                     var programs = data.FindProperty("gpuPrograms"); programs.arraySize = 1;
                     var entry = programs.GetArrayElementAtIndex(0);
                     entry.FindPropertyRelative("nodeId").stringValue = File.ReadAllText(Path.Combine(directory, "GpuRendererLinked.node.txt")).Trim();
-                    entry.FindPropertyRelative("billboardMaterial").objectReferenceValue = gpuMaterial;
                     entry.FindPropertyRelative("spawnRate").floatValue = 0;
                     entry.FindPropertyRelative("sizeScale").floatValue = 1;
-                    entry.FindPropertyRelative("rendererMaterialIdentity").stringValue = "builtin:unlit-alpha";
-                    var textures = entry.FindPropertyRelative("textures"); textures.arraySize = 1;
-                    textures.GetArrayElementAtIndex(0).FindPropertyRelative("resourceId").stringValue = "billboardTexture";
-                    textures.GetArrayElementAtIndex(0).FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
+                    entry.FindPropertyRelative("textures").arraySize = 0;
                     data.ApplyModifiedPropertiesWithoutUndo();
                 }
                 scene = EditorSceneManager.NewPreviewScene();

@@ -286,13 +286,13 @@ namespace LiberaFx.Unity
                 // A list / history ribbon's Render Graph context, or (#92) applied on top of a particle topology.
                 if ((prepared.renderGraph == null && !particles) || node.drawMatrixRowNodeIds.Length != 4)
                     throw new InvalidOperationException("Invalid Ribbon Draw Matrix rows.");
-                prepared.drawRows = Rows(node.drawMatrixRowNodeIds);
+                prepared.drawRows = LiberaFxRibbonRenderer.Rows(node.drawMatrixRowNodeIds);
             }
             if (node.sourceDrawMatrixRowNodeIds != null && node.sourceDrawMatrixRowNodeIds.Length != 0)
             {
                 if (!particles || node.sourceDrawMatrixRowNodeIds.Length != 4)
                     throw new InvalidOperationException("Invalid Ribbon source Draw Matrix rows.");
-                prepared.sourceDrawRows = Rows(node.sourceDrawMatrixRowNodeIds);
+                prepared.sourceDrawRows = LiberaFxRibbonRenderer.Rows(node.sourceDrawMatrixRowNodeIds);
             }
             if (prepared.byId["width"].defaults[0] < 0)
             {
@@ -753,7 +753,7 @@ namespace LiberaFx.Unity
             statistics?.GeometryUpload(vertices.Count);
         }
 
-        private static byte[][] Rows(string[] ids)
+        internal static byte[][] Rows(string[] ids)
         {
             var rows = new byte[4][];
             for (var row = 0; row < 4; row++)

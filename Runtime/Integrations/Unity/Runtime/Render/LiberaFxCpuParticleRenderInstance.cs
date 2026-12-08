@@ -2,34 +2,35 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
+    // A CPU Sprite Renderer (sprite-materials.md): every live particle (and every part of a Sprite editor
+    // composition) is one instance of the built-in unit quad, drawn by procedural instancing with the
+    // sprite's material. The Render Graph places it in effect world (position, right, up, size, color);
+    // each instance carries four affine rows (Unity world, colour in the fourth) in _LiberaSpriteInstances
+    // and the system custom-data channels 4-19 in _LiberaSpriteCustom: current rect, next rect,
+    // (blend, frame position, frame count, phase), (age, normalized age, lifetime, random). A procedural
+    // material also reads _LiberaSpriteMaterial (custom 0-15 and the particle index, channel 20).
     internal sealed class LiberaFxCpuParticleRenderInstance : IDisposable
     {
+        internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
-        private readonly List<Vector3> centers = new List<Vector3>();
-        private readonly List<Vector2> uvs = new List<Vector2>();
-        private readonly List<Vector2> offsets = new List<Vector2>();
-        private readonly List<Color> colors = new List<Color>();
-        private readonly List<Vector4>[] materialChannels = {
-            new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>() };
         private readonly NativeCpuParticleMaterialValues[] materialBatch = new NativeCpuParticleMaterialValues[256];
-        private LiberaFxProceduralResource proceduralMaterial;
-        private readonly List<Vector2> materialIndices = new List<Vector2>();
         private uint[] extraSlots;
         private float[] extraBatch, extraPixels;
         private Texture2D extraTexture;
-        private readonly List<int> indices = new List<int>();
         private readonly Transform parent;
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private LiberaFxRenderSubmission submission;
-        private Mesh mesh;
-        private Material material;
-        private bool ownsMaterial;
+        private LiberaFxDrawPropertyState propertyState;
+        private LiberaFxSpriteMaterialInstance spriteMaterial;
+        private Mesh quad;
+        private ComputeBuffer instanceBuffer, customBuffer, materialBuffer;
+        private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
+        private readonly float[] flipbook = new float[12];
         private bool disposed;
-        // A CPU Model Renderer draws through its own submissions instead of the sprite batch.
+        // A CPU Model Renderer draws through its own submissions instead of the sprite quads.
         private LiberaFxCpuModelRenderer modelRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
@@ -45,102 +46,42 @@ namespace LiberaFx.Unity
             this.parent = parent;
             this.definition = definition;
             this.statistics = statistics;
-            centers.Capacity = 256;
-            uvs.Capacity = 256;
-            offsets.Capacity = 256;
-            colors.Capacity = 256;
-            indices.Capacity = 384;
         }
+
+        internal Material Material => spriteMaterial?.material;
+        internal int InstanceCount => submission?.proceduralInstances ?? 0;
 
         public static LiberaFxCpuParticleRenderInstance Create(
             Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
             LiberaFxRenderStatisticsCounter statistics,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
+            Func<string, string, Texture> resolveGenerated = null)
         {
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
             try
             {
                 if (definition.model != null)
                 {
-                    instance.modelRenderer = new LiberaFxCpuModelRenderer(parent, definition, statistics);
+                    instance.modelRenderer = new LiberaFxCpuModelRenderer(parent, definition, statistics, proceduralResources, resolveGenerated);
                     return instance;
                 }
+                if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing)
+                    throw new NotSupportedException("CPU sprites require compute buffers and GPU instancing.");
                 instance.renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
                 instance.positionSlot = instance.renderGraph.Require("position", 3);
                 instance.rightSlot = instance.renderGraph.Require("right", 3);
                 instance.upSlot = instance.renderGraph.Require("up", 3);
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
-                if (!SystemInfo.supports32bitsIndexBuffer)
-                    throw new NotSupportedException(
-                        "CPU particles require 32-bit mesh indices.");
-                instance.mesh = new Mesh
-                {
-                    name = "Libera FX CPU particle batch",
-                    hideFlags = HideFlags.DontSave,
-                    indexFormat = IndexFormat.UInt32
-                };
-                instance.mesh.MarkDynamic();
-                LiberaFxDrawPropertyState propertyState = null;
-                if (definition.customMaterial != null)
-                {
-                    instance.material = definition.customMaterial;
-                    instance.ownsMaterial = false;
-                    var propCount = (definition.texturePropertyIds?.Length ?? 0) +
-                        (definition.materialParameterPropertyIds?.Length ?? 0);
-                    if (propCount > 0)
-                    {
-                        propertyState = new LiberaFxDrawPropertyState(propCount);
-                        for (var i = 0; i < (definition.texturePropertyIds?.Length ?? 0); ++i)
-                            propertyState.SetTexture(definition.texturePropertyIds[i], definition.textureValues[i]);
-                        for (var i = 0; i < (definition.materialParameterPropertyIds?.Length ?? 0); ++i)
-                        {
-                            var val = definition.materialParameterDefaults[i];
-                            if (val.Length == 1)
-                                propertyState.SetFloat(definition.materialParameterPropertyIds[i], val[0]);
-                            else
-                                propertyState.SetVector(definition.materialParameterPropertyIds[i],
-                                    new Vector4(val.Length > 0 ? val[0] : 0f, val.Length > 1 ? val[1] : 0f,
-                                        val.Length > 2 ? val[2] : 0f, val.Length > 3 ? val[3] : 0f));
-                        }
-                    }
-                }
-                else
-                {
-                    var shader = Resources.Load<Shader>("LiberaFxCpuParticle");
-                    if (!shader || !shader.isSupported)
-                        throw new NotSupportedException(
-                            "CPU particles require the Libera FX billboard shader.");
-                    var activeTexture = definition.texture;
-                    var additive = definition.additive;
-                    var proceduralId = !string.IsNullOrEmpty(definition.proceduralMaterial)
-                        ? definition.proceduralMaterial : definition.proceduralTexture;
-                    if (!string.IsNullOrEmpty(proceduralId))
-                    {
-                        if (proceduralResources == null ||
-                            !proceduralResources.TryGetValue(proceduralId, out var producer) || !producer.texture)
-                            throw new InvalidOperationException("CPU particle procedural material/texture is outside this resource scope.");
-                        activeTexture = producer.texture;
-                        if (!string.IsNullOrEmpty(definition.proceduralMaterial))
-                        {
-                            instance.proceduralMaterial = producer;
-                            additive = producer.definition.recipe.blend == "additive";
-                        }
-                    }
-                    instance.material = new Material(shader)
-                    {
-                        hideFlags = HideFlags.DontSave,
-                        mainTexture = activeTexture
-                    };
-                    instance.ownsMaterial = true;
-                    instance.proceduralMaterial?.BindFragment(instance.material);
-                    instance.material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                    instance.material.SetInt("_DstBlend", (int)(additive
-                        ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
-                }
-                instance.submission = new LiberaFxRenderSubmission(propertyState, statistics);
+                instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources);
+                instance.quad = CreateQuad();
+                var prepared = definition.spriteMaterial;
+                instance.propertyState = new LiberaFxDrawPropertyState(
+                    1 + prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length);
+                LiberaFxSpriteMaterialInstance.Apply(prepared, instance.propertyState.block);
+                instance.submission = new LiberaFxRenderSubmission(instance.propertyState, statistics);
                 instance.submission.owner = parent;
-                instance.submission.Configure(instance.mesh, instance.material, 0,
+                instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
                 return instance;
             }
@@ -149,6 +90,18 @@ namespace LiberaFx.Unity
                 instance.Dispose();
                 throw;
             }
+        }
+
+        // The built-in unit quad of every sprite: corners at +-0.5 in x/y, normal +z, uv (0,0) bottom left.
+        internal static Mesh CreateQuad()
+        {
+            var mesh = new Mesh { name = "Libera FX sprite quad", hideFlags = HideFlags.DontSave };
+            mesh.vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(.5f, .5f), new Vector3(-.5f, .5f) };
+            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            mesh.normals = new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.UploadMeshData(false);
+            return mesh;
         }
 
         public void Update(NativeInstance.NativeSpawnableHostBase host,
@@ -168,20 +121,17 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
             if (count > 1000000)
                 throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
-            if (count == 0 || definition.spriteAnimation?.partCount==0)
+            var parts = definition.spriteAnimation?.partCount ?? 1;
+            if (count == 0 || parts == 0)
             {
                 submission.enabled = false;
                 return;
             }
-
-            centers.Clear();
-            uvs.Clear();
-            offsets.Clear();
-            colors.Clear();
-            foreach (var channel in materialChannels) channel.Clear();
-            materialIndices.Clear();
+            var material = spriteMaterial.material;
+            spriteMaterial.Refresh();
+            var procedural = spriteMaterial.procedural != null;
             var extraCount = Math.Max(0, (definition.materialCustomSlots?.Length ?? 0) - 16);
-            if (proceduralMaterial != null && extraCount > 0)
+            if (procedural && extraCount > 0)
             {
                 extraSlots ??= definition.materialCustomSlots.Skip(16).ToArray();
                 extraBatch ??= new float[checked(256 * extraCount)];
@@ -197,8 +147,6 @@ namespace LiberaFx.Unity
                 }
                 Array.Clear(extraPixels, 0, extraPixels.Length);
             }
-            proceduralMaterial?.BindFragment(material);
-            indices.Clear();
             // Effect world is the host world under the coordinate basis; an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
             var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
@@ -213,10 +161,8 @@ namespace LiberaFx.Unity
             {
                 renderParticles = new NativeRenderParticle[total];
                 renderOutputs = new double[checked(total * renderGraph.Stride)];
-                renderCustom = new double[checked(total * customStride)];
-                if (proceduralMaterial != null) materialValues = new NativeCpuParticleMaterialValues[total];
             }
-            if (proceduralMaterial != null && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
+            if (procedural && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
             if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
             for (var first = 0; first < total; first += 256)
             {
@@ -225,7 +171,7 @@ namespace LiberaFx.Unity
                     renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
                 if (result != NativeResult.Ok || written != chunk)
                     throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
-                if (proceduralMaterial == null) continue;
+                if (!procedural) continue;
                 result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, (uint)first, materialBatch, out written, definition.materialCustomSlots);
                 if (result != NativeResult.Ok || written != chunk)
                     throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
@@ -243,68 +189,84 @@ namespace LiberaFx.Unity
             renderGraph.SetView(LiberaGpuParticleRuntime.RenderView(cam, effectToWorld));
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             var stride = renderGraph.Stride;
-            // Part-major submission preserves the Sprite editor's layer order.
-            for (var part=0;part<(definition.spriteAnimation?.partCount ?? 1);++part)
+            var instanceCount = checked(total * parts);
+            Reserve(instanceCount, procedural);
+            var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            var extent = 0f;
+            var written4 = 0;
+            // Part-major instances preserve the Sprite editor's layer order.
+            for (var part = 0; part < parts; ++part)
             for (var index = 0; index < total; ++index)
             {
-                if (renderParticles[index].id == 0)
+                var particle = renderParticles[index];
+                if (particle.id == 0)
                     throw new InvalidOperationException("Could not read a live CPU particle snapshot.");
                 var row = index * stride;
                 var center = Vector3At(row + positionSlot);
-                var right = Vector3At(row + rightSlot).normalized;
-                var up = Vector3At(row + upSlot).normalized;
-                var x = ToFloat(0.5 * renderOutputs[row + sizeSlot]);
-                var y = ToFloat(0.5 * renderOutputs[row + sizeSlot + 1]);
-                var color = new Color(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
+                var axisX = Vector3At(row + rightSlot);
+                var axisY = Vector3At(row + upSlot);
+                var width = ToFloat(renderOutputs[row + sizeSlot]);
+                var height = ToFloat(renderOutputs[row + sizeSlot + 1]);
+                var color = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
                     ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
-                var first = centers.Count;
-                float u0=0, v0=0, u1=1, v1=1;
-                var sprite=default(ParticleSpriteSample);
-                if (definition.spriteAnimation!=null)
+                flipbook[0] = flipbook[1] = flipbook[4] = flipbook[5] = 0;
+                flipbook[2] = flipbook[3] = flipbook[6] = flipbook[7] = 1;
+                flipbook[8] = flipbook[9] = flipbook[11] = 0;
+                flipbook[10] = 1;
+                if (definition.spriteAnimation != null)
                 {
-                    sprite=definition.spriteAnimation.Sample(part,renderParticles[index].age);
-                    u0=(float)sprite.u; v0=(float)(1-sprite.v-sprite.height);
-                    u1=u0+(float)sprite.width; v1=v0+(float)sprite.height;
+                    var sprite = definition.spriteAnimation.Sample(part, particle.age);
+                    definition.spriteAnimation.Flipbook(part, particle.age, definition.frameBlend, flipbook, 0);
+                    // The part's placement on the quad: offset in units of size, then scale and turn.
+                    center += axisX * (float)(width * sprite.x) + axisY * (float)(height * sprite.y);
+                    width *= (float)sprite.scaleX;
+                    height *= (float)sprite.scaleY;
+                    var cosine = (float)Math.Cos(sprite.rotation);
+                    var sine = (float)Math.Sin(sprite.rotation);
+                    var turned = axisX * cosine + axisY * sine;
+                    axisY = axisY * cosine - axisX * sine;
+                    axisX = turned;
                 }
-                void Vertex(float u,float v,float ox,float oy)
+                var normal = Vector3.Cross(axisX, axisY).normalized;
+                if (normal == Vector3.zero) normal = Vector3.forward;
+                var local = new Matrix4x4(axisX * width, axisY * height, normal, new Vector4(center.x, center.y, center.z, 1));
+                var world = effectToWorld * local;
+                instances[written4] = world.GetRow(0);
+                instances[written4 + 1] = world.GetRow(1);
+                instances[written4 + 2] = world.GetRow(2);
+                instances[written4 + 3] = color;
+                var worldCenter = (Vector3)world.GetColumn(3);
+                minimum = Vector3.Min(minimum, worldCenter);
+                maximum = Vector3.Max(maximum, worldCenter);
+                extent = Mathf.Max(extent, 0.5f * (((Vector3)world.GetColumn(0)).magnitude + ((Vector3)world.GetColumn(1)).magnitude));
+                var random = procedural ? materialValues[index].standard.w : Random01(particle.id);
+                custom[written4] = new Vector4(flipbook[0], flipbook[1], flipbook[2], flipbook[3]);
+                custom[written4 + 1] = new Vector4(flipbook[4], flipbook[5], flipbook[6], flipbook[7]);
+                custom[written4 + 2] = new Vector4(flipbook[8], flipbook[9], flipbook[10], flipbook[11]);
+                custom[written4 + 3] = new Vector4((float)particle.age,
+                    particle.life > 0 ? (float)Math.Max(0, Math.Min(1, particle.age / particle.life)) : 0f, (float)particle.life, random);
+                if (procedural)
                 {
-                    if (definition.spriteAnimation!=null)
-                    {
-                        var px=ox*sprite.scaleX; var py=oy*sprite.scaleY;
-                        var c=Math.Cos(sprite.rotation); var s=Math.Sin(sprite.rotation);
-                        ox=ToFloat(px*c-py*s+2*x*sprite.x); oy=ToFloat(px*s+py*c+2*y*sprite.y);
-                    }
-                    // Final effect-world corners: the builtin shader adds no view-space offset.
-                    AddVertex(center + right * ox + up * oy,color,u,v,0,0);
-                    if (proceduralMaterial != null)
-                    {
-                        var values = materialValues[index];
-                        materialIndices.Add(new Vector2(index, 0));
-                        materialChannels[0].Add(Vector(values.standard));
-                        materialChannels[1].Add(Vector(values.custom0));
-                        materialChannels[2].Add(Vector(values.custom1));
-                        materialChannels[3].Add(Vector(values.custom2));
-                        materialChannels[4].Add(Vector(values.custom3));
-                    }
+                    var values = materialValues[index];
+                    var m = (written4 / 4) * 5;
+                    materialData[m] = Vector(values.custom0);
+                    materialData[m + 1] = Vector(values.custom1);
+                    materialData[m + 2] = Vector(values.custom2);
+                    materialData[m + 3] = Vector(values.custom3);
+                    materialData[m + 4] = new Vector4(index, 0, 0, 0);
                 }
-                Vertex(u0,v0,-x,-y); Vertex(u1,v0,x,-y);
-                Vertex(u1,v1,x,y); Vertex(u0,v1,-x,y);
-                indices.Add(first);
-                indices.Add(first + 2);
-                indices.Add(first + 1);
-                indices.Add(first);
-                indices.Add(first + 3);
-                indices.Add(first + 2);
+                written4 += 4;
             }
-            mesh.SetVertices(centers);
-            mesh.SetUVs(0, uvs);
-            mesh.SetUVs(1, offsets);
-            mesh.SetColors(colors);
-            if (proceduralMaterial != null)
+            instanceBuffer.SetData(instances, 0, 0, written4);
+            customBuffer.SetData(custom, 0, 0, written4);
+            var block = propertyState.block;
+            block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, instanceBuffer);
+            block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, customBuffer);
+            if (procedural)
             {
-                for (var channel = 0; channel < materialChannels.Length; ++channel)
-                    mesh.SetUVs(channel + 2, materialChannels[channel]);
-                mesh.SetUVs(7, materialIndices);
+                materialBuffer.SetData(materialData, 0, 0, instanceCount * 5);
+                block.SetBuffer(MaterialValuesId, materialBuffer);
                 material.SetInt("_ParticleExtraCount", extraCount);
                 if (extraCount > 0)
                 {
@@ -313,19 +275,42 @@ namespace LiberaFx.Unity
                     material.SetInt("_ParticleExtraWidth", extraTexture.width);
                 }
             }
-            mesh.SetTriangles(indices, 0, true);
+            var bounds = new Bounds();
+            bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
-            submission.SetMatrix(effectToWorld);
+            submission.SetProceduralInstances(instanceCount, bounds);
             submission.enabled = true;
-            statistics?.GeometryUpload(centers.Count);
+            statistics?.GeometryUpload(instanceCount * 4);
         }
 
-        private void AddVertex(Vector3 center, Color color, float u, float v, float x, float y)
+        // Grows the instance buffers (powers of two) to hold count instances.
+        private void Reserve(int count, bool procedural)
         {
-            centers.Add(center);
-            colors.Add(color);
-            uvs.Add(new Vector2(u, v));
-            offsets.Add(new Vector2(x, y));
+            if (instanceBuffer == null || instanceBuffer.count < count * 4)
+            {
+                var capacity = Mathf.NextPowerOfTwo(Math.Max(64, count));
+                instanceBuffer?.Release();
+                customBuffer?.Release();
+                instanceBuffer = new ComputeBuffer(capacity * 4, 16);
+                customBuffer = new ComputeBuffer(capacity * 4, 16);
+                instances = new Vector4[capacity * 4];
+                custom = new Vector4[capacity * 4];
+            }
+            if (procedural && (materialBuffer == null || materialBuffer.count < count * 5))
+            {
+                var capacity = Mathf.NextPowerOfTwo(Math.Max(64, count));
+                materialBuffer?.Release();
+                materialBuffer = new ComputeBuffer(capacity * 5, 16);
+                materialData = new Vector4[capacity * 5];
+            }
+        }
+
+        // Stable per particle when the material values do not carry the seed (as on every engine).
+        internal static float Random01(ulong id)
+        {
+            var x = unchecked(id * 0x9E3779B97F4A7C15UL);
+            x ^= x >> 31;
+            return ((x >> 40) & 0xFFFFFFUL) / 16777215f;
         }
 
         private Vector3 Vector3At(int offset) =>
@@ -341,6 +326,16 @@ namespace LiberaFx.Unity
         }
         private static Vector4 Vector(NativeParticleFloat4 value) => new Vector4(value.x, value.y, value.z, value.w);
 
+        // Explicit diagnostics only: the last uploaded instances (rows and colour) and their channels 4-19.
+        internal void ReadInstancesForDiagnostics(out Vector4[] rows, out Vector4[] channels)
+        {
+            var count = InstanceCount * 4;
+            rows = new Vector4[count];
+            channels = new Vector4[count];
+            Array.Copy(instances, rows, Math.Min(count, instances.Length));
+            Array.Copy(custom, channels, Math.Min(count, custom.Length));
+        }
+
         public void Dispose()
         {
             if (disposed) return;
@@ -351,9 +346,14 @@ namespace LiberaFx.Unity
             submission = null;
             renderGraph?.Dispose();
             renderGraph = null;
-            if (mesh) DestroyOwned(mesh);
+            instanceBuffer?.Release();
+            customBuffer?.Release();
+            materialBuffer?.Release();
+            instanceBuffer = customBuffer = materialBuffer = null;
+            spriteMaterial?.Dispose();
+            spriteMaterial = null;
+            if (quad) DestroyOwned(quad);
             if (extraTexture) DestroyOwned(extraTexture);
-            if (ownsMaterial && material) DestroyOwned(material);
         }
 
         private static void DestroyOwned(UnityEngine.Object value)

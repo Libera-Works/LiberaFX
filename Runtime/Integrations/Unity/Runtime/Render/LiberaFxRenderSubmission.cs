@@ -228,6 +228,9 @@ namespace LiberaFx.Unity
         internal Bounds worldBounds;
         internal Transform owner;
         internal bool useMeshRendererLighting;
+        // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
+        // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.
+        internal int proceduralInstances { get; private set; }
 
         internal LiberaFxRenderSubmission(LiberaFxDrawPropertyState state,
             LiberaFxRenderStatisticsCounter statistics = null)
@@ -279,9 +282,19 @@ namespace LiberaFx.Unity
             }
         }
 
+        // Procedural instancing: count instances inside worldBounds (the world bounds of every instance).
+        internal void SetProceduralInstances(int count, Bounds bounds)
+        {
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            matrix = Matrix4x4.identity;
+            matrixAllowsInstancing = false;
+            proceduralInstances = count;
+            worldBounds = bounds;
+        }
+
         internal bool CanInstanceWith(LiberaFxRenderSubmission other)
         {
-            return other != null && enabled && other.enabled && mesh && material &&
+            return other != null && enabled && other.enabled && mesh && material && proceduralInstances == 0 && other.proceduralInstances == 0 &&
                 matrixAllowsInstancing && other.matrixAllowsInstancing &&
                 !drawOrder.HasValue && !other.drawOrder.HasValue &&
                 material.renderQueue <= (int)RenderQueue.AlphaTest &&
@@ -293,7 +306,7 @@ namespace LiberaFx.Unity
 
         internal bool SupportsInstancing()
         {
-            return enabled && mesh && material && material.enableInstancing &&
+            return enabled && mesh && material && material.enableInstancing && proceduralInstances == 0 &&
                 shaderAllowsInstancing && matrixAllowsInstancing && !drawOrder.HasValue &&
                 material.renderQueue <= (int)RenderQueue.AlphaTest &&
                 SystemInfo.supportsInstancing;
@@ -518,6 +531,18 @@ namespace LiberaFx.Unity
 
         private static void DrawDirect(Camera camera, LiberaFxRenderSubmission submission)
         {
+            if (submission.proceduralInstances > 0)
+            {
+                if (scriptableRenderPipeline)
+                    Graphics.RenderMeshPrimitives(CreateParameters(submission, camera, submission.worldBounds), submission.mesh,
+                        submission.submesh, submission.proceduralInstances);
+                else
+                    Graphics.DrawMeshInstancedProcedural(submission.mesh, submission.submesh, submission.material,
+                        submission.worldBounds, submission.proceduralInstances, submission.properties, ShadowMode(submission),
+                        submission.useMeshRendererLighting, submission.layer, camera, ProbeMode(submission));
+                submission.statistics?.DirectDraw();
+                return;
+            }
             if (scriptableRenderPipeline)
             {
                 var parameters = CreateParameters(submission, camera, submission.worldBounds);

@@ -24,10 +24,8 @@ namespace LiberaFx.Unity
             var renderBindings = delivery.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
             if (renderBindings.Length != 1 || renderBindings[0] == null)
                 throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
-            // A GPU Model Renderer draws its model with the model's own materials: no billboard Material.
+            // A GPU Model Renderer draws its model with the model's own materials; a sprite with its material.
             var isModel = renderBindings[0].renderer == "builtin:model";
-            if (!isModel && !binding.billboardMaterial)
-                throw new InvalidOperationException("Unity GPU binding " + nodeId + " requires a billboard Material.");
             LiberaGpuProgram gpuProgram;
             try
             {
@@ -56,9 +54,7 @@ namespace LiberaFx.Unity
                      reference.outputId == "VolumeOutput" && resource.kind == "Field2D" && resource.fieldVolume)))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
             var sizeScale = 1f;
-            Material customGpuMaterial = null;
-            string gpuProceduralTexture = null;
-            string gpuProceduralMaterial = null;
+            LiberaFxPreparedSpriteMaterial spriteMaterial = null;
             LiberaFxPreparedRenderNode model = null;
             if (isModel)
             {
@@ -78,46 +74,26 @@ namespace LiberaFx.Unity
                 if (model.isSprite || model.mesh == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
             }
-            foreach (var renderer in isModel ? Array.Empty<LiberaFxGpuRendererBinding>() : renderBindings)
+            if (!isModel)
             {
-                if (renderer!=null)
-                {
-                    if (!renderer.__liberafxHasSpriteAnimation) renderer.spriteAnimation=null;
-                    renderer.spriteAnimation?.Validate();
-                    gpuProceduralTexture = renderer.proceduralTexture;
-                    gpuProceduralMaterial = renderer.proceduralMaterial;
-                    if (renderer.materials != null && renderer.materials.Length > 0)
-                    {
-                        if (renderer.materials.Length > 1 || renderer.materials[0] == null || renderer.materials[0].slot != 0)
-                            throw new InvalidOperationException("Unity GPU particle rendering supports only material slot zero.");
-                        if (!materials.TryGetValue(renderer.materials[0].path, out var gpuMatBinding) || !gpuMatBinding.material)
-                            throw new InvalidOperationException("No Unity Material binding exists for GPU particle material '" + renderer.materials[0].path + "'.");
-                        customGpuMaterial = gpuMatBinding.material;
-                    }
-                }
-                if (renderer == null || renderer.renderer != "builtin:sprite" ||
-                    (customGpuMaterial == null &&
-                     (renderer.material != configured.rendererMaterialIdentity ||
-                      (renderer.material != "builtin:unlit-alpha" && renderer.material != "builtin:unlit-additive" &&
-                       renderer.material != "builtin:procedural-material" && renderer.material != "builtin:procedural-texture"))) ||
-                    double.IsNaN(renderer.sizeScale) || double.IsInfinity(renderer.sizeScale) ||
-                    renderer.sizeScale <= 0 ||
+                var renderer = renderBindings[0];
+                if (!renderer.__liberafxHasSpriteAnimation) renderer.spriteAnimation = null;
+                renderer.spriteAnimation?.Validate();
+                if (renderer.renderer != "builtin:sprite" ||
+                    double.IsNaN(renderer.sizeScale) || double.IsInfinity(renderer.sizeScale) || renderer.sizeScale <= 0 ||
                     renderer.sizeScale > 10000 || Math.Abs(renderer.sizeScale - configured.sizeScale) > 0.0001)
-                    throw new InvalidOperationException("Unity GPU renderer material/size binding is unsupported or mismatched for " + nodeId + ".");
+                    throw new InvalidOperationException("Unity GPU renderer size binding is unsupported or mismatched for " + nodeId + ".");
                 sizeScale = (float)renderer.sizeScale;
-                var firstSprite = renderBindings[0].spriteAnimation;
-                if ((renderer.spriteAnimation == null) != (firstSprite == null) ||
-                    renderer.spriteAnimation != null &&
-                    (renderer.spriteAnimation.partCount != firstSprite.partCount ||
-                     !renderer.spriteAnimation.values.SequenceEqual(firstSprite.values)))
-                {
-                    throw new InvalidOperationException("Unity GPU billboard renderers in one program must share the same Sprite editor animation.");
-                }
+                spriteMaterial = ResolveSpriteMaterial(renderer.material, false, renderer.proceduralMaterial,
+                    renderer.materials, renderer.textures, renderer.inputs, "GPU Sprite " + nodeId);
+                var atlas = spriteMaterial.FirstTexture;
+                if (renderer.spriteAnimation != null && atlas && !renderer.spriteAnimation.TextureMatches(atlas.width, atlas.height))
+                    throw new InvalidOperationException("GPU particle sprite source image dimensions do not match its authored cells.");
             }
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    isModel ? null : customGpuMaterial ? customGpuMaterial : configured.billboardMaterial, configured.textures, generatedIds);
+                    isModel ? null : spriteMaterial.engineMaterial, configured.textures, generatedIds);
             }
             catch (ArgumentException error)
             {
@@ -149,13 +125,11 @@ namespace LiberaFx.Unity
                 packageMetadata = packageMetadata,
                 spawnRate = packageMetadata.AuthoredSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
-                additiveBlend = renderBindings.Length > 0 && renderBindings[0].material == "builtin:unlit-additive",
-                spriteAnimation=renderBindings.Length==0 || isModel ? null : renderBindings[0].spriteAnimation,
+                spriteMaterial = spriteMaterial,
+                frameBlend = !isModel && renderBindings[0].frameBlend,
+                spriteAnimation = isModel ? null : renderBindings[0].spriteAnimation,
                 generatedResources = generated,
                 drawMatrixRowNodeBytes = drawTransform?.rowNodeBytes,
-                proceduralTexture = gpuProceduralTexture,
-                proceduralMaterial = gpuProceduralMaterial,
-                customMaterial = customGpuMaterial,
                 model = model
             };
         }
@@ -173,8 +147,8 @@ namespace LiberaFx.Unity
             // Scene Depth slots (W7c) read the captured depth, never a binding.
             foreach (var resource in metadata.resources)
                 if (resource.kind == "SceneDepth" && !byId.ContainsKey(resource.id)) generated.Add(resource.id);
-            // A model program's unsampled Texture2D: nothing reads it, so nothing binds it.
-            foreach (var resource in program?.UnboundModelTextures() ?? Array.Empty<string>())
+            // An unsampled Texture2D: nothing reads it, so nothing binds it.
+            foreach (var resource in program?.UnboundTextures() ?? Array.Empty<string>())
                 if (!byId.ContainsKey(resource)) generated.Add(resource);
             if (generated.Any(byId.ContainsKey) || metadata.resources.Length != byId.Count + generated.Count)
                 throw new InvalidOperationException("Unity GPU texture binding count does not match metadata for " + nodeId + ".");

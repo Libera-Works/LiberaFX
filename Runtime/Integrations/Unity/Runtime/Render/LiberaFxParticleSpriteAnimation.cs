@@ -95,6 +95,39 @@ namespace LiberaFx.Unity
             result.scaleX *= Mix(left, right, 4, t); result.scaleY *= Mix(left, right, 5, t);
             return result;
         }
+        // The material flipbook channels 4-15 of one part at an age (LbParticleSprite.h, sprite-materials.md):
+        // the current and next cell rects (u, v, width, height, top-left origin), the blend between them
+        // (0 unless frameBlend), the frame position (index + fraction), the frame count and the phase.
+        internal void Flipbook(int part, double age, bool frameBlend, float[] channels, int offset)
+        {
+            if (part < 0 || part >= partCount || double.IsNaN(age) || double.IsInfinity(age) || age < 0)
+                throw new InvalidOperationException("Invalid particle sprite age/part.");
+            var h = part * 12; var ticks = age * values[h];
+            if (double.IsInfinity(ticks)) throw new InvalidOperationException("Particle sprite time overflow.");
+            var loop = values[h + 8] != 0;
+            ticks = loop ? ticks % values[h + 1] : Math.Min(ticks, values[h + 1]);
+            var frames = (int)values[h + 3];
+            var start = (int)values[h + 2] * 4; var low = 0; var high = frames - 1;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (ticks < values[start + middle * 8]) high = middle; else low = middle + 1;
+            }
+            var f = start + low * 8;
+            var following = low + 1 < frames ? low + 1 : (loop ? 0 : low);
+            var n = start + following * 8;
+            for (var i = 0; i < 4; ++i)
+            {
+                channels[offset + i] = (float)values[f + 1 + i];
+                channels[offset + 4 + i] = (float)values[n + 1 + i];
+            }
+            var begin = low > 0 ? values[start + (low - 1) * 8] : 0.0;
+            var fraction = values[f] > begin ? Math.Max(0, Math.Min(1, (ticks - begin) / (values[f] - begin))) : 0.0;
+            channels[offset + 8] = frameBlend && following != low ? (float)fraction : 0f;
+            channels[offset + 9] = (float)(low + fraction);
+            channels[offset + 10] = frames;
+            channels[offset + 11] = values[h + 1] > 0 ? (float)Math.Max(0, Math.Min(1, ticks / values[h + 1])) : 0f;
+        }
         private double Mix(int left, int right, int i, double t) => values[left + i] + (values[right + i] - values[left + i]) * t;
         internal bool TextureMatches(int width, int height)
         {

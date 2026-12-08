@@ -15,7 +15,9 @@ namespace LiberaFx.Unity
         // A particle model (requireTint false) colours through _LiberaCustomData, not a tint property.
         private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node) => ResolveRenderNode(node, true);
 
-        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint)
+        // proceduralModel: a model card drawing a Procedural Model, so no model asset is bound; its one slot
+        // may carry the card's Engine Material (else the procedural shader draws it).
+        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint, bool proceduralModel = false)
         {
             if (node.kind == "proceduralModel")
                 return new LiberaFxPreparedRenderNode { nodeId = node.nodeId, inputs = node.inputs, proceduralDraw = node };
@@ -136,15 +138,16 @@ namespace LiberaFx.Unity
                     inputs = node.inputs, mesh = debugMesh, materials = debugMaterials };
             }
             var asset = builtIn;
+            if (proceduralModel) asset = new LiberaFxUnityRenderAssetBinding { assetIdentity = node.assetPath };
             if (asset == null) renderAssets.TryGetValue(node.assetPath, out asset);
             if (asset == null)
                 throw new InvalidOperationException("No Unity asset binding exists for render asset '" + node.assetPath + "'.");
             var isSprite = node.kind == "sprite";
-            if (isSprite ? !asset.texture : !asset.mesh)
+            if (!proceduralModel && (isSprite ? !asset.texture : !asset.mesh))
                 throw new InvalidOperationException("Unity render asset binding '" + node.assetPath +
                     "' does not supply the required " + (isSprite ? "Texture" : "Mesh") + ".");
 
-            var slots = isSprite ? 1 : asset.mesh.subMeshCount;
+            var slots = isSprite || proceduralModel ? 1 : asset.mesh.subMeshCount;
             if (slots < 1 || slots > 256)
                 throw new InvalidOperationException("Render node material slot count is outside supported bounds.");
             if (asset.defaultMaterials != null && asset.defaultMaterials.Length > slots ||
@@ -171,7 +174,7 @@ namespace LiberaFx.Unity
                 tintPropertyNames[material.slot] = binding.tintPropertyName;
                 materialBindings[material.slot] = binding;
             }
-            var requiredSlots = isSprite ? 1 : asset.mesh.subMeshCount;
+            var requiredSlots = proceduralModel ? 0 : isSprite ? 1 : asset.mesh.subMeshCount;
             for (var slot = 0; slot < requiredSlots; ++slot)
             {
                 if (!resolvedMaterials[slot])

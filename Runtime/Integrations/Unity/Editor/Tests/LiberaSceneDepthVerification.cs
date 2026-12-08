@@ -56,10 +56,8 @@ namespace LiberaFx.Unity.Editor
                     floor.transform.localScale = new Vector3(40, 40, 0.01f);
                 }
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                var material = new Material(Shader.Find("Libera/GPU Particle Billboard")) { enableInstancing = true };
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, billboardMaterial = material, spawnRate = 1, sizeScale = 1,
-                    textures = new[] { new LiberaGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } } } });
+                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Falling");

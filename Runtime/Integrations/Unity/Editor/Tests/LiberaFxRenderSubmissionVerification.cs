@@ -605,8 +605,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     nodeId = nodeId,
                     nodeIdBytes = new NativeSignal(nodeId).Id,
-                    texture = Texture2D.whiteTexture,
-                    additive = false,
+                    spriteMaterial = new LiberaFxPreparedSpriteMaterial(),
                     drawScale = 1
                 };
                 var statistics = new LiberaFxRenderStatisticsCounter();

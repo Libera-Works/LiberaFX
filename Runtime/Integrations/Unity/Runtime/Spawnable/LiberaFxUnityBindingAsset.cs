@@ -34,12 +34,10 @@ namespace LiberaFx.Unity
     public sealed class LiberaFxUnityGpuProgramBinding
     {
         public string nodeId;
-        // The package carries the program (packets for the shared interpreter); Unity supplies
-        // only the billboard Material and the texture assets.
-        public Material billboardMaterial;
+        // The package carries the program (packets for the shared interpreter) and the sprite's material
+        // choice (resolved through the material bindings); Unity supplies only the simulation textures.
         public LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
         [Min(0)] public float spawnRate = 64;
-        public string rendererMaterialIdentity = "builtin:unlit-alpha";
         [Min(0.0001f)] public float sizeScale = 1;
     }
 
