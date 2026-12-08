@@ -90,7 +90,10 @@ jobs:
             grep -q 'images/editor/gpu-kernel-' "pages-output/${lang}gpu-particles.html"
             grep -q 'procedural-resources.html' "pages-output/${lang}index.html"
             grep -q 'images/editor/procedural-model-flow-' "pages-output/${lang}procedural-resources.html"
-            grep -q 'images/editor/workspace.png' "pages-output/${lang}editor-reference.html"
+            # Editor screenshots come in -en / -ja pairs; each language links its own.
+            shot=en; [ "$lang" = ja/ ] && shot=ja
+            grep -q "images/editor/workspace-$shot.png" "pages-output/${lang}editor-reference.html"
+            grep -q "images/editor/new-document-$shot.png" "pages-output/${lang}editor-reference.html"
             grep -q 'id="category-values"' "pages-output/${lang}node-reference.html"
             grep -q 'id="node-sequence"' "pages-output/${lang}node-reference.html"
             grep -q 'id="standard-modules"' "pages-output/${lang}node-reference.html"
