@@ -63,28 +63,20 @@ func run() -> void:
 			"GPU dye is visible with premultiplied translucent alpha: " + str(firstSmoke)):
 		return
 	var baselineX: float = firstSmoke.centroid_x
+	# An unconnected Draw Matrix is identity (#92): moving, scaling or tilting the owner node never moves
+	# the fluid. Only an Owner Matrix wired into the Draw Matrix follows it (verify_compiled_matrix_fixtures).
 	owner.position = Vector3(20, 0, 10)
-	var translatedOwner: Dictionary = await capture(viewport)
-	if not check(translatedOwner.colored > 0 and translatedOwner.centroid_x > baselineX + 15.0,
-			"Fluid plane follows its full 3D spatial owner translation: " + str(translatedOwner)):
-		return
-	print("3D translated capture: ", save_capture(viewport, "fluid-3d-translated.png"))
-	owner.position = Vector3.ZERO
 	owner.scale = Vector3(1.5, 1.0, 1.0)
-	var scaledOwner: Dictionary = await capture(viewport)
-	if not check(scaledOwner.bounds_width > firstSmoke.bounds_width * 1.25,
-			"Fluid plane follows nonuniform 3D owner scale: " + str(scaledOwner)):
-		return
-	print("3D scaled capture: ", save_capture(viewport, "fluid-3d-scaled.png"))
-	owner.scale = Vector3.ONE
 	owner.rotation.x = PI / 3.0
-	var tiltedOwner: Dictionary = await capture(viewport)
-	if not check(tiltedOwner.colored > 0 and
-			tiltedOwner.bounds_height < firstSmoke.bounds_height * 0.75,
-			"Fluid plane remains in the full 3D local XY plane under out-of-plane rotation: " +
-				str(tiltedOwner)):
+	var movedOwner: Dictionary = await capture(viewport)
+	if not check(movedOwner.colored > 0 and abs(movedOwner.centroid_x - baselineX) < 1.0 and
+			abs(movedOwner.bounds_width - firstSmoke.bounds_width) <= 1 and
+			abs(movedOwner.bounds_height - firstSmoke.bounds_height) <= 1,
+			"Fluid plane ignores its owner's transform without a Draw Matrix: " + str(movedOwner)):
 		return
-	print("3D tilted capture: ", save_capture(viewport, "fluid-3d-tilted.png"))
+	print("Moved-owner capture: ", save_capture(viewport, "fluid-3d-moved-owner.png"))
+	owner.position = Vector3.ZERO
+	owner.scale = Vector3.ONE
 	owner.rotation = Vector3.ZERO
 	owner.visible = false
 	var hiddenOwner: Dictionary = await capture(viewport)
@@ -96,9 +88,7 @@ func run() -> void:
 	if not check(restoredOwner.colored > 0,
 			"Fluid RenderingServer output returns when the spatial owner is visible"):
 		return
-	print("3D transform pixels: owner translate x=", translatedOwner.centroid_x,
-			", scaled bounds=", scaledOwner.bounds_width, "x", scaledOwner.bounds_height,
-			", tilted bounds=", tiltedOwner.bounds_width, "x", tiltedOwner.bounds_height,
+	print("Owner pixels: moved owner x=", movedOwner.centroid_x,
 			", hidden=", hiddenOwner.colored, ", restored=", restoredOwner.colored)
 	var heldMatrixTranslation := PackedFloat64Array([
 		1.0, 0.0, 0.0, 20.0,
@@ -207,24 +197,6 @@ func run() -> void:
 	if not check(rising.colored > 0 and rising.centroid_y < firstSmoke.centroid_y - 1.0,
 			"Positive local-Y velocity and buoyancy move the plume upward on screen: " + str(rising)):
 		return
-	owner.rotation.z = PI / 2.0
-	var rotatedBeforeAdvance: Dictionary = await capture(viewport)
-	for _step in 4:
-		if not check(player.advance(0.1) == 0,
-				"Rotated local-XY plume advances: " + player.get_gpu_error()):
-			return
-	var rotatedAfterAdvance: Dictionary = await capture(viewport)
-	owner.rotation = Vector3.ZERO
-	if not check(rotatedBeforeAdvance.colored > 0 and
-			rotatedAfterAdvance.centroid_x < rotatedBeforeAdvance.centroid_x - 1.0,
-			"Positive local-Y plume motion follows the rotated 3D XY plane: " +
-				str(rotatedBeforeAdvance) + " -> " + str(rotatedAfterAdvance)):
-		return
-	print("Rotated 3D plume centroid x: ", rotatedBeforeAdvance.centroid_x, " -> ",
-			rotatedAfterAdvance.centroid_x)
-	print("Rotated 3D captures: ",
-			save_capture(viewport, "fluid-3d-rotated-before.png"), " / ",
-			save_capture(viewport, "fluid-3d-rotated-after.png"))
 	var beforeDisableFields := read_fluid_fields(player, "pre-disable field readback")
 	var beforeDisableMetrics := field_metrics(beforeDisableFields)
 	if not check(player._test_disable_fluid_source_and_zero_forces() == 0,
@@ -422,7 +394,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	drawOwner.position = Vector3(20, 0, 0)
 	var authoredDrawWithMovedOwner: Dictionary = await capture(viewport)
 	if not check(abs(authoredDrawWithMovedOwner.centroid_x - authoredDraw.centroid_x) < 1.0,
-			"World-space authored Draw Matrix is not multiplied by its spatial owner twice: " +
+			"World-space authored Draw Matrix is not multiplied by its spatial owner: " +
 				str(authoredDraw) + " -> " + str(authoredDrawWithMovedOwner)):
 		return false
 	print("Compiler Draw Matrix pixel centroid with owner at 0/20: ",
@@ -468,7 +440,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	var ownerIdentity: Dictionary = await capture(viewport)
 	if not check(ownerIdentity.colored > 0 and
 			abs(ownerIdentity.centroid_x - WIDTH * 0.5) < 5.0,
-			"World-space identity OwnerMatrix overrides (does not add) the Node3D owner transform: " +
+			"Identity OwnerMatrix places the fluid at the world origin, never at the Node3D owner: " +
 				str(ownerIdentity)):
 		return false
 	var translatedMatrix := PackedFloat64Array([

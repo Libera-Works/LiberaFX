@@ -59,10 +59,10 @@ internal static partial class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectExternal", "S", []))), "choose at least one tag");
 
         var gustPackage = SpawnableGroupPackage.Compile(gust);
-        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == 8 &&
+        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == 9 &&
             BitConverter.ToInt32(gustPackage.CpuPrograms.AsSpan(4, 4)) == 0, "An effect that only publishes still carries its Field in a CPU world.");
         var leaf = Leaf();
-        var pebble = Pebble();
+        var pebble = Placed(Pebble(), "Pebble", 4);
         GraphValidator.ValidateDocument(leaf);
         GraphValidator.ValidateDocument(pebble);
 
@@ -72,7 +72,6 @@ internal static partial class WorldFieldTests
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             var create = Export<CreateHost>("libera_spawnable_host_create");
             var release = Export<Release>("libera_spawnable_host_release");
-            var setWorld = Export<SetWorld>("libera_spawnable_host_set_world_matrix");
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var createWorld = Export<CreateWorld>("libera_effect_world_create");
@@ -95,8 +94,7 @@ internal static partial class WorldFieldTests
             var memory = Marshal.AllocHGlobal(80);
             try
             {
-                // The Pebble sits at x = 4: its particles (1,0,0) and (2,0,0) are at world x = 5 and 6.
-                Check(setWorld(pebbleHost, [1, 0, 0, 4, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+                // The Pebble's Draw Matrix sits at x = 4: its particles (1,0,0) and (2,0,0) are at world x = 5 and 6.
                 // The Hand: a sphere of radius 0.5 m at world (5, 0, 0) moving at 4 m/s along +z, given in
                 // Unreal coordinates (centimetres; effect X = Unreal Y, Y = Z, Z = X).
                 var hand = new LiberaExternalFieldShape

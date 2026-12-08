@@ -95,7 +95,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
-        graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(graph));
+        // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
+        graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
@@ -109,7 +110,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
         graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
-        graph = GraphLayers.StripLayers(TopologyLayer.Lower(graph));
+        // Ribbon Draw Matrices are bound after the topology lowering, so every Merge branch's copy of a
+        // Ribbon Draw gets its own rows (#92).
+        graph = RibbonDrawSchema.BindDrawMatrices(GraphLayers.StripLayers(TopologyLayer.Lower(graph)));
         // Older programmatic callers may still pass the retired Burst pins.
         if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);
         VfxProgram.ValidateForCompilation(graph);

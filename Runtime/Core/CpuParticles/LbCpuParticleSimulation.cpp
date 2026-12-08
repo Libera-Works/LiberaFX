@@ -143,6 +143,24 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     stepDelta = lastTime < 0 ? 0 : time - lastTime;
     lastTime = time;
+    // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
+    if (hasDrawRows)
+    {
+        auto matrix = world_field::kIdentity;
+        auto valid = true;
+        for (auto row = 0u; row < 4 && valid; ++row)
+        {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            valid = root.valueComponents(drawRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
+            for (auto col = 0u; valid && col < 4; ++col)
+            {
+                valid = std::isfinite(values[col]);
+                matrix[row * 4 + col] = values[col];
+            }
+        }
+        drawMatrix = valid ? matrix : world_field::kIdentity;
+    }
     {
         auto currentMatrix = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         auto hasEmitter = true;

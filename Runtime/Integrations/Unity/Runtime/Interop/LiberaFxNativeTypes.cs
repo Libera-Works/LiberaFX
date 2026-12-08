@@ -407,8 +407,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_owner_matrix(ulong host, double* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_world_matrix(ulong host, double* values);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_coordinate_convert(ref CoordinateBasis basis, uint kind, uint toHost, double[] source, uint width, [Out] double[] destination);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_coordinate_basis(ulong host, ref CoordinateBasis basis);
@@ -464,6 +462,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_gpu_field_source(ulong host, uint source, IntPtr* tags, uint tagCount, double* points, ulong* ids, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source_draw_matrix(ulong host, uint source, double* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_gpu_field_source_collected(ulong host, uint source, out uint collected);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

@@ -22,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 10, "Ten GPU topology fixtures (with two Custom Topologies)"):
+	if not check(lines.size() == 11, "Eleven GPU topology fixtures (two Custom Topologies, one placed Chain)"):
 		return
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
@@ -49,6 +49,9 @@ func run() -> void:
 		players.append(player)
 	for frame in 40:
 		await process_frame
+	# #92: mean built point (effect world) per fixture: gpu-chain-placed is gpu-chain drawn at (1000, 0, 0)
+	# by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon Draw's own.
+	var means := {}
 	for i in players.size():
 		var name: String = names[i]
 		var read: Dictionary = players[i].call("_test_read_gpu_topology", 0, 0)
@@ -79,6 +82,17 @@ func run() -> void:
 					name + " u and the taper run along the strips"):
 				return
 		if not check(players[i].get_gpu_error() == "", name + " has no GPU error: " + players[i].get_gpu_error()):
+			return
+		var shown: int = mini(built, points.size() / 12)
+		var mean := Vector3.ZERO
+		for p in shown:
+			mean += Vector3(points[p * 12], points[p * 12 + 1], points[p * 12 + 2]) / maxi(shown, 1)
+		means[name] = mean
+	if means.has("gpu-chain") and means.has("gpu-chain-placed"):
+		var offset: Vector3 = means["gpu-chain-placed"] - means["gpu-chain"]
+		print("OBS: gpu-chain-placed - gpu-chain mean point: ", offset)
+		if not check(absf(offset.x - 1000) < 100 and absf(offset.y) < 100 and absf(offset.z - 500) < 100,
+				"The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon Draw Matrix): " + str(offset)):
 			return
 	print("PASS: Godot builds every GPU topology rule like Unreal")
 	quit(0)

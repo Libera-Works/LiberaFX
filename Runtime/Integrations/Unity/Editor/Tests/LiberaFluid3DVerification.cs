@@ -78,6 +78,9 @@ namespace LiberaFx.Unity.Editor
                         "Configure " + Names[i] + ": " + effects[i].LastError);
                     owner.SetActive(true);
                     Require(effects[i].Play() == NativeResult.Ok, "Play " + Names[i] + ": " + effects[i].LastError);
+                    // The owner's transform reaches the effect only through its Owner Matrix (#92): the fixture
+                    // wires it, and the host value is set from the owner (Ok when the package has no Owner Matrix).
+                    Require(effects[i].SynchronizeOwnerTransform() == NativeResult.Ok, "Owner Matrix " + Names[i] + ": " + effects[i].LastError);
                 }
                 EditorApplication.update += Check;
             }

@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "8b1f388a-70e7-47b7-892e-2319b28669fc",
+      "Id": "896373e7-a34f-4caf-9e05-1625762c9304",
       "Name": "FluidFire",
       "Kind": "Fluid2D",
       "X": 0,
@@ -71,15 +71,7 @@
                   "type": "Float"
                 }
               ],
-              "resources": [
-                {
-                  "id": "billboardTexture",
-                  "kind": "Texture2D",
-                  "width": 0,
-                  "height": 0,
-                  "flowMap": null
-                }
-              ],
+              "resources": [],
               "kernels": [
                 {
                   "id": "spawn",
@@ -658,18 +650,16 @@
                   "id": "renderStep",
                   "kind": "RenderSprite",
                   "kernel": null,
-                  "resource": "billboardTexture"
+                  "resource": null
                 }
               ]
             },
             "positions": {},
             "drafts": {},
-            "resourceAssetPaths": {
-              "billboardTexture": "builtin:white"
-            },
+            "resourceAssetPaths": {},
             "rendererSettings": {
               "renderStep": {
-                "material": "builtin:unlit-alpha",
+                "material": "builtin:default-sprite-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
                 "spriteComposition": null,
@@ -722,7 +712,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "579bb5ad-15ba-46a3-9ef9-76191bc2b1cc",
+      "Id": "b4e22ab6-5df6-46c6-a52f-953c2608d8b9",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 320,
@@ -750,17 +740,38 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
+    },
+    {
+      "Id": "cfe91c9d-d41a-d502-5dfa-6713a35c5f53",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": -320,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
     }
   ],
-  "Connections": [],
+  "Connections": [
+    {
+      "SourceNodeId": "cfe91c9d-d41a-d502-5dfa-6713a35c5f53",
+      "TargetNodeId": "896373e7-a34f-4caf-9e05-1625762c9304",
+      "TargetPortId": "drawMatrix",
+      "SourcePortId": "value"
+    }
+  ],
   "History": {
-    "RootId": "ea652129-7cd9-40b9-b9f6-f07996ae0014",
-    "CurrentNodeId": "ea652129-7cd9-40b9-b9f6-f07996ae0014",
-    "TimelineRevisionId": "797a9063-d003-45a0-8843-176053e03246",
+    "RootId": "9a3e0b6b-1ba1-4651-a56f-de5b84e3576f",
+    "CurrentNodeId": "9a3e0b6b-1ba1-4651-a56f-de5b84e3576f",
+    "TimelineRevisionId": "f96d8de9-0671-4ad7-bd83-5f3536fd2394",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "ea652129-7cd9-40b9-b9f6-f07996ae0014",
+        "Id": "9a3e0b6b-1ba1-4651-a56f-de5b84e3576f",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "FluidFire",
@@ -769,7 +780,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "8b1f388a-70e7-47b7-892e-2319b28669fc",
+              "Id": "896373e7-a34f-4caf-9e05-1625762c9304",
               "Kind": "Fluid2D",
               "Name": "FluidFire",
               "X": 0,
@@ -837,15 +848,7 @@
                           "type": "Float"
                         }
                       ],
-                      "resources": [
-                        {
-                          "id": "billboardTexture",
-                          "kind": "Texture2D",
-                          "width": 0,
-                          "height": 0,
-                          "flowMap": null
-                        }
-                      ],
+                      "resources": [],
                       "kernels": [
                         {
                           "id": "spawn",
@@ -1424,18 +1427,16 @@
                           "id": "renderStep",
                           "kind": "RenderSprite",
                           "kernel": null,
-                          "resource": "billboardTexture"
+                          "resource": null
                         }
                       ]
                     },
                     "positions": {},
                     "drafts": {},
-                    "resourceAssetPaths": {
-                      "billboardTexture": "builtin:white"
-                    },
+                    "resourceAssetPaths": {},
                     "rendererSettings": {
                       "renderStep": {
-                        "material": "builtin:unlit-alpha",
+                        "material": "builtin:default-sprite-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
                         "spriteComposition": null,
@@ -1489,7 +1490,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "579bb5ad-15ba-46a3-9ef9-76191bc2b1cc",
+              "Id": "b4e22ab6-5df6-46c6-a52f-953c2608d8b9",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 320,
@@ -1520,9 +1521,33 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
+            },
+            {
+              "Id": "cfe91c9d-d41a-d502-5dfa-6713a35c5f53",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": -320,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
             }
           ],
-          "Connections": [],
+          "Connections": [
+            {
+              "SourceNodeId": "cfe91c9d-d41a-d502-5dfa-6713a35c5f53",
+              "TargetNodeId": "896373e7-a34f-4caf-9e05-1625762c9304",
+              "TargetPortId": "drawMatrix",
+              "SourcePortId": "value"
+            }
+          ],
           "ExposedItems": null,
           "AutoDestroyWhenIdle": false,
           "WarmupTime": 0,

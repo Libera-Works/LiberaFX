@@ -28,6 +28,7 @@ func run() -> void:
 		if not check(parts.size() == 3 and not bytes.is_empty(), "Fixture " + parts[0] + " exists"):
 			return
 		var holder := Node3D.new()
+		# The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
 		holder.position = Vector3(0 if i == 0 else 4, 0, 0)
 		root.add_child(holder)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")

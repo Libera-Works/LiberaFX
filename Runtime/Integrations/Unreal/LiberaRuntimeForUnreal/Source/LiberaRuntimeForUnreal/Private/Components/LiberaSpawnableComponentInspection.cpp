@@ -140,6 +140,14 @@ auto ULiberaSpawnableComponent::SetGpuFieldSource(uint32 source, const TArray<FS
         points.GetData(), reinterpret_cast<const std::uint64_t*>(ids.GetData()), static_cast<std::size_t>(ids.Num())));
 }
 
+auto ULiberaSpawnableComponent::SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    return ToLiberaResult(NativeHost->setGpuFieldSourceDrawMatrix(source, matrix));
+}
+
 bool ULiberaSpawnableComponent::IsGpuFieldSourceCollected(uint32 source) const
 {
     check(IsInGameThread());

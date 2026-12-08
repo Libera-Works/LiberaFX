@@ -61,8 +61,10 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     material->PostEditChange();
 
     // topology-ops-restore T1: Spatial, Shortest Path, Neighbor Propagation, Sequential and a Merge (Spatial + Chain, filtered).
+    // chain-placed (#92): the fountain drawn at (1000, 0, 0) by its Draw Matrix, the Chain lifted by the Ribbon
+    // Draw's own Draw Matrix; the topology is built in effect world and drawn under the coordinate basis only.
     const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"),
-                            TEXT("propagation"), TEXT("sequential"), TEXT("merged")};
+                            TEXT("propagation"), TEXT("sequential"), TEXT("merged"), TEXT("chain-placed")};
     constexpr auto count = static_cast<int32>(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -132,6 +134,8 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("The %s ribbon submits geometry"), names[i]), bytes[i] > bytes[0]);
     // The Merge draws a Spatial and a Chain: more than the Chain alone.
     TestTrue(TEXT("The merged ribbon submits both branches"), bytes[7] > bytes[2] && bytes[7] > bytes[3]);
+    // Placement moves the strips, not their shape: the placed Chain submits as much as the Chain.
+    TestEqual(TEXT("The placed Chain submits the Chain's geometry"), bytes[8], bytes[2]);
     return true;
 }
 #endif

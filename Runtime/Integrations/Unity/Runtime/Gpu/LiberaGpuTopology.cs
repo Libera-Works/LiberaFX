@@ -9,14 +9,22 @@ namespace LiberaFx.Unity
     [Serializable] internal sealed class LiberaGpuTopologyDrawPayload
     {
         public string nodeId, rule, texture;
-        public double trailPoints, subdivisions, maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, repeatLength, sizeScale;
+        public double trailPoints, subdivisions, maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public double[] center, tint, up;
-        public bool cameraFacing, crossRibbon, repeat, additive;
+        public bool cameraFacing, crossRibbon, additive;
+        // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
+        // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
+        public double uvMode;
+        public double[] uvParams;
         // Neighbour rules (spatial, shortestPath, propagation) and the Filter length.
         public double radius, maxNeighbors, maxDistance, metric, falloff, aggregate, passes, blendWeight, filterLength;
         public bool includeSelf;
         // Custom Topology (rule "custom"): the rule graph (CustomTopologyCompilation.GpuProgram).
         public LiberaGpuTopologyCustomPayload custom;
+        // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
+        // it applies on top of the system's Draw Matrix. Empty: identity.
+        public string[] drawMatrixRowNodeIds;
+        [NonSerialized] internal byte[][] DrawRowBytes;
 
         static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };
         internal uint Rule => (uint)Math.Max(Array.IndexOf(Rules, rule), 0);
@@ -30,6 +38,20 @@ namespace LiberaFx.Unity
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
         internal uint PackedRule(uint pass) => Rule | (uint)metric << 8 | (uint)falloff << 10 | (uint)aggregate << 12 |
             (includeSelf ? 1u : 0u) << 14 | ((uint)passes & 255u) << 16 | (pass & 255u) << 24;
+
+        internal Vector4 Uv => new Vector4((float)uvParams[0], (float)uvParams[1], (float)uvParams[2], (float)uvParams[3]);
+
+        // LbRibbonUv.h validGpuUv: Tile needs a positive repeat length; 3-Slice lengths >= 0, ratios and U 0..1
+        // with head + tail <= 1.
+        bool ValidUv()
+        {
+            static bool Unit(double value) => value >= 0 && value <= 1;
+            var mode = (int)uvMode;
+            if (mode == 1) return uvParams[0] > 0;
+            if (mode == 2 && (uvParams[0] < 0 || uvParams[1] < 0)) return false;
+            if (mode == 3 && (!Unit(uvParams[0]) || !Unit(uvParams[1]) || uvParams[0] + uvParams[1] > 1 + 1e-6)) return false;
+            return mode < 2 || (Unit(uvParams[2]) && Unit(uvParams[3]) && uvParams[2] + uvParams[3] <= 1 + 1e-6);
+        }
 
         internal void Validate(int capacity)
         {
@@ -45,8 +67,8 @@ namespace LiberaFx.Unity
             if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || Array.IndexOf(Rules, rule) < 0 ||
                 !In(subdivisions, 1, 16) || Math.Floor(subdivisions) != subdivisions || !In(maxAge, 0, 1e6) || !In(maxSegment, 0, 1e15) ||
                 !In(tailWidth, 0, 1e6) || !In(tailAlpha, 0, 1) || !In(minDistance, 0, 1e6) || !In(width, 0, 1e6) ||
-                !In(repeatLength, 0, 1e15) || !In(sizeScale, 1e-6, 10000) || !Vector(center, 3) || !Vector(tint, 4) || !Vector(up, 3) ||
-                string.IsNullOrWhiteSpace(texture) || (repeat && repeatLength <= 0) ||
+                !In(sizeScale, 1e-6, 10000) || !Vector(center, 3) || !Vector(tint, 4) || !Vector(up, 3) ||
+                string.IsNullOrWhiteSpace(texture) || !Whole(uvMode, 3) || !Vector(uvParams, 4) || !ValidUv() ||
                 !In(radius, 0, 1e15) || !Whole(maxNeighbors, 64) || !In(maxDistance, 0, 1e15) || !Whole(metric, 1) ||
                 !Whole(falloff, 2) || !Whole(aggregate, 3) || !Whole(passes, 255) || !In(blendWeight, 0, 1) || !In(filterLength, 0, 1e15))
                 throw new InvalidOperationException("Invalid GPU topology draw.");
@@ -56,6 +78,19 @@ namespace LiberaFx.Unity
             if (Custom != hasCustom || (Custom && capacity > 8192))
                 throw new InvalidOperationException("Invalid GPU topology draw: a Custom Topology needs its compiled rule graph (capacity <= 8192).");
             if (Custom) custom.Validate();
+            DrawRowBytes = null;
+            if (drawMatrixRowNodeIds != null && drawMatrixRowNodeIds.Length != 0)
+            {
+                if (drawMatrixRowNodeIds.Length != 4)
+                    throw new InvalidOperationException("Invalid GPU topology draw: its Draw Matrix needs four rows.");
+                DrawRowBytes = new byte[4][];
+                for (var row = 0; row < 4; ++row)
+                {
+                    if (!Guid.TryParse(drawMatrixRowNodeIds[row], out var rowId) || rowId == Guid.Empty)
+                        throw new InvalidOperationException("Invalid GPU topology draw Matrix row.");
+                    DrawRowBytes[row] = new NativeSignal(drawMatrixRowNodeIds[row]).Id;
+                }
+            }
             if ((Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || Math.Floor(trailPoints) != trailPoints || maxAge <= 0 ||
                     (ulong)capacity * (ulong)trailPoints > 2ul * 1024 * 1024)) || (Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
                 throw new InvalidOperationException("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
@@ -137,11 +172,11 @@ namespace LiberaFx.Unity
             CountersId = Shader.PropertyToID("_Counters"), CapacityId = Shader.PropertyToID("_Capacity"), RuleId = Shader.PropertyToID("_Rule"),
             TrailPointsId = Shader.PropertyToID("_TrailPoints"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
             SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), SubdivisionsId = Shader.PropertyToID("_Subdivisions"),
-            PlanesId = Shader.PropertyToID("_Planes"), UvRepeatId = Shader.PropertyToID("_UvRepeat"), ResetId = Shader.PropertyToID("_Reset"),
+            PlanesId = Shader.PropertyToID("_Planes"), UvModeId = Shader.PropertyToID("_UvMode"), ResetId = Shader.PropertyToID("_Reset"),
             TimeId = Shader.PropertyToID("_Time"), MaxAgeId = Shader.PropertyToID("_MaxAge"), MinDistanceId = Shader.PropertyToID("_MinDistance"),
             MaxSegmentId = Shader.PropertyToID("_MaxSegment"), TailWidthId = Shader.PropertyToID("_TailWidth"),
             TailAlphaId = Shader.PropertyToID("_TailAlpha"), WidthScaleId = Shader.PropertyToID("_WidthScale"),
-            RepeatLengthId = Shader.PropertyToID("_RepeatLength"), TintId = Shader.PropertyToID("_Tint"), CenterId = Shader.PropertyToID("_Center"),
+            UvId = Shader.PropertyToID("_Uv"), TintId = Shader.PropertyToID("_Tint"), CenterId = Shader.PropertyToID("_Center"),
             TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
@@ -149,7 +184,8 @@ namespace LiberaFx.Unity
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
             RanksId = Shader.PropertyToID("_Ranks"), OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             LayoutId = Shader.PropertyToID("_Layout"), InputCountId = Shader.PropertyToID("_InputCount"),
-            FilterLengthId = Shader.PropertyToID("_FilterLength"), InputsId = Shader.PropertyToID("_Inputs");
+            FilterLengthId = Shader.PropertyToID("_FilterLength"), InputsId = Shader.PropertyToID("_Inputs"),
+            PointRowsId = Shader.PropertyToID("_PointRows");
 
         readonly LiberaGpuTopologyDrawPayload draw;
         readonly Texture texture;
@@ -162,8 +198,13 @@ namespace LiberaFx.Unity
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        GraphicsBuffer history, meta, points, segments, counters, args;
+        GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
+        readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
+        // #92: the Ribbon Draw's own Draw Matrix (effect space; identity unconnected) and, per build,
+        // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
+        internal Matrix4x4 OwnDraw = Matrix4x4.identity;
+        internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
         bool built;
 
         internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture)
@@ -197,9 +238,13 @@ namespace LiberaFx.Unity
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
         /// <summary>Records Trail / Neighbors / Seed / Relax (by rule), Build and Args after the interpreter wrote particles this step.</summary>
-        internal void Build(ComputeBuffer particles, int particleCapacity, float time)
+        internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw)
         {
             if (particles == null || particleCapacity <= 0) return;
+            PointsToEffect = OwnDraw * systemDraw;
+            for (var row = 0; row < 3; ++row) pointRowValues[row] = PointsToEffect.GetRow(row);
+            pointRows ??= Structured(3, 16);
+            pointRows.SetData(pointRowValues);
             var trail = draw.Rule == 1;
             var neighbours = draw.Neighbours;
             var trailPoints = trail ? (uint)draw.trailPoints : neighbours ? (uint)draw.maxNeighbors : 1u;
@@ -241,7 +286,7 @@ namespace LiberaFx.Unity
             build.SetInt(SegmentCapacityId, (int)pointCapacity);
             build.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
             build.SetInt(PlanesId, (int)draw.Planes);
-            build.SetInt(UvRepeatId, draw.repeat ? 1 : 0);
+            build.SetInt(UvModeId, (int)draw.uvMode);
             build.SetInt(ResetId, reset);
             build.SetFloat(TimeId, time);
             build.SetFloat(MaxAgeId, (float)draw.maxAge);
@@ -250,7 +295,7 @@ namespace LiberaFx.Unity
             build.SetFloat(TailWidthId, (float)draw.tailWidth);
             build.SetFloat(TailAlphaId, (float)draw.tailAlpha);
             build.SetFloat(WidthScaleId, (float)draw.width);
-            build.SetFloat(RepeatLengthId, (float)draw.repeatLength);
+            build.SetVector(UvId, draw.Uv);
             build.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
             build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], 0));
             build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
@@ -283,14 +328,15 @@ namespace LiberaFx.Unity
             customShader.SetInt(SegmentCapacityId, (int)pointCapacity);
             customShader.SetInt(OutputStrideId, (int)custom.stride);
             customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, custom.wrap ? 1 : 0);
-            customShader.SetInt(UvRepeatId, draw.repeat ? 1 : 0);
+            customShader.SetInt(UvModeId, (int)draw.uvMode);
             customShader.SetInt(InputCountId, custom.inputs.Length / 4);
             customShader.SetFloat(WidthScaleId, (float)draw.width);
-            customShader.SetFloat(RepeatLengthId, (float)draw.repeatLength);
+            customShader.SetVector(UvId, draw.Uv);
             customShader.SetFloat(FilterLengthId, (float)draw.filterLength);
             customShader.SetFloat(TimeId, time);
             customShader.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
             customShader.SetVectorArray(InputsId, custom.Inputs);
+            customShader.SetVectorArray(PointRowsId, pointRowValues);
             foreach (var kernel in new[] { rankKernel, evaluateKernel, customBuildKernel })
             {
                 customShader.SetBuffer(kernel, ParticlesId, particles);
@@ -313,11 +359,12 @@ namespace LiberaFx.Unity
             build.SetBuffer(kernel, PointsId, points);
             build.SetBuffer(kernel, SegmentsId, segments);
             build.SetBuffer(kernel, CountersId, counters);
+            build.SetBuffer(kernel, PointRowsId, pointRows);
             build.Dispatch(kernel, groups, 1, 1);
         }
 
-        /// <summary>One indirect draw for camera. simToWorld places simulation space in Unity world, as the billboards do.</summary>
-        internal void Draw(Camera camera, Matrix4x4 simToWorld, Bounds bounds, int layer)
+        /// <summary>One indirect draw for camera. effectToWorld places the points (effect world, #92) in Unity world: the basis only.</summary>
+        internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer)
         {
             if (!built || !camera) return;
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
@@ -326,7 +373,7 @@ namespace LiberaFx.Unity
             properties.SetBuffer(SegmentsId, segments);
             properties.SetBuffer(CountersId, counters);
             properties.SetTexture(TextureId, texture);
-            properties.SetMatrix(SimToHostId, simToWorld);
+            properties.SetMatrix(SimToHostId, effectToWorld);
             properties.SetMatrix(ViewProjectionId, projection * camera.worldToCameraMatrix);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
             var position = camera.transform.position;
@@ -370,6 +417,8 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             Release();
+            pointRows?.Release();
+            pointRows = null;
             if (build) DestroyOwned(build);
             if (customShader) DestroyOwned(customShader);
             if (material) DestroyOwned(material);

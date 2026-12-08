@@ -520,7 +520,7 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         const auto trailPoints = number(entry, "trailPoints");
         const auto subdivisions = number(entry, "subdivisions");
         const auto values = std::array<double, 8>{number(entry, "maxAge"), number(entry, "maxSegment"), number(entry, "tailWidth"),
-            number(entry, "tailAlpha"), number(entry, "minDistance"), number(entry, "width"), number(entry, "repeatLength"),
+            number(entry, "tailAlpha"), number(entry, "minDistance"), number(entry, "width"), 0.0,
             number(entry, "sizeScale")};
         const auto vector = [&](const char* key, float* output, int width) {
             auto items = Array{};
@@ -563,8 +563,10 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
             !in(values[2], 0, 1e6) || !in(values[3], 0, 1) || !in(values[4], 0, 1e6) || !in(values[5], 0, 1e6) ||
             !in(values[6], 0, 1e15) || !in(values[7], 1e-6, 10000) || !vector("center", draw.center.data(), 3) ||
             !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) || !flag("cameraFacing", draw.cameraFacing) ||
-            !flag("crossRibbon", draw.crossRibbon) || !flag("repeat", draw.repeat) || !flag("additive", draw.additive) ||
-            texture.strip_edges().is_empty() || texture.length() > 4096 || !noNul(texture) || (draw.repeat && values[6] <= 0))
+            !flag("crossRibbon", draw.crossRibbon) || !flag("additive", draw.additive) ||
+            !whole("uvMode", 3, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) ||
+            !liberafx::ribbon::validGpuUv(draw.uvMode, draw.uv.data()) ||
+            texture.strip_edges().is_empty() || texture.length() > 4096 || !noNul(texture))
             return fail(error, "Invalid GPU topology draw");
         if ((draw.rule == 1 && (!in(trailPoints, 2, 4096) || trailPoints != std::floor(trailPoints) || values[0] <= 0 ||
                 std::uint64_t{capacity} * static_cast<std::uint64_t>(trailPoints) > 2ull * 1024 * 1024)) ||
@@ -573,6 +575,16 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         if (draw.custom() != entry.has("custom"))
             return fail(error, "Invalid GPU topology draw: a Custom Topology needs its compiled rule graph");
         if (draw.custom() && readTopologyCustom(entry, draw, error) != Result::Ok) return Result::InvalidArgument;
+        if (entry.has("drawMatrixRowNodeIds"))
+        {
+            auto rows = Array{};
+            if (!array(entry, "drawMatrixRowNodeIds", rows) || rows.size() != 4)
+                return fail(error, "Invalid GPU topology draw: its Draw Matrix needs four rows");
+            for (auto row = 0; row < 4; ++row)
+                if (rows[row].get_type() != Variant::STRING || !nodeId(static_cast<String>(rows[row]), draw.drawRows[row]))
+                    return fail(error, "Invalid GPU topology draw Matrix row");
+            draw.hasDrawRows = true;
+        }
         draw.trailPoints = draw.rule == 1 ? static_cast<std::uint32_t>(trailPoints) : 0u;
         draw.subdivisions = static_cast<std::uint32_t>(subdivisions);
         draw.maxAge = static_cast<float>(values[0]);
@@ -581,7 +593,6 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         draw.tailAlpha = static_cast<float>(values[3]);
         draw.minDistance = static_cast<float>(values[4]);
         draw.width = static_cast<float>(values[5]);
-        draw.repeatLength = static_cast<float>(values[6]);
         draw.sizeScale = static_cast<float>(values[7]);
         if (texture != "builtin:white")
         {

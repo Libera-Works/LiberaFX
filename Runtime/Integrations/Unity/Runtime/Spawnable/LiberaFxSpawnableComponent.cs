@@ -500,15 +500,13 @@ namespace LiberaFx.Unity
 
         private bool PublishFrameInputs(NativeSpawnableHost current)
         {
-            // World Field (#82 W2/W8): where this effect sits in the shared world, this
-            // GameObject's transform (Unity units/axes; the host converts), as on Unreal.
-            var world = transform.localToWorldMatrix;
-            for (var row = 0; row < 4; row++)
-                for (var column = 0; column < 4; column++) worldLanes[row * 4 + column] = world[row, column];
-            var worldResult = current.SetWorldMatrix(worldLanes);
-            if (worldResult != NativeResult.Ok && worldResult != NativeResult.Busy)
+            // World Field (#92): effect world is the host world (the host converts units and axes); each
+            // system is placed by its Draw Matrix, and follows this GameObject only through a wired Owner Matrix.
+            // Owner Matrix: this GameObject's transform, written before every advance (#92).
+            var ownerResult = PublishOwnerMatrix(current);
+            if (ownerResult != NativeResult.Ok && ownerResult != NativeResult.NotReady)
             {
-                FailPlayback(worldResult, "Publishing the world matrix failed: " + worldResult + ".", current);
+                FailPlayback(ownerResult, "Publishing Owner Matrix failed: " + ownerResult + ".", current);
                 enabled = false;
                 return false;
             }

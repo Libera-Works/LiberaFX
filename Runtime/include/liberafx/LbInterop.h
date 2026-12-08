@@ -838,10 +838,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_i
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_owner_matrix(
     LiberaSpawnableHostHandle host, const double values[16]);
-// World Field (#82): row-major effect-to-world transform (translation at 3, 7, 11)
-// in host coordinates. Read by libera_effect_world_advance at the start of each frame.
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_world_matrix(
-    LiberaSpawnableHostHandle host, const double values[16]);
+// World Field (#92): GPU source `source`'s Draw Matrix (simulation space -> effect world, row-major,
+// translation at 3, 7, 11, effect space; null = identity). Its points are captured through it.
+// Call every frame the matrix may change; it is kept until the source is removed.
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_draw_matrix(
+    LiberaSpawnableHostHandle host, uint32_t source, const double values[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_coordinate_basis(
     LiberaSpawnableHostHandle host, const LiberaCoordinateBasis* basis);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(

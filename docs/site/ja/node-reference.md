@@ -16,14 +16,14 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 335 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 336 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
   - [ライフサイクル (15)](#family-7)
-  - [Spawnable Group (17)](#family-16)
+  - [Spawnable Group (18)](#family-16)
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
-    - [Spawnable の入力 (7)](#family-16-inputs)
+    - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (7)](#family-16-outputs)
   - [ロジック (6)](#family-8)
   - [Emission (5)](#family-group-emission)
@@ -286,6 +286,16 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
   - Default `value` (`float`): `0`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputmatrix"></span>
+##### スポーン入力（Matrix）
+
+`SpawnInputMatrix` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Matrix`
+- **設定と既定値:**
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
 
 <span id="node-spawninputsignal"></span>
@@ -2355,8 +2365,14 @@ title: 標準ノード図鑑
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
-  - UV を繰り返す `repeat` (`bool`): `false`
+  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率)
   - 繰り返し長 `repeatLength` (`float`): `1`
+  - 先端の長さ `headLength` (`float`): `1`
+  - 末端の長さ `tailLength` (`float`): `1`
+  - 先端の比率 (0-1) `headRatio` (`float`): `0.25`
+  - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
+  - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
+  - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
   - 加算（GPU パーティクル） `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>

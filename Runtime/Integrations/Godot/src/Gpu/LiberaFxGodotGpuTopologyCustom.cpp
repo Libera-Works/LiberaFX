@@ -22,7 +22,10 @@ namespace {
 
 constexpr auto maxInputs = 32u;
 // The std140 Parameters block of GpuTopologyCustom: ten words, Layout at 16, Tint at 64, Inputs at 80.
-constexpr auto parameterBytes = 80u + maxInputs * 16u;
+// ... then PointRows[3] (#92: simulation space -> effect world) after the inputs.
+// Layout (std140): words 0..9, WidthScale / FilterLength / Time at 40, Uv at 64, Tint at 80, Inputs at 96,
+// then PointRows.
+constexpr auto parameterBytes = 96u + maxInputs * 16u + 48u;
 constexpr auto noRegister = 0xffffffffu;
 
 auto word(const PackedByteArray& bytes, std::int64_t offset) -> std::uint32_t
@@ -166,13 +169,15 @@ auto updateCustom(RenderingDevice& device, std::uint32_t capacity, float time, c
     auto* bytes = parameters.ptrw();
     const std::uint32_t words[] = {capacity, topology.pointCapacity, topology.pointCapacity, draw.customStride,
         draw.customLinkTo, draw.customWidth, draw.customColor, draw.customWrap ? 1u : 0u,
-        draw.repeat ? 1u : 0u, static_cast<std::uint32_t>(draw.customInputs.size())};
+        draw.uvMode, static_cast<std::uint32_t>(draw.customInputs.size())};
     for (auto index = 0u; index < 10u; ++index) putWord(bytes + index * 4u, words[index]);
-    const float floats[] = {draw.width, draw.repeatLength, draw.filterLength, time};
-    for (auto index = 0u; index < 4u; ++index) putFloat(bytes + 40u + index * 4u, floats[index]);
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 64u + lane * 4u, draw.tint[lane]);
+    const float floats[] = {draw.width, draw.filterLength, time};
+    for (auto index = 0u; index < 3u; ++index) putFloat(bytes + 40u + index * 4u, floats[index]);
+    for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 64u + lane * 4u, draw.uv[lane]);
+    for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80u + lane * 4u, draw.tint[lane]);
     for (auto input = std::size_t{}; input < draw.customInputs.size() && input < maxInputs; ++input)
-        for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80u + input * 16u + lane * 4u, draw.customInputs[input][lane]);
+        for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 96u + input * 16u + lane * 4u, draw.customInputs[input][lane]);
+    for (auto lane = 0u; lane < 12u; ++lane) putFloat(bytes + 96u + maxInputs * 16u + lane * 4u, topology.pointsToEffect[lane]);
     return device.buffer_clear(topology.customRanks, 0, (2u * capacity + 1u) * 4u) == OK &&
         device.buffer_update(topology.customParameters, 0, parameterBytes, parameters) == OK;
 }

@@ -662,20 +662,4 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), width) : Result::NotReady;
 }
 
-auto SpawnableHost::setWorldMatrix(const double *values, std::size_t width) -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  if (!values || width != 16) return Result::InvalidArgument;
-  auto converted = std::array<double, 16>{};
-  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
-  if (result != Result::Ok) return result;
-  for (const auto value : converted) {
-    if (!std::isfinite(value)) return Result::InvalidArgument;
-  }
-  impl_->worldMatrix = converted;
-  return Result::Ok;
-}
-
 } // namespace liberafx

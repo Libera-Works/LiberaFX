@@ -197,8 +197,9 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() bool bCameraFacing = true;
     UPROPERTY() bool bCrossRibbon = false;
     UPROPERTY() FVector3f Up = FVector3f(0, 1, 0);
-    UPROPERTY() bool bRepeat = false;
-    UPROPERTY() float RepeatLength = 1;
+    // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
+    UPROPERTY() uint32 UvMode = 0;
+    UPROPERTY() FVector4f Uv = FVector4f(0, 0, 0, 0);
     UPROPERTY() bool bAdditive = false;
     UPROPERTY() float SizeScale = 1;
     // Neighbour rules (3 spatial, 4 shortest path, 5 propagation; topology-ops-restore T2) and the Filter.
@@ -221,6 +222,9 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() uint32 CustomColor = 0;
     UPROPERTY() bool bCustomWrap = false;
     UPROPERTY() TArray<FVector4f> CustomInputs;
+    // #92: the Ribbon Draw's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
+    // it applies on top of the system's Draw Matrix. Empty: identity.
+    UPROPERTY() TArray<FGuid> DrawRows;
     // Null draws with the built-in white texture.
     UPROPERTY() TObjectPtr<UTexture2D> Texture;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }

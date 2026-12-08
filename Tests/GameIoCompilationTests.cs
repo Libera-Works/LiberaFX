@@ -79,6 +79,8 @@ public static class GameIoCompilationTests
         RequireInvalidMessage(() => SpawnableGroupPackage.Compile(new GraphSnapshot([templateWithGameIo], [])),
             "Spawn Input/Output", "Named Game I/O inside a Spawnable template must be rejected with guidance.");
         VerifyMatrixPorts();
+        VerifyOwnerMatrixAnywhere();
+        VerifySpawnInputMatrixNested();
         VerifyInstancePorts();
         VerifyCurrentCamera();
 
@@ -186,6 +188,102 @@ public static class GameIoCompilationTests
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                     graph with { AutoDestroyWhenIdle = false })));
         }
+    }
+
+    // Owner Matrix may be placed any number of times, in Graph Groups and Spawnable Groups (#92).
+    private static void VerifyOwnerMatrixAnywhere()
+    {
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
+            graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+        var first = Node(new GraphNodeKind("OwnerMatrix"));
+        var second = Node(new GraphNodeKind("OwnerMatrix"));
+        var a = Node(GraphNodeKind.OutputProperty, ("name", "a"), ("valueType", 5));
+        var b = Node(GraphNodeKind.OutputProperty, ("name", "b"), ("valueType", 5));
+        var innerOwner = Node(new GraphNodeKind("OwnerMatrix"));
+        var groupOutput = Node(new GraphNodeKind("GroupOutputMatrix"));
+        var group = Node(GraphNodeKind.GraphGroup) with
+        {
+            ChildGraph = new([innerOwner, groupOutput], [new(innerOwner.Id, groupOutput.Id, null, "value")])
+        };
+        var graph = new GraphSnapshot([first, second, group, a, b],
+        [
+            new(second.Id, a.Id, "value", "value"),
+            new(group.Id, b.Id, "value", GroupBoundarySchema.OutputPortId(groupOutput.Id))
+        ]);
+        GraphValidator.Validate(graph);
+        var lowered = OwnerMatrixLowering.Lower(graph);
+        Require(All(lowered).Count(node => OwnerMatrixLowering.IsNode(node.Kind)) == 1 &&
+                lowered.Nodes.Any(node => node.Id == first.Id),
+            "Owner Matrix nodes must lower to the first root node.");
+        var program = VfxProgram.Compile(graph);
+        Require(program.GameIoPorts.Count(port => port.Kind == GameIoPortKind.OwnerMatrix) == 1,
+            "Several Owner Matrix nodes must share one runtime port.");
+
+        // Inside a Spawnable Group the owner arrives through four Live rows.
+        var start = Node(new GraphNodeKind("OnStart"));
+        var spawnOwner = Node(new GraphNodeKind("OwnerMatrix"));
+        var axes = Node(new GraphNodeKind("MatrixAxes"));
+        var position = Node(new GraphNodeKind("SpawnOutputVector3"));
+        var spawnable = Node(GraphNodeKind.SpawnableGroup) with
+        {
+            ChildGraph = new([spawnOwner, axes, position],
+                [new(spawnOwner.Id, axes.Id, "matrix", "value"), new(axes.Id, position.Id, "a", "translation")])
+        };
+        var spawnGraph = new GraphSnapshot([start, spawnable], [new(start.Id, spawnable.Id, "spawn", "then")]);
+        GraphValidator.Validate(spawnGraph);
+        var loweredSpawn = OwnerMatrixLowering.Lower(spawnGraph);
+        var rows = loweredSpawn.Nodes.Single(node => node.Id == spawnable.Id).ChildGraph!.Nodes
+            .Where(node => SpawnableGroupSchema.IsInput(node.Kind)).ToArray();
+        Require(rows.Length == 4 && rows.All(SpawnableGroupSchema.IsLive) &&
+                loweredSpawn.Nodes.Count(node => OwnerMatrixLowering.IsNode(node.Kind)) == 1 &&
+                All(loweredSpawn).Count(node => OwnerMatrixLowering.IsNode(node.Kind)) == 1,
+            "A Spawnable Group's Owner Matrix must read the root port through four Live rows.");
+        var package = SpawnableGroupPackage.Compile(spawnGraph);
+        Require(package.GameIoPorts.Count(port => port.Kind == GameIoPortKind.OwnerMatrix) == 1,
+            "The Spawnable Group package must expose one Owner Matrix port.");
+    }
+
+    private static void VerifySpawnInputMatrixNested()
+    {
+        // root -> Spawnable -> Spawnable: a Matrix wire on each group, four Vector4 rows underneath.
+        var owner = Node(new GraphNodeKind("OwnerMatrix"));
+        var start = Node(new GraphNodeKind("OnStart"));
+        var outerInput = Node(new GraphNodeKind(SpawnInputMatrixLowering.KindName));
+        var innerInput = Node(new GraphNodeKind(SpawnInputMatrixLowering.KindName), ("bindingMode", 1));
+        var innerStart = Node(new GraphNodeKind("OnStart"));
+        var axes = Node(new GraphNodeKind("MatrixAxes"));
+        var position = Node(new GraphNodeKind("SpawnOutputVector3"));
+        var inner = Node(GraphNodeKind.SpawnableGroup) with
+        {
+            ChildGraph = new([innerInput, axes, position],
+                [new(innerInput.Id, axes.Id, "matrix"), new(axes.Id, position.Id, "a", "translation")])
+        };
+        var outer = Node(GraphNodeKind.SpawnableGroup) with
+        {
+            ChildGraph = new([outerInput, innerStart, inner],
+                [new(innerStart.Id, inner.Id, "spawn", "then"),
+                 new(outerInput.Id, inner.Id, SpawnableGroupSchema.PortId(innerInput.Id))])
+        };
+        var graph = new GraphSnapshot([owner, start, outer],
+            [new(start.Id, outer.Id, "spawn", "then"), new(owner.Id, outer.Id, SpawnableGroupSchema.PortId(outerInput.Id), "value")]);
+        GraphValidator.Validate(graph);
+        var lowered = OwnerMatrixLowering.Lower(graph);
+        var outerChild = lowered.Nodes.Single(node => node.Id == outer.Id).ChildGraph!;
+        var innerChild = outerChild.Nodes.Single(node => node.Id == inner.Id).ChildGraph!;
+        GraphNodeSnapshot[] Inputs(GraphSnapshot child) => child.Nodes.Where(node => SpawnableGroupSchema.IsInput(node.Kind)).ToArray();
+        Require(Inputs(outerChild) is { Length: 4 } outerRows && outerRows.All(row => row.PortType == "FloatX4" && !SpawnableGroupSchema.IsLive(row)) &&
+                Inputs(innerChild) is { Length: 4 } innerRows && innerRows.All(row => row.PortType == "FloatX4" && SpawnableGroupSchema.IsLive(row)),
+            "A Spawn Input (Matrix) must lower to four Vector4 rows that keep its binding mode, at every depth.");
+        Require(!lowered.Nodes.Concat(outerChild.Nodes).Concat(innerChild.Nodes).Any(node => SpawnInputMatrixLowering.IsNode(node.Kind)),
+            "No Spawn Input (Matrix) may reach the compiler.");
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(package.Templates.Count == 2, "Both nested Spawnable Groups must compile.");
+
+        // Unconnected, the rows are identity and the graph still compiles.
+        var loose = new GraphSnapshot([start, outer with { ChildGraph = outer.ChildGraph! with
+            { Connections = [new(innerStart.Id, inner.Id, "spawn", "then")] } }], [new(start.Id, outer.Id, "spawn", "then")]);
+        GraphValidator.Validate(loose);
+        Require(SpawnableGroupPackage.Compile(loose).Templates.Count == 2, "An unconnected Spawn Input (Matrix) must compile as identity.");
     }
 
     private static string PortShape(GameIoPort port) =>

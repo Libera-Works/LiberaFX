@@ -59,11 +59,12 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     instance->Started = instance->Previous = time;
     instance->Definition = definition->Get();
     auto* root = actor->GetRootComponent();
-    const auto parentTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
-    instance->PresentationRootTransform = parentTransform;
+    // The presentation root is the host world origin: an unconnected Draw Matrix is identity, and the
+    // owner actor's transform is never applied implicitly (wire Owner Matrix to follow the actor).
+    instance->PresentationRootTransform = FTransform::Identity;
     instance->bHasPresentationRootTransform = true;
     const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
-    const auto ownerMatrix = FMatrix44f((Owner.EffectToHostMatrix() * parentTransform.ToMatrixWithScale()).GetTransposed());
+    const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();
     auto proceduralError = FString{};
     if (!instance->Procedural->Create(Owner, instance->Definition->Procedural, proceduralError))
@@ -118,13 +119,10 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     };
     for (const auto& plane : instance->Definition->Ribbons)
     {
-        if (!root)
-        {
-            return Fail(TEXT("Ribbon rendering requires an actor root component."));
-        }
         auto renderer = TUniquePtr<FLiberaRibbonRenderer>{};
         auto error = FString{};
-        const auto transform = root->GetComponentTransform();
+        // Effect world -> host world: the effect basis only.
+        const auto transform = FTransform(Owner.EffectToHostMatrix());
         auto* texture = plane.Texture.Get();
         if (instance->Procedural &&
             (!plane.Definition.proceduralMaterial.IsEmpty() || !plane.Definition.proceduralTexture.IsEmpty()))
@@ -226,7 +224,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         }
         auto primitive = MakeUnique<FLiberaNativeMeshPrimitive>();
         if (!primitive->Create(Owner, draw.Mesh.Get(), MakeArrayView(materialOverrides),
-            parentTransform,
+            FTransform::Identity,
             draw.SpriteAnimation.Version == 2 ? draw.SpriteAnimation.Composition.Order : 0,
             draw.Id, container, id))
         {
@@ -317,7 +315,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateOpaqueDrawBatches(FInstance* inst
     {
         return Fail(TEXT("Opaque Draw batching lost its actor owner."));
     }
-    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
+    // Draw poses are already in host world: the batch frame is the world origin, not the owner actor.
+    const auto rootTransform = FTransform::Identity;
     const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
     auto groups = TMap<FString, TArray<int32>>{};
     for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)

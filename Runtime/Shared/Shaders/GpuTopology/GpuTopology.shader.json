@@ -4,9 +4,10 @@
   // buffer; GpuTopologyDraw draws them with one indirect draw. The CPU reads nothing.
   "schemaVersion": 1,
   "id": "gpu-topology",
-  "version": 1,
+  "version": 3,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
+  "imports": [ "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaTopologyParticle" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, width).
@@ -18,7 +19,11 @@
     // Per segment: the point it starts at (the next point ends it).
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
     // 0 points, 1 segments; 4..7 the draw arguments (vertices, 1, 0, 0) written by Args.
-    { "name": "Counters", "kind": "rwBuffer", "type": "uint" }
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
+    // #92: 3 float4, rows 0..2 of simulation space -> effect world (the producer's Draw Matrix, times the
+    // Ribbon Draw's own Draw Matrix when connected). Topologies are built, kept (Trail history) and drawn
+    // in effect world. A buffer, not constants: the constants already fill Godot's 128-byte push block.
+    { "name": "PointRows", "kind": "buffer", "type": "float4" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -28,7 +33,9 @@
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "Subdivisions", "type": "uint" },
     { "name": "Planes", "type": "uint" },
-    { "name": "UvRepeat", "type": "uint" },
+    // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio); Uv its settings
+    // (GpuShared/GpuRibbonUv.lsl). One float4 so the block stays at Godot's 128-byte push constant limit.
+    { "name": "UvMode", "type": "uint" },
     { "name": "Reset", "type": "uint" },
     { "name": "Time", "type": "float" },
     { "name": "MaxAge", "type": "float" },
@@ -37,7 +44,7 @@
     { "name": "TailWidth", "type": "float" },
     { "name": "TailAlpha", "type": "float" },
     { "name": "WidthScale", "type": "float" },
-    { "name": "RepeatLength", "type": "float" },
+    { "name": "Uv", "type": "float4" },
     { "name": "Tint", "type": "float4" },
     { "name": "Center", "type": "float4" },
     // Neighbour rules: radius, Shortest Path reach, Propagation blend; every rule: the Filter length.

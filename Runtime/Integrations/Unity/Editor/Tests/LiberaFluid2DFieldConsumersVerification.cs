@@ -73,7 +73,8 @@ namespace LiberaFx.Unity.Editor
                     }
                     var producer = manifest.fluidPrograms[0].nodeId;
                     VerifySample(player, owner, producer, mode == "generated-mask");
-                    // The producer and the consumer share the scope: moving it must not change the sample.
+                    // The producer and the consumer share the effect space; moving the owner must not change the sample
+                    // (the owner's transform is never applied implicitly).
                     owner.transform.SetPositionAndRotation(new Vector3(5, -2, 0), Quaternion.Euler(0, 0, 30));
                     owner.transform.localScale = new Vector3(1.2f, .8f, 1);
                     Require(player.AdvancePreview(121d / 60) == NativeResult.Ok, "Transformed field advance failed: " + player.LastError);

@@ -265,10 +265,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get()))
             return Fail(TEXT("Cannot bind CPU Sprite procedural material."));
     }
-    // An actor without a root component draws at the actor transform.
-    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
-    // Simulation space -> host world: the owner, or the authored Draw Matrix.
-    auto drawWorld = Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
+    // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
+    // origin under the effect basis; the owner actor's transform is never applied implicitly.
+    auto drawWorld = Owner.EffectToHostMatrix();
     if (!system.DrawRows.IsEmpty())
     {
         for (auto row = 0; row < 4; ++row)
@@ -420,6 +419,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         }
     }
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
+    const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!batch.Primitive.IsValid())
     {
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};

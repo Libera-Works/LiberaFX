@@ -2,6 +2,7 @@
 
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LbRibbonUv.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -51,6 +52,12 @@ struct Definition {
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::array<Id, 4> drawRows{};
     bool hasDrawRows = false;
+    // #92 particle / Field topologies: the producer CPU system's Draw Matrix rows (sourceDrawRows, when
+    // connected) map its simulation space to effect world; the Ribbon Draw's own Draw Matrix (drawRows,
+    // when connected) applies on top. Positions go through drawRows x sourceDrawRows
+    // before the rule runs, so strips, distances and Trail history are in effect world.
+    std::array<Id, 4> sourceDrawRows{};
+    bool hasSourceDrawRows = false;
 };
 
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
@@ -131,8 +138,7 @@ inline auto validate(const Definition& definition) -> bool
     };
     if (std::all_of(definition.source.begin(), definition.source.end(), [](auto value) { return value == 0; }) ||
         !has("width", 1) || !has("tint", 4) || definition.options.facing > 1 ||
-        definition.options.uvMode > 1 || !finiteFloat(definition.options.repeatLength) ||
-        definition.options.repeatLength <= 0 || !finiteFloat(definition.options.upX) ||
+        !liberafx::ribbon::validUvOptions(definition.options) || !finiteFloat(definition.options.upX) ||
         !finiteFloat(definition.options.upY) || !finiteFloat(definition.options.upZ))
     {
         return false;
@@ -161,6 +167,7 @@ inline auto validate(const Definition& definition) -> bool
     {
         return false;
     }
+    if (!definition.particles && definition.hasSourceDrawRows) return false;
     if (definition.particles)
     {
         if (definition.renderGraph) return false;
@@ -405,6 +412,50 @@ class Geometry final {
         return LIBERA_OK;
     }
 
+    // Four FloatX4 rows of a Draw Matrix (row-major, translation at 3, 7, 11), read from the draw's scope.
+    static auto readMatrix(const std::array<Id, 4>& rows, const Read& read, double out[16]) -> LiberaResult
+    {
+        if (!read) return LIBERA_INVALID_ARGUMENT;
+        for (auto row = 0u; row < 4u; ++row)
+        {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            const auto result = read(rows[row], values.data(), width);
+            if (result != LIBERA_OK) return result;
+            if (width != 4) return LIBERA_INVALID_BINARY;
+            for (auto column = 0u; column < 4u; ++column)
+            {
+                if (!std::isfinite(values[column])) return LIBERA_NON_FINITE;
+                out[row * 4 + column] = values[column];
+            }
+        }
+        return LIBERA_OK;
+    }
+
+    // #92: particles in effect world (see Definition::sourceDrawRows).
+    auto placeParticles(const Definition& definition, const Read& read, std::uint32_t count) -> LiberaResult
+    {
+        if (!definition.hasSourceDrawRows && !definition.hasDrawRows) return LIBERA_OK;
+        double source[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        double own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        auto result = definition.hasSourceDrawRows ? readMatrix(definition.sourceDrawRows, read, source) : LIBERA_OK;
+        if (result == LIBERA_OK && definition.hasDrawRows) result = readMatrix(definition.drawRows, read, own);
+        if (result != LIBERA_OK) return result;
+        double m[12]{};
+        for (auto row = 0u; row < 3u; ++row)
+            for (auto column = 0u; column < 4u; ++column)
+                m[row * 4 + column] = own[row * 4] * source[column] + own[row * 4 + 1] * source[4 + column] +
+                    own[row * 4 + 2] * source[8 + column] + own[row * 4 + 3] * source[12 + column];
+        for (auto index = 0u; index < count; ++index)
+        {
+            auto& particle = particles_[index];
+            const double p[3] = {particle.position[0], particle.position[1], particle.position[2]};
+            for (auto row = 0u; row < 3u; ++row)
+                particle.position[row] = m[row * 4] * p[0] + m[row * 4 + 1] * p[1] + m[row * 4 + 2] * p[2] + m[row * 4 + 3];
+        }
+        return LIBERA_OK;
+    }
+
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          double time, const LiberaRibbonOptions& options) -> LiberaResult
     {
@@ -425,7 +476,9 @@ class Geometry final {
             count += written;
             if (written < want) break;
         }
-        auto result = libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
+        auto result = placeParticles(definition, read, count);
+        if (result != LIBERA_OK) return result;
+        result = libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
         auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
         if (result == LIBERA_OK) result = readInput(definition, "width", read, width);
         if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);

@@ -176,7 +176,7 @@ internal static class SkeletalPoseSourceTests
             nodes.AddRange([source, matrix, valid]);
             connections.Add(new(source.Id, matrix.Id, "value", "value"));
             connections.Add(new(source.Id, valid.Id, "value", "valid"));
-            if (includeMarker && target == "Owner" && space == "Component")
+            if (includeMarker && target == "Owner" && space == "World") // draws are placed in effect world (#92)
             {
                 var point = Node("TransformPoint");
                 var visibility = Node("ScalarToVector3");

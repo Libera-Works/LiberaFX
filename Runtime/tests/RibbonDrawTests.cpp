@@ -37,6 +37,49 @@ int main()
     assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
         indices.data(), 12, &counts) == LIBERA_OK);
     assert(vertices[2].u == 0.5f && vertices[4].u == 1.5f);
+    // #89 3-Slice: distances 0, 1 and 3 of a length-3 strip.
+    const auto near = [](float a, double b) { return std::abs(static_cast<double>(a) - b) < 1e-6; };
+    options.uvMode = LIBERA_RIBBON_UV_THREE_SLICE_LENGTH;
+    options.headLength = 1;
+    options.tailLength = 1;
+    options.headU = 0.25f;
+    options.tailU = 0.25f;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_OK);
+    assert(near(vertices[0].u, 0) && near(vertices[2].u, 0.25) && near(vertices[4].u, 1));
+    options.headLength = 0.5f;
+    options.tailLength = 0.5f;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_OK);
+    assert(near(vertices[2].u, 0.375) && near(vertices[4].u, 1));
+    // Head and tail longer than the strip shrink proportionally (2 + 2 -> 1.5 + 1.5).
+    options.headLength = 2;
+    options.tailLength = 2;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_OK);
+    assert(near(vertices[2].u, 0.25 / 1.5) && near(vertices[4].u, 1));
+    options.uvMode = LIBERA_RIBBON_UV_THREE_SLICE_RATIO;
+    options.headRatio = 0.5f;
+    options.tailRatio = 0.25f;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_OK);
+    assert(near(vertices[2].u, 0.25 / 1.5) && near(vertices[4].u, 1));
+    options.headRatio = 0.8f;
+    options.tailRatio = 0.5f;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_INVALID_ARGUMENT);
+    options.headRatio = 0.5f;
+    options.tailRatio = 0.25f;
+    options.headU = 0.6f;
+    options.tailU = 0.6f;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_INVALID_ARGUMENT);
+    options.headU = 0.25f;
+    options.tailU = 0.25f;
+    options.uvMode = 4;
+    assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
+        indices.data(), 12, &counts) == LIBERA_INVALID_ARGUMENT);
+    options.uvMode = LIBERA_RIBBON_UV_TILE;
     options.facing = 1;
     options.cameraZ = 10;
     assert(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,

@@ -44,23 +44,20 @@ struct VolumeState final {
     std::shared_ptr<fluid3d::VolumeDraw> draw;
 };
 
-// The owner's nearest spatial node (the scope of root volumes), under the preview offset.
-auto ownerTransform(std::uint64_t owner, const Vector3& offset, bool& visible) -> Transform3D
+// Whether the owner shows the effect. Only visibility comes from the owner: its transform never places a volume.
+auto ownerVisible(std::uint64_t owner) -> bool
 {
-    // As Fluid 2D: without a spatial owner the volume sits at the world origin and is shown.
+    // As Fluid 2D: without a spatial owner the volume is shown.
     auto* node = Object::cast_to<Node>(ObjectDB::get_instance(owner));
-    visible = node && node->is_inside_tree();
+    const auto inTree = node && node->is_inside_tree();
     while (node && !Object::cast_to<Node3D>(node))
     {
         if (Object::cast_to<Viewport>(node)) node = nullptr;
         else node = node->get_parent();
     }
     auto* spatial = Object::cast_to<Node3D>(node);
-    if (!spatial || !spatial->is_inside_tree()) return Transform3D(Basis(), offset);
-    visible = spatial->is_visible_in_tree();
-    auto transform = spatial->get_global_transform();
-    transform.origin += transform.basis.xform(offset);
-    return transform;
+    if (!spatial || !spatial->is_inside_tree()) return inTree;
+    return spatial->is_visible_in_tree();
 }
 
 auto rowsToTransform(const std::array<std::array<double, 4>, 4>& m, Transform3D& out) -> bool
@@ -80,7 +77,6 @@ struct PackageFluid3DRenderer::Impl {
     std::vector<Fluid3DTemplate> templates;
     std::vector<std::unique_ptr<VolumeState>> active;
     std::uint64_t owner = 0;
-    Vector3 previewOffset;
     std::uint64_t reservedBytes = 0;
 
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
@@ -115,15 +111,15 @@ struct PackageFluid3DRenderer::Impl {
         state.reset();
     }
 
-    // domain -> world: the Draw Matrix (world space when exported) or the owner, under the effect basis.
+    // domain -> world: the Draw Matrix (identity when unconnected) under the effect basis. The owner's transform never applies.
     auto placement(SpawnableHost& host, const VolumeState& state, Transform3D& domainToWorld, Transform3D& effectToWorld,
         bool& visible, String& detail) -> Result
     {
-        const auto scope = ownerTransform(owner, previewOffset, visible);
+        visible = ownerVisible(owner);
         auto basis = Transform3D{};
         if (effectToHost(host.coordinateBasis(), Transform3D{}, basis) != Result::Ok)
             return fail(detail, "Invalid effect coordinate basis", Result::InvalidArgument);
-        effectToWorld = scope * basis;
+        effectToWorld = basis;
         if (!state.program.hasMatrix)
         {
             domainToWorld = effectToWorld;
@@ -304,11 +300,6 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
     }
     return Result::Ok;
-}
-
-void PackageFluid3DRenderer::setPreviewOffset(const Vector3& offset)
-{
-    impl_->previewOffset = offset;
 }
 
 auto PackageFluid3DRenderer::isEmpty() const noexcept -> bool

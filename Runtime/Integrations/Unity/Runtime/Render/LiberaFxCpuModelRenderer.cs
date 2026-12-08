@@ -50,17 +50,12 @@ namespace LiberaFx.Unity
             if (count > 1000000)
                 throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var total = (int)count;
-            Matrix4x4 effectToWorld, drawMatrix;
-            if (definition.drawRows != null)
-            {
-                effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
-                drawMatrix = LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows);
-            }
-            else
-            {
-                effectToWorld = parent.localToWorldMatrix;
-                drawMatrix = Matrix4x4.identity;
-            }
+            // Effect world is the host world under the coordinate basis; an unconnected Draw Matrix is identity
+            // (the owner's transform is applied only when the graph wires Owner Matrix).
+            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+            var drawMatrix = definition.drawRows != null
+                ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
+                : Matrix4x4.identity;
             if (total > 0)
             {
                 var customStride = renderGraph.CustomSlotCount;

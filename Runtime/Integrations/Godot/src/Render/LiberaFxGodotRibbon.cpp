@@ -203,16 +203,24 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
     plane = planeValue;
     auto version = 0, capacity = 0;
     auto sourceKind = godot::String{}, source = godot::String{}, facing = godot::String{}, uv = godot::String{};
-    auto age = 0.0, repeat = 0.0;
+    auto age = 0.0, repeat = 0.0, headLength = 0.0, tailLength = 0.0, headRatio = 0.0, tailRatio = 0.0;
+    auto headU = 0.0, tailU = 0.0;
+    auto uvMode = 0u;
     auto up = std::array<double, 3>{};
     if (!integer(plane, "version", version) || version != 1 || !integer(plane, "capacity", capacity) ||
         !text(plane, "sourceKind", sourceKind) ||
         (sourceKind != "list" && sourceKind != "history" && sourceKind != "particles" && sourceKind != "field") ||
         !text(plane, "sourceNodeId", source) || !guid(source, output.source) ||
         !text(plane, "facing", facing) || (facing != "camera" && facing != "fixedUp") ||
-        !text(plane, "uvMode", uv) || (uv != "stretch" && uv != "repeat") ||
+        !text(plane, "uvMode", uv) || !liberafx::ribbon::uvModeFromName(uv.utf8().get_data(), uvMode) ||
         !number(plane.get("maxAge", godot::Variant{}), age) ||
         !number(plane.get("repeatLength", godot::Variant{}), repeat) ||
+        !number(plane.get("headLength", godot::Variant{}), headLength) ||
+        !number(plane.get("tailLength", godot::Variant{}), tailLength) ||
+        !number(plane.get("headRatio", godot::Variant{}), headRatio) ||
+        !number(plane.get("tailRatio", godot::Variant{}), tailRatio) ||
+        !number(plane.get("headU", godot::Variant{}), headU) ||
+        !number(plane.get("tailU", godot::Variant{}), tailU) ||
         !array(plane.get("up", godot::Variant{}), 3, up.data()))
     {
         return false;
@@ -235,9 +243,10 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
     }
     output.capacity = static_cast<std::uint32_t>(capacity);
     output.maxAge = age;
-    output.options = {facing == "camera" ? 1u : 0u, uv == "repeat" ? 1u : 0u,
+    output.options = {facing == "camera" ? 1u : 0u, uvMode,
         static_cast<float>(up[0]), static_cast<float>(up[1]), static_cast<float>(up[2]),
-        0, 0, 0, static_cast<float>(repeat)};
+        0, 0, 0, static_cast<float>(repeat), static_cast<float>(headLength), static_cast<float>(tailLength),
+        static_cast<float>(headRatio), static_cast<float>(tailRatio), static_cast<float>(headU), static_cast<float>(tailU)};
     const auto pointValue = plane.get("points", godot::Variant{});
     if (pointValue.get_type() != godot::Variant::ARRAY)
     {
@@ -333,13 +342,26 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
     if (rowValue.get_type() == godot::Variant::ARRAY)
     {
         const auto rows = godot::Array(rowValue);
-        if (!output.renderGraph || rows.size() != 4) return false;
+        // A list / history ribbon's Render Graph context, or (#92) applied on top of a particle topology.
+        if ((!output.renderGraph && !output.particles) || rows.size() != 4) return false;
         for (auto row = 0; row < 4; ++row)
             if (rows[row].get_type() != godot::Variant::STRING || !guid(godot::String(rows[row]), output.drawRows[row]))
                 return false;
         output.hasDrawRows = true;
     }
     else if (rowValue.get_type() != godot::Variant::NIL) return false;
+    // #92: the producer CPU system's Draw Matrix rows place a particle topology in effect world.
+    const auto sourceValue = node.get("sourceDrawMatrixRowNodeIds", godot::Variant{});
+    if (sourceValue.get_type() == godot::Variant::ARRAY)
+    {
+        const auto rows = godot::Array(sourceValue);
+        if (!output.particles || rows.size() != 4) return false;
+        for (auto row = 0; row < 4; ++row)
+            if (rows[row].get_type() != godot::Variant::STRING || !guid(godot::String(rows[row]), output.sourceDrawRows[row]))
+                return false;
+        output.hasSourceDrawRows = true;
+    }
+    else if (sourceValue.get_type() != godot::Variant::NIL) return false;
     return ribbon_adapter::validate(output);
 }
 }
@@ -399,7 +421,7 @@ auto RibbonRenderer::create(godot::Node3D& scope,
         instance->material_->set_shading_mode(godot::BaseMaterial3D::SHADING_MODE_UNSHADED);
         instance->material_->set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
         instance->material_->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == 1);
+        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == LIBERA_RIBBON_UV_TILE);
         instance->material_->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
     }
     // Particle and Field topologies produce a varying strip count: start small, grow in update().

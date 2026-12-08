@@ -32,10 +32,12 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
 /// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
 /// Trail / Chain / Radial strips from its particle buffer on the GPU and draws them with its fixed
 /// shader. Width is the particle's Size.x × Width; SizeScale converts it like the sprite renderer.
+/// UvMode is LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and UvParams the
+/// shader's Uv constant (RibbonDrawSchema.UvSettings.GpuParams).
 /// </summary>
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
     double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
-    double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, bool Repeat, double RepeatLength,
+    double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, int UvMode, double[] UvParams,
     bool Additive, string Texture, double SizeScale)
 {
     // Neighbour rules (spatial, shortestPath, propagation) and the Filter length; zero elsewhere.
@@ -53,6 +55,12 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// <summary>Custom Topology: the rule graph's register packet and inputs (GpuTopologyCustom); null for the built-in rules.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
+    /// <summary>
+    /// #92: the Ribbon Draw's own Draw Matrix rows (RibbonDrawSchema.BindDrawMatrices) when connected; it applies
+    /// on top of the system's Draw Matrix before the topology is built (effect world). Null: identity.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? DrawMatrixRowNodeIds { get; init; }
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them

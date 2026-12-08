@@ -75,6 +75,12 @@ $node = [ordered]@{
         uvMode = 'stretch'
         maxAge = 0
         repeatLength = 1
+        headLength = 0
+        tailLength = 0
+        headRatio = 0
+        tailRatio = 0
+        headU = 0
+        tailU = 0
         up = @(0, 0, 1)
         points = @(
             [ordered]@{ position = @(0, 0, 0); width = 0.5; color = @(1, 0, 0, 1) },

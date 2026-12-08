@@ -305,7 +305,6 @@ struct SpawnableHost::Impl final {
   double time = -1;
   double rootAge = 0;
   CoordinateBasis coordinateBasis{};
-  std::array<double, 16> worldMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
   // Its own lingering wind (§4.6), so Linger also works in the preview.
@@ -317,6 +316,7 @@ struct SpawnableHost::Impl final {
     std::vector<std::string> tags;
     std::vector<double> points;
     std::vector<std::uint64_t> ids;
+    std::array<double, 16> drawMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // simulation -> effect world
     bool collected = false; // a Collect Libera Particles definition took it in the last bind
   };
   std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;

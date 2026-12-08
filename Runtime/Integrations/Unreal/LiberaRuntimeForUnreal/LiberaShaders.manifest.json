@@ -1093,7 +1093,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 1,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
       "bindings": [
@@ -1163,8 +1163,8 @@
           "slot": -1
         },
         {
-          "name": "UvRepeat",
-          "engineName": "LiberaGpuTopologyCustomUvRepeat",
+          "name": "UvMode",
+          "engineName": "LiberaGpuTopologyCustomUvMode",
           "slot": -1
         },
         {
@@ -1178,11 +1178,6 @@
           "slot": -1
         },
         {
-          "name": "RepeatLength",
-          "engineName": "LiberaGpuTopologyCustomRepeatLength",
-          "slot": -1
-        },
-        {
           "name": "FilterLength",
           "engineName": "LiberaGpuTopologyCustomFilterLength",
           "slot": -1
@@ -1193,6 +1188,11 @@
           "slot": -1
         },
         {
+          "name": "Uv",
+          "engineName": "LiberaGpuTopologyCustomUv",
+          "slot": -1
+        },
+        {
           "name": "Tint",
           "engineName": "LiberaGpuTopologyCustomTint",
           "slot": -1
@@ -1200,6 +1200,11 @@
         {
           "name": "Inputs",
           "engineName": "LiberaGpuTopologyCustomInputs",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "LiberaGpuTopologyCustomPointRows",
           "slot": -1
         }
       ]
@@ -1289,7 +1294,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 1,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyBuild.usf",
       "bindings": [
@@ -1321,6 +1326,11 @@
         {
           "name": "Counters",
           "engineName": "LiberaGpuTopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "LiberaGpuTopologyPointRows",
           "slot": -1
         },
         {
@@ -1359,8 +1369,8 @@
           "slot": -1
         },
         {
-          "name": "UvRepeat",
-          "engineName": "LiberaGpuTopologyUvRepeat",
+          "name": "UvMode",
+          "engineName": "LiberaGpuTopologyUvMode",
           "slot": -1
         },
         {
@@ -1404,8 +1414,8 @@
           "slot": -1
         },
         {
-          "name": "RepeatLength",
-          "engineName": "LiberaGpuTopologyRepeatLength",
+          "name": "Uv",
+          "engineName": "LiberaGpuTopologyUv",
           "slot": -1
         },
         {

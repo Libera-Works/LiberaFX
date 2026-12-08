@@ -132,6 +132,7 @@ public static partial class TopologyLayerTests
     {
         public uint facing, uvMode;
         public float upX, upY, upZ, cameraX, cameraY, cameraZ, repeatLength;
+        public float headLength, tailLength, headRatio, tailRatio, headU, tailU;
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(ref Desc desc, out IntPtr topology);

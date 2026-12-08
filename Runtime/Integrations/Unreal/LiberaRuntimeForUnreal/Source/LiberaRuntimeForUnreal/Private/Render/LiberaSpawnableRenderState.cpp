@@ -280,7 +280,9 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
         return;
     }
     auto* root = actor->GetRootComponent();
-    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
+    // Presentation never follows the owner actor implicitly (unconnected Draw Matrix = identity): the
+    // root is the host world origin, so only visibility is refreshed here once the scope exists.
+    const auto rootTransform = FTransform::Identity;
     const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
     for (auto& instance : Impl->Instances)
     {

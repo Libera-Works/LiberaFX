@@ -94,6 +94,7 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
+        // The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
         actor->SetActorLocation(location);
         return actor;
     };

@@ -62,6 +62,7 @@ namespace LiberaFx.Unity.Editor
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 WithComponent(File.ReadAllBytes(Path.Combine(directory, "composition.lfxp")), (owner, component) =>
                 {
+                    // The owner's transform must not move the layers: an unconnected Draw Matrix is identity.
                     owner.transform.position = new Vector3(3, -8, 2);
                     owner.layer = 31;
                     var playResult = component.Play();
@@ -104,7 +105,7 @@ namespace LiberaFx.Unity.Editor
                             scale.x *= 100;
                             scale.y *= 100;
                             Require((item.LocalPosition - Vector(part.position)).sqrMagnitude < 0.0001f &&
-                                ((Vector3)item.worldMatrix.GetColumn(3) - owner.transform.TransformPoint(Vector(part.position))).sqrMagnitude < 0.0001f &&
+                                ((Vector3)item.worldMatrix.GetColumn(3) - Vector(part.position)).sqrMagnitude < 0.0001f &&
                                 (item.LocalScale - scale).sqrMagnitude < 0.0001f &&
                                 Quaternion.Angle(item.LocalRotation, Quaternion.AngleAxis((float)part.rotation[2], Vector3.forward)) < 0.1f &&
                                 submission.drawOrder == part.drawOrder, "Layered sprite pose, root transform or sort order differed.");
@@ -133,7 +134,7 @@ namespace LiberaFx.Unity.Editor
             var cameraObject = new GameObject("Authored Sprite verification camera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.enabled = false;
-            camera.transform.position = owner.transform.position + Vector3.back * 10;
+            camera.transform.position = Vector3.back * 10;
             camera.orthographic = true;
             camera.orthographicSize = 16;
             camera.cullingMask = 1 << owner.layer;

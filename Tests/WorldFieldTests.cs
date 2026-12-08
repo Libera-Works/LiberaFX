@@ -22,14 +22,16 @@ internal static partial class WorldFieldTests
             !GraphLayers.Allows(Definition("CpuParticleWorldField"), GraphLayer.Field), "Field nodes live only in the Field Graph.");
 
         var crystal = Crystal();
-        var aura = Aura();
+        // The Aura is drawn at its owner (Owner Matrix -> Draw Matrix), which the host sets 3 units along +X:
+        // its particles (1,0,0) and (2,0,0) are at world x = 4 and 5. (The Pebble uses a Transform node.)
+        var aura = OwnerPlaced(Aura());
         GraphValidator.ValidateDocument(crystal);
         GraphValidator.ValidateDocument(aura);
         var crystalPackage = SpawnableGroupPackage.Compile(crystal);
         var auraPackage = SpawnableGroupPackage.Compile(aura);
         Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
-        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 8 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 8,
-            "Effects with Fields or tags carry CPU package v8.");
+        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 9 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 9,
+            "Effects with Fields or tags carry CPU package v9.");
 
         // Zero cost when unused: no Field Graph and no tags keep the old payload.
         var plain = GraphLayers.StripLayers(crystal);
@@ -50,7 +52,7 @@ internal static partial class WorldFieldTests
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             var create = Export<CreateHost>("libera_spawnable_host_create");
             var release = Export<Release>("libera_spawnable_host_release");
-            var setWorld = Export<SetWorld>("libera_spawnable_host_set_world_matrix");
+            var setOwner = Export<SetOwner>("libera_spawnable_host_set_owner_matrix");
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var createWorld = Export<CreateWorld>("libera_effect_world_create");
@@ -64,9 +66,7 @@ internal static partial class WorldFieldTests
             var memory = Marshal.AllocHGlobal(80);
             try
             {
-                // The Aura sits 3 units along +X: its particles (1,0,0) and (2,0,0) are at world x = 4 and 5.
-                double[] translated = [1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-                Check(setWorld(auraHost, translated));
+                Check(setOwner(auraHost, [1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
                 var frames = new EffectFrame[2];
                 for (var step = 0; step < 3; ++step)
                 {
@@ -99,6 +99,32 @@ internal static partial class WorldFieldTests
                 var far = Color(auraHost, aura, "Aura", 2);
                 Require(Near(near[0], -.6 * 2) && Near(near[1], 0) && Near(near[3], .6), $"The near Aura particle is pulled with weight 0.6: {string.Join(", ", near)}");
                 Require(Near(far[0], -.5 * 2) && Near(far[3], .5), $"The far Aura particle is pulled with weight 0.5: {string.Join(", ", far)}");
+
+                // #92: a GPU source's points are in its simulation space; its Draw Matrix places them. A spark at
+                // (0.5, 0, 0) drawn 3 along +X is 3.5 from the Crystal.
+                var sparkBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuKi()));
+                Check(create(sparkBytes, (ulong)sparkBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var sparkHost));
+                try
+                {
+                    var setSource = Export<SetGpuSource>("libera_spawnable_host_set_gpu_field_source");
+                    var setSourceDraw = Export<SetGpuSourceDraw>("libera_spawnable_host_set_gpu_field_source_draw_matrix");
+                    double[] placed = [1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+                    Require(setSourceDraw(sparkHost, 5, placed) != 0, "A GPU source must be registered before it is placed.");
+                    Check(setSource(sparkHost, 5, ["Ki.Spark"], 1, [.5, 0, 0], [7], 1));
+                    Check(setSourceDraw(sparkHost, 5, placed));
+                    for (var step = 0; step < 3; ++step)
+                    {
+                        frames[0] = new EffectFrame { Host = crystalHost, Time = .3 + step * .1, Delta = .1 };
+                        frames[1] = new EffectFrame { Host = sparkHost, Time = step * .1, Delta = step == 0 ? 0 : .1 };
+                        Check(advanceWorld(world, frames, 2));
+                        Check(frames[0].Result);
+                        Check(frames[1].Result);
+                    }
+                    var spark = Color(crystalHost, crystal, "Crystal", 1);
+                    Require(Near(spark[0], 1 - 3.5 / 4.5) && Near(spark[2], 3.5),
+                        $"The Crystal sees the GPU spark through its Draw Matrix, 3.5 away: {string.Join(", ", spark)}");
+                }
+                finally { Check(release(sparkHost)); }
 
                 // Advanced on its own (outside an EffectWorld) a host sees an empty world.
                 Check(Export<Advance>("libera_spawnable_host_advance")(auraHost, .3, .1));
@@ -148,7 +174,7 @@ internal static partial class WorldFieldTests
         Akira();
         Writes();
         FieldSamples();
-        Console.WriteLine("World Field: Field table, lowering, v8 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries and the explosion and plasma ball samples passed.");
+        Console.WriteLine("World Field: Field table, lowering, v9 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries and the explosion and plasma ball samples passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -161,7 +187,7 @@ internal static partial class WorldFieldTests
         var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 8, "Field memory travels in CPU package v8.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 9, "Field memory travels in CPU package v9.");
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
         {
             var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
@@ -259,7 +285,7 @@ internal static partial class WorldFieldTests
         Directory.CreateDirectory(directory);
         var lines = new List<string>();
         // The Crystal also carries GPU particles reading Ki (W6-1): Unreal compares them with the CPU read.
-        foreach (var (name, graph, system) in new[] { ("crystal", WithGpuReader(Crystal()), "Crystal"), ("aura", Aura(), "Aura") })
+        foreach (var (name, graph, system) in new[] { ("crystal", OwnerPlaced(WithGpuReader(Crystal())), "Crystal"), ("aura", OwnerPlaced(Aura()), "Aura") })
         {
             // Unity binds each GPU Particle node by id (its billboard material).
             foreach (var gpu in graph.Nodes.Where(node => node.Kind.Value == "GpuParticle"))
@@ -271,9 +297,9 @@ internal static partial class WorldFieldTests
         File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
         // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
-        var crystal = Crystal();
+        var crystal = OwnerPlaced(Crystal());
         File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crystal)));
-        var gpuKi = GpuKi();
+        var gpuKi = OwnerPlaced(GpuKi());
         File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuKi)));
         // The GPU line names its GPU Particle node (Unity binds it by id).
         File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
@@ -281,8 +307,8 @@ internal static partial class WorldFieldTests
              $"gpu gpu-ki.lfxp {gpuKi.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
         // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
-        var pebble = Pebble();
-        File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Gust(("timeShape", 0d)))));
+        var pebble = OwnerPlaced(Pebble());
+        File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(OwnerPlaced(Gust(("timeShape", 0d))))));
         File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(pebble)));
         File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
             [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
@@ -348,7 +374,7 @@ internal static partial class WorldFieldTests
 
         var graph = WithGpuReader(Crystal());
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 8, "GPU Field reads carry CPU package v8 (Field flags).");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 9, "GPU Field reads carry CPU package v9 (Field flags).");
         var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
         var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
@@ -377,7 +403,7 @@ internal static partial class WorldFieldTests
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
-        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 8 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
+        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 9 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
     }
 
@@ -543,9 +569,33 @@ internal static partial class WorldFieldTests
         return Visit(graph);
     }
 
-    private delegate void StageEdit(GraphNodeSnapshot stage, GraphNodeSnapshot output, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges);
+    internal delegate void StageEdit(GraphNodeSnapshot stage, GraphNodeSnapshot output, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges);
 
-    private static GraphNodeSnapshot System(string name, StageEdit spawnEdit, StageEdit updateEdit, int burst = 1)
+    // #92: World Fields place a system by its Draw Matrix, as rendering does; nothing places an effect implicitly.
+    internal static GraphSnapshot Placed(GraphSnapshot graph, string system, double x)
+    {
+        var target = graph.Nodes.Single(node => node.Name == system);
+        var matrix = Node("Transform", Parameter("position", "vector3", new[] { x, 0d, 0 }));
+        return graph with { Nodes = [.. graph.Nodes, matrix], Connections = [.. graph.Connections, new(matrix.Id, target.Id, "drawMatrix", "value")] };
+    }
+
+    // Engine fixtures: every particle system is drawn (and so placed in World Fields) at its owner, through
+    // one Owner Matrix wired to each Draw Matrix. Fields and attractors of the Field Graph stay at effect
+    // world's origin.
+    internal static GraphSnapshot OwnerPlaced(GraphSnapshot graph)
+    {
+        var systems = graph.Nodes.Where(node => node.Kind.Value is "CpuParticle" or "GpuParticle").ToArray();
+        if (systems.Length == 0) return graph;
+        var owner = Node("OwnerMatrix");
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, owner],
+            Connections = [.. graph.Connections.Where(edge => !(edge.TargetPortId == "drawMatrix" && systems.Any(s => s.Id == edge.TargetNodeId))),
+                .. systems.Select(system => new GraphConnectionSnapshot(owner.Id, system.Id, "drawMatrix", "value"))]
+        };
+    }
+
+    internal static GraphNodeSnapshot System(string name, StageEdit spawnEdit, StageEdit updateEdit, int burst = 1)
     {
         var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", burst),
             Parameter(WorldFieldTable.WriteParameter, "bool", true)) with
@@ -604,10 +654,13 @@ internal static partial class WorldFieldTests
         public uint Reserved;
     }
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetGpuSource(ulong host, uint source,
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags, uint tagCount, double[] points, ulong[] ids, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetGpuSourceDraw(ulong host, uint source, double[] values);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] values);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetWorld(ulong host, double[] values);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);

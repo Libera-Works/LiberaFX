@@ -183,6 +183,7 @@
   "Editor.Node.SpawnInputVector3": "Spawn Input (Vector3)",
   "Editor.Node.SpawnInputVector4": "Spawn Input (Vector4)",
   "Editor.Node.SpawnInputColor": "Spawn Input (Color)",
+  "Editor.Node.SpawnInputMatrix": "Spawn Input (Matrix)",
   "Editor.Node.SpawnInputSignal": "Spawn Input (Signal)",
   "Editor.Node.SpawnOutputSignal": "Group Output (Signal)",
   "Editor.Copy": "_Copy",

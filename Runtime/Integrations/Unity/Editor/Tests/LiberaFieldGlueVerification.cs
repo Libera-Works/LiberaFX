@@ -60,6 +60,9 @@ namespace LiberaFx.Unity.Editor
                         "Configure " + parts[0] + ": " + effects[i].LastError);
                     owner.SetActive(true);
                     Require(effects[i].Play() == NativeResult.Ok, "Play " + parts[0] + ": " + effects[i].LastError);
+                    // The owner's transform reaches the effect only through its Owner Matrix (#92): the fixture
+                    // wires it, and the host value is set from the owner (Ok when the package has no Owner Matrix).
+                    Require(effects[i].SynchronizeOwnerTransform() == NativeResult.Ok, "Owner Matrix " + parts[0] + ": " + effects[i].LastError);
                     if (i == 1) pebbleSystem = parts[2];
                 }
                 // The Hand: a Field Source sphere of radius 0.5 at (5, 0, 0).

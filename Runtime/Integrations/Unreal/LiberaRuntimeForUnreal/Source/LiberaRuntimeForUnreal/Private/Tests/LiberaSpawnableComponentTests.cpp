@@ -124,9 +124,10 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     actor->SetActorLocation(FVector(0, 0, 35));
     component->TickComponent(0, LEVELTICK_All, nullptr);
     component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
-    TestTrue(TEXT("Cached presentation follows owner transform while paused"),
+    // An unconnected Draw Matrix is identity: moving the owner never moves the presentation implicitly.
+    TestTrue(TEXT("Cached presentation stays in host world when the owner moves while paused"),
         transforms.Num() == 1 && FMath::IsNearlyEqual(
-            transforms[0].GetLocation().Z - pausedPosition.Z, 35.0));
+            transforms[0].GetLocation().Z - pausedPosition.Z, 0.0));
     TestTrue(TEXT("Paused presentation retains the native render scope"), component->GetRenderObjectCount() > 0);
     component->Stop();
     actor->SetActorLocation(FVector::ZeroVector);

@@ -517,6 +517,33 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
     return true;
 }
 
+bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms)
+{
+    check(IsInGameThread());
+    if (!Effect || transforms.Num() != Effect->GetTopologyDraws().Num())
+    {
+        LastError = TEXT("GPU topology Draw Matrices do not match the program's topology draws.");
+        return false;
+    }
+    for (const auto& transform : transforms)
+        if (!IsFiniteAffineDrawTransform(transform))
+        {
+            LastError = TEXT("GPU topology Draw Matrix must be finite and affine.");
+            return false;
+        }
+    if (State)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyDrawTransforms)([state, transforms](FRHICommandListImmediate&)
+        {
+            if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+            for (auto index = 0; index < state->Topologies.Num() && index < transforms.Num(); ++index)
+                state->Topologies[index].OwnDraw = transforms[index];
+        });
+    }
+    return true;
+}
+
 void ULiberaGpuEffectRuntime::LoadSoftEffect()
 {
     ++LoadGeneration;

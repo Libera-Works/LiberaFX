@@ -51,9 +51,9 @@ GPU Fluid2D smoke/ink
   supported; arbitrary UE material graphs and per-fluid Components are not.
   Plane dimensions are domainWidth/domainHeight * renderer.sizeScale, with
   sizeScale defaulting to 100 Unreal centimeters.
-  A connected draw Matrix is a world-space override; otherwise the plane
-  follows the actor. OwnerMatrix is supplied explicitly with SetOwnerMatrix,
-  not copied automatically from the actor transform. Simulation uses bounded
+  The draw Matrix is in world space; unconnected it is the world origin.
+  ULiberaSpawnableComponent feeds OwnerMatrix every frame from the owner
+  actor's transform; wire Owner Matrix into Draw Matrix to follow the actor. Simulation uses bounded
   substeps; a zero-delta frame does not inject or advance, and excess long-frame
   time is discarded. Stop retires all seven buffers and the output texture.
   Manifest settings, renderer token, IDs, total scope count and combined GPU

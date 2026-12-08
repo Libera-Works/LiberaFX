@@ -379,6 +379,12 @@ struct System final {
     std::vector<std::string> tags;
     bool usesWorldField = false;
     const liberafx::world_field::View* worldView = nullptr;
+    // #92: the Draw Matrix (simulation space -> effect world), read from the scope's VM at each step
+    // when connected; Field capture and sampling use it. ownView shares the world's bindings.
+    bool hasDrawRows = false;
+    std::array<Id, 4> drawRowIds{};
+    liberafx::world_field::Matrix drawMatrix = liberafx::world_field::kIdentity;
+    liberafx::world_field::View ownView;
     const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;
     std::uint64_t nextId = 1;
     std::size_t live = 0;

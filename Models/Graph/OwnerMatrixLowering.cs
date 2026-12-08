@@ -1,0 +1,121 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// Owner Matrix may be placed any number of times in the effect graph, in Graph Groups and in Spawnable Groups.
+/// The runtime has one Owner Matrix port at the root, so compilation keeps a single root node and routes it into
+/// every scope that reads it: a Graph Group gets a Group Input (Matrix), a Spawnable Group gets a Live
+/// Spawn Input (Matrix), so a spawned instance always sees the owner's current transform.
+/// Inside particle systems, Direct Draws, renderers and layers it is rejected.
+/// </summary>
+public static class OwnerMatrixLowering
+{
+    public const string KindName = "OwnerMatrix";
+    private const int LiveBinding = 1;
+
+    public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
+
+    /// <summary>Routes Owner Matrix nodes, then lowers every Spawn Input (Matrix), including the ones added here.</summary>
+    public static GraphSnapshot Lower(GraphSnapshot graph) =>
+        SpawnInputMatrixLowering.Lower(Needs(graph) ? Scope(graph, null) : graph);
+
+    private static bool Needs(GraphSnapshot graph) =>
+        graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child));
+
+    private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
+
+    // source: in a child scope, adds the node that provides the owner's matrix there (called at most once).
+    private static GraphSnapshot Scope(GraphSnapshot graph, Func<List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>, (Guid Node, string? Port)>? source)
+    {
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        var owners = nodes.Where(node => IsNode(node.Kind)).Select(node => node.Id).ToHashSet();
+        (Guid Node, string? Port)? provider = null;
+        (Guid Node, string? Port) Provider()
+        {
+            if (provider is { } found) return found;
+            if (source is null)
+            {
+                // The root keeps its first Owner Matrix as the one runtime port, or gains one.
+                var first = graph.Nodes.FirstOrDefault(node => IsNode(node.Kind));
+                if (first is null)
+                {
+                    first = Create(KindName, Derived(Guid.Empty, "root"), "Owner Matrix", 0, 0);
+                    nodes.Add(first);
+                }
+                owners.Remove(first.Id);
+                provider = (first.Id, "value");
+            }
+            else provider = source(nodes, edges);
+            return provider.Value;
+        }
+
+        for (var index = 0; index < nodes.Count; index++)
+        {
+            var node = nodes[index];
+            if (node.ChildGraph is not { } child || !Needs(child)) continue;
+            if (!IsScope(node.Kind))
+                throw new InvalidDataException(
+                    $"Owner Matrix cannot be used inside '{node.Name}'. Place it in the effect graph, a Graph Group or a Spawnable Group and wire it in.");
+            var group = node;
+            if (group.Kind == GraphNodeKind.GraphGroup)
+            {
+                nodes[index] = group with
+                {
+                    ChildGraph = Scope(child, (inner, _) =>
+                    {
+                        var input = Create("GroupInputMatrix", Derived(group.Id, "owner-input"), "Owner Matrix", group.X, group.Y);
+                        inner.Insert(0, input);
+                        var (from, port) = Provider();
+                        edges.Add(new(from, group.Id, GroupBoundarySchema.InputPortId(input.Id), port));
+                        // A Group Input's value has no port id.
+                        return (input.Id, null);
+                    })
+                };
+            }
+            else
+            {
+                nodes[index] = group with
+                {
+                    ChildGraph = Scope(child, (inner, _) =>
+                    {
+                        // A Live Spawn Input (Matrix): the instance reads the owner's matrix before each update,
+                        // like the root. SpawnInputMatrixLowering splits it into Vector4 rows afterwards.
+                        var input = Create(SpawnInputMatrixLowering.KindName, Derived(group.Id, "owner-input"), "Owner Matrix",
+                            group.X, group.Y,
+                            new NodeParameterSnapshot("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(LiveBinding)));
+                        inner.Insert(0, input);
+                        var (from, port) = Provider();
+                        edges.Add(new(from, group.Id, SpawnableGroupSchema.PortId(input.Id), port));
+                        // A Spawn Input has a single unnamed output.
+                        return (input.Id, null);
+                    })
+                };
+            }
+        }
+
+        if (owners.Count != 0)
+        {
+            // Provider() first: at the root it keeps the first Owner Matrix out of the removed set.
+            var (target, port) = Provider();
+            edges = edges.Select(edge => owners.Contains(edge.SourceNodeId)
+                ? edge with { SourceNodeId = target, SourcePortId = port } : edge).ToList();
+            nodes.RemoveAll(node => owners.Contains(node.Id));
+        }
+        return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
+    private static GraphNodeSnapshot Create(string typeName, Guid id, string name, double x, double y,
+        params NodeParameterSnapshot[] parameters)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+        return new(id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    private static Guid Derived(Guid scope, string role) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.owner-matrix:{scope:D}:{role}")).AsSpan(0, 16));
+}

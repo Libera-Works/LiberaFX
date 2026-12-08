@@ -18,6 +18,7 @@
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyPoints) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologySegments) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCounters) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyPointRows) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCapacity) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRule) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyTrailPoints) \
@@ -25,7 +26,7 @@
     SHADER_PARAMETER(uint32, LiberaGpuTopologySegmentCapacity) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologySubdivisions) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyPlanes) \
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyUvRepeat) \
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyUvMode) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyReset) \
     SHADER_PARAMETER(float, LiberaGpuTopologyTime) \
     SHADER_PARAMETER(float, LiberaGpuTopologyMaxAge) \
@@ -34,7 +35,7 @@
     SHADER_PARAMETER(float, LiberaGpuTopologyTailWidth) \
     SHADER_PARAMETER(float, LiberaGpuTopologyTailAlpha) \
     SHADER_PARAMETER(float, LiberaGpuTopologyWidthScale) \
-    SHADER_PARAMETER(float, LiberaGpuTopologyRepeatLength) \
+    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyUv) \
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyTint) \
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCenter)     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyNeighbors)
 
@@ -78,14 +79,15 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomSegmentCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomOutputStride)
     SHADER_PARAMETER(FUintVector4, LiberaGpuTopologyCustomLayout)
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomUvRepeat)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomUvMode)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomInputCount)
     SHADER_PARAMETER(float, LiberaGpuTopologyCustomWidthScale)
-    SHADER_PARAMETER(float, LiberaGpuTopologyCustomRepeatLength)
     SHADER_PARAMETER(float, LiberaGpuTopologyCustomFilterLength)
     SHADER_PARAMETER(float, LiberaGpuTopologyCustomTime)
+    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCustomUv)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCustomTint)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomInputs, [32])
+    SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomPointRows, [3])
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(ClassName) \
@@ -158,6 +160,11 @@ struct FLiberaGpuTopology
 {
     FLiberaGpuTopologyDraw Draw;
     FTextureReferenceRHIRef Texture; // null: built-in white
+    // #92: simulation space -> effect world (column vectors): the Ribbon Draw's own Draw Matrix (identity
+    // unconnected) times the producer system's; set before each build. Topologies live in effect world.
+    FMatrix44f PointsToEffect = FMatrix44f::Identity;
+    // The Ribbon Draw's own Draw Matrix (effect space), set from the game thread.
+    FMatrix44f OwnDraw = FMatrix44f::Identity;
     TRefCountPtr<FRDGPooledBuffer> History, Meta, Points, Segments, Counters, Args;
     bool bBuilt = false; // a step has built points (the draw waits for the first one)
 
@@ -172,10 +179,10 @@ struct FLiberaGpuTopology
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
     FRDGBufferRef particles, int32 capacity, float time, const TCHAR* profileName);
 
-// Simulation space to host world, as the billboards place particles: EffectToHost × Draw.
+// Topology space to host world: the points are already in effect world (#92), so only the basis applies.
 inline FMatrix44f LiberaGpuTopologySimToHost(const FLiberaGpuRenderView& render)
 {
-    return render.EffectToHost * render.Draw;
+    return render.EffectToHost;
 }
 
 void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, const FLiberaGpuTopology& topology,

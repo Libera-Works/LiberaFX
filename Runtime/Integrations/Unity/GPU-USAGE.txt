@@ -44,10 +44,10 @@ Each live scope owns separate compute buffers, compute-shader instance, output
 RGBA16Float texture and draw resources. The simulation requires compute support
 and RGBA16Float load/store. Unsupported hardware and missing assets fail
 preflight. The output is premultiplied and drawn as a local XY quad with
-domain dimensions times the exported sizeScale. A connected GPU draw Matrix
-is a world-space override; otherwise the plane follows the effect owner.
-OwnerMatrix is an explicit host-supplied input via SetOwnerMatrix, not an
-automatic copy of the owner Transform. Play/Stop and scope events own its lifetime;
+domain dimensions times the exported sizeScale. The GPU draw Matrix is in
+world space; unconnected it is the world origin. The component feeds
+OwnerMatrix every frame from its Transform (SetOwnerMatrix can override it);
+wire Owner Matrix into Draw Matrix to follow the owner. Play/Stop and scope events own its lifetime;
 Stop removes the draw and retires queued GPU resources. Delta is capped at
 maximumStep * maximumSubsteps; excess is discarded. Zero delta does not inject
 or advance. SourceEnabled disables both density and velocity injection.

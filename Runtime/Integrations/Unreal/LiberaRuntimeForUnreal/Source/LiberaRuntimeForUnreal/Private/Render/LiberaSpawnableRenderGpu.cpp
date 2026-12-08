@@ -584,7 +584,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
 
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
     FGuid container, int64 instance,
-    FMatrix44f& matrix, bool& connected, bool emitterBinding)
+    FMatrix44f& matrix, bool& connected, bool emitterBinding, bool effectSpace)
 {
     const auto* rows = (emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms).Find(nodeId);
     if (!rows)
@@ -609,7 +609,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
         for (auto column = 0; column < 4; ++column)
             matrix.M[row][column] = static_cast<float>(value[column]);
     }
-    if (!emitterBinding) matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
+    if (!emitterBinding && !effectSpace) matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
     return true;
 }
 

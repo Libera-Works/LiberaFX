@@ -13,7 +13,11 @@ public static class GameEffectTemplates
     public static double DefaultDuration(string archetype) => archetype switch
     { "Rain" => 2, "Snow" => 12, "Lightning" => .2, "HitImpact" or "HitSlash" => .3, "Explosion" => .7, _ => 2 };
 
-    public static GraphSnapshot Create(string archetype, double duration = 1, string theme = "auto")
+    /// <summary>Built from the unwired samples; whatever the template leaves unplaced then follows the owner (#92).</summary>
+    public static GraphSnapshot Create(string archetype, double duration = 1, string theme = "auto") =>
+        SampleOwnerWiring.Wire(CreateUnplaced(archetype, duration, theme), "GameEffect" + archetype);
+
+    private static GraphSnapshot CreateUnplaced(string archetype, double duration, string theme)
     {
         if (!Names.Contains(archetype, StringComparer.Ordinal) || !double.IsFinite(duration) || duration is < .05 or > 30)
             throw new ArgumentException("Choose a supported effect template and a duration from 0.05 to 30 seconds.");
@@ -31,7 +35,7 @@ public static class GameEffectTemplates
         if (archetype == "Lightning") return Lightning(duration, rgb);
         var weather = archetype is "Rain" or "Snow";
         var fountain = weather || archetype is "FireMagic" or "HealingMagic" or "LightMagic";
-        var graph = ParticleSamples.Create(fountain ? "CpuFountain" : "CpuRadial");
+        var graph = ParticleSamples.CreateAuthored(fountain ? "CpuFountain" : "CpuRadial");
         GraphSnapshot Visit(GraphSnapshot source) => source with { Nodes = source.Nodes.Select(node =>
         {
             var values = node.Parameters?.ToList() ?? [];
@@ -100,7 +104,7 @@ public static class GameEffectTemplates
 
     private static GraphSnapshot Lightning(double duration, double[] rgb)
     {
-        var graph = ProceduralSamples.Create("Beam");
+        var graph = ProceduralSamples.CreateAuthored("Beam");
         var bolt = graph with { Nodes = graph.Nodes.Select(node =>
         {
             if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel")
@@ -141,7 +145,7 @@ public static class GameEffectTemplates
 
     private static GraphSnapshot Procedural(string archetype, double duration, double[] rgb, GraphSnapshot? source = null)
     {
-        var graph = source ?? ProceduralSamples.Create(archetype == "HitSlash" ? "Slash" : "Shockwave");
+        var graph = source ?? ProceduralSamples.CreateAuthored(archetype == "HitSlash" ? "Slash" : "Shockwave");
         var nodes = graph.Nodes.ToList(); var edges = graph.Connections.ToList();
         Guid Add(string kind, params (string Id, string Type, object Value)[] values)
         {

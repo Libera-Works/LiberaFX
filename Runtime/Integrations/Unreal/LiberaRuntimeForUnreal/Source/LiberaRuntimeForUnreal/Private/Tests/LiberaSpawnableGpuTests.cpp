@@ -266,8 +266,8 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
         auto component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
-        // Effect axes and units = host's: the expected presentation is the owner transform itself
-        // (otherwise every matrix below is EffectToHost x owner).
+        // Effect axes and units = host's, so the effect basis is identity: an unconnected Draw Matrix
+        // presents at the host world origin, and Owner Matrix presents at the owner transform itself.
         component->EffectAxes = FIntVector(1, 2, 3);
         component->HostUnitsPerMetre = 1;
         actor->AddInstanceComponent(component);
@@ -397,8 +397,8 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             TestTrue(TEXT("Paused fluid holds simulation while public presentation tick remains active"),
                 FMath::IsNearlyEqual(fluidRuntimes[0]->GetSimulationTime(), timeBeforePause));
             TestEqual(TEXT("Pause preserves all GPU scopes"), component->GetGpuInstanceCount(), runtimes.Num());
-            auto presentation = FMatrix44f(
-                sceneRoot->GetComponentTransform().ToMatrixWithScale().GetTransposed());
+            // Unconnected Draw Matrix = identity (the effect basis, itself identity here), not the moved owner.
+            auto presentation = FMatrix44f::Identity;
             if (FCString::Stricmp(name, TEXT("draw-matrix")) == 0)
             {
                 presentation = FMatrix44f::Identity;
@@ -408,7 +408,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             {
                 presentation = FMatrix44f::Identity;
             }
-            TestTrue(FString::Printf(TEXT("%s paused presentation preserves authored values or follows the owner fallback"), name),
+            TestTrue(FString::Printf(TEXT("%s paused presentation preserves authored values or stays at identity"), name),
                 fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             actor->SetActorHiddenInGame(true);
             step(0);

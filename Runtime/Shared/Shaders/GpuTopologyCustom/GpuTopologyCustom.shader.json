@@ -5,10 +5,10 @@
   // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
   "schemaVersion": 1,
   "id": "gpu-topology-custom",
-  "version": 1,
+  "version": 3,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
-  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
+  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -29,16 +29,20 @@
     { "name": "OutputStride", "type": "uint" },
     // x Link To, y Width, z Color: offsets in the output row; w 1 wraps Link To around.
     { "name": "Layout", "type": "uint4" },
-    { "name": "UvRepeat", "type": "uint" },
+    // #89: as gpu-topology's UvMode / Uv (GpuShared/GpuRibbonUv.lsl).
+    { "name": "UvMode", "type": "uint" },
     { "name": "InputCount", "type": "uint" },
     { "name": "WidthScale", "type": "float" },
-    { "name": "RepeatLength", "type": "float" },
     { "name": "FilterLength", "type": "float" },
     { "name": "Time", "type": "float" },
+    { "name": "Uv", "type": "float4" },
     { "name": "Tint", "type": "float4" },
     // Per rule input: (kind, pick, parameter, 0). Kinds: 0 index, 1 count, 2 nearest point,
     // 3 nearest distance, 4 birth offset, 5 size. Pick: 0 any, 1 older, 2 younger.
-    { "name": "Inputs", "type": "float4", "arrayLength": 32 }
+    { "name": "Inputs", "type": "float4", "arrayLength": 32 },
+    // #92: rows 0..2 of simulation space -> effect world, as gpu-topology's PointRows: the rule graph,
+    // Nearest Point and the strips see effect-world positions.
+    { "name": "PointRows", "type": "float4", "arrayLength": 3 }
   ],
   "kernels": [
     { "name": "Rank", "threads": [64, 1, 1] },

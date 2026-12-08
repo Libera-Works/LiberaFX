@@ -22,6 +22,7 @@ public static partial class TopologyLayerTests
         VerifyGpuParticles();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
+        TopologyDrawMatrixTests.Run();
         Console.WriteLine("Topology: ◆ names, lowering, errors, wired Point Lists, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
 
@@ -327,7 +328,7 @@ public static partial class TopologyLayerTests
     }
 
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
-    private static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048)
+    internal static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048)
     {
         var sample = LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
         var system = sample.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
@@ -353,7 +354,7 @@ public static partial class TopologyLayerTests
         return sample with { Nodes = nodes, AutoDestroyWhenIdle = false };
     }
 
-    private static JsonElement GpuTopologyDraws(GraphSnapshot graph, out JsonElement renderNodes)
+    internal static JsonElement GpuTopologyDraws(GraphSnapshot graph, out JsonElement renderNodes)
     {
         var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(graph));
         using var scene = JsonDocument.Parse(package.RootRenderConfiguration.Length == 0 ? "{\"nodes\":[]}"u8.ToArray() : package.RootRenderConfiguration);
@@ -542,7 +543,7 @@ public static partial class TopologyLayerTests
                      ("shortest-path", Particles(Node(TopologyLayer.ShortestPathKind, Wide()))),
                      ("propagation", Particles(Node(TopologyLayer.PropagationKind, Wide()))),
                      ("sequential", Particles(Node(TopologyLayer.SequentialKind))),
-                     ("merged", Merged(1000, 1e6, out _)) })
+                     ("merged", Merged(1000, 1e6, out _)), ("chain-placed", PlacedTopology(Particles(chain))) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
@@ -554,7 +555,8 @@ public static partial class TopologyLayerTests
                      ("gpu-sequential", GpuParticles(Node(TopologyLayer.SequentialKind))),
                      ("gpu-filtered", GpuFiltered(Node(TopologyLayer.ChainKind), 0.5)),
                      ("gpu-custom", GpuParticles(Custom())),
-                     ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))) })
+                     ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))),
+                     ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             // Unity binds GPU programs by node id (W8-4).
@@ -564,11 +566,31 @@ public static partial class TopologyLayerTests
         // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
         var tethers = akira.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
-        var plain = akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() };
+        // The plain copy is drawn at its owner (far away in the test); the AkiraField effect stays at the origin,
+        // where its Field (effect world, #92) sits.
+        var plain = WorldFieldTests.OwnerPlaced(akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() });
         File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(akira)));
         File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)));
         File.WriteAllText(Path.Combine(directory, "akira.txt"),
             WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
+    }
+
+    // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon Draw lifting it by
+    // (0, 0, 500) with its own: the topology is built (and its points read back) in effect world, offset by both.
+    private static GraphSnapshot PlacedTopology(GraphSnapshot graph)
+    {
+        var transform = GraphNodeDefinition.All.Single(item => item.TypeName == "Transform").Kind;
+        NodeParameterSnapshot At(double x, double z) => new("position", "vector3", JsonSerializer.SerializeToElement(new[] { x, 0, z }));
+        var system = graph.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind) || TopologyLayer.IsGpuParticleProducer(node.Kind));
+        var draw = graph.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var place = Node(transform, At(1000, 0));
+        var lift = Node(transform, At(0, 500));
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, place, lift],
+            Connections = [.. graph.Connections.Where(edge => !(edge.TargetPortId == "drawMatrix" && edge.TargetNodeId == system.Id)),
+                new(place.Id, system.Id, "drawMatrix", "value"), new(lift.Id, draw.Id, "drawMatrix", "value")]
+        };
     }
 
     private static int Format(MemoryStream stream)

@@ -8,6 +8,7 @@ namespace LiberaFx.Unity
     {
         private readonly LiberaFxPreparedRenderNode definition;
         private readonly Transform parent;
+        private Matrix4x4 effectToWorld = Matrix4x4.identity;
         private readonly LiberaFxDrawPropertyState[] propertyStates;
         private readonly LiberaFxRenderSubmission[] submissions;
         private readonly Vector4[] inputValues;
@@ -118,6 +119,8 @@ namespace LiberaFx.Unity
             {
                 return;
             }
+            // Effect world is the host world under the coordinate basis, never the owner's transform.
+            effectToWorld = host != null ? host.CoordinateBasis.EffectToHostMatrix() : Matrix4x4.identity;
             for (var index = 0; index < definition.inputs.Length; index++)
             {
                 inputValues[index] = ReadInput(host, rootScope, containerId, instanceId,
@@ -241,16 +244,16 @@ namespace LiberaFx.Unity
         {
             if (!definition.billboard)
             {
-                return parent.localToWorldMatrix *
-                    Matrix4x4.TRS(localPosition, localRotation, localScale);
+                return effectToWorld * Matrix4x4.TRS(localPosition, localRotation, localScale);
             }
             if (!definition.billboardCamera)
             {
                 throw new InvalidOperationException("Billboard camera was destroyed while the effect was running.");
             }
-            var rotation = Quaternion.Inverse(parent.rotation) *
+            var basisRotation = Quaternion.LookRotation(effectToWorld.GetColumn(2), effectToWorld.GetColumn(1));
+            var rotation = Quaternion.Inverse(basisRotation) *
                 definition.billboardCamera.transform.rotation * localRotation;
-            return parent.localToWorldMatrix * Matrix4x4.TRS(localPosition, rotation, localScale);
+            return effectToWorld * Matrix4x4.TRS(localPosition, rotation, localScale);
         }
 
         private void SetStaticTextures()

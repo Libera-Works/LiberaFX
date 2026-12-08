@@ -647,11 +647,20 @@ public static class TopologyLayer
 
     private static GraphNodeSnapshot DraftDraw(ParticleTopologySettings draft, string name, GraphNodeSnapshot system)
     {
-        var tile = draft.UvSettings is { Mode: ParticleRibbonUvMode.Tile } uv ? uv.TileLength : 0;
+        // #89: the draft's UV settings map onto Ribbon Draw's uvMode (same numbering) and its 3-Slice values.
+        var uv = draft.UvSettings ?? ParticleRibbonUvSettings.Default;
+        var ratio = uv.Mode == ParticleRibbonUvMode.ThreeSliceRatio;
+        var uvModeType = GraphNodeDefinition.Find(DrawKind)?.Parameters.FirstOrDefault(item => item.Id == "uvMode")?.Type
+            ?? throw new InvalidDataException("Ribbon Draw has no uvMode parameter.");
+        var headRatio = ratio ? Math.Clamp(uv.HeadLength, 0, 1) : 0.25;
+        var tailRatio = ratio ? Math.Clamp(uv.TailLength, 0, 1 - headRatio) : 0.25;
         return Create(DrawKind, StableId("draft-draw:" + name), system.X + 320, system.Y,
             (DrawParameter, "string", name), ("assetPath", "string", MigratedRibbonTexture),
             ("width", "float", Math.Max(0, draft.Width)), ("crossRibbon", "bool", draft.Ribbon == ParticleRibbonMode.Cross),
-            ("repeat", "bool", tile > 0), ("repeatLength", "float", tile > 0 ? tile : 1.0));
+            ("uvMode", uvModeType, (int)uv.Mode), ("repeatLength", "float", uv.TileLength),
+            ("headLength", "float", ratio ? 1.0 : uv.HeadLength), ("tailLength", "float", ratio ? 1.0 : uv.TailLength),
+            ("headRatio", "float", headRatio), ("tailRatio", "float", tailRatio),
+            ("headU", "float", uv.HeadUvEnd), ("tailU", "float", 1 - uv.TailUvStart));
     }
 
     private static GraphNodeSnapshot Create(GraphNodeKind kind, Guid id, double x, double y, params (string Id, string Type, object Value)[] parameters)

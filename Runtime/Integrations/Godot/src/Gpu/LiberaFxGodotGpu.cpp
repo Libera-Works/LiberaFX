@@ -1,5 +1,7 @@
 // PackageGpuRenderer: creation from a package, attachment, events and the per-frame advance.
 #include "LiberaFxGodotGpuSpatial.h"
+#include "liberafx/LbWorldFieldPack.h"
+#include <array>
 
 namespace liberafx::godot_adapter {
 
@@ -346,13 +348,13 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.multiMesh->set_buffer(zero);
             resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
             auto* node = memnew(godot::MultiMeshInstance3D);
-            node->set_as_top_level(emitter.hasMatrix);
+            node->set_as_top_level(true); // host world under the basis: never the owner's transform
             node->set_multimesh(resourceOwner.multiMesh);
             if (auto* server = godot::RenderingServer::get_singleton())
                 server->instance_set_ignore_culling(node->get_instance(), true);
             resourceOwner.visualId = node->get_instance_id();
             root.add_child(node);
-            attachTopologies(root, emitter.hasMatrix, emitter.topologyDraws, resourceOwner.topologies);
+            attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
             return Result::Ok;
         }
         const auto shader = makeParticleMaterialShader(emitter.additive, false);
@@ -394,7 +396,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             auto image = Image::create_from_data(256, height, false, Image::FORMAT_RGBAF, bytes);
             material->set_shader_parameter("sprite_timeline", ImageTexture::create_from_image(image));
         }
-        material->set_shader_parameter("use_draw_matrix", emitter.hasMatrix);
+        material->set_shader_parameter("use_draw_matrix", true);
         material->set_shader_parameter("texture_premultiplied", emitter.generatedTexture && emitter.textureOutput == "DyeOutput");
         material->set_shader_parameter("texture_flip_y", emitter.generatedTexture && emitter.textureOutput != "ColorOutput");
         if (emitter.texture.is_valid()) {
@@ -452,7 +454,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         }
         resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
         auto* node = memnew(godot::MultiMeshInstance3D);
-        node->set_as_top_level(emitter.hasMatrix);
+        node->set_as_top_level(true); // host world under the basis: never the owner's transform
         node->set_multimesh(resourceOwner.multiMesh);
         node->set_material_override(material);
         // The GPU owns particle positions; no CPU readback is used to recompute bounds.
@@ -463,7 +465,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         }
         resourceOwner.visualId = node->get_instance_id();
         root.add_child(node);
-        attachTopologies(root, emitter.hasMatrix, emitter.topologyDraws, resourceOwner.topologies);
+        attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
         return Result::Ok;
 }
 
@@ -662,7 +664,6 @@ static auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D
         return Result::Ok;
     }
     auto local = camera->get_global_transform().orthonormalized();
-    if (!emitter.hasMatrix && root) local = root->get_global_transform().affine_inverse() * local;
     auto lanes = std::array<double, 16>{};
     for (auto row = 0; row < 3; ++row)
     {
@@ -780,6 +781,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 resourceOwner.worldFieldBytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK)
                 return fail(error, "Could not stage World Fields", Result::InsufficientWork);
             std::memcpy(resourceOwner.worldFieldBytes.ptrw(), words, wordCount * 4);
+            // #92: this system samples in its simulation space, mapped by its Draw Matrix as rendering.
+            auto draw = std::array<double, 16>{};
+            for (auto index = 0; index < 16; ++index) draw[index] = emitter.renderRows[16 + index];
+            if (!liberafx::world_field_pack::setConsumerMatrix(reinterpret_cast<std::uint32_t*>(resourceOwner.worldFieldBytes.ptrw()),
+                    wordCount, draw.data()))
+                return fail(error, "A GPU Draw Matrix cannot map World Fields (singular or not finite)", Result::InvalidArgument);
             resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
         }
     }
@@ -888,18 +895,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return dispatchResult;
     }
     return Result::Ok;
-}
-
-void PackageGpuRenderer::setPreviewOffset(const godot::Vector3& offset)
-{
-    for (auto& emitter : impl_->emitters)
-    {
-        emitter.scopeEpoch->invalidate();
-    }
-    if (auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(impl_->rootId)))
-        root->set_position(offset);
-    if (impl_->fluids) impl_->fluids->setPreviewOffset(offset);
-    if (impl_->volumes) impl_->volumes->setPreviewOffset(offset);
 }
 
 auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t

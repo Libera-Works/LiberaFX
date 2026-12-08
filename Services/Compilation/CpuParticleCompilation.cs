@@ -70,12 +70,15 @@ public static partial class CpuParticleCompilation
             return (graph, [], new Dictionary<Guid, Guid>());
         }
         var emitterRows = new Dictionary<Guid, Guid[]>();
+        var drawRows = new Dictionary<Guid, Guid[]>();
         foreach (var system in systems)
         {
             var binding = CpuEmitterMatrixLowering.Bind(graph, system);
             graph = binding.Graph;
             emitterRows[system.Id] = binding.Rows;
-            graph = CpuEmitterMatrixLowering.Bind(graph, system, "draw").Graph;
+            var draw = CpuEmitterMatrixLowering.Bind(graph, system, "draw");
+            graph = draw.Graph;
+            drawRows[system.Id] = draw.Rows;
         }
         var nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToList();
         var ids = systems.Select(node => node.Id).ToHashSet();
@@ -107,9 +110,10 @@ public static partial class CpuParticleCompilation
         var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id == "liberafxEmissionCanContinue") == true);
         var world = options?.WorldFields ?? WorldFieldTable.Empty;
         var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
-        // v5 carries tags and the Field table; it implies the v3 and v4 fields.
+        // v5+ carries tags and the Field table; it implies the v3 and v4 fields. v9 adds each
+        // system's Draw Matrix rows: World Fields map the system's space by its Draw Matrix (#92).
         if (worldFields) hostEmission = true;
-        writer.Write(worldFields ? 8u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        writer.Write(worldFields ? 9u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -316,7 +320,13 @@ public static partial class CpuParticleCompilation
             }
             writer.Write(definition.Length);
             writer.Write(definition);
-            if (worldFields) WorldFieldTable.WriteTags(writer, world.SystemTags(system));
+            if (worldFields)
+            {
+                WorldFieldTable.WriteTags(writer, world.SystemTags(system));
+                var rows = drawRows[system.Id];
+                writer.Write((byte)(rows.Length == 4 ? 1 : 0));
+                if (rows.Length == 4) foreach (var row in rows) GuidId(writer, row);
+            }
         }
         if (worldFields) world.WriteFields(writer);
         writer.Flush();

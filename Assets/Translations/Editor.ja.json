@@ -183,6 +183,7 @@
   "Editor.Node.SpawnInputVector3": "スポーン入力（Vector3）",
   "Editor.Node.SpawnInputVector4": "スポーン入力（Vector4）",
   "Editor.Node.SpawnInputColor": "スポーン入力（Color）",
+  "Editor.Node.SpawnInputMatrix": "スポーン入力（Matrix）",
   "Editor.Node.SpawnInputSignal": "スポーン入力（Signal）",
   "Editor.Node.SpawnOutputSignal": "Group 出力（Signal）",
   "Editor.Copy": "コピー(_C)",

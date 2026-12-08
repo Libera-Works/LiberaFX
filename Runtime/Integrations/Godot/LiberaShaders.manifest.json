@@ -1035,7 +1035,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 1,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
       "bindings": [
@@ -1110,8 +1110,8 @@
           "slot": -1
         },
         {
-          "name": "UvRepeat",
-          "engineName": "pc.UvRepeat",
+          "name": "UvMode",
+          "engineName": "pc.UvMode",
           "slot": -1
         },
         {
@@ -1125,11 +1125,6 @@
           "slot": -1
         },
         {
-          "name": "RepeatLength",
-          "engineName": "pc.RepeatLength",
-          "slot": -1
-        },
-        {
           "name": "FilterLength",
           "engineName": "pc.FilterLength",
           "slot": -1
@@ -1140,6 +1135,11 @@
           "slot": -1
         },
         {
+          "name": "Uv",
+          "engineName": "pc.Uv",
+          "slot": -1
+        },
+        {
           "name": "Tint",
           "engineName": "pc.Tint",
           "slot": -1
@@ -1147,6 +1147,11 @@
         {
           "name": "Inputs",
           "engineName": "pc.Inputs",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "pc.PointRows",
           "slot": -1
         }
       ]
@@ -1291,7 +1296,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 1,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopology.h",
       "bindings": [
@@ -1324,6 +1329,11 @@
           "name": "Counters",
           "engineName": "_Counters",
           "slot": 5
+        },
+        {
+          "name": "PointRows",
+          "engineName": "_PointRows",
+          "slot": 6
         },
         {
           "name": "Capacity",
@@ -1361,8 +1371,8 @@
           "slot": -1
         },
         {
-          "name": "UvRepeat",
-          "engineName": "pc.UvRepeat",
+          "name": "UvMode",
+          "engineName": "pc.UvMode",
           "slot": -1
         },
         {
@@ -1406,8 +1416,8 @@
           "slot": -1
         },
         {
-          "name": "RepeatLength",
-          "engineName": "pc.RepeatLength",
+          "name": "Uv",
+          "engineName": "pc.Uv",
           "slot": -1
         },
         {

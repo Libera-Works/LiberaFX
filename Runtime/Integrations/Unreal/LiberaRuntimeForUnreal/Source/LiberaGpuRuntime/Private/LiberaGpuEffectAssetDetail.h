@@ -4,6 +4,7 @@
 #include "LiberaParticleSpriteData.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/LbField.h"
+#include "liberafx/LbRibbonUv.h"
 
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"

@@ -147,7 +147,7 @@ namespace LiberaFx.Unity
         /// <summary>Reads the live particles (or the Field's capture) and generates every strip; grows the buffers.</summary>
         internal LiberaFxRibbonCounts Generate(NativeInstance.NativeSpawnableHostBase host, byte[] container, ulong instance,
             double time, LiberaFxRibbonOptions options, uint ribbonMode, float width, UnityEngine.Vector4 color,
-            ref SpriteVertex[] vertices, ref uint[] indices)
+            ref SpriteVertex[] vertices, ref uint[] indices, UnityEngine.Matrix4x4 placement)
         {
             if (handle == IntPtr.Zero)
             {
@@ -177,6 +177,19 @@ namespace LiberaFx.Unity
                 if (written < want)
                 {
                     break;
+                }
+            }
+            // #92: the rule runs in effect world (placement: Ribbon Draw Matrix x the producer's Draw Matrix).
+            if (!placement.isIdentity)
+            {
+                for (var index = 0u; index < count; index++)
+                {
+                    var p = particles[index];
+                    double x = p.PositionX, y = p.PositionY, z = p.PositionZ;
+                    p.PositionX = placement.m00 * x + placement.m01 * y + placement.m02 * z + placement.m03;
+                    p.PositionY = placement.m10 * x + placement.m11 * y + placement.m12 * z + placement.m13;
+                    p.PositionZ = placement.m20 * x + placement.m21 * y + placement.m22 * z + placement.m23;
+                    particles[index] = p;
                 }
             }
             var update = LiberaFxRibbonTopologyNative.libera_ribbon_topology_update(handle, time, particles, count);

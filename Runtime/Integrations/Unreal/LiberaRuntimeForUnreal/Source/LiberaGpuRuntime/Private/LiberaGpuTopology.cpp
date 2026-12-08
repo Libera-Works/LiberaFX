@@ -34,13 +34,16 @@ static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, const FLiberaGp
         parameters->LiberaGpuTopologyCustomSegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologyCustomOutputStride = draw.CustomStride;
         parameters->LiberaGpuTopologyCustomLayout = FUintVector4(draw.CustomLinkTo, draw.CustomWidth, draw.CustomColor, draw.bCustomWrap ? 1u : 0u);
-        parameters->LiberaGpuTopologyCustomUvRepeat = draw.bRepeat ? 1u : 0u;
+        parameters->LiberaGpuTopologyCustomUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyCustomInputCount = uint32(FMath::Min(draw.CustomInputs.Num(), 32));
         parameters->LiberaGpuTopologyCustomWidthScale = draw.Width;
-        parameters->LiberaGpuTopologyCustomRepeatLength = draw.RepeatLength;
         parameters->LiberaGpuTopologyCustomFilterLength = draw.FilterLength;
         parameters->LiberaGpuTopologyCustomTime = time;
+        parameters->LiberaGpuTopologyCustomUv = draw.Uv;
         parameters->LiberaGpuTopologyCustomTint = FVector4f(draw.Tint.R, draw.Tint.G, draw.Tint.B, draw.Tint.A);
+        for (auto row = 0; row < 3; ++row)
+            parameters->LiberaGpuTopologyCustomPointRows[row] = FVector4f(topology.PointsToEffect.M[row][0],
+                topology.PointsToEffect.M[row][1], topology.PointsToEffect.M[row][2], topology.PointsToEffect.M[row][3]);
         for (auto index = 0; index < 32; ++index)
             parameters->LiberaGpuTopologyCustomInputs[index] = index < draw.CustomInputs.Num() ? draw.CustomInputs[index] : FVector4f(0, 0, 0, 0);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyCustom%s", profileName, name), shader, parameters, groups);
@@ -79,9 +82,16 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
     auto counters = persistent(topology.Counters, 4, neighbours ? 16u + uint32(capacity) : 8u, TEXT("LiberaGpu.TopologyCounters"), false);
     AddClearUAVPass(graph, graph.CreateUAV(counters), 0u);
+    // #92: rows 0..2 of simulation space -> effect world.
+    FVector4f rows[3];
+    for (auto row = 0; row < 3; ++row)
+        rows[row] = FVector4f(topology.PointsToEffect.M[row][0], topology.PointsToEffect.M[row][1],
+            topology.PointsToEffect.M[row][2], topology.PointsToEffect.M[row][3]);
+    auto pointRows = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyPointRows"), sizeof(FVector4f), 3, rows, sizeof(rows));
     const auto fill = [&](FLiberaGpuTopologyBuildParameters* parameters, uint32 pass)
     {
         parameters->LiberaGpuTopologyParticles = graph.CreateSRV(particles);
+        parameters->LiberaGpuTopologyPointRows = graph.CreateSRV(pointRows);
         parameters->LiberaGpuTopologyHistory = graph.CreateUAV(history);
         parameters->LiberaGpuTopologyMeta = graph.CreateUAV(meta);
         parameters->LiberaGpuTopologyPoints = graph.CreateUAV(points);
@@ -94,7 +104,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologySegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologySubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
         parameters->LiberaGpuTopologyPlanes = draw.Planes();
-        parameters->LiberaGpuTopologyUvRepeat = draw.bRepeat ? 1u : 0u;
+        parameters->LiberaGpuTopologyUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyReset = reset;
         parameters->LiberaGpuTopologyTime = time;
         parameters->LiberaGpuTopologyMaxAge = draw.MaxAge;
@@ -103,7 +113,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologyTailWidth = draw.TailWidth;
         parameters->LiberaGpuTopologyTailAlpha = draw.TailAlpha;
         parameters->LiberaGpuTopologyWidthScale = draw.Width;
-        parameters->LiberaGpuTopologyRepeatLength = draw.RepeatLength;
+        parameters->LiberaGpuTopologyUv = draw.Uv;
         parameters->LiberaGpuTopologyTint = FVector4f(draw.Tint.R, draw.Tint.G, draw.Tint.B, draw.Tint.A);
         parameters->LiberaGpuTopologyCenter = FVector4f(draw.Center.X, draw.Center.Y, draw.Center.Z, 0);
         parameters->LiberaGpuTopologyNeighbors = FVector4f(draw.Radius, draw.MaxDistance, draw.BlendWeight, draw.FilterLength);
@@ -171,7 +181,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     parameters->VS.LiberaGpuTopologyDrawPlanes = draw.Planes();
     parameters->VS.LiberaGpuTopologyDrawSubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
     parameters->VS.LiberaGpuTopologyDrawSegmentCapacity = topology.Segments->Desc.NumElements;
-    // Point widths are Size.x × Width in simulation units; like the sprite renderer (Size × SizeScale
+    // Point widths are Size.x × Width (the Draw Matrix does not scale them); like the sprite renderer (Size × SizeScale
     // × 2 across, × UnitsPerMetre) the ribbon is as wide as a sprite of the same particle.
     parameters->VS.LiberaGpuTopologyDrawWidthToHost = 2.0f * draw.SizeScale * render.UnitsPerMetre;
     parameters->PS.LiberaGpuTopologyDrawTexture = topology.GetTexture();

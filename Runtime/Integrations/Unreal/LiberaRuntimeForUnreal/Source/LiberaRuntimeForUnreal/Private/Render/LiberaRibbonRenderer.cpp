@@ -135,7 +135,9 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
     }
     auto version = 0, capacity = 0;
     auto sourceKind = FString{}, source = FString{}, facing = FString{}, uv = FString{};
-    auto age = 0.0, repeat = 0.0;
+    auto age = 0.0, repeat = 0.0, headLength = 0.0, tailLength = 0.0, headRatio = 0.0, tailRatio = 0.0;
+    auto headU = 0.0, tailU = 0.0;
+    auto uvMode = 0u;
     auto up = std::array<double, 3>{};
     auto& definition = output.native;
     if (!integer(*plane, TEXT("version"), version) || version != 1 ||
@@ -153,9 +155,15 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         !(*plane)->TryGetStringField(TEXT("facing"), facing) ||
         (facing != TEXT("camera") && facing != TEXT("fixedUp")) ||
         !(*plane)->TryGetStringField(TEXT("uvMode"), uv) ||
-        (uv != TEXT("stretch") && uv != TEXT("repeat")) ||
+        !liberafx::ribbon::uvModeFromName(TCHAR_TO_UTF8(*uv), uvMode) ||
         !(*plane)->TryGetNumberField(TEXT("maxAge"), age) || !finiteFloat(age) ||
         !(*plane)->TryGetNumberField(TEXT("repeatLength"), repeat) || !finiteFloat(repeat) ||
+        !(*plane)->TryGetNumberField(TEXT("headLength"), headLength) || !finiteFloat(headLength) ||
+        !(*plane)->TryGetNumberField(TEXT("tailLength"), tailLength) || !finiteFloat(tailLength) ||
+        !(*plane)->TryGetNumberField(TEXT("headRatio"), headRatio) || !finiteFloat(headRatio) ||
+        !(*plane)->TryGetNumberField(TEXT("tailRatio"), tailRatio) || !finiteFloat(tailRatio) ||
+        !(*plane)->TryGetNumberField(TEXT("headU"), headU) || !finiteFloat(headU) ||
+        !(*plane)->TryGetNumberField(TEXT("tailU"), tailU) || !finiteFloat(tailU) ||
         !vector(*plane, TEXT("up"), 3, up.data()))
     {
         return false;
@@ -255,9 +263,10 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         if (ribbonMode != TEXT("single") && ribbonMode != TEXT("cross")) return false;
         definition.crossRibbon = ribbonMode == TEXT("cross");
     }
-    definition.options = {facing == TEXT("camera") ? 1u : 0u, uv == TEXT("repeat") ? 1u : 0u,
+    definition.options = {facing == TEXT("camera") ? 1u : 0u, uvMode,
         static_cast<float>(up[0]), static_cast<float>(up[1]), static_cast<float>(up[2]),
-        0, 0, 0, static_cast<float>(repeat)};
+        0, 0, 0, static_cast<float>(repeat), static_cast<float>(headLength), static_cast<float>(tailLength),
+        static_cast<float>(headRatio), static_cast<float>(tailRatio), static_cast<float>(headU), static_cast<float>(tailU)};
     const TArray<TSharedPtr<FJsonValue>>* points = nullptr;
     if (!(*plane)->TryGetArrayField(TEXT("points"), points) || points->Num() > 64)
     {
@@ -351,11 +360,24 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
     if (node->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows))
     {
         auto rowText = FString{};
-        if (!definition.renderGraph || rows->Num() != 4) return false;
+        // A list / history ribbon's Render Graph context, or (#92) applied on top of a particle topology.
+        if ((!definition.renderGraph && !definition.particles) || rows->Num() != 4) return false;
         for (auto row = 0; row < 4; ++row)
             if (!(*rows)[row].IsValid() || !(*rows)[row]->TryGetString(rowText) || !guid(rowText, definition.drawRows[row]))
                 return false;
         definition.hasDrawRows = true;
+    }
+    // #92: the producer CPU system's Draw Matrix rows place a particle topology in effect world.
+    const TArray<TSharedPtr<FJsonValue>>* sourceRows = nullptr;
+    if (node->TryGetArrayField(TEXT("sourceDrawMatrixRowNodeIds"), sourceRows))
+    {
+        auto rowText = FString{};
+        if (!definition.particles || sourceRows->Num() != 4) return false;
+        for (auto row = 0; row < 4; ++row)
+            if (!(*sourceRows)[row].IsValid() || !(*sourceRows)[row]->TryGetString(rowText) ||
+                !guid(rowText, definition.sourceDrawRows[row]))
+                return false;
+        definition.hasSourceDrawRows = true;
     }
     return validate(definition);
 }

@@ -22,7 +22,7 @@ Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result
 2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water**. Changing model loads its preset at the current grid; force nodes and World forces are kept, and Undo restores the previous settings.
 3. Set the grid (8 to 256 cells per side, 4,194,304 cells at most; 64³ by default) and the domain box in metres. Start small: 64³ owns about 36 MiB of GPU memory, 128³ about 288 MiB, and a scope's GPU budget is 256 MiB.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
-5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the effect origin, spanning `[0, size]` on each axis (Y up).
+5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
 6. Export the whole effect as `.lfxp` and play it in Unreal, Unity or Godot.
 
 | Model | Simulation | Volume renderer |

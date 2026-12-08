@@ -87,8 +87,9 @@ bool FLiberaAkiraFieldTest::RunTest(const FString &)
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        // Far apart: neither Field reaches the other effect's debris.
-        actor->SetActorLocation(FVector(i * 1000.0, 0, 0));
+        // Far apart: the plain copy's debris is drawn at its owner (Owner Matrix -> Draw Matrix in the
+        // fixture), 1000 away; the AkiraField effect stays at the origin, where its Field sits (#92).
+        actor->SetActorLocation(FVector(i == 0 ? 1000.0 : 0.0, 0, 0));
         auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;

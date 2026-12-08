@@ -148,7 +148,6 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? result : Report(result, "Owner matrix update failed: " + result + ".");
         }
 
-        private readonly double[] worldLanes = new double[16];
 
         public NativeResult SetOwnerMatrix(Matrix4x4 matrix)
         {
@@ -158,20 +157,40 @@ namespace LiberaFx.Unity
             return SetOwnerMatrix(values);
         }
 
-        // Opt-in automatic binding for moving previews and ordinary gameplay owners.
+        // Writes this GameObject's transform into the Owner Matrix now. Playback already does this before
+        // every advance; call it after moving the object when the new transform is needed sooner.
         public NativeResult SynchronizeOwnerTransform()
         {
             var current = host;
-            if (current == null) return NativeResult.NotReady;
-            for (var index = 0u; index < 256; index++)
-            {
-                var result = current.GetGameIoPortName(index, out var name);
-                if (result == NativeResult.InvalidArgument) return NativeResult.Ok;
-                if (result != NativeResult.Ok) return result;
-                if (name == "OwnerMatrix") return SetOwnerMatrix(transform.localToWorldMatrix);
-            }
-            return NativeResult.Ok;
+            return current == null ? NativeResult.NotReady : PublishOwnerMatrix(current);
         }
+
+        private NativeSpawnableHost ownerPortHost;
+        private bool ownerPortPresent;
+
+        private NativeResult PublishOwnerMatrix(NativeSpawnableHost current)
+        {
+            if (!ReferenceEquals(ownerPortHost, current))
+            {
+                ownerPortPresent = false;
+                for (var index = 0u; index < 256; index++)
+                {
+                    var result = current.GetGameIoPortName(index, out var name);
+                    if (result == NativeResult.InvalidArgument) break;
+                    if (result != NativeResult.Ok) return result;
+                    if (name == "OwnerMatrix") { ownerPortPresent = true; break; }
+                }
+                ownerPortHost = current;
+            }
+            if (!ownerPortPresent) return NativeResult.Ok;
+            var matrix = transform.localToWorldMatrix;
+            for (var row = 0; row < 4; row++)
+                for (var column = 0; column < 4; column++) ownerLanes[row * 4 + column] = matrix[row, column];
+            // NotReady: a Forced root no longer reads inputs.
+            return current.SetOwnerMatrix(ownerLanes);
+        }
+
+        private readonly double[] ownerLanes = new double[16];
 
         public NativeResult GetInstanceTarget(byte[] container, ulong instance, out ulong generation)
         {

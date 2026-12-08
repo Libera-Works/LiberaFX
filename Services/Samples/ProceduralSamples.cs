@@ -6,7 +6,10 @@ namespace LiberaFx.Services.Samples;
 /// <summary>Synthetic source graphs: no imported model, image, or engine resource mapping.</summary>
 public static class ProceduralSamples
 {
-    public static GraphSnapshot Create(string name)
+    public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), "Procedural" + name);
+
+    /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
+    internal static GraphSnapshot CreateAuthored(string name)
     {
         if (name is not ("Slash" or "Shockwave" or "Beam")) throw new ArgumentException("Unknown procedural sample.", nameof(name));
         var modelRecipe = new ProceduralRecipe

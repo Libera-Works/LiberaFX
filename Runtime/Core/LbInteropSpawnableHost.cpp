@@ -431,13 +431,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_owner_matrix(
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_world_matrix(
-    LiberaSpawnableHostHandle host, const double values[16]) {
-  if (!values)
-    return LIBERA_INVALID_ARGUMENT;
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_draw_matrix(
+    LiberaSpawnableHostHandle host, uint32_t source, const double values[16]) {
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
-    return native ? toLiberaResult(native->setWorldMatrix(values, 16))
+    return native ? toLiberaResult(native->setGpuFieldSourceDrawMatrix(source, values))
                   : LIBERA_INVALID_HANDLE;
   });
 }

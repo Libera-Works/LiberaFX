@@ -11,15 +11,19 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
-    public static GraphSnapshot Create(string name)
+    public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
+
+    /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
+    internal static GraphSnapshot CreateAuthored(string name)
     {
         if (!Names.Contains(name, StringComparer.Ordinal)) throw new ArgumentException("Unknown particle/fluid sample.", nameof(name));
         if (name == "Fireworks") return Fireworks();
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
+        if (name == "CpuTopologyRibbons") return TopologyRibbons();
         if (name == "AkiraField") return AkiraField();
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
@@ -122,6 +126,50 @@ public static partial class ParticleSamples
     }
 
     private const string RibbonGlowField = "Stream";
+
+    // #91: one CPU particle system per particle topology rule, side by side, each drawn by its own
+    // Ribbon Draw. Every system emits from the owner plus a sideways offset (Owner Matrix x Transform).
+    private static GraphSnapshot TopologyRibbons()
+    {
+        var root = new Builder();
+        var owner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
+        var topology = new Builder();
+        (string Name, string Rule, (string Id, string Type, object Value)[] Values, double[] Color, bool Fountain)[] rows =
+        [
+            ("Chain", "TopologyChain", [("maxSegment", "float", 1.5d)], [.35, .75, 1, 1], true),
+            ("Trail", "TopologyTrail", [("points", "int", 24), ("maxAge", "float", .6d)], [1, .6, .25, 1], true),
+            ("Spatial", "TopologySpatial", [("radius", "float", .9d), ("maxNeighbors", "int", 3)], [.55, 1, .45, 1], false),
+            ("Shortest Path", "TopologyShortestPath", [("radius", "float", 1.2d)], [1, .4, .85, 1], false),
+            ("Propagation", "TopologyPropagation", [("radius", "float", 1d)], [1, .9, .35, 1], false)
+        ];
+        for (var index = 0; index < rows.Length; index++)
+        {
+            var row = rows[index];
+            var system = root.System(row.Fountain, 0, row.Fountain ? 40 : 30, row.Fountain ? 1.6 : 2.5, row.Color, name: row.Name, size: .08).Node;
+            root.SetParameter(system, TopologyLayer.ProducerParameter, "string", row.Name);
+            var offset = root.Add("Transform", row.Name + " offset", ("position", "vector3", new double[] { (index - 2) * 4d, 0, 0 }));
+            var placed = root.Add("MatrixMultiply", row.Name + " emitter");
+            root.Wire(owner, placed, "parent", "value");
+            root.Wire(offset, placed, "local", "value");
+            root.Wire(placed, system, "emitterMatrix", "value");
+            var ribbon = row.Name + " ribbon";
+            root.Add("RibbonDraw", ribbon, (TopologyLayer.DrawParameter, "string", ribbon),
+                ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .05d),
+                ("tint", "vector4", new[] { row.Color[0], row.Color[1], row.Color[2], .9 }));
+            var source = topology.Add("TopologySource", row.Name, (TopologyLayer.SourceParameter, "string", row.Name));
+            var rule = topology.Add(row.Rule, row.Name + " rule", row.Values);
+            var output = topology.Add("TopologyOutput", ribbon, (TopologyLayer.OutputParameter, "string", ribbon));
+            topology.Wire(source, rule, TopologyLayer.DrawPort);
+            topology.Wire(rule, output, TopologyLayer.DrawPort);
+        }
+        root.Comment("CpuTopologyRibbons · one particle topology rule per system\n" +
+            "Left to right: Chain (birth order), Trail (each particle's past positions), Spatial (nearby particles), " +
+            "Shortest Path and Propagation. Open the World Topology graph to compare the rules; each Ribbon Draw names its topology.\n" +
+            "Preview: 60 FPS, frames 0–600.\n" +
+            "左から Chain・Trail・Spatial・Shortest Path・Propagation。World Topology グラフで規則を比べられます。");
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
+    }
 
     // W4 (world-layers.md §0, AKIRA): a force field swallows the debris around it. Its Field
     // remembers what came in (order and time), and the World Topology graph draws a tether from the
@@ -347,6 +395,7 @@ public static partial class ParticleSamples
         var state = Guid.NewGuid();
         var document = new LiberaFxProjectDocument
         {
+            FormatVersion = Project.ProjectFileService.FormatVersionFor(graph, [graph]),
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.Value,
                 node.X, node.Y, node.Curve, node.ChildGraph, node.Parameters)).ToList(),
@@ -470,6 +519,13 @@ public static partial class ParticleSamples
             var id = Add("FloatFCurve", name);
             _nodes[^1] = _nodes[^1] with { Curve = curve };
             return id;
+        }
+        public void SetParameter(Guid node, string id, string type, object value)
+        {
+            var index = _nodes.FindIndex(item => item.Id == node);
+            var parameters = (_nodes[index].Parameters ?? []).Where(item => item.Id != id).ToList();
+            parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
+            _nodes[index] = _nodes[index] with { Parameters = parameters };
         }
         public void Wire(Guid source, Guid target, string? input, string? output = null) =>
             _edges.Add(new(source, target, input, output));

@@ -9,10 +9,13 @@ public static class SpawnableGroupSchema
         "FloatX2" => 2,
         "FloatX3" => 3,
         "FloatX4" or "Color" => 4,
+        // Compiled as four Vector4 rows (SpawnInputMatrixLowering).
+        "Matrix" => 16,
         _ => throw new InvalidDataException($"Spawn input type '{portType}' is not supported.")
     };
     public static bool IsInput(GraphNodeKind kind) => kind.Value is
-        "SpawnInputFloat" or "SpawnInputBool" or "SpawnInputVector2" or "SpawnInputVector3" or "SpawnInputVector4" or "SpawnInputColor";
+        "SpawnInputFloat" or "SpawnInputBool" or "SpawnInputVector2" or "SpawnInputVector3" or "SpawnInputVector4" or "SpawnInputColor" or
+        SpawnInputMatrixLowering.KindName;
     public static bool IsSignalInput(GraphNodeKind kind) => kind.Value == "SpawnInputSignal";
     public static bool IsSignalOutput(GraphNodeKind kind) => kind.Value == "SpawnOutputSignal";
     public static bool IsLive(GraphNodeSnapshot input)
@@ -84,8 +87,9 @@ public static class SpawnableGroupSchema
         foreach (var node in child.Nodes.Where(node => IsInput(node.Kind)))
         {
             var inputDefinition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
+            // A Matrix input has no default value: unconnected, it is identity.
             var value = node.Parameters?.FirstOrDefault(item => item.Id == "value")?.Value
-                ?? inputDefinition.Parameters.Single(item => item.Id == "value").DefaultValue;
+                ?? inputDefinition.Parameters.SingleOrDefault(item => item.Id == "value")?.DefaultValue;
             inputs.Add(new GraphInputPortDefinition(PortId(node.Id), node.Name, node.PortType,
                 GraphPortCategory.Parameter, value));
         }

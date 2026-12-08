@@ -78,6 +78,8 @@ namespace LiberaFx.Unity
         // Ribbon with a Render Graph (Direct Draw Ribbon card): base64 LFRG and the Draw Matrix rows.
         public string renderGraph;
         public string[] drawMatrixRowNodeIds;
+        // #92: a particle topology's producer CPU system Draw Matrix rows (effect-world placement).
+        public string[] sourceDrawMatrixRowNodeIds;
         public string assetPath;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;

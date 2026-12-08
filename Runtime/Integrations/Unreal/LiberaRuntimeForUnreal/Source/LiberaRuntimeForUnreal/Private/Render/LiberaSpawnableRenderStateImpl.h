@@ -604,7 +604,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,
-        FMatrix44f& matrix, bool& connected, bool emitterBinding = false);
+        FMatrix44f& matrix, bool& connected, bool emitterBinding = false, bool effectSpace = false);
 
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.

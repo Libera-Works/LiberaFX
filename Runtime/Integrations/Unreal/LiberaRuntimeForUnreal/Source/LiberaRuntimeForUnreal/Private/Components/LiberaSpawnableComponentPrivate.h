@@ -71,9 +71,10 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, const ULiber
 {
     constexpr auto matrixName = "__LFX_CAMERA";
     constexpr auto validName = "__LFX_CAMERA_VALID";
-    auto usesMatrix = false, usesValid = false;
+    auto usesMatrix = false, usesValid = false, usesOwner = false;
     for (const auto& port : host.package().gameIoPorts)
     {
+        usesOwner = usesOwner || port.kind == static_cast<uint8>(liberafx::NamedIoKind::OwnerMatrix);
         if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
         usesMatrix = usesMatrix || port.name == matrixName;
         usesValid = usesValid || port.name == validName;
@@ -133,6 +134,23 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, const ULiber
             const auto value = valid ? 1.0 : 0.0;
             const auto result = host.setGameProperty(validName, &value, 1);
             if (result != liberafx::Result::Ok) return result;
+        }
+    }
+    // Owner Matrix: the owning actor's transform, written before every advance (#92). It is the only
+    // way an effect follows its actor; nothing applies the actor transform implicitly.
+    if (usesOwner)
+    {
+        if (auto* owner = effect.GetOwner())
+        {
+            auto* root = owner->GetRootComponent();
+            const auto matrix = (root ? root->GetComponentTransform() : owner->GetActorTransform()).ToMatrixWithScale();
+            auto lanes = std::array<double, 16>{};
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column)
+                    lanes[row * 4 + column] = matrix.M[column][row];
+            // A Forced (finished) root no longer reads inputs.
+            const auto result = host.setOwnerMatrix(lanes.data(), lanes.size());
+            if (result != liberafx::Result::Ok && result != liberafx::Result::NotReady) return result;
         }
     }
     return PublishLiberaQuality(host);

@@ -4,7 +4,8 @@ extends SceneTree
 # (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and AkiraField:
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
-# copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged .lfxp next to this script.
+# copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed .lfxp next to this script.
+# chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon Draw's own.
 
 
 func _initialize() -> void:
@@ -25,7 +26,7 @@ func run() -> void:
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
-	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged"]
+	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed"]
 	var players: Array = []
 	for name: String in names:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
@@ -64,6 +65,8 @@ func run() -> void:
 		if not check(vertices[i] > 0, "The " + names[i] + " ribbon draws geometry"):
 			return
 	if not check(vertices[9] > vertices[2] and vertices[9] > vertices[5], "The Merge draws both branches"):
+		return
+	if not check(vertices[10] == vertices[2], "Placement moves the Chain, not its shape"):
 		return
 	for player in players:
 		player.stop()

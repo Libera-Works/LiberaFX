@@ -85,8 +85,9 @@ Named Game I/O is available for packages:
   and is_color. Kinds are input_property, input_signal, output_property,
   output_signal and owner_matrix.
 * set_game_property(name, PackedFloat64Array) and fire_game_signal(name)
-  return Core result codes. set_owner_matrix(PackedFloat64Array) supplies a
-  package's owner-matrix input.
+  return Core result codes. The player feeds a package's Owner Matrix every
+  frame from the nearest Node3D ancestor's global transform (plus the preview
+  offset); set_owner_matrix(PackedFloat64Array) can still override it.
 * dispatch_signal(node_uuid) dispatches an authored root Signal node by UUID;
   it is separate from the named Game I/O signal input.
 * Connect to game_io_event(event). The event dictionary contains name,
@@ -160,7 +161,10 @@ billboarding is enabled by the authored setting. Rotation is applied as
 Godot-local Euler degrees. Direct instances synchronize their composed scope
 transform, scenario and visibility even while the player and SceneTree are
 paused. The nearest Node3D ancestor of the playback Node supplies the owner
-transform and visibility across the intervening non-spatial playback Node.
+visibility across the intervening non-spatial playback Node, and its global
+transform feeds the Owner Matrix. Nothing is placed at the owner implicitly:
+an unconnected Draw or Emitter Matrix is the world origin, so an effect follows
+its owner only through a wired Owner Matrix.
 Leaving the scene tree still stops playback. The root scope is named
 `LiberaFxRootScope`; a
 replacement started before the previous queued scope is freed receives a
@@ -179,7 +183,7 @@ The native renderer exposes resetRibbonHistories() for hosts implementing
 explicit discontinuous seeks. Normal player/debug advances are nonnegative;
 no public forward-seek API is provided here. Rendering failures are reported
 and hide the affected scope instead of leaving a stale ribbon visible.
-Visibility, owner transform and world scenario are synchronized to its owned
+Visibility and world scenario are synchronized to its owned
 RenderingServer instance. The playback Node3D scopes are retained; Ribbon
 Plane adds no scene-tree Node.
 Geometry and byte buffers are reserved once per effect instance and stay
@@ -229,13 +233,13 @@ and keeps its seven simulation fields and RGBA16F output on the GPU. The output
 is sampled directly by Godot through Texture2DRD and a premultiplied-alpha
 spatial material on a local XY plane; the fluid fields are not read back for
 presentation. A shared per-effect Node3D scope tracks the nearest spatial
-owner's full world transform and visibility. Each fluid uses a
+owner's visibility. Each fluid uses a
 RenderingServer instance RID (not a per-fluid scene Node or MeshInstance) and
 its exported 4x4 affine Draw Matrix, including translation, rotation, scale,
 and out-of-plane orientation. Like the existing GPU particle path, an exported
-Draw Matrix is authoritative world-space data and is applied as-is, not
-multiplied by the spatial owner's transform a second time. Without exported
-Draw Matrix rows, the plane follows the nearest spatial owner's world transform.
+Draw Matrix is authoritative world-space data and is applied as-is. Without
+exported Draw Matrix rows the plane sits at the world origin; wire Owner Matrix
+into Draw Matrix to follow the owner.
 The plane measures
 domainWidth*sizeScale by domainHeight*sizeScale and is centered on its local
 origin. The logical fluid grid is Y-up; the spatial material maps its output

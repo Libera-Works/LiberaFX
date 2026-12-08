@@ -119,13 +119,6 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
 
-                public NativeResult SetWorldMatrix(double[] values)
-                {
-                    if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
-                    fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_set_world_matrix(Alive, lanes);
-                }
-
                 public NativeResult SetOwnerMatrix(double[] values)
                 {
                     if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
@@ -469,8 +462,16 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
                             particles + offset, (uint)capacity, out written);
                 }
+                // #92: registered GPU source `source`'s Draw Matrix (16 lanes, row-major, translation at 3/7/11,
+                // effect space; null = identity): its points are captured into effect world through it.
+                internal NativeResult SetGpuFieldSourceDrawMatrix(uint source, double[] values)
+                {
+                    if (values != null && values.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (double* lanes = values)
+                        return Native.libera_spawnable_host_set_gpu_field_source_draw_matrix(Alive, source, values == null ? null : lanes);
+                }
                 // W6-3 / W8-5: GPU particle system `source` as a World Field source (no tags removes it);
-                // points are count xyz triples in effect space, ids one cell key per point.
+                // points are count xyz triples in simulation space, ids one cell key per point.
                 internal NativeResult SetGpuFieldSource(uint source, string[] tags, double[] points, ulong[] ids)
                 {
                     tags ??= Array.Empty<string>();

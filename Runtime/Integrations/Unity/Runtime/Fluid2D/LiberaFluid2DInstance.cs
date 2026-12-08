@@ -73,7 +73,8 @@ namespace LiberaFx.Unity
             LiberaFxRenderStatisticsCounter statistics)
         {
             this.owner = owner;
-            sourceToWorld = owner.localToWorldMatrix;
+            // Identity until the scope places it: an unconnected Draw Matrix is the host world origin.
+            sourceToWorld = Matrix4x4.identity;
             NodeId = prepared.nodeId;
             settings = prepared.settings;
             sizeScale = prepared.sizeScale;
@@ -297,17 +298,20 @@ namespace LiberaFx.Unity
             compute.Dispatch(kernel, (settings.width + 7) / 8, (settings.height + 7) / 8, 1);
         }
 
-        internal void UpdateTransform(Matrix4x4 connected, Matrix4x4? effectSpaceToWorld = null)
+        // placement: the fluid domain to Unity world (the coordinate basis times the Draw Matrix, identity when
+        // unconnected). effectSpaceToWorld: effect world to Unity world (the coordinate basis). The owner's
+        // transform is never applied implicitly.
+        internal void UpdateTransform(Matrix4x4 placement, Matrix4x4? effectSpaceToWorld = null)
         {
-            sourceToWorld = drawRows != null ? connected : owner.localToWorldMatrix;
-            effectToWorld = effectSpaceToWorld ?? owner.localToWorldMatrix;
+            sourceToWorld = placement;
+            effectToWorld = effectSpaceToWorld ?? Matrix4x4.identity;
             PlaceWorldForces();
             if (submission == null) return;
             submission.layer = owner.gameObject.layer;
             var scale = settings.ModelId == 2
                 ? new Vector3(settings.domainWidth * sizeScale, sizeScale, settings.domainHeight * sizeScale)
                 : new Vector3(settings.domainWidth * sizeScale, settings.domainHeight * sizeScale, 1);
-            submission.SetMatrix((drawRows != null ? connected : owner.localToWorldMatrix) * Matrix4x4.Scale(scale));
+            submission.SetMatrix(placement * Matrix4x4.Scale(scale));
             submission.enabled = true;
         }
 

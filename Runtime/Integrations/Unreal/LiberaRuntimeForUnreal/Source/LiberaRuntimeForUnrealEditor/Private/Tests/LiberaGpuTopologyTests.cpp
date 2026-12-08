@@ -57,7 +57,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
                             TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
-                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest")};
+                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-placed")};
     constexpr auto count = int32(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -108,6 +108,9 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
     FlushRenderingCommands();
+    // #92: mean built point (effect world) per fixture; gpu-chain-placed is gpu-chain drawn at (1000, 0, 0) by the
+    // system's Draw Matrix and lifted (0, 0, 500) by the Ribbon Draw's own.
+    FVector3f means[count] = {};
     for (auto i = 0; i < count; ++i)
     {
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), names[i], *effects[i]->LastError), effects[i]->LastError.IsEmpty());
@@ -150,7 +153,12 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         }
         TestTrue(FString::Printf(TEXT("%s points are finite with nonnegative widths"), names[i]), finite);
         TestTrue(FString::Printf(TEXT("%s u and the taper run along the strips"), names[i]), inStrip);
+        for (auto p = 0; p < shown; ++p) means[i] += FVector3f(points[p * 3]) / float(FMath::Max(shown, 1));
     }
+    const auto offset = means[count - 1] - means[1];
+    AddInfo(FString::Printf(TEXT("gpu-chain-placed - gpu-chain mean point: %s"), *offset.ToString()));
+    TestTrue(TEXT("The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon Draw Matrix)"),
+        FMath::Abs(offset.X - 1000) < 100 && FMath::Abs(offset.Y) < 100 && FMath::Abs(offset.Z - 500) < 100);
     return true;
 }
 #endif

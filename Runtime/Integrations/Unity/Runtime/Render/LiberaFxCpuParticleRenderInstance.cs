@@ -199,22 +199,14 @@ namespace LiberaFx.Unity
             }
             proceduralMaterial?.BindFragment(material);
             indices.Clear();
-            // Effect world (the Render Graph outputs) to Unity world, and the simulation-to-effect-world
-            // draw Matrix the Render Graph applies: the host world under an authored Matrix, else the
-            // scope's local space.
-            Matrix4x4 effectToWorld, drawMatrix;
-            if (definition.drawRows != null)
-            {
-                effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
-                drawMatrix = LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows);
-            }
-            else
-            {
-                effectToWorld = parent.localToWorldMatrix;
-                drawMatrix = Matrix4x4.identity;
-            }
+            // Effect world is the host world under the coordinate basis; an unconnected Draw Matrix is identity
+            // (the owner's transform is applied only when the graph wires Owner Matrix).
+            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+            var drawMatrix = definition.drawRows != null
+                ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
+                : Matrix4x4.identity;
             if (effectToWorld.determinant == 0)
-                throw new InvalidOperationException("CPU particle batch cannot use a singular owner transform.");
+                throw new InvalidOperationException("CPU particle batch cannot use a singular coordinate basis.");
             var total = (int)count;
             var customStride = renderGraph.CustomSlotCount;
             if (renderParticles.Length < total)

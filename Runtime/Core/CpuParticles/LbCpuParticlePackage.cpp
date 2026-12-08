@@ -96,7 +96,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 8) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 9) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -163,6 +163,16 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         if (version >= 5 && !readTags(reader, system->tags))
         {
             return Result::InvalidBinary;
+        }
+        // v9 (#92): the system's Draw Matrix rows, when connected; World Fields use them.
+        if (version >= 9)
+        {
+            auto hasDraw = std::uint8_t{};
+            if (!reader.u8(hasDraw) || hasDraw > 1) return Result::InvalidBinary;
+            system->hasDrawRows = hasDraw != 0;
+            if (system->hasDrawRows)
+                for (auto& row : system->drawRowIds)
+                    if (!reader.id(row) || !nonzero(row)) return Result::InvalidBinary;
         }
         systems.push_back(std::move(system));
     }

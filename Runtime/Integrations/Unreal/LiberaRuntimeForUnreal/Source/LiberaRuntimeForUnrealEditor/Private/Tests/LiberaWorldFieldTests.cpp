@@ -105,7 +105,8 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        // Effect axes = host axes, 1 host unit per metre: actor (3,0,0) is effect +3 X.
+        // Effect axes = host axes, 1 host unit per metre: actor (3,0,0) is effect +3 X. The fixtures wire
+        // Owner Matrix into each system's Draw Matrix, which places it in the World Field (#92).
         actor->SetActorLocation(FVector(i == 0 ? 0 : 3, 0, 0));
         auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;

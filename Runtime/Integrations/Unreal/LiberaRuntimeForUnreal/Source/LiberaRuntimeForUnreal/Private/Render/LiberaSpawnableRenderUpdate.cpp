@@ -1,5 +1,6 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "liberafx/LbWorldFieldPack.h"
 
 bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)
 {
@@ -87,8 +88,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         {
             auto* actor = Owner.GetOwner();
             auto* root = actor ? actor->GetRootComponent() : nullptr;
-            const auto transform = FTransform(Owner.EffectToHostMatrix() *
-                (root ? root->GetComponentTransform().ToMatrixWithScale() : FMatrix::Identity));
+            // Effect world -> host world is the effect basis only; the owner actor is never applied implicitly.
+            const auto transform = FTransform(Owner.EffectToHostMatrix());
             auto error = FString{};
             if (!instance->Procedural->Update([this, &instance](const liberafx::ribbon_adapter::Id& id,
                 double* output, uint8& width) -> LiberaResult
@@ -117,13 +118,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         {
             auto& plane = instance->Ribbons[planeIndex];
             auto cameraPosition = FVector::ZeroVector;
-            auto* actor = Owner.GetOwner();
-            auto* root = actor ? actor->GetRootComponent() : nullptr;
-            if (!root)
-            {
-                return Fail(TEXT("Ribbon actor root was destroyed externally."));
-            }
-            const auto transform = FTransform(Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale());
+            // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
+            // effect basis maps it to host world, without the owner actor's transform.
+            const auto transform = FTransform(Owner.EffectToHostMatrix());
             auto* overrideCamera = Owner.EffectCameraOverride.Get();
             auto* world = Owner.GetWorld();
             auto* controller = world ? world->GetFirstPlayerController() : nullptr;
@@ -256,10 +253,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     if (auto player = Owner.GetWorld()->GetFirstPlayerController(); player && player->PlayerCameraManager)
                     {
                         auto direction = player->PlayerCameraManager->GetCameraLocation() -
-                            (Owner.GetOwner()->GetActorTransform().TransformPosition(pose.GetLocation()));
+                            Owner.EffectToHostMatrix().TransformPosition(pose.GetLocation());
                         if (!direction.IsNearlyZero())
-                            pose.SetRotation(Owner.GetOwner()->GetActorQuat().Inverse() *
-                                FQuat::FindBetweenNormals(FVector::UpVector, direction.GetSafeNormal()));
+                            pose.SetRotation(FQuat::FindBetweenNormals(FVector::UpVector, direction.GetSafeNormal()));
                     }
                 auto frame = values.FindRef(frameId).X;
                 auto frameConnected = draw.Inputs.ContainsByPredicate(
@@ -312,12 +308,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     material->SetVectorParameterValue(target.Value, FLinearColor(tint->X, tint->Y, tint->Z, tint->W));
                 }
             auto* actor = Owner.GetOwner();
-            auto* root = actor ? actor->GetRootComponent() : nullptr;
             if (!actor)
             {
                 return Fail(TEXT("Native mesh rendering lost its actor owner."));
             }
-            const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
             const auto coordinates = Owner.EffectToHostMatrix();
             if (draw.bSprite && draw.bBillboard)
             {
@@ -330,7 +324,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             instance->DrawLocalTransforms[index] = pose;
             if (primitive)
             {
-                primitive->SetTransform(pose * rootTransform);
+                // The pose is already in host world: no implicit owner transform.
+                primitive->SetTransform(pose);
             }
         }
         if (!UpdateOpaqueDrawBatches(instance.Get()))
@@ -370,8 +365,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         auto* ownerActor = Owner.GetOwner();
         auto* ownerRoot = ownerActor ? ownerActor->GetRootComponent() : nullptr;
         if (!ownerActor) return Fail(TEXT("GPU presentation lost its actor owner."));
-        const auto ownerTransform = ownerRoot ? ownerRoot->GetComponentTransform() : ownerActor->GetActorTransform();
-        const auto ownerMatrix = FMatrix44f((Owner.EffectToHostMatrix() * ownerTransform.ToMatrixWithScale()).GetTransposed());
+        // Unconnected Draw Matrix = identity: effect world is host world under the effect basis, not the owner actor.
+        const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
         const auto visible = !ownerActor->IsHidden() && (!ownerRoot || ownerRoot->IsVisible());
         if (instance->GpuRuntimeNodeIds.Num() != instance->Gpu.Num() ||
             instance->GpuRuntimeIsFluid.Num() != instance->Gpu.Num())
@@ -402,6 +397,42 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     instance->Container, instance->Id, emitterMatrix, emitterConnected, true) ||
                 !gpu->SetEmitterTransform(emitterMatrix))
                 return Fail(TEXT("Emitter Matrix binding is invalid."));
+            // #92: World Fields map a GPU particle system's simulation space by its Draw Matrix, as rendering.
+            // Fluids already place their domain in effect world (DomainToEffect includes their Draw Matrix):
+            // their header and Collect points stay identity.
+            auto fieldMatrix = FMatrix44f::Identity;
+            auto fieldConnected = false;
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] &&
+                !ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
+                    instance->Container, instance->Id, fieldMatrix, fieldConnected, false, true))
+                return Fail(TEXT("GPU draw Matrix binding is invalid."));
+            double fieldDraw[16];
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column) fieldDraw[row * 4 + column] = fieldMatrix.M[row][column];
+            // #92: GPU topologies are built in effect world; each Ribbon Draw's own Draw Matrix (when connected)
+            // applies on top of the system's, which the runtime takes from its draw transform.
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->Effect && !gpu->Effect->GetTopologyDraws().IsEmpty())
+            {
+                TArray<FMatrix44f> topologyDraws;
+                for (const auto& draw : gpu->Effect->GetTopologyDraws())
+                {
+                    auto own = FMatrix44f::Identity;
+                    for (auto row = 0; row < draw.DrawRows.Num() && draw.DrawRows.Num() == 4; ++row)
+                    {
+                        auto value = FVector4{};
+                        auto width = int32{};
+                        const auto read = instance->Container.IsValid()
+                            ? Owner.ReadChildValue(instance->Container, instance->Id, draw.DrawRows[row], value, width)
+                            : Owner.ReadRootValue(draw.DrawRows[row], value, width);
+                        if (read != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
+                            return Fail(TEXT("GPU topology Draw Matrix row could not be read as a finite FloatX4."));
+                        for (auto column = 0; column < 4; ++column) own.M[row][column] = static_cast<float>(value[column]);
+                    }
+                    topologyDraws.Add(own);
+                }
+                if (!gpu->SetTopologyDrawTransforms(topologyDraws))
+                    return Fail(gpu->LastError.IsEmpty() ? TEXT("GPU topology Draw Matrix is invalid.") : gpu->LastError);
+            }
             {
                 // W6-1: World Fields the GPU particles read, as of this frame's native advance.
                 const uint32* words = nullptr;
@@ -409,7 +440,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (Owner.ReadWorldFieldGpuData(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
                         words, wordCount) != ELiberaRuntimeResult::Ok)
                     return Fail(TEXT("Cannot read the World Fields of GPU particles."));
-                gpu->SetWorldFieldData(words, wordCount);
+                auto consumer = TArray<uint32>(words, wordCount);
+                if (!consumer.IsEmpty() &&
+                    !liberafx::world_field_pack::setConsumerMatrix(consumer.GetData(), consumer.Num(), fieldDraw))
+                    return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
+                gpu->SetWorldFieldData(consumer.GetData(), consumer.Num());
             }
             if (const auto* fieldSource = gpu->GetFieldSource())
             {
@@ -439,6 +474,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     if (ids.IsEmpty()) GpuFieldSourcesWithPoints.Remove(source);
                     else GpuFieldSourcesWithPoints.Add(source);
                 }
+                if (Owner.SetGpuFieldSourceDrawMatrix(source, fieldDraw) != ELiberaRuntimeResult::Ok)
+                    return Fail(TEXT("Cannot place GPU particles in the World Field."));
             }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))
@@ -502,7 +539,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)),
                 triggeredBurst, !boundaryOnly && !instance->bGpuEmissionOpen});
         }
-        instance->PresentationRootTransform = ownerTransform;
+        instance->PresentationRootTransform = FTransform::Identity;
         instance->bHasPresentationRootTransform = true;
         instance->Previous = time;
     }

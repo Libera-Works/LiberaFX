@@ -833,7 +833,12 @@ void profiledRibbonNonuniformDistance()
     auto expectedColor = std::array<double, 5>{0, .5, 2.0 / 3, 5.0 / 6, 1};
     for (auto mode : {RibbonMode::Single, RibbonMode::Cross})
     {
-        for (auto uvMode = 0u; uvMode < 2; ++uvMode)
+        // #89: 3-Slice with head / tail 1 of 4 (Length 1, Ratio 0.25), head U 0.5 and tail U 0.25.
+        options.headLength = 1; options.tailLength = 1;
+        options.headRatio = 0.25f; options.tailRatio = 0.25f;
+        options.headU = 0.5f; options.tailU = 0.25f;
+        const auto sliced = std::array<double, 5>{0, 0.5, 0.625, 0.75, 1};
+        for (auto uvMode = 0u; uvMode < 4; ++uvMode)
         {
             options.uvMode = uvMode;
             assert(f.run(view, styles.data(), styles.size(), options, mode, profileWork) == Result::Ok);
@@ -847,7 +852,7 @@ void profiledRibbonNonuniformDistance()
                 assert(left.x == static_cast<float>(i) && right.x == left.x);
                 assert(std::abs((right.z - left.z) - expectedWidth[i]) < 1e-5);
                 assert(std::abs(left.r - expectedColor[i]) < 1e-5);
-                auto expectedU = uvMode == 0 ? i / 4.0 : i / 2.0;
+                auto expectedU = uvMode == 0 ? i / 4.0 : uvMode == 1 ? i / 2.0 : sliced[i];
                 assert(std::abs(left.u - expectedU) < 1e-6);
                 if (mode == RibbonMode::Cross)
                 {

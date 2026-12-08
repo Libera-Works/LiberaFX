@@ -151,6 +151,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
         topology.counterWords = neighbours ? 16u + capacity : 8u;
         topology.counters = buffer(device, std::uint64_t{topology.counterWords} * 4u);
+        topology.pointRows = buffer(device, 48u);
         auto format = Ref<RDTextureFormat>{};
         format.instantiate();
         format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
@@ -165,13 +166,15 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         view.instantiate();
         topology.output = device.texture_create(format, view);
         if (!topology.history.is_valid() || !topology.meta.is_valid() || !topology.points.is_valid() ||
-            !topology.segments.is_valid() || !topology.counters.is_valid() || !topology.output.is_valid())
+            !topology.segments.is_valid() || !topology.counters.is_valid() || !topology.output.is_valid() ||
+            !topology.pointRows.is_valid())
             return fail(error, "Could not allocate GPU topology buffers", Result::InsufficientWork);
         for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
         {
             auto bindings = TypedArray<RDUniform>{};
             for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
-                     {1, topology.history}, {2, topology.meta}, {3, topology.points}, {4, topology.segments}, {5, topology.counters}})
+                     {1, topology.history}, {2, topology.meta}, {3, topology.points}, {4, topology.segments}, {5, topology.counters},
+                     {6, topology.pointRows}})
                 bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
             topology.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
         }
@@ -206,6 +209,10 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         const auto& draw = draws[index];
         auto& topology = resources[index];
         if (device.buffer_clear(topology.counters, 0, topology.counterWords * 4u) != OK) return false;
+        auto rows = PackedByteArray{};
+        if (rows.resize(48) != OK) return false;
+        for (auto lane = 0u; lane < 12u; ++lane) putFloat(rows.ptrw() + lane * 4u, topology.pointsToEffect[lane]);
+        if (device.buffer_update(topology.pointRows, 0, 48, rows) != OK) return false;
         if (draw.custom() && !updateCustom(device, capacity, time, draw, topology)) return false;
         push.fill(0);
         auto* bytes = push.ptrw();
@@ -213,9 +220,10 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         const auto neighbours = draw.neighbours();
         putWords(bytes, {capacity, draw.packedRule(0), trail ? draw.trailPoints : neighbours ? draw.maxNeighbors : 1u,
             topology.pointCapacity, topology.pointCapacity,
-            std::clamp(draw.subdivisions, 1u, 16u), draw.planes(), draw.repeat ? 1u : 0u, topology.reset ? 1u : 0u});
+            std::clamp(draw.subdivisions, 1u, 16u), draw.planes(), draw.uvMode, topology.reset ? 1u : 0u});
         putFloats(bytes + 36, {time, draw.maxAge, draw.minDistance, draw.maxSegment, draw.tailWidth, draw.tailAlpha,
-            draw.width, draw.repeatLength});
+            draw.width});
+        putFloats(bytes + 64, {draw.uv[0], draw.uv[1], draw.uv[2], draw.uv[3]});
         putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], 0.0f,
             draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
@@ -311,10 +319,10 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
     }
 }
 
-void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const Transform3D& simToHost)
+void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const Transform3D& effectToHost)
 {
     for (auto& topology : resources)
-        if (topology.material.is_valid()) topology.material->set_shader_parameter("topology_sim_to_host", simToHost);
+        if (topology.material.is_valid()) topology.material->set_shader_parameter("topology_sim_to_host", effectToHost);
 }
 
 void detachTopologies(std::vector<GpuTopologyResources>& resources)
@@ -343,7 +351,7 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
             uniforms = RID{};
         }
         for (auto* resource : {&topology.history, &topology.meta, &topology.points, &topology.segments, &topology.counters,
-                 &topology.output})
+                 &topology.output, &topology.pointRows})
         {
             if (resource->is_valid()) device.free_rid(*resource);
             *resource = RID{};

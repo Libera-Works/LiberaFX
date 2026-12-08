@@ -17,6 +17,8 @@ namespace LiberaFx.Unity
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
         private uint[] worldFieldWords;
+        private uint[] consumerFieldWords; // worldFieldWords with one GPU system's Draw Matrix header (#92)
+        private readonly double[] fieldDrawLanes = new double[16];
         private readonly double startTime;
         private readonly Transform owner;
         private readonly List<LiberaFxDirectRenderNodeInstance> renderNodes =
@@ -42,6 +44,13 @@ namespace LiberaFx.Unity
             new Dictionary<LiberaGpuParticleRuntime, uint>();
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private GameObject scopeObject;
+        // Effect world to Unity world when no host is attached (the coordinate basis given at creation).
+        private Matrix4x4 creationEffectToHost = Matrix4x4.identity;
+
+        // Effect world is the host world under the coordinate basis; the owner's transform is never applied
+        // implicitly (an unconnected Emitter or Draw Matrix is identity, also in Spawnable scopes).
+        private Matrix4x4 EffectToHost(NativeInstance.NativeSpawnableHostBase host) =>
+            host != null ? host.CoordinateBasis.EffectToHostMatrix() : creationEffectToHost;
         private double previousLocalTime;
         // Local seconds of the current frame during which GPU emitters may still
         // create particles (host scopeEmissionEnd). Zero after Life Time/end.
@@ -71,7 +80,8 @@ namespace LiberaFx.Unity
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
                 instanceId, startTime, statistics)
             {
-                parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope
+                parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope,
+                creationEffectToHost = coordinateBasis?.EffectToHostMatrix() ?? Matrix4x4.identity
             };
             try
             {
@@ -86,15 +96,9 @@ namespace LiberaFx.Unity
                         ? "Libera FX Root GPU Scope"
                         : "Libera FX Spawnable GPU " + prepared.templateId + " #" + instanceId);
                     scope.scopeObject.layer = owner.gameObject.layer;
+                    // Parented only for lifetime, layer and visibility (hiding the owner hides the effect). Its
+                    // transform places nothing: every draw maps effect world with the coordinate basis alone.
                     scope.scopeObject.transform.SetParent(owner, false);
-                    if (coordinateBasis.HasValue)
-                    {
-                        var basis = coordinateBasis.Value.EffectToHostMatrix();
-                        var transform = scope.scopeObject.transform;
-                        transform.localRotation = Quaternion.LookRotation(basis.GetColumn(2), basis.GetColumn(1));
-                        var units = (float)coordinateBasis.Value.unitsPerMetre;
-                        transform.localScale = new Vector3(basis.determinant < 0 ? -units : units, units, units);
-                    }
                     scope.scopeObject.SetActive(false);
                 }
                 var renderParent = scope.scopeObject
@@ -320,8 +324,22 @@ namespace LiberaFx.Unity
                     var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
                     if (fields != NativeResult.Ok)
                         throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
-                    foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
+                    // #92: each GPU system samples in its simulation space, mapped by its Draw Matrix as rendering.
+                    // Fluids place their domain in effect world themselves and keep the identity header.
                     foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
+                    if (fieldWords > 0 && (consumerFieldWords == null || consumerFieldWords.Length < fieldWords))
+                        consumerFieldWords = new uint[worldFieldWords.Length];
+                    foreach (var gpu in gpuPrograms)
+                    {
+                        if (fieldWords > 0)
+                        {
+                            Array.Copy(worldFieldWords, consumerFieldWords, fieldWords);
+                            var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes);
+                            if (!SetWorldFieldConsumerMatrix(consumerFieldWords, fieldWords, draw))
+                                throw new InvalidOperationException("A GPU Draw Matrix cannot map World Fields (singular or not finite).");
+                        }
+                        gpu.SetWorldFieldData(consumerFieldWords, fieldWords);
+                    }
                 }
             }
             ApplyVolumes(host);
@@ -330,16 +348,15 @@ namespace LiberaFx.Unity
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
-                // The Render Graph applies the authored draw Matrix (its draw rows) in effect space;
-                // effect world is the host world under that Matrix, else the scope's local space.
-                var rows = gpuDrawTransforms[gpu].drawMatrixRowNodeBytes;
-                if (rows != null)
-                    gpu.SetRenderSpace(host.CoordinateBasis.EffectToHostMatrix(),
-                        ReadDrawTransform(host, rootScope, containerId, instanceId, rows));
-                else
-                    gpu.SetRenderSpace(scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix,
-                        Matrix4x4.identity);
+                // The Render Graph applies the authored draw Matrix (its draw rows, identity when unconnected) in
+                // effect space; effect world is the host world under the coordinate basis, never the owner's transform.
+                gpu.SetRenderSpace(EffectToHost(host),
+                    ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes));
                 var prep = gpuDrawTransforms[gpu];
+                // #92: each Ribbon Draw of these particles applies its own Draw Matrix (when connected) on top.
+                for (var index = 0; prep.topologyDraws != null && index < prep.topologyDraws.Length; ++index)
+                    gpu.SetTopologyDrawMatrix(index, ReadDrawTransform(host, rootScope, containerId, instanceId,
+                        prep.topologyDraws[index].DrawRowBytes));
                 // A stopped scope never samples or validates emission inputs again.
                 if (prep.spawnRateNodeBytes != null && gpuEmissionOpen)
                 {
@@ -369,12 +386,13 @@ namespace LiberaFx.Unity
                     }
                 }
             }
-            // A scope without a host (standalone fluid checks) keeps the fluid at its owner transform.
+            // Domain to world: the coordinate basis times the Draw Matrix (identity when unconnected). A scope
+            // without a host (standalone fluid checks) keeps the fluid at the host world origin.
             if (host != null)
                 foreach (var fluid in fluidPrograms)
                     fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
                         ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
-                        (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix) * host.CoordinateBasis.EffectToHostMatrix());
+                        host.CoordinateBasis.EffectToHostMatrix());
             previousLocalTime = localTime;
         }
 
@@ -544,6 +562,7 @@ namespace LiberaFx.Unity
                 var collected = registered && host.GpuFieldSourceCollected(source);
                 gpu.SetFieldReduceEnabled(collected);
                 var fresh = gpu.ConsumeFieldPoints(out var points, out var ids);
+                if (registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes); // follows a moving Draw Matrix
                 if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;
                 if (!collected)
                 {
@@ -554,7 +573,41 @@ namespace LiberaFx.Unity
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot hand GPU particles to the World Field: " + result + ".");
                 fieldSources[source] = ids.Length != 0;
+                if (!registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes);
             }
+        }
+
+        // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
+        private void PlaceFieldSource(NativeInstance.NativeSpawnableHostBase host, uint source, byte[][] drawRows)
+        {
+            var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, drawRows);
+            for (var row = 0; row < 4; row++)
+                for (var column = 0; column < 4; column++) fieldDrawLanes[row * 4 + column] = draw[row, column];
+            var result = host.SetGpuFieldSourceDrawMatrix(source, fieldDrawLanes);
+            if (result != NativeResult.Ok)
+                throw new InvalidOperationException("Cannot place GPU particles in the World Field: " + result + ".");
+        }
+
+        // Writes a consumer's Draw Matrix (effect space) and its inverse into a world_field::pack header
+        // (words 2..13 and 14..25), as liberafx/LbWorldFieldPack.h. False when singular or not finite.
+        internal static bool SetWorldFieldConsumerMatrix(uint[] words, int count, Matrix4x4 m)
+        {
+            if (words == null || count < 32) return false;
+            var d = (double)m.m00 * ((double)m.m11 * m.m22 - (double)m.m12 * m.m21)
+                - (double)m.m01 * ((double)m.m10 * m.m22 - (double)m.m12 * m.m20)
+                + (double)m.m02 * ((double)m.m10 * m.m21 - (double)m.m11 * m.m20);
+            if (double.IsNaN(d) || double.IsInfinity(d) || Math.Abs(d) < 1e-20) return false;
+            var inverse = m.inverse;
+            for (var row = 0; row < 3; row++)
+                for (var column = 0; column < 4; column++)
+                {
+                    var forward = m[row, column];
+                    var backward = inverse[row, column];
+                    if (float.IsNaN(forward) || float.IsInfinity(forward) || float.IsNaN(backward) || float.IsInfinity(backward)) return false;
+                    words[2 + row * 4 + column] = BitConverter.ToUInt32(BitConverter.GetBytes(forward), 0);
+                    words[14 + row * 4 + column] = BitConverter.ToUInt32(BitConverter.GetBytes(backward), 0);
+                }
+            return true;
         }
 
         // FNV-1a over the scope's container, instance id and the program's node id.

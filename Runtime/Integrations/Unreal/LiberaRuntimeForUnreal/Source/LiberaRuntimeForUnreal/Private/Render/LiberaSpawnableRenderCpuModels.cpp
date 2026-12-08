@@ -185,10 +185,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     auto* actor = Owner.GetOwner();
     auto* root = actor ? actor->GetRootComponent() : nullptr;
     if (!actor || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor or evaluator."));
-    // An actor without a root component draws at the actor transform.
-    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
-    // Simulation space -> host world, as for CPU sprites: the owner, or the authored Draw Matrix.
-    auto drawWorld = Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
+    // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
+    // origin under the effect basis; the owner actor's transform is never applied implicitly.
+    auto drawWorld = Owner.EffectToHostMatrix();
     if (!system.DrawRows.IsEmpty())
     {
         for (auto row = 0; row < 4; ++row)
@@ -271,6 +270,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
+    const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!system.ProceduralModel.IsEmpty())
     {
         auto error = FString{};

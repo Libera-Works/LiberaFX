@@ -162,7 +162,8 @@ internal static class ProceduralResourceTests
             finally { text.SelectedLanguage = originalLanguage; }
             workspace.CloseWorkspace(); window.Close();
             graph.PasteSnapshot(sample, 800, 0);
-            Require(graph.Nodes.Count == 8, "Copy/paste must retain and remap procedural producers and draws.");
+            // Both copies keep every node, the Owner Matrix included (#92).
+            Require(graph.Nodes.Count == 2 * sample.Nodes.Count, "Copy/paste must retain and remap procedural producers and draws.");
             Require(SpawnableGroupPackage.Compile(graph.CreateSnapshot()).RootRenderConfiguration.Length > 0,
                 "Pasted resource edges must compile in their new identities.");
         }

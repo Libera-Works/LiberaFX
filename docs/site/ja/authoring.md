@@ -54,6 +54,29 @@ Delay の秒数を変え、同じ範囲を再生します。最初の点火は�
 通常の Group はインスタンスの生成には使いません。共有アセットのロックは構造を
 保護するもので、インスタンスごとに設定する公開値には影響しません。
 
+<span id="world-placement"></span>
+## エフェクトをワールドに置く
+
+ゲーム側のオブジェクトの位置に暗黙に置かれることはありません。**Emitter
+Matrix** と **Draw Matrix** は、つながないとワールド原点です（Spawnable Group の
+中でも同じです）。エフェクトを再生するアクター・ノード・GameObject に追従させる
+には **Owner Matrix** をつなぎます。
+
+- CPU / GPU パーティクル：**Owner Matrix → Emitter Matrix**。パーティクルはワールド
+  空間でシミュレーションされるので、World Field やトポロジーもワールド位置で扱えます。
+- Fluid 2D・Fluid 3D・Direct Draw：**Owner Matrix → Draw Matrix**。
+
+Owner Matrix はどこにでも（エフェクトのグラフ、Graph Group、何段目の Spawnable
+Group でも）、いくつでも置けます。どれも同じオーナーを読みます。Unreal・Unity・
+Godot はオーナーから毎フレーム更新し、Spawnable Group の中でも常に現在の値を
+読みます。World Field の読み書きとパーティクルのトポロジーは、それぞれの
+システムの Draw Matrix を使います。同梱サンプルもこのようにつないであります。
+
+ほかの行列を Spawnable Group に渡すには、中に **スポーン入力（Matrix）** を置きます。
+Group に Matrix ピンが増え、入れ子の Spawnable Group にも渡せます。
+**生成時に固定** は生成した時点の値を保ち、**随時更新** は毎回の更新前に親の値を
+読みます。つながないと単位行列です。
+
 ## グラフをエンジンで再生する
 
 ソースを `.lfxproj` として保存します。エディターの **VFX を書き出す...** では

@@ -109,6 +109,8 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
+        // The fixtures place their systems through Owner Matrix -> Draw Matrix (#92): the GPU source's
+        // readback points reach the World Field through its Draw Matrix.
         actor->SetActorLocation(FVector(i == 0 ? 0 : 2, 0, 0));
         auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;

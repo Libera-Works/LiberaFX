@@ -20,7 +20,9 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaTopologyRibbonVerification.Active";
         // 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
         static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira",
-            "spatial", "shortest-path", "propagation", "sequential", "merged" };
+            "spatial", "shortest-path", "propagation", "sequential", "merged",
+            // #92: the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon Draw's own.
+            "chain-placed" };
         static LiberaFxSpawnableComponent[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-ribbon-verification.txt");
@@ -92,6 +94,7 @@ namespace LiberaFx.Unity.Editor
                 for (var i = 5; i < Names.Length; ++i)
                     Require(uploaded[i] > uploaded[0], $"The {Names[i]} ribbon draws geometry: " + report);
                 Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);
+                Require(uploaded[10] == uploaded[2], "Placement moves the Chain, not its shape: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon Draw\n");
                 Finish(null);
             }

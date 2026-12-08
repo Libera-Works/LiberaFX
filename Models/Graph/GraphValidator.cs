@@ -60,7 +60,9 @@ public static class GraphValidator
         var effectiveDefinitions = new Dictionary<Guid, GraphNodeDefinition>();
         foreach (var node in snapshot.Nodes)
         {
-            if (node is not null && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind) && depth != 0)
+            // Owner Matrix may sit in any Graph Group or Spawnable Group; compilation routes the one root port in.
+            if (node is not null && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind) && depth != 0 &&
+                !(OwnerMatrixLowering.IsNode(node.Kind) && (parentKind == GraphNodeKind.GraphGroup || parentKind == GraphNodeKind.SpawnableGroup)))
                 throw new InvalidDataException(insideSpawnable
                     ? "Shared Game I/O nodes must be in the root graph. Use dedicated Instance Input/Output nodes or Spawn Input/Output boundaries inside a Spawnable Group."
                     : "Game I/O nodes must be directly in the root graph.");

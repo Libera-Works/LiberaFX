@@ -997,7 +997,9 @@ public static class CpuParticleCompilationTests
             {
                 ChildGraph = child with { Nodes = child.Nodes.Select(s => s.Id != update.Id ? s : s with { ChildGraph = newUg }).ToArray() }
             }), transform],
-            Connections = [.. graph.Connections, new(transform.Id, system.Id, "emitterMatrix", "value")]
+            // Replaces the sample's Owner Matrix wire.
+            Connections = [.. graph.Connections.Where(e => !(e.TargetNodeId == system.Id && e.TargetPortId == "emitterMatrix")),
+                new(transform.Id, system.Id, "emitterMatrix", "value")]
         };
         GraphValidator.ValidateDocument(fullGraph);
         var pkg = SpawnableGroupPackage.Compile(fullGraph);

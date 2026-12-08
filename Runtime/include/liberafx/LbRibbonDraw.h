@@ -21,12 +21,20 @@ typedef struct LiberaRibbonPoint {
     float r, g, b, a;
 } LiberaRibbonPoint;
 
+/* U along a strip (#89, LbRibbonUv.h): uvMode 0 Stretch (0..1 over the length),
+   1 Tile (distance / repeatLength), 2 3-Slice Length (head and tail of
+   headLength / tailLength world units), 3 3-Slice Ratio (head and tail of
+   headRatio / tailRatio of the length). 3-Slice maps the head to U 0..headU,
+   the tail to 1 - tailU..1 and stretches the body between them. */
 typedef struct LiberaRibbonOptions {
     uint32_t facing; /* 0: fixed up, 1: camera position */
-    uint32_t uvMode; /* 0: stretch, 1: repeat */
+    uint32_t uvMode; /* LIBERA_RIBBON_UV_* */
     float upX, upY, upZ;
     float cameraX, cameraY, cameraZ;
-    float repeatLength;
+    float repeatLength;            /* Tile: > 0 */
+    float headLength, tailLength;  /* 3-Slice Length: >= 0 */
+    float headRatio, tailRatio;    /* 3-Slice Ratio: 0..1, sum <= 1 */
+    float headU, tailU;            /* 3-Slice: 0..1, sum <= 1 */
 } LiberaRibbonOptions;
 
 typedef struct LiberaRibbonCounts {
@@ -48,6 +56,8 @@ typedef struct LiberaRibbonHistory {
 #pragma pack(pop)
 
 enum { LIBERA_RIBBON_MAX_POINTS = 4096 };
+enum { LIBERA_RIBBON_UV_STRETCH = 0, LIBERA_RIBBON_UV_TILE = 1, LIBERA_RIBBON_UV_THREE_SLICE_LENGTH = 2,
+    LIBERA_RIBBON_UV_THREE_SLICE_RATIO = 3 };
 
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct
    positions is a successful empty draw. Counts are returned on insufficient

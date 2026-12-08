@@ -21,6 +21,66 @@ public static class RibbonDrawSchema
 
     public sealed record Point(double[] Position, double Width, double[] Color);
 
+    /// <summary>
+    /// #89: a Ribbon Draw's U mapping (LiberaRibbonOptions, LbRibbonUv.h). Mode 0 Stretch, 1 Tile,
+    /// 2 3-Slice (Length), 3 3-Slice (Ratio). Only the active mode's values are checked; the others
+    /// are written as neutral values (repeat length 1, the rest 0) so a hidden stale value never fails.
+    /// </summary>
+    public sealed record UvSettings(int Mode, double RepeatLength, double HeadLength, double TailLength,
+        double HeadRatio, double TailRatio, double HeadU, double TailU)
+    {
+        public static IReadOnlyList<string> Names { get; } = ["stretch", "tile", "threeSliceLength", "threeSliceRatio"];
+        public string Name => Names[Mode];
+
+        /// <summary>
+        /// The GPU topology's Uv constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0);
+        /// 3-Slice (head, tail, head U, tail U) with world lengths (Length) or fractions (Ratio); Stretch zeros.
+        /// </summary>
+        public double[] GpuParams => Mode switch
+        {
+            1 => [RepeatLength, 0, 0, 0],
+            2 => [HeadLength, TailLength, HeadU, TailU],
+            3 => [HeadRatio, TailRatio, HeadU, TailU],
+            _ => [0, 0, 0, 0]
+        };
+    }
+
+    private static UvSettings ReadUv(GraphNodeSnapshot node, GraphNodeDefinition definition)
+    {
+        var mode = Parameter(node, "uvMode", definition).GetInt32();
+        if (mode is < 0 or > 3)
+        {
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' has an unknown UV mode {mode}.");
+        }
+        double Read(string id, int active, double neutral) =>
+            mode == active || (active == 4 && mode >= 2) ? Number(Parameter(node, id, definition), id) : neutral;
+        var repeatLength = Read("repeatLength", 1, 1);
+        var headLength = Read("headLength", 2, 0);
+        var tailLength = Read("tailLength", 2, 0);
+        var headRatio = Read("headRatio", 3, 0);
+        var tailRatio = Read("tailRatio", 3, 0);
+        // 4: both 3-Slice modes.
+        var headU = Read("headU", 4, 0);
+        var tailU = Read("tailU", 4, 0);
+        if (repeatLength <= 0)
+        {
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}': Tile needs a positive repeat length.");
+        }
+        if (headLength < 0 || tailLength < 0)
+        {
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail lengths must be 0 or more.");
+        }
+        if (headRatio is < 0 or > 1 || tailRatio is < 0 or > 1 || headRatio + tailRatio > 1 + 1e-6)
+        {
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail ratios must be 0..1 and add up to 1 or less.");
+        }
+        if (headU is < 0 or > 1 || tailU is < 0 or > 1 || headU + tailU > 1 + 1e-6)
+        {
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail U must be 0..1 and add up to 1 or less.");
+        }
+        return new(mode, repeatLength, headLength, tailLength, headRatio, tailRatio, headU, tailU);
+    }
+
     private static JsonElement Parameter(GraphNodeSnapshot node, string id, GraphNodeDefinition? definition = null)
     {
         definition ??= GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
@@ -222,11 +282,7 @@ public static class RibbonDrawSchema
             Input(source, "width", "pointWidth", [pointWidth]);
             Input(source, "color", "pointColor", Vector(Parameter(source, "color"), 4, "color"));
         }
-        var repeatLength = Number(Parameter(node, "repeatLength", definition), "repeat length");
-        if (repeatLength <= 0)
-        {
-            throw new InvalidDataException("Repeat length must be positive.");
-        }
+        var uv = ReadUv(node, definition);
         var materialEntries = RenderNodeSchema.Read(definition, node.Parameters);
         var materialSlots = RenderNodeSchema.ReadMaterials(definition, node.Parameters);
         resources?.ValidateRenderNode(node.Id,
@@ -292,19 +348,22 @@ public static class RibbonDrawSchema
         var ribbonMode = crossRibbon ? "cross" : "single";
         var facing = !crossRibbon && cameraFacing ? "camera" : "fixedUp";
         var up = Vector(Parameter(node, "up", definition), 3, "up");
-        var uvMode = Parameter(node, "repeat", definition).GetBoolean() ? "repeat" : "stretch";
         object plane = particles is null
             ? new
             {
                 version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source!.Id,
-                points, capacity, maxAge, ribbonMode, facing, up, uvMode, repeatLength
+                points, capacity, maxAge, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
+                headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
+                tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU
             }
             : new
             {
                 version = 1, sourceKind = particles.Field >= 0 ? "field" : "particles",
                 // A Field topology has no system: the draw's own id keeps sourceNodeId nonzero.
                 sourceNodeId = particles.Field >= 0 ? node.Id : particles.System, field = particles.Field,
-                points, capacity, maxAge, ribbonMode, facing, up, uvMode, repeatLength,
+                points, capacity, maxAge, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
+                headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
+                tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU,
                 topology = new
                 {
                     rule = particles.Rule, trailPoints = particles.TrailPoints, maxAge = particles.MaxAge,
@@ -326,15 +385,26 @@ public static class RibbonDrawSchema
         string? renderGraph = null;
         Guid[]? drawMatrixRowNodeIds = null;
         if (node.ChildGraph is not null && particles is null)
-        {
             renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(node, resources).Binary);
+        // The Ribbon Draw's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
+        // list / history ribbon; on a particle or Field topology it applies on top of the producer's (#92).
+        if (renderGraph is not null || particles is not null)
+        {
             var rows = CpuEmitterMatrixLowering.RowIds(node.Id, "draw");
             if (nodes.ContainsKey(rows[0])) drawMatrixRowNodeIds = rows;
+        }
+        // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by
+        // CpuParticleCompilation when its Draw Matrix is connected; identity otherwise) place its particles first.
+        Guid[]? sourceDrawMatrixRowNodeIds = null;
+        if (particles is { Field: < 0, Gpu: false })
+        {
+            var rows = CpuEmitterMatrixLowering.RowIds(particles.System, "draw");
+            if (nodes.ContainsKey(rows[0])) sourceDrawMatrixRowNodeIds = rows;
         }
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
             proceduralTexture, proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
-            billboard = false, renderGraph, drawMatrixRowNodeIds };
+            billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds };
     }
 
     /// <summary>
@@ -379,22 +449,24 @@ public static class RibbonDrawSchema
         if (texture != "builtin:white" && resources?.HasResourceUse(node.Id, "assetPath", []) != true) EngineAssetPath.Validate(texture);
         var width = Number(Parameter(node, "width", definition), "width");
         var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
-        var repeatLength = Number(Parameter(node, "repeatLength", definition), "repeatLength");
-        var repeat = Parameter(node, "repeat", definition).GetBoolean();
-        if (width < 0 || (repeat && repeatLength <= 0) || !double.IsFinite(sizeScale) || sizeScale <= 0)
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' needs a width of 0 or more and a positive repeat length.");
+        var uv = ReadUv(node, definition);
+        if (width < 0 || !double.IsFinite(sizeScale) || sizeScale <= 0)
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' needs a width of 0 or more.");
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         return new(node.Id, route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
             width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
-            Vector(Parameter(node, "up", definition), 3, "up"), repeat, repeatLength,
+            Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
             Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
-            Custom = route.GpuProgram
+            Custom = route.GpuProgram,
+            // #92: the Ribbon Draw's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
+            DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
+                ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null
         };
     }
 }

@@ -264,7 +264,7 @@ systemId, nodeId, particleId, time, kind, width, values[4]
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。
 * 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `BeginUpdate()`（Unity）または `beginUpdate()`（C++）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは明示的にリセットしてください（Godot は `resetRibbonHistories()`）。
 * 幅と色には、保存した履歴ではなく、そのコピーに Draw の倍率を掛けます。
-* `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は長さ方向に 0〜1（または長さ ÷ Repeat length）、V は幅方向に 0〜1 です。
+* `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は Ribbon Draw の UV モードに従います（引き伸ばしは長さ方向に 0〜1、タイルは長さ ÷ 繰り返し長、または 3 スライス。[UV モード](ribbon-draw.md#uv-modes)を参照）。V は幅方向に 0〜1 です。
 
 ## エフェクトを拡張する
 

@@ -98,19 +98,8 @@ class FWorlds
             auto *component = next.Component.Get();
             if (component && component->SharedFrameIsCurrent(next.Host, next.Generation))
             {
-                // World Field (#82 W2): where this effect sits in the shared world,
-                // the owning actor's root (host units/axes; the host converts).
-                // FMatrix uses row vectors; the host takes column vectors, row-major.
-                if (const auto *actor = component->GetOwner())
-                {
-                    const auto *root = actor->GetRootComponent();
-                    const auto world =
-                        (root ? root->GetComponentTransform() : actor->GetActorTransform()).ToMatrixWithScale();
-                    double lanes[16];
-                    for (auto row = 0; row < 4; ++row)
-                        for (auto column = 0; column < 4; ++column) lanes[row * 4 + column] = world.M[column][row];
-                    next.Host->setWorldMatrix(lanes, 16);
-                }
+                // World Field (#92): effect world is host world under the basis; each system is placed by
+                // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).
                 if (count == 0) state->Basis = next.Host->coordinateBasis();
                 state->Indices[i] = count;
                 state->Frames[count++] = {next.Host, next.Time, next.Delta};

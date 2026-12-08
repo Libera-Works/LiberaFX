@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "fd40b0fb-fd1d-49e3-ade5-074c1703428b",
+      "Id": "9b74d648-20d9-458f-b811-0d00dd88b418",
       "Name": "GpuCurl100k",
       "Kind": "GpuParticle",
       "X": 0,
@@ -72,15 +72,7 @@
                   "type": "Float"
                 }
               ],
-              "resources": [
-                {
-                  "id": "billboardTexture",
-                  "kind": "Texture2D",
-                  "width": 0,
-                  "height": 0,
-                  "flowMap": null
-                }
-              ],
+              "resources": [],
               "kernels": [
                 {
                   "id": "spawn",
@@ -944,18 +936,16 @@
                   "id": "renderStep",
                   "kind": "RenderSprite",
                   "kernel": null,
-                  "resource": "billboardTexture"
+                  "resource": null
                 }
               ]
             },
             "positions": {},
             "drafts": {},
-            "resourceAssetPaths": {
-              "billboardTexture": "builtin:white"
-            },
+            "resourceAssetPaths": {},
             "rendererSettings": {
               "renderStep": {
-                "material": "builtin:unlit-alpha",
+                "material": "builtin:default-sprite-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
                 "spriteComposition": null,
@@ -971,7 +961,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "df3c3c87-a7a7-445b-943f-5c7d0a93f4f3",
+      "Id": "57ef6395-a235-406e-932c-2ccd60c4b71e",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 320,
@@ -999,17 +989,38 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
+    },
+    {
+      "Id": "03db3dfb-3ffb-07d8-ce31-11d22a04b6d3",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": -320,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
     }
   ],
-  "Connections": [],
+  "Connections": [
+    {
+      "SourceNodeId": "03db3dfb-3ffb-07d8-ce31-11d22a04b6d3",
+      "TargetNodeId": "9b74d648-20d9-458f-b811-0d00dd88b418",
+      "TargetPortId": "emitterMatrix",
+      "SourcePortId": "value"
+    }
+  ],
   "History": {
-    "RootId": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
-    "CurrentNodeId": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
-    "TimelineRevisionId": "424f2198-79a3-4e34-9433-117641076932",
+    "RootId": "1bedff3a-8903-410a-a0e4-298537b265dc",
+    "CurrentNodeId": "1bedff3a-8903-410a-a0e4-298537b265dc",
+    "TimelineRevisionId": "3c849c4d-d77a-46dd-b596-d0d3413f89ae",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
+        "Id": "1bedff3a-8903-410a-a0e4-298537b265dc",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuCurl100k",
@@ -1018,7 +1029,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "fd40b0fb-fd1d-49e3-ade5-074c1703428b",
+              "Id": "9b74d648-20d9-458f-b811-0d00dd88b418",
               "Kind": "GpuParticle",
               "Name": "GpuCurl100k",
               "X": 0,
@@ -1087,15 +1098,7 @@
                           "type": "Float"
                         }
                       ],
-                      "resources": [
-                        {
-                          "id": "billboardTexture",
-                          "kind": "Texture2D",
-                          "width": 0,
-                          "height": 0,
-                          "flowMap": null
-                        }
-                      ],
+                      "resources": [],
                       "kernels": [
                         {
                           "id": "spawn",
@@ -1959,18 +1962,16 @@
                           "id": "renderStep",
                           "kind": "RenderSprite",
                           "kernel": null,
-                          "resource": "billboardTexture"
+                          "resource": null
                         }
                       ]
                     },
                     "positions": {},
                     "drafts": {},
-                    "resourceAssetPaths": {
-                      "billboardTexture": "builtin:white"
-                    },
+                    "resourceAssetPaths": {},
                     "rendererSettings": {
                       "renderStep": {
-                        "material": "builtin:unlit-alpha",
+                        "material": "builtin:default-sprite-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
                         "spriteComposition": null,
@@ -1987,7 +1988,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "df3c3c87-a7a7-445b-943f-5c7d0a93f4f3",
+              "Id": "57ef6395-a235-406e-932c-2ccd60c4b71e",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 320,
@@ -2018,9 +2019,33 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
+            },
+            {
+              "Id": "03db3dfb-3ffb-07d8-ce31-11d22a04b6d3",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": -320,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
             }
           ],
-          "Connections": [],
+          "Connections": [
+            {
+              "SourceNodeId": "03db3dfb-3ffb-07d8-ce31-11d22a04b6d3",
+              "TargetNodeId": "9b74d648-20d9-458f-b811-0d00dd88b418",
+              "TargetPortId": "emitterMatrix",
+              "SourcePortId": "value"
+            }
+          ],
           "ExposedItems": null,
           "AutoDestroyWhenIdle": true,
           "WarmupTime": 0,

@@ -91,6 +91,9 @@ public:
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and
     // the outputs back to Unreal space. Without it, effect space is Unreal world space.
     bool SetRenderBasis(const liberafx::CoordinateBasis& basis);
+    // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
+    // entry). Topologies are built in effect world: this times the system's Draw Matrix.
+    bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
     // as of the native advance that precedes this tick. Null or empty clears them.

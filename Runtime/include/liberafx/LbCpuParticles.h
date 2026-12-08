@@ -58,16 +58,15 @@ public:
     // ordering is stable for the lifetime of this world.
     std::size_t systemCount() const noexcept;
     Result systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept;
-    // World Field (#82 W2). Owner thread, between steps. Matrices are row-major
-    // effect-to-world transforms with translation at [3], [7], [11].
+    // World Field (#82 W2). Owner thread, between steps. Fields resolve in effect world; each system
+    // maps its simulation space there by its Draw Matrix as of its last step (identity unconnected, #92).
     bool usesWorldFields() const noexcept;
     // §4.6: a published Field still lives at effect time `time` (Always, or a
     // Burst / Fade within its duration); it keeps the effect from ending idle.
     bool publishesFields(double time) const noexcept;
     // time: effect time of the instance (published Fields' time shape, §4.6).
-    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const std::array<double, 16>& world, double time = 0);
-    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const std::array<double, 16>& world,
-        double time = 0);
+    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time = 0);
+    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,

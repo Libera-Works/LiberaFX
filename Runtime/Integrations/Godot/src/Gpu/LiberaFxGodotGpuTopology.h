@@ -7,6 +7,7 @@
 #pragma once
 
 #include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbRibbonUv.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -36,10 +37,13 @@ struct GpuTopologyDraw {
     bool includeSelf = false;
     std::uint32_t subdivisions = 1;
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0;
-    float width = 1, repeatLength = 0, sizeScale = 1;
+    float width = 1, sizeScale = 1;
+    // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
+    std::uint32_t uvMode = 0;
+    std::array<float, 4> uv{};
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
-    bool cameraFacing = true, crossRibbon = false, repeat = false, additive = false;
+    bool cameraFacing = true, crossRibbon = false, additive = false;
     godot::Ref<godot::Texture2D> texture;
     // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
     // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).
@@ -47,6 +51,10 @@ struct GpuTopologyDraw {
     std::uint32_t customStride = 0, customLinkTo = 0, customWidth = 0, customColor = 0, customRegisters = 0;
     bool customWrap = false;
     std::vector<std::array<float, 4>> customInputs;
+    // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
+    // it applies on top of the system's Draw Matrix.
+    std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
+    bool hasDrawRows = false;
 
     auto custom() const -> bool { return rule == 7; }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
@@ -81,6 +89,10 @@ struct GpuTopologyResources {
     std::array<godot::RID, 3> customUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     bool reset = true;
+    // #92: rows 0..2 of simulation space -> effect world (the Ribbon Draw's Draw Matrix x the system's),
+    // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.
+    godot::RID pointRows;
+    std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 };
 
 // The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).
@@ -122,8 +134,8 @@ auto recordTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines
 void attachTopologies(godot::Node3D& root, bool topLevel, const std::vector<GpuTopologyDraw>& draws,
     std::vector<GpuTopologyResources>& resources);
 
-// Simulation space to the effect node (the applied draw Matrix with the basis conversion).
-void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const godot::Transform3D& simToHost);
+// Topology space (effect world, #92) to the effect node: the coordinate basis only.
+void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const godot::Transform3D& effectToHost);
 
 // Frees the visuals (main thread) and, on the render thread when device is set, the device objects.
 void detachTopologies(std::vector<GpuTopologyResources>& resources);

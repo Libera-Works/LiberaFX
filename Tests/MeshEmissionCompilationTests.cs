@@ -28,7 +28,9 @@ internal static class MeshEmissionCompilationTests
                 transformDefinition.PortType, transformDefinition.PortCategory, Parameters:
                 [new("position", "vector3", JsonSerializer.SerializeToElement(new[] { 10d, 2, -3 }))]);
             var moved = Evaluate(graph with { Nodes = [.. graph.Nodes, transform], Connections =
-                [.. graph.Connections, new(transform.Id, system.Id, "emitterMatrix", "value")] });
+                // Replaces the sample's Owner Matrix wire.
+                [.. graph.Connections.Where(e => !(e.TargetNodeId == system.Id && e.TargetPortId == "emitterMatrix")),
+                 new(transform.Id, system.Id, "emitterMatrix", "value")] });
             for (var lane = 0; lane < 3; ++lane)
                 Require(Math.Abs(moved[lane] - first[lane] - new[] { 10d, 2, -3 }[lane]) < 1e-8,
                     "Emitter Matrix must transform a deterministic mesh sample exactly once.");

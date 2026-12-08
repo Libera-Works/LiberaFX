@@ -140,10 +140,6 @@ public:
     Result instancePortName(const std::uint8_t containerId[16], std::size_t index,
                             const char*& name) const noexcept;
     Result setOwnerMatrix(const double* values, std::size_t width);
-    // World Field (#82 W2): where this effect sits in the shared world, as a
-    // row-major 4x4 effect-to-world transform in host coordinates. Identity by
-    // default. An EffectWorld reads it at the start of each advance.
-    Result setWorldMatrix(const double* values, std::size_t width);
     // EffectWorld use only: owner thread, before any host of the frame runs.
     void captureWorldFields(world_field::Frame& frame) const;
     void bindWorldFields(world_field::Frame* frame);
@@ -158,6 +154,10 @@ public:
     // Whether a Collect Libera Particles Field took GPU source `source` in the last advance.
     // Engines reduce and read back only while this is true (and once to find out).
     [[nodiscard]] bool gpuFieldSourceCollected(std::uint32_t source) const noexcept;
+    // #92: GPU source `source`'s Draw Matrix (simulation space -> effect world; row-major, translation
+    // at 3, 7, 11, effect space; null = identity). Kept until the source is removed. Effect world is
+    // the World Field's space: nothing places an effect implicitly.
+    Result setGpuFieldSourceDrawMatrix(std::uint32_t source, const double* values);
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

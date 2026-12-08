@@ -14,14 +14,15 @@
     { "name": "Linear", "kind": "sampler" }
   ],
   "constants": [
-    // Simulation space to host world (column vectors), and host translated world to clip.
+    // Topology space (effect world, #92) to host world (column vectors): the coordinate basis only;
+    // and host translated world to clip.
     { "name": "SimToHost", "type": "float4x4" },
     { "name": "ViewProjection", "type": "float4x4" },
     // xyz host world to translated world (added after SimToHost).
     { "name": "PreViewTranslation", "type": "float4" },
     // xyz camera in translated world.
     { "name": "Camera", "type": "float4" },
-    // xyz fixed up in simulation space (Facing 0).
+    // xyz fixed up in effect world (Facing 0).
     { "name": "Up", "type": "float4" },
     { "name": "Facing", "type": "uint" },
     { "name": "Planes", "type": "uint" },

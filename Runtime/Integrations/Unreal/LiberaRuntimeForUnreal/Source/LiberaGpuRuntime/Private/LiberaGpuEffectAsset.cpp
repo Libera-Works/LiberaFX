@@ -84,7 +84,8 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
         auto draw = FLiberaGpuTopologyDraw{};
         auto id = FString{}, rule = FString{}, texture = FString{};
         auto trailPoints = 0.0, subdivisions = 0.0;
-        float center[3]{}, tint[4]{}, up[3]{};
+        float center[3]{}, tint[4]{}, up[3]{}, uv[4]{};
+        auto uvMode = 0.0;
         if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.NodeId) || !draw.NodeId.IsValid() ||
             !object->TryGetStringField(TEXT("rule"), rule) ||
             (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial") && rule != TEXT("spatial") &&
@@ -94,15 +95,20 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
             !number(object, TEXT("maxAge"), 0, 1e6, draw.MaxAge) || !number(object, TEXT("maxSegment"), 0, 1e15, draw.MaxSegment) ||
             !number(object, TEXT("tailWidth"), 0, 1e6, draw.TailWidth) || !number(object, TEXT("tailAlpha"), 0, 1, draw.TailAlpha) ||
             !number(object, TEXT("minDistance"), 0, 1e6, draw.MinDistance) || !number(object, TEXT("width"), 0, 1e6, draw.Width) ||
-            !number(object, TEXT("repeatLength"), 0, 1e15, draw.RepeatLength) || !number(object, TEXT("sizeScale"), 1e-6, 10000, draw.SizeScale) ||
+            !number(object, TEXT("sizeScale"), 1e-6, 10000, draw.SizeScale) ||
+            !object->TryGetNumberField(TEXT("uvMode"), uvMode) || uvMode < 0 || uvMode > 3 ||
+            FMath::FloorToDouble(uvMode) != uvMode || !vector(object, TEXT("uvParams"), 4, uv) ||
+            !liberafx::ribbon::validGpuUv(uint32(uvMode), uv) ||
             !vector(object, TEXT("center"), 3, center) || !vector(object, TEXT("tint"), 4, tint) || !vector(object, TEXT("up"), 3, up) ||
             !object->TryGetBoolField(TEXT("cameraFacing"), draw.bCameraFacing) || !object->TryGetBoolField(TEXT("crossRibbon"), draw.bCrossRibbon) ||
-            !object->TryGetBoolField(TEXT("repeat"), draw.bRepeat) || !object->TryGetBoolField(TEXT("additive"), draw.bAdditive) ||
-            !object->TryGetStringField(TEXT("texture"), texture) || (draw.bRepeat && draw.RepeatLength <= 0))
+            !object->TryGetBoolField(TEXT("additive"), draw.bAdditive) ||
+            !object->TryGetStringField(TEXT("texture"), texture))
         {
             error = TEXT("Invalid GPU topology draw.");
             return false;
         }
+        draw.UvMode = uint32(uvMode);
+        draw.Uv = FVector4f(uv[0], uv[1], uv[2], uv[3]);
         draw.Rule = rule == TEXT("trail") ? 1u : rule == TEXT("radial") ? 2u : rule == TEXT("spatial") ? 3u
             : rule == TEXT("shortestPath") ? 4u : rule == TEXT("propagation") ? 5u : rule == TEXT("sequential") ? 6u : rule == TEXT("custom") ? 7u : 0u;
         // Neighbour rules and the Filter (GpuProgramDelivery.GpuTopologyDraw); zero for the other rules.
@@ -141,6 +147,26 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
         }
         draw.Center = FVector3f(center[0], center[1], center[2]);
         draw.Tint = FLinearColor(tint[0], tint[1], tint[2], tint[3]);
+        const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
+        if (object->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows))
+        {
+            auto rowText = FString{};
+            auto rowId = FGuid{};
+            if (rows->Num() != 4)
+            {
+                error = TEXT("Invalid GPU topology draw: its Draw Matrix needs four rows.");
+                return false;
+            }
+            for (const auto& row : *rows)
+            {
+                if (!row.IsValid() || !row->TryGetString(rowText) || !FGuid::Parse(rowText, rowId) || !rowId.IsValid())
+                {
+                    error = TEXT("Invalid GPU topology draw Matrix row.");
+                    return false;
+                }
+                draw.DrawRows.Add(rowId);
+            }
+        }
         draw.Up = FVector3f(up[0], up[1], up[2]);
         if (texture != TEXT("builtin:white"))
         {

@@ -124,10 +124,6 @@ public:
 
     LiberaSharedEffectWorld* shared_world();
     int prewarm_package(const PackedByteArray& bytes, int capacity = 256, int workers = 4);
-    // World Field (#82 W2/W8): where this effect sits in the shared world, the nearest
-    // Node3D ancestor's global transform (Godot units/axes; the host converts), as the
-    // render root scope follows. Without one the effect stays at the world origin.
-    void syncWorldMatrix();
     SpawnableHost* shared_host(uint64_t generation, uint64_t revision);
     int complete_shared(uint64_t generation, double elapsed, Result result);
 
@@ -288,6 +284,7 @@ private:
     static String ioKindName(std::uint8_t kind);
 
     Result updateCurrentCamera(SpawnableHost& host) const;
+    Result publishOwnerMatrix(SpawnableHost& host) const;
 
 
     static auto hasCpuPrograms(const SpawnablePackage& package) -> bool
@@ -314,6 +311,7 @@ private:
 
     std::unique_ptr<Playback> playback_;
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
+    godot::Vector3 previewOffset_{};
     double timeScale_ = 1;
     bool paused_ = false;
     host::PlaybackHost completedCpuEventHost_;

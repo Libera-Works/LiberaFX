@@ -25,7 +25,7 @@ translation_url: /cpu-particles/
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU Particle** を選ぶと、インスペクターで **パーティクル上限**・**Seed**・キューの容量を設定できます。ピンには **Emitter Matrix**（Emitter の位置）と **Draw Matrix**（描く位置）をつなぎます。生まれる数は、ここではなく Emission ステージで決めます。
+**CPU Particle** を選ぶと、インスペクターで **パーティクル上限**・**Seed**・キューの容量を設定できます。ピンには **Emitter Matrix**（Emitter の位置）と **Draw Matrix**（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **Owner Matrix → Emitter Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
 [![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 

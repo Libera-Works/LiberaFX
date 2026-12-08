@@ -111,6 +111,9 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
         rootName = "LiberaFxRootScope_" + godot::String::num_uint64(suffix++);
     }
     root_->set_name(rootName);
+    // Effect world is host world under the coordinate frame only: the owner's transform never applies
+    // (an unconnected Draw Matrix is identity). The owner only keeps the scope's lifetime and visibility.
+    root_->set_as_top_level(true);
     owner.add_child(root_);
     root_->set_transform(frame);
     root_->setRenderer(this);

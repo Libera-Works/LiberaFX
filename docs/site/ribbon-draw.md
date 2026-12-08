@@ -58,11 +58,30 @@ Pick a name under **Topology** in the Inspector. The list shows every ◆ topolo
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
-| Repeat UV | off | Off: the texture stretches over the whole length. On: it repeats every **Repeat length**. |
-| Repeat length | 1 | Length of one texture repeat, in scene units. |
+| UV mode | Stretch | How the texture runs along the ribbon. See [UV modes](#uv-modes). |
+| Repeat length | 1 | Tile: length of one texture repeat, in scene units. |
+| Head length / Tail length | 1 / 1 | 3-Slice (Length): length of the head and the tail, in scene units. |
+| Head ratio / Tail ratio | 0.25 / 0.25 | 3-Slice (Ratio): the head and the tail as a fraction of the ribbon's length (0–1 each, 1 or less together). |
+| Head U end (3-Slice) | 0.25 | 3-Slice: the head uses the texture from U 0 to this value. |
+| Tail U width (3-Slice) | 0.25 | 3-Slice: the tail uses the last part of the texture, from U 1 − this value to 1. Head U end and Tail U width add up to 1 or less. |
 | Additive (GPU particles) | off | Blends a GPU particle's ribbon additively. |
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
+
+## UV modes
+
+U runs along the ribbon, from its start (the oldest point, or the tail of a topology strip) to its end. V runs across it, 0 to 1.
+
+| UV mode | U along the ribbon |
+|---|---|
+| Stretch | 0 to 1 over the whole length. The texture stretches as the ribbon grows. |
+| Tile | Distance / **Repeat length**. The texture repeats at a fixed size. |
+| 3-Slice (Length) | The head (**Head length**) shows U 0 to **Head U end**, the tail (**Tail length**) shows 1 − **Tail U width** to 1, and the body between them stretches over the rest. The head and tail keep their size while the ribbon grows. |
+| 3-Slice (Ratio) | Like 3-Slice (Length), but the head and the tail are **Head ratio** and **Tail ratio** of the ribbon's length. |
+
+In 3-Slice (Length), when the head and the tail together are longer than the ribbon, both shrink in proportion. Use 3-Slice for a texture with a distinct start and end, such as a slash with a sharp tip and a soft tail.
+
+Only the settings of the chosen mode can be edited; the Inspector greys out the others.
 
 ## Lifetime
 

@@ -49,6 +49,9 @@ struct Fluid3DFieldSource final {
     std::uint32_t id = 0;
     const std::vector<std::string>* tags = nullptr;
     std::shared_ptr<gpu_detail::GpuFieldReadbackState> readback;
+    // #92: simulation -> effect world (row-major, 16 lanes); null = identity (a Fluid 3D's Collect points
+    // are already in effect world through its DomainToEffect).
+    const float* drawRows = nullptr;
 };
 
 void registerFluid3DClasses();
@@ -62,7 +65,6 @@ public:
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error) -> Result;
-    void setPreviewOffset(const godot::Vector3& offset);
     auto isEmpty() const noexcept -> bool;
     // GPU particle volume fields: the producer's Published grid and the consumer mapping rows
     // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).

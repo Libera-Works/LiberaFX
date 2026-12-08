@@ -296,12 +296,16 @@ public:
         SIZE_T capacity, SIZE_T& written) const;
     // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
     // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
-    // Valid until the next native advance.
+    // Valid until the next native advance. Bound in effect world: set each consumer's Draw Matrix in a copy
+    // (liberafx/LbWorldFieldPack.h) before uploading it (#92).
     ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
     // W6-3: GPU particle system `source` as a World Field source (points: effect-space xyz triples,
     // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
     ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
     bool IsGpuFieldSourceCollected(uint32 source) const;
+    // #92: the registered source's Draw Matrix (16 doubles, row-major, translation at 3/7/11, effect space;
+    // null = identity): its points are captured into effect world through it.
+    ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.

@@ -172,7 +172,7 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     for (auto& emitter : emitters)
         if (emitter.fieldReadback)
             items.push_back({fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId), &emitter.fieldSource.tags,
-                emitter.fieldReadback});
+                emitter.fieldReadback, emitter.renderRows.data() + 16});
     for (auto& item : items)
     {
         const auto source = item.id;
@@ -200,6 +200,12 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
             if (ids.empty()) fieldSourcesWithPoints.erase(source);
             else fieldSourcesWithPoints.insert(source);
         }
+        // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
+        auto draw = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (item.drawRows)
+            for (auto index = 0; index < 16; ++index) draw[index] = item.drawRows[index];
+        if (host.setGpuFieldSourceDrawMatrix(source, draw.data()) != Result::Ok)
+            return fail(error, "Cannot place GPU particles in the World Field", Result::NotReady);
     }
     for (auto item = fieldSources.begin(); item != fieldSources.end();)
     {

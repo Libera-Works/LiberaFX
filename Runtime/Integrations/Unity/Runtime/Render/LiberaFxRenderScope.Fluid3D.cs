@@ -29,7 +29,8 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        // domain -> world: the Draw Matrix (world space when exported) or the effect space of the scope.
+        // domain -> world: the coordinate basis times the Draw Matrix (identity when unconnected). The owner's
+        // transform is never applied implicitly.
         private void ApplyVolumes(NativeInstance.NativeSpawnableHostBase host)
         {
             if (host == null || volumePrograms.Count == 0) return;
@@ -40,13 +41,11 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Cannot read the World Fields of a Fluid 3D: " + fields + ".");
                 foreach (var volume in volumePrograms) volume.SetWorldFieldData(worldFieldWords, fieldWords);
             }
-            var effectToWorld = (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix) *
-                host.CoordinateBasis.EffectToHostMatrix();
+            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
             var shown = owner && owner.gameObject.activeInHierarchy;
             foreach (var volume in volumePrograms)
-                volume.UpdateTransform(volume.DrawRows != null
-                    ? host.CoordinateBasis.EffectToHostMatrix() * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows)
-                    : effectToWorld, effectToWorld, shown);
+                volume.UpdateTransform(effectToWorld * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows),
+                    effectToWorld, shown);
         }
 
         // As the GPU particle systems: register, enable Collect while a Field takes the tags, hand fresh points over.

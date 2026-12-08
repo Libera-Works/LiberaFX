@@ -16,14 +16,14 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 335 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 336 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
   - [Lifecycle (15)](#family-7)
-  - [Spawnable Group (17)](#family-16)
+  - [Spawnable Group (18)](#family-16)
     - [Instance events and age (3)](#family-16-scope)
-    - [Spawnable inputs (7)](#family-16-inputs)
+    - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (7)](#family-16-outputs)
   - [Logic (6)](#family-8)
   - [Emission (5)](#family-group-emission)
@@ -286,6 +286,16 @@ This reference covers 335 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Float`
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
+  - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
+
+<span id="node-spawninputmatrix"></span>
+##### Spawn Input (Matrix)
+
+`SpawnInputMatrix` — Adds an input pin to this Spawnable. Capture at spawn freezes its initial value; Live reads the parent's value before each update and OnStart. Life Time is still captured only once.
+
+- **Inputs:** None
+- **Outputs:** Implicit definition port: `Matrix`
+- **Settings and defaults:**
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
 
 <span id="node-spawninputsignal"></span>
@@ -2355,8 +2365,14 @@ This reference covers 335 built-in authoring definitions. Some typed variants ar
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
-  - Repeat UV `repeat` (`bool`): `false`
+  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio)
   - Repeat length `repeatLength` (`float`): `1`
+  - Head length `headLength` (`float`): `1`
+  - Tail length `tailLength` (`float`): `1`
+  - Head ratio (0-1) `headRatio` (`float`): `0.25`
+  - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
+  - Head U end (3-Slice) `headU` (`float`): `0.25`
+  - Tail U width (3-Slice) `tailU` (`float`): `0.25`
   - Additive (GPU particles) `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>

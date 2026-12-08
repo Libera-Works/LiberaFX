@@ -1,0 +1,92 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// Spawn Input (Matrix): a Matrix pin on a Spawnable Group, at any depth (root -> Spawnable -> Spawnable).
+/// Spawn inputs carry at most four lanes, so compilation splits it into four Spawn Input (Vector4) rows with
+/// the same binding mode, recomposed inside the group; outside, the wired Matrix is broken into rows that
+/// each pass through a FloatX4 (a spawn input binds one value node). Unconnected, the rows are identity.
+/// </summary>
+public static class SpawnInputMatrixLowering
+{
+    public const string KindName = "SpawnInputMatrix";
+    private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
+
+    public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
+
+    public static GraphSnapshot Lower(GraphSnapshot graph) => Contains(graph) ? Scope(graph) : graph;
+
+    private static bool Contains(GraphSnapshot graph) =>
+        graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Contains(child));
+
+    private static GraphSnapshot Scope(GraphSnapshot graph)
+    {
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        for (var index = 0; index < nodes.Count; index++)
+        {
+            var group = nodes[index];
+            if (group.ChildGraph is not { } child || !Contains(child)) continue;
+            child = Scope(child);
+            if (group.Kind != GraphNodeKind.SpawnableGroup || !child.Nodes.Any(node => IsNode(node.Kind)))
+            {
+                nodes[index] = group with { ChildGraph = child };
+                continue;
+            }
+            var inner = new List<GraphNodeSnapshot>();
+            var innerEdges = child.Connections.ToList();
+            foreach (var input in child.Nodes)
+            {
+                if (!IsNode(input.Kind)) { inner.Add(input); continue; }
+                var binding = input.Parameters?.FirstOrDefault(item => item.Id == "bindingMode")?.Value
+                    ?? JsonSerializer.SerializeToElement(0);
+                var compose = Create("MatrixCompose", Derived(input.Id, "compose"), input.Name, input.X, input.Y);
+                var outer = edges.SingleOrDefault(edge => edge.TargetNodeId == group.Id &&
+                    edge.TargetPortId == SpawnableGroupSchema.PortId(input.Id));
+                GraphNodeSnapshot? split = null;
+                if (outer is not null)
+                {
+                    edges.Remove(outer);
+                    split = Create("MatrixBreak", Derived(group.Id, input.Id, "break"), $"{group.Name}: {input.Name}", group.X, group.Y);
+                    nodes.Add(split);
+                    edges.Add(new(outer.SourceNodeId, split.Id, "matrix", outer.SourcePortId));
+                }
+                for (var row = 0; row < 4; row++)
+                {
+                    var identity = Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray();
+                    var lane = Create("SpawnInputVector4", Derived(input.Id, $"row{row}"), $"{input.Name} row {row}", input.X, input.Y,
+                        new NodeParameterSnapshot("value", "vector4", JsonSerializer.SerializeToElement(identity)), new NodeParameterSnapshot("bindingMode", BindingEnum, binding));
+                    inner.Add(lane);
+                    innerEdges.Add(new(lane.Id, compose.Id, $"row{row}"));
+                    if (split is null) continue;
+                    var pass = Create("FloatX4", Derived(group.Id, input.Id, $"pass{row}"), $"{group.Name}: {input.Name} row {row}",
+                        group.X, group.Y);
+                    nodes.Add(pass);
+                    edges.Add(new(split.Id, pass.Id, null, $"row{row}"));
+                    edges.Add(new(pass.Id, group.Id, SpawnableGroupSchema.PortId(lane.Id)));
+                }
+                inner.Add(compose);
+                innerEdges = innerEdges.Select(edge => edge.SourceNodeId == input.Id
+                    ? edge with { SourceNodeId = compose.Id, SourcePortId = "value" } : edge).ToList();
+            }
+            nodes[index] = group with { ChildGraph = child with { Nodes = inner.ToArray(), Connections = innerEdges.ToArray() } };
+        }
+        return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
+    private static GraphNodeSnapshot Create(string typeName, Guid id, string name, double x, double y,
+        params NodeParameterSnapshot[] parameters)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+        return new(id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    private static Guid Derived(Guid id, string role) => Derived(id, Guid.Empty, role);
+
+    private static Guid Derived(Guid group, Guid input, string role) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.spawn-matrix:{group:D}:{input:D}:{role}")).AsSpan(0, 16));
+}

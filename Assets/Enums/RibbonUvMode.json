@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "864fea49-8719-4c36-a7d1-1f3000000e01",
+  "namespace": "LiberaFx",
+  "name": "RibbonUvMode",
+  "values": [
+    {
+      "value": 0,
+      "name": "Stretch",
+      "displayNameKey": "Ribbon.UvMode.Stretch"
+    },
+    {
+      "value": 1,
+      "name": "Tile",
+      "displayNameKey": "Ribbon.UvMode.Tile"
+    },
+    {
+      "value": 2,
+      "name": "ThreeSliceLength",
+      "displayNameKey": "Ribbon.UvMode.ThreeSliceLength"
+    },
+    {
+      "value": 3,
+      "name": "ThreeSliceRatio",
+      "displayNameKey": "Ribbon.UvMode.ThreeSliceRatio"
+    }
+  ]
+}

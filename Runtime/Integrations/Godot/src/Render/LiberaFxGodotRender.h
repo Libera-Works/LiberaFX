@@ -66,7 +66,6 @@ public:
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
     void synchronizePresentation(bool exiting = false);
-    void setPreviewOffset(const godot::Vector3& offset);
     // Call before an explicit non-contiguous seek; backwards time also resets automatically.
     void resetRibbonHistories();
 

@@ -24,7 +24,7 @@ These are editor captures of a new CPU Particle. Open an image at full size to r
 
 ### 1. Parent graph: place the particle
 
-Select **CPU Particle** to set **Particle capacity**, **Seed** and the queue size in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). How many particles are born is set in the Emission stage, not here.
+Select **CPU Particle** to set **Particle capacity**, **Seed** and the queue size in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). Both are the world origin when unconnected; wire **Owner Matrix → Emitter Matrix** to emit from the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). How many particles are born is set in the Emission stage, not here.
 
 [![Parent graph with a CPU Particle and its Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
 

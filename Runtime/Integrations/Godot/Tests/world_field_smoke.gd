@@ -29,6 +29,7 @@ func run() -> void:
 		# Root GPU particles (the Crystal's) need a manually ended root, as on Unreal.
 		bytes[24] = 0
 		var holder := Node3D.new()
+		# The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
 		holder.position = Vector3(3.0 * i, 0, 0)
 		root.add_child(holder)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")

@@ -50,8 +50,7 @@ struct FluidState final {
     Ref<Texture2DRD> colorTexture;
     Ref<Mesh> mesh;
     Ref<ShaderMaterial> material;
-    Transform3D drawTransform;
-    bool drawMatrixIsWorld = false; // Exported GPU Draw Matrices are already world-space.
+    Transform3D drawTransform; // Host world: the Draw Matrix (identity when unconnected) under the coordinate basis.
     RID drawItem;
 };
 
@@ -145,7 +144,6 @@ struct PackageFluid2DRenderer::Impl {
     std::vector<std::unique_ptr<FluidState>> active;
     Ref<Shader> shader;
     std::uint64_t rootNodeId = 0;
-    Vector3 previewOffset;
     RenderingServer* server = nullptr;
     std::uint64_t reservedBytes = 0;
 
@@ -159,7 +157,6 @@ struct PackageFluid2DRenderer::Impl {
         }
         auto state = std::make_unique<FluidState>();
         state->program = program;
-        state->drawMatrixIsWorld = program.hasMatrix;
         if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
             return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
         }
@@ -251,8 +248,7 @@ struct PackageFluid2DRenderer::Impl {
         const auto world = root.get_world_3d();
         server->instance_set_scenario(state.drawItem,
             world.is_valid() ? world->get_scenario() : RID{});
-        server->instance_set_transform(state.drawItem,
-            root.get_global_transform() * state.drawTransform);
+        server->instance_set_transform(state.drawItem, state.drawTransform);
         server->instance_geometry_set_cast_shadows_setting(state.drawItem,
             RenderingServer::SHADOW_CASTING_SETTING_OFF);
         server->instance_set_visible(state.drawItem, false);
@@ -531,7 +527,6 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             return result;
         }
         state->drawTransform = transform;
-        state->drawMatrixIsWorld = state->program.hasMatrix;
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
         Fluid2DFrame frame{};
@@ -546,8 +541,8 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             continue;
         }
         // World forces (world-layers.md §4.6): this scope's World Fields as of this frame's advance,
-        // and the domain (centred metres) placed in effect space: effect -> world is the scope node
-        // under the coordinate basis; the fluid surface is drawTransform (world when exported) scaled.
+        // and the domain (centred metres) placed in effect space: effect -> world is the coordinate basis
+        // (never the owner's transform); the fluid surface is drawTransform scaled.
         auto scope = SpawnableScope{};
         if (state->program.instanceId != 0) {
             scope.kind = SpawnableScopeKind::Instance;
@@ -566,13 +561,9 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         } else if (fields != Result::Ok && fields != Result::InvalidHandle) {
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
-        auto* scopeNode = impl_->rootNodeId != 0
-            ? Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId)) : nullptr;
-        const auto scopeToWorld = scopeNode && scopeNode->is_inside_tree() ? scopeNode->get_global_transform() : Transform3D{};
-        auto effectBasis = Transform3D{};
-        effectToHost(host.coordinateBasis(), Transform3D{}, effectBasis);
-        const auto effectToWorld = scopeToWorld * effectBasis;
-        const auto surfaceToWorld = state->drawMatrixIsWorld ? state->drawTransform : scopeToWorld * state->drawTransform;
+        auto effectToWorld = Transform3D{};
+        effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
+        const auto surfaceToWorld = state->drawTransform;
         const auto s = static_cast<real_t>(state->program.sizeScale);
         const auto shallow = state->program.settings.model == 2;
         const auto domain = Transform3D(Basis(Vector3(s, 0, 0), shallow ? Vector3(0, 0, s) : Vector3(0, s, 0),
@@ -613,15 +604,9 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
             }
             ancestor = ancestor->get_parent();
         }
-        auto* spatialOwner = Object::cast_to<Node3D>(ancestor);
-        auto ownerTransform = Transform3D{};
-        if (spatialOwner) {
+        // Only visibility comes from the owner: its transform never places the fluid.
+        if (auto* spatialOwner = Object::cast_to<Node3D>(ancestor)) {
             ownerVisible = spatialOwner->is_visible_in_tree();
-            ownerTransform = spatialOwner->get_global_transform();
-        }
-        ownerTransform.origin += ownerTransform.basis.xform(impl_->previewOffset);
-        if (scope->get_global_transform() != ownerTransform) {
-            scope->set_global_transform(ownerTransform);
         }
     }
     for (auto& state : impl_->active) {
@@ -636,18 +621,10 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
         const auto world = scope->get_world_3d();
         impl_->server->instance_set_scenario(state->drawItem,
             world.is_valid() ? world->get_scenario() : RID{});
-        const auto worldTransform = state->drawMatrixIsWorld
-            ? state->drawTransform : scope->get_global_transform() * state->drawTransform;
-        impl_->server->instance_set_transform(state->drawItem, worldTransform);
+        impl_->server->instance_set_transform(state->drawItem, state->drawTransform);
         impl_->server->instance_set_visible(state->drawItem,
             world.is_valid() && ownerVisible && scope->is_visible_in_tree());
     }
-}
-
-void PackageFluid2DRenderer::setPreviewOffset(const godot::Vector3& offset)
-{
-    impl_->previewOffset = offset;
-    synchronizePresentation();
 }
 
 auto PackageFluid2DRenderer::isEmpty() const noexcept -> bool
@@ -682,7 +659,7 @@ auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNo
     {
         if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
         if (!scope) return error(detail, "No spatial field scope", Result::NotReady);
-        const auto source = state->drawMatrixIsWorld ? state->drawTransform : scope->get_global_transform() * state->drawTransform;
+        const auto& source = state->drawTransform;
         if (std::abs(source.basis.determinant()) < 1.e-8 || std::abs(consumerToWorld.basis.determinant()) < 1.e-8)
             return error(detail, "Field coordinates require invertible producer and consumer transforms", Result::InvalidArgument);
         const auto inverse = source.affine_inverse() * consumerToWorld;
@@ -805,7 +782,6 @@ auto PackageFluid2DRenderer::testSetDrawMatrix(const PackedFloat64Array& values,
         return result;
     }
     impl_->active.front()->drawTransform = transform;
-    impl_->active.front()->drawMatrixIsWorld = true;
     synchronizePresentation();
     return Result::Ok;
 }

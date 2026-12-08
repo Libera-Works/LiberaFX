@@ -18,17 +18,17 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   const auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix, host.rootAge);
+    host.cpuParticles->captureWorldFields(frame, instance, host.rootAge);
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix, host.rootAge - child.start);
+        child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start);
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;
     auto points = std::vector<double>(gpu->points.size());
     for (std::size_t i = 0; i + 2 < gpu->points.size(); i += 3)
-      world_field::transformPoint(host.worldMatrix, &gpu->points[i], &points[i]);
+      world_field::transformPoint(gpu->drawMatrix, &gpu->points[i], &points[i]);
     auto ids = gpu->ids;
     frame.addSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, std::move(points), std::move(ids),
                     &gpu->collected);
@@ -71,6 +71,25 @@ auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *t
   return Result::Ok;
 }
 
+auto SpawnableHost::setGpuFieldSourceDrawMatrix(std::uint32_t source, const double *values) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) return Result::Busy;
+  auto &host = *impl_;
+  if (host.operationActive) return Result::Busy;
+  auto matrix = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  if (values) {
+    for (std::size_t i = 0; i < 16; ++i)
+      if (!std::isfinite(values[i])) return Result::InvalidArgument;
+    std::copy(values, values + 16, matrix.begin());
+  }
+  for (auto &item : host.gpuFieldSources)
+    if (item->source == source) {
+      item->drawMatrix = matrix;
+      return Result::Ok;
+    }
+  return Result::NotReady; // not registered yet (setGpuFieldSource first)
+}
+
 bool SpawnableHost::gpuFieldSourceCollected(std::uint32_t source) const noexcept {
   for (const auto &item : impl_->gpuFieldSources)
     if (item->source == source) return item->collected;
@@ -92,11 +111,11 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // Field memory (W4) is kept in effect time.
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix, host.rootAge);
+    host.cpuParticles->bindWorldFields(frame, instance, host.rootAge);
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix, host.rootAge);
+        child.cpuParticles->bindWorldFields(frame, instance, host.rootAge);
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {

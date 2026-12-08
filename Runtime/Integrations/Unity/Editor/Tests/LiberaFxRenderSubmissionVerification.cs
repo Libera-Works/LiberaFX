@@ -279,7 +279,6 @@ namespace LiberaFx.Unity.Editor
                 }
                 material = new Material(shader);
                 owner = new GameObject("LIBERA FX object-free Ribbon verification");
-                owner.transform.position = new Vector3(0.1f, 0, 0);
                 cameraObject = new GameObject("LIBERA FX Ribbon verification camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -5);
@@ -502,12 +501,14 @@ namespace LiberaFx.Unity.Editor
             var owner = new GameObject("Public geometry package verification");
             owner.SetActive(false);
             owner.layer = 31;
+            // The owner's transform does not move the effect (an unconnected Draw Matrix is identity), so the
+            // camera looks at the geometry where it is drawn in world space.
             owner.transform.position = new Vector3(ribbon ? -1 : -0.5f, 0, 0);
             var cameraObject = new GameObject("Public geometry verification camera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.enabled = false;
             camera.cullingMask = 1 << 31;
-            camera.transform.position = new Vector3(0, 0, -5);
+            camera.transform.position = new Vector3(ribbon ? 1 : 0.5f, 0, -5);
             camera.orthographic = true;
             camera.orthographicSize = 1;
             camera.clearFlags = CameraClearFlags.SolidColor;

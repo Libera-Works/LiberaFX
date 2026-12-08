@@ -640,7 +640,6 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Packa
     // and the producer's grid axes in simulation space (rows 2-3, w = grid width / height).
     const auto any = [](const auto& slots) { return std::any_of(slots.begin(), slots.end(), [](bool slot) { return slot; }); };
     if (!any(emitter.fieldSlots) && !any(emitter.sceneDepthSlots)) return Result::Ok;
-    if (!emitter.hasMatrix) consumer = (root ? root->get_global_transform() : Transform3D{}) * consumer;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < 4096) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
     // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
@@ -734,9 +733,39 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     {
         resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
         resourceOwner.material->set_shader_parameter("draw_matrix", applied);
-        resourceOwner.material->set_shader_parameter("draw_is_world", emitter.hasMatrix);
+        resourceOwner.material->set_shader_parameter("draw_is_world", true);
     }
-    setTopologyTransform(resourceOwner.topologies, applied);
+    // #92: topologies are built in effect world (each Ribbon Draw's own Draw Matrix x this system's)
+    // and drawn under the coordinate basis only.
+    for (auto index = std::size_t{}; index < resourceOwner.topologies.size() && index < emitter.topologyDraws.size(); ++index)
+    {
+        const auto& draw = emitter.topologyDraws[index];
+        auto own = std::array<double, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        for (auto row = 0u; row < 3 && draw.hasDrawRows; ++row)
+        {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            const auto result = emitter.instanceId == 0 ? host.rootValue(draw.drawRows[row].data(), values.data(), width)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, draw.drawRows[row].data(), values.data(), width);
+            if (result != Result::Ok || width != 4)
+                return fail(error, "Could not read GPU topology Draw Matrix from its execution scope", Result::InvalidValueType);
+            for (auto column = 0u; column < 4; ++column)
+            {
+                if (!std::isfinite(values[column]) || std::abs(values[column]) > std::numeric_limits<float>::max())
+                    return fail(error, "GPU topology Draw Matrix exceeds the render coordinate range", Result::NonFinite);
+                own[row * 4 + column] = values[column];
+            }
+        }
+        auto& rows = resourceOwner.topologies[index].pointsToEffect;
+        for (auto row = 0u; row < 3; ++row)
+            for (auto column = 0u; column < 4; ++column)
+            {
+                auto value = column == 3 ? own[row * 4 + 3] : 0.0;
+                for (auto k = 0u; k < 3; ++k) value += own[row * 4 + k] * matrix[k * 4 + column];
+                rows[row * 4 + column] = static_cast<float>(value);
+            }
+    }
+    setTopologyTransform(resourceOwner.topologies, effectBasis);
     resourceOwner.multiMesh->set_visible_instance_count(
         emitter.hasSpriteAnimation && emitter.spriteAnimation.partCount() == 0 ? 0 : emitter.capacity);
     return Result::Ok;

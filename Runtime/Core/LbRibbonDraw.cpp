@@ -1,5 +1,6 @@
 #include "liberafx/LbRibbonDraw.h"
 #include "LbRibbonFrame.h"
+#include "liberafx/LbRibbonUv.h"
 #include <cmath>
 #include <cfloat>
 #include <cstring>
@@ -60,7 +61,7 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
             auto f = frame(points, previous, current, next < pointCount ? next : current, options);
             auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
             auto half = static_cast<double>(points[current].width) * 0.5;
-            auto u = options.uvMode == 0 ? distance / total : distance / options.repeatLength;
+            auto u = ribbonU(options, distance, total);
             auto left = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
             auto right = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
             if (!validFloat(u) || !validFloat(left.x) || !validFloat(left.y) || !validFloat(left.z) ||
@@ -133,11 +134,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     }
     *counts = {};
     if (!options || ribbonMode > 1 || pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) ||
-        options->facing > 1 || options->uvMode > 1 || !std::isfinite(options->upX) ||
+        options->facing > 1 || !validUvOptions(*options) || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
-        !std::isfinite(options->cameraZ) || !std::isfinite(options->repeatLength) ||
-        (options->uvMode == 1 && options->repeatLength <= 0))
+        !std::isfinite(options->cameraZ))
     {
         return LIBERA_INVALID_ARGUMENT;
     }

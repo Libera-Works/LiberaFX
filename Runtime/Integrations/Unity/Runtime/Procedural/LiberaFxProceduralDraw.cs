@@ -59,7 +59,9 @@ namespace LiberaFx.Unity
             var color = LiberaFxProceduralValues.Read(tint, host, root, container, instance);
             properties.SetVector(colorId, color);
             submission.layer = parent.gameObject.layer;
-            submission.SetMatrix(parent.localToWorldMatrix * Matrix4x4.TRS(p, Quaternion.Euler(r.x, r.y, r.z), s) * Matrix4x4.Translate(-model.pivot));
+            // Effect world is the host world under the coordinate basis, never the owner's transform.
+            var effectToWorld = host != null ? host.CoordinateBasis.EffectToHostMatrix() : Matrix4x4.identity;
+            submission.SetMatrix(effectToWorld * Matrix4x4.TRS(p, Quaternion.Euler(r.x, r.y, r.z), s) * Matrix4x4.Translate(-model.pivot));
             submission.enabled = true;
         }
         public void Dispose()

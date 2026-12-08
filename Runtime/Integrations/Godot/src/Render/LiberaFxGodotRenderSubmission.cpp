@@ -237,13 +237,6 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
     }
 }
 
-void PackageRenderRenderer::setPreviewOffset(const godot::Vector3& offset)
-{
-    coordinateFrame_.origin = offset;
-    if (root_) root_->set_transform(coordinateFrame_);
-    synchronizePresentation();
-}
-
 void PackageRenderRenderer::synchronizePresentation(bool exiting)
 {
     if (!root_) {
@@ -262,10 +255,10 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
         auto* spatialOwner = godot::Object::cast_to<godot::Node3D>(ancestor);
         if (spatialOwner) {
             ownerVisible_ = spatialOwner->is_visible_in_tree();
-            const auto transform = spatialOwner->get_global_transform() * coordinateFrame_;
-            if (root_->get_global_transform() != transform) {
-                root_->set_global_transform(transform);
-            }
+        }
+        // The root scope is top level: host world under the coordinate frame, never the owner's transform.
+        if (root_->get_global_transform() != coordinateFrame_) {
+            root_->set_global_transform(coordinateFrame_);
         }
     }
     synchronizeModelBatches(exiting);

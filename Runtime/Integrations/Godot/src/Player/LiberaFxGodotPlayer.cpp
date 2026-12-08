@@ -136,7 +136,6 @@ int LiberaEffectPlayer::advance(double delta)
     if (!playback_) {
         return code(Result::NotReady);
     }
-    syncWorldMatrix();
     ++sharedRevision_;
     auto elapsed = playback_->elapsed + delta;
     if (!std::isfinite(elapsed)) {
@@ -197,26 +196,6 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
     const auto result = shared_world()->prepared.prepare(bytes.ptr(), static_cast<std::size_t>(bytes.size()), options);
     return code(result);
-}
-
-void LiberaEffectPlayer::syncWorldMatrix()
-{
-    if (!playback_ || !playback_->packageHost || !is_inside_tree()) return;
-    auto* ancestor = get_parent();
-    while (ancestor && !Object::cast_to<godot::Node3D>(ancestor)) {
-        if (Object::cast_to<godot::Viewport>(ancestor)) return;
-        ancestor = ancestor->get_parent();
-    }
-    const auto* spatial = Object::cast_to<godot::Node3D>(ancestor);
-    if (!spatial) return;
-    const auto world = spatial->get_global_transform();
-    double lanes[16]{};
-    for (auto row = 0; row < 3; ++row) {
-        for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = world.basis.rows[row][column];
-        lanes[row * 4 + 3] = world.origin[row];
-    }
-    lanes[15] = 1;
-    playback_->packageHost->setWorldMatrix(lanes, 16);
 }
 
 SpawnableHost* LiberaEffectPlayer::shared_host(uint64_t generation, uint64_t revision)
@@ -389,6 +368,9 @@ int LiberaEffectPlayer::set_owner_matrix(const PackedFloat64Array& values)
     return code(playback_->packageHost->setOwnerMatrix(lanes.data(), lanes.size()));
 }
 
+// Editor preview motion moves the owner, as Unity and Unreal move the preview actor. It reaches the effect
+// only through its Owner Matrix: the owner's transform never places a draw implicitly (#92), so an effect
+// without an Owner Matrix node does not move.
 int LiberaEffectPlayer::set_preview_offset(const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -397,10 +379,33 @@ int LiberaEffectPlayer::set_preview_offset(const PackedFloat64Array& values)
     for (const auto value : lanes) if (!std::isfinite(value) || std::abs(value) > 1000) return code(Result::InvalidArgument);
     const auto result = convertCoordinates(coordinateBasis_, SpatialValueKind::Position, true, lanes.data(), 3, lanes.data());
     if (result != Result::Ok) return code(result);
-    const auto offset = godot::Vector3(lanes[0], lanes[1], lanes[2]);
-    if (playback_->renderer) playback_->renderer->setPreviewOffset(offset);
-    if (playback_->gpu) playback_->gpu->setPreviewOffset(offset);
-    return code(Result::Ok);
+    previewOffset_ = godot::Vector3(lanes[0], lanes[1], lanes[2]);
+    return code(publishOwnerMatrix(*playback_->packageHost));
+}
+
+// Owner Matrix (#92): the nearest Node3D ancestor's global transform (the world origin without one), moved
+// by the preview offset in its own frame. Written before every advance; set_owner_matrix is overwritten.
+Result LiberaEffectPlayer::publishOwnerMatrix(SpawnableHost& host) const
+{
+    const auto& ports = host.package().gameIoPorts;
+    if (std::none_of(ports.begin(), ports.end(), [](const auto& port) { return static_cast<NamedIoKind>(port.kind) == NamedIoKind::OwnerMatrix; }))
+        return Result::Ok;
+    auto owner = godot::Transform3D{};
+    auto* ancestor = get_parent();
+    while (ancestor && !Object::cast_to<godot::Node3D>(ancestor) && !Object::cast_to<godot::Viewport>(ancestor))
+        ancestor = ancestor->get_parent();
+    if (const auto* spatial = Object::cast_to<godot::Node3D>(ancestor); spatial && spatial->is_inside_tree())
+        owner = spatial->get_global_transform();
+    owner.origin += owner.basis.xform(previewOffset_);
+    double matrix[16]{};
+    for (auto row = 0; row < 3; ++row) {
+        for (auto column = 0; column < 3; ++column) matrix[row * 4 + column] = owner.basis.rows[row][column];
+        matrix[row * 4 + 3] = owner.origin[row];
+    }
+    matrix[15] = 1;
+    const auto result = host.setOwnerMatrix(matrix, 16);
+    // A Forced root no longer reads inputs.
+    return result == Result::NotReady ? Result::Ok : result;
 }
 
 godot::Dictionary LiberaEffectPlayer::get_render_stats() const
@@ -420,7 +425,6 @@ void LiberaEffectPlayer::_process(double delta)
     if (playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
     {
         const auto time = playback_->elapsed + delta;
-        syncWorldMatrix();
         const auto input = updateCurrentCamera(*playback_->packageHost);
         if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
@@ -445,7 +449,8 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
             camera = viewport->get_camera_3d();
         }
     }
-    return publishLiberaCurrentCamera(host, camera);
+    const auto result = publishLiberaCurrentCamera(host, camera);
+    return result == Result::Ok ? publishOwnerMatrix(host) : result;
 }
 
 String LiberaEffectPlayer::uuidString(const std::uint8_t* bytes)

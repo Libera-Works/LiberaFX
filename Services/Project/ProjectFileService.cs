@@ -34,29 +34,7 @@ public sealed class ProjectFileService
         var history = workspace.History.CreateSnapshot(forSaving: true);
         var document = new LiberaFxProjectDocument
         {
-            FormatVersion = TopologyLayer.Contains(snapshot) || history.Entries.Any(e => TopologyLayer.Contains(e.State)) ? CurrentFormatVersion :
-                GraphLayers.Contains(snapshot) || history.Entries.Any(e => GraphLayers.Contains(e.State)) ? GraphLayers.ProjectFormatVersion :
-                TemporalValueSchema.Contains(snapshot) || history.Entries.Any(e => TemporalValueSchema.Contains(e.State)) ? 29 :
-                ParticleEmission.Contains(snapshot) || history.Entries.Any(e => ParticleEmission.Contains(e.State)) ? 28 :
-                ParticleTopology.ContainsSuspendedRibbon(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsSuspendedRibbon(entry.State)) ? 27 :
-                ParticleTopology.ContainsIdentifiedTopology(snapshot) || ParticleTopology.ContainsIdentifiedGpuDraft(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State) ||
-                    ParticleTopology.ContainsIdentifiedGpuDraft(entry.State)) ? 26 :
-                CpuSpriteTopology.Contains(snapshot) ||
-                history.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) ? 24 :
-                ParticleTopology.ContainsCpuTrail(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsCpuTrail(entry.State)) ? 22 :
-                ParticleTopology.ContainsWidthWave(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsWidthWave(entry.State)) ? 21 :
-                ParticleTopology.ContainsWidthProfile(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsWidthProfile(entry.State)) ? 19 :
-                ParticleTopology.ContainsCrossDiagnostic(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsCrossDiagnostic(entry.State)) ? 18 :
-                ParticleTopology.ContainsDiagnostic(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsDiagnostic(entry.State)) ? 17 :
-                ParticleTopology.ContainsDraft(snapshot) ||
-                history.Entries.Any(entry => ParticleTopology.ContainsDraft(entry.State)) ? 15 : 14,
+            FormatVersion = FormatVersionFor(snapshot, history.Entries.Select(e => e.State)),
             Nodes = snapshot.Nodes
                 .Select(node => new LiberaFxProjectNode(
                     node.Id,
@@ -87,6 +65,35 @@ public sealed class ProjectFileService
 
         await JsonSerializer.SerializeAsync(stream, document, SerializerOptions);
         return new SavedLiberaFxProject(snapshot, history);
+    }
+
+    /// <summary>The oldest project format that can hold this graph and its history states.</summary>
+    public static int FormatVersionFor(GraphSnapshot snapshot, IEnumerable<GraphSnapshot> historyStates)
+    {
+        var states = historyStates.ToArray();
+        return TopologyLayer.Contains(snapshot) || states.Any(e => TopologyLayer.Contains(e)) ? CurrentFormatVersion :
+                GraphLayers.Contains(snapshot) || states.Any(e => GraphLayers.Contains(e)) ? GraphLayers.ProjectFormatVersion :
+                TemporalValueSchema.Contains(snapshot) || states.Any(e => TemporalValueSchema.Contains(e)) ? 29 :
+                ParticleEmission.Contains(snapshot) || states.Any(e => ParticleEmission.Contains(e)) ? 28 :
+                ParticleTopology.ContainsSuspendedRibbon(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsSuspendedRibbon(entry)) ? 27 :
+                ParticleTopology.ContainsIdentifiedTopology(snapshot) || ParticleTopology.ContainsIdentifiedGpuDraft(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry) ||
+                    ParticleTopology.ContainsIdentifiedGpuDraft(entry)) ? 26 :
+                CpuSpriteTopology.Contains(snapshot) ||
+                states.Any(entry => CpuSpriteTopology.Contains(entry)) ? 24 :
+                ParticleTopology.ContainsCpuTrail(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsCpuTrail(entry)) ? 22 :
+                ParticleTopology.ContainsWidthWave(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsWidthWave(entry)) ? 21 :
+                ParticleTopology.ContainsWidthProfile(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsWidthProfile(entry)) ? 19 :
+                ParticleTopology.ContainsCrossDiagnostic(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsCrossDiagnostic(entry)) ? 18 :
+                ParticleTopology.ContainsDiagnostic(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsDiagnostic(entry)) ? 17 :
+                ParticleTopology.ContainsDraft(snapshot) ||
+                states.Any(entry => ParticleTopology.ContainsDraft(entry)) ? 15 : 14;
     }
 
     public Task<LoadedLiberaFxProject> LoadAsync(Stream stream) => ProjectDocumentReader.LoadAsync(stream);

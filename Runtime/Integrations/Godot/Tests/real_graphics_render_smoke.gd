@@ -117,17 +117,15 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 		if not check(left.r > left.g and right.g > right.r,
 				"plane: dynamic mesh retains its red-to-green vertex color gradient"):
 			return false
+	# An unconnected Draw Matrix is identity (#92): the owner's transform never moves the draw.
 	owner.scale = Vector3(0.9, 1.3, 1.0)
-	var scaled := await capture(viewport, label + "-scaled")
-	if not check(scaled.count > original.count * 1.05,
-			label + ": held owner scale changes the rendered bounds"):
-		return false
-	owner.scale = Vector3.ONE
 	owner.position.x = 1.5
 	var moved := await capture(viewport, label + "-moved")
-	if not check(moved.count > 10 and moved.x > original.x + 25.0,
-			label + ": owner transform changes pixels while paused"):
+	if not check(moved.count == original.count and abs(moved.x - original.x) < 1.0,
+			label + ": the owner's transform does not move held pixels"):
 		return false
+	owner.scale = Vector3.ONE
+	owner.position.x = 0.0
 	owner.hide()
 	var hidden := await capture(viewport, label + "-hidden")
 	if not check(hidden.count == 0 and
@@ -234,8 +232,8 @@ func exercise_model_batch() -> bool:
 	print("OBS model batch stats: ", stats)
 	owner.position.x = 1.0
 	var moved_batch := await capture(viewport, "model-batched-moved")
-	if not check(moved_batch.count > 3500 and moved_batch.x > batched.x + 20,
-			"model: held opaque batch follows owner transform"):
+	if not check(moved_batch.count > 3500 and abs(moved_batch.x - batched.x) < 1.0,
+			"model: held opaque batch ignores the owner's transform"):
 		return false
 	owner.hide()
 	var hidden_batch := await capture(viewport, "model-batched-hidden")
@@ -255,8 +253,8 @@ func exercise_model_batch() -> bool:
 	print("OBS model transparent stats: ", stats)
 	owner.position.x = 1.0
 	var moved := await capture(viewport, "model-moved")
-	if not check(moved.count > 3500 and moved.x > separate.x + 20,
-			"model: held direct instances follow owner transform"):
+	if not check(moved.count > 3500 and abs(moved.x - separate.x) < 1.0,
+			"model: held direct instances ignore the owner's transform"):
 		return false
 	player.stop()
 	var stopped := await capture(viewport, "model-stopped")
@@ -317,13 +315,15 @@ func exercise_failure() -> bool:
 	var before := await capture(viewport, "failure-before")
 	if not check(before.count > 10, "failure: scope renders before the induced error"):
 		return false
-	owner.scale = Vector3.ZERO
+	# The owner's transform no longer reaches the scopes (#92), so the failure is induced by
+	# removing the camera the camera-facing plane needs.
+	camera.clear_current(false)
 	await process_frame
 	await process_frame
-	print("OBS failure: the following singular-transform error is intentionally induced")
-	if not check(player.advance(0.1) != 0, "failure: singular camera transform is rejected"):
+	print("OBS failure: the following missing-camera error is intentionally induced")
+	if not check(player.advance(0.1) != 0, "failure: a camera-facing plane without a camera is rejected"):
 		return false
-	owner.scale = Vector3.ONE
+	camera.make_current()
 	var failed := await capture(viewport, "failure-hidden")
 	if not check(failed.count == 0, "failure: all submitted scope RIDs stay hidden"):
 		return false

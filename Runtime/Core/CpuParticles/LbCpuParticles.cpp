@@ -15,9 +15,10 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
     });
 }
 
-// Owner thread, between steps: publish this world's tagged particles (world
-// space) and attractor fields into the frame snapshot.
-void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const world_field::Matrix& world, double time)
+// Owner thread, between steps: publish this world's tagged particles (effect world: each system's
+// positions through its Draw Matrix, #92) and attractor fields (authored in effect world) into the
+// frame snapshot.
+void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time)
 {
     for (const auto& system : impl_->systems)
     {
@@ -32,7 +33,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                 system->particleData.position[2][slot]};
             if (!std::isfinite(local[0]) || !std::isfinite(local[1]) || !std::isfinite(local[2])) continue;
             double out[3];
-            world_field::transformPoint(world, local, out);
+            world_field::transformPoint(system->drawMatrix, local, out);
             points.insert(points.end(), out, out + 3);
             ids.push_back(system->particleData.id[slot]);
         }
@@ -49,22 +50,35 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, time) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world, time, first);
+        frame.addAttractor(instance, field, world_field::kIdentity, time, first);
     }
 }
 
 // Owner thread: resolve this world's Field definitions against the frame and
 // let every system sample them during the next advance. A null frame unbinds.
-void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const world_field::Matrix& world, double time)
+// Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
+// The GPU block keeps an identity header: engines set each GPU consumer's matrix (LbWorldFieldPack.h).
+void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time)
 {
     const world_field::View* view = nullptr;
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
-        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory);
+        view = frame->bind(this, instance, impl_->worldFields, world_field::kIdentity, time, &impl_->fieldMemory);
         if (impl_->gpuFields) world_field::pack(*view, impl_->gpuFieldData);
     }
-    for (auto& system : impl_->systems) system->worldView = view;
+    for (auto& system : impl_->systems)
+    {
+        if (!view) { system->worldView = nullptr; continue; }
+        system->ownView.bindings = view->bindings;
+        system->ownView.world = system->drawMatrix;
+        if (!world_field::invert(system->drawMatrix, system->ownView.inverse))
+        {
+            // A degenerate Draw Matrix (zero scale) cannot map world back: sample in effect world.
+            system->ownView.world = system->ownView.inverse = world_field::kIdentity;
+        }
+        system->worldView = &system->ownView;
+    }
 }
 // Field topology (W4): the particles a Field with memory holds this frame, in
 // capture order. id = capture order (stable while remembered), position in

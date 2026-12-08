@@ -312,8 +312,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     if (!copySource)
     {
+        // #92: topologies are built in effect world: the Ribbon Draw's Draw Matrix x this system's.
+        const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
         for (auto& topology : Topologies)
+        {
+            topology.PointsToEffect = topology.OwnDraw * systemDraw;
             AddLiberaGpuTopologyBuildPasses(graph, topology, particles, Capacity, frame.Time, *ProfileName);
+        }
         if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
     }
     if (resourceOwner->PhysicalBudget)

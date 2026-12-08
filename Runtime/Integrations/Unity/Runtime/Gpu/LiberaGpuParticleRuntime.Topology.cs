@@ -31,6 +31,14 @@ namespace LiberaFx.Unity
 
         public int TopologyCount => topologies.Count;
 
+        /// <summary>#92: topology draw index's own Draw Matrix (effect space; identity unconnected).</summary>
+        internal void SetTopologyDrawMatrix(int index, Matrix4x4 matrix)
+        {
+            if (index < 0 || index >= topologies.Count) throw new ArgumentOutOfRangeException(nameof(index));
+            if (!IsFiniteAffine(matrix)) throw new ArgumentException("GPU topology Draw Matrix must be finite and affine.");
+            topologies[index].OwnDraw = matrix;
+        }
+
         /// <summary>Tests only: reads back the counters and the first points topology `index` built.</summary>
         public bool ReadTopologyForTest(int index, int maxPoints, out uint[] counters, out Vector4[] points)
         {
@@ -41,17 +49,21 @@ namespace LiberaFx.Unity
 
         void BuildTopologies(LiberaGpuParticleResources state, float time)
         {
-            foreach (var topology in topologies) topology.Build(state.particles, program.capacity, time);
+            // #92: topologies are built in effect world: each Ribbon Draw's Draw Matrix x this system's.
+            foreach (var topology in topologies) topology.Build(state.particles, program.capacity, time, drawRows);
         }
 
         void DrawTopologies(Camera camera, Vector3 emitterPosition)
         {
             if (topologies.Count == 0 || !camera) return;
-            var simToWorld = effectToWorld * drawRows;
-            var bounds = drawTransformConnected
-                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), simToWorld)
-                : new Bounds(emitterPosition, boundsSize);
-            foreach (var topology in topologies) topology.Draw(camera, simToWorld, bounds, gameObject.layer);
+            foreach (var topology in topologies)
+            {
+                var placed = drawTransformConnected || !topology.OwnDraw.isIdentity;
+                var bounds = placed
+                    ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.OwnDraw * drawRows)
+                    : new Bounds(emitterPosition, boundsSize);
+                topology.Draw(camera, effectToWorld, bounds, gameObject.layer);
+            }
         }
 
         void ReleaseTopologies()

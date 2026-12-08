@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "5c558cde-1092-4840-b953-70b8ed7024ff",
+      "Id": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
       "Name": "GpuCurlTurbulence",
       "Kind": "GpuParticle",
       "X": 640,
@@ -72,15 +72,7 @@
                   "type": "Float"
                 }
               ],
-              "resources": [
-                {
-                  "id": "billboardTexture",
-                  "kind": "Texture2D",
-                  "width": 0,
-                  "height": 0,
-                  "flowMap": null
-                }
-              ],
+              "resources": [],
               "kernels": [
                 {
                   "id": "spawn",
@@ -1103,18 +1095,16 @@
                   "id": "renderStep",
                   "kind": "RenderSprite",
                   "kernel": null,
-                  "resource": "billboardTexture"
+                  "resource": null
                 }
               ]
             },
             "positions": {},
             "drafts": {},
-            "resourceAssetPaths": {
-              "billboardTexture": "builtin:white"
-            },
+            "resourceAssetPaths": {},
             "rendererSettings": {
               "renderStep": {
-                "material": "builtin:unlit-alpha",
+                "material": "builtin:default-sprite-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
                 "spriteComposition": null,
@@ -1130,7 +1120,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "2ca2e15d-a7df-4271-94c8-a5a1953a2ace",
+      "Id": "0d1f8873-a6f9-4e6c-8557-68806f36332b",
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -1144,7 +1134,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "33405afa-f483-4549-8829-27a38761630f",
+      "Id": "9bf13974-8013-4e63-843b-d361ed2a80c8",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
       "X": 320,
@@ -1158,7 +1148,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "730026c3-ca12-4aff-93db-685dc5ae8da5",
+      "Id": "f1884b71-6735-4dce-af9b-c68378f0e1ff",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 960,
@@ -1186,30 +1176,50 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
+    },
+    {
+      "Id": "7243b701-53b7-6344-d39d-6e9d69544c70",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": 320,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
     }
   ],
   "Connections": [
     {
-      "SourceNodeId": "2ca2e15d-a7df-4271-94c8-a5a1953a2ace",
-      "TargetNodeId": "33405afa-f483-4549-8829-27a38761630f",
+      "SourceNodeId": "0d1f8873-a6f9-4e6c-8557-68806f36332b",
+      "TargetNodeId": "9bf13974-8013-4e63-843b-d361ed2a80c8",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "33405afa-f483-4549-8829-27a38761630f",
-      "TargetNodeId": "5c558cde-1092-4840-b953-70b8ed7024ff",
+      "SourceNodeId": "9bf13974-8013-4e63-843b-d361ed2a80c8",
+      "TargetNodeId": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
       "TargetPortId": "proceduralMaterial",
+      "SourcePortId": "value"
+    },
+    {
+      "SourceNodeId": "7243b701-53b7-6344-d39d-6e9d69544c70",
+      "TargetNodeId": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
+      "TargetPortId": "emitterMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "5f1c1633-bfa6-4753-9d30-d4897aea2d35",
-    "CurrentNodeId": "5f1c1633-bfa6-4753-9d30-d4897aea2d35",
-    "TimelineRevisionId": "b3dfb0ef-a653-4ea1-85e2-3ec952e53c8c",
+    "RootId": "b4d50e63-4440-4d3a-bbed-a0e2f4f5f501",
+    "CurrentNodeId": "b4d50e63-4440-4d3a-bbed-a0e2f4f5f501",
+    "TimelineRevisionId": "0b4e2cf3-fd22-464d-be4e-2942b3bdd34b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "5f1c1633-bfa6-4753-9d30-d4897aea2d35",
+        "Id": "b4d50e63-4440-4d3a-bbed-a0e2f4f5f501",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuCurlTurbulence",
@@ -1218,7 +1228,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "5c558cde-1092-4840-b953-70b8ed7024ff",
+              "Id": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
               "Kind": "GpuParticle",
               "Name": "GpuCurlTurbulence",
               "X": 640,
@@ -1287,15 +1297,7 @@
                           "type": "Float"
                         }
                       ],
-                      "resources": [
-                        {
-                          "id": "billboardTexture",
-                          "kind": "Texture2D",
-                          "width": 0,
-                          "height": 0,
-                          "flowMap": null
-                        }
-                      ],
+                      "resources": [],
                       "kernels": [
                         {
                           "id": "spawn",
@@ -2318,18 +2320,16 @@
                           "id": "renderStep",
                           "kind": "RenderSprite",
                           "kernel": null,
-                          "resource": "billboardTexture"
+                          "resource": null
                         }
                       ]
                     },
                     "positions": {},
                     "drafts": {},
-                    "resourceAssetPaths": {
-                      "billboardTexture": "builtin:white"
-                    },
+                    "resourceAssetPaths": {},
                     "rendererSettings": {
                       "renderStep": {
-                        "material": "builtin:unlit-alpha",
+                        "material": "builtin:default-sprite-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
                         "spriteComposition": null,
@@ -2346,7 +2346,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "2ca2e15d-a7df-4271-94c8-a5a1953a2ace",
+              "Id": "0d1f8873-a6f9-4e6c-8557-68806f36332b",
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
@@ -2363,7 +2363,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "33405afa-f483-4549-8829-27a38761630f",
+              "Id": "9bf13974-8013-4e63-843b-d361ed2a80c8",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
               "X": 320,
@@ -2380,7 +2380,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "730026c3-ca12-4aff-93db-685dc5ae8da5",
+              "Id": "f1884b71-6735-4dce-af9b-c68378f0e1ff",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 960,
@@ -2411,19 +2411,42 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
+            },
+            {
+              "Id": "7243b701-53b7-6344-d39d-6e9d69544c70",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": 320,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
             }
           ],
           "Connections": [
             {
-              "SourceNodeId": "2ca2e15d-a7df-4271-94c8-a5a1953a2ace",
-              "TargetNodeId": "33405afa-f483-4549-8829-27a38761630f",
+              "SourceNodeId": "0d1f8873-a6f9-4e6c-8557-68806f36332b",
+              "TargetNodeId": "9bf13974-8013-4e63-843b-d361ed2a80c8",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "33405afa-f483-4549-8829-27a38761630f",
-              "TargetNodeId": "5c558cde-1092-4840-b953-70b8ed7024ff",
+              "SourceNodeId": "9bf13974-8013-4e63-843b-d361ed2a80c8",
+              "TargetNodeId": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
               "TargetPortId": "proceduralMaterial",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "7243b701-53b7-6344-d39d-6e9d69544c70",
+              "TargetNodeId": "e1d9bfa5-ead2-4fc4-beeb-9f650197dbe7",
+              "TargetPortId": "emitterMatrix",
               "SourcePortId": "value"
             }
           ],

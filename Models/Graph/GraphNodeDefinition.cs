@@ -234,6 +234,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800003")] = "SpawnInputVector3",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800004")] = "SpawnInputVector4",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800005")] = "SpawnInputColor",
+        [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800007")] = "SpawnInputMatrix",
         [Guid.Parse("8f4bc759-b775-41ab-a7da-2ac5c17e29ed")] = "Comment",
         [Guid.Parse("e97a5832-31c5-461c-b7bb-c176c804c115")] = "Time",
         [Guid.Parse("c6de2a2a-a44b-41cb-8173-3c417a92bca5")] = "Add",

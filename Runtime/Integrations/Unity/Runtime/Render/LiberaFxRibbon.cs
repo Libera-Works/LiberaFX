@@ -17,7 +17,13 @@ namespace LiberaFx.Unity
         // W3-2: the topology rule (sourceKind "particles" or "field").
         public LiberaFxRibbonTopologyPayload topology;
         public double maxAge, repeatLength;
+        // #89: 3-Slice head / tail (world lengths or fractions of the length) and their U ranges.
+        public double headLength, tailLength, headRatio, tailRatio, headU, tailU;
         public double[] up;
+
+        /// <summary>LIBERA_RIBBON_UV_*: 0 stretch, 1 tile, 2 3-Slice (Length), 3 3-Slice (Ratio); -1 unknown.</summary>
+        internal static int UvMode(string name) => Array.IndexOf(UvModes, name);
+        private static readonly string[] UvModes = { "stretch", "tile", "threeSliceLength", "threeSliceRatio" };
     }
 
     [Serializable] internal sealed class LiberaFxRibbonPointPayload
@@ -51,6 +57,7 @@ namespace LiberaFx.Unity
     {
         public uint facing, uvMode;
         public float upX, upY, upZ, cameraX, cameraY, cameraZ, repeatLength;
+        public float headLength, tailLength, headRatio, tailRatio, headU, tailU;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -102,6 +109,8 @@ namespace LiberaFx.Unity
         // Render Graph (Direct Draw Ribbon card): places each list / history point; drawRows are the Draw Matrix rows.
         internal byte[] renderGraph;
         internal byte[][] drawRows;
+        // #92: a particle topology's producer CPU system Draw Matrix rows; drawRows apply on top of them.
+        internal byte[][] sourceDrawRows;
         internal int field = -1;
         internal uint ribbonMode;
         internal byte[] sourceBytes;
@@ -160,7 +169,7 @@ namespace LiberaFx.Unity
             if ((!history && !particles && plane.sourceKind != "list") ||
                 (plane.ribbonMode != null && plane.ribbonMode != "" && plane.ribbonMode != "single" && plane.ribbonMode != "cross") ||
                 (plane.facing != "camera" && plane.facing != "fixedUp") ||
-                (plane.uvMode != "stretch" && plane.uvMode != "repeat") ||
+                LiberaFxRibbonPayload.UvMode(plane.uvMode) < 0 ||
                 (plane.facing == "camera" && !camera) || Finite(plane.repeatLength) <= 0)
             {
                 throw new InvalidOperationException("Invalid Ribbon source, facing, camera or UV settings.");
@@ -274,15 +283,16 @@ namespace LiberaFx.Unity
             }
             if (node.drawMatrixRowNodeIds != null && node.drawMatrixRowNodeIds.Length != 0)
             {
-                if (prepared.renderGraph == null || node.drawMatrixRowNodeIds.Length != 4)
+                // A list / history ribbon's Render Graph context, or (#92) applied on top of a particle topology.
+                if ((prepared.renderGraph == null && !particles) || node.drawMatrixRowNodeIds.Length != 4)
                     throw new InvalidOperationException("Invalid Ribbon Draw Matrix rows.");
-                prepared.drawRows = new byte[4][];
-                for (var row = 0; row < 4; row++)
-                {
-                    if (!Guid.TryParse(node.drawMatrixRowNodeIds[row], out var rowId) || rowId == Guid.Empty)
-                        throw new InvalidOperationException("Invalid Ribbon Draw Matrix row.");
-                    prepared.drawRows[row] = new NativeSignal(node.drawMatrixRowNodeIds[row]).Id;
-                }
+                prepared.drawRows = Rows(node.drawMatrixRowNodeIds);
+            }
+            if (node.sourceDrawMatrixRowNodeIds != null && node.sourceDrawMatrixRowNodeIds.Length != 0)
+            {
+                if (!particles || node.sourceDrawMatrixRowNodeIds.Length != 4)
+                    throw new InvalidOperationException("Invalid Ribbon source Draw Matrix rows.");
+                prepared.sourceDrawRows = Rows(node.sourceDrawMatrixRowNodeIds);
             }
             if (prepared.byId["width"].defaults[0] < 0)
             {
@@ -649,6 +659,9 @@ namespace LiberaFx.Unity
                 points[index].b = Checked(points[index].b * (double)tint.z);
                 points[index].a = Checked(points[index].a * (double)tint.w);
             }
+            // Ribbon points are in effect world; effect world is the host world under the coordinate
+            // basis, never the owner's transform (an unconnected Draw Matrix is identity).
+            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
             var camera = Vector3.zero;
             if (definition.payload.facing == "camera")
             {
@@ -656,12 +669,12 @@ namespace LiberaFx.Unity
                 {
                     throw new InvalidOperationException("Ribbon camera is unavailable.");
                 }
-                var determinant = parent.localToWorldMatrix.determinant;
+                var determinant = effectToWorld.determinant;
                 if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12f)
                 {
                     throw new InvalidOperationException("Ribbon camera transform is singular.");
                 }
-                camera = parent.InverseTransformPoint(definition.camera.transform.position);
+                camera = effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position);
             }
             if (renderGraph != null && !definition.particles)
             {
@@ -670,17 +683,23 @@ namespace LiberaFx.Unity
             var options = new LiberaFxRibbonOptions
             {
                 facing = definition.payload.facing == "camera" ? 1u : 0u,
-                uvMode = definition.payload.uvMode == "repeat" ? 1u : 0u,
+                uvMode = (uint)LiberaFxRibbonPayload.UvMode(definition.payload.uvMode),
                 upX = Checked(definition.payload.up[0]), upY = Checked(definition.payload.up[1]),
                 upZ = Checked(definition.payload.up[2]), cameraX = Checked(camera.x),
                 cameraY = Checked(camera.y), cameraZ = Checked(camera.z),
-                repeatLength = Checked(definition.payload.repeatLength)
+                repeatLength = Checked(definition.payload.repeatLength),
+                headLength = Checked(definition.payload.headLength), tailLength = Checked(definition.payload.tailLength),
+                headRatio = Checked(definition.payload.headRatio), tailRatio = Checked(definition.payload.tailRatio),
+                headU = Checked(definition.payload.headU), tailU = Checked(definition.payload.tailU)
             };
             LiberaFxRibbonCounts counts;
             if (definition.particles)
             {
+                // #92: particles in effect world: the Ribbon Draw's Draw Matrix x the producer's (identity unconnected).
+                var placement = ReadRows(host, root, container, instance, definition.drawRows) *
+                    ReadRows(host, root, container, instance, definition.sourceDrawRows);
                 counts = topology.Generate(host, root ? null : container, root ? 0 : instance, time, options,
-                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices);
+                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices, placement);
             }
             else
             {
@@ -729,9 +748,38 @@ namespace LiberaFx.Unity
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             submission.layer = parent.gameObject.layer;
-            submission.SetMatrix(parent.localToWorldMatrix);
+            submission.SetMatrix(effectToWorld);
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
+        }
+
+        private static byte[][] Rows(string[] ids)
+        {
+            var rows = new byte[4][];
+            for (var row = 0; row < 4; row++)
+            {
+                if (!Guid.TryParse(ids[row], out var rowId) || rowId == Guid.Empty)
+                    throw new InvalidOperationException("Invalid Ribbon Draw Matrix row.");
+                rows[row] = new NativeSignal(ids[row]).Id;
+            }
+            return rows;
+        }
+
+        // A Draw Matrix from its four FloatX4 rows in the draw's scope; identity without rows.
+        private static Matrix4x4 ReadRows(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
+            ulong instance, byte[][] rows)
+        {
+            var matrix = Matrix4x4.identity;
+            if (rows == null) return matrix;
+            for (var row = 0; row < 4; row++)
+            {
+                var result = root ? host.ReadRootValue(rows[row], out var value)
+                    : host.ReadChildValue(container, instance, rows[row], out value);
+                if (result != NativeResult.Ok || value.ComponentCount != 4)
+                    throw new InvalidOperationException("Ribbon Draw Matrix read failed: " + result);
+                matrix.SetRow(row, new Vector4(Checked(value.X), Checked(value.Y), Checked(value.Z), Checked(value.W)));
+            }
+            return matrix;
         }
 
         // Places each point with the Render Graph, in the ribbon's own space (as the points): the Draw

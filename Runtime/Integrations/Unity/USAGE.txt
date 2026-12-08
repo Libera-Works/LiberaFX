@@ -299,6 +299,10 @@ time. Explicit Stop retires scopes without natural Destroy. Host callbacks and
 render updates run on Unity's main thread. Emitted game-I/O events include
 their port name. `SetGameProperty`, `FireGameSignal`, `DispatchSignal`,
 `SetOwnerMatrix` and `RequestNaturalEnd` are available on the component.
+The component feeds a package's Owner Matrix every frame from its Transform.
+Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
+Matrix is the world origin, so an effect follows its owner only through a
+wired Owner Matrix.
 
 `GetTemplateCount`, `GetTemplateId` and `GetTemplatePayload` are available on
 the native host wrapper and component. Use the big-endian container ID from

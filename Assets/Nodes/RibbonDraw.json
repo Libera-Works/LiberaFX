@@ -40,8 +40,14 @@
     { "id": "cameraFacing", "name": "Camera facing", "displayNameKey": "Ribbon.CameraFacing", "type": "bool", "defaultValue": true },
     { "id": "crossRibbon", "name": "Cross ribbon (2 planes)", "displayNameKey": "Ribbon.CrossRibbon", "type": "bool", "defaultValue": false },
     { "id": "up", "name": "Fixed up", "displayNameKey": "Ribbon.Up", "type": "vector3", "defaultValue": [0, 1, 0] },
-    { "id": "repeat", "name": "Repeat UV", "displayNameKey": "Ribbon.Repeat", "type": "bool", "defaultValue": false },
-    { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "Ribbon.RepeatLength", "type": "float", "defaultValue": 1 },
+    { "id": "uvMode", "name": "UV mode", "displayNameKey": "Ribbon.UvMode", "type": "enum:864fea49-8719-4c36-a7d1-1f3000000e01", "defaultValue": 0 },
+    { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "Ribbon.RepeatLength", "type": "float", "defaultValue": 1, "enabledWhen": { "parameter": "uvMode", "equals": 1 } },
+    { "id": "headLength", "name": "Head length", "displayNameKey": "Ribbon.HeadLength", "type": "float", "defaultValue": 1, "enabledWhen": { "parameter": "uvMode", "equals": 2 } },
+    { "id": "tailLength", "name": "Tail length", "displayNameKey": "Ribbon.TailLength", "type": "float", "defaultValue": 1, "enabledWhen": { "parameter": "uvMode", "equals": 2 } },
+    { "id": "headRatio", "name": "Head ratio (0-1)", "displayNameKey": "Ribbon.HeadRatio", "type": "float", "defaultValue": 0.25, "enabledWhen": { "parameter": "uvMode", "equals": 3 } },
+    { "id": "tailRatio", "name": "Tail ratio (0-1)", "displayNameKey": "Ribbon.TailRatio", "type": "float", "defaultValue": 0.25, "enabledWhen": { "parameter": "uvMode", "equals": 3 } },
+    { "id": "headU", "name": "Head U end (3-Slice)", "displayNameKey": "Ribbon.HeadU", "type": "float", "defaultValue": 0.25 },
+    { "id": "tailU", "name": "Tail U width (3-Slice)", "displayNameKey": "Ribbon.TailU", "type": "float", "defaultValue": 0.25 },
     { "id": "additive", "name": "Additive (GPU particles)", "displayNameKey": "Ribbon.Additive", "type": "bool", "defaultValue": false }
   ]
 }

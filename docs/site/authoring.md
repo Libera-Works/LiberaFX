@@ -57,6 +57,31 @@ edges on the removed pins as a single undoable edit.
 Do not use a normal Group as an instance generator. A locked shared asset protects
 its definition, not the exposed values you set on a particular instance.
 
+<span id="world-placement"></span>
+## Place the effect in the world
+
+Nothing is placed at the game object implicitly. An unconnected **Emitter
+Matrix** or **Draw Matrix** is the world origin, also inside a Spawnable Group.
+To follow the actor, node or GameObject that plays the effect, wire
+**Owner Matrix**:
+
+- CPU and GPU particles: **Owner Matrix → Emitter Matrix**. Particles are then
+  simulated in world space, so World Fields and topologies see world positions.
+- Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**.
+
+You can place Owner Matrix anywhere (the effect graph, Graph Groups, Spawnable
+Groups at any depth) and as many times as you like; they all read the same
+owner. Unreal, Unity and Godot update it from the owner every frame, and inside
+a Spawnable Group it always reads the current value. World Field reads and
+writes and particle topologies use each system's own Draw Matrix. The bundled
+samples are wired this way.
+
+To pass any other matrix into a Spawnable Group, add a **Spawn Input (Matrix)**
+inside it: the group gets a Matrix pin, which also works through nested
+Spawnable Groups. **Capture at spawn** keeps the value from when the instance
+was spawned; **Live** reads the parent's value before each update. Unconnected,
+it is the identity matrix.
+
 ## Move from graph to engine
 
 Save source projects as `.lfxproj`. The editor's **Export VFX...** produces a
