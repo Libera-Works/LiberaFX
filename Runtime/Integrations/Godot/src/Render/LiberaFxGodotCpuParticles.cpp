@@ -173,8 +173,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 return Result::InvalidArgument;
             }
             server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
-                                            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, true,
-                                            draw.hasSpriteAnimation);
+                                            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, !draw.model,
+                                            draw.hasSpriteAnimation || draw.model);
             renderable.capacity = capacity;
         }
         if (count == 0) {
@@ -301,6 +301,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 const auto vector = [row](std::uint32_t slot) { return godot::Vector3(row[slot], row[slot + 1], row[slot + 2]); };
                 if (draw.model)
                 {
+                    // Lanes 12-15 are the instance custom data (INSTANCE_CUSTOM): the Render Graph color.
                     // The effect-world model M (columns: the Render Graph's axes times its scale) times the
                     // inverse direction basis, so the host mesh's own axes follow the effect axes.
                     const auto scale = vector(slots[4]);

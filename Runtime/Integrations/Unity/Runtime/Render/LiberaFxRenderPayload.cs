@@ -312,7 +312,7 @@ namespace LiberaFx.Unity
                 graph.Require("position", 3); graph.Require("xAxis", 3); graph.Require("yAxis", 3);
                 graph.Require("zAxis", 3); graph.Require("scale", 3); graph.Require("color", 4);
             }
-            var model = ResolveRenderNode(item.model);
+            var model = ResolveRenderNode(item.model, false);
             if (model.isSprite || model.mesh == null)
                 throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
             return new LiberaFxPreparedCpuParticleRenderer

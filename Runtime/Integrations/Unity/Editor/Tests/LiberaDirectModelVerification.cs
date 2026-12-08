@@ -42,9 +42,7 @@ namespace LiberaFx.Unity.Editor
             var defaults = model.FindPropertyRelative("defaultMaterials");
             defaults.arraySize = 1;
             defaults.GetArrayElementAtIndex(0).objectReferenceValue = material;
-            var tints = model.FindPropertyRelative("defaultTintPropertyNames");
-            tints.arraySize = 1;
-            tints.GetArrayElementAtIndex(0).stringValue = "_Color";
+            // No tint property: a particle model's color is the _LiberaCustomData instance property.
             serialized.ApplyModifiedPropertiesWithoutUndo();
             var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));

@@ -12,7 +12,10 @@ namespace LiberaFx.Unity
     // Render node resolution: materials, mapped material properties and assets of one draw.
     internal sealed partial class LiberaFxUnityBindingLookup
     {
-        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node)
+        // A particle model (requireTint false) colours through _LiberaCustomData, not a tint property.
+        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node) => ResolveRenderNode(node, true);
+
+        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint)
         {
             if (node.kind == "proceduralModel")
                 return new LiberaFxPreparedRenderNode { nodeId = node.nodeId, inputs = node.inputs, proceduralDraw = node };
@@ -174,7 +177,8 @@ namespace LiberaFx.Unity
                 if (!resolvedMaterials[slot])
                     throw new InvalidOperationException("Render node '" + node.nodeId +
                         "' has no Unity Material bound for slot " + slot + ".");
-                if (string.IsNullOrWhiteSpace(tintPropertyNames[slot]) ||
+                if (requireTint && string.IsNullOrWhiteSpace(tintPropertyNames[slot]) ||
+                    requireTint &&
                     !resolvedMaterials[slot].HasProperty(tintPropertyNames[slot]))
                     throw new InvalidOperationException("Unity Material slot " + slot +
                         " has no configured tint property for render node " + node.nodeId + ".");

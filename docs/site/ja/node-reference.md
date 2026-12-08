@@ -2291,7 +2291,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`

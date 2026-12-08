@@ -5,8 +5,9 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // A CPU Model Renderer: the bound model drawn at every live particle, placed by the Render Graph
-    // (position, xAxis, yAxis, zAxis, scale) and tinted by its color. One submission per particle and
-    // material slot; opaque submissions of equal tint share instanced draws.
+    // (position, xAxis, yAxis, zAxis, scale). Its color is the per-instance custom data _LiberaCustomData
+    // (float4), for materials to use (for example texture colour times custom data), as on every engine.
+    // One submission per particle and material slot; opaque submissions of equal data share instanced draws.
     internal sealed class LiberaFxCpuModelRenderer : IDisposable
     {
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
@@ -15,7 +16,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private readonly LiberaFxRenderGraph renderGraph;
         private readonly int positionSlot, xSlot, ySlot, zSlot, scaleSlot, colorSlot;
-        private readonly int[] tintPropertyIds;
+        private static readonly int CustomDataId = Shader.PropertyToID("_LiberaCustomData");
         private readonly List<LiberaFxRenderSubmission[]> pool = new List<LiberaFxRenderSubmission[]>();
         private readonly List<LiberaFxDrawPropertyState[]> states = new List<LiberaFxDrawPropertyState[]>();
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
@@ -36,9 +37,6 @@ namespace LiberaFx.Unity
             zSlot = renderGraph.Require("zAxis", 3);
             scaleSlot = renderGraph.Require("scale", 3);
             colorSlot = renderGraph.Require("color", 4);
-            tintPropertyIds = new int[model.materials.Length];
-            for (var slot = 0; slot < tintPropertyIds.Length; ++slot)
-                tintPropertyIds[slot] = Shader.PropertyToID(model.tintPropertyNames[slot]);
         }
 
         internal int ActiveParticles { get; private set; }
@@ -94,12 +92,12 @@ namespace LiberaFx.Unity
                 var local = new Matrix4x4(Vector3At(row + xSlot) * scale.x, Vector3At(row + ySlot) * scale.y,
                     Vector3At(row + zSlot) * scale.z, Vector3At(row + positionSlot));
                 local.m33 = 1;
-                var tint = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
+                var customData = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
                     ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
                 var submissions = Acquire(index);
                 for (var slot = 0; slot < submissions.Length; ++slot)
                 {
-                    states[index][slot].SetVector(tintPropertyIds[slot], tint);
+                    states[index][slot].SetVector(CustomDataId, customData);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local);
                     submissions[slot].enabled = true;

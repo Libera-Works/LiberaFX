@@ -2291,7 +2291,7 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color.
+`CpuParticleModelDraw` — Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`

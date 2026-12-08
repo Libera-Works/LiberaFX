@@ -249,5 +249,5 @@
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
   "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
-  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。"
+  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。"
 }
