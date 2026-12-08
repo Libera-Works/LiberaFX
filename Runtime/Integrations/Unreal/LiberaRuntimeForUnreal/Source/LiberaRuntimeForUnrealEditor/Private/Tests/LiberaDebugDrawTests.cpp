@@ -79,9 +79,14 @@ bool FLiberaDebugLiveDisconnectTest::RunTest(const FString&)
 {
     auto fixture = FString{};
     auto bytes = TArray<uint8>{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDebugFixture="), fixture) ||
+    // Its own argument: a full run also passes -LiberaDebugFixture=engine-preview.lfxp for EngineAssetPreview,
+    // and FParse::Value takes the first match.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDebugTextFixture="), fixture) ||
         !FFileHelper::LoadFileToArray(bytes, *fixture))
-    { AddError(TEXT("Supply isolated -LiberaDebugFixture=<compiler-produced text-preview.lfxp>.")); return false; }
+    {
+        AddError(TEXT("Supply isolated -LiberaDebugTextFixture=<compiler-produced text-preview.lfxp>."));
+        return false;
+    }
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
         .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
         .ShouldSimulatePhysics(false).SetTransactional(false);

@@ -110,7 +110,8 @@ Engine and runtime regressions:
   actual UE live session/component forwarding, stale target generation rejection,
   real text component destruction, retained ordinary lifetime and suppression of
   debug in future playback. Requires explicit
-  `-LiberaDebugFixture=<isolated text-preview.lfxp>`.
+  `-LiberaDebugTextFixture=<isolated text-preview.lfxp>` (separate from
+  EngineAssetPreview's `-LiberaDebugFixture`, so one full run covers both).
 - `LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run`: compiler-produced
   text package -> actual world TextMesh, owner movement independence, Stop,
   restart and disabled-owner cleanup in an isolated preview scene.
