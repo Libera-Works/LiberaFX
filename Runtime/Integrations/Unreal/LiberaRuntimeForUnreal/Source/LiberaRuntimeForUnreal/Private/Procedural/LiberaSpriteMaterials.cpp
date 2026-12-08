@@ -178,7 +178,8 @@ UStaticMesh* Quad(FString& error)
     description.CreateTriangle(group, {instances[0], instances[2], instances[1]});
     description.CreateTriangle(group, {instances[0], instances[3], instances[2]});
     auto* mesh = NewObject<UStaticMesh>(GetTransientPackage(), TEXT("LiberaSpriteQuad"), RF_Transient);
-    mesh->GetStaticMaterials().Add(FStaticMaterial(nullptr, TEXT("Sprite"), TEXT("Sprite")));
+    // Slot name only: the imported slot name argument exists in editor builds alone.
+    mesh->GetStaticMaterials().Add(FStaticMaterial(nullptr, TEXT("Sprite")));
     auto parameters = UStaticMesh::FBuildMeshDescriptionsParams{};
     parameters.bBuildSimpleCollision = false;
     parameters.bFastBuild = true;
