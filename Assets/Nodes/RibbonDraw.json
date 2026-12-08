@@ -11,6 +11,11 @@
   "portType": "RenderInstance",
   "portCategory": "Parameter",
   "rendererTarget": "Ribbon",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Ribbon Renderer", "displayNameKey": "Particle.Ribbon.Cpu" },
+    "gpuParticle": { "name": "GPU Ribbon Renderer", "displayNameKey": "Particle.Ribbon.Gpu" },
+    "directDraw": { "name": "Direct Ribbon Renderer", "displayNameKey": "DirectDraw.Renderer.RibbonDraw" }
+  },
   "inputPorts": [
     { "id": "points", "name": "Points", "displayNameKey": "Ribbon.Points", "portType": "RibbonPoints" },
     { "id": "proceduralMaterial", "name": "Material", "displayNameKey": "Ribbon.ProceduralMaterial", "portType": "Material" },

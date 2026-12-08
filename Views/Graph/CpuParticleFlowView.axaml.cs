@@ -220,36 +220,32 @@ public partial class CpuParticleFlowView : UserControl
     {
         if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
         var text = LocalizationService.Shared;
-        // In a Direct Draw the cards are "Direct ... Renderer" (DirectDrawSchema.CardName).
-        var direct = graph.IsDirectDrawOverview;
-        string Label(GraphNodeDefinition def) =>
-            direct && DirectDrawSchema.CardName(def.Kind) is not null ? text.Get(DirectDrawSchema.CardNameKey(def.Kind)) :
-            string.IsNullOrEmpty(def.DisplayNameKey) ? def.Name : text.Get(def.DisplayNameKey);
+        // Every renderer whose definition declares a card for this place (a CPU particle or a Direct Draw),
+        // named and labelled by that card: project-defined renderers appear the same way.
+        var context = graph.IsDirectDrawOverview ? RendererCardContext.DirectDraw : RendererCardContext.CpuParticle;
+        string Label(RendererCard card) => string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
         var renderers = graph.AvailableNodeDefinitions
-            .Where(d => d.IsCpuRenderer)
-            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 : d.TypeName == "CpuParticleSpriteAnimationDraw" ? 1 : 2)
-            .ThenBy(Label, StringComparer.CurrentCultureIgnoreCase)
+            .Concat(GraphNodeDefinition.Find(TopologyLayer.DrawKind) is { } ribbon ? [ribbon] : [])
+            .DistinctBy(d => d.Kind)
+            .Where(d => d.Card(context) is not null)
+            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 : d.TypeName == "CpuParticleSpriteAnimationDraw" ? 1 :
+                CpuParticleSchema.IsRibbonRenderer(d.Kind) ? 3 : 2)
+            .ThenBy(d => Label(d.Card(context)!), StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
         if (renderers.Length == 0) return;
         if (sender is not Button anchor)
         {
-            AddRenderer(graph, renderers[0]);
+            AddRenderer(graph, renderers[0], renderers[0].Card(context)!.Name);
             return;
         }
         var menu = new MenuFlyout();
         foreach (var def in renderers)
         {
-            var item = new MenuItem { Header = Label(def), Tag = def };
-            item.Click += (_, _) => AddRenderer(graph, def, direct ? DirectDrawSchema.CardName(def.Kind) : null);
+            var card = def.Card(context)!;
+            var item = new MenuItem { Header = Label(card), Tag = def };
+            item.Click += (_, _) => AddRenderer(graph, def, card.Name);
             menu.Items.Add(item);
         }
-        // Ribbon: in a particle it draws a ◆ topology of the particle (empty until the user picks one);
-        // in a Direct Draw it draws the point list wired to its Points pin.
-        var ribbonDefinition = GraphNodeDefinition.Find(TopologyLayer.DrawKind)!;
-        var ribbonItem = new MenuItem { Header = direct ? Label(ribbonDefinition) : text.Get("Particle.Ribbon.Cpu") };
-        ribbonItem.Click += (_, _) => AddRenderer(graph, ribbonDefinition, direct ? DirectDrawSchema.CardName(ribbonDefinition.Kind)
-            : text.GetEnglishOrDefault("Particle.Ribbon.Cpu", "CPU Ribbon Renderer"));
-        menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }

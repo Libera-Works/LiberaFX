@@ -70,8 +70,10 @@ public static class DirectDrawTests
         CpuParticleSchema.ValidateContext(graph);
         // Its cards are named "Direct ... Renderer" though they are the CPU particle renderers inside.
         Require(draw.ChildGraph!.Nodes.Any(node => node.Name == "Direct Sprite Renderer") &&
-            DirectDrawSchema.CardName(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw").Kind) == "Direct Model Renderer" &&
-            DirectDrawSchema.CardName(TopologyLayer.DrawKind) == "Direct Ribbon Renderer", "Direct Draw names its renderer cards.");
+            DirectDrawSchema.Card(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw").Kind)?.Name == "Direct Model Renderer" &&
+            DirectDrawSchema.Card(TopologyLayer.DrawKind)?.Name == "Direct Ribbon Renderer" &&
+            GraphNodeDefinition.Find(TopologyLayer.DrawKind)!.Card(RendererCardContext.CpuParticle)?.Name == "CPU Ribbon Renderer",
+            "Renderer definitions name their cards for each place.");
 
         // Lowering keeps the id and the renderers and adds one particle that never moves.
         var lowered = DirectDrawSchema.Lower(graph);

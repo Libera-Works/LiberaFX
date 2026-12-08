@@ -8,6 +8,10 @@
   "displayNameKey": "Editor.Node.CpuParticleSpriteAnimationDraw",
   "group": "Rendering",
   "rendererTarget": "Cpu",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Sprite Animation Renderer", "displayNameKey": "Editor.Node.CpuParticleSpriteAnimationDraw" },
+    "directDraw": { "name": "Direct Sprite Animation Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleSpriteAnimationDraw" }
+  },
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [

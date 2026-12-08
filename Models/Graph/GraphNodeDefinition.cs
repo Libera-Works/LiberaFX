@@ -415,6 +415,12 @@ public sealed record GraphNodeDefinition(
     public bool IsParticleRenderer => IsCpuRenderer || IsGpuRenderer;
     /// <summary>Mandatory Render Graph contract of every particle renderer.</summary>
     public RenderGraphContract? RenderGraph { get; init; }
+    /// <summary>
+    /// How a renderer appears as a card in each place it can be added (RendererCardContext): its name
+    /// and translation key. A renderer is offered in a Direct Draw only when it declares a directDraw card.
+    /// </summary>
+    public IReadOnlyDictionary<string, RendererCard> RendererCards { get; init; } = new Dictionary<string, RendererCard>();
+    public RendererCard? Card(string context) => RendererCards.GetValueOrDefault(context);
     public IReadOnlyList<NodeParameterDefinition> Parameters { get; init; } = [];
     public IReadOnlyList<GraphInputPortDefinition>? InputPorts { get; init; }
     public IReadOnlyList<GraphOutputPortDefinition>? OutputPorts { get; init; }
@@ -786,6 +792,15 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Only renderer definitions declare a Render Graph contract.");
             renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs);
         }
+        var cards = new Dictionary<string, RendererCard>(StringComparer.Ordinal);
+        foreach (var (context, card) in node.RendererCards ?? [])
+        {
+            if (node.RendererTarget is null)
+                throw new InvalidDataException("Only renderer definitions declare renderer cards.");
+            if (!RendererCardContext.All.Contains(context) || card is null || string.IsNullOrWhiteSpace(card.Name))
+                throw new InvalidDataException($"Renderer card '{context}' needs a known context ({string.Join(", ", RendererCardContext.All)}) and a name.");
+            cards.Add(context, new RendererCard(card.Name, card.DisplayNameKey));
+        }
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
@@ -796,6 +811,7 @@ public sealed record GraphNodeDefinition(
             RendererTarget = node.RendererTarget,
             Layers = GraphLayers.ParseDefinitionLayers(node.Layers),
             RenderGraph = renderGraph,
+            RendererCards = cards,
             Parameters = parameters.AsReadOnly(),
             InputPorts = inputs?.AsReadOnly(),
             OutputPorts = outputs?.AsReadOnly(),
@@ -844,6 +860,13 @@ public sealed record GraphNodeDefinition(
         public RuntimeFile? Runtime { get; set; }
         public List<GraphConversionDefinition>? Conversions { get; set; }
         public RenderGraphContract.RenderGraphFile? RenderGraph { get; set; }
+        public Dictionary<string, RendererCardFile?>? RendererCards { get; set; }
+    }
+
+    private sealed class RendererCardFile
+    {
+        public string? Name { get; set; }
+        public string? DisplayNameKey { get; set; }
     }
 
     private sealed class DynamicPinFile
@@ -937,4 +960,16 @@ public sealed record GraphOutputPortDefinition(
 {
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
+}
+
+/// <summary>A renderer's card in one place it can be added: the stored node name and its translation key.</summary>
+public sealed record RendererCard(string Name, string? DisplayNameKey);
+
+/// <summary>Places a renderer card can be added: a CPU particle, a GPU particle or a Direct Draw.</summary>
+public static class RendererCardContext
+{
+    public const string CpuParticle = "cpuParticle";
+    public const string GpuParticle = "gpuParticle";
+    public const string DirectDraw = "directDraw";
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { CpuParticle, GpuParticle, DirectDraw };
 }

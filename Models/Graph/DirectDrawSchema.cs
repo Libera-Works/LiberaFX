@@ -21,26 +21,17 @@ public static class DirectDrawSchema
     public static bool IsNode(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == KindName;
 
     /// <summary>
-    /// Direct Draw names its renderer cards "Direct ... Renderer" (internally they are the CPU particle
-    /// renderers); the translation key is DirectDraw.Renderer.&lt;type name&gt;. Null for other kinds.
+    /// The renderers a Direct Draw offers: those whose definition declares a directDraw card (its name,
+    /// e.g. "Direct Sprite Renderer"). Project-defined renderers join by declaring one.
     /// </summary>
-    public static string? CardName(GraphNodeKind kind) => CpuParticleSchema.Name(kind) switch
-    {
-        "CpuParticleSpriteDraw" => "Direct Sprite Renderer",
-        "CpuParticleSpriteAnimationDraw" => "Direct Sprite Animation Renderer",
-        "CpuParticleModelDraw" => "Direct Model Renderer",
-        var name when CpuParticleSchema.IsRibbonRenderer(kind) => "Direct Ribbon Renderer",
-        _ => null
-    };
-
-    public static string CardNameKey(GraphNodeKind kind) => "DirectDraw.Renderer." + CpuParticleSchema.Name(kind);
+    public static RendererCard? Card(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Card(RendererCardContext.DirectDraw);
 
     /// <summary>A new Direct Draw starts with one Sprite renderer and its Material pin.</summary>
     public static GraphSnapshot CreateChild()
     {
         var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
         var materialDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleInputMaterial");
-        var draw = new GraphNodeSnapshot(Guid.NewGuid(), spriteDefinition.Kind, CardName(spriteDefinition.Kind)!, 720, 80,
+        var draw = new GraphNodeSnapshot(Guid.NewGuid(), spriteDefinition.Kind, spriteDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             spriteDefinition.PortType, spriteDefinition.PortCategory,
             ChildGraph: RenderGraphSchema.CreateDefault(spriteDefinition.Kind),
             Parameters: [new("blendMode", "string", JsonSerializer.SerializeToElement("Alpha"))]);
@@ -56,9 +47,9 @@ public static class DirectDrawSchema
     {
         if (node.ChildGraph is not { } child)
             throw new InvalidDataException($"Direct Draw '{node.Name}' requires its renderer graph.");
-        if (child.Nodes.Any(item => !CpuParticleSchema.IsRenderer(item.Kind) && !IsRibbonCard(item.Kind) &&
+        if (child.Nodes.Any(item => Card(item.Kind) is null &&
                 CpuParticleSchema.Name(item.Kind) != "CpuParticleInputMaterial" && item.Kind != GraphNodeKind.Comment))
-            throw new InvalidDataException($"Direct Draw '{node.Name}' holds only renderers and their Material inputs.");
+            throw new InvalidDataException($"Direct Draw '{node.Name}' holds only renderers with a Direct Draw card and their Material inputs.");
         var nodes = child.Nodes.ToDictionary(item => item.Id);
         if (!child.Connections.All(edge => nodes.TryGetValue(edge.SourceNodeId, out var source) &&
                 nodes.TryGetValue(edge.TargetNodeId, out var target) &&

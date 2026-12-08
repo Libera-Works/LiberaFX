@@ -8,6 +8,10 @@
   "displayNameKey": "Editor.Node.CpuParticleModelDraw",
   "group": "Rendering",
   "rendererTarget": "Cpu",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Model Renderer", "displayNameKey": "Editor.Node.CpuParticleModelDraw" },
+    "directDraw": { "name": "Direct Model Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleModelDraw" }
+  },
   "portType": "Float",
   "portCategory": "Parameter",
   "parameters": [
