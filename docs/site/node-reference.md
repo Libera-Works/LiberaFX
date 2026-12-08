@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 336 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 338 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,7 +50,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (8)](#family-14)
+  - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (58)](#family-group-cpu-particles)
@@ -2288,6 +2288,17 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 <span id="family-14"></span>
 ### Rendering
 
+<span id="node-cpuparticlemodeldraw"></span>
+#### CPU Model Renderer
+
+`CpuParticleModelDraw` — Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Model `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+
 <span id="node-cpuparticlespriteanimationdraw"></span>
 #### CPU Sprite Animation Renderer
 
@@ -2311,6 +2322,16 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
+
+<span id="node-directdraw"></span>
+#### Direct Draw
+
+`DirectDraw` — Draws once at its Draw Matrix with renderer cards. Each renderer has a Render Graph. Open it to see its renderers.
+
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Write to World Field `fieldWrite` (`bool`): `false`
 
 <span id="node-enginematerial"></span>
 #### Engine Material
@@ -2606,6 +2627,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
+  - Write to World Field `fieldWrite` (`bool`): `false`
   - Particle capacity `capacity` (`int`): `1024`
   - Seed `seed` (`float`): `1`
   - Event queue size `queueCapacity` (`int`): `4096`
@@ -3184,6 +3206,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
 - **Settings and defaults:**
+  - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
@@ -3196,6 +3219,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
+  - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 

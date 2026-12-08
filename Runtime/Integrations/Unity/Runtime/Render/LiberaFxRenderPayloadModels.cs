@@ -48,6 +48,9 @@ namespace LiberaFx.Unity
         public bool __liberafxHasSpriteAnimation;
         public string[] drawMatrixRowNodeIds;
         public string nodeId;
+        // "model": a CPU Model Renderer drawing model (an ordinary model draw) at each particle; else a Sprite.
+        public string kind;
+        public LiberaFxRenderNodePayload model;
         public string assetPath;
         public string blendMode;
         public double drawScale;
@@ -337,6 +340,8 @@ namespace LiberaFx.Unity
         public Texture[] textureValues;
         public int[] materialParameterPropertyIds;
         public float[][] materialParameterDefaults;
+        // A CPU Model Renderer's resolved model draw (Render Graph outputs position, xAxis, yAxis, zAxis, scale, color).
+        public LiberaFxPreparedRenderNode model;
     }
 
 }

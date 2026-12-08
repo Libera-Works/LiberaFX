@@ -167,6 +167,11 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             return Fail(TEXT("CPU particle rendering requires an actor root component."));
         }
         auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
+        if (system.bModel)
+        {
+            if (!SpawnCpuModel(system, batch)) return false;
+            continue;
+        }
         auto* master = system.Material.Get();
         if (!system.ProceduralMaterial.IsEmpty())
         {

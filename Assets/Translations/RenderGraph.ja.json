@@ -43,5 +43,9 @@
   "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
   "RenderGraph.Help.GpuSprite": "GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存パーティクルで評価されます。既定のグラフはカメラに正対します。",
   "RenderGraph.Node.GpuSpriteAnimation": "GPU Sprite Animation Renderer",
-  "RenderGraph.Help.GpuSpriteAnimation": "Sprite エディターで作ったスプライトアニメーションで、GPU Particle のスプライト描画ステップを描きます。各ビューでの四角形の配置は GPU Sprite Renderer と同じく Render Graph で決まり、その四角形の中にアニメーションのフレームとレイヤーを描きます。"
+  "RenderGraph.Help.GpuSpriteAnimation": "Sprite エディターで作ったスプライトアニメーションで、GPU Particle のスプライト描画ステップを描きます。各ビューでの四角形の配置は GPU Sprite Renderer と同じく Render Graph で決まり、その四角形の中にアニメーションのフレームとレイヤーを描きます。",
+  "RenderGraph.Output.XAxis": "X 軸",
+  "RenderGraph.Output.YAxis": "Y 軸",
+  "RenderGraph.Output.ZAxis": "Z 軸",
+  "RenderGraph.Output.Scale": "スケール"
 }

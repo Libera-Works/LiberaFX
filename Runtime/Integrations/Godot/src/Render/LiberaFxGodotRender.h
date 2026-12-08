@@ -169,9 +169,13 @@ private:
         std::string proceduralTexture;
         std::string proceduralMaterial;
         godot::Ref<godot::Material> customMaterial;
-        // The sprite's compiled Render Graph and its float offsets of position, right, up, size and color.
+        // The sprite's compiled Render Graph and its float offsets of position, right, up, size and color;
+        // a model renderer's: position, xAxis, yAxis, zAxis, scale and color.
         std::shared_ptr<const RenderGraphProgram> renderGraph;
-        std::array<std::uint32_t, 5> renderSlots{};
+        std::array<std::uint32_t, 6> renderSlots{};
+        // A model renderer draws modelDraw's model with its materials at each particle.
+        bool model = false;
+        Draw modelDraw;
     };
     struct ModelBatchMember final {
         RenderInstance* renderable = nullptr;
@@ -211,6 +215,9 @@ private:
         std::vector<RenderParticle> renderParticles;
         std::vector<double> renderCustom;
         std::vector<double> renderOutputs;
+        // A model renderer's mesh (materials applied) and the radius of its bounds around its origin.
+        godot::Ref<godot::Mesh> modelMesh;
+        double modelRadius = 0;
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
     };
@@ -256,12 +263,15 @@ private:
     auto updateMaterials(SpawnableHost& host, const Draw& draw, const RenderInstance& renderable,
                          const VisualScope* child) const -> Result;
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
+    static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
     auto makeRenderable(godot::Node3D& parent, const Draw& draw,
                         RenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
                         std::uint64_t instance = 0) -> Result;
     auto makeCpuRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
                            CpuParticleRenderInstance& out) -> Result;
+    auto makeCpuModelRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
+                                CpuParticleRenderInstance& out) -> Result;
     auto makeScope(godot::Node& parent, const std::vector<Draw>& draws,
                    godot::Node3D*& node, std::vector<RenderInstance>& renderables,
                    const std::array<std::uint8_t, 16>& container, std::uint64_t instance) -> Result;

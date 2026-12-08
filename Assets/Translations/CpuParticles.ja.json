@@ -247,5 +247,7 @@
   "Particle.MaterialLinks.Invalid": "型または成分が一致していません。パーティクル属性と成分を選び直してください。",
   "Particle.MaterialLinks.Stale": "割り当て先のパラメーターが削除されたか、この Material では使われていません。",
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
-  "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。"
+  "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。",
+  "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
+  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。"
 }

@@ -48,7 +48,8 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != SpriteAnimationDrawTypeId))
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != SpriteAnimationDrawTypeId &&
+                        renderer.TypeId != ModelDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
@@ -69,6 +70,16 @@ public static partial class CpuParticleCompilation
                 .Select(draw =>
         {
             var system = item.Node;
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
+            {
+                // A model at each particle: the model description of a model draw, placed by the Render Graph.
+                var modelScope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
+                var modelRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
+                    ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                return (object)new CpuParticleModelDescriptor(system.Id, "model",
+                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows,
+                    ParticleModelPayload.Create(draw, resources, modelScope)) { RendererId = draw.Id };
+            }
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
             var isSpriteAnim = GraphNodeDefinition.Find(draw.Kind)!.TypeId == SpriteAnimationDrawTypeId;
             var path = "builtin:white";
@@ -183,6 +194,16 @@ public static partial class CpuParticleCompilation
         })).ToArray();
     }
 
+    private sealed record CpuParticleModelDescriptor(
+        [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
+        [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
+        [property: JsonPropertyName("model")] object Model)
+    {
+        [JsonIgnore] public Guid RendererId { get; init; }
+    }
+
     private sealed record CpuParticleDrawDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
         [property: JsonPropertyName("assetPath")] string AssetPath,
@@ -209,7 +230,7 @@ public static partial class CpuParticleCompilation
             return scene;
         }
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
-        var descriptors = CollectDraws(graph, resources, options).Cast<CpuParticleDrawDescriptor>().ToArray();
+        var descriptors = CollectDraws(graph, resources, options);
         var draws = JsonSerializer.SerializeToNode(descriptors);
         if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
         {
@@ -244,8 +265,7 @@ public static partial class CpuParticleCompilation
         }
         for (var index = 0; index < descriptors.Length; ++index)
         {
-            var descriptor = descriptors[index];
-            if (descriptor.AttributeBindings.Count == 0) continue;
+            if (descriptors[index] is not CpuParticleDrawDescriptor descriptor || descriptor.AttributeBindings.Count == 0) continue;
             if (descriptor.ProceduralMaterial is not { } material)
                 throw new InvalidDataException("Particle material links require a Procedural Material.");
             var customSlots = new List<int>();
@@ -254,7 +274,9 @@ public static partial class CpuParticleCompilation
                 declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
         }
-        root["cpuParticleVersion"] = draws!.AsArray().Any(d => d?["materialCustomSlots"] is not null) ? 6 : draws.AsArray().Any(d =>
+        // 7: model renderers (kind "model").
+        root["cpuParticleVersion"] = draws!.AsArray().Any(d => d?["kind"]?.GetValue<string>() == "model") ? 7 :
+            draws.AsArray().Any(d => d?["materialCustomSlots"] is not null) ? 6 : draws.AsArray().Any(d =>
             d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||
             d?["materials"] is not null) ? 5 :
             draws.AsArray().Any(d => d?["spriteAnimation"] is not null) ? 4 :

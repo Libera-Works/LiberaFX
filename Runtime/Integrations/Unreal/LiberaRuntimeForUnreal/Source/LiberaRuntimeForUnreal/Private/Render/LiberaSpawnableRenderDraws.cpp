@@ -213,7 +213,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
         (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
          (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 &&
-          cpuVersion != 6)))
+          cpuVersion != 6 && cpuVersion != 7)))
     {
         return Fail(TEXT("Unsupported CPU particle scene metadata version."));
     }
@@ -325,7 +325,24 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     }
     auto ids = TSet<FGuid>{};
     using EKind = ELiberaPackageResourceKind;
-    for (const auto& item : *nodes)
+    // A CPU Model Renderer carries an ordinary model draw: read it with the draws, then hand it over.
+    auto allNodes = *nodes;
+    auto modelIds = TArray<FGuid>{};
+    for (const auto& value : cpuParticles ? *cpuParticles : TArray<TSharedPtr<FJsonValue>>{})
+    {
+        const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto kind = FString{}, id = FString{};
+        const TSharedPtr<FJsonObject>* model = nullptr;
+        auto modelId = FGuid{};
+        if (!object || !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model")) continue;
+        if (cpuVersion < 7 || !object->TryGetObjectField(TEXT("model"), model) ||
+            !(*model)->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
+            !(*model)->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, modelId) || !modelId.IsValid())
+            return Fail(TEXT("CPU model renderer has no valid model draw."));
+        allNodes.Add(MakeShared<FJsonValueObject>(*model));
+        modelIds.Add(modelId);
+    }
+    for (const auto& item : allNodes)
     {
         auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
         auto draw = FDraw{};
@@ -520,12 +537,29 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         }
         definition.Draws.Add(MoveTemp(draw));
     }
+    auto modelDraws = TArray<FDraw>{};
+    for (const auto& modelId : modelIds)
+    {
+        const auto found = definition.Draws.IndexOfByPredicate([&](const auto& draw) { return draw.Id == modelId; });
+        if (found == INDEX_NONE || definition.Draws[found].bSprite) return Fail(TEXT("CPU model renderer has no model draw."));
+        modelDraws.Add(MoveTemp(definition.Draws[found]));
+        definition.Draws.RemoveAt(found);
+    }
     if (cpuParticles)
     {
+        auto nextModel = 0;
         for (const auto& value : *cpuParticles)
         {
             auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
             auto draw = FCpuParticleDraw{};
+            auto particleKind = FString{};
+            if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("model"))
+            {
+                draw.ModelDraw = MoveTemp(modelDraws[nextModel++]);
+                if (!ReadCpuModel(object, draw)) return false;
+                definition.CpuParticles.Add(MoveTemp(draw));
+                continue;
+            }
             auto id = FString{}, asset = FString{}, blendMode = FString{};
             auto drawScale = double{};
             auto renderGraph = FString{};

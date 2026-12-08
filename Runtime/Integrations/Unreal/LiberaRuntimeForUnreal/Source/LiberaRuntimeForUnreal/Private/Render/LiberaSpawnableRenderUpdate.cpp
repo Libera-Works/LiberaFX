@@ -358,6 +358,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(TEXT("CPU particle count exceeds the native system capacity limit."));
             }
             auto& batch = instance->CpuDraws[systemIndex];
+            if (system.bModel)
+            {
+                if (!UpdateCpuModel(*instance, system, batch, static_cast<int32>(particleCount))) return false;
+                continue;
+            }
             auto* actor = Owner.GetOwner();
             auto* root = actor ? actor->GetRootComponent() : nullptr;
             if (!batch.Material.IsValid() || !root)

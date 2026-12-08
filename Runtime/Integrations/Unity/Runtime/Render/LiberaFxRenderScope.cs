@@ -434,7 +434,7 @@ namespace LiberaFx.Unity
             }
             if (Mathf.Abs(matrix.m30) > 1e-5f || Mathf.Abs(matrix.m31) > 1e-5f ||
                 Mathf.Abs(matrix.m32) > 1e-5f || Mathf.Abs(matrix.m33 - 1) > 1e-5f)
-                throw new InvalidOperationException("GPU draw Matrix must be affine.");
+                throw new InvalidOperationException("GPU draw Matrix must be affine: " + matrix);
             return matrix;
         }
 

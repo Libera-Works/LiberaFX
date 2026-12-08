@@ -187,6 +187,11 @@ namespace LiberaFx.Unity
             for (var index = 0; index < payloads.Length; ++index)
             {
                 var item = payloads[index];
+                if (item?.kind == "model")
+                {
+                    result[index] = ResolveCpuModel(item, ids);
+                    continue;
+                }
                 if (item == null || !TryCanonicalGuid(item.nodeId, out var nodeId) ||
                     ids.Contains(nodeId) || string.IsNullOrWhiteSpace(item.assetPath) ||
                     item.assetPath.Length > 512 || item.blendMode != "Alpha" && item.blendMode != "Additive" ||
@@ -291,6 +296,37 @@ namespace LiberaFx.Unity
                 };
             }
             return result;
+        }
+
+        // A CPU Model Renderer: its Render Graph places each particle's model, its model draw supplies mesh and materials.
+        private LiberaFxPreparedCpuParticleRenderer ResolveCpuModel(LiberaFxCpuParticlePayload item, HashSet<string> ids)
+        {
+            if (!TryCanonicalGuid(item.nodeId, out var nodeId) || ids.Contains(nodeId) ||
+                string.IsNullOrEmpty(item.renderGraph) || item.renderGraph.Length > 4 * 1024 * 1024)
+                throw new InvalidOperationException("CPU model renderer metadata is invalid.");
+            byte[] renderGraph;
+            try { renderGraph = Convert.FromBase64String(item.renderGraph); }
+            catch (FormatException error) { throw new InvalidOperationException("CPU model Render Graph is not Base64.", error); }
+            using (var graph = new LiberaFxRenderGraph(renderGraph))
+            {
+                graph.Require("position", 3); graph.Require("xAxis", 3); graph.Require("yAxis", 3);
+                graph.Require("zAxis", 3); graph.Require("scale", 3); graph.Require("color", 4);
+            }
+            var model = ResolveRenderNode(item.model);
+            if (model.isSprite || model.mesh == null)
+                throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
+            return new LiberaFxPreparedCpuParticleRenderer
+            {
+                nodeId = nodeId,
+                nodeIdBytes = new NativeSignal(nodeId).Id,
+                drawScale = 1,
+                renderGraph = renderGraph,
+                model = model,
+                drawRows = item.drawMatrixRowNodeIds == null || item.drawMatrixRowNodeIds.Length == 0 ? null : item.drawMatrixRowNodeIds.Length == 4
+                    ? item.drawMatrixRowNodeIds.Select(id => TryCanonicalGuid(id, out var canonical)
+                        ? new NativeSignal(canonical).Id : throw new InvalidOperationException("Invalid CPU Draw Matrix row.")).ToArray()
+                    : throw new InvalidOperationException("CPU Draw Matrix requires four rows.")
+            };
         }
     }
 }

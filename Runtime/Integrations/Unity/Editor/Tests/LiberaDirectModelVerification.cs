@@ -1,0 +1,101 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    // Direct Draw with a CPU Model Renderer: one cube at the Draw Matrix, tinted by its Render Graph color.
+    // Fixture: CommentImageSmokeTests --direct-draw-fixture PATH model; LIBERAFX_DIRECT_MODEL_FIXTURE=PATH.
+    public static class LiberaDirectModelVerification
+    {
+        public static void Run()
+        {
+            Exception failure = null;
+            try { Verify(); }
+            catch (Exception error) { failure = error; }
+            if (failure != null) Debug.LogError("Direct Draw model FAILED: " + failure);
+            else Debug.Log("PASS: Unity draws a Direct Draw model");
+            EditorApplication.Exit(failure == null ? 0 : 1);
+        }
+
+        private static void Verify()
+        {
+            var path = Environment.GetEnvironmentVariable("LIBERAFX_DIRECT_MODEL_FIXTURE");
+            Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Supply LIBERAFX_DIRECT_MODEL_FIXTURE.");
+            var shader = Shader.Find("Unlit/Color");
+            Require(shader, "The built-in Unlit/Color shader is unavailable.");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var material = new Material(shader) { color = Color.white };
+            var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(primitive);
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var serialized = new SerializedObject(bindings);
+            var assets = serialized.FindProperty("renderAssets");
+            assets.arraySize = 1;
+            var model = assets.GetArrayElementAtIndex(0);
+            model.FindPropertyRelative("assetIdentity").stringValue = "/Engine/BasicShapes/Cube.Cube";
+            model.FindPropertyRelative("mesh").objectReferenceValue = mesh;
+            var defaults = model.FindPropertyRelative("defaultMaterials");
+            defaults.arraySize = 1;
+            defaults.GetArrayElementAtIndex(0).objectReferenceValue = material;
+            var tints = model.FindPropertyRelative("defaultTintPropertyNames");
+            tints.arraySize = 1;
+            tints.GetArrayElementAtIndex(0).stringValue = "_Color";
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            package.SetPackageBytes(File.ReadAllBytes(path));
+            var owner = new GameObject("Direct Draw model");
+            owner.SetActive(false);
+            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            serialized = new SerializedObject(component);
+            serialized.FindProperty("effect").objectReferenceValue = package;
+            serialized.FindProperty("engineBindings").objectReferenceValue = bindings;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            owner.SetActive(true);
+            Require(component.Play() == NativeResult.Ok, "Direct Draw model failed to play: " + component.LastError);
+            Require(component.RenderStatistics.activeSubmissions == 1,
+                "Expected one model submission, got " + component.RenderStatistics.activeSubmissions);
+            var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
+            var camera = cameraObject.AddComponent<Camera>();
+            // The fixture's Draw Matrix moves the cube to (1, 2, 3).
+            var cube = new Vector3(1, 2, 3);
+            cameraObject.transform.position = cube + new Vector3(3, 2, -4);
+            cameraObject.transform.LookAt(cube);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            var target = new RenderTexture(128, 128, 24);
+            var pixels = new Texture2D(128, 128, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
+                pixels.Apply();
+                var center = pixels.GetPixel(64, 64);
+                var corner = pixels.GetPixel(2, 2);
+                Require(center.r > 0.9f && center.g > 0.9f && center.b > 0.9f, "The cube is not drawn white at the centre: " + center);
+                Require(corner.r < 0.1f, "The cube covers the whole view: " + corner);
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(pixels);
+                Object.DestroyImmediate(target);
+                component.Stop();
+            }
+            Require(component.RenderStatistics.activeSubmissions == 0, "Stopping the effect retained its model submissions.");
+        }
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+    }
+}

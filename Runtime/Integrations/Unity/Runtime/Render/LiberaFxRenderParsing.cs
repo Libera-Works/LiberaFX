@@ -33,10 +33,14 @@ namespace LiberaFx.Unity
             if (payload == null || payload.type != "render_config" || payload.nodes == null || payload.nodes.Length > 128)
                 throw new InvalidOperationException("Render configuration type or node count is invalid.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var node in payload.nodes)
+            // A CPU Model Renderer's model draw is validated like a draw node of the scope.
+            var modelNodes = (payload.cpuParticles ?? Array.Empty<LiberaFxCpuParticlePayload>())
+                .Where(particle => particle?.kind == "model").Select(particle => particle.model ??
+                    throw new InvalidOperationException("CPU model renderer has no model draw.")).ToArray();
+            foreach (var node in payload.nodes.Concat(modelNodes))
             {
                 if (node == null || !TryCanonicalGuid(node.nodeId, out var id) ||
-                    !ids.Add(id) || (node.kind != "model" && node.kind != "sprite" &&
+                    !ids.Add(id) || modelNodes.Contains(node) && node.kind != "model" || (node.kind != "model" && node.kind != "sprite" &&
                         node.kind != "debugText" && node.kind != "debugModel" && node.kind != "ribbon" && node.kind != "proceduralModel") ||
                     node.kind != "debugText" && (string.IsNullOrWhiteSpace(node.assetPath) || node.assetPath.Length > 512))
                     throw new InvalidOperationException("Render configuration contains an invalid node identity, kind or asset.");
@@ -105,6 +109,8 @@ namespace LiberaFx.Unity
             foreach (var particle in payload.cpuParticles)
             {
                 if (particle==null) throw new InvalidOperationException("Missing CPU particle renderer.");
+                if (particle.kind == "model" && payload.cpuParticleVersion < 7 || particle.kind != "model" && particle.kind != null && particle.kind != "")
+                    throw new InvalidOperationException("CPU particle renderer kind is unsupported.");
                 if (!particle.__liberafxHasSpriteAnimation) particle.spriteAnimation=null;
                 particle.spriteAnimation?.Validate();
                 if (particle.materialCustomSlots != null && particle.materialCustomSlots.Length > 0 && payload.cpuParticleVersion < 6)
@@ -112,7 +118,7 @@ namespace LiberaFx.Unity
                 if (particle.spriteAnimation!=null && (payload.cpuParticleVersion < 4))
                     throw new InvalidOperationException("CPU sprite animation needs metadata version 4 or higher.");
             }
-            if (payload.cpuParticleVersion != 1 && payload.cpuParticleVersion != 2 && payload.cpuParticleVersion != 3 && payload.cpuParticleVersion != 4 && payload.cpuParticleVersion != 5 && payload.cpuParticleVersion != 6 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
+            if (payload.cpuParticleVersion != 1 && payload.cpuParticleVersion != 2 && payload.cpuParticleVersion != 3 && payload.cpuParticleVersion != 4 && payload.cpuParticleVersion != 5 && payload.cpuParticleVersion != 6 && payload.cpuParticleVersion != 7 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
                 throw new NotSupportedException("Unsupported CPU particle scene metadata version.");
             var drawTransforms = new Dictionary<string, LiberaFxGpuDrawTransformPayload>(StringComparer.Ordinal);
             foreach (var transform in payload.gpuDrawTransforms ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())

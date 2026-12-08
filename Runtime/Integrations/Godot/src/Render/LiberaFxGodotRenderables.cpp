@@ -152,6 +152,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
 auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result
 {
+    if (draw.model) return makeCpuModelRenderable(parent, draw, out);
     auto quad = godot::Ref<godot::QuadMesh>{};
     quad.instantiate();
     quad->set_size(godot::Vector2(1, 1));
@@ -240,6 +241,56 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) {
         return Result::InsufficientWork;
     }
+    out.capacity = 1;
+    return Result::Ok;
+}
+
+// A CPU model renderer: one MultiMesh of the bound model (with its material overrides and
+// authored parameters); each instance is a particle placed and coloured by the Render Graph.
+auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
+    const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result
+{
+    auto found = meshBindings_.find(draw.modelDraw.assetIdentity);
+    if (found == meshBindings_.end() || !found->second.is_valid()) {
+        return Result::InvalidArgument;
+    }
+    auto mesh = found->second;
+    auto materials = RenderInstance{};
+    auto result = applyMaterials(mesh, draw.modelDraw, materials);
+    if (result != Result::Ok) return result;
+    for (const auto& parameter : draw.modelDraw.parameters) {
+        if (parameter.texture.is_valid()) continue;
+        const auto& lanes = parameter.input.defaults;
+        const auto value = parameter.type == godot::Variant::FLOAT ? godot::Variant(lanes[0])
+            : parameter.type == godot::Variant::COLOR ? godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]))
+            : godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
+        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, value);
+    }
+    out.modelMesh = mesh;
+    out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
+        mesh->get_aabb().get_center().length());
+    out.instanceStride = 16;
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
+        return Result::InvalidBinary;
+    }
+    out.renderEvaluator = std::move(evaluator);
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) return Result::InvalidArgument;
+    out.multiMesh = OwnedRenderingRid(server->multimesh_create());
+    if (!out.multiMesh.isValid()) return Result::InsufficientWork;
+    server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, true, false);
+    server->multimesh_set_mesh(out.multiMesh.get(), mesh->get_rid());
+    server->multimesh_set_visible_instances(out.multiMesh.get(), 0);
+    out.instance = OwnedRenderingRid(server->instance_create());
+    if (!out.instance.isValid()) return Result::InsufficientWork;
+    server->instance_set_base(out.instance.get(), out.multiMesh.get());
+    auto world = parent.get_world_3d();
+    server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
+    server->instance_set_transform(out.instance.get(), parent.get_global_transform());
+    server->instance_set_visible(out.instance.get(), false);
+    out.buffer.resize(out.instanceStride);
+    if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) return Result::InsufficientWork;
     out.capacity = 1;
     return Result::Ok;
 }

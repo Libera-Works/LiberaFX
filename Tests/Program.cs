@@ -135,11 +135,12 @@ internal static class Program
             LiberaFx.Tests.Fluid2DAuthoringTests.Run();
             return;
         }
-        if (args is ["--direct-draw-fixture", var directDrawPath])
+        if (args is ["--direct-draw-fixture", var directDrawPath, ..] && args.Length <= 3)
         {
             InitializeIsolatedUi();
             File.WriteAllBytes(directDrawPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
-                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.DirectDrawTests.Sample(out _))));
+                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.DirectDrawTests.Sample(out _,
+                    model: args.Length == 3 && args[2] == "model"))));
             return;
         }
         if (args is ["--direct-draw"])

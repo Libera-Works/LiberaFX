@@ -77,6 +77,9 @@ struct FBatch
     uint32 ExtraCount = 0;
     TStrongObjectPtr<UTexture2D> ExtraTexture;
     TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
+    // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
+    TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
+    std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -388,6 +391,11 @@ struct FCpuParticleDraw
     FString MaterialIdentity;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
+    // A CPU Model Renderer draws ModelDraw's mesh and materials at each particle; its Render Graph
+    // output offsets of position, xAxis, yAxis, zAxis, scale and color.
+    bool bModel = false;
+    FDraw ModelDraw;
+    int32 ModelSlots[6]{};
 };
 
 struct FRibbonDraw
@@ -581,6 +589,11 @@ struct FLiberaSpawnableRenderState::FImpl
     ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
 
     bool UpdateOpaqueDrawBatches(FInstance* instance);
+
+    bool ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
+    bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch, int32 count);
 
     bool StageUpdate(double time, bool boundaryOnly = false);
 

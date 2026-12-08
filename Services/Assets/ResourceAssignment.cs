@@ -47,7 +47,7 @@ public static class ResourceAssignment
         if (TargetForParameter(node, parameterId) is not { } target) return null;
         return target.Kind switch
         {
-            ResourceTargetKind.RenderAsset => node.Definition.TypeName == "ModelDraw" ? "model" : "texture",
+            ResourceTargetKind.RenderAsset => RenderNodeSchema.IsModelDraw(node.Definition) ? "model" : "texture",
             ResourceTargetKind.RenderMaterial => "material",
             _ => "texture"
         };
@@ -64,7 +64,7 @@ public static class ResourceAssignment
         {
             return targets;
         }
-        var expected = node.Definition.TypeName == "ModelDraw" ? "model" : "texture";
+        var expected = RenderNodeSchema.IsModelDraw(node.Definition) ? "model" : "texture";
         if (asset.AssetClass == expected && node.Definition.TypeName is not ("GpuParticle" or "EngineMaterial"))
             targets.Add(new(node.Id, ResourceTargetKind.RenderAsset, "assetPath",
                 LocalizationService.Shared.Get("Resources.RenderTarget", node.Name)));

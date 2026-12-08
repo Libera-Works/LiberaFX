@@ -148,12 +148,23 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     auto cpuVersion = 0.0;
     if ((config.has("cpuParticleVersion") || !cpuNodes.is_empty()) &&
         (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) ||
-         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6)))
+         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6 &&
+          cpuVersion != 7)))
     {
         return Result::UnsupportedBinary;
     }
     if (cpuParticles == nullptr && !cpuNodes.is_empty()) {
         return Result::UnsupportedBinary;
+    }
+    // A CPU model renderer carries an ordinary model draw: parse it with the draws, then hand it to its renderer.
+    const auto directCount = nodes.size();
+    for (auto index = 0; index < cpuNodes.size(); ++index) {
+        if (cpuNodes[index].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+        const auto item = godot::Dictionary(cpuNodes[index]);
+        if (item.get("kind", godot::Variant{}) != godot::Variant("model")) continue;
+        const auto model = item.get("model", godot::Variant{});
+        if (cpuVersion < 7 || model.get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+        nodes.push_back(model);
     }
     auto draws = std::vector<Draw>{};
     draws.reserve(static_cast<std::size_t>(nodes.size()));
@@ -681,15 +692,36 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         }
         draws.push_back(std::move(draw));
     }
+    auto modelDraws = std::vector<Draw>{};
+    for (auto index = directCount; index < nodes.size(); ++index) {
+        auto id = std::array<std::uint8_t, 16>{};
+        if (!parseId(godot::String(godot::Dictionary(nodes[index]).get("nodeId", godot::String{})), id)) return Result::InvalidBinary;
+        const auto found = std::find_if(draws.begin(), draws.end(), [&id](const auto& draw) { return draw.nodeId == id; });
+        if (found == draws.end() || found->sprite || found->ribbon) return Result::InvalidBinary;
+        modelDraws.push_back(std::move(*found));
+        draws.erase(found);
+    }
     auto particleDraws = std::vector<CpuParticleDraw>{};
     if (cpuParticles != nullptr) {
         particleDraws.reserve(static_cast<std::size_t>(cpuNodes.size()));
+        auto nextModel = std::size_t{};
         for (auto index = 0; index < cpuNodes.size(); ++index) {
             if (cpuNodes[index].get_type() != godot::Variant::DICTIONARY) {
                 return Result::InvalidBinary;
             }
             auto item = godot::Dictionary{};
             item = cpuNodes[index];
+            if (item.get("kind", godot::Variant{}) == godot::Variant("model")) {
+                auto draw = CpuParticleDraw{};
+                auto result = readCpuModel(item, draw);
+                if (result != Result::Ok) return result;
+                draw.model = true;
+                draw.modelDraw = std::move(modelDraws.at(nextModel++));
+                if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
+                    return Result::InvalidBinary;
+                particleDraws.push_back(std::move(draw));
+                continue;
+            }
             auto idText = godot::String{};
             auto assetIdentity = godot::String{};
             auto blendMode = godot::String{};
@@ -814,6 +846,44 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     out = std::move(draws);
     if (cpuParticles != nullptr) {
         *cpuParticles = std::move(particleDraws);
+    }
+    return Result::Ok;
+}
+
+// A CPU model renderer: its Render Graph (position, axes, scale, color) and Draw Matrix rows.
+auto PackageRenderRenderer::readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result
+{
+    auto idText = godot::String{};
+    auto renderGraphText = godot::String{};
+    if (!readString(item, "nodeId", idText) || !parseId(idText, draw.nodeId) ||
+        !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty()) {
+        return Result::InvalidBinary;
+    }
+    draw.nodeName = idText.utf8().get_data();
+    const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
+    if (graphBytes.is_empty() ||
+        RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok) {
+        return Result::InvalidBinary;
+    }
+    const char* ids[] = {"position", "xAxis", "yAxis", "zAxis", "scale", "color"};
+    const std::uint8_t widths[] = {3, 3, 3, 3, 3, 4};
+    for (auto slot = 0u; slot < 6; ++slot) {
+        const auto found = draw.renderGraph->find(ids[slot]);
+        if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot]) {
+            return Result::InvalidBinary;
+        }
+        draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
+    }
+    const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
+    if (rowValues.get_type() != godot::Variant::NIL) {
+        if (rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
+        const auto rows = godot::Array(rowValues);
+        if (rows.size() != 4) return Result::InvalidBinary;
+        for (auto row = 0; row < 4; ++row) {
+            auto id = std::array<std::uint8_t, 16>{};
+            if (rows[row].get_type() != godot::Variant::STRING || !parseId(godot::String(rows[row]), id)) return Result::InvalidBinary;
+            draw.drawRows.push_back(id);
+        }
     }
     return Result::Ok;
 }

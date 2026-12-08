@@ -1,0 +1,27 @@
+{
+  "descriptionKey": "Cpu.Help.ModelDraw",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000080",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleModelDraw",
+  "name": "CPU Particle Model Draw",
+  "displayNameKey": "Editor.Node.CpuParticleModelDraw",
+  "group": "Rendering",
+  "rendererTarget": "Cpu",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "xAxis", "name": "X Axis", "displayNameKey": "RenderGraph.Output.XAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [1, 0, 0] } },
+      { "id": "yAxis", "name": "Y Axis", "displayNameKey": "RenderGraph.Output.YAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 1, 0] } },
+      { "id": "zAxis", "name": "Z Axis", "displayNameKey": "RenderGraph.Output.ZAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 0, 1] } },
+      { "id": "scale", "name": "Scale", "displayNameKey": "RenderGraph.Output.Scale", "portType": "FloatX3", "space": "None", "default": { "value": [1, 1, 1] } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

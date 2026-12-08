@@ -472,7 +472,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("Select a model or sprite render node.");
         }
 
-        RenderNodeAuthoring.ValidateAssetClass(asset, node.Definition.TypeName == "ModelDraw" ? "model" : "texture");
+        RenderNodeAuthoring.ValidateAssetClass(asset, RenderNodeSchema.IsModelDraw(node.Definition) ? "model" : "texture");
         var assetPath = RenderNodeSchema.IsSafeAssetPath(asset.Path)
             ? asset.Path
             : throw new ArgumentException("The engine asset path is invalid.", nameof(asset));

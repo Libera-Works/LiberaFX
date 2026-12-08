@@ -519,15 +519,36 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         auto cpuVersion = double{};
         if (cpuParticles->Num() > 128 ||
             (!cpuParticles->IsEmpty() && (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-                (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 &&
-                 cpuVersion != 5))))
+                (cpuVersion < 1 || cpuVersion > 7 || cpuVersion != FMath::FloorToDouble(cpuVersion)))))
         {
             return false;
         }
         for (const auto& value : *cpuParticles)
         {
             auto particle = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto identity = FString{}, blendMode = FString{};
+            auto identity = FString{}, blendMode = FString{}, particleKind = FString{};
+            if (particle && particle->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("model"))
+            {
+                // A CPU Model Renderer: its model and the materials and textures of its model draw.
+                const TSharedPtr<FJsonObject>* model = nullptr;
+                if (!particle->TryGetObjectField(TEXT("model"), model) || !(*model)->TryGetStringField(TEXT("assetPath"), identity) ||
+                    !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Model))
+                    return false;
+                for (auto field : { TEXT("materials"), TEXT("textures") })
+                {
+                    const FLiberaPackageResourceJsonArray* entries = nullptr;
+                    if (!(*model)->TryGetArrayField(field, entries)) return false;
+                    for (const auto& entry : *entries)
+                    {
+                        auto object = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
+                        if (!object || !object->TryGetStringField(TEXT("path"), identity) ||
+                            !AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
+                                ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
+                            return false;
+                    }
+                }
+                continue;
+            }
             if (!particle || !particle->TryGetStringField(TEXT("assetPath"), identity) ||
                 !particle->TryGetStringField(TEXT("blendMode"), blendMode) ||
                 (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||

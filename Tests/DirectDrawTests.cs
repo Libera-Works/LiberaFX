@@ -20,12 +20,27 @@ public static class DirectDrawTests
             ChildGraph: child);
     }
 
-    public static GraphSnapshot Sample(out GraphNodeSnapshot draw)
+    public const string Cube = "/Engine/BasicShapes/Cube.Cube";
+
+    // A Direct Draw with a sprite card, or with a model card drawing a cube (model: true).
+    public static GraphSnapshot Sample(out GraphNodeSnapshot draw, bool model = false)
     {
         draw = Node(DirectDrawSchema.KindName, 400, 80, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind));
+        if (model)
+        {
+            var renderer = Node("CpuParticleModelDraw", 720, 80) with
+            {
+                Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(Cube))]
+            };
+            renderer = RenderGraphSchema.WithDefault(renderer);
+            draw = draw with { ChildGraph = new([renderer], []) };
+        }
         var matrix = Node("MatrixCompose", 80, 80) with
         {
-            Parameters = [new("row3", "vector4", JsonSerializer.SerializeToElement(new double[] { 1, 2, 3, 1 }))]
+            // Translation (1, 2, 3) in each row's w: the Draw Matrix maps column vectors.
+            Parameters = [new("row0", "vector4", JsonSerializer.SerializeToElement(new double[] { 1, 0, 0, 1 })),
+                new("row1", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 1, 0, 2 })),
+                new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))]
         };
         return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
     }
@@ -64,6 +79,16 @@ public static class DirectDrawTests
                 : node).ToArray()
         };
         Throws(() => CpuParticleSchema.ValidateContext(bad), "A stage inside Direct Draw is rejected.");
+
+        // A model card: the model description of a model draw, placed by its Render Graph.
+        var modelGraph = Sample(out var modelDraw, model: true);
+        var modelRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(modelGraph).RootRenderConfiguration)!;
+        var cpu = modelRender["cpuParticles"]!.AsArray().Single()!;
+        Require((int)modelRender["cpuParticleVersion"]! == 7 && (string)cpu["kind"]! == "model" &&
+            (string)cpu["model"]!["assetPath"]! == Cube && (string)cpu["model"]!["kind"]! == "model" &&
+            cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
+            "The model card packages its model and Render Graph: " + modelRender.ToJsonString());
+        Require((string)cpu["nodeId"]! == modelDraw.Id.ToString("D"), "The model draws the Direct Draw's particle.");
         Console.WriteLine("Direct Draw tests passed.");
     }
 

@@ -43,5 +43,9 @@
   "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
   "RenderGraph.Help.GpuSprite": "Draws the GPU Particle's sprite flow step. Its Render Graph is compiled to GPU bytecode and evaluated for every live particle in each view; the default graph faces the camera.",
   "RenderGraph.Node.GpuSpriteAnimation": "GPU Sprite Animation Renderer",
-  "RenderGraph.Help.GpuSpriteAnimation": "Draws the GPU Particle's sprite flow step with the sprite animation created in the Sprite editor. Its Render Graph places each quad in each view, like the GPU Sprite Renderer; the animation frame and layers are applied within that quad."
+  "RenderGraph.Help.GpuSpriteAnimation": "Draws the GPU Particle's sprite flow step with the sprite animation created in the Sprite editor. Its Render Graph places each quad in each view, like the GPU Sprite Renderer; the animation frame and layers are applied within that quad.",
+  "RenderGraph.Output.XAxis": "X Axis",
+  "RenderGraph.Output.YAxis": "Y Axis",
+  "RenderGraph.Output.ZAxis": "Z Axis",
+  "RenderGraph.Output.Scale": "Scale"
 }

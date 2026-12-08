@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 336 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 338 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,7 +50,7 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (8)](#family-14)
+  - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (15)](#family-group-emitters)
   - [CPU パーティクル (58)](#family-group-cpu-particles)
@@ -2288,6 +2288,17 @@ title: 標準ノード図鑑
 <span id="family-14"></span>
 ### 描画
 
+<span id="node-cpuparticlemodeldraw"></span>
+#### CPU Model Renderer
+
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Model `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+
 <span id="node-cpuparticlespriteanimationdraw"></span>
 #### CPU Sprite Animation Renderer
 
@@ -2311,6 +2322,16 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
+
+<span id="node-directdraw"></span>
+#### Direct Draw
+
+`DirectDraw` — Draw Matrix の位置に、レンダラーカードで 1 つ描きます。レンダラーごとに Render Graph があります。開くとレンダラーが並びます。
+
+- **入力:** Draw Matrix `drawMatrix`: `Matrix`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - World Field に書き込む `fieldWrite` (`bool`): `false`
 
 <span id="node-enginematerial"></span>
 #### エンジンマテリアル (Engine Material)
@@ -2606,6 +2627,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
+  - World Field に書き込む `fieldWrite` (`bool`): `false`
   - パーティクル上限 `capacity` (`int`): `1024`
   - シード `seed` (`float`): `1`
   - イベントキューのサイズ `queueCapacity` (`int`): `4096`
@@ -3169,7 +3191,7 @@ title: 標準ノード図鑑
 <span id="node-fluid2d"></span>
 #### Fluid 2D
 
-`Fluid2D` — 2D の格子で煙・炎・水を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
+`Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
@@ -3184,6 +3206,7 @@ title: 標準ノード図鑑
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
+  - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
@@ -3196,6 +3219,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
+  - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 

@@ -29,6 +29,8 @@ namespace LiberaFx.Unity
         private Material material;
         private bool ownsMaterial;
         private bool disposed;
+        // A CPU Model Renderer draws through its own submissions instead of the sprite batch.
+        private LiberaFxCpuModelRenderer modelRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
@@ -58,6 +60,11 @@ namespace LiberaFx.Unity
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
             try
             {
+                if (definition.model != null)
+                {
+                    instance.modelRenderer = new LiberaFxCpuModelRenderer(parent, definition, statistics);
+                    return instance;
+                }
                 instance.renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
                 instance.positionSlot = instance.renderGraph.Require("position", 3);
                 instance.rightSlot = instance.renderGraph.Require("right", 3);
@@ -150,6 +157,11 @@ namespace LiberaFx.Unity
             if (disposed || !parent)
             {
                 throw new ObjectDisposedException(nameof(LiberaFxCpuParticleRenderInstance));
+            }
+            if (modelRenderer != null)
+            {
+                modelRenderer.Update(host, containerId, instanceId);
+                return;
             }
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
             if (result != NativeResult.Ok)
@@ -341,6 +353,8 @@ namespace LiberaFx.Unity
         {
             if (disposed) return;
             disposed = true;
+            modelRenderer?.Dispose();
+            modelRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
             renderGraph?.Dispose();

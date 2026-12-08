@@ -58,8 +58,12 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
         // The quad spans +-0.5 along its X and Y columns, all in the instance's local space.
         const auto width = std::hypot(static_cast<double>(data[0]), static_cast<double>(data[4]), static_cast<double>(data[8]));
         const auto height = std::hypot(static_cast<double>(data[1]), static_cast<double>(data[5]), static_cast<double>(data[9]));
+        const auto depth = std::hypot(static_cast<double>(data[2]), static_cast<double>(data[6]), static_cast<double>(data[10]));
         auto radius = godot::real_t{};
-        if (!toReal(0.5 * std::hypot(width, height), radius))
+        // A model reaches its mesh radius times its longest scaled axis.
+        const auto reach = renderable.modelMesh.is_valid()
+            ? renderable.modelRadius * std::max({width, height, depth}) : 0.5 * std::hypot(width, height);
+        if (!toReal(reach, radius))
         {
             return false;
         }
@@ -270,6 +274,21 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;
         const auto& slots = draw.renderSlots;
+        // A model's host axes in effect directions (the inverse direction basis), one row per host axis.
+        auto modelBasis = std::array<std::array<double, 3>, 3>{};
+        if (draw.model)
+        {
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                double unit[3]{};
+                unit[axis] = 1;
+                if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Direction, false, unit, 3,
+                        modelBasis[axis].data()) != Result::Ok)
+                {
+                    return Result::InvalidArgument;
+                }
+            }
+        }
         for (auto part = std::size_t{}; part < parts; ++part)
         {
             for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
@@ -280,6 +299,32 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 }
                 const auto* row = renderable.renderOutputs.data() + particleIndex * stride;
                 const auto vector = [row](std::uint32_t slot) { return godot::Vector3(row[slot], row[slot + 1], row[slot + 2]); };
+                if (draw.model)
+                {
+                    // The effect-world model M (columns: the Render Graph's axes times its scale) times the
+                    // inverse direction basis, so the host mesh's own axes follow the effect axes.
+                    const auto scale = vector(slots[4]);
+                    const godot::Vector3 effectAxes[] = {vector(slots[1]) * scale.x, vector(slots[2]) * scale.y, vector(slots[3]) * scale.z};
+                    const auto column = [&](std::size_t host) {
+                        return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
+                    };
+                    const auto axisX = column(0), axisY = column(1), axisZ = column(2);
+                    const auto origin = vector(slots[0]);
+                    const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
+                                                               axisX.y, axisY.y, axisZ.y, origin.y,
+                                                               axisX.z, axisY.z, axisZ.z, origin.z,
+                                                               row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]};
+                    auto *data = buffer + particleIndex * instanceStride;
+                    for (auto field = std::size_t{}; field < values.size(); ++field)
+                    {
+                        if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
+                        {
+                            return Result::NonFinite;
+                        }
+                        data[field] = static_cast<float>(values[field]);
+                    }
+                    continue;
+                }
                 const auto right = vector(slots[1]).normalized(), up = vector(slots[2]).normalized();
                 const auto sx = row[slots[3]], sy = row[slots[3] + 1];
                 auto axisX = right * sx, axisY = up * sy;

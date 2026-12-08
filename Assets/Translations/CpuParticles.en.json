@@ -247,5 +247,7 @@
   "Particle.MaterialLinks.Invalid": "This link no longer matches the parameter type or available components. Select its source and components again.",
   "Particle.MaterialLinks.Stale": "A linked parameter was removed or is no longer used by this Material.",
   "Particle.MaterialLinks.ClearStale": "Clear unused links",
-  "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time."
+  "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time.",
+  "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
+  "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color."
 }

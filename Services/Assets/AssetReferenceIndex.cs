@@ -88,7 +88,7 @@ public sealed class AssetReferenceIndex
                         var effective = RenderNodeSchema.Effective(definition!, node.Parameters);
                         string Value(string id) => (node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value
                             ?? effective.Parameters.First(parameter => parameter.Id == id).DefaultValue).GetString() ?? "";
-                        var assetClass = definition!.TypeName == "ModelDraw" ? "model" : "texture";
+                        var assetClass = RenderNodeSchema.IsModelDraw(definition!) ? "model" : "texture";
                         var path = Value("assetPath");
                         if (path.Length == 0)
                             Add(new("unassigned:" + source.Resource.Key + ":" + node.Id, ReferenceResourceKind.Unassigned,
