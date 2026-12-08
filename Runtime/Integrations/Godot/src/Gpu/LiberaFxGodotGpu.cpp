@@ -64,14 +64,26 @@ auto PackageGpuRenderer::outputTexture(const std::array<std::uint8_t, 16>& produ
 }
 
 auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,
-    std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel) -> Result
+    std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
+    const SpriteMaterialResolver& resolveSpriteMaterial) -> Result
 {
     // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
     const auto resolveModels = [&](std::vector<EmitterConfig>& configs) -> Result
     {
         for (auto& config : configs)
         {
-            if (!config.model) continue;
+            if (!config.model)
+            {
+                // The sprite's material (sprite-materials.md): built-in, procedural or a bound Engine Material.
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spritePayload, config.spriteMaterial)
+                    : sprites::readMaterial(config.spritePayload, {}, {}, config.spriteMaterial);
+                if (read != Result::Ok)
+                    return fail(error, "The GPU sprite renderer's material or its textures are unbound", read);
+                if (config.spriteMaterial.kind == sprites::MaterialKind::Procedural &&
+                    config.spriteMaterial.procedural != config.proceduralMaterial)
+                    return fail(error, "The GPU sprite renderer's procedural material disagrees with its binding");
+                continue;
+            }
             if (!resolveModel || resolveModel(config.modelPayload, config.modelMesh) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
         }
@@ -248,6 +260,26 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             {
                 return fail(error, "Godot could not create the GPU model instance pipeline", Result::NotReady);
             }
+            // GPU sprites (sprite-materials.md): quad instances, and their channels' copy into a texture.
+            const auto compute = [&](const char* source, const char* name, RID& shader, RID& pipeline) -> Result
+            {
+                auto sourceObject = Ref<RDShaderSource>{};
+                sourceObject.instantiate();
+                sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
+                const auto spirv = impl->device->shader_compile_spirv_from_source(sourceObject);
+                if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+                {
+                    return fail(error, String("Godot could not compile the ") + name + (spirv.is_null() ? String{} :
+                        ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
+                }
+                shader = impl->device->shader_create_from_spirv(spirv, String("LiberaFX ") + name);
+                pipeline = shader.is_valid() ? impl->device->compute_pipeline_create(shader) : RID{};
+                return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the ") + name, Result::NotReady);
+            };
+            auto created = compute(spriteInstancesSource, "GPU sprite instance shader", impl->spriteShader, impl->spritePipeline);
+            if (created == Result::Ok)
+                created = compute(spriteChannelsSource, "GPU sprite channel shader", impl->channelShader, impl->channelPipeline);
+            if (created != Result::Ok) return created;
             for (auto& standIn : impl->standIns)
             {
                 auto zero = PackedByteArray{};
@@ -322,6 +354,17 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     return Result::Ok;
 }
 
+namespace
+{
+// The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
+// and Godot skips the draw even with culling ignored: give the MultiMesh bounds that cover any scene.
+auto gpuDrawBounds() -> godot::AABB
+{
+    constexpr auto extent = 1.0e5f;
+    return godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
+}
+} // namespace
+
 auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result
 {
         if (emitter.privateValidation || emitter.particleReceipt.is_valid() || emitter.writeSealed ||
@@ -347,6 +390,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             zero.fill(0.0f);
             resourceOwner.multiMesh->set_buffer(zero);
             resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
+            resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds());
             auto* node = memnew(godot::MultiMeshInstance3D);
             node->set_as_top_level(true); // host world under the basis: never the owner's transform
             node->set_multimesh(resourceOwner.multiMesh);
@@ -357,10 +401,14 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
             return Result::Ok;
         }
-        const auto shader = makeParticleMaterialShader(emitter.additive, false);
-        auto material = godot::Ref<godot::ShaderMaterial>{};
-        material.instantiate();
-        material->set_shader(shader);
+        // A GPU Sprite Renderer (sprite-materials.md): a MultiMesh of the built-in unit quad drawn with the
+        // sprite's material; capacity x parts instances whose GPU buffer the sprite instance kernel writes
+        // (Transform3D + INSTANCE_CUSTOM = color), channels 4-19 in the material's data texture.
+        auto material = godot::Ref<godot::ShaderMaterial>(makeSpriteMaterial(emitter));
+        if (material.is_null())
+        {
+            return fail(error, "A GPU sprite material must be a ShaderMaterial using the Libera sprite include", Result::InvalidArgument);
+        }
         resourceOwner.material = material;
         resourceOwner.outputTexture.instantiate();
         resourceOwner.outputTexture->set_texture_rd_rid(resourceOwner.output);
@@ -368,97 +416,31 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
         material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
         material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
-        if (resourceOwner.renderUniforms.is_valid())
-        {
-            resourceOwner.renderOutputTexture.instantiate();
-            resourceOwner.renderOutputTexture->set_texture_rd_rid(resourceOwner.renderOutput);
-            material->set_shader_parameter("render_graph", true);
-            material->set_shader_parameter("render_state", resourceOwner.renderOutputTexture);
-            material->set_shader_parameter("render_state_texels", static_cast<int>((emitter.renderStride + 3u) / 4u));
-            material->set_shader_parameter("render_slots", Vector4i(emitter.renderSlots[0], emitter.renderSlots[1],
-                emitter.renderSlots[2], emitter.renderSlots[3]));
-            material->set_shader_parameter("render_color_slot", static_cast<int>(emitter.renderSlots[4]));
-        }
-        material->set_shader_parameter("particle_size_scale", emitter.sizeScale);
-        material->set_shader_parameter("sprite_enabled", emitter.hasSpriteAnimation);
-        if (emitter.hasSpriteAnimation && !emitter.spriteAnimation.values().empty())
-        {
-            const auto &source = emitter.spriteAnimation.values();
-            const auto height = static_cast<int>((source.size() / 4 + 255) / 256);
-            auto bytes = PackedByteArray{};
-            bytes.resize(static_cast<int64_t>(256) * height * 16);
-            auto *pixels = reinterpret_cast<float *>(bytes.ptrw());
-            std::fill_n(pixels, 256 * height * 4, 0.0f);
-            for (auto i = std::size_t{}; i < source.size(); ++i)
-            {
-                pixels[i] = static_cast<float>(source[i]);
-            }
-            auto image = Image::create_from_data(256, height, false, Image::FORMAT_RGBAF, bytes);
-            material->set_shader_parameter("sprite_timeline", ImageTexture::create_from_image(image));
-        }
-        material->set_shader_parameter("use_draw_matrix", true);
-        material->set_shader_parameter("texture_premultiplied", emitter.generatedTexture && emitter.textureOutput == "DyeOutput");
-        material->set_shader_parameter("texture_flip_y", emitter.generatedTexture && emitter.textureOutput != "ColorOutput");
-        if (emitter.texture.is_valid()) {
-            material->set_shader_parameter("particle_texture", emitter.texture);
-            material->set_shader_parameter("use_particle_texture", true);
-        }
+        resourceOwner.spriteChannelTexture.instantiate();
+        resourceOwner.spriteChannelTexture->set_texture_rd_rid(resourceOwner.spriteChannels);
+        material->set_shader_parameter("libera_sprite_data", resourceOwner.spriteChannelTexture);
+        const auto instances = emitter.capacity * spriteParts(emitter);
         auto quad = godot::Ref<godot::QuadMesh>{};
         quad.instantiate();
-        quad->set_size(godot::Vector2(2, 2));
+        quad->set_size(godot::Vector2(1, 1));
+        quad->set_material(material);
         resourceOwner.multiMesh.instantiate();
-        if (emitter.hasSpriteAnimation)
-        {
-            const auto parts = std::max(std::size_t{1}, emitter.spriteAnimation.partCount());
-            auto vertices = godot::PackedVector3Array{};
-            auto uv = godot::PackedVector2Array{}, ids = godot::PackedVector2Array{};
-            auto indices = godot::PackedInt32Array{};
-            const godot::Vector3 corners[] = {{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}};
-            const godot::Vector2 tex[] = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-            const int triangles[] = {0, 1, 2, 0, 2, 3};
-            for (auto part = std::size_t{}; part < parts; ++part)
-            {
-                for (auto i = 0; i < 4; ++i)
-                {
-                    vertices.push_back(corners[i]);
-                    uv.push_back(tex[i]);
-                    ids.push_back(godot::Vector2(part, 0));
-                }
-                for (auto i : triangles)
-                {
-                    indices.push_back(static_cast<int32_t>(part * 4 + i));
-                }
-            }
-            auto arrays = Array{};
-            arrays.resize(godot::Mesh::ARRAY_MAX);
-            arrays[godot::Mesh::ARRAY_VERTEX] = vertices;
-            arrays[godot::Mesh::ARRAY_TEX_UV] = uv;
-            arrays[godot::Mesh::ARRAY_TEX_UV2] = ids;
-            arrays[godot::Mesh::ARRAY_INDEX] = indices;
-            auto mesh = Ref<godot::ArrayMesh>{};
-            mesh.instantiate();
-            mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
-            resourceOwner.multiMesh->set_mesh(mesh);
-        }
-        else
-        {
-            resourceOwner.multiMesh->set_mesh(quad);
-        }
         resourceOwner.multiMesh->set_transform_format(godot::MultiMesh::TRANSFORM_3D);
         resourceOwner.multiMesh->set_use_colors(false);
-        resourceOwner.multiMesh->set_use_custom_data(false);
-        resourceOwner.multiMesh->set_instance_count(emitter.capacity);
-        for (auto index = 0u; index < emitter.capacity; ++index)
-        {
-            resourceOwner.multiMesh->set_instance_transform(index, Transform3D{});
-        }
-        resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
+        resourceOwner.multiMesh->set_use_custom_data(true);
+        resourceOwner.multiMesh->set_instance_count(static_cast<std::int32_t>(std::max(1u, instances)));
+        resourceOwner.multiMesh->set_mesh(quad);
+        auto zero = godot::PackedFloat32Array{};
+        zero.resize(static_cast<int64_t>(std::max(1u, instances)) * 16);
+        zero.fill(0.0f);
+        resourceOwner.multiMesh->set_buffer(zero);
+        resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(instances));
+        resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds());
         auto* node = memnew(godot::MultiMeshInstance3D);
         node->set_as_top_level(true); // host world under the basis: never the owner's transform
         node->set_multimesh(resourceOwner.multiMesh);
-        node->set_material_override(material);
+        node->set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
         // The GPU owns particle positions; no CPU readback is used to recompute bounds.
-        // Keep the single emitter draw eligible for rendering; dead slots are discarded in the shader.
         if (auto* server = godot::RenderingServer::get_singleton())
         {
             server->instance_set_ignore_culling(node->get_instance(), true);
@@ -642,6 +624,15 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             continue;
         }
         emitter.scopeEpoch->invalidate();
+        // A procedural sprite blends as its material says.
+        auto blend = 0;
+        auto doubleSided = true;
+        if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided))
+        {
+            const auto shader = makeSpriteProceduralShader(blend == 1);
+            if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
+        }
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, emitter.material))
         {
@@ -792,9 +783,36 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     const auto fieldSources = impl_->handOffFieldSources(host, error);
     if (fieldSources != Result::Ok) return fieldSources;
+    // Presentation: the Render Graph, then the model / sprite instance kernels that write the MultiMesh
+    // buffers (sprite-materials.md), then the published particle texture.
+    const auto present = [this, &error](RenderingDevice& device) -> Result {
+        for (auto& emitter : impl_->emitters)
+        {
+            if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
+            {
+                return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
+            }
+            if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
+            {
+                return fail(error, "Could not write the GPU model instances", Result::NotReady);
+            }
+            if (!recordSpriteInstances(device, impl_->spriteShader, impl_->spritePipeline, impl_->channelShader,
+                    impl_->channelPipeline, emitter))
+            {
+                return fail(error, "Could not write the GPU sprite instances", Result::NotReady);
+            }
+            if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
+            {
+                return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
+            }
+        }
+        return Result::Ok;
+    };
     if (delta == 0)
     {
-        return Result::Ok;
+        // No simulation, but the instances still follow the current state and Draw Matrix: quads are
+        // written by kernels, not read from the particle state by the material as billboards were.
+        return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device); }, error);
     }
     for (auto& emitter : impl_->emitters) {
         if (emitter.hasBurstTrigger && emitter.emissionOpen) {
@@ -873,22 +891,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
             }
         }
-        for (auto& emitter : impl_->emitters)
-        {
-            if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
-            {
-                return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
-            }
-            if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
-            {
-                return fail(error, "Could not write the GPU model instances", Result::NotReady);
-            }
-            if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
-            {
-                return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
-            }
-        }
-        return Result::Ok;
+        return present(device);
     }, error);
     if (dispatchResult != Result::Ok)
     {

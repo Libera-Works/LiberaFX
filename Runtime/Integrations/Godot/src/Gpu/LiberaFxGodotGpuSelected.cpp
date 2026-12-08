@@ -33,7 +33,7 @@ auto PackageGpuRenderer::Impl::prepareSelectedMaterial(Emitter& candidate, const
     std::uint32_t selector, String& error) -> Result
 {
     if (!candidate.privateSelectionFixture || !candidate.selectedPresentation ||
-        candidate.texture.is_valid() || candidate.generatedTexture || candidate.hasSpriteAnimation ||
+        candidate.spriteMaterial.kind != sprites::MaterialKind::Default || candidate.hasSpriteAnimation ||
         !candidate.proceduralMaterial.empty())
     {
         return fail(error, "Selected material requires frozen static-white fixture inputs", Result::NotReady);

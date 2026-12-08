@@ -53,9 +53,10 @@ func run() -> void:
 			save_capture(viewport, "fluid-production-draw-matrix.png"))
 	drawPlayer.stop()
 
+	# Owner Matrix (#92, as Unreal): the owner node's global transform is fed every frame and places the
+	# fluid exactly once; a host set_owner_matrix is overwritten by it on the next frame.
 	var matrixOwner := Node3D.new()
 	matrixOwner.name = "OwnerMatrixProductionOwner"
-	matrixOwner.position = Vector3(20, 0, 0)
 	viewport.add_child(matrixOwner)
 	var ownerMatrixPlayer: Variant = load_player(matrixOwner)
 	if ownerMatrixPlayer == null:
@@ -73,33 +74,19 @@ func run() -> void:
 	if not check(hasOwnerMatrix, "Production package exposes its 16-lane OwnerMatrix port"):
 		return
 
-	var identity := PackedFloat64Array([
-		1.0, 0.0, 0.0, 0.0,
-		0.0, 1.0, 0.0, 0.0,
-		0.0, 0.0, 1.0, 0.0,
-		0.0, 0.0, 0.0, 1.0
-	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
-			ownerMatrixPlayer.advance(0.0) == 0 and
+	if not check(ownerMatrixPlayer.advance(0.0) == 0 and
 			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
-			"Production OwnerMatrix identity update resolves: " +
-				ownerMatrixPlayer.get_gpu_error()):
+			"Production OwnerMatrix fluid advances: " + ownerMatrixPlayer.get_gpu_error()):
 		return
 	var identityPixels: Dictionary = await capture(viewport)
 	if not check(identityPixels.colored > 0 and
 			abs(identityPixels.centroid_x - WIDTH * 0.5) < 5.0,
-			"World-space identity does not inherit the owner translation twice: " +
+			"An owner at the origin places the world-space plane at the origin: " +
 				str(identityPixels)):
 		return
 
-	var translated := PackedFloat64Array([
-		1.0, 0.0, 0.0, 20.0,
-		0.0, 1.0, 0.0, 0.0,
-		0.0, 0.0, 1.0, 0.0,
-		0.0, 0.0, 0.0, 1.0
-	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(translated) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	matrixOwner.position = Vector3(20, 0, 0)
+	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
 			"Production OwnerMatrix translation update resolves: " +
 				ownerMatrixPlayer.get_gpu_error()):
 		return
@@ -110,15 +97,24 @@ func run() -> void:
 			"OwnerMatrix translation moves the world-space plane once: " +
 				str(identityPixels) + " -> " + str(translatedPixels)):
 		return
-
-	var rotated := PackedFloat64Array([
-		0.0, -1.0, 0.0, 20.0,
+	var identity := PackedFloat64Array([
 		1.0, 0.0, 0.0, 0.0,
+		0.0, 1.0, 0.0, 0.0,
 		0.0, 0.0, 1.0, 0.0,
 		0.0, 0.0, 0.0, 1.0
 	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(rotated) == 0 and
+	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
 			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+			"Production host OwnerMatrix write is accepted"):
+		return
+	var overwrittenPixels: Dictionary = await capture(viewport)
+	if not check(abs(overwrittenPixels.centroid_x - translatedPixels.centroid_x) < 1.0,
+			"The owner transform overwrites a host OwnerMatrix on the next frame: " +
+				str(translatedPixels) + " -> " + str(overwrittenPixels)):
+		return
+
+	matrixOwner.rotation.z = PI / 2.0
+	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
 			"Production OwnerMatrix rotation update resolves: " +
 				ownerMatrixPlayer.get_gpu_error()):
 		return

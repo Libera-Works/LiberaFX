@@ -59,20 +59,22 @@ func run() -> void:
 	if not check(status["result"] == 0 and draw != null
 			and draw.multimesh.visible_instance_count > 0, "Completed worker publishes child particles: %s" % status):
 		return
-	var center := draw.multimesh.get_instance_transform(0).origin
+	# GPU sprites are quad instances the kernel writes: read the first live one back.
+	var center := live_instance_origin(draw)
 	if not check(absf(center.x - 250.0) < 10.0, "Authored Draw Matrix applies in debug playback"):
 		return
 	var count := draw.multimesh.visible_instance_count
 	for _poll in range(4):
 		player.poll()
 	if not check(draw.multimesh.visible_instance_count == count
-			and draw.multimesh.get_instance_transform(0).origin == center,
+			and live_instance_origin(draw) == center,
 			"Repeated idle polls neither simulate nor republish GPU particles"):
 		return
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 300.0
-	camera.position = Vector3(250, 0, 100)
+	# Default sprites are 0.2 m quads: frame the live instance so it covers the middle pixel.
+	camera.size = 3.0
+	camera.position = Vector3(center.x, center.y, 100)
 	camera.environment = Environment.new()
 	camera.environment.background_mode = Environment.BG_COLOR
 	camera.environment.background_color = Color.BLACK
@@ -86,7 +88,7 @@ func run() -> void:
 		return
 	if not check(player.advance(0.1) == 0
 			and draw.multimesh.visible_instance_count == count
-			and draw.multimesh.get_instance_transform(0).origin == center,
+			and live_instance_origin(draw) == center,
 			"Pending work preserves the last published GPU frame"):
 		return
 	status = await completed(player)
@@ -124,6 +126,16 @@ func completed(player: Node) -> Dictionary:
 		await process_frame
 		status = player.poll()
 	return status
+
+
+# The origin of the first live quad instance in the GPU-written MultiMesh buffer (dead slots are zero).
+func live_instance_origin(draw: MultiMeshInstance3D) -> Vector3:
+	var buffer := RenderingServer.multimesh_get_buffer(draw.multimesh.get_rid())
+	for i in range(buffer.size() / 16):
+		var row := buffer.slice(i * 16, i * 16 + 12)
+		if row[0] != 0.0 or row[5] != 0.0 or row[10] != 0.0:
+			return Vector3(row[3], row[7], row[11])
+	return Vector3.INF
 
 
 func check(condition: bool, label: String) -> bool:

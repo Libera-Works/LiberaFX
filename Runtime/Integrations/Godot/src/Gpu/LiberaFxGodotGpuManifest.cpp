@@ -127,7 +127,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || number(metadata, "particleStride") != particleStride ||
-        number(delivery, "rendererBindingsVersion") != 5)
+        number(delivery, "rendererBindingsVersion") != 6)
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
@@ -149,7 +149,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "Invalid LGPK capacity");
     }
     if (capacity > maxParticles || packetEntries.size() != 2 || kernelEntries.size() != 2 ||
-        flow.size() != 3 || renderers.size() != 1 || resources.is_empty() || resources.size() > maxFlowResources) {
+        flow.size() != 3 || renderers.size() != 1 || resources.size() > maxFlowResources) {
         return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite, "
             "two kernels and at most 1000000 particles", Result::UnsupportedBinary);
     }
@@ -224,8 +224,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
 
     auto flowIds = std::unordered_set<std::string>{};
     auto renderId = String{};
-    auto textureId = String{};
-    // A model step has no texture: its textures come only through its materials.
+    // Renderer bindings 6: no render step has a texture; sprites and models take theirs from their materials.
     auto firstRenderer = Dictionary{};
     emitter.model = object(renderers[0], firstRenderer) && text(firstRenderer, "renderer") == "builtin:model";
     for (auto i = 0; i < 3; ++i) {
@@ -245,11 +244,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         if (i == 2 && kind == "RenderSprite" &&
             step.get("kernelId", Variant{}).get_type() == Variant::NIL) {
             renderId = id;
-            if (emitter.model && step.get("resourceId", Variant{}).get_type() == Variant::NIL) {
-                continue;
-            }
-            textureId = text(step, "resourceId");
-            if (!emitter.model && token(textureId)) {
+            if (step.get("resourceId", Variant{}).get_type() == Variant::NIL) {
                 continue;
             }
         }
@@ -261,6 +256,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if (paths.size() + generated.size() != resources.size()) {
         return fail(error, "Missing or unexpected GPU texture paths");
     }
+    auto spriteGeneratedSlots = 0u;
     for (auto i = 0u; i < maxFlowResources; ++i) {
         auto sampled = used[0][i] || used[1][i];
         auto fieldSampled = fieldUsed[0][i] || fieldUsed[1][i];
@@ -277,27 +273,33 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         }
         auto id = text(resource, "id");
         auto kind = text(resource, "kind");
-        auto billboard = id == textureId;
         const auto field = kind == "Field2D";
         // Scene Depth (W7c): the captured depth (LiberaFxGodotSceneDepth), delivered as builtin:sceneDepth.
         if (kind == "SceneDepth") {
             const auto depthPath = paths.get(id, Variant{});
-            if (!token(id) || !resourceIds.insert(textKey(id)).second || billboard || sampled || fieldSampled || generated.has(id) ||
+            if (!token(id) || !resourceIds.insert(textKey(id)).second || sampled || fieldSampled || generated.has(id) ||
                 depthPath.get_type() != Variant::STRING || depthPath.operator String() != "builtin:sceneDepth")
                 return fail(error, "Invalid LGPK Scene Depth resource");
             emitter.sceneDepthSlots[i] = true;
             continue;
         }
         if (depthSampled) return fail(error, "Scene Depth instruction references a non Scene Depth slot");
-        // A model program's unused sprite texture: a model takes its textures from its materials only.
-        if (emitter.model && kind == "Texture2D" && !sampled && !fieldSampled && !generated.has(id)) {
-            if (!token(id) || !resourceIds.insert(textKey(id)).second)
-                return fail(error, "Invalid or duplicate LGPK resource");
+        // A sprite's generated texture slot (a fluid output declared on the program, as in Unreal): bound to
+        // the program but never drawn, because a sprite samples textures through its material only.
+        if (!emitter.model && kind == "Texture2D" && !sampled && !fieldSampled && generated.has(id)) {
+            auto reference = Dictionary{};
+            auto producer = NodeId{};
+            const auto output = object(generated[id], reference) ? text(reference, "outputId") : String{};
+            if (!token(id) || !resourceIds.insert(textKey(id)).second || paths.has(id) || reference.size() != 2 ||
+                !nodeId(text(reference, "producerNodeId"), producer) ||
+                (output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput"))
+                return fail(error, "Invalid generated sprite texture slot");
+            ++spriteGeneratedSlots;
             continue;
         }
         if (!token(id) || !resourceIds.insert(textKey(id)).second ||
-            (billboard ? kind != "Texture2D" || sampled || fieldSampled : field ? sampled : kind != "FlowMap2D" || fieldSampled)) {
-            return fail(error, "Invalid LGPK billboard, FlowMap or Field resource");
+            (field ? sampled : kind != "FlowMap2D" || fieldSampled)) {
+            return fail(error, "Invalid LGPK FlowMap or Field resource");
         }
         if (field)
         {
@@ -338,11 +340,6 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
                     return fail(error, "Generated output and declared sampling format disagree");
                 emitter.fieldProducers[i] = producer;
             }
-            else if (billboard)
-            {
-                if (output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput") return fail(error, "Invalid generated billboard output");
-                emitter.generatedTexture = true; emitter.textureProducer = producer; emitter.textureOutput = output;
-            }
             else
             {
                 return fail(error, "Flow Maps are static textures; sample a generated fluid through a Field instead");
@@ -354,14 +351,12 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         else if (path.is_empty() || path.length() > 4096 || !noNul(path)) {
             return fail(error, "Missing explicit GPU texture binding for " + id);
         }
-        if (!generated.has(id) && (!billboard || path != "builtin:white")) {
+        if (!generated.has(id)) {
             auto binding = textures.find(textKey(path));
             if (binding == textures.end() || binding->second.is_null()) {
                 return fail(error, "Missing GPU Texture2D binding for " + path, Result::InvalidArgument);
             }
-            if (billboard) {
-                emitter.texture = binding->second;
-            } else if (sampled) {
+            if (sampled) {
                 emitter.flowTextures[i] = binding->second;
             }
         }
@@ -371,13 +366,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             }
         }
     }
-    if (generated.size() != (emitter.generatedTexture ? 1u : 0u) +
+    if (generated.size() != spriteGeneratedSlots +
         static_cast<std::uint32_t>(std::count(emitter.fieldSlots.begin(), emitter.fieldSlots.end(), true)))
     {
         return fail(error, "Generated GPU texture binding is undeclared or duplicated");
-    }
-    if (!emitter.model && resourceIds.count(textKey(textureId)) == 0) {
-        return fail(error, "LGPK billboard texture is undeclared");
     }
     for (const auto& kernel : emitter.kernels)
     {
@@ -420,8 +412,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
+    // A sprite quad draws with the built-in default sprite material, a procedural or an engine material.
     if ((text(renderer, "renderer") != "builtin:sprite" && !emitter.model) ||
-        (!emitter.model && material != "builtin:unlit-alpha" && material != "builtin:unlit-additive") ||
+        (!emitter.model && material != "builtin:default-sprite-alpha" && material != "builtin:default-sprite-additive" &&
+            material != "builtin:procedural-material" && (material != "builtin:engine-material" || !renderer.has("materials"))) ||
         !std::isfinite(size) || size <= 0 || size > 10000) {
         return fail(error, "Unsupported LGPK sprite renderer, material or sizeScale",
             Result::UnsupportedBinary);
@@ -432,7 +426,15 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     {
         return graphResult;
     }
-    emitter.additive = material == "builtin:unlit-additive";
+    emitter.additive = material == "builtin:default-sprite-additive";
+    if (!emitter.model)
+    {
+        // The material is resolved against the player's bindings when the renderer is created.
+        emitter.spritePayload = renderer;
+        const auto frameBlend = renderer.get("frameBlend", false);
+        if (frameBlend.get_type() != Variant::BOOL) return fail(error, "Invalid GPU sprite frame blending");
+        emitter.frameBlend = frameBlend;
+    }
     if (emitter.model && !object(renderer.get("model", Variant{}), emitter.modelPayload))
     {
         return fail(error, "A GPU model renderer has no model", Result::InvalidBinary);
@@ -449,7 +451,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto spriteResult = readParticleSprite(renderer.get("spriteAnimation", Variant{}), emitter.hasSpriteAnimation,
                                                  emitter.spriteAnimation);
-    if (spriteResult != Result::Ok || (emitter.hasSpriteAnimation && number(delivery, "rendererBindingsVersion") < 2))
+    if (spriteResult != Result::Ok)
     {
         return fail(error, "Invalid GPU Sprite editor animation", Result::InvalidBinary);
     }
@@ -457,14 +459,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     {
         return fail(error, "Sprite timing exceeds GPU float precision", Result::InvalidBinary);
     }
-    if (emitter.hasSpriteAnimation && emitter.texture.is_valid() &&
-        !emitter.spriteAnimation.textureMatches(emitter.texture->get_width(), emitter.texture->get_height()))
-    {
-        return fail(error, "GPU sprite source dimensions do not match its authored cells", Result::InvalidArgument);
-    }
     emitter.sizeScale = static_cast<float>(size);
     if (emitter.sizeScale == 0) {
-        return fail(error, "LGPK billboard sizeScale is below the Godot GPU float range",
+        return fail(error, "GPU sprite sizeScale is below the Godot GPU float range",
             Result::UnsupportedBinary);
     }
     const auto topologies = readTopologyDraws(delivery, textures, emitter.capacity, emitter.topologyDraws, error);
@@ -688,8 +685,19 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
             if (object(nodes[n], target) && nodeId(text(target, "nodeId"), id) && id == binding.nodeId)
             {
                 const auto kind = text(target, "kind");
-                found = binding.mainTexture ? kind == "sprite" || kind == "ribbon" : kind == "model";
+                found = binding.mainTexture ? kind == "ribbon" : kind == "model";
             }
+        }
+        // A CPU / Direct Model renderer's Engine Material (its cpuParticles entry, by the renderer's node id).
+        const auto cpuValue = render.get("cpuParticles", Variant{});
+        const auto cpuNodes = cpuValue.get_type() == Variant::ARRAY ? Array(cpuValue) : Array{};
+        for (auto n = 0; n < cpuNodes.size() && !binding.mainTexture; ++n)
+        {
+            auto target = Dictionary{};
+            auto id = NodeId{};
+            if (object(cpuNodes[n], target) && nodeId(text(target, "nodeId"), id) && id == binding.nodeId &&
+                text(target, "kind") == "model")
+                found = true;
         }
         if (!found || std::any_of(out.begin(), out.end(), [&](const auto& other) {
             return other.nodeId == binding.nodeId && (other.mainTexture || binding.mainTexture
@@ -857,8 +865,6 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     };
     for (const auto& emitter : emitters)
     {
-        if (emitter.generatedTexture && !visible(emitter.textureProducer))
-            return fail(error, "Generated texture producer is not in this scope or an ancestor scope", Result::UnsupportedBinary);
         for (auto slot = 0u; slot < maxFlowResources; ++slot)
             if (emitter.fieldSlots[slot] && !visible(emitter.fieldProducers[slot]))
                 return fail(error, "Field producer is not in this scope or an ancestor scope", Result::UnsupportedBinary);

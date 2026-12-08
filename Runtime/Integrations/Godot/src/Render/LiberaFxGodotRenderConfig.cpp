@@ -103,7 +103,6 @@ auto makeWhiteTexture(bool radial) -> godot::Ref<godot::Texture2D>
 }
 
 using render_detail::makeWhiteTexture;
-using render_detail::readAnimation;
 using render_detail::readArray;
 using render_detail::readInteger;
 using render_detail::readNumber;
@@ -147,10 +146,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     }
     auto cpuVersion = 0.0;
     if ((config.has("cpuParticleVersion") || !cpuNodes.is_empty()) &&
-        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) ||
-         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6 &&
-          cpuVersion != 7)))
+        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) || cpuVersion != 8))
     {
+        // 8: sprites are quads drawn with a material (sprite-materials.md); prerelease, no older reader.
         return Result::UnsupportedBinary;
     }
     if (cpuParticles == nullptr && !cpuNodes.is_empty()) {
@@ -162,8 +160,43 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         if (cpuNodes[index].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
         const auto item = godot::Dictionary(cpuNodes[index]);
         if (item.get("kind", godot::Variant{}) != godot::Variant("model")) continue;
-        const auto model = item.get("model", godot::Variant{});
-        if (cpuVersion < 7 || model.get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+        // A Procedural Model is drawn from its procedural scope: there is no model asset to read.
+        if (item.get("proceduralModel", godot::Variant{}).get_type() != godot::Variant::NIL) continue;
+        const auto modelValue = item.get("model", godot::Variant{});
+        if (modelValue.get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+        // The model draw goes by the renderer's node id, the target of its generated textures.
+        auto model = godot::Dictionary(modelValue).duplicate(true);
+        model["nodeId"] = item.get("nodeId", godot::Variant{});
+        if (item.has("materials"))
+        {
+            // The renderer's Material pin (an Engine Material) replaces the model's slots, textures and parameters.
+            model["materials"] = item.get("materials", godot::Array{});
+            model["textures"] = item.get("textures", godot::Array{});
+            auto inputs = godot::Array{};
+            const auto own = godot::Array(model.get("inputs", godot::Array{}));
+            for (auto i = 0; i < own.size(); ++i)
+                if (own[i].get_type() == godot::Variant::DICTIONARY &&
+                    godot::Dictionary(own[i]).get("materialParameter", godot::Variant{}).get_type() == godot::Variant::NIL)
+                    inputs.push_back(own[i]);
+            const auto pin = item.get("inputs", godot::Array{});
+            if (pin.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
+            for (auto i = 0; i < godot::Array(pin).size(); ++i)
+            {
+                if (godot::Array(pin)[i].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+                auto input = godot::Dictionary(godot::Array(pin)[i]).duplicate(true);
+                const auto parameterValue = input.get("materialParameter", godot::Variant{});
+                if (parameterValue.get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
+                auto parameter = godot::Dictionary(parameterValue);
+                parameter["kind"] = static_cast<double>(input.get("width", 0)) == 1.0 ? "scalar" : "vector";
+                input["materialParameter"] = parameter;
+                inputs.push_back(input);
+            }
+            model["inputs"] = inputs;
+        }
+        else if (item.has("proceduralMaterial"))
+        {
+            return Result::UnsupportedBinary; // A Procedural Material colours Procedural Models only.
+        }
         nodes.push_back(model);
     }
     auto draws = std::vector<Draw>{};
@@ -185,12 +218,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         {
             continue; // The procedural renderer validates and owns these draws.
         }
-        if (kind != "model" && kind != "sprite" && kind != "ribbon") {
+        // Sprites are CPU particle quads drawn with a material (sprite-materials.md); no sprite draw node.
+        if (kind != "model" && kind != "ribbon") {
             return Result::UnsupportedBinary;
         }
 
         auto draw = Draw{};
-        draw.sprite = kind == "sprite";
         draw.ribbon = kind == "ribbon";
         if (!parseId(idText, draw.nodeId)) {
             return Result::InvalidBinary;
@@ -226,7 +259,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             (draw.assetIdentity == "builtin:procedural-texture" || draw.assetIdentity == "builtin:procedural-material");
         if (draw.assetIdentity == "builtin:generated-texture" || isProceduralPlane)
         {
-            if (draw.assetIdentity == "builtin:generated-texture" && (!generatedMain || (!draw.sprite && !draw.ribbon)))
+            if (draw.assetIdentity == "builtin:generated-texture" && (!generatedMain || !draw.ribbon))
             {
                 return Result::InvalidBinary;
             }
@@ -392,34 +425,20 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             draws.push_back(std::move(draw));
             continue;
         }
-        if (draw.sprite) {
-            auto texture = resolvedBindings.find(draw.assetIdentity);
-            if (texture == resolvedBindings.end() || !texture->second.is_valid() ||
-                texture->second->get_width() <= 0 || texture->second->get_height() <= 0) {
-                return Result::InvalidArgument;
-            }
-            auto animation = node.get("spriteAnimation", godot::Variant{});
-            auto result = readAnimation(animation, texture->second, draw.animation);
-            if (result != Result::Ok) {
-                return result;
-            }
-        } else {
-            auto mesh = meshBindings.find(draw.assetIdentity);
-            if (mesh == meshBindings.end() || !mesh->second.is_valid()) {
-                return Result::InvalidArgument;
-            }
-            if (node.get("spriteAnimation", godot::Variant{}).get_type() !=
-                godot::Variant::NIL) {
-                return Result::UnsupportedBinary;
-            }
+        const auto boundMesh = meshBindings.find(draw.assetIdentity);
+        if (boundMesh == meshBindings.end() || !boundMesh->second.is_valid()) {
+            return Result::InvalidArgument;
+        }
+        if (node.get("spriteAnimation", godot::Variant{}).get_type() !=
+            godot::Variant::NIL) {
+            return Result::UnsupportedBinary;
         }
 
         auto billboard = node.get("billboard", false);
         if (billboard.get_type() != godot::Variant::BOOL) {
             return Result::InvalidBinary;
         }
-        draw.billboard = billboard;
-        if (draw.billboard && !draw.sprite) {
+        if (static_cast<bool>(billboard)) {
             return Result::UnsupportedBinary;
         }
         auto rotationConvention = godot::String{};
@@ -436,13 +455,10 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             !readArray(node, "textures", textures)) {
             return Result::InvalidBinary;
         }
-        if (draw.sprite && (!materials.is_empty() || !textures.is_empty())) {
-            return Result::UnsupportedBinary;
-        }
         if (materials.size() > 128 || textures.size() > 256) {
             return Result::InvalidBinary;
         }
-        auto mesh = draw.sprite ? godot::Ref<godot::Mesh>{} : meshBindings.at(draw.assetIdentity);
+        auto mesh = meshBindings.at(draw.assetIdentity);
         auto hasSlot = [&mesh](std::int64_t slot) {
             return mesh.is_valid() && slot >= 0 && slot < mesh->get_surface_count();
         };
@@ -572,12 +588,6 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         auto hasPosition = false;
         auto hasRotation = false;
         auto hasScale = false;
-        auto hasTint = false;
-        auto hasFrame = false;
-        auto hasColumns = false;
-        auto hasRows = false;
-        auto hasFps = false;
-        auto hasPlaying = false;
         for (auto inputIndex = 0; inputIndex < inputs.size(); ++inputIndex) {
             if (inputs[inputIndex].get_type() != godot::Variant::DICTIONARY) {
                 return Result::InvalidBinary;
@@ -622,9 +632,6 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             }
             auto parameter = inputObject.get("materialParameter", godot::Variant{});
             if (parameter.get_type() != godot::Variant::NIL) {
-                if (draw.sprite) {
-                    return Result::UnsupportedBinary;
-                }
                 if (parameter.get_type() != godot::Variant::DICTIONARY) {
                     return Result::InvalidBinary;
                 }
@@ -651,24 +658,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             } else if (inputName == "scale") {
                 target = &draw.scale; expectedWidth = 3; hasScale = true;
             } else if (inputName == "tint") {
-                if (!draw.sprite) {
-                    if (input.width != 4 || input.connected ||
-                        input.defaults != std::array<double, 4>{1, 1, 1, 1}) {
-                        return Result::UnsupportedBinary;
-                    }
-                    continue;
+                // Models take no tint; only the unconnected white default is accepted.
+                if (input.width != 4 || input.connected ||
+                    input.defaults != std::array<double, 4>{1, 1, 1, 1}) {
+                    return Result::UnsupportedBinary;
                 }
-                target = &draw.tint; expectedWidth = 4; hasTint = true;
-            } else if (inputName == "frame" && draw.sprite) {
-                target = &draw.frame; expectedWidth = 1; hasFrame = true;
-            } else if (inputName == "columns" && draw.sprite) {
-                target = &draw.columns; expectedWidth = 1; hasColumns = true;
-            } else if (inputName == "rows" && draw.sprite) {
-                target = &draw.rows; expectedWidth = 1; hasRows = true;
-            } else if (inputName == "fps" && draw.sprite) {
-                target = &draw.fps; expectedWidth = 1; hasFps = true;
-            } else if (inputName == "playing" && draw.sprite) {
-                target = &draw.playing; expectedWidth = 1; hasPlaying = true;
+                continue;
             } else {
                 return Result::UnsupportedBinary;
             }
@@ -678,17 +673,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             }
             *target = input;
         }
-        if (!hasPosition || !hasRotation || !hasScale ||
-            (draw.sprite && (!hasTint || !hasFrame || !hasColumns || !hasRows ||
-                !hasFps || !hasPlaying))) {
+        if (!hasPosition || !hasRotation || !hasScale) {
             return Result::InvalidBinary;
         }
         if (!draw.scale.width) {
             draw.scale.width = 3;
             draw.scale.defaults = {1, 1, 1, 0};
-        }
-        if (draw.sprite && (draw.animation.version == 2 && draw.billboard)) {
-            return Result::UnsupportedBinary;
         }
         draws.push_back(std::move(draw));
     }
@@ -697,7 +687,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         auto id = std::array<std::uint8_t, 16>{};
         if (!parseId(godot::String(godot::Dictionary(nodes[index]).get("nodeId", godot::String{})), id)) return Result::InvalidBinary;
         const auto found = std::find_if(draws.begin(), draws.end(), [&id](const auto& draw) { return draw.nodeId == id; });
-        if (found == draws.end() || found->sprite || found->ribbon) return Result::InvalidBinary;
+        if (found == draws.end() || found->ribbon) return Result::InvalidBinary;
         modelDraws.push_back(std::move(*found));
         draws.erase(found);
     }
@@ -716,130 +706,21 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 auto result = readCpuModel(item, draw);
                 if (result != Result::Ok) return result;
                 draw.model = true;
-                draw.modelDraw = std::move(modelDraws.at(nextModel++));
+                if (draw.proceduralModel.empty())
+                {
+                    if (nextModel >= modelDraws.size()) return Result::InvalidBinary;
+                    draw.modelDraw = std::move(modelDraws[nextModel++]);
+                }
                 if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                     return Result::InvalidBinary;
                 particleDraws.push_back(std::move(draw));
                 continue;
             }
-            auto idText = godot::String{};
-            auto assetIdentity = godot::String{};
-            auto blendMode = godot::String{};
-            auto scale = 0.0;
-            auto renderGraphText = godot::String{};
-            if (!readString(item, "nodeId", idText) ||
-                !readString(item, "assetPath", assetIdentity) ||
-                !readString(item, "blendMode", blendMode) ||
-                !readNumber(item.get("drawScale", godot::Variant{}), scale) ||
-                !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty() ||
-                (blendMode != "Alpha" && blendMode != "Additive") ||
-                assetIdentity.is_empty() || assetIdentity.length() > 512 || scale <= 0 ||
-                scale > static_cast<double>(std::numeric_limits<godot::real_t>::max())) {
-                return Result::InvalidBinary;
-            }
             auto draw = CpuParticleDraw{};
-            // Every CPU sprite draws through its Render Graph (camera-facing by default), as on every engine.
-            const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
-            if (graphBytes.is_empty() ||
-                RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok)
-            {
+            const auto result = readCpuSprite(item, textureBindings, materialBindings, draw);
+            if (result != Result::Ok) return result;
+            if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                 return Result::InvalidBinary;
-            }
-            {
-                const char* ids[] = {"position", "right", "up", "size", "color"};
-                const std::uint8_t widths[] = {3, 3, 3, 2, 4};
-                for (auto slot = 0u; slot < 5; ++slot)
-                {
-                    const auto found = draw.renderGraph->find(ids[slot]);
-                    if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot])
-                    {
-                        return Result::InvalidBinary;
-                    }
-                    draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
-                }
-            }
-            auto spriteResult = readParticleSprite(item.get("spriteAnimation", godot::Variant{}),
-                                                   draw.hasSpriteAnimation, draw.spriteAnimation);
-            if (spriteResult != Result::Ok || (draw.hasSpriteAnimation && cpuVersion < 4))
-            {
-                return Result::InvalidBinary;
-            }
-            if (!parseId(idText, draw.nodeId) ||
-                std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) {
-                    return existing.nodeId == draw.nodeId;
-                })) {
-                return Result::InvalidBinary;
-            }
-            draw.nodeName = idText.utf8().get_data();
-            draw.assetIdentity = assetIdentity.utf8().get_data();
-            draw.additive = blendMode == "Additive";
-            draw.drawScale = scale;
-            if (item.has("materialCustomSlots")) {
-                const auto rawSlots = item.get("materialCustomSlots", godot::Variant{});
-                if (cpuVersion < 6 || rawSlots.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-                const auto slots = static_cast<godot::Array>(rawSlots);
-                if (slots.size() < 16 || slots.size() > 1000000) return Result::InvalidBinary;
-                for (auto lane = 0; lane < slots.size(); ++lane) {
-                    auto source = 0.0;
-                    if (!readNumber(slots[lane], source) || source < 0 || source >= 1000000 || source != std::floor(source)) return Result::InvalidBinary;
-                    draw.materialCustomSlots.push_back(static_cast<std::uint32_t>(source));
-                }
-            }
-            const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
-            if (rowValues.get_type() != godot::Variant::NIL) {
-                if (cpuVersion < 2 || rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-                const auto rows = godot::Array(rowValues);
-                if (rows.size() != 4) return Result::InvalidBinary;
-                for (auto row = 0; row < 4; ++row) {
-                    auto id = std::array<std::uint8_t, 16>{};
-                    if (rows[row].get_type() != godot::Variant::STRING || !parseId(godot::String(rows[row]), id)) return Result::InvalidBinary;
-                    draw.drawRows.push_back(id);
-                }
-            }
-            const auto procTexVal = item.get("proceduralTexture", godot::Variant{});
-            if (procTexVal.get_type() == godot::Variant::STRING) {
-                draw.proceduralTexture = static_cast<godot::String>(procTexVal).utf8().get_data();
-            }
-            const auto procMatVal = item.get("proceduralMaterial", godot::Variant{});
-            if (procMatVal.get_type() == godot::Variant::STRING) {
-                draw.proceduralMaterial = static_cast<godot::String>(procMatVal).utf8().get_data();
-            }
-            const auto matsVal = item.get("materials", godot::Variant{});
-            if (matsVal.get_type() == godot::Variant::ARRAY) {
-                const auto mats = godot::Array(matsVal);
-                for (auto m = 0; m < mats.size(); ++m) {
-                    if (mats[m].get_type() != godot::Variant::DICTIONARY) continue;
-                    const auto matEntry = godot::Dictionary(mats[m]);
-                    auto slot = 0.0;
-                    auto matPath = godot::String{};
-                    if (readNumber(matEntry.get("slot", godot::Variant{}), slot) && slot == 0.0 &&
-                        readString(matEntry, "path", matPath) && !matPath.is_empty()) {
-                        const auto found = materialBindings.find(matPath.utf8().get_data());
-                        if (found == materialBindings.end() || found->second.is_null()) {
-                            return Result::InvalidArgument;
-                        }
-                        draw.customMaterial = found->second;
-                    }
-                }
-            }
-            if (draw.assetIdentity == "builtin:white" || draw.assetIdentity == "builtin:radial-glow" ||
-                draw.assetIdentity == "builtin:procedural-material" || draw.assetIdentity == "builtin:procedural-texture") {
-                draw.texture = makeWhiteTexture(draw.assetIdentity == "builtin:radial-glow");
-            } else {
-                auto texture = textureBindings.find(draw.assetIdentity);
-                if (texture != textureBindings.end()) {
-                    draw.texture = texture->second;
-                }
-            }
-            if (draw.texture.is_null() || draw.texture->get_width() <= 0 ||
-                draw.texture->get_height() <= 0) {
-                return Result::InvalidArgument;
-            }
-            if (draw.hasSpriteAnimation &&
-                !draw.spriteAnimation.textureMatches(draw.texture->get_width(), draw.texture->get_height()))
-            {
-                return Result::InvalidArgument;
-            }
             particleDraws.push_back(std::move(draw));
         }
     }
@@ -865,6 +746,17 @@ auto PackageRenderRenderer::readCpuModel(const godot::Dictionary& item, CpuParti
         RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok) {
         return Result::InvalidBinary;
     }
+    const auto procedural = item.get("proceduralModel", godot::Variant{});
+    if (procedural.get_type() != godot::Variant::NIL)
+    {
+        // The procedural scope's mesh, coloured by its Procedural Material (or white).
+        if (procedural.get_type() != godot::Variant::STRING || godot::String(procedural).is_empty() || item.has("materials"))
+            return Result::InvalidBinary;
+        draw.proceduralModel = godot::String(procedural).utf8().get_data();
+        const auto material = item.get("proceduralMaterial", godot::Variant{});
+        if (material.get_type() == godot::Variant::STRING) draw.proceduralMaterial = godot::String(material).utf8().get_data();
+        else if (material.get_type() != godot::Variant::NIL) return Result::InvalidBinary;
+    }
     const char* ids[] = {"position", "xAxis", "yAxis", "zAxis", "scale", "color"};
     const std::uint8_t widths[] = {3, 3, 3, 3, 3, 4};
     for (auto slot = 0u; slot < 6; ++slot) {
@@ -886,6 +778,90 @@ auto PackageRenderRenderer::readCpuModel(const godot::Dictionary& item, CpuParti
         }
     }
     return Result::Ok;
+}
+
+// A CPU sprite (cpuParticleVersion 8): its Render Graph (position, right, up, size, color), its
+// material (sprite-materials.md), its sprite timeline and frame blending, and its Draw Matrix rows.
+auto PackageRenderRenderer::readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
+    const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result
+{
+    auto idText = godot::String{};
+    auto blendMode = godot::String{};
+    auto scale = 0.0;
+    auto renderGraphText = godot::String{};
+    if (!readString(item, "nodeId", idText) || !parseId(idText, draw.nodeId) ||
+        !readString(item, "blendMode", blendMode) || (blendMode != "Alpha" && blendMode != "Additive") ||
+        !readNumber(item.get("drawScale", godot::Variant{}), scale) || scale <= 0 ||
+        scale > static_cast<double>(std::numeric_limits<godot::real_t>::max()) ||
+        !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty())
+    {
+        return Result::InvalidBinary;
+    }
+    draw.nodeName = idText.utf8().get_data();
+    draw.drawScale = scale;
+    const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
+    if (graphBytes.is_empty() ||
+        RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok)
+    {
+        return Result::InvalidBinary;
+    }
+    const char* ids[] = {"position", "right", "up", "size", "color"};
+    const std::uint8_t widths[] = {3, 3, 3, 2, 4};
+    for (auto slot = 0u; slot < 5; ++slot)
+    {
+        const auto found = draw.renderGraph->find(ids[slot]);
+        if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot]) return Result::InvalidBinary;
+        draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
+    }
+    if (readParticleSprite(item.get("spriteAnimation", godot::Variant{}), draw.hasSpriteAnimation, draw.spriteAnimation) != Result::Ok)
+        return Result::InvalidBinary;
+    const auto frameBlend = item.get("frameBlend", false);
+    if (frameBlend.get_type() != godot::Variant::BOOL) return Result::InvalidBinary;
+    draw.frameBlend = frameBlend;
+    const auto result = prepareSpriteMaterial(item, textureBindings, materialBindings, draw.material);
+    if (result != Result::Ok) return result;
+    draw.proceduralMaterial = draw.material.procedural;
+    if (item.has("materialCustomSlots"))
+    {
+        const auto rawSlots = item.get("materialCustomSlots", godot::Variant{});
+        if (rawSlots.get_type() != godot::Variant::ARRAY || draw.proceduralMaterial.empty()) return Result::InvalidBinary;
+        const auto slots = static_cast<godot::Array>(rawSlots);
+        if (slots.size() < 16 || slots.size() > 1000000) return Result::InvalidBinary;
+        for (auto lane = 0; lane < slots.size(); ++lane)
+        {
+            auto source = 0.0;
+            if (!readNumber(slots[lane], source) || source < 0 || source >= 1000000 || source != std::floor(source)) return Result::InvalidBinary;
+            draw.materialCustomSlots.push_back(static_cast<std::uint32_t>(source));
+        }
+    }
+    const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
+    if (rowValues.get_type() != godot::Variant::NIL)
+    {
+        if (rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
+        const auto rows = godot::Array(rowValues);
+        if (rows.size() != 4) return Result::InvalidBinary;
+        for (auto row = 0; row < 4; ++row)
+        {
+            auto id = std::array<std::uint8_t, 16>{};
+            if (rows[row].get_type() != godot::Variant::STRING || !parseId(godot::String(rows[row]), id)) return Result::InvalidBinary;
+            draw.drawRows.push_back(id);
+        }
+    }
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::prepareSpriteMaterial(const godot::Dictionary& renderer, const TextureBindings& textureBindings,
+    const MaterialBindings& materialBindings, sprites::MaterialChoice& choice) -> Result
+{
+    return sprites::readMaterial(renderer,
+        [&](const godot::String& path) {
+            const auto found = textureBindings.find(path.utf8().get_data());
+            return found == textureBindings.end() ? godot::Ref<godot::Texture2D>{} : found->second;
+        },
+        [&](const godot::String& path) {
+            const auto found = materialBindings.find(path.utf8().get_data());
+            return found == materialBindings.end() ? godot::Ref<godot::Material>{} : found->second;
+        }, choice);
 }
 
 auto PackageRenderRenderer::parseId(const godot::String& text,

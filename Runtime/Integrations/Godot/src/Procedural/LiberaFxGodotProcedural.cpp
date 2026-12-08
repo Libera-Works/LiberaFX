@@ -708,4 +708,40 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
     }
     return false;
 }
+
+auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, std::uint64_t instance,
+    const std::string& resourceId, godot::Ref<godot::Mesh>& mesh, godot::Vector3& pivot) const -> bool
+{
+    if (!impl_) return false;
+    auto target = procedural_godot::Id{};
+    if (container) std::memcpy(target.data(), container, target.size());
+    for (const auto& scope : impl_->scopes)
+    {
+        if (scope->container != target || scope->instance != instance) continue;
+        const auto found = scope->resources.find(resourceId);
+        if (found == scope->resources.end() || !found->second || !found->second->mesh) return false;
+        mesh = found->second->mesh->mesh();
+        pivot = found->second->mesh->pivot();
+        return mesh.is_valid();
+    }
+    return false;
+}
+
+auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance,
+    const std::string& resourceId, int& blend, bool& doubleSided) const -> bool
+{
+    if (!impl_) return false;
+    auto target = procedural_godot::Id{};
+    if (container) std::memcpy(target.data(), container, target.size());
+    for (const auto& scope : impl_->scopes)
+    {
+        if (scope->container != target || scope->instance != instance) continue;
+        const auto found = scope->resources.find(resourceId);
+        if (found == scope->resources.end() || !found->second || !found->second->native) return false;
+        blend = found->second->native->definition().blend;
+        doubleSided = found->second->native->definition().doubleSided;
+        return true;
+    }
+    return false;
+}
 }

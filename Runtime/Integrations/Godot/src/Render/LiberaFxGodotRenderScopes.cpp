@@ -36,7 +36,6 @@ namespace liberafx::godot_adapter {
 
 
 using render_detail::makeWhiteTexture;
-using render_detail::readAnimation;
 using render_detail::readArray;
 using render_detail::readInteger;
 using render_detail::readNumber;
@@ -171,178 +170,32 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
         if (result != Result::Ok) {
             return result;
         }
-        if (!draw.sprite) {
-            auto p = godot::Vector3{};
-            auto r = godot::Vector3{};
-            auto s = godot::Vector3{};
-            if (!toReal(position[0], p.x) || !toReal(position[1], p.y) ||
-                !toReal(position[2], p.z) || !toReal(rotation[0], r.x) ||
-                !toReal(rotation[1], r.y) || !toReal(rotation[2], r.z) ||
-                !toReal(scale[0], s.x) || !toReal(scale[1], s.y) ||
-                !toReal(scale[2], s.z)) {
-                return Result::NonFinite;
-            }
-            auto localTransform = godot::Transform3D{};
-            localTransform.basis.set_euler_scale(
-                godot::Vector3(r.x, r.y, r.z) * static_cast<godot::real_t>(0.017453292519943295769),
-                s);
-            localTransform.origin = p;
-            auto coordinates = godot::Transform3D{};
-            const auto converted = effectToHost(host.coordinateBasis(), {}, coordinates);
-            if (converted != Result::Ok) return converted;
-            localTransform = localTransform * coordinates.affine_inverse();
-            renderable.localTransform = localTransform;
-            renderable.submitted = true;
-            updateInstance(renderable.instance, *scopeNode, localTransform);
-            result = updateMaterials(host, draw, renderable, child);
-            if (result != Result::Ok) {
-                return result;
-            }
-            continue;
+        auto p = godot::Vector3{};
+        auto r = godot::Vector3{};
+        auto s = godot::Vector3{};
+        if (!toReal(position[0], p.x) || !toReal(position[1], p.y) ||
+            !toReal(position[2], p.z) || !toReal(rotation[0], r.x) ||
+            !toReal(rotation[1], r.y) || !toReal(rotation[2], r.z) ||
+            !toReal(scale[0], s.x) || !toReal(scale[1], s.y) ||
+            !toReal(scale[2], s.z)) {
+            return Result::NonFinite;
         }
-
-        auto tint = std::array<double, 4>{};
-        auto frameValue = std::array<double, 4>{};
-        auto columnsValue = std::array<double, 4>{};
-        auto rowsValue = std::array<double, 4>{};
-        auto fpsValue = std::array<double, 4>{};
-        auto playingValue = std::array<double, 4>{};
-        result = updateInput(host, draw.tint, child, tint);
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.frame, child, frameValue);
-        }
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.columns, child, columnsValue);
-        }
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.rows, child, rowsValue);
-        }
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.fps, child, fpsValue);
-        }
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.playing, child, playingValue);
-        }
+        auto localTransform = godot::Transform3D{};
+        localTransform.basis.set_euler_scale(
+            godot::Vector3(r.x, r.y, r.z) * static_cast<godot::real_t>(0.017453292519943295769),
+            s);
+        localTransform.origin = p;
+        auto coordinates = godot::Transform3D{};
+        const auto converted = effectToHost(host.coordinateBasis(), {}, coordinates);
+        if (converted != Result::Ok) return converted;
+        localTransform = localTransform * coordinates.affine_inverse();
+        renderable.localTransform = localTransform;
+        renderable.submitted = true;
+        updateInstance(renderable.instance, *scopeNode, localTransform);
+        result = updateMaterials(host, draw, renderable, child);
         if (result != Result::Ok) {
             return result;
         }
-
-        auto uv = std::array<double, 4>{0, 0, 1, 1};
-        auto compositionWidth = 1.0;
-        auto compositionHeight = 1.0;
-        if (draw.animation.version == 2) {
-            auto frame = std::uint32_t{};
-            auto pose = liberafx::SpritePose{};
-            if (!liberafx::sampleSpriteComposition(
-                    localTime, draw.animation.fps, draw.animation.durationFrames,
-                    draw.animation.loop, draw.animation.durations.data(),
-                    static_cast<std::uint32_t>(draw.animation.durations.size()),
-                    draw.animation.nativeKeys.data(),
-                    static_cast<std::uint32_t>(draw.animation.nativeKeys.size()),
-                    frame, pose)) {
-                return Result::InvalidBinary;
-            }
-            const auto& selected = draw.animation.frames[frame];
-            const auto& cell = draw.animation.cells[selected.cellIndex];
-            uv = cell.uv;
-            compositionWidth = cell.width;
-            compositionHeight = cell.height;
-            auto p = godot::Vector3{};
-            auto r = godot::Vector3{};
-            auto s = godot::Vector3{};
-            if (!toReal(pose.x, p.x) || !toReal(pose.y, p.y) ||
-                !toReal(pose.rotationDegrees, r.z) ||
-                !toReal(pose.scaleX * compositionWidth, s.x) ||
-                !toReal(pose.scaleY * compositionHeight, s.y) ||
-                !toReal(1, s.z)) {
-                return Result::NonFinite;
-            }
-            auto localTransform = godot::Transform3D{};
-            localTransform.basis.set_euler_scale(
-                godot::Vector3(r.x, r.y, r.z) * static_cast<godot::real_t>(0.017453292519943295769),
-                s);
-            localTransform.origin = p;
-            renderable.localTransform = localTransform;
-            renderable.submitted = true;
-            updateInstance(renderable.instance, *scopeNode, localTransform);
-        } else {
-            auto frame = frameValue[0];
-            auto playing = playingValue[0] >= 0.5;
-            if (draw.animation.version == 1) {
-                if (draw.frame.connected && frame < 0) {
-                    return Result::InvalidArgument;
-                }
-                auto sequenceFrame = std::uint32_t{};
-                if (!liberafx::sampleSpriteSequence(frame, localTime, draw.animation.fps,
-                        draw.animation.durations.data(),
-                        static_cast<std::uint32_t>(draw.animation.durations.size()),
-                        draw.animation.startFrame, draw.animation.endFrame,
-                        draw.animation.loop, playing, sequenceFrame)) {
-                    return Result::InvalidArgument;
-                }
-                uv = draw.animation.cells[
-                    draw.animation.frames[sequenceFrame].cellIndex].uv;
-            } else {
-                const auto readGridCount = [](double value, std::uint32_t& out) {
-                    if (!std::isfinite(value) || value < 1 || value > 65536 ||
-                        std::floor(value) != value) {
-                        return false;
-                    }
-                    out = static_cast<std::uint32_t>(value);
-                    return true;
-                };
-                auto columns = std::uint32_t{};
-                auto rows = std::uint32_t{};
-                if (!readGridCount(columnsValue[0], columns) ||
-                    !readGridCount(rowsValue[0], rows) ||
-                    !std::isfinite(fpsValue[0]) || fpsValue[0] < 0) {
-                    return Result::InvalidArgument;
-                }
-                if (frame == -1 && !draw.frame.connected) {
-                    frame = playing ? std::floor(localTime * fpsValue[0]) : 0;
-                }
-                auto atlas = liberafx::AtlasFrame{};
-                if (!liberafx::sampleSpriteAtlas(frame, columns, rows, atlas)) {
-                    return Result::InvalidArgument;
-                }
-                std::copy(std::begin(atlas.uvRect), std::end(atlas.uvRect), uv.begin());
-            }
-
-            auto p = godot::Vector3{};
-            auto r = godot::Vector3{};
-            auto s = godot::Vector3{};
-            if (!toReal(position[0], p.x) || !toReal(position[1], p.y) ||
-                !toReal(position[2], p.z) || !toReal(rotation[0], r.x) ||
-                !toReal(rotation[1], r.y) || !toReal(rotation[2], r.z) ||
-                !toReal(scale[0], s.x) || !toReal(scale[1], s.y) ||
-                !toReal(scale[2], s.z)) {
-                return Result::NonFinite;
-            }
-            auto localTransform = godot::Transform3D{};
-            localTransform.basis.set_euler_scale(
-                godot::Vector3(r.x, r.y, r.z) * static_cast<godot::real_t>(0.017453292519943295769),
-                s);
-            localTransform.origin = p;
-            renderable.localTransform = localTransform;
-            renderable.submitted = true;
-            updateInstance(renderable.instance, *scopeNode, localTransform);
-        }
-
-        auto materialTint = godot::Color{};
-        if (!toReal(tint[0], materialTint.r) || !toReal(tint[1], materialTint.g) ||
-            !toReal(tint[2], materialTint.b) || !toReal(tint[3], materialTint.a)) {
-            return Result::NonFinite;
-        }
-        auto uvScale = godot::Vector3{};
-        auto uvOffset = godot::Vector3{};
-        if (!toReal(uv[2], uvScale.x) || !toReal(uv[3], uvScale.y) ||
-            !toReal(1, uvScale.z) || !toReal(uv[0], uvOffset.x) ||
-            !toReal(uv[1], uvOffset.y) || !toReal(0, uvOffset.z)) {
-            return Result::NonFinite;
-        }
-        renderable.material->set_albedo(materialTint);
-        renderable.material->set_uv1_scale(uvScale);
-        renderable.material->set_uv1_offset(uvOffset);
     }
     return Result::Ok;
 }

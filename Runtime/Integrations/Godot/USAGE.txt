@@ -9,13 +9,30 @@ another host. See source SDK docs/runtime-shared-simulation.md for limits.
 prewarm_package(bytes) defaults to 256 hosts and 4 preparation workers;
 explicit capacity/worker arguments retain their requested values.
 
-Sprite editor sequences/compositions support CPU and GPU particles in updated
-sources. Apply to selected node retains arbitrary cells, durations, range/loop
-and visible part transforms. Bind the source Texture with matching dimensions.
-CPU rendering uses per-particle age; GPU billboards sample an immutable timeline
-texture in the vertex shader without particle readback. Extra parts add vertices
-and overdraw, not simulated particles. CPU metadata 4 / GPU executable payload 4
-and renderer bindings 2 require the matching updated GDExtension/shaders.
+Sprites draw through materials (source SDK docs/design/sprite-materials.md).
+CPU and GPU sprites are MultiMesh instances of a 1 m unit QuadMesh drawn with
+the sprite's material: the built-in default sprite material (its Texture,
+white unless the Sprite editor set one, times the Render Graph color), a
+procedural material, or an Engine Material bound with set_material_binding.
+Textures reach sprites only through their material; bind each material
+texture's identity with set_texture_binding. Channels 0-3 (the Render Graph
+color) are INSTANCE_CUSTOM; channels 4-19 (flipbook rects, blend, frame,
+phase, age, normalized age, lifetime, random) are in the data texture
+libera_sprite_data. An Engine Material is a ShaderMaterial whose shader uses
+the shipped include:
+
+  shader_type spatial;
+  #include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
+  uniform sampler2D Texture : source_color;
+  void vertex() { LIBERA_SPRITE_VERTEX }
+  void fragment() {
+      vec4 c = LiberaFlipbookSample(Texture, UV) * LiberaColor();
+      ALBEDO = c.rgb; ALPHA = c.a;
+  }
+
+Sprite editor sequences/compositions play on the material: each composition
+part is its own quad instance. CPU particle version 8 and GPU renderer
+bindings 6 require the matching GDExtension.
 Nested Spawnables and Core procedural mesh emitters support prepared/shared
 playback. Native projectNodes() may return policies/policyCount separately from
 descriptors. reusable, workerSafe and parallelPreparation are independent;
@@ -119,8 +136,8 @@ Named Game I/O is available for packages:
   and bytes count the entire capacity-sized submitted buffers, including
   padding (16 floats per record). These counters do not imply a speedup.
 
-ModelDraw and SpriteDraw/SpriteAnimation/SpriteComposition are supported by the
-CPU package renderer using explicit in-memory Godot resource bindings:
+Direct Draw models and ribbons are supported by the CPU package renderer using
+explicit in-memory Godot resource bindings:
 
   $LiberaEffectPlayer.set_mesh_binding(
       "/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
@@ -146,19 +163,12 @@ transforms are rechecked while held, so incompatible changes fall back to
 separate RIDs. A ModelDraw retains its
 bound Mesh resource and makes an effect-owned Mesh copy only when surface
 material overrides/uniforms need isolation. Surface slots, texture uniforms,
-per-draw shader parameters, and the bound asset remain separate. Each sprite
-uses an effect-owned centered QuadMesh, unshaded alpha StandardMaterial3D,
-the explicitly bound Texture2D, and per-draw tint and atlas UV state.
+per-draw shader parameters, and the bound asset remain separate.
 Draws are not merged across material or uniform state, and transparent order
 is not changed by a custom batching step.
-Position, rotation, scale, tint, frame
-and other numeric sprite inputs are read from the root or matching child
-instance, not from shared/root values. SpriteDraw and SpriteAnimation use
-their atlas settings and the native flipbook sampler; SpriteComposition uses
-the native composition sampler, scope-local elapsed time, cell-sized quads,
-keyed transforms and Godot material render priority. SpriteDraw/SpriteAnimation
-billboarding is enabled by the authored setting. Rotation is applied as
-Godot-local Euler degrees. Direct instances synchronize their composed scope
+Position, rotation, scale and other numeric draw inputs are read from the root
+or matching child instance, not from shared/root values. Rotation is applied
+as Godot-local Euler degrees. Direct instances synchronize their composed scope
 transform, scenario and visibility even while the player and SceneTree are
 paused. The nearest Node3D ancestor of the playback Node supplies the owner
 visibility across the intervening non-spatial playback Node, and its global

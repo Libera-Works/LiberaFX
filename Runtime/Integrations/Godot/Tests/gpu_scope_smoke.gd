@@ -28,7 +28,7 @@ func run() -> void:
 	var draw := gpu_root.get_child(0) as MultiMeshInstance3D
 	if not check(draw != null and draw.multimesh.visible_instance_count > 0, "Child dispatch produced particles"):
 		return
-	var retired_output := draw.material_override.get_shader_parameter("particle_state") as Texture2DRD
+	var retired_output := sprite_material(draw).get_shader_parameter("particle_state") as Texture2DRD
 	if not check(retired_output != null, "Child owns a presentation texture wrapper"):
 		return
 	await RenderingServer.frame_post_draw
@@ -58,15 +58,15 @@ func run() -> void:
 			str(child_fields.get("selected_frame_commit_error", ""))):
 		return
 	var child_state: PackedFloat32Array = child_fields.state
-	var draw_matrix: Transform3D = draw.material_override.get_shader_parameter("draw_matrix")
-	var center := draw_matrix * Vector3(child_state[0], child_state[1], child_state[2])
+	# Sprites are quad instances (sprite-materials.md): the kernel writes the Draw Matrix placed transform.
+	var center := live_instance_origin(draw)
 	if not check(child_state[17] != 0.0 and absf(center.x - 250.0) < 10.0 and gpu_root.visible, "Draw Matrix placed the child particles"):
 		return
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	# Default sprites are 0.2 m across: frame the particle so it covers the middle pixel.
 	camera.size = 3.0
-	camera.position = Vector3(250, child_state[1], 100)
+	camera.position = Vector3(center.x, center.y, 100)
 	camera.environment = Environment.new()
 	camera.environment.background_mode = Environment.BG_COLOR
 	camera.environment.background_color = Color.BLACK
@@ -332,7 +332,7 @@ func run() -> void:
 		if not check(gpu_root != null and gpu_root.get_child_count() == 1, "Replay child attached"):
 			return
 		draw = gpu_root.get_child(0) as MultiMeshInstance3D
-		var current_output := draw.material_override.get_shader_parameter("particle_state") as Texture2DRD
+		var current_output := sprite_material(draw).get_shader_parameter("particle_state") as Texture2DRD
 		if not check(current_output != null and current_output != retired_output and
 				current_output.get_texture_rd_rid().is_valid(), "Replay owns fresh presentation resources"):
 			return
@@ -406,6 +406,21 @@ func has_white_spatial_pixels(fields: Dictionary) -> bool:
 		if rgba[index] > 64 and rgba[index + 1] > 64 and rgba[index + 2] > 64:
 			return true
 	return false
+
+
+# The GPU sprite's material: the quad mesh's surface material (no material override).
+func sprite_material(draw: MultiMeshInstance3D) -> ShaderMaterial:
+	return draw.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+
+
+# The origin of the first live quad instance in the GPU-written MultiMesh buffer (dead slots are zero).
+func live_instance_origin(draw: MultiMeshInstance3D) -> Vector3:
+	var buffer := RenderingServer.multimesh_get_buffer(draw.multimesh.get_rid())
+	for i in range(buffer.size() / 16):
+		var row := buffer.slice(i * 16, i * 16 + 12)
+		if row[0] != 0.0 or row[5] != 0.0 or row[10] != 0.0:
+			return Vector3(row[3], row[7], row[11])
+	return Vector3.INF
 
 
 func check(condition: bool, label: String) -> bool:

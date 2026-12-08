@@ -404,9 +404,10 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	drawPlayer.stop()
 	drawOwner.queue_free()
 
+	# Owner Matrix (#92, as Unreal): the owner node's global transform is fed every frame and places the
+	# fluid exactly once; a host set_owner_matrix is overwritten by it on the next frame.
 	var matrixOwner := Node3D.new()
 	matrixOwner.name = "OwnerMatrixFixtureOwner"
-	matrixOwner.position = Vector3(20, 0, 0)
 	viewport.add_child(matrixOwner)
 	var ownerMatrixPlayer: Variant = load_player(matrixOwner)
 	if ownerMatrixPlayer == null:
@@ -425,32 +426,17 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	if not check(hasOwnerMatrix,
 			"OwnerMatrix compiler fixture exposes its 16-lane named Game I/O port: " + str(ports)):
 		return false
-	var identity := PackedFloat64Array([
-		1.0, 0.0, 0.0, 0.0,
-		0.0, 1.0, 0.0, 0.0,
-		0.0, 0.0, 1.0, 0.0,
-		0.0, 0.0, 0.0, 1.0
-	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
-			ownerMatrixPlayer.advance(0.0) == 0 and
+	if not check(ownerMatrixPlayer.advance(0.0) == 0 and
 			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
-			"OwnerMatrix identity is applied to compiled fluid rows: " +
-				ownerMatrixPlayer.get_gpu_error()):
+			"OwnerMatrix fluid advances: " + ownerMatrixPlayer.get_gpu_error()):
 		return false
 	var ownerIdentity: Dictionary = await capture(viewport)
 	if not check(ownerIdentity.colored > 0 and
 			abs(ownerIdentity.centroid_x - WIDTH * 0.5) < 5.0,
-			"Identity OwnerMatrix places the fluid at the world origin, never at the Node3D owner: " +
-				str(ownerIdentity)):
+			"An owner at the origin places the fluid at the world origin: " + str(ownerIdentity)):
 		return false
-	var translatedMatrix := PackedFloat64Array([
-		1.0, 0.0, 0.0, 20.0,
-		0.0, 1.0, 0.0, 0.0,
-		0.0, 0.0, 1.0, 0.0,
-		0.0, 0.0, 0.0, 1.0
-	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(translatedMatrix) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	matrixOwner.position = Vector3(20, 0, 0)
+	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
 			"OwnerMatrix translation update resolves on the next runtime frame"):
 		return false
 	var ownerTranslated: Dictionary = await capture(viewport)
@@ -460,14 +446,23 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 			"OwnerMatrix translation is applied exactly once in world pixels: " +
 				str(ownerIdentity) + " -> " + str(ownerTranslated)):
 		return false
-	var rotatedMatrix := PackedFloat64Array([
-		0.0, -1.0, 0.0, 20.0,
+	var identity := PackedFloat64Array([
 		1.0, 0.0, 0.0, 0.0,
+		0.0, 1.0, 0.0, 0.0,
 		0.0, 0.0, 1.0, 0.0,
 		0.0, 0.0, 0.0, 1.0
 	])
-	if not check(ownerMatrixPlayer.set_owner_matrix(rotatedMatrix) == 0 and
+	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
 			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+			"A host OwnerMatrix write is accepted"):
+		return false
+	var ownerOverwritten: Dictionary = await capture(viewport)
+	if not check(abs(ownerOverwritten.centroid_x - ownerTranslated.centroid_x) < 1.0,
+			"The owner transform overwrites a host OwnerMatrix on the next frame: " +
+				str(ownerTranslated) + " -> " + str(ownerOverwritten)):
+		return false
+	matrixOwner.rotation.z = PI / 2.0
+	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
 			"OwnerMatrix rotation update resolves on the next runtime frame"):
 		return false
 	var ownerRotated: Dictionary = await capture(viewport)

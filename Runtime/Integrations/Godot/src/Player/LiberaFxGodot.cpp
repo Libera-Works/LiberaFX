@@ -3,6 +3,8 @@
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotFluid3D.h"
+#include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotSprites.h"
 
 namespace liberafx::godot_adapter {
 
@@ -66,7 +68,14 @@ void initialize(godot::ModuleInitializationLevel level)
     }
 }
 
-void uninitialize(godot::ModuleInitializationLevel) {}
+void uninitialize(godot::ModuleInitializationLevel level)
+{
+    // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
+    if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
+        sprites::releaseShaders();
+        gpu_runtime_detail::releaseSpriteShaders();
+    }
+}
 
 }
 

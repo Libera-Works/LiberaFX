@@ -114,6 +114,7 @@ public sealed record GpuFlowVisualization(
                     unsupported.Add(Text("Gpu.Unsupported.BillboardKernel", "Billboard render does not consume an authored compute kernel"));
                     if (kernel is not null) AddKernelPorts(kernel, attributes, inputs, outputs, false);
                 }
+                // Sprites take their look from a material; a texture resource is optional (validated when present).
                 if (flow.Resource is { } resourceId && resources.TryGetValue(resourceId, out var resource))
                 {
                     var validResource = resource.Kind == ResourceKind.Texture2D;
@@ -123,8 +124,6 @@ public sealed record GpuFlowVisualization(
                     if (!validResource)
                         unsupported.Add(Text("Gpu.Unsupported.BillboardResourceType", "Billboard render requires Texture2D, not {0}", resource.Kind));
                 }
-                else
-                    unsupported.Add(Text("Gpu.Unsupported.BillboardResourceMissing", "Billboard render resource is missing or unresolved"));
             }
             else
             {

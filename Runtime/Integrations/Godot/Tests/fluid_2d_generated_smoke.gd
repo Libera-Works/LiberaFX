@@ -17,8 +17,10 @@ func run() -> void:
 	for step in range(30):
 		if not check(player.advance(1.0 / 60.0) == 0, "Generated resource frame advances: " + player.get_gpu_error()):
 			return
-	var generated: Dictionary = await capture(viewport)
-	if not check(generated.colored > 10 and generated.translucent > 0, "GPU consumer draws generated dye: " + str(generated)):
+	var generated: Dictionary = await capture(viewport, true)
+	# The program declares the generated DyeOutput slot (bound, as in Unreal); the sprite itself draws its
+	# material (sprite-materials.md: textures reach sprites through materials only), so count every color.
+	if not check(generated.colored > 10, "GPU consumer with a generated texture slot draws its sprite: " + str(generated)):
 		return
 	var particles: Dictionary = player._test_read_gpu_particles(0)
 	if not check(particles.get("result", -1) == 0, "Generated consumer has GPU particle storage"):
@@ -28,20 +30,20 @@ func run() -> void:
 		return
 	peer.set_process(false)
 	player.stop()
-	var blank: Dictionary = await capture(viewport)
+	var blank: Dictionary = await capture(viewport, true)
 	if not check(blank.colored == 0, "Retirement clears the consumer; sibling source remains initially blank"):
 		return
 	for step in range(30):
 		if not check(peer.advance(1.0 / 60.0) == 0, "Sibling consumer survives producer retirement"):
 			return
-	var surviving: Dictionary = await capture(viewport)
+	var surviving: Dictionary = await capture(viewport, true)
 	if not check(surviving.colored == generated.colored, "Independent scope has the same deterministic output"):
 		return
 	peer.stop()
 	if not check(player.play_package(package) == 0 and player.advance(0.0) == 0, "Generated resource scope restarts"):
 		return
 	player.set_process(false)
-	var restarted: Dictionary = await capture(viewport)
+	var restarted: Dictionary = await capture(viewport, true)
 	if not check(restarted.colored == 0, "Restart clears generated storage"):
 		return
 	player.stop()
@@ -54,10 +56,8 @@ func run() -> void:
 	# The fixture plane is 100 m (sizeScale 100): frame it 100x wider so it lands where a 1 m plane would.
 	(viewport.get_child(0) as Camera3D).size = 400.0
 	var control: Dictionary = await capture(viewport)
-	# The existing particle quad spans [-1,1]; the automatic plane spans [-0.5,0.5] (in framed units).
-	if not check(control.colored > 10 and absf((generated.centroid_y - HEIGHT * 0.5) * 0.5 -
-			(control.centroid_y - HEIGHT * 0.5)) < 5.0,
-			"Generated texture preserves the source vertical orientation: " + str(control)):
+	# The sprite no longer shows the dye (its material does), so only the automatic plane's draw is checked.
+	if not check(control.colored > 10, "Automatic fluid plane draws the dye: " + str(control)):
 		return
 	print("PASS generated GPU texture: consumer=", generated, "; source plane=", control, "; independent retirement and fresh restart")
 	player.stop()

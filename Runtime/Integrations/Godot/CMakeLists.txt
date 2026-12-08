@@ -26,6 +26,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp
     src/Render/LiberaFxGodotCpuParticles.cpp
+    src/Render/LiberaFxGodotSprites.cpp
     src/Render/LiberaFxGodotRenderScopes.cpp
     src/Render/LiberaFxGodotRenderConfig.cpp
     src/Render/LiberaFxGodotRenderSubmission.cpp
@@ -33,6 +34,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpu.cpp
     src/Gpu/LiberaFxGodotSceneDepth.cpp
     src/Gpu/LiberaFxGodotGpuResources.cpp
+    src/Gpu/LiberaFxGodotGpuSprites.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp
     src/Gpu/LiberaFxGodotGpuSelected.cpp
     src/Gpu/LiberaFxGodotGpuRecorded.cpp
@@ -54,7 +56,23 @@ add_library(liberafx_godot SHARED
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
     src/Procedural/LiberaFxGodotProceduralGpu.cpp)
+# The sprite material include ships with the addon (shaders/libera_sprite.gdshaderinc) for user
+# materials; the built-in sprite shaders embed the same text.
+set(LIBERAFX_SPRITE_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/libera_sprite.gdshaderinc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_SPRITE_INCLUDE}")
+file(READ "${LIBERAFX_SPRITE_INCLUDE}" LIBERAFX_SPRITE_INCLUDE_TEXT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaSpriteInclude.h"
+    "// Generated from shaders/libera_sprite.gdshaderinc by CMake. DO NOT EDIT.
+#pragma once
+"
+    "namespace liberafx::godot_adapter::sprite_shader {
+inline constexpr auto include = R\"LIBERA(
+"
+    "${LIBERAFX_SPRITE_INCLUDE_TEXT})LIBERA\";
+}
+")
 target_include_directories(liberafx_godot PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}/generated"
     src
     src/Player
     src/Render

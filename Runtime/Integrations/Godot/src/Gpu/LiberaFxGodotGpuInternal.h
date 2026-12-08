@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxParticleSprite.h"
+#include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotFluid3D.h"
 #include "liberafx/gpu/LbFluid2D.h"
@@ -62,9 +63,13 @@ struct EmitterConfig {
     std::uint32_t seed = 0;
     float sizeScale = 1.0f;
     bool additive = false;
-    godot::Ref<godot::Texture2D> texture;
+    // A sprite quad's renderer binding (material, materials, textures, inputs), its frame blending and
+    // its resolved material: the default or Engine Material (null for a procedural one).
+    godot::Dictionary spritePayload;
+    bool frameBlend = false;
+    sprites::MaterialChoice spriteMaterial;
     std::array<godot::Ref<godot::Texture2D>, maxFlowResources> flowTextures;
-    // The sprite's Render Graph (renderer bindings v5): a stage-2 LGPK packet, its output row
+    // The sprite's Render Graph (renderer bindings v6): a stage-2 LGPK packet, its output row
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
@@ -80,9 +85,6 @@ struct EmitterConfig {
     MatrixRows emitterRows{};
     bool hasEmitterMatrix = false;
     bool hasMatrix = false;
-    bool generatedTexture = false;
-    NodeId textureProducer{};
-    godot::String textureOutput;
     double spawnRate = -1.0;
     bool dynamicSpawnRate = false;
     NodeId spawnRateNode{};
@@ -107,8 +109,6 @@ struct EmitterConfig {
     std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
     // Local Field: the scope (template, instance) that owns each producer, found at spawn
     // in this scope or by walking the parent instances. Root = empty template, instance 0.
-    NodeId textureScope{};
-    std::uint64_t textureInstance = 0;
     std::array<NodeId, maxFlowResources> fieldScopes{};
     std::array<std::uint64_t, maxFlowResources> fieldInstances{};
 };
@@ -184,6 +184,11 @@ struct EmitterResources {
         swap(renderOutputTexture, other.renderOutputTexture);
         swap(modelParameters, other.modelParameters);
         swap(modelUniforms, other.modelUniforms);
+        swap(spriteTimeline, other.spriteTimeline);
+        swap(spriteCustom, other.spriteCustom);
+        swap(spriteChannels, other.spriteChannels);
+        swap(spriteChannelUniforms, other.spriteChannelUniforms);
+        swap(spriteChannelTexture, other.spriteChannelTexture);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
@@ -236,13 +241,17 @@ struct EmitterResources {
     std::array<godot::RID, maxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
     std::uint32_t registerCount = 0;
-    // Render Graph (renderer bindings v5): packet, registers, output rows, parameters (UBO) and the
-    // RGBA32F presentation of the output rows that the billboard material reads.
+    // Render Graph (renderer bindings v6): packet, registers, output rows, parameters (UBO) and the
+    // RGBA32F presentation of the output rows (diagnostics).
     godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
     godot::Ref<godot::Texture2DRD> renderOutputTexture;
-    // GPU Model Renderer: the instance kernel's parameters (UBO) and bindings; it writes the
-    // MultiMesh's own GPU buffer (Transform3D + custom data, 16 floats per particle slot).
+    // GPU Model and Sprite Renderers: the instance kernel's parameters (UBO) and bindings; it writes
+    // the MultiMesh's own GPU buffer (Transform3D + custom data = color, 16 floats per instance).
     godot::RID modelParameters, modelUniforms;
+    // GPU Sprite Renderer (sprite-materials.md): the sprite timeline records, channels 4-19 of every
+    // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::instancesPerRow).
+    godot::RID spriteTimeline, spriteCustom, spriteChannels, spriteChannelUniforms;
+    godot::Ref<godot::Texture2DRD> spriteChannelTexture;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on

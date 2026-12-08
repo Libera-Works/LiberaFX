@@ -552,6 +552,45 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate the GPU Render Graph presentation texture", Result::InsufficientWork);
     }
+    if (!emitter.model)
+    {
+        // GPU sprites: the timeline records (one dummy record without one), channels 4-19 of every quad
+        // instance and their RGBA32F data texture (sprites::instancesPerRow instances per row).
+        const auto instances = std::max(1u, emitter.capacity * std::max(1u, spriteParts(emitter)));
+        const auto rows = sprites::channelRows(instances);
+        if (rows > std::uint64_t(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
+            return fail(error, "GPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
+        const auto& records = emitter.spriteAnimation.values();
+        auto timeline = PackedByteArray{};
+        timeline.resize(static_cast<std::int64_t>(std::max<std::size_t>(4, (records.size() + 3) / 4 * 4) * sizeof(float)));
+        timeline.fill(0);
+        for (auto index = std::size_t{}; emitter.hasSpriteAnimation && index < records.size(); ++index)
+            putFloat(timeline.ptrw() + index * 4, static_cast<float>(records[index]));
+        resourceOwner.spriteTimeline = device.storage_buffer_create(static_cast<std::uint32_t>(timeline.size()), timeline);
+        auto custom = PackedByteArray{};
+        custom.resize(static_cast<std::int64_t>(instances) * 64);
+        custom.fill(0);
+        resourceOwner.spriteCustom = device.storage_buffer_create(static_cast<std::uint32_t>(custom.size()), custom);
+        auto channelFormat = Ref<RDTextureFormat>{};
+        channelFormat.instantiate();
+        channelFormat->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+        channelFormat->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
+        channelFormat->set_width(sprites::instancesPerRow * 4u);
+        channelFormat->set_height(rows);
+        channelFormat->set_depth(1);
+        channelFormat->set_array_layers(1);
+        channelFormat->set_mipmaps(1);
+        channelFormat->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+            RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
+            RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
+        auto channelView = Ref<RDTextureView>{};
+        channelView.instantiate();
+        resourceOwner.spriteChannels = device.texture_create(channelFormat, channelView);
+        if (!resourceOwner.spriteTimeline.is_valid() || !resourceOwner.spriteCustom.is_valid() ||
+            !resourceOwner.spriteChannels.is_valid() ||
+            device.texture_clear(resourceOwner.spriteChannels, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
+            return fail(error, "Could not allocate the GPU sprite channels", Result::InsufficientWork);
+    }
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, resourceOwner.particles));
     bindings.append(imageUniform(1, resourceOwner.output));
@@ -600,12 +639,7 @@ auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* f
         }
         return Ref<Texture2D>{};
     };
-    if (emitter.generatedTexture)
-    {
-        emitter.texture = find(emitter.textureProducer, emitter.textureOutput != "DyeOutput" && emitter.textureOutput != "ColorOutput",
-            emitter.textureOutput == "ColorOutput", emitter.textureScope, emitter.textureInstance);
-        if (emitter.texture.is_null()) return fail(error, "Generated billboard producer is unavailable in this scope", Result::NotReady);
-    }
+
     // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope or an ancestor's.
     for (auto slot = 0u; slot < maxFlowResources; ++slot)
     {
@@ -729,7 +763,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         for (auto column = 0; column < 3; ++column) emitter.effectToHost[row * 4 + column] = static_cast<float>(effectBasis.basis.rows[row][column]);
         emitter.effectToHost[row * 4 + 3] = static_cast<float>(effectBasis.origin[row]);
     }
-    if (resourceOwner.material.is_valid()) // A GPU model draws with its own materials.
+    if (resourceOwner.material.is_valid() && resourceOwner.selectedPresentation) // The diagnostics billboard only.
     {
         resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
         resourceOwner.material->set_shader_parameter("draw_matrix", applied);
@@ -766,8 +800,8 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
             }
     }
     setTopologyTransform(resourceOwner.topologies, effectBasis);
-    resourceOwner.multiMesh->set_visible_instance_count(
-        emitter.hasSpriteAnimation && emitter.spriteAnimation.partCount() == 0 ? 0 : emitter.capacity);
+    if (resourceOwner.multiMesh.is_valid())
+        resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(emitter.capacity * spriteParts(emitter)));
     return Result::Ok;
 }
 

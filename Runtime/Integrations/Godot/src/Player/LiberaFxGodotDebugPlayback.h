@@ -96,6 +96,8 @@ class LiberaFxDebugPlayer final : public Node {
         double elapsed = 0;
         double requestedTime = 0;
         double requestedDelta = 0;
+        // The frame delta of the step poll() just completed (0 for non-advancing work), for the GPU.
+        double completedDelta = 0;
         Result lastResult = Result::NotReady;
 
         ~Playback() { shutdown(); }
@@ -157,6 +159,7 @@ class LiberaFxDebugPlayer final : public Node {
             }
             pending = false;
             lastResult = result;
+            completedDelta = result == Result::Ok && pendingAdvance ? requestedDelta : 0;
             if (result == Result::Ok && pendingAdvance) {
                 elapsed = requestedTime;
             }
@@ -212,7 +215,13 @@ public:
             }
             auto& package = candidate->package->runtime().package();
             result = PackageGpuRenderer::create(package, textureBindings_,
-                candidate->gpu, gpuError_);
+                candidate->gpu, gpuError_,
+                [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh) {
+                    return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh);
+                },
+                [this](const godot::Dictionary& renderer, sprites::MaterialChoice& choice) {
+                    return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
+                });
             if (result == Result::Ok) {
                 result = PackageRenderRenderer::create(package, meshBindings_,
                     textureBindings_, materialBindings_, candidate->renderer);
@@ -720,7 +729,7 @@ private:
             result = state.renderer->updateValues(owner, state.elapsed);
             if (result == Result::Ok && state.gpu) {
                 result = state.gpu->advance(owner, state.elapsed,
-                    state.pendingAdvance ? state.requestedDelta : 0,
+                    state.completedDelta,
                     state.gpuError, gpuSpawnPerSecond_);
             }
         }

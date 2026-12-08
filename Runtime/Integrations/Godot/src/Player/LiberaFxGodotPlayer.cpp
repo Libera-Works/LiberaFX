@@ -73,6 +73,9 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
         [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh);
+        },
+        [this](const godot::Dictionary& renderer, sprites::MaterialChoice& choice) {
+            return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
         });
     if (result == Result::Ok) {
         result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,

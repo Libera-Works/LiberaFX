@@ -22,6 +22,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID selectedPublishShader, selectedPublishPipeline;
     godot::RID renderShader, renderPipeline;
     godot::RID modelShader, modelPipeline; // gpu-model-instances (GPU Model Renderer)
+    godot::RID spriteShader, spritePipeline; // gpu-sprite-instances (GPU Sprite Renderer)
+    godot::RID channelShader, channelPipeline; // The sprite channels' copy into their data texture.
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
     GpuFieldReducePipeline fieldReducePipeline; // Created only when a program is a World Field source.
     // Main thread: GPU Field sources handed to the host, and those that currently have points.

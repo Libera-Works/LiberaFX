@@ -4,6 +4,7 @@
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotRenderServer.h"
+#include "LiberaFxGodotSprites.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
 #include "liberafx/LbRenderGraph.h"
@@ -77,39 +78,6 @@ private:
         std::uint8_t sourceComponent = 0;
         bool connected = false;
     };
-    struct SpriteCell final {
-        std::array<double, 4> uv{};
-        std::int32_t width = 0;
-        std::int32_t height = 0;
-    };
-    struct SpriteFrame final {
-        std::uint32_t cellIndex = 0;
-        double durationFrames = 0;
-    };
-    struct CompositionKey final {
-        double frame = 0;
-        double x = 0;
-        double y = 0;
-        double rotationDegrees = 0;
-        double scaleX = 1;
-        double scaleY = 1;
-    };
-    struct SpriteAnimation final {
-        std::uint8_t version = 0;
-        std::int32_t textureWidth = 0;
-        std::int32_t textureHeight = 0;
-        double fps = 0;
-        std::uint32_t startFrame = 0;
-        std::uint32_t endFrame = 0;
-        bool loop = false;
-        double durationFrames = 0;
-        std::int32_t drawOrder = 0;
-        std::vector<SpriteCell> cells;
-        std::vector<SpriteFrame> frames;
-        std::vector<double> durations;
-        std::vector<CompositionKey> keys;
-        std::vector<liberafx::SpritePoseKey> nativeKeys;
-    };
     struct Draw final {
         struct Parameter final {
             std::int32_t slot = 0;
@@ -121,8 +89,6 @@ private:
         std::array<std::uint8_t, 16> nodeId{};
         std::string nodeName;
         std::string assetIdentity;
-        bool sprite = false;
-        bool billboard = false;
         bool ribbon = false;
         std::string proceduralTexture;
         std::string proceduralMaterial;
@@ -131,13 +97,6 @@ private:
         Input position{};
         Input rotation{};
         Input scale{};
-        Input tint{};
-        Input frame{};
-        Input columns{};
-        Input rows{};
-        Input fps{};
-        Input playing{};
-        SpriteAnimation animation{};
         std::unordered_map<std::int32_t, godot::Ref<godot::Material>> materials;
         std::vector<Parameter> parameters;
         std::vector<GeneratedGpuDrawTexture> generatedTextures;
@@ -146,7 +105,6 @@ private:
         godot::Ref<godot::Mesh> mesh;
         std::unique_ptr<RibbonRenderer> ribbon;
         godot::Ref<godot::QuadMesh> quad;
-        godot::Ref<godot::StandardMaterial3D> material;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
         OwnedRenderingRid instance;
         godot::Transform3D localTransform;
@@ -161,13 +119,14 @@ private:
         std::vector<std::array<std::uint8_t, 16>> drawRows;
         std::array<std::uint8_t, 16> nodeId{};
         std::string nodeName;
-        std::string assetIdentity;
-        godot::Ref<godot::Texture2D> texture;
-        bool additive = false;
         double drawScale = 1;
-        std::string proceduralTexture;
+        // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
+        sprites::MaterialChoice material;
+        bool frameBlend = false;
+        // The Procedural Material of a sprite (material.procedural) or of a procedural model.
         std::string proceduralMaterial;
-        godot::Ref<godot::Material> customMaterial;
+        // A model renderer drawing a Procedural Model (the procedural scope's mesh) instead of modelDraw's asset.
+        std::string proceduralModel;
         // The sprite's compiled Render Graph and its float offsets of position, right, up, size and color;
         // a model renderer's: position, xAxis, yAxis, zAxis, scale and color.
         std::shared_ptr<const RenderGraphProgram> renderGraph;
@@ -193,7 +152,14 @@ private:
         OwnedRenderingRid instance;
     };
     struct CpuParticleRenderInstance final {
+        // The quad's (or procedural model's) material; procedural materials bind their program to it.
+        godot::Ref<godot::Material> drawMaterial;
         godot::Ref<godot::ShaderMaterial> spriteMaterial;
+        // Channels 4-19 of every sprite instance (sprites::uploadChannels).
+        std::vector<float> channels;
+        godot::PackedByteArray channelBytes;
+        godot::Ref<godot::ImageTexture> channelTexture;
+        bool proceduralBlendResolved = false;
         godot::Ref<godot::ImageTexture> particleMaterialTexture;
         godot::PackedByteArray particleMaterialBytes;
         godot::Ref<godot::ImageTexture> particleExtraTexture;
@@ -201,7 +167,6 @@ private:
         std::vector<float> particleExtraBatch;
         std::size_t instanceStride = 16;
         godot::Ref<godot::QuadMesh> quad;
-        godot::Ref<godot::StandardMaterial3D> material;
         godot::PackedFloat32Array buffer;
         std::uint32_t capacity = 0;
         std::uint32_t activeCount = 0;
@@ -217,6 +182,7 @@ private:
         // A model renderer's mesh (materials applied) and the radius of its bounds around its origin.
         godot::Ref<godot::Mesh> modelMesh;
         double modelRadius = 0;
+        godot::Vector3 modelPivot;
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
     };
@@ -270,14 +236,25 @@ private:
                          const VisualScope* child) const -> Result;
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
     static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
+    static auto readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
     auto makeRenderable(godot::Node3D& parent, const Draw& draw,
                         RenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
                         std::uint64_t instance = 0) -> Result;
     auto makeCpuRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
-                           CpuParticleRenderInstance& out) -> Result;
+                           CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
+                           std::uint64_t instance = 0) -> Result;
     auto makeCpuModelRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
-                                CpuParticleRenderInstance& out) -> Result;
+                                CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
+                                std::uint64_t instance) -> Result;
+    // The multimesh and its instance for a CPU batch of the given mesh (colors off, custom data on).
+    auto makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh, CpuParticleRenderInstance& out) -> Result;
+public:
+    // A sprite's Engine Material for a GPU Sprite Renderer, from the player's bindings (sprite-materials.md).
+    static auto prepareSpriteMaterial(const godot::Dictionary& renderer, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, sprites::MaterialChoice& choice) -> Result;
+private:
     auto makeScope(godot::Node& parent, const std::vector<Draw>& draws,
                    godot::Node3D*& node, std::vector<RenderInstance>& renderables,
                    const std::array<std::uint8_t, 16>& container, std::uint64_t instance) -> Result;

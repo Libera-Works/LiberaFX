@@ -36,7 +36,6 @@ namespace liberafx::godot_adapter {
 
 
 using render_detail::makeWhiteTexture;
-using render_detail::readAnimation;
 using render_detail::readArray;
 using render_detail::readInteger;
 using render_detail::readNumber;
@@ -484,7 +483,7 @@ auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, Package
         for (const auto& draw : definition->cpuParticles)
         {
             auto renderable = CpuParticleRenderInstance{};
-            result = makeCpuRenderable(*child.node, draw, renderable);
+            result = makeCpuRenderable(*child.node, draw, renderable, child.containerId, child.instanceId);
             if (result != Result::Ok)
             {
                 if (auto* parent = child.node->get_parent())

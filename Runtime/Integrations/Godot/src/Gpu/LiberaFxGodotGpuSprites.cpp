@@ -1,0 +1,136 @@
+// GPU sprites through materials (docs/design/sprite-materials.md): the sprite material of an emitter
+// (built-in default, Engine Material or procedural) and the recording of the sprite instance kernel,
+// which writes the quad MultiMesh buffer and the material's channel data texture.
+#include "LiberaFxGodotGpuDetail.h"
+
+namespace liberafx::godot_adapter {
+namespace gpu_runtime_detail {
+using namespace godot;
+using namespace gpu_detail;
+
+namespace
+{
+// Built once per process; released by releaseSpriteShaders when the extension unloads.
+std::array<Ref<Shader>, 2> spriteProceduralShaders;
+} // namespace
+
+void releaseSpriteShaders()
+{
+    for (auto& shader : spriteProceduralShaders) shader.unref();
+}
+
+auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>
+{
+    auto& shader = spriteProceduralShaders[additive ? 1 : 0];
+    if (shader.is_null())
+    {
+        shader.instantiate();
+        shader->set_code(String("shader_type spatial;\n"
+            "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, ") +
+            (additive ? "blend_add;\n" : "blend_mix;\n") + sprites::includeText() +
+            particleCustomSource + procedural_shader::material + R"(
+uniform int libera_parts = 1;
+void vertex() { LIBERA_SPRITE_VERTEX }
+void fragment() {
+    // The particle slot of this quad instance (a composition draws parts quads per slot).
+    int slot = LiberaInstance() / max(libera_parts, 1);
+    ivec2 base = ivec2((slot % particle_state_columns) * particle_state_stride, slot / particle_state_columns);
+    vec4 position_age = texelFetch(particle_state, base, 0);
+    vec4 velocity_life = texelFetch(particle_state, base + ivec2(1, 0), 0);
+    vec4 size_rotation = texelFetch(particle_state, base + ivec2(3, 0), 0);
+    vec4 seed_alive = texelFetch(particle_state, base + ivec2(4, 0), 0);
+    ParticleMaterialValues particle = ParticleMaterialValues(ParticleMaterialStandard(position_age.w, velocity_life.w, seed_alive.x),
+        LiberaColor(), vec4(size_rotation.w, seed_alive.zw, 0.0), vec4(0), vec4(0), vec4(0), float(slot));
+    vec4 texel = vec4(1.0);
+    if (pixel_count > 0) { texel = EvaluatePixel(UV, particle); texel.rgb *= pixel_emission; }
+    vec4 value = texel * LiberaColor();
+    ALBEDO = value.rgb;
+    ALPHA = clamp(value.a, 0.0, 1.0);
+}
+)");
+    }
+    return shader;
+}
+
+auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>
+{
+    if (emitter.spriteMaterial.kind != sprites::MaterialKind::Procedural) return sprites::makeMaterial(emitter.spriteMaterial);
+    auto material = Ref<ShaderMaterial>{};
+    material.instantiate();
+    material->set_shader(makeSpriteProceduralShader(emitter.additive));
+    material->set_shader_parameter("libera_parts", static_cast<int>(std::max(1u, spriteParts(emitter))));
+    return material;
+}
+
+// GPU Sprite Renderer: the sprite Render Graph outputs become quad instances in the MultiMesh's GPU
+// buffer (gpu-sprite-instances), then channels 4-19 are copied into the material's data texture.
+auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, const RID& channelShader,
+    const RID& channelPipeline, Emitter& emitter) -> bool
+{
+    auto& resourceOwner = emitter.particleResources();
+    auto* server = RenderingServer::get_singleton();
+    if (emitter.model || resourceOwner.multiMesh.is_null() || !server || !resourceOwner.spriteCustom.is_valid()) return true;
+    const auto parts = spriteParts(emitter);
+    const auto instances = emitter.capacity * parts;
+    if (instances == 0) return true;
+    if (!resourceOwner.modelUniforms.is_valid())
+    {
+        const auto buffer = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
+        resourceOwner.modelParameters = device.uniform_buffer_create(spriteParameterBytes);
+        if (!buffer.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, resourceOwner.particles));
+        bindings.append(storageUniform(1, resourceOwner.renderOutputs));
+        bindings.append(storageUniform(2, resourceOwner.spriteTimeline));
+        bindings.append(storageUniform(3, buffer));
+        bindings.append(storageUniform(4, resourceOwner.spriteCustom));
+        auto parameters = Ref<RDUniform>{};
+        parameters.instantiate();
+        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+        parameters->set_binding(5);
+        parameters->add_id(resourceOwner.modelParameters);
+        bindings.append(parameters);
+        resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
+        auto channelBindings = TypedArray<RDUniform>{};
+        channelBindings.append(storageUniform(0, resourceOwner.spriteCustom));
+        channelBindings.append(imageUniform(1, resourceOwner.spriteChannels));
+        resourceOwner.spriteChannelUniforms = device.uniform_set_create(channelBindings, channelShader, 0);
+        if (!resourceOwner.modelUniforms.is_valid() || !resourceOwner.spriteChannelUniforms.is_valid()) return false;
+    }
+    auto parameters = PackedByteArray{};
+    if (parameters.resize(spriteParameterBytes) != OK) return false;
+    parameters.fill(0);
+    auto* data = parameters.ptrw();
+    putWord(data, emitter.capacity);
+    putWord(data + 4, emitter.renderStride);
+    // Slots: position, right, up; MoreSlots: size, color; SpriteInfo: parts, frame blending, has a timeline.
+    for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, emitter.renderSlots[slot]);
+    putWord(data + 32, emitter.renderSlots[3]);
+    putWord(data + 36, emitter.renderSlots[4]);
+    putWord(data + 48, std::max(1u, parts));
+    putWord(data + 52, emitter.frameBlend ? 1u : 0u);
+    putWord(data + 56, emitter.hasSpriteAnimation ? 1u : 0u);
+    // Rows 0-2: effect world to host world; rows 3-5: the identity (the quad is authored in effect units).
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, emitter.effectToHost[index]);
+    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, 1.0f);
+    if (device.buffer_update(resourceOwner.modelParameters, 0, spriteParameterBytes, parameters) != OK) return false;
+    auto push = PackedByteArray{};
+    if (push.resize(16) != OK) return false;
+    push.fill(0);
+    putWord(push.ptrw(), instances);
+    const auto list = device.compute_list_begin();
+    if (list < 0) return false;
+    device.compute_list_bind_compute_pipeline(list, pipeline);
+    device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
+    device.compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
+    device.compute_list_add_barrier(list);
+    device.compute_list_bind_compute_pipeline(list, channelPipeline);
+    device.compute_list_bind_uniform_set(list, resourceOwner.spriteChannelUniforms, 0);
+    device.compute_list_set_push_constant(list, push, 16);
+    device.compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+    device.compute_list_end();
+    return true;
+}
+
+} // namespace gpu_runtime_detail
+} // namespace liberafx::godot_adapter

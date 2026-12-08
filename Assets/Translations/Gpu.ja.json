@@ -166,7 +166,6 @@
   "Gpu.Unsupported.StageMismatch": "カーネル段階 {0} がフロー種別 {1} と一致しません",
   "Gpu.Unsupported.BillboardKernel": "ビルボード描画はコンピュートカーネルを消費しません",
   "Gpu.Unsupported.BillboardResourceType": "ビルボード描画には {0} ではなく Texture2D が必要です",
-  "Gpu.Unsupported.BillboardResourceMissing": "ビルボード描画リソースが見つからないか未解決です",
   "Gpu.Unsupported.FlowKind": "{0} は宣言されていますが GPU ソースコンパイラー未対応です",
   "Gpu.Unsupported.KernelReference": "カーネル参照: {0}",
   "Gpu.Unsupported.MissingResource": "リソース '{0}' がプログラム内に存在しません",

@@ -11,6 +11,7 @@
 #include "Shaders/LiberaGpuParticle.h"
 #include "Shaders/LiberaGpuRenderGraph.h"
 #include "Shaders/LiberaGpuModelInstances.h"
+#include "Shaders/LiberaGpuSpriteInstances.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -97,6 +98,25 @@ constexpr auto renderParameterBytes = 144u;
 constexpr auto modelInstancesSource = liberafx::gpu::shaders::gpuModelInstances;
 // gpu-model-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, Rows[6].
 constexpr auto modelParameterBytes = 144u;
+// gpu-sprite-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, SpriteInfo, Rows[6].
+constexpr auto spriteInstancesSource = liberafx::gpu::shaders::gpuSpriteInstances;
+constexpr auto spriteParameterBytes = 160u;
+// Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
+// material include reads, sprites::instancesPerRow instances per row (LiberaFxGodotSprites.h).
+constexpr auto spriteChannelsSource = R"GLSL(
+#version 450
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+layout(set = 0, binding = 0, std430) readonly buffer CustomBlock { vec4 custom[]; };
+layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D channels;
+layout(push_constant, std430) uniform Parameters { uint count; uint pad0; uint pad1; uint pad2; } parameters;
+void main()
+{
+    uint texel = gl_GlobalInvocationID.x;
+    if (texel >= parameters.count * 4u) return;
+    uint instance = texel / 4u;
+    imageStore(channels, ivec2(int((instance % 1024u) * 4u + texel % 4u), int(instance / 1024u)), custom[texel]);
+}
+)GLSL";
 constexpr auto billboardSource =
 #include "Shaders/LgpkBillboard.gdshader.inc"
 ;
@@ -173,6 +193,20 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.
 auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
 auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool;
+// GPU sprites: quad instances into the MultiMesh buffer, then channels 4-19 into their data texture.
+auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, const RID& channelShader,
+    const RID& channelPipeline, Emitter& emitter) -> bool;
+// The sprite's quad MultiMesh and material, attached under root (Impl::attachEmitter).
+auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>;
+// A procedural GPU sprite: the procedural pixel interpreter fed from the published particle state.
+auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>;
+// Drops the cached GPU sprite shaders (extension unload).
+void releaseSpriteShaders();
+// Quad instances per particle slot: a composition's parts (0 hides the sprite), else 1.
+inline auto spriteParts(const EmitterConfig& emitter) -> std::uint32_t
+{
+    return emitter.model || !emitter.hasSpriteAnimation ? 1u : static_cast<std::uint32_t>(emitter.spriteAnimation.partCount());
+}
 
 } // namespace gpu_runtime_detail
 } // namespace liberafx::godot_adapter

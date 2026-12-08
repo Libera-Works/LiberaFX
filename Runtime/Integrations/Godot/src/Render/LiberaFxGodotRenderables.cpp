@@ -36,7 +36,6 @@ namespace liberafx::godot_adapter {
 
 
 using render_detail::makeWhiteTexture;
-using render_detail::readAnimation;
 using render_detail::readArray;
 using render_detail::readInteger;
 using render_detail::readNumber;
@@ -95,32 +94,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         }
         return Result::Ok;
     }
-    if (draw.sprite) {
-        auto texture = textureBindings_.find(draw.assetIdentity);
-        if (mainTexture.is_null() && (texture == textureBindings_.end() || !texture->second.is_valid())) {
-            return Result::InvalidArgument;
-        }
-        auto quad = godot::Ref<godot::QuadMesh>{};
-        quad.instantiate();
-        quad->set_size(godot::Vector2(1, 1));
-        auto material = godot::Ref<godot::StandardMaterial3D>{};
-        material.instantiate();
-        material->set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO,
-            mainTexture.is_valid() ? mainTexture : texture->second);
-        material->set_shading_mode(godot::BaseMaterial3D::SHADING_MODE_UNSHADED);
-        material->set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
-        material->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
-        material->set_billboard_mode(draw.billboard
-            ? godot::BaseMaterial3D::BILLBOARD_ENABLED
-            : godot::BaseMaterial3D::BILLBOARD_DISABLED);
-        if (draw.animation.version == 2) {
-            material->set_render_priority(draw.animation.drawOrder);
-        }
-        quad->set_material(material);
-        out.quad = quad;
-        out.material = material;
-        out.mesh = quad;
-    } else {
+    {
         auto mesh = meshBindings_.find(draw.assetIdentity);
         if (mesh == meshBindings_.end() || !mesh->second.is_valid()) {
             return Result::InvalidArgument;
@@ -149,107 +123,77 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
     return Result::Ok;
 }
 
+// A CPU sprite: one MultiMesh of the built-in unit quad drawn with the sprite's material. Each
+// instance is a particle (times its composition parts): transform, then INSTANCE_CUSTOM = color.
 auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
-    const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result
+    const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
+    std::uint64_t instance) -> Result
 {
-    if (draw.model) return makeCpuModelRenderable(parent, draw, out);
+    if (draw.model) return makeCpuModelRenderable(parent, draw, out, container, instance);
     auto quad = godot::Ref<godot::QuadMesh>{};
     quad.instantiate();
     quad->set_size(godot::Vector2(1, 1));
-    auto material = godot::Ref<godot::StandardMaterial3D>{};
-    material.instantiate();
-    material->set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, draw.texture);
-    material->set_shading_mode(godot::BaseMaterial3D::SHADING_MODE_UNSHADED);
-    material->set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
-    material->set_blend_mode(draw.additive
-        ? godot::BaseMaterial3D::BLEND_MODE_ADD
-        : godot::BaseMaterial3D::BLEND_MODE_MIX);
-    material->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-    material->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
-    // No engine billboard: each instance transform carries its Render Graph corners
-    // (center, right x width, up x height) in the instance's local space.
-    quad->set_material(material);
-    if (draw.hasSpriteAnimation)
+    if (draw.material.kind == sprites::MaterialKind::Procedural)
     {
-        auto shader = godot::Ref<godot::Shader>{};
-        shader.instantiate();
-        shader->set_code(
-            godot::String(
-                "shader_type spatial; render_mode unshaded,cull_disabled,depth_draw_never,") +
-            (draw.additive ? "blend_add;" : "blend_mix;") +
-            "uniform sampler2D particle_texture : source_color,filter_linear,repeat_disable;"
-            "void vertex(){UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;}"
-            "void fragment(){vec4 tint=texture(particle_texture,UV)*COLOR;ALBEDO=tint.rgb;ALPHA=tint.a;}");
         out.spriteMaterial.instantiate();
-        out.spriteMaterial->set_shader(shader);
-        out.spriteMaterial->set_shader_parameter("particle_texture", draw.texture);
-        quad->set_material(out.spriteMaterial);
+        out.spriteMaterial->set_shader(sprites::proceduralCpuShader(draw.material.additive));
+        out.drawMaterial = out.spriteMaterial;
     }
-    if (draw.customMaterial.is_valid())
+    else
     {
-        quad->set_material(draw.customMaterial);
+        out.drawMaterial = sprites::makeMaterial(draw.material);
+        out.spriteMaterial = godot::Ref<godot::ShaderMaterial>(out.drawMaterial);
     }
-    if (!draw.proceduralMaterial.empty())
-    {
-        auto shader = godot::Ref<godot::Shader>{}; shader.instantiate();
-        auto vertex = godot::String(draw.hasSpriteAnimation
-            ? "void vertex(){particle_index=INSTANCE_ID;UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;}"
-            : "void vertex(){particle_index=INSTANCE_ID;}");
-        shader->set_code(godot::String("shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never,") +
-            (draw.additive ? "blend_add;" : "blend_mix;") +
-            procedural_shader::material +
-            "uniform sampler2D particle_material_values : filter_nearest,repeat_disable;varying flat int particle_index;uniform int particle_source_count=1;"
-            "vec4 particle_value(int block){return texelFetch(particle_material_values,ivec2((particle_index%256)*6+block,particle_index/256),0);}" + vertex +
-            "void fragment(){ParticleMaterialValues p=ParticleMaterialValues(particle_value(0),particle_value(1),particle_value(2),particle_value(3),particle_value(4),particle_value(5),float(particle_index%particle_source_count));"
-            "vec4 value=EvaluatePixel(UV,p)*COLOR;ALBEDO=value.rgb*pixel_emission;ALPHA=value.a;}");
-        out.spriteMaterial.instantiate(); out.spriteMaterial->set_shader(shader);
-        quad->set_material(out.spriteMaterial);
-    }
-    out.instanceStride = draw.hasSpriteAnimation ? 20 : 16;
+    if (out.drawMaterial.is_null()) return Result::InvalidArgument;
+    quad->set_material(out.drawMaterial);
+    out.quad = quad;
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
         return Result::InvalidBinary;
     }
     out.renderEvaluator = std::move(evaluator);
+    return makeCpuBatch(parent, quad, out);
+}
+
+auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh,
+    CpuParticleRenderInstance& out) -> Result
+{
     auto* server = godot::RenderingServer::get_singleton();
-    if (!server || quad.is_null()) {
-        return Result::InvalidArgument;
-    }
-    out.quad = quad;
-    out.material = material;
+    if (!server) return Result::InvalidArgument;
+    out.instanceStride = 16;
     out.multiMesh = OwnedRenderingRid(server->multimesh_create());
-    if (!out.multiMesh.isValid()) {
-        return Result::InsufficientWork;
-    }
-    server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, true,
-                                    draw.hasSpriteAnimation);
-    server->multimesh_set_mesh(out.multiMesh.get(), quad->get_rid());
+    if (!out.multiMesh.isValid()) return Result::InsufficientWork;
+    // The Render Graph color is the instance's custom data (INSTANCE_CUSTOM), for materials to use.
+    server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+    if (mesh.is_valid()) server->multimesh_set_mesh(out.multiMesh.get(), mesh->get_rid());
     server->multimesh_set_visible_instances(out.multiMesh.get(), 0);
     out.instance = OwnedRenderingRid(server->instance_create());
-    if (!out.instance.isValid()) {
-        return Result::InsufficientWork;
-    }
+    if (!out.instance.isValid()) return Result::InsufficientWork;
     server->instance_set_base(out.instance.get(), out.multiMesh.get());
     auto world = parent.get_world_3d();
-    server->instance_set_scenario(out.instance.get(),
-        world.is_valid() ? world->get_scenario() : godot::RID{});
+    server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(out.instance.get(), parent.get_global_transform());
-    server->instance_geometry_set_cast_shadows_setting(out.instance.get(),
-        godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+    server->instance_geometry_set_cast_shadows_setting(out.instance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
     server->instance_set_visible(out.instance.get(), false);
     out.buffer.resize(out.instanceStride);
-    if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) {
-        return Result::InsufficientWork;
-    }
+    if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) return Result::InsufficientWork;
     out.capacity = 1;
     return Result::Ok;
 }
 
 // A CPU model renderer: one MultiMesh of the bound model (with its material overrides and
 // authored parameters); each instance is a particle placed and coloured by the Render Graph.
+// A Procedural Model takes its mesh from the procedural scope on the first update.
 auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
-    const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result
+    const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
+    std::uint64_t instance) -> Result
 {
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
+        return Result::InvalidBinary;
+    }
+    out.renderEvaluator = std::move(evaluator);
+    if (!draw.proceduralModel.empty()) return makeCpuBatch(parent, {}, out);
     auto found = meshBindings_.find(draw.modelDraw.assetIdentity);
     if (found == meshBindings_.end() || !found->second.is_valid()) {
         return Result::InvalidArgument;
@@ -266,34 +210,20 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
             : godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
         materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, value);
     }
+    // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
+    for (const auto& binding : draw.modelDraw.generatedTextures)
+    {
+        if (binding.mainTexture) continue;
+        const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.outputId)
+            : godot::Ref<godot::Texture2D>{};
+        const auto material = materials.shaderMaterials.find(binding.slot);
+        if (texture.is_null() || material == materials.shaderMaterials.end()) return Result::InvalidArgument;
+        material->second->set_shader_parameter(godot::StringName(binding.name), texture);
+    }
     out.modelMesh = mesh;
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
-    out.instanceStride = 16;
-    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
-    if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
-        return Result::InvalidBinary;
-    }
-    out.renderEvaluator = std::move(evaluator);
-    auto* server = godot::RenderingServer::get_singleton();
-    if (!server) return Result::InvalidArgument;
-    out.multiMesh = OwnedRenderingRid(server->multimesh_create());
-    if (!out.multiMesh.isValid()) return Result::InsufficientWork;
-    // The Render Graph color is the instance's custom data (INSTANCE_CUSTOM), for materials to use.
-    server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
-    server->multimesh_set_mesh(out.multiMesh.get(), mesh->get_rid());
-    server->multimesh_set_visible_instances(out.multiMesh.get(), 0);
-    out.instance = OwnedRenderingRid(server->instance_create());
-    if (!out.instance.isValid()) return Result::InsufficientWork;
-    server->instance_set_base(out.instance.get(), out.multiMesh.get());
-    auto world = parent.get_world_3d();
-    server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
-    server->instance_set_transform(out.instance.get(), parent.get_global_transform());
-    server->instance_set_visible(out.instance.get(), false);
-    out.buffer.resize(out.instanceStride);
-    if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) return Result::InsufficientWork;
-    out.capacity = 1;
-    return Result::Ok;
+    return makeCpuBatch(parent, mesh, out);
 }
 
 auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
@@ -390,7 +320,7 @@ auto PackageRenderRenderer::prepareModelMesh(const godot::Dictionary& model, con
     auto draws = std::vector<Draw>{};
     auto result = readDraws(bytes, meshBindings, textureBindings, materialBindings, draws, nullptr, nullptr);
     if (result != Result::Ok) return result;
-    if (draws.size() != 1 || draws[0].sprite || draws[0].ribbon) return Result::InvalidBinary;
+    if (draws.size() != 1 || draws[0].ribbon) return Result::InvalidBinary;
     const auto& draw = draws[0];
     auto found = meshBindings.find(draw.assetIdentity);
     if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;

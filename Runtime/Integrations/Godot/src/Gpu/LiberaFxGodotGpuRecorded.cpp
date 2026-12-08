@@ -359,10 +359,6 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
     {
         return fail(error, "Inactive recording requires initialized storage and valid frame inputs", Result::InvalidArgument);
     }
-    if (source.privateSelectionFixture && source.generatedTexture)
-    {
-        return fail(error, "Selected image staging cannot freeze borrowed generated-producer generations", Result::NotReady);
-    }
     const auto sourcePhysical = gpu::captureGeneration(source.epoch);
     const auto presentationRows = (source.capacity + source.presentationColumns - 1u) / source.presentationColumns;
     const auto bytes = std::uint64_t{source.capacity} * particleStride +

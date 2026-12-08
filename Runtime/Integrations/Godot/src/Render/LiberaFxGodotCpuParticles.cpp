@@ -36,7 +36,6 @@ namespace liberafx::godot_adapter {
 
 
 using render_detail::makeWhiteTexture;
-using render_detail::readAnimation;
 using render_detail::readArray;
 using render_detail::readInteger;
 using render_detail::readNumber;
@@ -117,34 +116,46 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), drawTransform);
         renderable.drawWorld = drawTransform;
         renderable.hasDrawWorld = !draw.drawRows.empty();
-        if (procedural_ && !draw.customMaterial.is_valid() &&
-            (!draw.proceduralMaterial.empty() || !draw.proceduralTexture.empty()))
+        const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
+        // A Procedural Material sprite blends as its material says (resolved once its scope exists).
+        if (procedural_ && !draw.model && !draw.proceduralMaterial.empty() && !renderable.proceduralBlendResolved)
         {
-            const auto& resourceId = !draw.proceduralMaterial.empty()
-                ? draw.proceduralMaterial : draw.proceduralTexture;
-            auto procTexture = godot::Ref<godot::Texture2D>{};
             auto blend = 0;
             auto doubleSided = true;
-            auto emission = 1.0f;
-            const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
-            if (procedural_->resolveResourceTexture(containerPtr, scope.instanceId,
-                    resourceId, procTexture, blend, doubleSided, emission) && procTexture.is_valid())
+            if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided))
             {
-                if (renderable.spriteMaterial.is_valid())
-                {
-                    renderable.spriteMaterial->set_shader_parameter("particle_texture", procTexture);
-                }
-                else if (renderable.material.is_valid())
-                {
-                    renderable.material->set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, procTexture);
-                    if (!draw.proceduralMaterial.empty())
-                    {
-                        renderable.material->set_blend_mode(blend == 1
-                            ? godot::BaseMaterial3D::BLEND_MODE_ADD
-                            : godot::BaseMaterial3D::BLEND_MODE_MIX);
-                    }
-                }
+                renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1));
+                renderable.proceduralBlendResolved = true;
             }
+        }
+        // A Procedural Model: its scope's mesh, drawn with its Procedural Material (or white) times the color.
+        if (draw.model && !draw.proceduralModel.empty() && renderable.modelMesh.is_null())
+        {
+            auto mesh = godot::Ref<godot::Mesh>{};
+            auto pivot = godot::Vector3{};
+            auto blend = 0;
+            auto doubleSided = true;
+            if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
+                (!draw.proceduralMaterial.empty() &&
+                    !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided)))
+            {
+                return Result::InvalidBinary;
+            }
+            renderable.spriteMaterial.instantiate();
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided));
+            renderable.drawMaterial = renderable.spriteMaterial;
+            renderable.modelMesh = mesh;
+            renderable.modelPivot = pivot;
+            renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
+                (mesh->get_aabb().get_center() - pivot).length());
+            auto* server = godot::RenderingServer::get_singleton();
+            server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
+            server->instance_geometry_set_material_override(renderable.instance.get(), renderable.spriteMaterial->get_rid());
+        }
+        if (draw.model && !draw.proceduralModel.empty() && !draw.proceduralMaterial.empty() &&
+            !procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+        {
+            return Result::InvalidBinary;
         }
         auto count = std::size_t{};
         auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
@@ -172,9 +183,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (!server) {
                 return Result::InvalidArgument;
             }
+            // Transform, then INSTANCE_CUSTOM = the Render Graph color (sprites and models alike).
             server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
-                                            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, !draw.model,
-                                            draw.hasSpriteAnimation || draw.model);
+                                            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
             renderable.capacity = capacity;
         }
         if (count == 0) {
@@ -184,7 +195,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             renderable.boundsValid = false;
             continue;
         }
-        if (!draw.proceduralMaterial.empty())
+        if (!draw.model && !draw.proceduralMaterial.empty())
         {
             if (!procedural_->bindMaterial(scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr,
                     scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
@@ -196,7 +207,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         const auto extraCount = draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0;
         auto extraLayout = procedural::ParticleCustomTextureLayout{};
-        if (!draw.proceduralMaterial.empty() && extraCount)
+        if (!draw.model && !draw.proceduralMaterial.empty() && extraCount)
         {
             auto* renderServer = godot::RenderingServer::get_singleton();
             auto* device = renderServer ? renderServer->get_rendering_device() : nullptr;
@@ -221,6 +232,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         renderable.renderParticles.resize(sourceCount);
         renderable.renderCustom.resize(sourceCount * customStride);
         renderable.renderOutputs.resize(sourceCount * stride);
+        if (!draw.model) renderable.channels.resize(count * sprites::channelFloats);
         std::array<LiberaParticleMaterialValues,256> materialBatch;
         for (auto first = std::size_t{}; first < sourceCount; first += 256)
         {
@@ -232,7 +244,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             {
                 return result == Result::Ok ? Result::InvalidBinary : result;
             }
-            if (!draw.proceduralMaterial.empty())
+            if (!draw.model && !draw.proceduralMaterial.empty())
             {
                 result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
                     draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
@@ -310,7 +322,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
                     };
                     const auto axisX = column(0), axisY = column(1), axisZ = column(2);
-                    const auto origin = vector(slots[0]);
+                    // A procedural mesh is placed around its pivot, as the procedural model draw places it.
+                    const auto& pivot = renderable.modelPivot;
+                    const auto origin = vector(slots[0]) - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
                     const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
                                                                axisX.y, axisY.y, axisZ.y, origin.y,
                                                                axisX.z, axisY.z, axisZ.z, origin.z,
@@ -331,10 +345,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 auto axisX = right * sx, axisY = up * sy;
                 auto origin = vector(slots[0]);
                 auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
+                const auto& particle = renderable.renderParticles[particleIndex];
+                auto sprite = ParticleSpriteSample{};
                 if (draw.hasSpriteAnimation)
                 {
-                    auto sprite = ParticleSpriteSample{};
-                    const auto status = draw.spriteAnimation.sample(part, renderable.renderParticles[particleIndex].age, sprite);
+                    const auto status = draw.spriteAnimation.sample(part, particle.age, sprite, draw.frameBlend);
                     if (status != Result::Ok)
                     {
                         return status;
@@ -344,10 +359,23 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     axisX = right * (c * sx * sprite.scaleX) + up * (s * sx * sprite.scaleX);
                     axisY = right * (-s * sy * sprite.scaleY) + up * (c * sy * sprite.scaleY);
                     origin += right * (sx * sprite.x) + up * (sy * sprite.y);
-                    for (auto lane = 0u; lane < 4; ++lane)
-                    {
-                        data[16 + lane] = static_cast<float>(sprite.uv[lane]);
-                    }
+                }
+                {
+                    // Channels 4-19: rects, blend / frame position / frame count / phase, then age,
+                    // normalized age, lifetime and random (a procedural material's seed, else from the id).
+                    auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::channelFloats;
+                    const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
+                        : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
+                    const double lanes[sprites::channelFloats] = {
+                        draw.hasSpriteAnimation ? sprite.uv[0] : 0.0, draw.hasSpriteAnimation ? sprite.uv[1] : 0.0,
+                        draw.hasSpriteAnimation ? sprite.uv[2] : 0.0, draw.hasSpriteAnimation ? sprite.uv[3] : 0.0,
+                        draw.hasSpriteAnimation ? sprite.nextUv[0] : 0.0, draw.hasSpriteAnimation ? sprite.nextUv[1] : 0.0,
+                        draw.hasSpriteAnimation ? sprite.nextUv[2] : 0.0, draw.hasSpriteAnimation ? sprite.nextUv[3] : 0.0,
+                        sprite.blend, sprite.framePosition, sprite.frameCount, sprite.phase,
+                        particle.age, particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0,
+                        particle.life, random};
+                    for (auto lane = 0u; lane < sprites::channelFloats; ++lane)
+                        channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
                 }
                 const auto axisZ = right.cross(up);
                 const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
@@ -369,7 +397,15 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             return Result::InvalidArgument;
         }
         renderable.activeCount = static_cast<std::uint32_t>(count);
-        if (!draw.proceduralMaterial.empty())
+        if (!draw.model)
+        {
+            if (!sprites::uploadChannels(renderable.channels.data(), static_cast<std::uint32_t>(count), renderable.channelBytes,
+                    renderable.channelTexture))
+                return Result::InsufficientWork;
+            if (renderable.spriteMaterial.is_valid())
+                renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", renderable.channelTexture);
+        }
+        if (!draw.model && !draw.proceduralMaterial.empty())
         {
             const auto image = godot::Image::create_from_data(procedural::particleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
                 godot::Image::FORMAT_RGBAF, renderable.particleMaterialBytes);

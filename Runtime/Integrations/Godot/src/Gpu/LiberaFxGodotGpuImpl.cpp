@@ -94,13 +94,19 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.modelUniforms);
         }
         emitter.modelUniforms = RID{};
+        for (auto* set : {&emitter.spriteChannelUniforms})
+        {
+            if (set->is_valid() && device->uniform_set_is_valid(*set)) device->free_rid(*set);
+            *set = RID{};
+        }
+        if (emitter.spriteChannelTexture.is_valid()) emitter.spriteChannelTexture->set_texture_rd_rid(RID{});
         if (emitter.renderOutputTexture.is_valid())
         {
             emitter.renderOutputTexture->set_texture_rd_rid(RID{});
         }
         for (auto* resource : {&emitter.renderStorage, &emitter.renderRegisters,
             &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers,
-            &emitter.modelParameters})
+            &emitter.modelParameters, &emitter.spriteTimeline, &emitter.spriteCustom, &emitter.spriteChannels})
         {
             if (resource->is_valid())
             {
@@ -160,6 +166,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.outputTexture.unref();
     emitter.material.unref();
     emitter.multiMesh.unref();
+    emitter.spriteChannelTexture.unref();
     emitter.renderOutputTexture.unref();
     emitter.topologies.clear();
 }
@@ -273,6 +280,10 @@ PackageGpuRenderer::Impl::~Impl()
         release(renderShader);
         release(modelPipeline);
         release(modelShader);
+        release(spritePipeline);
+        release(spriteShader);
+        release(channelPipeline);
+        release(channelShader);
         release(publishPipeline);
         release(publishShader);
         release(selectedPublishPipeline);
