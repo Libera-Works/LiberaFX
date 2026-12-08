@@ -124,6 +124,7 @@ public partial class GraphEditorView : UserControl
     }
     private void OnAddCpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle("CpuParticle");
     private void OnAddGpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle("GpuParticle");
+    private void OnAddDirectDrawClick(object? sender, RoutedEventArgs e) => AddParticle(DirectDrawSchema.KindName);
     private void AddParticle(string kind)
     {
         if (DataContext is GraphWorkspaceViewModel graph)

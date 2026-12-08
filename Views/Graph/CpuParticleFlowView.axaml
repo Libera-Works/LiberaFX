@@ -18,8 +18,8 @@
                   Background="Transparent"
                   PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,20" Spacing="12" MaxWidth="680" HorizontalAlignment="Center">
-            <TextBlock Text="{DynamicResource Text.Cpu.Flow.Title}" FontSize="20" FontWeight="SemiBold" />
-            <TextBlock Text="{DynamicResource Text.Cpu.Flow.Summary}" TextWrapping="Wrap"
+            <TextBlock x:Name="FlowTitle" Text="{DynamicResource Text.Cpu.Flow.Title}" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock x:Name="FlowSummary" Text="{DynamicResource Text.Cpu.Flow.Summary}" TextWrapping="Wrap"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <ItemsControl x:Name="StageList">
                 <ItemsControl.ItemTemplate>

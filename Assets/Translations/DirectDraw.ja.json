@@ -1,0 +1,7 @@
+{
+  "Editor.Node.DirectDraw": "Direct Draw",
+  "Editor.NewDirectDraw": "Direct Draw を追加",
+  "DirectDraw.Help": "Draw Matrix の位置に、レンダラーカードで 1 つ描きます。レンダラーごとに Render Graph があります。開くとレンダラーが並びます。",
+  "DirectDraw.Flow.Title": "Direct Draw",
+  "DirectDraw.Flow.Summary": "Draw Matrix の位置に、レンダラーごとに 1 つ描きます。発生や更新はありません。レンダラーカードから Render Graph を開けます。"
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "typeId": "559e479a-b5f0-4c2e-9ef4-9334a9b646c3",
+  "namespace": "LiberaFx",
+  "kind": "DirectDraw",
+  "name": "Direct Draw",
+  "displayNameKey": "Editor.Node.DirectDraw",
+  "group": "Rendering",
+  "groupNameKey": "Assets.Rendering",
+  "descriptionKey": "DirectDraw.Help",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "drawMatrix",
+      "name": "Draw Matrix",
+      "portType": "Matrix",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": []
+}

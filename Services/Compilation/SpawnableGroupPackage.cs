@@ -94,6 +94,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
+        graph = DirectDrawSchema.Lower(graph);
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)

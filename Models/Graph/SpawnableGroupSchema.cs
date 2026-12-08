@@ -68,7 +68,7 @@ public static class SpawnableGroupSchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
     {
-        if (CpuParticleSchema.IsContainer(definition.Kind))
+        if (CpuParticleSchema.IsContainer(definition.Kind) || DirectDrawSchema.IsNode(definition.Kind))
         {
             return CpuParticleSchema.Effective(definition, child);
         }

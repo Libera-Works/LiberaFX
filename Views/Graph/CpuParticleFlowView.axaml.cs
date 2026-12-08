@@ -93,7 +93,10 @@ public partial class CpuParticleFlowView : UserControl
             return;
         }
         var text = LocalizationService.Shared;
-        var items = new List<CpuParticleFlowStage>
+        var direct = graph.IsDirectDrawOverview;
+        FlowTitle.Text = text.Get(direct ? "DirectDraw.Flow.Title" : "Cpu.Flow.Title");
+        FlowSummary.Text = text.Get(direct ? "DirectDraw.Flow.Summary" : "Cpu.Flow.Summary");
+        var items = direct ? new List<CpuParticleFlowStage>() : new List<CpuParticleFlowStage>
         {
             Stage(graph.Nodes.FirstOrDefault(item => ParticleEmission.IsStage(item.Definition.Kind)),
                 $"1. {text.Get("Emission.Node.ParticleEmission")}", text.Get("Emission.Detail"), text.Get("Cpu.Flow.OpenStage"), false),
@@ -104,10 +107,14 @@ public partial class CpuParticleFlowView : UserControl
         };
         // 4. Topology: the particle's own Topology Graph (Trail / Chain / Radial from this particle).
         var particlePath = graph.CurrentGraphPath;
-        var topologyNames = particlePath.Count > 0 ? graph.ParticleTopologyNames(particlePath[^1]) : [];
-        items.Add(new(null, $"4. {text.Get("Particle.Topology.Title")}",
-            topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
-            text.Get("Layers.EditGraph"), true, false, IsTopology: true));
+        if (!direct)
+        {
+            var topologyNames = particlePath.Count > 0 ? graph.ParticleTopologyNames(particlePath[^1]) : [];
+            items.Add(new(null, $"4. {text.Get("Particle.Topology.Title")}",
+                topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
+                text.Get("Layers.EditGraph"), true, false, IsTopology: true));
+        }
+        var first = direct ? 1 : 5;
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind) ||
             CpuParticleSchema.IsRibbonRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
@@ -117,7 +124,7 @@ public partial class CpuParticleFlowView : UserControl
             {
                 // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
                 var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
-                items.Add(new(draw, $"{5 + i}. {draw.Name}",
+                items.Add(new(draw, $"{first + i}. {draw.Name}",
                     string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
                     text.Get("Particle.Ribbon.Select"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
@@ -126,7 +133,7 @@ public partial class CpuParticleFlowView : UserControl
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
-            items.Add(new(draw, $"{5 + i}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), true,
+            items.Add(new(draw, $"{first + i}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), !direct || i > 0,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                 CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
         }
@@ -227,7 +234,8 @@ public partial class CpuParticleFlowView : UserControl
         var ribbonItem = new MenuItem { Header = text.Get("Particle.Ribbon.Cpu") };
         ribbonItem.Click += (_, _) => AddRenderer(graph, GraphNodeDefinition.Find(TopologyLayer.DrawKind)!,
             text.GetEnglishOrDefault("Particle.Ribbon.Cpu", "CPU Ribbon Renderer"));
-        menu.Items.Add(ribbonItem);
+        // Direct Draw has no particle topology; its ribbon card comes with the Direct Ribbon renderer.
+        if (!graph.IsDirectDrawOverview) menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }

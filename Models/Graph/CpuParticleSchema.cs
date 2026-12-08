@@ -8,7 +8,7 @@ public static class CpuParticleSchema
     public const string Prefix = "CpuParticle";
     public static bool IsContainer(GraphNodeKind kind) => Name(kind) == "CpuParticle";
     public static bool IsStage(GraphNodeKind kind) => Name(kind) is "CpuParticleSpawn" or "CpuParticleUpdate";
-    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || IsStage(kind) || ParticleEmission.IsStage(kind) ||
+    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || DirectDrawSchema.IsNode(kind) || IsStage(kind) || ParticleEmission.IsStage(kind) ||
         RenderGraphSchema.IsRenderer(kind);
     public static string Name(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind)?.TypeName ?? kind.Value;
@@ -33,7 +33,7 @@ public static class CpuParticleSchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
     {
-        if (!IsContainer(definition.Kind))
+        if (!IsContainer(definition.Kind) && !DirectDrawSchema.IsNode(definition.Kind))
         {
             return definition;
         }
@@ -104,6 +104,7 @@ public static class CpuParticleSchema
                     new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray());
         }
         if (RenderGraphSchema.IsRenderer(kind)) return RenderGraphSchema.CreateDefault(kind);
+        if (DirectDrawSchema.IsNode(kind)) return DirectDrawSchema.CreateChild();
         if (IsContainer(kind))
         {
             var draw = Node("CpuParticleSpriteDraw", 720, 80,
@@ -181,9 +182,17 @@ public static class CpuParticleSchema
                     throw new InvalidDataException("CPU Particle requires exactly one Spawn stage and one Update stage; its graph holds renderers. Edit numeric/Signal work inside its stages.");
                 }
             }
+            if (DirectDrawSchema.IsNode(node.Kind))
+            {
+                if (stageContext is not null || parent is { } owner && HasChild(owner))
+                    throw new InvalidDataException("Direct Draw cannot be placed inside a particle, kernel or another Direct Draw.");
+                DirectDrawSchema.Validate(node);
+            }
+            if (IsStage(node.Kind) && parent is { } drawOwner && DirectDrawSchema.IsNode(drawOwner))
+                throw new InvalidDataException("Direct Draw has no Spawn or Update stage.");
             if (IsStage(node.Kind) || IsRenderer(node.Kind) || Name(node.Kind) == "CpuParticleInputMaterial")
             {
-                if (parent is null || !IsContainer(parent.Value))
+                if (parent is null || !IsContainer(parent.Value) && !DirectDrawSchema.IsNode(parent.Value))
                 {
                     throw new InvalidDataException("CPU Particle stages, Sprite Draw, and Particle Input Material must be directly inside CpuParticle.");
                 }

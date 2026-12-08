@@ -1,0 +1,7 @@
+{
+  "Editor.Node.DirectDraw": "Direct Draw",
+  "Editor.NewDirectDraw": "New Direct Draw",
+  "DirectDraw.Help": "Draws once at its Draw Matrix with renderer cards. Each renderer has a Render Graph. Open it to see its renderers.",
+  "DirectDraw.Flow.Title": "Direct Draw",
+  "DirectDraw.Flow.Summary": "Draws one item at the Draw Matrix with each renderer. There is no emission or update. Each renderer card opens its Render Graph."
+}

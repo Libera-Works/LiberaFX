@@ -386,9 +386,18 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return "CPU boundary nodes and Stage Event must be directly in Spawn/Update.";
         }
+        if (owner is not null && DirectDrawSchema.IsNode(owner.Kind) && additions.Any(kind =>
+                !CpuParticleSchema.IsRenderer(kind) && CpuParticleSchema.Name(kind) != "CpuParticleInputMaterial" && kind != GraphNodeKind.Comment))
+        {
+            return "A Direct Draw holds only its renderers and their Material inputs.";
+        }
+        if (additions.Any(kind => DirectDrawSchema.IsNode(kind)) && (insideCpuStage || owner is not null && CpuParticleSchema.HasChild(owner.Kind)))
+        {
+            return "Direct Draw cannot be placed inside a particle, kernel or another Direct Draw.";
+        }
         if (additions.Any(kind => CpuParticleSchema.IsStage(kind) ||
                 CpuParticleSchema.IsRenderer(kind) || CpuParticleSchema.Name(kind) == "CpuParticleInputMaterial") &&
-            (owner is null || !CpuParticleSchema.IsContainer(owner.Kind)))
+            (owner is null || !CpuParticleSchema.IsContainer(owner.Kind) && !DirectDrawSchema.IsNode(owner.Kind)))
         {
             return "CPU Spawn/Update, Renderer, and Particle Input Material belong directly inside CpuParticle.";
         }
