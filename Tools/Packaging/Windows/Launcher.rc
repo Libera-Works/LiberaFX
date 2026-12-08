@@ -1,1 +1,3 @@
 1 ICON "LiberaFx.ico"
+// Icon index 1: the .lfxproj document icon registered by LiberaFx.wxs.
+2 ICON "LiberaFxProject.ico"

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Crash;
@@ -65,6 +66,7 @@ public partial class App : Application
             var startupProject = desktop.Args is { Length: 1 } args &&
                 Path.GetExtension(args[0]).Equals(ProjectFileService.FileExtension, StringComparison.OrdinalIgnoreCase)
                 ? args[0] : null;
+            var windowOpened = false;
             window.Opened += async (_, _) =>
             {
                 viewModel.SetStorageProvider(window.StorageProvider);
@@ -82,6 +84,7 @@ public partial class App : Application
                     }, TimeSpan.FromMilliseconds(500));
                 }
                 window.ShowRecoveredCrashReports();
+                windowOpened = true;
                 if (startupProject is not null)
                 {
                     var path = startupProject;
@@ -89,6 +92,29 @@ public partial class App : Application
                     await viewModel.OpenStartupProjectAsync(path);
                 }
             };
+            // macOS opens a double-clicked .lfxproj through activation, not the command line.
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+            {
+                activatable.Activated += async (_, e) =>
+                {
+                    if (e is not FileActivatedEventArgs files)
+                    {
+                        return;
+                    }
+                    var path = files.Files.Select(file => file.TryGetLocalPath()).FirstOrDefault(local => local is not null &&
+                        Path.GetExtension(local).Equals(ProjectFileService.FileExtension, StringComparison.OrdinalIgnoreCase));
+                    if (path is null)
+                    {
+                        return;
+                    }
+                    if (!windowOpened)
+                    {
+                        startupProject = path;
+                        return;
+                    }
+                    await viewModel.OpenStartupProjectAsync(path);
+                };
+            }
             desktop.MainWindow = window;
             window.Closing += (_, e) =>
             {

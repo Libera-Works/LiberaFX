@@ -14,6 +14,13 @@
         <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="LIBERA FX"
                   Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
       </File>
+      <!-- .lfxproj opens in LIBERA FX with its document icon (Launcher.rc icon index 1).
+           Part of this component, so uninstalling removes the association. -->
+      <ProgId Id="LiberaFx.Project" Description="LIBERA FX Project" Icon="LauncherExe" IconIndex="1">
+        <Extension Id="lfxproj" ContentType="application/x-liberafx-project">
+          <Verb Id="open" Command="Open" TargetFile="LauncherExe" Argument="&quot;%1&quot;" />
+        </Extension>
+      </ProgId>
     </Component>
     <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
       <Files Include="!(bindpath.Payload)\**">

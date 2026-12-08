@@ -16,5 +16,47 @@
     <string>1</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- .lfxproj opens in LIBERA FX (App.axaml.cs handles the file activation). -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>LIBERA FX Project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>LiberaFxProject.icns</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>works.libera.liberafx.project</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>works.libera.liberafx.project</string>
+            <key>UTTypeDescription</key>
+            <string>LIBERA FX Project</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>LiberaFxProject.icns</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>lfxproj</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-liberafx-project</string>
+            </dict>
+        </dict>
+    </array>
 </dict>
 </plist>
