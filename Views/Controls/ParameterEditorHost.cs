@@ -64,6 +64,7 @@ public sealed class ParameterEditorHost : ContentControl
                 : InspectorEditors.CreateNamedEditor(parameter, editorKind);
         _pluginEditor = custom as InspectorEditorHost;
         var editor = custom ?? (editorKind == "choices" ? CreateChoiceEditor(parameter) :
+            editorKind == "font" ? CreateFontEditor(parameter) :
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));
         editor.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
         editor.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.Name)));
@@ -79,13 +80,13 @@ public sealed class ParameterEditorHost : ContentControl
         _missingEditorMessage = new TextBlock
         {
             IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
-                editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices")),
+                editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font")),
             Foreground = Brushes.OrangeRed,
             TextWrapping = TextWrapping.Wrap
         };
         var missing = _missingEditorMessage;
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
-            editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices"));
+            editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font"));
         var label = new TextBlock { FontWeight = FontWeight.Normal };
         label.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Name)));
         label.TextWrapping = TextWrapping.Wrap;
@@ -303,6 +304,38 @@ public sealed class ParameterEditorHost : ContentControl
             text.MaxHeight = 280;
         }
         return text;
+    }
+
+    // An installed font (each shown in its own face), or the first entry: empty, the default.
+    private static Control CreateFontEditor(NodeParameterEditorViewModel parameter)
+    {
+        var names = new List<string> { "" };
+        names.AddRange(LiberaFx.Services.Settings.ThemeSettingsService.InstalledFontFamilies());
+        var current = parameter.ValueText ?? "";
+        if (!names.Contains(current, StringComparer.OrdinalIgnoreCase)) names.Add(current);
+        var combo = new ComboBox
+        {
+            ItemsSource = names, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, MaxDropDownHeight = 360,
+            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((name, _) => new TextBlock
+            {
+                Text = string.IsNullOrEmpty(name) ? LocalizationService.Shared.Get("Editor.FontDefault") : name,
+                FontFamily = string.IsNullOrEmpty(name) ? FontFamily.Default : new FontFamily(name)
+            })
+        };
+        var syncing = false;
+        void Refresh()
+        {
+            syncing = true;
+            combo.SelectedItem = names.FirstOrDefault(name => string.Equals(name, parameter.ValueText ?? "", StringComparison.OrdinalIgnoreCase));
+            syncing = false;
+        }
+        Refresh();
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (!syncing && combo.SelectedItem is string name && name != (parameter.ValueText ?? "")) parameter.ValueText = name;
+        };
+        parameter.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(parameter.ValueText)) Refresh(); };
+        return combo;
     }
 
     private Control CreateBooleanRadio(NodeParameterEditorViewModel parameter)

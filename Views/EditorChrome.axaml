@@ -7,6 +7,9 @@
         <x:Double x:Key="EditorBodyFontSize">14</x:Double>
         <x:Double x:Key="EditorTitleFontSize">16</x:Double>
         <x:Double x:Key="EditorCaptionFontSize">12</x:Double>
+        <x:Double x:Key="EditorSmallFontSize">11</x:Double>
+        <x:Double x:Key="EditorTinyFontSize">10</x:Double>
+        <x:Double x:Key="EditorCommentFontSize">13</x:Double>
         <SolidColorBrush x:Key="EditorChromeDividerBrush"
                          Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.55" />
     </Styles.Resources>
@@ -15,6 +18,7 @@
         <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+        <Setter Property="FontFamily" Value="{DynamicResource EditorFontFamily}" />
     </Style>
     <Style Selector="TabItem, Button, TextBox, ComboBox, CheckBox, RadioButton, MenuItem, NumericUpDown">
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />

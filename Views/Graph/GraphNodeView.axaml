@@ -84,7 +84,7 @@
                                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
                                    Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding AdvancedSummary}" IsVisible="{Binding HasAdvanced}"
-                                   TextWrapping="Wrap" FontSize="10"
+                                   TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                     </StackPanel>
                 </DockPanel>
@@ -95,25 +95,25 @@
                         AutomationProperties.HelpText="{Binding LifecycleSummaryHelp}">
                 <Border HorizontalAlignment="Left" Padding="4,1" CornerRadius="3"
                         BorderBrush="{Binding LifecycleAccentBrush}" BorderThickness="1">
-                    <TextBlock Text="{Binding LifecycleRoleLabel}" FontSize="10"
+                    <TextBlock Text="{Binding LifecycleRoleLabel}" FontSize="{DynamicResource EditorTinyFontSize}"
                                Foreground="{Binding LifecycleAccentBrush}"
                                TextTrimming="CharacterEllipsis" />
                 </Border>
                 <TextBlock x:Name="LifecycleSummaryLabel" Text="{Binding LifecycleSummary}"
-                           FontSize="11" Foreground="{DynamicResource EffectForegroundBrush}"
+                           FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectForegroundBrush}"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsSequence}" TextWrapping="Wrap"
                        Text="{DynamicResource Text.Editor.Sequence.Hint}"
-                       Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="11" />
+                       Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsPreviewDebugDraw}"
-                       Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="11"
+                       Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsFieldCollect}"
-                       Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="11"
+                       Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsCpuSpriteDraw}"
-                       Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="11"
+                       Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <Grid Grid.Row="2"
                   Margin="8"
@@ -147,7 +147,7 @@
                             <StackPanel Spacing="0">
                                 <TextBlock Text="{Binding Port.GroupHeader}"
                                            IsVisible="{Binding Port.HasGroupHeader}"
-                                           FontSize="10" FontWeight="SemiBold"
+                                           FontSize="{DynamicResource EditorTinyFontSize}" FontWeight="SemiBold"
                                            Margin="2,4,4,1"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}"
                                            TextTrimming="CharacterEllipsis" />
@@ -246,13 +246,13 @@
             </Grid>
             <TextBlock x:Name="GroupHintLabel" Grid.Row="3" Margin="8,0,8,6" IsVisible="{Binding ShowGroupHint}"
                        Text="{Binding OriginalNodeName}"
-                       FontSize="11"
+                       FontSize="{DynamicResource EditorSmallFontSize}"
                        HorizontalAlignment="Center"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <TextBlock x:Name="PortTypeLabel" Grid.Row="3" Margin="8,0,8,6"
                        Text="{Binding OriginalNodeName}"
                        IsVisible="{Binding ShowPortType}"
-                       FontSize="11"
+                       FontSize="{DynamicResource EditorSmallFontSize}"
                        HorizontalAlignment="Center"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <Border x:Name="CollapsedResizeGrip" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -412,7 +412,7 @@
                 <StackPanel Grid.Column="1" MaxWidth="160" Margin="4">
                     <Image x:Name="EmbeddedImage" MaxWidth="160" MaxHeight="120"
                            Stretch="Uniform" IsHitTestVisible="False" />
-                    <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="10"
+                    <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Grid>

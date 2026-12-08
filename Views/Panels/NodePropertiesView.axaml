@@ -141,14 +141,14 @@
                     <ItemsControl ItemsSource="{Binding LiveDebugInputs}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" FontSize="11" />
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" FontSize="{DynamicResource EditorSmallFontSize}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <ItemsControl ItemsSource="{Binding LiveDebugAuthoredParameters}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="11" />
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

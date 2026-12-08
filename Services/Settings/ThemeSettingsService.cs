@@ -142,7 +142,15 @@ public sealed class ThemeSettingsService
             {
                 var settings = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path), SerializerOptions);
                 if (settings is not null && _schemes.ContainsKey(settings.ColorScheme) &&
-                    Enum.IsDefined(settings.AccentPalette)) return settings;
+                    Enum.IsDefined(settings.AccentPalette))
+                {
+                    try { ValidateSettings(settings); return settings; }
+                    catch (InvalidDataException)
+                    {
+                        return settings with { FontFamily = "", FontSize = ThemeSettings.DefaultFontSize,
+                            CommentFontFamily = "", CommentFontSize = ThemeSettings.DefaultCommentFontSize };
+                    }
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
@@ -167,6 +175,10 @@ public sealed class ThemeSettingsService
         if (settings.ColorScheme is null || !_schemes.ContainsKey(settings.ColorScheme) ||
             !Enum.IsDefined(settings.AccentPalette))
             throw new InvalidDataException("Theme settings contain an unknown option.");
+        if (settings.FontFamily is null || settings.CommentFontFamily is null ||
+            !(settings.FontSize >= ThemeSettings.MinimumFontSize && settings.FontSize <= ThemeSettings.MaximumFontSize) ||
+            !(settings.CommentFontSize >= ThemeSettings.MinimumCommentFontSize && settings.CommentFontSize <= ThemeSettings.MaximumCommentFontSize))
+            throw new InvalidDataException("Font settings are out of range.");
     }
 
     private void ApplyToApplication(ThemeSettings settings)
@@ -203,7 +215,40 @@ public sealed class ThemeSettingsService
             EditorRenderBrushes[key] = new ImmutableSolidColorBrush(color);
             resources["Effect" + key + "Brush"] = EditorBrushes[key];
         }
+        ApplyFonts(resources, settings);
         EditorColorsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Font sizes are resources so every text style follows them: body, title (+2), caption (-2),
+    // small (-3) and tiny (-4, node captions).
+    public static void ApplyFonts(Avalonia.Controls.IResourceDictionary resources, ThemeSettings settings)
+    {
+        var size = settings.FontSize;
+        resources["EditorBodyFontSize"] = size;
+        resources["EditorTitleFontSize"] = size + 2;
+        resources["EditorCaptionFontSize"] = size - 2;
+        resources["EditorSmallFontSize"] = size - 3;
+        resources["EditorTinyFontSize"] = size - 4;
+        var family = string.IsNullOrWhiteSpace(settings.FontFamily) ? FontFamily.Default : new FontFamily(settings.FontFamily);
+        resources["EditorFontFamily"] = family;
+        resources["EditorCommentFontFamily"] = string.IsNullOrWhiteSpace(settings.CommentFontFamily)
+            ? family : new FontFamily(settings.CommentFontFamily);
+        resources["EditorCommentFontSize"] = settings.CommentFontSize;
+    }
+
+    // Installed font family names, sorted, for the font pickers.
+    public static IReadOnlyList<string> InstalledFontFamilies()
+    {
+        try
+        {
+            return FontManager.Current.SystemFonts.Select(font => font.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name) && !name.StartsWith('$'))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            return [];
+        }
     }
 
     private sealed class SchemeFile

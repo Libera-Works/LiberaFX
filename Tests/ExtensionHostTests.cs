@@ -83,9 +83,6 @@ internal static class ExtensionHostTests
                 var text = LocalizationService.Shared;
                 var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
                 tabs.SelectedItem = tabs.Items.OfType<TabItem>()
-                    .Single(item => Equals(item.Header, text.Get("Extensions.Plugins")));
-                var plugins = settings.FindControl<TabControl>("PluginSettingsTabs")!;
-                plugins.SelectedItem = plugins.Items.OfType<TabItem>()
                     .Single(item => Equals(item.Header, text.Get("Extensions.Title")));
                 Dispatcher.UIThread.RunJobs();
                 var toggle = settings.GetVisualDescendants().OfType<CheckBox>().Single(item => Equals(item.Tag, gitId));

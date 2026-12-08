@@ -231,6 +231,38 @@ public partial class MainViewModel : ViewModelBase
         set => ChangeThemeSettings(_themeSettings.Current with { AccentPalette = value });
     }
 
+    // Settings → Fonts. The first font entry is "" (the default font).
+    private IReadOnlyList<string>? _fontFamilies;
+    public IReadOnlyList<string> FontFamilies => _fontFamilies ??=
+        new[] { "" }.Concat(ThemeSettingsService.InstalledFontFamilies()).ToArray();
+    public string SelectedFontFamily
+    {
+        get => _themeSettings.Current.FontFamily;
+        set => ChangeThemeSettings(_themeSettings.Current with { FontFamily = value ?? "" });
+    }
+    public double SelectedFontSize
+    {
+        get => _themeSettings.Current.FontSize;
+        set => ChangeThemeSettings(_themeSettings.Current with
+            { FontSize = Math.Clamp(Math.Round(value), ThemeSettings.MinimumFontSize, ThemeSettings.MaximumFontSize) });
+    }
+    public string SelectedCommentFontFamily
+    {
+        get => _themeSettings.Current.CommentFontFamily;
+        set => ChangeThemeSettings(_themeSettings.Current with { CommentFontFamily = value ?? "" });
+    }
+    public double SelectedCommentFontSize
+    {
+        get => _themeSettings.Current.CommentFontSize;
+        set => ChangeThemeSettings(_themeSettings.Current with
+            { CommentFontSize = Math.Clamp(Math.Round(value), ThemeSettings.MinimumCommentFontSize, ThemeSettings.MaximumCommentFontSize) });
+    }
+    public void ResetFonts() => ChangeThemeSettings(_themeSettings.Current with
+    {
+        FontFamily = "", FontSize = ThemeSettings.DefaultFontSize,
+        CommentFontFamily = "", CommentFontSize = ThemeSettings.DefaultCommentFontSize
+    });
+
     public MainViewModel(string mcpAccessToken = "", string previewAccessToken = "", string previewFingerprint = "",
         string mcpEndpoint = McpHost.Endpoint, string previewEndpoint = PreviewHost.Endpoint,
         ServerSettingsService? serverSettings = null)
@@ -442,8 +474,7 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             SetAppearanceStatus("Messages.SaveAppearanceFailed", ex.Message);
-            OnPropertyChanged(nameof(SelectedColorScheme));
-            OnPropertyChanged(nameof(SelectedAccentPalette));
+            OnThemeSettingsChanged(this, EventArgs.Empty);
         }
     }
 
@@ -457,6 +488,10 @@ public partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(SelectedColorScheme));
         OnPropertyChanged(nameof(SelectedAccentPalette));
+        OnPropertyChanged(nameof(SelectedFontFamily));
+        OnPropertyChanged(nameof(SelectedFontSize));
+        OnPropertyChanged(nameof(SelectedCommentFontFamily));
+        OnPropertyChanged(nameof(SelectedCommentFontSize));
     }
 
     private static FilePickerFileType ProjectFileType => new(LocalizationService.Shared.Get("Messages.ProjectFileType"))

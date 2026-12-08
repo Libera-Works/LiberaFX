@@ -3234,6 +3234,8 @@ title: 標準ノード図鑑
   - コメントの書式 `format` (`CommentFormat`): プレーンテキスト (0) — 選択肢: プレーンテキスト / Markdown / HTML
   - 幅 `width` (`float`): `360`
   - 高さ `height` (`float`): `200`
+  - フォント（空欄で既定） `fontFamily` (`string`): `""`
+  - フォントサイズ（0 で既定） `fontSize` (`float`): `0`
   - 画像 `image` (`commentImage`): `""`
 
 <span id="family-1"></span>

@@ -15,6 +15,8 @@
     { "id": "format", "name": "Format", "displayNameKey": "Comments.Format", "type": "enum:c1c90dae-c39c-46c9-bc67-c0b6fd7cf06b", "defaultValue": 0 },
     { "id": "width", "name": "Width", "displayNameKey": "Editor.Parameter.Width", "type": "float", "defaultValue": 360 },
     { "id": "height", "name": "Height", "displayNameKey": "Editor.Parameter.Height", "type": "float", "defaultValue": 200 },
+    { "id": "fontFamily", "name": "Font", "displayNameKey": "Editor.Parameter.CommentFont", "type": "string", "defaultValue": "", "editor": { "kind": "font" } },
+    { "id": "fontSize", "name": "Font size", "displayNameKey": "Editor.Parameter.CommentFontSize", "type": "float", "defaultValue": 0 },
     { "id": "image", "name": "Image", "displayNameKey": "Editor.Parameter.Image", "type": "commentImage", "defaultValue": "" }
   ]
 }

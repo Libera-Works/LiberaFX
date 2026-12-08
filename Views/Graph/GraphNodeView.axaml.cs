@@ -179,6 +179,7 @@ public partial class GraphNodeView : UserControl
         _editingComment = false;
         UpdateCommentBody();
         UpdateCommentImage();
+        UpdateCommentFont();
     }
 
 }

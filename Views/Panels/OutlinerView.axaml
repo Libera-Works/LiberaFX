@@ -8,10 +8,10 @@
         <TextBox Margin="10,10,10,4" PlaceholderText="{DynamicResource Text.Panels.SearchNodes}"
                  Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="10,0,10,6">
-            <ToggleButton Padding="6,2" FontSize="11"
+            <ToggleButton Padding="6,2" FontSize="{DynamicResource EditorSmallFontSize}"
                           IsChecked="{Binding ShowOnlyRenderNodes, Mode=TwoWay}"
                           Content="{DynamicResource Text.Outliner.RenderOnly}" />
-            <Button Padding="6,2" FontSize="11"
+            <Button Padding="6,2" FontSize="{DynamicResource EditorSmallFontSize}"
                     IsVisible="{Binding HasActiveVisibilityFilter}"
                     Command="{Binding ClearVisibilityFiltersCommand}"
                     Content="{DynamicResource Text.Outliner.ClearVisibility}" />

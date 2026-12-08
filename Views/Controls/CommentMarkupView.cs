@@ -36,7 +36,7 @@ public sealed class CommentMarkupView : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty || change.Property == FormatProperty) Render();
+        if (change.Property == TextProperty || change.Property == FormatProperty || change.Property == FontSizeProperty) Render();
     }
 
     private void Render()
@@ -51,7 +51,8 @@ public sealed class CommentMarkupView : ContentControl
                 _blocks.Children.Add(CreateTable(table));
                 continue;
             }
-            var text = CreateText(block.Spans, block.Heading > 0, block.Heading > 0 ? 23 - block.Heading * 1.5 : 13);
+            // Headings scale with the comment font (13 was the original body size).
+            var text = CreateText(block.Spans, block.Heading > 0, block.Heading > 0 ? FontSize * (23 - block.Heading * 1.5) / 13 : FontSize);
             if (block.Checked is { } value)
             {
                 var check = new CheckBox { IsChecked = value, IsEnabled = block.TaskOffset >= 0, Content = text, Tag = block.TaskOffset };
@@ -70,7 +71,7 @@ public sealed class CommentMarkupView : ContentControl
         }
     }
 
-    private static Grid CreateTable(CommentTable table)
+    private Grid CreateTable(CommentTable table)
     {
         var grid = new Grid();
         foreach (var _ in table.Rows[0])
@@ -86,7 +87,7 @@ public sealed class CommentMarkupView : ContentControl
                 {
                     Padding = new Thickness(5, 2),
                     BorderThickness = new Thickness(column == 0 ? 1 : 0, row == 0 ? 1 : 0, 1, 1),
-                    Child = CreateText(table.Rows[row][column], row == 0)
+                    Child = CreateText(table.Rows[row][column], row == 0, FontSize)
                 };
                 cell.Bind(Border.BorderBrushProperty,
                     new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectBorderBrush"));
@@ -98,7 +99,7 @@ public sealed class CommentMarkupView : ContentControl
         return grid;
     }
 
-    private static TextBlock CreateText(IReadOnlyList<CommentSpan> spans, bool bold, double size = 13)
+    private static TextBlock CreateText(IReadOnlyList<CommentSpan> spans, bool bold, double size)
     {
         var text = new TextBlock
         {

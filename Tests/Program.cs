@@ -945,6 +945,11 @@ internal static class Program
             Console.WriteLine("Portable math, asset protocol and render sample authoring checks passed.");
             return;
         }
+        if (args is ["--settings-fonts"] or ["--settings-fonts", _])
+        {
+            SettingsFontsTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--runtime-integration"])
         {
             EditorInterfaceTests.VerifyGraphToolbars();

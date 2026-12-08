@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -33,6 +34,24 @@ public partial class GraphNodeView : UserControl
         {
             UpdateCommentImage();
             UpdateCommentBody();
+            UpdateCommentFont();
+        }
+    }
+
+    // A comment's own font and size, or Settings → Fonts (the EditorComment* resources).
+    private void UpdateCommentFont()
+    {
+        if (_imageNode is not { } node) return;
+        foreach (var control in new Control[] { CommentSource, CommentPreview })
+        {
+            if (string.IsNullOrWhiteSpace(node.CommentFontFamily))
+                control.Bind(TextElement.FontFamilyProperty, control.GetResourceObservable("EditorCommentFontFamily"));
+            else
+                control.SetValue(TextElement.FontFamilyProperty, new Avalonia.Media.FontFamily(node.CommentFontFamily));
+            if (node.CommentFontSize > 0)
+                control.SetValue(TextElement.FontSizeProperty, node.CommentFontSize);
+            else
+                control.Bind(TextElement.FontSizeProperty, control.GetResourceObservable("EditorCommentFontSize"));
         }
     }
 

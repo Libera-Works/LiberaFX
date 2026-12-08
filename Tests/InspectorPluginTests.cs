@@ -133,7 +133,7 @@ internal static class InspectorPluginTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            if (settings.FindControl<TabControl>("PluginSettingsTabs") is not { } tabs ||
+            if (settings.FindControl<TabControl>("SettingsTabs") is not { } tabs ||
                 !tabs.Items.OfType<TabItem>().Any(item =>
                     item.Header?.ToString() == LocalizationService.Shared.Get("Editor.Inspectors")))
                 throw new InvalidOperationException("The Inspector settings tab is not visible.");
@@ -419,9 +419,6 @@ internal static class InspectorPluginTests
         Dispatcher.UIThread.RunJobs();
         var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
         tabs.SelectedItem = tabs.Items.OfType<TabItem>().Single(item =>
-            item.Header?.ToString() == LocalizationService.Shared.Get("Extensions.Plugins"));
-        var plugins = settings.FindControl<TabControl>("PluginSettingsTabs")!;
-        plugins.SelectedItem = plugins.Items.OfType<TabItem>().Single(item =>
             item.Header?.ToString() == LocalizationService.Shared.Get("Editor.Inspectors"));
         Dispatcher.UIThread.RunJobs();
 

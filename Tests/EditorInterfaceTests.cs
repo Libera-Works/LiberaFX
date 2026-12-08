@@ -191,6 +191,7 @@ internal static class EditorInterfaceTests
             if (Directory.Exists(root)) Directory.Delete(root);
         }
         VerifySettingsBindingLifetime();
+        SettingsFontsTests.Run();
     }
 
     public static void VerifyGraphToolbars()

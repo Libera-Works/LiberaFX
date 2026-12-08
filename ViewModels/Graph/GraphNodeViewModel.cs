@@ -269,6 +269,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         && GetParameterValue(format).TryGetInt32(out var value) && Enum.IsDefined((CommentFormat)value)
         ? (CommentFormat)value : CommentFormat.Text;
     public bool HasFormattedComment => IsComment && CommentStyle != CommentFormat.Text;
+    // Per-comment font: empty / 0 follow Settings → Fonts.
+    public string CommentFontFamily => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontFamily") is { } font
+        ? GetParameterValue(font).GetString() ?? "" : "";
+    public double CommentFontSize => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontSize") is { } size
+        && GetParameterValue(size).TryGetDouble(out var value) && value > 0 ? Math.Clamp(value, 6, 96) : 0;
     public bool HasParameters => InlineParameters.Count > 0;
     public bool HasConstantEditor => BaseDefinition.Kind.Value is
         "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
@@ -687,6 +692,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             OnPropertyChanged(nameof(CommentText));
             OnPropertyChanged(nameof(CommentStyle));
             OnPropertyChanged(nameof(HasFormattedComment));
+            OnPropertyChanged(nameof(CommentFontFamily));
+            OnPropertyChanged(nameof(CommentFontSize));
             OnPropertyChanged(nameof(CommentWidth));
             OnPropertyChanged(nameof(CommentHeight));
             OnPropertyChanged(nameof(RenderedWidth));

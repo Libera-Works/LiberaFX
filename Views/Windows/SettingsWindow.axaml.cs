@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Automation;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -27,6 +28,43 @@ public partial class SettingsWindow : Window
     {
         Close();
     }
+
+    private void OnResetFontsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel model) model.ResetFonts();
+    }
+
+    // Shows the categories whose name or any text on their page contains the query (like Rider's search).
+    private void OnSettingsSearchChanged(object? sender, TextChangedEventArgs e)
+    {
+        var query = SettingsSearchBox.Text?.Trim() ?? "";
+        var pages = SettingsTabs.Items.OfType<TabItem>().ToArray();
+        foreach (var page in pages)
+        {
+            if (page.Classes.Contains("settings-group")) continue;
+            page.IsVisible = query.Length == 0 || Matches(page.Header, query) ||
+                page.Content is Avalonia.LogicalTree.ILogical content && content.GetSelfAndLogicalDescendants().Any(item => item switch
+                {
+                    TextBlock text => Matches(text.Text, query),
+                    Avalonia.Controls.Primitives.HeaderedContentControl headered => Matches(headered.Header, query),
+                    ContentControl control => control.Content is string label && Matches(label, query),
+                    _ => false
+                });
+        }
+        // A group label stays while one of its pages does.
+        for (var i = 0; i < pages.Length; i++)
+        {
+            if (!pages[i].Classes.Contains("settings-group")) continue;
+            var visible = false;
+            for (var j = i + 1; j < pages.Length && pages[j].Classes.Contains("settings-child"); j++) visible |= pages[j].IsVisible;
+            pages[i].IsVisible = visible;
+        }
+        if (SettingsTabs.SelectedItem is not TabItem { IsVisible: true })
+            SettingsTabs.SelectedItem = pages.FirstOrDefault(page => page.IsVisible && page.IsEnabled);
+    }
+
+    private static bool Matches(object? text, string query) =>
+        text?.ToString() is { } value && value.Contains(query, StringComparison.CurrentCultureIgnoreCase);
 
     private async void OnExtensionToggleClick(object? sender, RoutedEventArgs e)
     {

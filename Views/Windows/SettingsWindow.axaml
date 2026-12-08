@@ -7,14 +7,64 @@
         x:Class="LiberaFx.Views.Windows.SettingsWindow"
         x:DataType="vmMain:MainViewModel"
         Title="{DynamicResource Text.Editor.SettingsTitle}"
-        Width="650"
-        Height="600"
-        MinWidth="400"
+        Width="940"
+        Height="660"
+        MinWidth="640"
         MinHeight="260"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource EffectWindowBackgroundBrush}">
-    <Grid RowDefinitions="*,Auto" Margin="16">
-        <TabControl x:Name="SettingsTabs">
+    <Window.Styles>
+        <!-- Rider-style settings: categories in a vertical list on the left, the page on the right. -->
+        <Style Selector="TabControl.settings-nav">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><StackPanel Width="220" Spacing="1" /></ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabControl.settings-nav /template/ ContentPresenter#PART_SelectedContentHost">
+            <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="Padding" Value="6" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem /template/ Border#PART_SelectedPipe">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem:pointerover /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem.settings-child">
+            <Setter Property="Padding" Value="28,5,12,5" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem.settings-group">
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="12,10,12,2" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TabControl.settings-nav > TabItem.settings-group:disabled /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" Margin="12" RowSpacing="8">
+        <TextBox x:Name="SettingsSearchBox" Width="220" HorizontalAlignment="Left"
+                 PlaceholderText="{DynamicResource Text.Editor.SearchSettings}" TextChanged="OnSettingsSearchChanged"
+                 AutomationProperties.Name="{DynamicResource Text.Editor.SearchSettings}" />
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" Classes="settings-nav" TabStripPlacement="Left">
         <TabItem Header="{DynamicResource Text.Editor.Appearance}">
         <ScrollViewer>
         <StackPanel Margin="10" Spacing="12">
@@ -84,6 +134,58 @@
         </StackPanel>
         </ScrollViewer>
             </TabItem>
+        <TabItem Header="{DynamicResource Text.Editor.Fonts}">
+        <ScrollViewer>
+        <StackPanel Margin="10" Spacing="12">
+            <TextBlock Classes="editor-title" Text="{DynamicResource Text.Editor.Fonts}" />
+            <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.UiFont}" />
+            <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.FontFamily}" />
+                <ComboBox x:Name="UiFontList" Grid.Column="1" HorizontalAlignment="Stretch" MaxDropDownHeight="420"
+                          ItemsSource="{Binding FontFamilies}" SelectedItem="{Binding SelectedFontFamily}"
+                          AutomationProperties.Name="{DynamicResource Text.Editor.UiFont}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String"><viewsControls:FontNameText FontName="{Binding}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Editor.FontSize}" />
+                <NumericUpDown x:Name="UiFontSizeBox" Grid.Row="1" Grid.Column="1" Width="120" HorizontalAlignment="Left"
+                               Minimum="9" Maximum="24" Increment="1" FormatString="0"
+                               Value="{Binding SelectedFontSize}"
+                               AutomationProperties.Name="{DynamicResource Text.Editor.FontSize}" />
+            </Grid>
+            <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.CommentFont}" />
+            <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.FontFamily}" />
+                <ComboBox x:Name="CommentFontList" Grid.Column="1" HorizontalAlignment="Stretch" MaxDropDownHeight="420"
+                          ItemsSource="{Binding FontFamilies}" SelectedItem="{Binding SelectedCommentFontFamily}"
+                          AutomationProperties.Name="{DynamicResource Text.Editor.CommentFont}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String"><viewsControls:FontNameText FontName="{Binding}" Fallback="{DynamicResource Text.Editor.FontSameAsUi}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Editor.FontSize}" />
+                <NumericUpDown x:Name="CommentFontSizeBox" Grid.Row="1" Grid.Column="1" Width="120" HorizontalAlignment="Left"
+                               Minimum="8" Maximum="48" Increment="1" FormatString="0"
+                               Value="{Binding SelectedCommentFontSize}"
+                               AutomationProperties.Name="{DynamicResource Text.Editor.CommentFontSize}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="editor-label" TextWrapping="Wrap"
+                           Text="{DynamicResource Text.Editor.CommentFontHint}" />
+            </Grid>
+            <Border Classes="editor-card">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.FontPreview}" />
+                    <TextBlock Text="LIBERA FX  Aa Bb 0123  煙・炎・水" TextWrapping="Wrap"
+                               FontFamily="{DynamicResource EditorFontFamily}" FontSize="{DynamicResource EditorBodyFontSize}" />
+                    <TextBlock Text="LIBERA FX  Aa Bb 0123  煙・炎・水" TextWrapping="Wrap"
+                               FontFamily="{DynamicResource EditorCommentFontFamily}" FontSize="{DynamicResource EditorCommentFontSize}" />
+                </StackPanel>
+            </Border>
+            <Button Classes="editor-action" HorizontalAlignment="Left" Content="{DynamicResource Text.Editor.ResetFonts}"
+                    Click="OnResetFontsClick" />
+        </StackPanel>
+        </ScrollViewer>
+        </TabItem>
             <TabItem Header="{DynamicResource Text.Editor.Shortcuts}">
                 <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -151,6 +253,18 @@
                     </Grid>
                 </Grid>
             </TabItem>
+        <TabItem Header="{DynamicResource Text.History.Settings}">
+            <StackPanel Margin="10" Spacing="12">
+                <TextBlock Classes="editor-title" Text="{DynamicResource Text.History.Settings}" />
+                <TextBlock Text="{DynamicResource Text.History.CompressionHelp}" TextWrapping="Wrap" />
+                <CheckBox Content="{DynamicResource Text.History.Unlimited}" IsChecked="{Binding HistorySettings.Unlimited, Mode=TwoWay}" />
+                <TextBlock Text="{DynamicResource Text.History.Maximum}" />
+                <TextBox Width="140" HorizontalAlignment="Left" IsEnabled="{Binding !HistorySettings.Unlimited}"
+                         Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <TextBlock Text="{DynamicResource Text.History.LimitHelp}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding HistorySettings.Status}" TextWrapping="Wrap" />
+            </StackPanel>
+        </TabItem>
             <TabItem Header="{DynamicResource Text.Editor.Servers}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
@@ -228,9 +342,8 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource Text.Extensions.Plugins}">
-              <TabControl x:Name="PluginSettingsTabs">
-                <TabItem Header="{DynamicResource Text.Editor.Inspectors}">
+        <TabItem Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Extensions.Plugins}" />
+                <TabItem Classes="settings-child" Header="{DynamicResource Text.Editor.Inspectors}">
                 <ScrollViewer>
                     <StackPanel Margin="10" Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -312,7 +425,7 @@
                     </StackPanel>
                 </ScrollViewer>
                 </TabItem>
-                <TabItem Header="{DynamicResource Text.Extensions.Title}">
+                <TabItem Classes="settings-child" Header="{DynamicResource Text.Extensions.Title}">
                 <ScrollViewer>
                     <StackPanel Margin="10" Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -355,22 +468,8 @@
                     </StackPanel>
                 </ScrollViewer>
                 </TabItem>
-        <TabItem Header="{DynamicResource Text.History.Settings}">
-            <StackPanel Margin="10" Spacing="12">
-                <TextBlock Classes="editor-title" Text="{DynamicResource Text.History.Settings}" />
-                <TextBlock Text="{DynamicResource Text.History.CompressionHelp}" TextWrapping="Wrap" />
-                <CheckBox Content="{DynamicResource Text.History.Unlimited}" IsChecked="{Binding HistorySettings.Unlimited, Mode=TwoWay}" />
-                <TextBlock Text="{DynamicResource Text.History.Maximum}" />
-                <TextBox Width="140" HorizontalAlignment="Left" IsEnabled="{Binding !HistorySettings.Unlimited}"
-                         Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                <TextBlock Text="{DynamicResource Text.History.LimitHelp}" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding HistorySettings.Status}" TextWrapping="Wrap" />
-            </StackPanel>
-        </TabItem>
         </TabControl>
-            </TabItem>
-            </TabControl>
-        <viewsControls:IconButton Grid.Row="1"
+        <viewsControls:IconButton Grid.Row="2"
                 Classes="editor-tool"
                 HorizontalAlignment="Right"
                 Icon="Close"

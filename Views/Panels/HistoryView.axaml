@@ -64,10 +64,10 @@
                                         <StackPanel Spacing="1">
                                             <StackPanel Orientation="Horizontal" Spacing="4">
                                                 <viewsControls:EditorIconView Icon="Group" IsVisible="{Binding IsArchive}" />
-                                                <TextBlock Text="{Binding Description}" FontSize="11.5" FontWeight="Medium"
+                                                <TextBlock Text="{Binding Description}" FontSize="{DynamicResource EditorSmallFontSize}" FontWeight="Medium"
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding BranchName}" FontSize="10"
+                                            <TextBlock Text="{Binding BranchName}" FontSize="{DynamicResource EditorTinyFontSize}"
                                                        TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                         </StackPanel>

@@ -3234,6 +3234,8 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
   - Comment format `format` (`CommentFormat`): Plain text (0) — Options: Plain text / Markdown / HTML
   - Width `width` (`float`): `360`
   - Height `height` (`float`): `200`
+  - Font (empty = default) `fontFamily` (`string`): `""`
+  - Font size (0 = default) `fontSize` (`float`): `0`
   - Image `image` (`commentImage`): `""`
 
 <span id="family-1"></span>

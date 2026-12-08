@@ -116,9 +116,12 @@ and destinations. Both edits can be undone. Use the exact IDs returned by the gr
 
 ## Settings, layouts, and dialogs
 
+Settings lists its categories on the left and shows the selected one on the right. Type in **Search settings** to keep only the categories whose page mentions the words.
+
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
 | Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. |
+| Settings → Fonts | **Edit → Settings** | Choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
 | Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory and group asset directory. Switching profiles changes future discovery, not the contents of open graphs. |

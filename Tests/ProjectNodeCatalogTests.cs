@@ -182,7 +182,9 @@ internal static class ProjectNodeCatalogTests
         try
         {
             settings.Show();
-            settings.FindControl<TabControl>("SettingsTabs")!.SelectedIndex = 3;
+            var settingsTabs = settings.FindControl<TabControl>("SettingsTabs")!;
+            settingsTabs.SelectedItem = settingsTabs.Items.OfType<TabItem>().Single(item =>
+                item.Header?.ToString() == LiberaFx.Services.Settings.LocalizationService.Shared.Get("Editor.Projects"));
             Dispatcher.UIThread.RunJobs();
             var directory = settings.FindControl<TextBox>("NodeDirectoryBox")!;
             if (directory.Text != firstDirectory)
