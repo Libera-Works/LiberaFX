@@ -1,0 +1,107 @@
+# Sprites through materials
+
+Status: design, approved 2026-12-08 (quad model instances; cell rects plus time values). Implementation order: editor and package, then Unreal, Godot, Unity.
+
+## Goals
+
+- A renderer never takes a texture directly. A sprite's look is its **material**: a procedural material (ProceduralMaterial) or an engine content material (EngineMaterial). Textures are only material texture parameters.
+- The flipbook (sprite editor timeline) is applied by the material. Users do not wire normalized age or frame numbers by hand.
+- Renderer-to-material data uses **system custom-data channels** with a fixed meaning, read through named helper functions.
+
+## Finding that shapes the design
+
+Today, GPU sprites in Unreal are a post-process raster pass with Libera's own vertex and pixel shaders. Godot and Unity GPU sprites, and every CPU sprite, also use a Libera billboard shader. None of these paths can run an arbitrary engine material.
+
+The GPU Model Renderer, by contrast, already draws engine-native instances with user materials and no readback (Unreal GPU Scene, Godot MultiMesh buffer, Unity procedural instancing).
+
+**So a sprite becomes a model renderer drawing a built-in quad mesh.** The quad's instance transform comes from the sprite contract:
+
+    M = [right * size.x, up * size.y, normalize(cross(right, up)), position]
+
+This uses the same instance kernel, the same engine paths and the same material helpers as models. Sprites then sort, light and composite as engine translucency or opaque geometry, rather than drawing after tonemapping.
+
+## Custom-data channels
+
+| Channels | Meaning | Written by |
+|---|---|---|
+| 0-3 | color (RGBA) | every particle renderer |
+| 4-7 | current cell UV rect (u, v, width, height) | sprite with a flipbook |
+| 8-11 | next cell UV rect | sprite with a flipbook |
+| 12 | blend 0..1 (current → next) | sprite with a flipbook |
+| 13 | frame position (current frame index + fraction) | sprite with a flipbook |
+| 14 | frame count | sprite with a flipbook |
+| 15 | animation phase 0..1 (time in the timeline / duration, after looping) | sprite with a flipbook |
+| 16 | particle age in seconds | sprite |
+| 17 | normalized age 0..1 | sprite |
+| 18-31 | reserved for the system | — |
+| 32+ | user channels (the existing particle material links) | user |
+
+- Only the channels a renderer uses are allocated: 4 for a model, 18 for a sprite (a sprite without a flipbook writes a full-texture rect, blend 0, phase 0).
+- Cell **rects**, not cell indexes and a grid. Sprite editor cells are arbitrary rectangles, so the material needs no cell table and no rows or columns parameters.
+- **Time values (13-17)** let a user material drive the engine's own flipbook instead of Libera's rects, for example Unreal's `Flipbook` material function (Animation Phase = channel 15, rows and columns as material parameters) for a uniform grid sheet, or any custom time-based effect.
+- **Blend:** 0 when the timeline steps between frames. The fractional frame position when frame blending is on (for slow motion), so the material can crossfade two cells.
+- **Composition (multi-part sprites):** each visible part is drawn as its own quad instance, with its own part transform and its own cell rects.
+- **Engine storage:**
+  - Unreal: PerInstanceCustomData 0..N.
+  - Unity: the instance buffer, read by `LiberaGpuModel.hlsl`.
+  - Godot: channels 0-3 go to INSTANCE_CUSTOM. Channels 4 and up go to a per-instance data texture, read by the Libera include. This is a known Godot limitation, accepted for now.
+
+## Material helpers (one per engine, same names)
+
+- `LiberaColor()`: channels 0-3.
+- `LiberaFlipbookUV(quadUV, out uvA, out uvB, out blend)`: computes UVs from the two cell rects. The material samples its texture twice and blends.
+- `LiberaFlipbookSample(texture, quadUV)`: a convenience that does both samples and the blend.
+- `LiberaFlipbookPhase()`, `LiberaFramePosition()`, `LiberaAge()`, `LiberaNormalizedAge()`: the time values, for engine flipbook nodes and custom effects.
+- Unreal provides these as material functions (`MF_LiberaColor`, `MF_LiberaFlipbook`) reading PerInstanceCustomData. Godot provides a shader include and Unity an hlsl include.
+- The built-in Libera materials (the default sprite material and the procedural material) use the same helpers.
+- **No wire from the renderer to the material** (approved 2026-12-08). The Sprite renderer keeps one Material port; its sprite data is a renderer parameter edited by the Sprite editor. The renderer writes the channels; a material chooses to read them:
+  - Procedural Material gets reading nodes, not input ports: **Sprite Flipbook** (texture in → current frame, crossfaded with the next when Frame blending is on), **Sprite Flipbook UV** (uvA, uvB, blend), and **Sprite Time** (phase, frame position, frame count, age, normalized age). The existing grid FlipbookUV node stays as a separate, renderer-independent node.
+  - Engine materials use the material functions above.
+  - A material that reads nothing shows its whole texture.
+- **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Material node using `builtin:default-sprite-alpha` / `additive` with texture parameter `Texture`. A Procedural Material keeps its own texture.
+
+## Renderer definitions (authoring)
+
+- **One Sprite renderer per place:** CPU Sprite, GPU Sprite and Direct Sprite cards.
+  - Its `material` input takes EngineMaterial or ProceduralMaterial.
+  - With no material, the built-in default sprite material is used (a soft white dot, Alpha or Additive by the renderer's blend setting).
+  - With a material, the material decides blending.
+- The sprite editor data (cells, frames, composition, fps, loop, plus a new **frame blending** switch) stays on the Sprite renderer.
+  - The separate Sprite Animation renderers merge into Sprite: a Sprite without sprite data is a plain quad.
+  - The sprite editor still needs an image to cut cells. It previews the material's texture parameter, named on the renderer.
+- **Render Graph sprite contract:** position, right, up, size, color, as today. The flipbook values are computed from the timeline by the renderer (shader SDK code), not by user graphs. A later version may expose them as optional Render Graph outputs.
+- **Removed:**
+  - GPU flow `resourceId` / the `billboardTexture` resource, including the unused one in model programs.
+  - The CPU sprite `assetPath` texture and `builtin:white`.
+  - The old authoring nodes SpriteDraw, SpriteAnimation, SpriteComposition and ModelDraw (RibbonDraw stays).
+  - Samples move to materials.
+
+## Package and runtime
+
+- The renderer binding becomes `builtin:sprite` with:
+  - `material`: an engine material path, a procedural material id, or `builtin:default-sprite-alpha` / `builtin:default-sprite-additive`
+  - `spriteAnimation`: the prepared timeline, as today
+  - `frameBlend`
+- **GPU:** the instance kernel (gpu-model-instances) gets a sprite mode.
+  - Quad axes come from right, up and size.
+  - The timeline is evaluated per particle into channels 4-12.
+  - Composition parts expand to `capacity * parts` instances.
+- **CPU:** the CPU model path draws the quad and evaluates the timeline per particle.
+- The per-engine billboard shaders and the Unreal post-process billboard pass are deleted once nothing uses them.
+
+## Order
+
+1. Editor and package:
+   - merged Sprite renderer
+   - material input
+   - flipbook data and frame blending
+   - delivery changes
+   - removal of texture slots
+   - samples and docs
+2. Shader SDK:
+   - sprite mode of the instance kernel
+   - timeline evaluation
+   - material helper sources per engine
+3. Unreal: GPU sprites via GPU Scene quads, CPU sprites via the model path, material functions, built-in materials.
+4. Godot, then Unity.
+5. Delete the old billboard paths and the old authoring nodes.

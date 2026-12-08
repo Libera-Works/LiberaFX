@@ -83,7 +83,7 @@ public sealed class AssetReferenceIndex
                 if (GraphNodeDefinition.TryFind(node.Kind.Value, out var definition))
                 {
                     var handled = new HashSet<string>();
-                    if (RenderNodeSchema.IsRenderNode(definition!) || RenderNodeSchema.IsTextureOnlyDraw(definition!))
+                    if (RenderNodeSchema.IsRenderNode(definition!))
                     {
                         var effective = RenderNodeSchema.Effective(definition!, node.Parameters);
                         string Value(string id) => (node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value
@@ -116,7 +116,7 @@ public sealed class AssetReferenceIndex
                         }
                         foreach (var renderer in state.Program.Flow.Where(flow =>
                                      !state.IsFluid && flow.Kind == FlowKind.RenderSprite))
-                            Binding(state.RendererSettings.GetValueOrDefault(renderer.Id)?.Material ?? "builtin:unlit-alpha",
+                            Binding(state.RendererSettings.GetValueOrDefault(renderer.Id)?.Material ?? "builtin:default-sprite-alpha",
                                 "material", "GPU/" + renderer.Id + "/material");
                         handled.Add(GpuParticleEditorService.ParameterId);
                     }
@@ -169,7 +169,7 @@ public sealed class AssetReferenceIndex
 
     public static ReferenceResource FromBinding(string scope, string binding, string assetClass)
     {
-        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:unlit-alpha" or "builtin:unlit-additive" or "builtin:unlit-color")
+        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive" or "builtin:unlit-color")
             return new(binding, ReferenceResourceKind.Builtin, binding, assetClass, binding);
         try
         {

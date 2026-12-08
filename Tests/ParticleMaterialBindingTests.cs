@@ -104,7 +104,7 @@ internal static class ParticleMaterialBindingTests
         using var highRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(highSnapshot).RootRenderConfiguration);
         var highDescriptor = highRender.RootElement.GetProperty("cpuParticles")[0];
         var highSlots = highDescriptor.GetProperty("materialCustomSlots");
-        Require(highRender.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 6 && highSlots[0].GetInt32() == 63 && highSlots[1].GetInt32() == 60,
+        Require(highRender.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 8 && highSlots[0].GetInt32() == 63 && highSlots[1].GetInt32() == 60,
             "High source slots must be packed into renderer-local lanes.");
         Require(!highRender.RootElement.GetProperty("cpuParticles")[1].TryGetProperty("materialCustomSlots", out _), "One renderer's packing must not change another renderer.");
         VerifyUi(highSnapshot, highSystem.Id, highDraw.Id, read.Id, "WX");

@@ -32,8 +32,6 @@ public static class RenderNodeSchema
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
         definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "RibbonDraw");
 
-    public static bool IsTextureOnlyDraw(GraphNodeDefinition definition) => definition.TypeName == "CpuParticleSpriteAnimationDraw";
-
     public static int MaterialAssociation(RenderMaterialParameter parameter) =>
         parameter.Association == 0 && parameter.Index == -1 ? 2 : parameter.Association;
 
@@ -308,7 +306,7 @@ public static class RenderNodeSchema
 
     private static void ValidateMaterialPath(string? path)
     {
-        if (path == "builtin:unlit-color") return;
+        if (path is "builtin:unlit-color" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive") return;
         ValidateOptionalAssetPath(path);
     }
 

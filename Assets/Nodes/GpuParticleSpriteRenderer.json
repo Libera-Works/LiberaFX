@@ -20,7 +20,8 @@
       "type": "string",
       "defaultValue": "",
       "hidden": true
-    }
+    },
+    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" }
   ],
   "renderGraph": {
     "outputs": [

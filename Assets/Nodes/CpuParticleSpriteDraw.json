@@ -24,6 +24,9 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "spriteData", "name": "Sprite animation data", "type": "spriteData", "defaultValue": {}, "hidden": true },
+    { "id": "compositionData", "name": "Sprite composition data", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" },
     {
       "id": "blendMode",
       "name": "Blend (Alpha / Additive)",

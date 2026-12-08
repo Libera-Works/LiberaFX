@@ -48,12 +48,11 @@ Update runs for every living particle on every simulation step. The default grap
 
 ### 5. Renderers: choose how particles look
 
-The renderer cards come last. Select a renderer to set its material, blend mode (Alpha or Additive) and draw scale in the Inspector. Choose **+ Add Renderer** to add another:
+The renderer cards come last. Select a renderer to set its blend mode (Alpha or Additive), draw scale and frame blending in the Inspector. Its look comes from the material wired to its Material pin. Choose **+ Add Renderer** to add another:
 
 | Renderer | Draws |
 |---|---|
-| **CPU Sprite Renderer** | A camera-facing sprite per particle. |
-| **CPU Sprite Animation Renderer** | Sprites that play an animation made in the [Sprite editor](sprite-animation.md). |
+| **CPU Sprite Renderer** | A camera-facing quad per particle, drawn with its material. With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
 | **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies. See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
 
 [![Sprite renderer selected in the CPU Flow](images/editor/cpu-particles-draw-en.png)](images/editor/cpu-particles-draw-en.png)
@@ -153,15 +152,15 @@ CPU Particles can live inside Spawnable Groups, including nested ones. Each spaw
 
 ## Animate a texture sheet
 
-Use **CPU Sprite Animation Renderer** with an animation made in the Sprite editor. It supports any cell layout, frame order, per-frame durations, playback range, looping and layered parts.
+Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It supports any cell layout, frame order, per-frame durations, playback range, looping and layered parts.
 
-1. In the particle's Flow, choose **+ Add Renderer → CPU Sprite Animation Renderer**.
+1. In the particle's Flow, select the **CPU Sprite Renderer** card.
 2. Open **Window → Sprite Animation**, select the texture, and edit its cells and timeline. For an evenly spaced sheet, enter the cell size in **Grid (px)** and choose **Fill track from grid**.
-3. Select the renderer card and click **Apply to selected node** in the Sprite editor.
+3. Select the CPU Particle and click **Apply to selected node** in the Sprite editor. The animation is stored on the renderer. The texture goes into the renderer's material: the first texture of a wired Engine Material, or a new built-in **Sprite material** when nothing is wired.
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Animate particle textures](sprite-animation.md) for the full steps. Bind the same texture, with the same pixel size, in the engine; in Unreal the material also needs the parameters listed under [engine materials](engine-integration.md#engine-materials).
+See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample`, or the Sprite Flipbook node in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 ## Limits
 

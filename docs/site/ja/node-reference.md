@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 339 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 337 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,11 +50,11 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (10)](#family-14)
+  - [描画 (9)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (15)](#family-group-emitters)
   - [CPU パーティクル (58)](#family-group-cpu-particles)
-  - [GPU (7)](#family-2)
+  - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
@@ -2299,27 +2299,15 @@ title: 標準ノード図鑑
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-cpuparticlespriteanimationdraw"></span>
-#### CPU Sprite Animation Renderer
-
-`CpuParticleSpriteAnimationDraw` — 全生存 CPU パーティクルをバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
-
-- **入力:** Material `material`: `Material`
-- **出力:** なし
-- **設定と既定値:**
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-  - Sprite composition data `compositionData` (`string`): `""`
-  - 合成方式 `blendMode` (`string`): `"Alpha"`
-  - Draw scale `drawScale` (`float`): `1`
-
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — 全生存 CPU パーティクルをバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
+`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければ組み込みのソフトな点（Alpha / Additive）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **設定と既定値:**
+  - フレームブレンド `frameBlend` (`bool`): `false`
   - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
@@ -3234,21 +3222,15 @@ title: 標準ノード図鑑
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-gpuparticlespriteanimationrenderer"></span>
-#### GPU Sprite Animation Renderer
-
-`GpuParticleSpriteAnimationRenderer` — Sprite エディターで作ったスプライトアニメーションで、GPU Particle のスプライト描画ステップを描きます。各ビューでの四角形の配置は GPU Sprite Renderer と同じく Render Graph で決まり、その四角形の中にアニメーションのフレームとレイヤーを描きます。
-
-- **入力:** なし
-- **出力:** なし
-
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
-`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存パーティクルで評価されます。既定のグラフはカメラに正対します。
+`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle につないだマテリアル（Engine Material または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
 
 - **入力:** なし
 - **出力:** なし
+- **設定と既定値:**
+  - フレームブレンド `frameBlend` (`bool`): `false`
 
 
 <span id="category-tools"></span>

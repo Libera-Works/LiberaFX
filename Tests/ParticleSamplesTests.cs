@@ -26,7 +26,7 @@ internal static class ParticleSamplesTests
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 var cpuDraw = render.RootElement.GetProperty("cpuParticles")[0];
-                if (cpuDraw.GetProperty("assetPath").GetString() != "builtin:procedural-material" ||
+                if (cpuDraw.GetProperty("material").GetString() != "builtin:procedural-material" ||
                     cpuDraw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty)
                     throw new InvalidOperationException(name + " requires its procedural glow material.");
             }

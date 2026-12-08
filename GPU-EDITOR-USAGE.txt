@@ -80,7 +80,8 @@ program, contain at most 16 containers/1 MiB and exclude unspawned Spawnable
 Group templates. Playback-only updates do not resend GPU programs.
 Declared texture resources require explicit resourceAssetPaths bindings to
 native Unreal texture assets. Missing bindings are rejected, not silently
-replaced with a white texture. The current starter declares billboardTexture.
+replaced with a white texture. Render steps take no texture: sprites are drawn
+with the GPU Particle's material (or the built-in sprite material).
 The isolated preview owns transient validated assets/components; user level
 actors and saved Content assets are not modified by live edits.
 gpu_runtime_status reads actual engine feedback for an explicitly selected

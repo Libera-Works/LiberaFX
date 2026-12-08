@@ -65,7 +65,9 @@ public static class AssetReferenceTests
         Require(unknown.Kind == ReferenceResourceKind.Unknown, "Unknown bindings cannot be declared missing or resolved.");
         var gpuGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var gpu = GpuParticleEditorService.Create(gpuGraph);
-        var resource = GpuParticleEditorService.ReadState(gpu).Program.Resources.Single();
+        // A GPU sprite has no texture resource of its own; declare a plain Texture2D for the index check.
+        var resource = new ResourceDeclaration { Id = "plainTexture", Kind = ResourceKind.Texture2D };
+        GpuParticleEditorService.Apply(gpuGraph, gpu.Id, [new() { Action = "resource", Resource = resource }]);
         GpuParticleEditorService.AssignTextureResource(gpuGraph, gpu,
             new("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal"), resource.Id);
         var flowAsset = new EngineAsset("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal");
@@ -82,7 +84,7 @@ public static class AssetReferenceTests
         var gpuIndex = new AssetReferenceIndex([new(first.Resource, gpuGraph.CreateSnapshot())]);
         Require(gpuIndex.Uses.Count(use => use.Target.Binding == "/Game/Textures/Flow.Flow") == 2 &&
                 gpuIndex.Uses.Any(use => use.Parameter == "GPU/flowMap") &&
-                gpuIndex.Uses.Any(use => use.Target.Binding == "builtin:unlit-alpha"),
+                gpuIndex.Uses.Any(use => use.Target.Binding == "builtin:default-sprite-alpha"),
             "GPU Texture2D/FlowMap declarations and actual renderer materials must be indexed separately.");
     }
 

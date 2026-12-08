@@ -15,7 +15,6 @@ namespace LiberaFx.Services.Compilation;
 public static partial class CpuParticleCompilation
 {
     private static readonly Guid SpriteDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000004");
-    private static readonly Guid SpriteAnimationDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000064");
     private static readonly Guid ModelDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000080");
 
     public static GraphSnapshot LowerEmitters(GraphSnapshot graph)

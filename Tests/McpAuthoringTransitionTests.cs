@@ -139,11 +139,11 @@ internal static class McpAuthoringTransitionTests
             var cpu = await Create("CpuParticle");
             using (await Call("libera_graph_enter", new { nodeId = cpu })) { }
             var cpuDraw = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpriteDraw").Id;
-            Require(graph.GetNode(cpuDraw).Definition.Parameters.Where(p => !p.Hidden).All(p => p.Id is "blendMode" or "drawScale"),
+            Require(graph.GetNode(cpuDraw).Definition.Parameters.Where(p => !p.Hidden).All(p => p.Id is "blendMode" or "drawScale" or "frameBlend"),
                 "CPU Draw must expose only material rendering controls.");
             var beforeSprite=graph.CreateSnapshot();
             string animDraw;
-            using (var created = await Call("libera_graph_create_node", new { kind = "CpuParticleSpriteAnimationDraw", x = 720, y = 260 }))
+            using (var created = await Call("libera_graph_create_node", new { kind = "CpuParticleSpriteDraw", x = 720, y = 260 }))
                 animDraw = created.RootElement.GetProperty("id").GetString()!;
             var cell=new SpriteAnimationCell(Guid.NewGuid(),"White",0,0,1,1);
             var sprite=new SpriteAnimationData {TextureWidth=1,TextureHeight=1,Fps=4,Cells=[cell],
@@ -153,7 +153,7 @@ internal static class McpAuthoringTransitionTests
             using (var compiled=await Call("libera_graph_compile_spawnable",new { }))
             {
                 using var render=JsonDocument.Parse(Convert.FromBase64String(compiled.RootElement.GetProperty("rootRenderConfigurationBase64").GetString()!));
-                Require(render.RootElement.GetProperty("cpuParticleVersion").GetInt32()==4 &&
+                Require(render.RootElement.GetProperty("cpuParticleVersion").GetInt32()==8 &&
                     render.RootElement.GetProperty("cpuParticles").EnumerateArray().Any(p =>
                         p.TryGetProperty("spriteAnimation", out var sa) && sa.ValueKind == JsonValueKind.Object &&
                         sa.GetProperty("partCount").GetInt32()==1),

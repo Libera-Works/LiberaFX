@@ -143,7 +143,7 @@ internal static partial class Program
                 Reject(p with { Resources = [new() { Id = "billboardTexture", Width = uint.MaxValue, Height = uint.MaxValue }] }, "ResourceSize");
                 Reject(p with { Resources = [new() { Id = "billboardTexture", Width = 1, Height = 0 }] }, "ResourceSize");
                 Reject(p with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.StorageTexture2D }] }, "UnsupportedResource");
-                Reject(p with { Resources = [] }, "UndefinedResource");
+                Reject(p with { Flow = p.Flow.Select(f => f.Kind == FlowKind.RenderSprite ? f with { Resource = "missingTexture" } : f).ToList() }, "UndefinedResource");
                 Reject(p with { Flow = [new() { Id = "future", Kind = FlowKind.ComputePass }] }, "UnsupportedPass");
                 Reject(p with { Flow = p.Flow.AsEnumerable().Reverse().ToList() }, "FlowOrder");
                 Reject(p with { Flow = [new() { Id = "bad", Kind = FlowKind.Update, Kernel = "spawn" }] }, "StageMismatch");

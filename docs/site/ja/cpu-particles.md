@@ -54,7 +54,6 @@ translation_url: /cpu-particles/
 | Renderer | 描くもの |
 |---|---|
 | **CPU Sprite Renderer** | パーティクルごとにカメラを向くスプライト。 |
-| **CPU Sprite Animation Renderer** | [Sprite エディター](sprite-animation.md)で作ったアニメーションを再生するスプライト。 |
 | **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
@@ -156,15 +155,15 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 
 ## テクスチャシートをアニメーションさせる
 
-**CPU Sprite Animation Renderer** に、Sprite エディターで作ったアニメーションを適用します。セルの並び・フレームの順番・フレームごとの長さ・再生範囲・ループ・重ねたパーツを自由に作れます。
+**CPU Sprite Renderer** に、Sprite エディターで作ったアニメーションを適用します。セルの並び・フレームの順番・フレームごとの長さ・再生範囲・ループ・重ねたパーツを自由に作れます。
 
-1. パーティクルの Flow で **+ 描画 (Renderer) を追加 → CPU Sprite Animation Renderer** を選びます。
+1. パーティクルの Flow で **CPU Sprite Renderer** のカードを選びます。
 2. **ウィンドウ → スプライトアニメーション** を開き、テクスチャを選んでセルとタイムラインを編集します。等間隔のシートなら **Grid (px)** にセルの大きさを入れ、**グリッドからトラックへ自動配置** を選びます。
-3. 描画カードを選び、Sprite エディターの **選択ノードに適用** をクリックします。
+3. CPU Particle を選び、Sprite エディターの **選択ノードに適用** をクリックします。アニメーションはレンダラーに保存され、テクスチャはレンダラーのマテリアルに入ります（つないだ Engine Material の最初のテクスチャ。何もつないでいなければ、組み込みの **Sprite マテリアル** を新しく作ります）。
 4. エフェクトを再生します。新しいパーティクルはそれぞれ自分のアニメーションを始め、エフェクトを一時停止・スローにするとアニメーションも止まる・遅くなります。ループしないクリップは最後のフレームで止まります。
 5. もう一度編集するには、描画を選んで **選択ノードの設定を読み込む** を選びます。
 
-詳しい手順は[パーティクルのアニメーション](sprite-animation.md)を参照してください。エンジンでも同じピクセルサイズの同じテクスチャを割り当てます。Unreal では、マテリアルに[エンジンのマテリアル](engine-integration.md#engine-materials)にあるパラメーターも必要です。
+詳しい手順は[パーティクルのアニメーション](sprite-animation.md)を参照してください。組み込みの Sprite マテリアルはそのままアニメーションを再生します。自作のマテリアルは、レンダラーのフリップブックの値を読む（`LiberaFlipbookSample`、または Procedural Material の Sprite Flipbook ノード）と再生し、読まなければテクスチャ全体を表示します。**フレームブレンド** をオンにすると、スローモーション時にコマ間をなめらかにつなぎます。
 
 ## 制限
 

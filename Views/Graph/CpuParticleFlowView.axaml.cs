@@ -228,7 +228,7 @@ public partial class CpuParticleFlowView : UserControl
             .Concat(GraphNodeDefinition.Find(TopologyLayer.DrawKind) is { } ribbon ? [ribbon] : [])
             .DistinctBy(d => d.Kind)
             .Where(d => d.Card(context) is not null)
-            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 : d.TypeName == "CpuParticleSpriteAnimationDraw" ? 1 :
+            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 :
                 CpuParticleSchema.IsRibbonRenderer(d.Kind) ? 3 : 2)
             .ThenBy(d => Label(d.Card(context)!), StringComparer.CurrentCultureIgnoreCase)
             .ToArray();

@@ -66,20 +66,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         {
             if (!IsCpuSpriteDraw) return string.Empty;
             var hasMaterial = _workspace.Connections.Any(c => c.Target == this && c.TargetPortId == "material");
-            var isSpriteAnim = Definition.TypeName == "CpuParticleSpriteAnimationDraw" ||
-                Parameters?.FirstOrDefault(p => p.Id == "spriteAnimationEnabled")?.Value.ValueKind == JsonValueKind.True;
-            var texSrc = Parameters?.FirstOrDefault(p => p.Id == "textureSource")?.Value;
-            var srcLabel = hasMaterial ? "Material Pin" :
-                isSpriteAnim ? "Sprite Animation" :
-                texSrc is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var mode)
-                    ? mode switch { 1 => "Builtin: White", 2 => "Builtin: Radial Glow", _ => "Texture" }
-                    : Definition.Name;
             var blend = Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value.GetString() ?? "Alpha";
-            var flip = Parameters?.FirstOrDefault(p => p.Id == "flipbookEnabled")?.Value.ValueKind == JsonValueKind.True;
-            if (!flip) return $"{srcLabel} • {blend}";
-            var cols = Parameters?.FirstOrDefault(p => p.Id == "atlasColumns")?.Value.GetInt32() ?? 1;
-            var rows = Parameters?.FirstOrDefault(p => p.Id == "atlasRows")?.Value.GetInt32() ?? 1;
-            return $"{srcLabel} • {blend} • Flipbook {cols}x{rows}";
+            var animated = Parameters?.FirstOrDefault(p => p.Id == "spriteData")?.Value is { ValueKind: JsonValueKind.Object } data &&
+                data.EnumerateObject().Any();
+            var summary = hasMaterial ? "Material Pin" : $"Built-in • {blend}";
+            return animated ? summary + " • Flipbook" : summary;
         }
     }
     public bool IsVisibilityToggleable => PreviewVisibilityFilter.IsToggleable(Definition.Kind);

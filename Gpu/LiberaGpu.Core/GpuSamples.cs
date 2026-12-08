@@ -197,12 +197,12 @@ public static class GpuSamples
             Id = "sampleEmitter",
             Capacity = capacity,
             Kernels = [spawn, update],
-            Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }],
+            Resources = [],
             Flow =
             [
                 new() { Id="spawnStep",Kind=FlowKind.Spawn,Kernel="spawn",SpawnShape=new() },
                 new() { Id="updateStep",Kind=FlowKind.Update,Kernel="update" },
-                new() { Id="renderStep",Kind=FlowKind.RenderSprite,Resource="billboardTexture" }
+                new() { Id="renderStep",Kind=FlowKind.RenderSprite }
             ]
         };
     }

@@ -13,7 +13,8 @@ static void Reject(Action action)
     throw new Exception("Invalid binding accepted.");
 }
 
-var program = GpuSamples.CreateEmitter();
+// Sprites take textures from their materials; declare a texture to exercise explicit texture bindings.
+var program = GpuSamples.CreateEmitter() with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] };
 var paths = new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T_Spark.T_Spark" };
 var bundle = UnrealGpuExporter.Compile(program, paths);
 var compiled = GpuCompiler.Compile(program);
@@ -33,10 +34,10 @@ Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> {
 var whitePaths = new Dictionary<string, string> { ["billboardTexture"] = "builtin:white" };
 var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
 var whiteBundle = UnrealGpuExporter.Compile(program, whitePaths,
-    [new(renderId, Material: "builtin:unlit-additive", SizeScale: 100)]);
+    [new(renderId, Material: "builtin:default-sprite-additive", SizeScale: 100)]);
 var whiteJson = JsonNode.Parse(UnrealGpuExporter.Serialize(whiteBundle))!;
 Check(whiteJson["textures"]![0]!["objectPath"]!.GetValue<string>() == "builtin:white", "explicit white token");
-Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:unlit-additive" &&
+Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:default-sprite-additive" &&
     whiteJson["rendererBindings"]![0]!["sizeScale"]!.GetValue<float>() == 100, "actual draw presets");
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "builtin:unknown" }));
 Reject(() => UnrealGpuExporter.Compile(program, whitePaths, []));

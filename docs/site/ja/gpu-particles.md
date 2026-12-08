@@ -11,7 +11,7 @@ title: GPU パーティクル制作
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Tab`、または右クリック **Add GPU node...**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
-- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Sprite Animation Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Ribbon のカードを選び、インスペクターで ◆ トポロジーを選びます。最初は何も選ばれていません。GPU のトレイルは最大 1,000,000 パーティクル、1 本あたり 1,024 点まで扱えます。
+- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Ribbon のカードを選び、インスペクターで ◆ トポロジーを選びます。最初は何も選ばれていません。GPU のトレイルは最大 1,000,000 パーティクル、1 本あたり 1,024 点まで扱えます。
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
@@ -133,9 +133,9 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 
 ## Spriteエディターのアニメーションとパーツ合成を使う
 
-**GPU Sprite Animation Renderer** を追加し、**ウィンドウ → スプライトアニメーション** でセル・コマの順番・コマごとの長さ・パーツを作ります。GPU Particle を選んで **選択ノードに適用** を押してください。再編集は **選択ノードの設定を読み込む** で行えます。アニメーション用のカーネルを自分で組む必要はありません。
+**ウィンドウ → スプライトアニメーション** でセル・コマの順番・コマごとの長さ・パーツを作ります。GPU Particle を選んで **選択ノードに適用** を押すと、アニメーションは GPU Sprite Renderer に、テクスチャは GPU Particle につないだマテリアル（何もなければ新しく作る組み込みの Sprite マテリアル）に入ります。再編集は **選択ノードの設定を読み込む** で行えます。アニメーション用のカーネルを自分で組む必要はありません。
 
-各パーティクルは自分の経過時間からアニメーションを再生します。重ねたパーツは、パーティクルを増やさずに各パーティクルの中でキーと順番を保ちます（パーツが多いほど描画の負荷は増えます）。FPS・再生範囲・ループは Sprite エディターの設定を使います。エンジンでも同じピクセルサイズの同じテクスチャを割り当ててください。
+各パーティクルは自分の経過時間からアニメーションを再生します。重ねたパーツは、パーティクルを増やさずに各パーティクルの中でキーと順番を保ちます（パーツが多いほど描画の負荷は増えます）。FPS・再生範囲・ループは Sprite エディターの設定を使います。アニメーションはマテリアルが再生します（組み込みの Sprite マテリアルはそのまま再生）。スローモーション時にコマ間をなめらかにつなぐには、GPU Sprite Renderer の **フレームブレンド** をオンにします。
 
 ## カーネルを編集する
 

@@ -20,17 +20,13 @@ public static class ResourceAssignment
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrWhiteSpace(parameterId);
-        if (!RenderNodeSchema.IsRenderNode(node.Definition) && !RenderNodeSchema.IsTextureOnlyDraw(node.Definition))
+        if (!RenderNodeSchema.IsRenderNode(node.Definition))
         {
             return null;
         }
         if (parameterId == "assetPath" && node.Definition.TypeName != "GpuParticle")
             return new(node.Id, ResourceTargetKind.RenderAsset, parameterId,
                 LocalizationService.Shared.Get("Resources.RenderTarget", node.Name));
-        if (RenderNodeSchema.IsTextureOnlyDraw(node.Definition))
-        {
-            return null;
-        }
         if (RenderNodeSchema.TryGetMaterialSlot(parameterId, out var slot) &&
             RenderNodeSchema.ReadMaterials(node.Definition, node.Parameters).Any(material => material.Slot == slot))
             return new(node.Id, ResourceTargetKind.RenderMaterial, parameterId,
@@ -60,7 +56,7 @@ public static class ResourceAssignment
             targets.AddRange(GpuParticleEditorService.TextureResources(GpuParticleEditorService.ReadState(node))
                 .Select(resource => new ResourceAssignmentTarget(node.Id, ResourceTargetKind.GpuTexture,
                     resource.Id, LocalizationService.Shared.Get("Resources.GpuTarget", resource.Id))));
-        if (!RenderNodeSchema.IsRenderNode(node.Definition) && !RenderNodeSchema.IsTextureOnlyDraw(node.Definition))
+        if (!RenderNodeSchema.IsRenderNode(node.Definition))
         {
             return targets;
         }
@@ -68,10 +64,6 @@ public static class ResourceAssignment
         if (asset.AssetClass == expected && node.Definition.TypeName is not ("GpuParticle" or "EngineMaterial"))
             targets.Add(new(node.Id, ResourceTargetKind.RenderAsset, "assetPath",
                 LocalizationService.Shared.Get("Resources.RenderTarget", node.Name)));
-        if (RenderNodeSchema.IsTextureOnlyDraw(node.Definition))
-        {
-            return targets;
-        }
         if (asset.AssetClass == "material")
         {
             var materials = RenderNodeSchema.ReadMaterials(node.Definition, node.Parameters);

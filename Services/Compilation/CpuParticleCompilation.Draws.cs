@@ -48,13 +48,12 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != SpriteAnimationDrawTypeId &&
-                        renderer.TypeId != ModelDrawTypeId))
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with CPU Particle Sprite Draw or CPU Particle Sprite Animation Draw.");
+                        "Replace it with a CPU Sprite Renderer or a CPU Model Renderer.");
                 }
             }
         }
@@ -81,15 +80,7 @@ public static partial class CpuParticleCompilation
                     ParticleModelPayload.Create(draw, resources, modelScope)) { RendererId = draw.Id };
             }
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
-            var isSpriteAnim = GraphNodeDefinition.Find(draw.Kind)!.TypeId == SpriteAnimationDrawTypeId;
-            var path = "builtin:white";
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
-            if (isSpriteAnim && OptionalParam("assetPath") is { ValueKind: JsonValueKind.String } spritePath)
-            {
-                path = spritePath.GetString() ?? "builtin:white";
-                path = resources?.ResolvePath(draw.Id, "assetPath", "texture", path, scope) ?? path;
-                if (path != "builtin:white") EngineAssetPath.Validate(path);
-            }
 
             var materialEdge = system.ChildGraph.Connections.SingleOrDefault(e =>
                 e.TargetNodeId == draw.Id && e.TargetPortId == "material");
@@ -166,16 +157,19 @@ public static partial class CpuParticleCompilation
                     };
                 }).ToArray();
 
-            if (proceduralMaterial is not null) path = "builtin:procedural-material";
             var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
-            var spriteAnimation = isSpriteAnim ? ParticleSpriteAnimation.Compile(
-                SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
-                SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default)) : null;
-            if (path.Length == 0 || blend is not ("Alpha" or "Additive") || scale <= 0)
+            if (blend is not ("Alpha" or "Additive") || scale <= 0)
             {
-                throw new InvalidDataException("CPU Sprite Draw needs Alpha/Additive blend and positive draw scale.");
+                throw new InvalidDataException("CPU Sprite Renderer needs Alpha/Additive blend and positive draw scale.");
             }
+            // The quad's look is its material only (sprite-materials.md): a Procedural Material, an Engine
+            // Material, or the built-in soft dot of the blend mode. The flipbook plays in the material.
+            var path = SpriteMaterial.Resolve(proceduralMaterial is not null, engineMaterialNode is not null, blend!);
+            var spriteAnimation = ParticleSpriteAnimation.Compile(
+                SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
+                SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default));
+            var frameBlend = OptionalParam("frameBlend") is { ValueKind: JsonValueKind.True };
             var rows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
@@ -188,6 +182,7 @@ public static partial class CpuParticleCompilation
                 textures.Length > 0 ? textures : null,
                 inputs.Length > 0 ? inputs : null)
             {
+                FrameBlend = frameBlend,
                 RendererId = draw.Id,
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
             };
@@ -206,7 +201,7 @@ public static partial class CpuParticleCompilation
 
     private sealed record CpuParticleDrawDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
-        [property: JsonPropertyName("assetPath")] string AssetPath,
+        [property: JsonPropertyName("material")] string Material,
         [property: JsonPropertyName("blendMode")] string BlendMode,
         [property: JsonPropertyName("drawScale")] double DrawScale,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
@@ -218,6 +213,8 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Textures,
         [property: JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Inputs)
     {
+        /// <summary>Crossfade between frames (the flipbook blend channel follows the fractional frame).</summary>
+        [JsonPropertyName("frameBlend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FrameBlend { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }
@@ -274,13 +271,9 @@ public static partial class CpuParticleCompilation
                 declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
         }
-        // 7: model renderers (kind "model").
-        root["cpuParticleVersion"] = draws!.AsArray().Any(d => d?["kind"]?.GetValue<string>() == "model") ? 7 :
-            draws.AsArray().Any(d => d?["materialCustomSlots"] is not null) ? 6 : draws.AsArray().Any(d =>
-            d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||
-            d?["materials"] is not null) ? 5 :
-            draws.AsArray().Any(d => d?["spriteAnimation"] is not null) ? 4 :
-            draws.AsArray().Any(d => d?["drawMatrixRowNodeIds"] is not null) ? 2 : 1;
+        // 8: sprites are quads drawn with a material ("material" replaces the texture "assetPath");
+        // prerelease, so older versions are not read (version-policy).
+        root["cpuParticleVersion"] = 8;
         root["cpuParticles"] = draws;
         var result=JsonSerializer.SerializeToUtf8Bytes(root);
         if (result.Length>4*1024*1024) throw new InvalidDataException("CPU particle render configuration exceeds 4 MiB.");

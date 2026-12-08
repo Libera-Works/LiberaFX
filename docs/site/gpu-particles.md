@@ -11,7 +11,7 @@ Use **GPU Particle** for large particle fields. Double-click it to open its Flow
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
 - **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with Quick Search (`Tab`, or right-click **Add GPU node...**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
-- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Sprite Animation Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. Select a ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
+- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. Select a ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
@@ -146,15 +146,18 @@ checkmark. Capacity limits the particle storage; it is not an emission rate.
 
 ## Use Sprite editor animation and layered parts
 
-Add a **GPU Sprite Animation Renderer**, then open **Window → Sprite Animation** and
-author the cells, frame order, durations or layered parts. Select the GPU Particle
-and choose **Apply to selected node**. **Load selected node settings** reopens the
-authored data. No animation kernel needs to be built by hand.
+Open **Window → Sprite Animation** and author the cells, frame order, durations or
+layered parts. Select the GPU Particle and choose **Apply to selected node**: the
+animation goes on its GPU Sprite Renderer and the texture into the material wired to
+the GPU Particle (a new built-in Sprite material when nothing is wired).
+**Load selected node settings** reopens the authored data. No animation kernel needs
+to be built by hand.
 
 Each particle plays the animation from its own age. Layered parts keep their
 keys and order inside each particle without adding more particles, though more
 parts mean more drawing work. The editor's range, loop and FPS control playback.
-Bind the same texture, with the same pixel size, in the engine.
+The material plays the animation (the built-in Sprite material does so by itself);
+turn on **Frame blending** on the GPU Sprite Renderer to crossfade frames in slow motion.
 
 ## Edit a kernel
 

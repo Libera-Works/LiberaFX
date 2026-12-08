@@ -522,7 +522,7 @@ public static class CpuParticleCompilationTests
         var restored = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms), "CPU payload must survive package serialization.");
         using var scene = JsonDocument.Parse(restored.RootRenderConfiguration);
-        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 1 &&
+        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 8 &&
             scene.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1,
             "CPU batch scene metadata must be present.");
         var stageIds = graph.Nodes.Single(Cpu).ChildGraph!.Nodes
@@ -550,9 +550,9 @@ public static class CpuParticleCompilationTests
                 Cells = [cell],
                 Frames = [new SpriteAnimationFrame(Guid.NewGuid(), cell.Id, 1)]
             };
-            var animationDraw = Node("CpuParticleSpriteAnimationDraw",
-                Parameter("assetPath", "string", "builtin:white"),
+            var animationDraw = Node("CpuParticleSpriteDraw",
                 Parameter("spriteData", "spriteData", animation),
+                Parameter("frameBlend", "bool", true),
                 Parameter("blendMode", "string", "Additive"),
                 Parameter("drawScale", "float", 2d));
             var supported = testGraph with
@@ -567,20 +567,24 @@ public static class CpuParticleCompilationTests
             {
                 var root = renderScene.RootElement;
                 var draws = root.GetProperty("cpuParticles");
-                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 4 && draws.GetArrayLength() == 2,
-                    "The two supported CPU renderer kinds must retain their existing render format.");
+                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 8 && draws.GetArrayLength() == 2,
+                    "Both CPU Sprite renderers must be delivered.");
                 Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[0].GetProperty("drawScale").GetDouble() == 1 &&
                     draws[0].GetProperty("blendMode").GetString() == "Alpha" &&
+                    draws[0].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&
+                    !draws[0].TryGetProperty("assetPath", out _) && !draws[0].TryGetProperty("frameBlend", out _) &&
                     draws[0].GetProperty("spriteAnimation").ValueKind == JsonValueKind.Null,
                     "CPU Sprite Draw metadata changed.");
                 Require(draws[1].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[1].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[1].GetProperty("drawScale").GetDouble() == 2 &&
                     draws[1].GetProperty("blendMode").GetString() == "Additive" &&
+                    draws[1].GetProperty("material").GetString() == "builtin:default-sprite-additive" &&
+                    draws[1].GetProperty("frameBlend").GetBoolean() &&
                     draws[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
-                    "CPU Sprite Animation Draw metadata changed.");
+                    "A CPU Sprite renderer with sprite data must deliver its animation and frame blending.");
             }
 
             // Register a real project definition, not an unrecognized string that
@@ -633,7 +637,7 @@ public static class CpuParticleCompilationTests
                         Require(ex.Message.Contains(definition.QualifiedName, StringComparison.Ordinal) &&
                             ex.Message.Contains(unsupportedDraw.Id.ToString("D"), StringComparison.Ordinal) &&
                             ex.Message.Contains("Replace", StringComparison.Ordinal) &&
-                            ex.Message.Contains("CPU Particle Sprite Draw", StringComparison.Ordinal),
+                            ex.Message.Contains("CPU Sprite Renderer", StringComparison.Ordinal),
                             "The unsupported renderer diagnostic must identify the type, node and replacement: " + ex.Message);
                         return;
                     }
@@ -780,7 +784,7 @@ public static class CpuParticleCompilationTests
         var package = SpawnableGroupPackage.Compile(MatrixFixture());
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var scene = render.RootElement;
-        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 2 &&
+        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 8 &&
             scene.GetProperty("cpuParticles")[0].GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "CPU Draw Matrix must automatically select the matching scene format and retain all four row bindings.");
         Span<byte> id = stackalloc byte[16];
@@ -819,7 +823,7 @@ public static class CpuParticleCompilationTests
         using (var render = JsonDocument.Parse(cpuPkg.RootRenderConfiguration))
         {
             var root = render.RootElement;
-            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 5, "CPU particle materials require version 5.");
+            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 8, "CPU particle materials use version 8.");
             var item = root.GetProperty("cpuParticles")[0];
             Require(item.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "CPU particle must emit proceduralMaterial.");
             Require(!item.TryGetProperty("materials", out _),
@@ -841,8 +845,8 @@ public static class CpuParticleCompilationTests
         }
         using var gpuPayload = JsonDocument.Parse(gpuPkg.RootGpuPrograms);
         var rb = gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
-        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindingsVersion").GetInt32() == 5,
-            "GPU particle materials use rendererBindingsVersion 5 (Render Graph sprites).");
+        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindingsVersion").GetInt32() == 6,
+            "GPU particle materials use rendererBindingsVersion 6 (material sprites).");
         Require(rb.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "GPU particle must emit proceduralMaterial.");
         Require(!rb.TryGetProperty("materials", out _), "Procedural GPU material must exclude engine material slots.");
         var engineGpuGraph = new GraphSnapshot([engineMat, gpu], [new(engineMat.Id, gpu.Id, "proceduralMaterial", "value")]);

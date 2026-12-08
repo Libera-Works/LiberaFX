@@ -528,8 +528,9 @@ internal static class Fluid2DAuthoringTests
         using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
         {
             var root = payload.RootElement;
+            // Sprites take textures only through materials (sprite-materials.md), so a generated texture
+            // resource no longer consumes the fluid's output; its binding itself is still preserved.
             Require(root.GetProperty("version").GetInt32() == 4 &&
-                !root.GetProperty("fluidPrograms")[0].GetProperty("automaticPlane").GetBoolean() &&
                 root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources")
                     .GetProperty("billboardTexture").GetProperty("producerNodeId").GetGuid() == producer.Id,
                 "Generated outputs must preserve producer identity and suppress the automatic plane through current manifest fields.");

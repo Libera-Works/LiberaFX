@@ -244,13 +244,10 @@ public partial class GpuWorkspaceView : UserControl
             var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
             spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite));
             addRendererFlyout.Items.Add(spriteItem);
-            // Same renderers as CPU: Sprite, Sprite Animation and Ribbon (a ◆ topology, picked in the Inspector).
+            // Same renderers as CPU: Sprite, Model and Ribbon (a ◆ topology, picked in the Inspector).
             var ribbonCard = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle);
             var ribbonItem = new MenuItem { Header = resourceText.Get(ribbonCard?.DisplayNameKey ?? "Particle.Ribbon.Gpu") };
             ribbonItem.Click += (_, _) => Run(() => AddRibbon(vm));
-            var animationItem = new MenuItem { Header = resourceText.Get("Gpu.SpriteAnimationAdd") };
-            animationItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation));
-            addRendererFlyout.Items.Add(animationItem);
             // Model: an engine model at each particle, drawn with engine instancing and the model's own materials.
             var modelCard = GraphNodeDefinition.Find(GpuRenderGraph.ModelRendererKind)?.Card(RendererCardContext.GpuParticle);
             var modelItem = new MenuItem { Header = resourceText.Get(modelCard?.DisplayNameKey ?? "RenderGraph.Node.GpuModel") };

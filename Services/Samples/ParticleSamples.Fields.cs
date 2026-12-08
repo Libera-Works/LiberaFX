@@ -60,7 +60,6 @@ public static partial class ParticleSamples
         root.Add(GpuParticleEditorService.FluidKind.Value, "Smoke in the wind", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(new GpuEditorState
             {
-                ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
                 RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) },
                 Fluid2D = fluid, FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
             }, GpuParticleEditorService.Json)));

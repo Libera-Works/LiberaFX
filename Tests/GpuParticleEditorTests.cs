@@ -65,38 +65,31 @@ internal static class GpuParticleEditorTests
             "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");
     }
 
-    /// <summary>GPU offers the same Sprite / Sprite Animation renderer pair as CPU.</summary>
+    /// <summary>GPU offers the same Sprite / Model renderers as CPU; a renderer switch keeps its node and graph.</summary>
     private static void GpuSpriteAnimationRendererChecks(GraphWorkspaceViewModel graph, GpuWorkspaceViewModel vm, Guid container)
     {
         var before = vm.State.Program.Flow.Count;
-        vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation);
+        vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Sprite);
         var flow = vm.State.Program.Flow.Last();
         var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
         var renderer = GpuRenderGraph.Renderer(gpu.ChildGraph, flow.Id);
-        Check(vm.State.Program.Flow.Count == before + 1 &&
-            vm.State.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.SpriteAnimation &&
-            renderer?.Kind == GpuRenderGraph.SpriteAnimationRendererKind &&
-            GpuParticleEditorService.RendererTypeName(vm.State, flow) == "GPU Sprite Animation Renderer",
-            "Adding a GPU Sprite Animation renderer creates its own renderer node type");
+        Check(vm.State.Program.Flow.Count == before + 1 && flow.Resource is null &&
+            vm.State.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
+            renderer?.Kind == GpuRenderGraph.SpriteRendererKind &&
+            GpuParticleEditorService.RendererTypeName(vm.State, flow) == "GPU Sprite Renderer",
+            "Adding a GPU Sprite renderer creates its renderer node, with no texture of its own");
         GpuRenderGraph.Validate(gpu);
-        Check(GpuRenderGraph.Compile(renderer!, vm.State).Outputs.Count == 5,
-            "The GPU Sprite Animation renderer uses the same Sprite Render Graph contract");
-        // Edit the graph, switch to Sprite: the node is retargeted and keeps the authored graph.
-        var edited = renderer! with { ChildGraph = renderer.ChildGraph! with { Connections = renderer.ChildGraph.Connections
-            .Where(e => e.TargetPortId != "right").ToArray() } };
-        var owner = graph.GetNode(container);
-        owner.SetChildGraphValue(owner.ChildGraph! with { Nodes = owner.ChildGraph.Nodes.Select(n => n.Id == edited.Id ? edited : n).ToArray() });
-        vm.Edit(new() { Action = "renderer", NodeId = flow.Id, SpriteRenderer = GpuSpriteRenderer.Sprite });
+        Check(GpuRenderGraph.Compile(renderer!, vm.State).Outputs.Count == 5, "The GPU Sprite renderer uses the Sprite Render Graph contract");
+        vm.Edit(new() { Action = "renderer", NodeId = flow.Id, SpriteRenderer = GpuSpriteRenderer.Model });
         var switched = GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)!;
-        Check(switched.Id == renderer.Id && switched.Kind == GpuRenderGraph.SpriteRendererKind &&
-            switched.ChildGraph!.Connections.Count == edited.ChildGraph!.Connections.Count,
-            "Switching the GPU renderer type keeps its node and Render Graph");
+        Check(switched.Id == renderer!.Id && switched.Kind == GpuRenderGraph.ModelRendererKind,
+            "Switching the GPU renderer type keeps its node");
         graph.History.Undo();
         Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)?.Kind ==
-            GpuRenderGraph.SpriteAnimationRendererKind, "Renderer type switch is undoable");
+            GpuRenderGraph.SpriteRendererKind, "Renderer type switch is undoable");
         vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id });
         Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id) is null,
-            "Removing the step removes its GPU Sprite Animation renderer");
+            "Removing the step removes its GPU Sprite renderer");
     }
 
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -150,8 +143,9 @@ internal static class GpuParticleEditorTests
         {
             Program = program with
             {
+                Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }],
                 Flow = program.Flow.Select(flow => flow.Id == "renderStep"
-                    ? flow with { Kind = FlowKind.ComputePass }
+                    ? flow with { Kind = FlowKind.ComputePass, Resource = "billboardTexture" }
                     : flow).ToList()
             }
         });
@@ -270,8 +264,7 @@ internal static class GpuParticleEditorTests
             Check(GpuParticleEditorService.IsStateValue(legacy), $"A saved version {version} GPU ribbon state must still load.");
             var state = GpuParticleEditorService.ReadState([new(GpuParticleEditorService.ParameterId, "gpuState", legacy)], Guid.NewGuid());
             var sprite = state.Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
-            Check(state.Program.Version == 1 && state.Program.Flow.Count == 3 && sprite.Resource == "billboardTexture" &&
-                state.Program.Resources.Single().Id == "billboardTexture" && state.ResourceAssetPaths["billboardTexture"] == "builtin:white" &&
+            Check(state.Program.Version == 1 && state.Program.Flow.Count == 3 && sprite.Resource is null &&
                 (version == 2 ? sprite.Id == "privateRibbon" : sprite.Id == "sharedSprite" && state.RendererSettings[sprite.Id].Name == "Sparks"),
                 $"A version {version} GPU ribbon reads back as the default billboard.");
             Check(GpuParticleEditorService.Diagnostics(state).Count == 0 && GpuParticleEditorService.Compile(state).Capacity == 128,
@@ -348,8 +341,9 @@ internal static class GpuParticleEditorTests
         using var vm = new GpuWorkspaceViewModel(graph, container.Id);
         Check(vm.Kernel is null && vm.State.Program.Flow.Count == 3, "GPU flow starter");
         var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderSprite);
-        Check(vm.State.ResourceAssetPaths[render.Resource!] == "builtin:white" &&
-            vm.State.RendererSettings[render.Id].SizeScale == 1, "New GPU starter uses canonical metres and binds a builtin billboard");
+        Check(render.Resource is null && vm.State.ResourceAssetPaths.Count == 0 &&
+            vm.State.RendererSettings[render.Id] is { SizeScale: 1, Material: "builtin:default-sprite-alpha" },
+            "New GPU starter uses canonical metres and the built-in sprite material, with no texture of its own");
         var spawn = vm.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn);
         Check(spawn.SpawnShape?.Kind == GpuSpawnShapeKind.Point,
             "New GPU Spawn explicitly exposes Point independently of the billboard renderer");
@@ -385,22 +379,17 @@ internal static class GpuParticleEditorTests
                 { Kind: GpuSpawnShapeKind.Sphere, Radius: 2.5, HalfExtents: [1, 1, 1] },
             "Redo restores the authored GPU Spawn shape and parameters");
         history.Undo();
-        vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:unlit-additive", SizeScale = 120 });
+        vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:default-sprite-additive", SizeScale = 120 });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
-        Check(rendererDelivery.RendererBindingsVersion == 5 &&
-            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:unlit-additive", SizeScale: 120,
+        Check(rendererDelivery.RendererBindingsVersion == 6 &&
+            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-additive", SizeScale: 120,
                 RenderGraph: { Stride: 15, Outputs.Count: 5 } },
             "Authored GPU material and draw size reach live/export renderer bindings with the compiled Render Graph");
         GpuRenderGraphChecks(graph, container.Id, render.Id);
         history.Undo();
         Check(vm.State.RendererSettings[render.Id] == new GpuRendererSettings(SizeScale: 1),
             "GPU renderer configuration is undoable");
-        GpuParticleEditorService.AssignBillboardTexture(graph, graph.GetNode(container.Id),
-            new EngineAsset("/Game/Textures/T_Test.T_Test", "T_Test", "texture", "Unreal"));
-        Check(vm.State.ResourceAssetPaths[render.Resource!] == "/Game/Textures/T_Test.T_Test",
-            "Content texture assignment updates GPU billboard binding");
-        history.Undo();
-        Check(vm.State.ResourceAssetPaths[render.Resource!] == "builtin:white", "Undo restores the prior GPU texture");
+        Check(render.Resource is null && vm.State.Program.Resources.Count == 0, "A GPU sprite step has no texture of its own (textures come through the material)");
         vm.Edit(new() { Action = "flow-remove", NodeId = render.Id });
         vm.AddFlow(FlowKind.RenderSprite);
         Check(vm.TryCompile(out _), "Removed billboard can be re-added with valid texture binding");

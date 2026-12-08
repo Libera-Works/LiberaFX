@@ -162,15 +162,14 @@ internal static class CpuParticleFlowTests
             Pump();
             var rendererMenu = (MenuFlyout)addRendererBtn.Flyout!;
             var animItem = rendererMenu.Items.OfType<MenuItem>()
-                .Single(m => m.Tag is GraphNodeDefinition { TypeName: "CpuParticleSpriteAnimationDraw" });
-            Require((string?)animItem.Header == "CPU Sprite Animation Renderer",
-                "The animation renderer menu must use the renderer display name.");
+                .Single(m => m.Tag is GraphNodeDefinition { TypeName: "CpuParticleSpriteDraw" });
+            Require((string?)animItem.Header == "CPU Sprite Renderer",
+                "The sprite renderer menu must use the renderer display name.");
             animItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             rendererMenu.Hide();
             Pump();
-            Require(graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 2 &&
-                graph.Nodes.Any(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteAnimationDraw"),
-                "Picking Sprite Animation Draw from + Add Renderer must add CpuParticleSpriteAnimationDraw.");
+            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw") == 2,
+                "Picking the Sprite renderer from + Add Renderer must add a second CpuParticleSpriteDraw.");
             Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleInputMaterial") == 2,
                 "Adding a second Renderer must automatically create and wire a second CpuParticleInputMaterial.");
             graph.NavigateToGraph(0);
@@ -179,7 +178,7 @@ internal static class CpuParticleFlowTests
             var materialPorts = cpuNode.Definition.InputPorts?.Where(p => p.PortType is "Material" or "ProceduralMaterial").ToArray() ?? [];
             Require(materialPorts.Length == 2 && materialPorts[0].Name != materialPorts[1].Name &&
                 materialPorts.Any(p => p.Name.Contains("#1", StringComparison.Ordinal)) &&
-                materialPorts.Any(p => p.Name.Contains("CPU Sprite Animation Renderer #2", StringComparison.Ordinal)),
+                materialPorts.Any(p => p.Name.Contains("CPU Sprite Renderer #2", StringComparison.Ordinal)),
                 "Adding a second Renderer must expose 2 distinctly named ProceduralMaterial input ports on the parent CpuParticle node.");
             graph.EnterGraph(cpuNode);
             Pump();

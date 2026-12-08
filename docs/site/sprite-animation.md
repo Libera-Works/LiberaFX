@@ -36,7 +36,7 @@ The large area edits cells, the right side previews a frame, and the bottom cont
 ## 4. Preview and apply
 
 1. Play the track and check **Frame preview**. Select a frame to inspect its crop.
-2. Check that the engine texture and source dimensions match, then choose **Apply to selected node**.
+2. Check that the engine texture and source dimensions match, then choose **Apply to selected node**. The animation is stored on the particle's Sprite renderer; the texture goes into its material (the first texture of a wired Engine Material, or a new built-in Sprite material when nothing is wired). A Procedural Material keeps its own texture.
 3. Preview the effect in the connected engine. Check both the first particle and later particles: each should begin its own animation when born.
 
 **Check:** reopen the particle's settings with **Load selected node settings**. The cells, frame order, durations and playback range should be restored.
@@ -47,7 +47,7 @@ If applying is unavailable, select the intended compatible node again and check 
 
 Use **Arrange parts** when a frame needs multiple cells, such as a core and a halo. Add parts, arrange their transforms and keys, then preview the composition before applying it. This is different from a simple grid flipbook, which selects one regularly spaced atlas cell at a time.
 
-Both CPU and GPU particles support Sprite editor animations and compositions in the matching release SDK. CPU particles use the drawing-stage settings; GPU particles use the billboard renderer. See [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for rendering and format limits.
+Both CPU and GPU particles support Sprite editor animations and compositions in the matching release SDK. Both play them through the Sprite renderer's material: the built-in Sprite material does so by itself, and your own material does when it reads the flipbook values (`LiberaFlipbookSample` or the Sprite Flipbook node). Frame blending on the renderer crossfades frames in slow motion. See [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for rendering and format limits.
 
 ## Next steps
 

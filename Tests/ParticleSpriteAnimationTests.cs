@@ -254,7 +254,7 @@ internal static class ParticleSpriteAnimationTests
                 var root = json.RootElement;
                 var animation = gpu ? root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")
                     : root.GetProperty("cpuParticles")[0].GetProperty("spriteAnimation");
-                Require((gpu ? root.GetProperty("version").GetInt32() : root.GetProperty("cpuParticleVersion").GetInt32()) == 4 &&
+                Require((gpu ? root.GetProperty("version").GetInt32() == 4 : root.GetProperty("cpuParticleVersion").GetInt32() == 8) &&
                     animation.GetProperty("partCount").GetInt32() == compiled.PartCount &&
                     animation.GetProperty("values").EnumerateArray().Select(x => x.GetDouble()).SequenceEqual(compiled.Values),
                     "CPU/GPU sprite package does not contain the same authored playback data.");
@@ -267,24 +267,21 @@ internal static class ParticleSpriteAnimationTests
                 if (gpu)
                 {
                     var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
-                    // Applying a sprite animation turns the GPU Sprite renderer into a Sprite Animation renderer, as on CPU.
-                    Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.SpriteAnimation &&
-                        GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteAnimationRendererKind,
-                        "Applying a sprite animation must select the GPU Sprite Animation renderer.");
-                    GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2, SpriteRenderer = GpuSpriteRenderer.Sprite }]);
+                    // Sprite data stays on the GPU Sprite renderer; the texture went into the wired material.
+                    Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
+                        GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,
+                        "Applying a sprite animation keeps the GPU Sprite renderer.");
+                    GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2 }]);
                     var disabled = GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id];
-                    Require(disabled.Renderer == GpuSpriteRenderer.Sprite && (layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null),
+                    Require(layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null,
                         "Changing GPU renderer settings discarded the authored animation.");
-                    Require(GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,
-                        "Switching to the GPU Sprite renderer must retarget its renderer node.");
                     var legacyPackage = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
                     using (var legacy = JsonDocument.Parse(legacyPackage.RootGpuPrograms))
                     {
-                        var manifest = legacy.RootElement;
-                        var renderer = manifest.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
-                        Require(manifest.GetProperty("version").GetInt32() == 4 &&
-                            !renderer.TryGetProperty("spriteAnimation", out _),
-                            "A plain GPU Sprite renderer must omit sprite animation from the GPU manifest.");
+                        var renderer = legacy.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
+                        Require(renderer.GetProperty("material").GetString() == "builtin:engine-material" &&
+                            renderer.GetProperty("textures")[0].GetProperty("path").GetString() == asset.Path,
+                            "The GPU sprite must draw with its material, which holds the sprite texture.");
                     }
                     if (directory is not null && !layered)
                     {

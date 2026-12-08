@@ -42,7 +42,7 @@ public sealed class GpuParticleMcpTools
             "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
             "fluid3d-settings", "resource-plan", "resource-plan-reset" },
-        billboardMaterials = new[] { "builtin:unlit-alpha", "builtin:unlit-additive" },
+        billboardMaterials = new[] { "builtin:default-sprite-alpha", "builtin:default-sprite-additive" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {
@@ -52,8 +52,8 @@ public sealed class GpuParticleMcpTools
             position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
             flow = "{id,kind,kernel?,resource?}", capacity = "uint",
             resource = "{id,kind,width,height,flowMap?}", assetPath = "Engine asset reference or builtin:white for billboards. For FlowMap2D select a Texture2D; linear RG data is recommended.",
-            material = "Billboard preset for renderer, or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
-            spriteRenderer = "Sprite or SpriteAnimation, for flow-add of a RenderSprite step or renderer; SpriteAnimation draws the Sprite editor animation (same renderer types as CPU)",
+            material = "Built-in sprite material for renderer when no material is wired (default-sprite-alpha/additive), or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
+            spriteRenderer = "Sprite or Model, for flow-add of a RenderSprite step or renderer. A Sprite draws a quad with the GPU Particle's material (its Sprite editor animation plays in the material); render steps take no texture resource",
             fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
             fluid3D = "Replacement Fluid3DSettings (forces and worldForces included) for fluid3d-settings on a Fluid3D node.",
             field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs or fields.fluid3DOutputs.",

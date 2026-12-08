@@ -22,24 +22,20 @@ public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<G
 public static class GpuRenderGraph
 {
     public const string SpriteRendererName = "GpuParticleSpriteRenderer";
-    public const string SpriteAnimationRendererName = "GpuParticleSpriteAnimationRenderer";
     public const string ModelRendererName = "GpuParticleModelRenderer";
     public const string FlowIdParameter = "flowId";
 
     public static GraphNodeKind SpriteRendererKind => GraphNodeDefinition.All.Single(item =>
         item.Namespace == "LiberaFx" && item.TypeName == SpriteRendererName).Kind;
 
-    public static GraphNodeKind SpriteAnimationRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == SpriteAnimationRendererName).Kind;
 
     public static GraphNodeKind ModelRendererKind => GraphNodeDefinition.All.Single(item =>
         item.Namespace == "LiberaFx" && item.TypeName == ModelRendererName).Kind;
 
-    /// <summary>Renderer node kind for a render step, from its renderer type (Sprite, Sprite Animation or Model).</summary>
+    /// <summary>Renderer node kind for a render step, from its renderer type (Sprite or Model).</summary>
     public static GraphNodeKind RendererKind(GpuEditorState state, string flowId) =>
         state.RendererSettings.GetValueOrDefault(flowId)?.Renderer switch
         {
-            GpuSpriteRenderer.SpriteAnimation => SpriteAnimationRendererKind,
             GpuSpriteRenderer.Model => ModelRendererKind,
             _ => SpriteRendererKind
         };
@@ -62,7 +58,7 @@ public static class GpuRenderGraph
     /// <summary>
     /// Keeps one renderer node per sprite flow step: missing renderers get the default Render
     /// Graph, renderers of removed steps are deleted, and existing Render Graphs are preserved.
-    /// A renderer whose type changed (Sprite / Sprite Animation) is retargeted with its graph.
+    /// A renderer whose type changed (Sprite / Model) is retargeted with its graph.
     /// </summary>
     public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner)
     {

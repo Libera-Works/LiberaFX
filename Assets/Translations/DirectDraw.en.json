@@ -6,7 +6,6 @@
   "DirectDraw.Flow.Summary": "Draws one item at the Draw Matrix with each renderer. There is no emission or update. Each renderer card opens its Render Graph.",
   "DirectDraw.Ribbon.Detail": "Draws the point list wired to its Points pin on the Direct Draw node; the Render Graph places each point.",
   "DirectDraw.Renderer.CpuParticleSpriteDraw": "Direct Sprite Renderer",
-  "DirectDraw.Renderer.CpuParticleSpriteAnimationDraw": "Direct Sprite Animation Renderer",
   "DirectDraw.Renderer.CpuParticleModelDraw": "Direct Model Renderer",
   "DirectDraw.Renderer.RibbonDraw": "Direct Ribbon Renderer"
 }

@@ -65,7 +65,6 @@
   "Gpu.Uniform.emitterRow2": "Emitter Matrix Row 2",
   "Gpu.Uniform.emitterRow3": "Emitter Matrix Row 3",
   "Gpu.SharedSpriteAdd": "GPU Sprite Renderer",
-  "Gpu.SpriteAnimationAdd": "GPU Sprite Animation Renderer",
   "Gpu.Input.a": "A",
   "Gpu.Input.b": "B",
   "Gpu.Input.value": "Value",

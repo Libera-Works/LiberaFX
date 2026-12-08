@@ -17,12 +17,16 @@ namespace LiberaFx.Services.Gpu;
 public sealed record GpuPosition(double X, double Y);
 public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
 /// <summary>
-/// GPU renderer types of a render step, matching the CPU Sprite, Sprite Animation and Model renderers.
-/// A Model step draws the engine model of its GPU Model Renderer with engine instancing.
+/// GPU renderer types of a render step, matching the CPU Sprite and Model renderers.
+/// A Sprite step draws a quad with its material (the flipbook of its sprite data plays in the material);
+/// a Model step draws the engine model of its GPU Model Renderer with engine instancing.
 /// </summary>
-public enum GpuSpriteRenderer { Sprite, SpriteAnimation, Model }
-/// <summary>Per sprite step settings. Sprite animation data is used only by the Sprite Animation renderer.</summary>
-public sealed record GpuRendererSettings(string Material = "builtin:unlit-alpha", double SizeScale = 1,
+public enum GpuSpriteRenderer { Sprite, Model }
+/// <summary>
+/// Per sprite step settings. Material is the built-in sprite material used when the GPU Particle has no
+/// material wired (default-sprite-alpha / additive). Sprite data animates the quad through the material.
+/// </summary>
+public sealed record GpuRendererSettings(string Material = "builtin:default-sprite-alpha", double SizeScale = 1,
     SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,
     GpuSpriteRenderer Renderer = GpuSpriteRenderer.Sprite)
 {
@@ -139,7 +143,6 @@ public static class GpuParticleEditorService
         flow.Kind != FlowKind.RenderSprite ? RendererTypeName(flow.Kind) :
         state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer switch
         {
-            GpuSpriteRenderer.SpriteAnimation => "GPU Sprite Animation Renderer",
             GpuSpriteRenderer.Model => "GPU Model Renderer",
             _ => RendererTypeName(flow.Kind)
         };
@@ -194,7 +197,6 @@ public static class GpuParticleEditorService
     } : new()
     {
         Program = GpuSamples.CreateEmitter() with { Id = "gpu_" + id.ToString("N") },
-        ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
         RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
     };
     internal static GpuEditorState ReadState(IReadOnlyList<NodeParameterSnapshot>? parameters, Guid id, GraphNodeKind? kind = null)
@@ -251,22 +253,17 @@ public static class GpuParticleEditorService
                     continue;
                 }
                 if (kind != "RenderSprite") continue;
-                if (shared) flow["resource"] = "billboardTexture";
-                if (flow["id"]?.GetValue<string>() is { } id && flow["resource"]?.GetValue<string>() == "billboardTexture") sprites.Add(id);
+                flow.Remove("resource");
+                if (shared && flow["id"]?.GetValue<string>() is { } id) sprites.Add(id);
             }
             if (ribbonFlow is not null && !flowNodes.OfType<System.Text.Json.Nodes.JsonObject>().Any(flow => flow["kind"]?.GetValue<string>() == "RenderSprite"))
             {
-                flowNodes.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = ribbonFlow, ["kind"] = "RenderSprite", ["resource"] = "billboardTexture" });
+                flowNodes.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = ribbonFlow, ["kind"] = "RenderSprite" });
                 sprites.Add(ribbonFlow);
             }
         }
         if (sprites.Count != 0)
         {
-            if (programNode["resources"] is not System.Text.Json.Nodes.JsonArray resources) programNode["resources"] = resources = [];
-            if (!resources.OfType<System.Text.Json.Nodes.JsonObject>().Any(resource => resource["id"]?.GetValue<string>() == "billboardTexture"))
-                resources.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "billboardTexture", ["kind"] = "Texture2D" });
-            if (state["resourceAssetPaths"] is not System.Text.Json.Nodes.JsonObject paths) state["resourceAssetPaths"] = paths = [];
-            if (!paths.ContainsKey("billboardTexture")) paths["billboardTexture"] = "builtin:white";
             if (state["rendererSettings"] is not System.Text.Json.Nodes.JsonObject settings) state["rendererSettings"] = settings = [];
             foreach (var sprite in sprites)
                 if (!settings.ContainsKey(sprite))
@@ -360,7 +357,7 @@ public static class GpuParticleEditorService
                 state.ResourceAssetPaths.Count > 64 || state.ResourceAssetPaths.Any(r => r.Value is null || r.Value.Length > 4096) ||
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
-                    r.Value.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive") ||
+                    r.Value.Material is not ("builtin:default-sprite-alpha" or "builtin:default-sprite-additive") ||
                     !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000 ||
                     !Enum.IsDefined(r.Value.Renderer)))
                 return false;
@@ -389,30 +386,11 @@ public static class GpuParticleEditorService
     }
 #endif
 
-    public static IReadOnlyList<ResourceDeclaration> BillboardTextures(GpuEditorState state)
-    {
-        if (state.IsFluid)
-        {
-            return [];
-        }
-        var ids = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite)
-            .Select(f => f.Resource).ToHashSet();
-        return state.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D && ids.Contains(r.Id)).ToArray();
-    }
     public static IEnumerable<ResourceDeclaration> TextureResources(GpuEditorState state) =>
         !state.IsFluid ? state.Program.Resources.Where(resource =>
             resource.Kind is ResourceKind.Texture2D or ResourceKind.FlowMap2D) : [];
 
 #if !LIBERAFX_CONVERTER
-    public static void AssignBillboardTexture(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset)
-    {
-        if (asset.AssetClass != "texture") throw new ArgumentException("Select a texture asset.");
-        PreviewAssetStore.ValidateAssetPath(asset.Path);
-        var resources = BillboardTextures(ReadState(node));
-        if (resources.Count != 1) throw new InvalidOperationException("Select the texture resource inside the GPU workspace.");
-        AssignTextureResource(graph, node, asset, resources[0].Id);
-    }
-
     public static void AssignTextureResource(GraphWorkspaceViewModel graph, GraphNodeViewModel node,
         EngineAsset asset, string resourceId)
     {
@@ -647,8 +625,8 @@ public static class GpuParticleEditorService
             var current = state.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             state.RendererSettings[flow.Id] = current with {Material=edit.Material ?? current.Material,SizeScale=edit.SizeScale ?? current.SizeScale,
                 Renderer=edit.SpriteRenderer ?? current.Renderer};
-            // A Model step takes textures only through its materials: it keeps no texture of its own.
-            if (state.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Model && flow.Resource is not null)
+            // Renderers take textures only through their materials: a render step keeps no texture of its own.
+            if (flow.Resource is not null)
                 p.Flow[p.Flow.IndexOf(flow)] = flow with { Resource = null };
             return state;
         }
@@ -664,9 +642,9 @@ public static class GpuParticleEditorService
                 if (flow.Kind != FlowKind.RenderSprite)
                     throw new ArgumentException("A sprite renderer type applies only to a GPU sprite step.");
                 state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: spriteRenderer);
-                if (spriteRenderer == GpuSpriteRenderer.Model && flow.Resource is not null)
-                    throw new ArgumentException("A GPU Model step has no texture of its own; its materials supply textures.");
             }
+            if (flow.Kind == FlowKind.RenderSprite && flow.Resource is not null)
+                throw new ArgumentException("A GPU render step has no texture of its own; its material supplies textures.");
             if (edit.Kernel is { } kernel) p.Kernels.Add(kernel);
             return state;
         }

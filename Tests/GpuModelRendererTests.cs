@@ -77,7 +77,7 @@ public static class GpuModelRendererTests
             SpawnableGroupPackage.Compile(bad);
             throw new InvalidOperationException("A Model step with its own texture was packaged.");
         }
-        catch (InvalidDataException) { }
+        catch (Exception error) when (error is InvalidDataException or GpuValidationException) { }
         Console.WriteLine("GPU Model Renderer tests passed.");
     }
 }

@@ -41,7 +41,6 @@ public static partial class ParticleSamples
         {
             var state = new GpuEditorState
             {
-                ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
                 RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
             };
             if (name == "GpuCurl100k")
@@ -253,7 +252,6 @@ public static partial class ParticleSamples
         var particles = new GpuEditorState
         {
             Program = GpuSamples.CreateFluidVelocityParticles(producer),
-            ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
             RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
         };
         var gpuParticles = root.Add("GpuParticle", "Particles following fluid", (GpuParticleEditorService.ParameterId, "gpuState",
@@ -291,7 +289,6 @@ public static partial class ParticleSamples
                 (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(new GpuEditorState
                 {
                     Program = program,
-                    ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
                     RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
                 }, GpuParticleEditorService.Json)));
             var texture = root.Add("ProceduralTexture", "Glow texture");

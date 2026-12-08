@@ -164,7 +164,8 @@ internal static partial class Program
                 metadata.GetProperty("kernels")[0].GetProperty("flowMapResourceIds")[0].GetString() == "wind map/flow",
                 "Backend metadata carries the resource meaning and per-kernel binding");
             using var textureMetadataDocument = JsonDocument.Parse(
-                LiberaGpu.Core.GpuCompiler.Compile(LiberaGpu.Core.GpuSamples.CreateEmitter())
+                LiberaGpu.Core.GpuCompiler.Compile(LiberaGpu.Core.GpuSamples.CreateEmitter() with
+                    { Resources = [new() { Id = "plainTexture", Kind = LiberaGpu.Core.ResourceKind.Texture2D }] })
                     .ExportMetadataJson());
             Check(!textureMetadataDocument.RootElement.GetProperty("resources")[0].TryGetProperty("flowMap", out _),
                 "Ordinary Texture2D metadata omits optional FlowMap settings for Unreal import");

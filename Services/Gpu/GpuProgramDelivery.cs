@@ -24,6 +24,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Model { get; init; }
+    /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FrameBlend { get; init; }
 }
 /// <summary>
 /// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
@@ -626,8 +629,8 @@ public static class GpuProgramDeliveryService
         var rendererBindings = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite).Select(f =>
         {
             var settings = state.RendererSettings.GetValueOrDefault(f.Id) ?? new GpuRendererSettings();
-            // Only the Sprite Animation renderer animates; a plain Sprite renderer draws the whole texture.
-            var sprite=settings.Renderer==GpuSpriteRenderer.SpriteAnimation
+            // A Sprite renderer with sprite data plays it through its material; without it the quad shows the whole material.
+            var sprite=settings.Renderer==GpuSpriteRenderer.Sprite
                 ? ParticleSpriteAnimation.Compile(settings.SpriteAnimation,settings.SpriteComposition) : null;
             sprite?.ValidateGpuPrecision();
             var hasMaterials = drawMaterials?.Materials.Length > 0;
@@ -635,10 +638,10 @@ public static class GpuProgramDeliveryService
             var renderer = GpuRenderGraph.Renderer(child, f.Id) ?? throw new InvalidDataException(
                 $"GPU sprite step '{f.Id}' of node '{nodeId:D}' has no GPU Sprite Renderer with a Render Graph.");
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
+            if (f.Resource is not null)
+                throw new InvalidDataException($"GPU render step '{f.Id}' of node '{nodeId:D}' must not reference a texture; connect a material instead (sprite-materials.md).");
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
-                if (f.Resource is not null)
-                    throw new InvalidDataException($"GPU Model step '{f.Id}' of node '{nodeId:D}' must not reference a texture; its materials supply textures.");
                 // A model at each live particle: the model description of a model draw, placed by the Render Graph.
                 var scope = resources?.GetInstancePath(renderer.Id, []) ?? [];
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
@@ -646,25 +649,29 @@ public static class GpuProgramDeliveryService
                     Model = ParticleModelPayload.Create(renderer, resources, scope)
                 };
             }
-            return new GpuRendererBinding(f.Id, "builtin:sprite", settings.Material, settings.SizeScale,
+            var material = proceduralMaterial is not null ? SpriteMaterial.Procedural
+                : drawMaterials is not null ? SpriteMaterial.Engine : settings.Material;
+            return new GpuRendererBinding(f.Id, "builtin:sprite", material, settings.SizeScale,
                 sprite,
-                proceduralTexture,
-                proceduralMaterial is { } material && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
-                    ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, material) : proceduralMaterial,
+                null,
+                proceduralMaterial is { } procedural && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
+                    ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, procedural) : proceduralMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                 drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
-                renderGraph);
+                renderGraph)
+            {
+                FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True
+            };
         }).ToArray();
         if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite) ||
             rendererBindings.Any(binding => !double.IsFinite(binding.SizeScale) || binding.SizeScale <= 0 ||
                 binding.SizeScale > 10000 ||
-                (binding.Materials is null &&
-                 binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive" or "builtin:procedural-material" or "builtin:procedural-texture"))))
+                binding.Renderer == "builtin:sprite" && !SpriteMaterial.IsValid(binding.Material)))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // Version 5: a binding is "builtin:sprite" or "builtin:model" (with its model) and carries its compiled
-        // Render Graph (4 was the removed private Ribbon carrier).
-        const int bindingsVersion = 5;
+        // Version 6: a sprite binding is a quad drawn with its material (default-sprite-alpha/additive,
+        // procedural-material or engine-material) and no texture resource; "builtin:model" carries its model.
+        const int bindingsVersion = 6;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,

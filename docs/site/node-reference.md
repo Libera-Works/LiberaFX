@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 339 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 337 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,11 +50,11 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (10)](#family-14)
+  - [Rendering (9)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (58)](#family-group-cpu-particles)
-  - [GPU (7)](#family-2)
+  - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -2299,27 +2299,15 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-cpuparticlespriteanimationdraw"></span>
-#### CPU Sprite Animation Renderer
-
-`CpuParticleSpriteAnimationDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
-
-- **Inputs:** Material `material`: `Material`
-- **Outputs:** None
-- **Settings and defaults:**
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-  - Sprite composition data `compositionData` (`string`): `""`
-  - Blend mode `blendMode` (`string`): `"Alpha"`
-  - Draw scale `drawScale` (`float`): `1`
-
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
+`CpuParticleSpriteDraw` — Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a built-in soft dot (Alpha or Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Settings and defaults:**
+  - Frame blending `frameBlend` (`bool`): `false`
   - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
@@ -3234,21 +3222,15 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-gpuparticlespriteanimationrenderer"></span>
-#### GPU Sprite Animation Renderer
-
-`GpuParticleSpriteAnimationRenderer` — Draws the GPU Particle's sprite flow step with the sprite animation created in the Sprite editor. Its Render Graph places each quad in each view, like the GPU Sprite Renderer; the animation frame and layers are applied within that quad.
-
-- **Inputs:** None
-- **Outputs:** None
-
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
-`GpuParticleSpriteRenderer` — Draws the GPU Particle's sprite flow step. Its Render Graph is compiled to GPU bytecode and evaluated for every live particle in each view; the default graph faces the camera.
+`GpuParticleSpriteRenderer` — Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material wired to the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
 
 - **Inputs:** None
 - **Outputs:** None
+- **Settings and defaults:**
+  - Frame blending `frameBlend` (`bool`): `false`
 
 
 <span id="category-tools"></span>

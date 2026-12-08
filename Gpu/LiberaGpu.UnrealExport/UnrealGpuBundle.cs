@@ -25,7 +25,7 @@ public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, byte[] 
 public sealed record UnrealGpuTextureBinding(string Id, string ObjectPath);
 public sealed record UnrealGpuRendererBinding(
     string FlowId, string Renderer = "builtin:sprite",
-    string Material = "builtin:unlit-alpha", float SizeScale = 1)
+    string Material = "builtin:default-sprite-alpha", float SizeScale = 1)
 {
     /// <summary>The compiled Render Graph (Render-stage packet). Source exports use the default Sprite graph.</summary>
     public UnrealGpuRenderGraph? RenderGraph { get; init; }
@@ -86,10 +86,10 @@ public static class UnrealGpuExporter
         {
             if (binding is null || !renderFlowIds.Contains(binding.FlowId) || !seen.Add(binding.FlowId) ||
                 binding.Renderer != "builtin:sprite" ||
-                binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive") ||
+                binding.Material is not ("builtin:default-sprite-alpha" or "builtin:default-sprite-additive") ||
                 !float.IsFinite(binding.SizeScale) || binding.SizeScale <= 0 || binding.SizeScale > 10000)
                 throw new ArgumentException("Exactly one renderer binding per RenderSprite flow is required: " +
-                    "builtin:sprite, builtin:unlit-alpha/additive, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
+                    "builtin:sprite, builtin:default-sprite-alpha/additive, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
                     nameof(rendererBindings));
         }
         if (seen.Count != renderFlowIds.Count)
