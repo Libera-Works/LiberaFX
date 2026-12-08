@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "28cb1aeb-6aa6-4b11-8c23-ffc0e7740372",
+      "Id": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
       "Name": "Smoke in the wind",
       "Kind": "Fluid2D",
       "X": 0,
@@ -713,10 +713,10 @@
       "SignalKeys": null
     },
     {
-      "Id": "2334839e-7b5e-4dd4-871a-1a6abf73610d",
+      "Id": "846f4dc9-b1f2-43d9-96ee-c35b1c7cdd9f",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 320,
+      "X": 460,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -743,7 +743,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "61d91ae4-2649-4192-bcfa-9ea267569833",
+      "Id": "50ab2df9-1ae4-4f15-9c1a-34b80ed5719d",
       "Name": "World Field",
       "Kind": "FieldLayer",
       "X": 0,
@@ -752,7 +752,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "75b1f90a-17e4-46d9-b79b-92bb9850d637",
+            "Id": "03b4175f-e310-46b7-963c-9f043ef10572",
             "Kind": "WorldFieldPublishAttractor",
             "Name": "Breeze",
             "X": 0,
@@ -816,7 +816,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "40c37566-e044-4e72-855c-2daf4beca288",
+            "Id": "de975cbe-6edd-420b-a90a-1c4c74d5237d",
             "Kind": "WorldFieldCollectFields",
             "Name": "Air",
             "X": 0,
@@ -882,19 +882,19 @@
   "Connections": [
     {
       "SourceNodeId": "5c96d310-1fa4-f5e1-3425-e41e45dae844",
-      "TargetNodeId": "28cb1aeb-6aa6-4b11-8c23-ffc0e7740372",
+      "TargetNodeId": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "fc2a1f0c-6dbc-4c90-9d29-be209ea974cd",
-    "CurrentNodeId": "fc2a1f0c-6dbc-4c90-9d29-be209ea974cd",
-    "TimelineRevisionId": "433bf00b-66c2-4d98-a939-ab57e38264fe",
+    "RootId": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
+    "CurrentNodeId": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
+    "TimelineRevisionId": "921edd40-811e-4c50-8eaa-e7ae09c1388b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "fc2a1f0c-6dbc-4c90-9d29-be209ea974cd",
+        "Id": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "FluidWind",
@@ -903,7 +903,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "28cb1aeb-6aa6-4b11-8c23-ffc0e7740372",
+              "Id": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
               "Kind": "Fluid2D",
               "Name": "Smoke in the wind",
               "X": 0,
@@ -1614,10 +1614,10 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "2334839e-7b5e-4dd4-871a-1a6abf73610d",
+              "Id": "846f4dc9-b1f2-43d9-96ee-c35b1c7cdd9f",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 320,
+              "X": 460,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -1647,7 +1647,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "61d91ae4-2649-4192-bcfa-9ea267569833",
+              "Id": "50ab2df9-1ae4-4f15-9c1a-34b80ed5719d",
               "Kind": "FieldLayer",
               "Name": "World Field",
               "X": 0,
@@ -1658,7 +1658,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "75b1f90a-17e4-46d9-b79b-92bb9850d637",
+                    "Id": "03b4175f-e310-46b7-963c-9f043ef10572",
                     "Kind": "WorldFieldPublishAttractor",
                     "Name": "Breeze",
                     "X": 0,
@@ -1722,7 +1722,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "40c37566-e044-4e72-855c-2daf4beca288",
+                    "Id": "de975cbe-6edd-420b-a90a-1c4c74d5237d",
                     "Kind": "WorldFieldCollectFields",
                     "Name": "Air",
                     "X": 0,
@@ -1792,7 +1792,7 @@
           "Connections": [
             {
               "SourceNodeId": "5c96d310-1fa4-f5e1-3425-e41e45dae844",
-              "TargetNodeId": "28cb1aeb-6aa6-4b11-8c23-ffc0e7740372",
+              "TargetNodeId": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             }

@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+      "Id": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
       "Name": "Fluid 2D smoke",
       "Kind": "Fluid2D",
       "X": 0,
@@ -699,10 +699,10 @@
       "SignalKeys": null
     },
     {
-      "Id": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+      "Id": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
       "Name": "Particles following fluid",
       "Kind": "GpuParticle",
-      "X": 640,
+      "X": 800,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -777,7 +777,7 @@
                   "outOfBounds": "Zero",
                   "backend": "Gpu",
                   "provider": {
-                    "producerNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+                    "producerNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
                     "outputId": "Velocity"
                   }
                 },
@@ -790,7 +790,7 @@
                   "outOfBounds": "Zero",
                   "backend": "Gpu",
                   "provider": {
-                    "producerNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+                    "producerNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
                     "outputId": "Density"
                   }
                 }
@@ -1561,7 +1561,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "a0800f22-a305-4281-a080-0a4f819db1cd",
+      "Id": "f7ef3bae-2344-4603-a862-94541713b649",
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -1575,10 +1575,10 @@
       "SignalKeys": null
     },
     {
-      "Id": "b7015034-9516-45a1-8d14-4715cfea2739",
+      "Id": "6192665d-1c8f-435c-b0eb-f2804d981585",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
-      "X": 320,
+      "X": 400,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -1589,10 +1589,10 @@
       "SignalKeys": null
     },
     {
-      "Id": "2243b1a7-3f5b-4e52-96c2-fa103af61e47",
+      "Id": "c9bf1cd1-c653-421f-afd8-9cadcf986eaf",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 960,
+      "X": 1260,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -1635,38 +1635,38 @@
   ],
   "Connections": [
     {
-      "SourceNodeId": "a0800f22-a305-4281-a080-0a4f819db1cd",
-      "TargetNodeId": "b7015034-9516-45a1-8d14-4715cfea2739",
+      "SourceNodeId": "f7ef3bae-2344-4603-a862-94541713b649",
+      "TargetNodeId": "6192665d-1c8f-435c-b0eb-f2804d981585",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "b7015034-9516-45a1-8d14-4715cfea2739",
-      "TargetNodeId": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+      "SourceNodeId": "6192665d-1c8f-435c-b0eb-f2804d981585",
+      "TargetNodeId": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
       "TargetPortId": "proceduralMaterial",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "2317addf-b767-f8a8-8c01-34ee5813c732",
-      "TargetNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+      "TargetNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "2317addf-b767-f8a8-8c01-34ee5813c732",
-      "TargetNodeId": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+      "TargetNodeId": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
       "TargetPortId": "emitterMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "8e33b366-a0bd-4f3d-a102-9ad98c3017fc",
-    "CurrentNodeId": "8e33b366-a0bd-4f3d-a102-9ad98c3017fc",
-    "TimelineRevisionId": "ca52f119-e9d6-4eb5-a58d-d180b6e919cc",
+    "RootId": "29291fdb-4a01-4b55-9d46-54f0f89a8fa3",
+    "CurrentNodeId": "29291fdb-4a01-4b55-9d46-54f0f89a8fa3",
+    "TimelineRevisionId": "1df60fe0-1ae2-4c70-8285-d66b8da56f28",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "8e33b366-a0bd-4f3d-a102-9ad98c3017fc",
+        "Id": "29291fdb-4a01-4b55-9d46-54f0f89a8fa3",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuFluidVelocity",
@@ -1675,7 +1675,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+              "Id": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
               "Kind": "Fluid2D",
               "Name": "Fluid 2D smoke",
               "X": 0,
@@ -2372,10 +2372,10 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+              "Id": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
               "Kind": "GpuParticle",
               "Name": "Particles following fluid",
-              "X": 640,
+              "X": 800,
               "Y": 0,
               "PortType": "Float",
               "PortCategory": "Parameter",
@@ -2452,7 +2452,7 @@
                           "outOfBounds": "Zero",
                           "backend": "Gpu",
                           "provider": {
-                            "producerNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+                            "producerNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
                             "outputId": "Velocity"
                           }
                         },
@@ -2465,7 +2465,7 @@
                           "outOfBounds": "Zero",
                           "backend": "Gpu",
                           "provider": {
-                            "producerNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+                            "producerNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
                             "outputId": "Density"
                           }
                         }
@@ -3237,7 +3237,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "a0800f22-a305-4281-a080-0a4f819db1cd",
+              "Id": "f7ef3bae-2344-4603-a862-94541713b649",
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
@@ -3254,10 +3254,10 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "b7015034-9516-45a1-8d14-4715cfea2739",
+              "Id": "6192665d-1c8f-435c-b0eb-f2804d981585",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
-              "X": 320,
+              "X": 400,
               "Y": 0,
               "PortType": "Material",
               "PortCategory": "Parameter",
@@ -3271,10 +3271,10 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "2243b1a7-3f5b-4e52-96c2-fa103af61e47",
+              "Id": "c9bf1cd1-c653-421f-afd8-9cadcf986eaf",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 960,
+              "X": 1260,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -3323,26 +3323,26 @@
           ],
           "Connections": [
             {
-              "SourceNodeId": "a0800f22-a305-4281-a080-0a4f819db1cd",
-              "TargetNodeId": "b7015034-9516-45a1-8d14-4715cfea2739",
+              "SourceNodeId": "f7ef3bae-2344-4603-a862-94541713b649",
+              "TargetNodeId": "6192665d-1c8f-435c-b0eb-f2804d981585",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "b7015034-9516-45a1-8d14-4715cfea2739",
-              "TargetNodeId": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+              "SourceNodeId": "6192665d-1c8f-435c-b0eb-f2804d981585",
+              "TargetNodeId": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
               "TargetPortId": "proceduralMaterial",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "2317addf-b767-f8a8-8c01-34ee5813c732",
-              "TargetNodeId": "5b5e9bb2-5e4d-489a-9396-b5c4aa49180e",
+              "TargetNodeId": "8f0eeab1-b2a6-4b55-b502-8b3bd8da83f8",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "2317addf-b767-f8a8-8c01-34ee5813c732",
-              "TargetNodeId": "d1eb94c9-fd4d-4eb6-a1c0-4a3eb9e72f67",
+              "TargetNodeId": "26b3ec90-8c3c-499b-bbda-f40b62ef35f1",
               "TargetPortId": "emitterMatrix",
               "SourcePortId": "value"
             }

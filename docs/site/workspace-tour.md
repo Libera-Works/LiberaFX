@@ -12,13 +12,14 @@ Then try [Build your first fountain](first-fountain.md).
 1. Choose **File → Open**.
 2. Open `Assets/Samples/CpuFountain.lfxproj` from the editor distribution.
 3. Choose **File → Save As** and save a copy in your own working folder.
+4. The document opens on its root cards. On the **Effect Graph** card, select **Edit Graph**.
 
-**Check:** a document tab opens and the central graph contains a node named `Fountain`.
+**Check:** the breadcrumb reads `CpuFountain.lfxproj › Effect Graph` and the graph contains a node named `Fountain`.
 If the file is missing, use an updated Preview that includes this sample.
 
 ## 2. Select something in the graph
 
-![The LIBERA FX workspace with the graph in the centre and editing panels around it](images/editor/workspace.png)
+![The CpuFountain Effect Graph in the centre, with the Inspector at right and the Timeline below](images/editor/workspace-en.png)
 
 This is an example workspace layout; the graph contents depend on the sample you open.
 
@@ -35,7 +36,7 @@ Pan and zoom gestures are configurable. If moving around feels unfamiliar, check
 An Inspector is the settings sheet for the selected item.
 
 1. Open an Inspector from **Window → Inspectors**.
-2. Select `Fountain` and find **Capacity**.
+2. Select `Fountain` and find **Particle capacity**.
 3. Change `4096` to `2048`, then press Enter or click another field.
 4. Choose **Edit → Undo** to restore the value.
 

@@ -114,6 +114,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 | --- | --- | --- |
 | 設定 → 外観 | **Edit → Settings** | UI とノード名の言語を別々に設定し、テーマとアクセントを選びます。プロジェクトに保存したノード名は変更されません。 |
 | 設定 → フォント | **Edit → Settings** | エディターのフォントとサイズ、コメントノードの既定のフォントとサイズ（空欄ならエディターと同じ）を選びます。コメントノードごとの **フォント** と **フォントサイズ** は、そのノードの Inspector で変えられます。**フォントを既定に戻す** で元に戻ります。 |
+| 設定 → Undo 履歴 | **Edit → Settings** | プロジェクトに履歴をすべて保存するか、最大件数までにするかを選びます。開いているドキュメントは閉じるまで履歴を保持します。 |
 | 設定 → ショートカット | **Edit → Settings** | コマンドやグラフ・カーブの操作割り当てを確認・変更します。このサイトでは既定の割り当てを説明しています。 |
 | 設定 → サーバー | **Edit → Settings** | MCP とプレビュー用のポートを確認・変更し、必要なら接続側も更新します。 |
 | 設定 → プロジェクト | **Edit → Settings** | プロファイルを選び、ノード定義と Group アセットのディレクトリを設定します。切り替えても開いているグラフの中身は書き換わりません。 |
@@ -131,22 +132,38 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 ## ワークスペースと編集
 
+### 新規ドキュメント：ルートのカード
+
+![新規の無題ドキュメント。World Field、Effect Graph、Local Field、World Topology のカードが並ぶ](../images/editor/new-document-ja.png)
+
+新規ドキュメントは、グラフのキャンバスではなくルートを開きます。各カードはエフェクト内の 1 つの場所で、短い説明と、中にあるものの数を表示します。
+
+* **World Field：** ワールド内のすべてのエフェクトと共有する Field を集め、公開します。エフェクト同士はタグでつながり、Field のライブラリファイルはありません。
+* **Effect Graph：** エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。
+* **Local Field：** フルイドなど、このエフェクトの中だけにある Field です。Spawnable Group からは、自分と親の Field が見えます。
+* **World Topology：** World Field から名前付きの点と線を作ります。Effect Graph の Ribbon Draw がそれを描きます。
+
+カードの **グラフを編集** でそのグラフを開き、上部のパンくずでルートに戻ります。何も選択していないとき、インスペクターにはエフェクトのタグとウォームアップの設定が表示されます。
+
 ### メインウィンドウとグラフ
 
-![Fireworks を開いた LIBERA FX。左にグラフ、右に編集ツール、下に再生バー](../images/editor/workspace.png)
+![CpuFountain サンプルの Effect Graph を開いた LIBERA FX。右にインスペクター、下にタイムライン](../images/editor/workspace-ja.png)
 
-1. **ドキュメントタブ：** サンプルを編集するには、隣の無題タブではなく `Fireworks.lfxproj` を選びます。試作する場合は、編集前に **File → Save As** でコピーを保存します。
-2. **グラフキャンバス：** Signal の接続を実行順にたどります。Fireworks では **Start once** から **Launch** が始まります。子グラフを開くボタンで内部を大きく表示し、パンくずの **Top** でルートに戻ります。ズームや表示範囲の調整はグラフ自体を変更しません。
-3. **ツールタブ：** 右側で Properties、History、Outliner、Node List、Resources を切り替えても、アクティブなドキュメントは変わりません。パネルのドッキングやサイズ調整もグラフの編集にはなりません。
-4. **再生バー：** 最下部で現在フレーム、プレビュー範囲、FPS、ループ、ビューアーの接続状態を確認できます。ここでは実行時の寿命を設定しません。
+1. **ドキュメントタブ：** サンプルを編集するには、隣の無題タブではなく `CpuFountain.lfxproj` を選びます。試作する場合は、編集前に **File → Save As** でコピーを保存します。
+2. **パンくず：** 現在の場所を示します。ここでは `CpuFountain.lfxproj › Effect Graph` です。ドキュメント名を選ぶとルートのカードに戻り、矢印で訪れたグラフを前後に移動します。
+3. **グラフキャンバス：** CpuFountain では、生成した **Glow texture** を **Glow material** に、そのマテリアルを CPU パーティクル **Fountain** のスプライトレンダラーにつないでいます。**親の行列**（Owner Matrix）は、エフェクトを再生するアクターの位置にエミッターを置きます。キャンバス下のズームや表示範囲の調整は、グラフ自体を変更しません。
+4. **ツールタブ：** 右側の上段でインスペクター、アウトライナー、ノード一覧を、下段でリソース、履歴、デバッグを切り替えても、アクティブなドキュメントは変わりません。パネルのドッキングやサイズ調整もグラフの編集にはなりません。
+5. **再生バー：** 最下部で現在フレーム、プレビュー範囲、FPS、速度、ビューアーの接続状態を確認できます。ここでは実行時の寿命を設定しません。
+
+![全体を表示した CpuFountain の Effect Graph。親の行列と Glow material が CPU パーティクル Fountain につながる](../images/editor/workspace-graph-ja.png)
 
 ### アウトライナー・ノード一覧・プロパティ
 
 | 既存ノードを探す | ノードを追加する |
 | --- | --- |
-| ![Fireworks のノードが並ぶアウトライナー](../images/editor/outliner.png) | ![検索欄と標準ノードが表示されたノード一覧](../images/editor/node-list.png) |
+| ![CpuFountain のノードが並ぶアウトライナー](../images/editor/outliner-ja.png) | ![検索欄と標準ノードが表示されたノード一覧](../images/editor/node-list-ja.png) |
 
-![Launch の Spawnable Group を選択した Properties](../images/editor/inspector.png)
+![CPU パーティクル Fountain を選択したインスペクター](../images/editor/inspector-ja.png)
 
 **Outliner** では、現在のグラフにあるノードを選びます。**Properties** に切り替えると、
 選んだノードの詳細を確認できます。選択がないときはグラフ全体の設定が出ます。
@@ -161,9 +178,9 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 ### エニシング検索
 
-![Launch の検索結果を表示した Search anything](../images/editor/search.png)
+![Emission と入力し、CpuFountain の該当ノードを一覧したエニシング検索](../images/editor/search-ja.png)
 
-**Edit → Search anything** または `Ctrl+P` で開きます。Fireworks で `Launch` と入力し、
+**Edit → Search anything** または `Ctrl+P` で開きます。CpuFountain で `Emission` と入力し、
 **Node** の結果を選ぶとそのノードへ移動できます。Enter を押す前に結果の種類を確認してください。
 グラフの結果はグラフを、パネルの結果はツールを開き、Group ライブラリの結果は
 インスタンスを追加する場合があります。何も実行せず閉じるには Escape を押します。
@@ -171,7 +188,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 ### 履歴
 
-![Branch 1 と Fireworks の編集状態がつながる History パネル](../images/editor/history.png)
+![CpuFountain の Main ブランチを表示した履歴パネル](../images/editor/history-ja.png)
 
 **History** は編集履歴をノードでつないだ分岐ツリーとして表示します。強調された経路が現在の状態です。
 過去のノードを選ぶとその時点へ移動できます。
@@ -179,7 +196,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 元の履歴を上書きせず新しい枝に記録します。保存済みファイルの差分を調べるときは、
 このパネルではなくリビジョン履歴やグラフ比較を使います。
 
-![Git と2つのリビジョン選択欄がある Revision history and graph diff](../images/editor/revision-history.png)
+![Git と2つのリビジョン選択欄がある Revision history and graph diff](../images/editor/revision-history-ja.png)
 
 Git 管理下のプロジェクトでは、一覧を更新して保存済みのリビジョンを2つ選び、比較を実行します。
 同梱サンプルなどでリビジョンが出ない場合は、**Compare Graph Files** で2つの保存済みファイルを
@@ -191,7 +208,7 @@ Git 管理下のプロジェクトでは、一覧を更新して保存済みの�
 
 ### タイムラインと再生バー
 
-![再生位置がフレーム 0 にあるタイムラインと、その下の再生バー](../images/editor/timeline.png)
+![再生位置がフレーム 0 にあるタイムラインと、その下の再生バー](../images/editor/timeline-ja.png)
 
 Fireworks を4秒間プレビューするには、範囲を **0〜240**、FPS を **60** に設定します。
 初期値の **0〜120** では Launch の寿命が終わる頃にループし、Burst が見えないことがあります。
@@ -213,7 +230,7 @@ Fireworks を4秒間プレビューするには、範囲を **0〜240**、FPS �
 
 ### F カーブ
 
-![キー操作と、カーブノードを選ぶ案内が表示された F-Curve パネル](../images/editor/f-curve.png)
+![キー操作と、カーブノードを選ぶ案内が表示された F-Curve パネル](../images/editor/f-curve-ja.png)
 
 **Float F-Curve** ノードを選ぶとカーブが表示されます。キーを追加または選択し、
 **Selected key** で時刻、値、補間を設定します。傾きは接線に対応する補間で使います。
@@ -232,7 +249,7 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### コンテンツとアセット参照
 
-![エンジンアセット、ローカルリソース、識別情報、参照先のタブがある Content ウィンドウ](../images/editor/content.png)
+![エンジンアセット、ローカルリソース、識別情報、参照先のタブがある Content ウィンドウ](../images/editor/content-ja.png)
 
 **Connected engine assets** で利用するエディターを選び、アセットを検索します。未接続で一覧が空でも、
 エフェクトにローカルリソースがないとは限りません。ローカルリソースは **Project and local resources**、
@@ -246,7 +263,7 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### エンジン接続
 
-![接続クライアント 0 とランタイムデバッガーの操作が表示された Engine Connection パネル](../images/editor/engine-connection.png)
+![接続クライアント 0 とランタイムデバッガーの操作が表示された Engine Connection パネル](../images/editor/engine-connection-ja.png)
 
 まず **Preview transport** を確認します。画像ではローカルサーバーは稼働していますが、
 **Connected clients: 0** なので外部ビューアーは未接続です。接続後も、見えない原因を
@@ -259,7 +276,7 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### ネイティブプレビュープロファイラー
 
-![クライアント接続と計測結果を待っているプロファイラーの CPU overview](../images/editor/profiler.png)
+![クライアント接続と計測結果を待っているプロファイラーの CPU overview](../images/editor/profiler-ja.png)
 
 対応するプレビュークライアントを選んで計測を開始します。**CPU overview** は報告された処理コストの概要です。
 結果が届いたら、色付きのバーを選んで対象スコープ、呼び出し回数、処理時間を確認します。
@@ -268,7 +285,7 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### ゲーム内インスタンス
 
-![接続先が未選択で、再始動ボタンが無効な Live Game Instances](../images/editor/live-game.png)
+![接続先が未選択で、再始動ボタンが無効な Live Game Instances](../images/editor/live-game-ja.png)
 
 これはプレビューではなく、開発中のゲーム内にある実インスタンスを変更する画面です。
 専用の接続先ディレクトリを選んで明示的に許可し、変更するインスタンスを選びます。
@@ -277,19 +294,19 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### ログ・AI チャット・クラッシュレポート
 
-![グラフの下に表示された Log パネルと、カテゴリ・テキストの絞り込み欄](../images/editor/log.png)
+![グラフの下に表示された Log パネルと、カテゴリ・テキストの絞り込み欄](../images/editor/log-ja.png)
 
 まずカテゴリとテキストで対象を絞り込みます。**Find in visible log** は表示中の結果内を移動します。
 新着へ自動スクロールせず過去の行を読むには **Follow** を外します。
 書き出したログを共有する前には、パスや接続情報を確認してください。
 
-![オフラインの AI Chat と、モデル送信先・許可の操作欄](../images/editor/chat.png)
+![オフラインの AI Chat と、モデル送信先・許可の操作欄](../images/editor/chat-ja.png)
 
 **AI Chat** では、グラフの文脈を送る前にアダプターと送信先を確認します。
 ローカルツールへの接続は、モデルへの送信許可とは別です。グラフ変更が提案されたら、
 内容を別途確認してから適用してください。
 
-![下書きもリポジトリも選択されていないクラッシュレポート画面](../images/editor/crash-reports.png)
+![下書きもリポジトリも選択されていないクラッシュレポート画面](../images/editor/crash-reports-ja.png)
 
 ローカルの下書きを選び、送信先と公開範囲、件名、本文、任意の診断情報を確認します。
 **Check destination** は送信そのものではありません。画像では復元できる下書きがなく、
@@ -301,36 +318,45 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 ### 初期設定
 
-![言語、配色、続行ボタンが表示された LIBERA FX の初期設定画面](../images/editor/startup.png)
+![言語、配色、続行ボタンが表示された LIBERA FX の初期設定画面](../images/editor/startup-ja.png)
 
 **Language** と **Color scheme** を選び、**Continue to LIBERA FX** で進みます。
 クラッシュレポートのボタンは下書きと送信先の管理を開きます。配色を選んだり起動を続けたり
 するだけではレポートは送信されません。外観は後から **Edit → Settings** で変更できます。
 
-### 外観とショートカット
+### 外観・フォント・ショートカット
 
-![言語、配色、アクセントカラーが表示された Appearance 設定](../images/editor/settings-appearance.png)
+![言語、ノード名、配色、アクセントカラーが表示された外観の設定](../images/editor/settings-appearance-ja.png)
 
-**Language** はメニューやダイアログ、**Node names** は標準ノードのラベルに適用されます。
+**言語** はメニューやダイアログ、**ノード名** は標準ノードのラベルに適用されます。
 日本語 UI で英語のチュートリアルを使うときは、ノード名だけ英語にできます。
 配色やアクセントはエディターの見た目にだけ反映されます。
-ノード名専用の言語欄はこの画像には写っていません。
 
-![コマンドの割り当てとナビゲーション操作を表示した Shortcuts 設定](../images/editor/settings-shortcuts.png)
+![エディターのフォント、コメントノードのフォント、プレビューを表示したフォントの設定](../images/editor/settings-fonts-ja.png)
+
+**フォント** では、エディターのフォントとサイズ、コメントノードの既定のフォントとサイズを選びます。**（エディターと同じ）** はエディターのフォントに従います。コメントノードは、自分の Inspector で両方を上書きできます。プレビューは上がエディター、下がコメントのフォントです。**フォントを既定に戻す** で元に戻ります。
+
+![コマンドの割り当てとナビゲーション操作を表示した Shortcuts 設定](../images/editor/settings-shortcuts-ja.png)
 
 **Shortcuts** で使いたいコマンドを探し、現在の割り当てを確認します。グラフやカーブの
 パン操作とホイールの修飾キーは、コマンドの割り当てとは別です。別のマシンで操作が違う場合、
 グラフの問題と判断する前にここを確認します。割り当てを初期化しても開いているグラフは変わりません。
 
+### Undo 履歴
+
+![全履歴を保存するにチェックが入り、最大保存件数の欄がある Undo 履歴の設定](../images/editor/settings-undo-history-ja.png)
+
+エディターは最新の 200 状態をすぐ編集できる形で保持し、それより古い連続した履歴は 200 件ずつ圧縮します。**履歴** でアーカイブを選ぶと展開されます。既定は **全履歴を保存する（無制限）** です。チェックを外すと **履歴の最大保存件数** を設定でき、有限にするとプロジェクトに書き込む履歴（古い途中状態やブランチを含む）が短くなります。開いているドキュメントは、閉じるまで履歴をすべて保持します。
+
 ### サーバーとプロジェクト
 
-![MCP とプレビューのポートが別々に表示された Servers 設定](../images/editor/settings-servers.png)
+![MCP とプレビューのポートが別々に表示された Servers 設定](../images/editor/settings-servers-ja.png)
 
 **Servers** では MCP とプレビューのポートを別々に確認できます。変更後は **Save** で保存し、
 状態メッセージを確認します。エディターを再起動し、
 クライアント側の接続先も合わせます。ポート番号はアクセストークンではありません。
 
-![プロファイル、名前、ノードと Group のディレクトリを表示した Projects 設定](../images/editor/settings-projects.png)
+![プロファイル、名前、ノードと Group のディレクトリを表示した Projects 設定](../images/editor/settings-projects-ja.png)
 
 **Projects** では、追加で使うノード定義と再利用 Group を切り替えます。プロファイルを選ぶか作成し、
 **Project node definitions directory** と **Group library directory** を設定して保存します。
@@ -341,7 +367,7 @@ F カーブのキーは値を作るもので、Signal を発火させるもの�
 
 | インスペクター | 拡張機能 |
 | --- | --- |
-| ![インスペクターの検索欄と型ごとの既定値](../images/editor/settings-inspectors.png) | ![拡張機能のコマンドを選ぶ Extensions 設定](../images/editor/settings-extensions.png) |
+| ![インスペクターの検索欄と型ごとの既定値](../images/editor/settings-inspectors-ja.png) | ![拡張機能のコマンドを選ぶ Extensions 設定](../images/editor/settings-extensions-ja.png) |
 
 **Inspectors** では登録済みの提供元を確認し、値の型ごとに既定のインスペクターを選びます。
 標準の選択動作へ戻すには **Automatic / built-in** を選びます。**Extensions** では

@@ -13,13 +13,14 @@ title: はじめての画面操作
 1. **File → Open** を選びます。
 2. エディターの配布フォルダーにある `Assets/Samples/CpuFountain.lfxproj` を開きます。
 3. **File → Save As** で、書き込み可能な自分のフォルダーへ別名保存します。
+4. ドキュメントはルートのカードで開きます。**Effect Graph** のカードで **グラフを編集** を選びます。
 
-**確認：** ドキュメントのタブが開き、中央に `Fountain` というノードが見えれば準備完了です。
+**確認：** パンくずが `CpuFountain.lfxproj › Effect Graph` になり、グラフに `Fountain` というノードが見えれば準備完了です。
 `CpuFountain.lfxproj` が見つからない場合は、このサンプルを含む更新版Previewを使ってください。
 
 ## 2. 中央のグラフで、編集するものを選ぶ
 
-![グラフを中央に配置したLIBERA FXのワークスペース。周囲に編集パネルがある](../images/editor/workspace.png)
+![中央に CpuFountain の Effect Graph、右にインスペクター、下にタイムラインを表示したワークスペース](../images/editor/workspace-ja.png)
 
 画像は画面配置の例です。開いているサンプルによってノードの内容は変わります。
 

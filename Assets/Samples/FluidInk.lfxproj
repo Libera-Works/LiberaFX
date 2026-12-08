@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "acc116a6-2492-4843-8517-e32b512a07d1",
+      "Id": "9a41e217-9cf5-454b-8756-0b76db3d03d3",
       "Name": "FluidInk",
       "Kind": "Fluid2D",
       "X": 0,
@@ -707,10 +707,10 @@
       "SignalKeys": null
     },
     {
-      "Id": "e5f4602f-4272-4746-9dbf-a8a81795ad0f",
+      "Id": "1c6e52a1-6aaf-4942-b742-1f381d24d444",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 320,
+      "X": 460,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -754,19 +754,19 @@
   "Connections": [
     {
       "SourceNodeId": "584ec2d6-e704-289d-9039-bbb2816ab45d",
-      "TargetNodeId": "acc116a6-2492-4843-8517-e32b512a07d1",
+      "TargetNodeId": "9a41e217-9cf5-454b-8756-0b76db3d03d3",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "13435140-9f7d-4001-aada-3c74ee68cfa7",
-    "CurrentNodeId": "13435140-9f7d-4001-aada-3c74ee68cfa7",
-    "TimelineRevisionId": "a30ef6f1-8630-4081-a3bd-9b4fe62df85c",
+    "RootId": "edfe248a-f281-45b0-8b89-e3b669cba107",
+    "CurrentNodeId": "edfe248a-f281-45b0-8b89-e3b669cba107",
+    "TimelineRevisionId": "364d73b0-c244-46cb-8a26-1364952f33ae",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "13435140-9f7d-4001-aada-3c74ee68cfa7",
+        "Id": "edfe248a-f281-45b0-8b89-e3b669cba107",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "FluidInk",
@@ -775,7 +775,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "acc116a6-2492-4843-8517-e32b512a07d1",
+              "Id": "9a41e217-9cf5-454b-8756-0b76db3d03d3",
               "Kind": "Fluid2D",
               "Name": "FluidInk",
               "X": 0,
@@ -1480,10 +1480,10 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "e5f4602f-4272-4746-9dbf-a8a81795ad0f",
+              "Id": "1c6e52a1-6aaf-4942-b742-1f381d24d444",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 320,
+              "X": 460,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -1533,7 +1533,7 @@
           "Connections": [
             {
               "SourceNodeId": "584ec2d6-e704-289d-9039-bbb2816ab45d",
-              "TargetNodeId": "acc116a6-2492-4843-8517-e32b512a07d1",
+              "TargetNodeId": "9a41e217-9cf5-454b-8756-0b76db3d03d3",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             }

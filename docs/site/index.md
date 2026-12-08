@@ -9,9 +9,9 @@ title: LIBERA FX Documentation
 **What is LIBERA FX?**  
 LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unreal Engine, and Godot**. Build particle systems, fluids, procedural meshes/materials, and multi-pass ribbon topologies in one visual graph editor, preview them live in your engine, and export deterministic runtime packages.
 
-[![LIBERA FX editor workspace showing node graph, Inspector, Outliner, and playback controls](images/editor/workspace.png)](images/editor/workspace.png)
+[![LIBERA FX editor workspace showing node graph, Inspector, Outliner, and playback controls](images/editor/workspace-en.png)](images/editor/workspace-en.png)
 
-[![Freshly captured SolarSystem sample graph in LIBERA FX](images/editor/workspace-graph.png)](images/editor/workspace-graph.png)
+[![The CpuFountain sample Effect Graph in LIBERA FX](images/editor/workspace-graph-en.png)](images/editor/workspace-graph-en.png)
 
 </div>
 

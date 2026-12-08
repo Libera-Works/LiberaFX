@@ -122,6 +122,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | --- | --- | --- |
 | Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. |
 | Settings → Fonts | **Edit → Settings** | Choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
+| Settings → Undo history | **Edit → Settings** | Choose whether a project saves all of its undo history or only a maximum number of entries. The open document keeps its history until closed. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
 | Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory and group asset directory. Switching profiles changes future discovery, not the contents of open graphs. |
@@ -138,22 +139,45 @@ before accepting. Operating-system file pickers vary by platform.
 
 ## Workspace and editing
 
+### A new document: the root cards
+
+![A new Untitled document showing the World Field, Effect Graph, Local Field and World Topology cards](images/editor/new-document-en.png)
+
+A new document opens on its root, not on a graph canvas. Each card is one
+place in the effect, with a short description and a count of what it holds:
+
+* **World Field** collects and publishes fields shared by every effect in the
+  world. Effects meet there through their tags; there is no field library file.
+* **Effect Graph** is how the effect looks: particles, renderers and Spawnable
+  Groups. Most of the work happens here.
+* **Local Field** holds fields that live inside this effect, such as fluids.
+  A Spawnable Group sees its own fields and its parents'.
+* **World Topology** builds named points and lines from World Fields. A Ribbon
+  Draw in the Effect Graph draws them.
+
+Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
+returns to the root. With nothing selected, the Inspector shows the effect's
+tags and warm-up settings.
+
 ### Main window and graph
 
-![LIBERA FX with Fireworks open, the graph at left, editing tools at right, and playback below](images/editor/workspace.png)
+![LIBERA FX with the CpuFountain sample's Effect Graph open, the Inspector at right and the Timeline below](images/editor/workspace-en.png)
 
-1. **Document tabs:** select `Fireworks.lfxproj` to edit the sample rather than the adjacent untitled graph. For your own experiment, use **File → Save As** before editing the sample.
-2. **Graph canvas:** read Signal edges in execution order. In Fireworks, **Start once** initiates **Launch**. The child-graph button opens the nested graph at full size; **Top** in the breadcrumb returns to the root. The zoom and framing controls only change what you see.
-3. **Tool tabs:** use the right-side tabs to switch between Properties, History, Outliner, Node List, and Resources without leaving the active document. Docking and resizing the panels do not change the graph.
-4. **Transport:** the bottom bar shows the current frame, preview range, FPS, loop state, and whether a preview viewer is connected. It is not a runtime lifetime editor.
+1. **Document tabs:** select `CpuFountain.lfxproj` to edit the sample rather than the adjacent untitled document. For your own experiment, use **File → Save As** before editing the sample.
+2. **Breadcrumb:** shows where you are, here `CpuFountain.lfxproj › Effect Graph`. Select the document name to go back to the root cards; the arrows step back and forward through the graphs you visited.
+3. **Graph canvas:** CpuFountain wires a generated **Glow texture** into a **Glow material**, and the material into the **Fountain** CPU Particle's sprite renderer. **Owner Matrix** places the emitter at the actor that plays the effect. The zoom and framing controls under the canvas only change what you see.
+4. **Tool tabs:** use the right-side tabs to switch between the Inspector, Outliner and Node List, and below them Resources, History and Debug, without leaving the active document. Docking and resizing the panels do not change the graph.
+5. **Transport:** the bottom bar shows the current frame, preview range, FPS, speed and whether a preview viewer is connected. It is not a runtime lifetime editor.
+
+![The CpuFountain Effect Graph framed: Owner Matrix and Glow material feed the Fountain CPU Particle](images/editor/workspace-graph-en.png)
 
 ### Outliner, Node List, and Properties
 
 | Find an existing node | Add a node |
 | --- | --- |
-| ![Outliner listing nodes from Fireworks](images/editor/outliner.png) | ![Node List with search and built-in entries](images/editor/node-list.png) |
+| ![Outliner listing the nodes of CpuFountain](images/editor/outliner-en.png) | ![Node List with search and built-in entries](images/editor/node-list-en.png) |
 
-![Properties showing the selected Launch Spawnable Group](images/editor/inspector.png)
+![The Inspector showing the selected Fountain CPU Particle](images/editor/inspector-en.png)
 
 Use **Outliner** to select a node already in the active graph. Switch to
 **Properties** to inspect that node. With nothing selected, the inspector shows
@@ -171,10 +195,10 @@ and assets keep their own names.
 
 ### Search anything
 
-![Search anything dialog showing results for Launch](images/editor/search.png)
+![Search anything with Emission typed, listing matching nodes of CpuFountain](images/editor/search-en.png)
 
-Open **Edit → Search anything** or press `Ctrl+P`. For example, type `Launch`
-in Fireworks and choose a **Node** result to navigate to it. Read the result's
+Open **Edit → Search anything** or press `Ctrl+P`. For example, type `Emission`
+in CpuFountain and choose a **Node** result to navigate to it. Read the result's
 type before pressing Enter: a graph result opens a graph, a panel result opens a
 tool, and a Group library result can insert an instance. Use Escape to close
 without running anything. Built-in result categories and panel names also accept
@@ -182,7 +206,7 @@ their English names, independent of the interface language.
 
 ### History
 
-![History panel showing Branch 1 and linked Fireworks edit snapshots](images/editor/history.png)
+![History panel showing the Main branch of CpuFountain](images/editor/history-en.png)
 
 **History** shows edits as connected nodes in a branching tree. The highlighted
 path marks the current state; select an earlier node to navigate there. Pin
@@ -191,7 +215,7 @@ If you edit after going back, the new edit belongs to a branch instead of
 overwriting the original trail. Use revision history or graph comparison for
 saved files rather than for these in-editor states.
 
-![Revision history and graph diff window with Git and two revision selectors](images/editor/revision-history.png)
+![Revision history and graph diff window with Git and two revision selectors](images/editor/revision-history-en.png)
 
 For a Git-tracked project, refresh the revision list, choose two saved
 revisions, and run the comparison. If a bundled sample has no revisions
@@ -202,7 +226,7 @@ view replaces the in-editor undo history or merges changes.
 
 ### Timeline and transport
 
-![Timeline with the playhead at frame zero and the main preview transport below](images/editor/timeline.png)
+![Timeline with the playhead at frame zero and the main preview transport below](images/editor/timeline-en.png)
 
 For Fireworks, set the preview range to **0–240** at **60 FPS** for a four-second
 preview. The initial **0–120** range loops around the point where Launch expires
@@ -227,7 +251,7 @@ inputs cannot be replayed on arbitrary backward seeks.
 
 ### F-Curve
 
-![F-Curve pane with key controls and the prompt to select a curve node](images/editor/f-curve.png)
+![F-Curve pane with key controls and the prompt to select a curve node](images/editor/f-curve-en.png)
 
 Select a **Float F-Curve** node to show its curve. Add or select a key, then edit
 its time, value, and interpolation in **Selected key**. Slope fields apply where
@@ -247,7 +271,7 @@ For loading, editing and applying the animation, follow [Animate particle textur
 
 ### Content and asset references
 
-![Content window showing engine asset, local resource, identity, and reference tabs](images/editor/content.png)
+![Content window showing engine asset, local resource, identity, and reference tabs](images/editor/content-en.png)
 
 In **Connected engine assets**, select an editor and search its catalog. An
 empty disconnected list, as shown above, doesn't mean the effect has no local
@@ -261,7 +285,7 @@ refer to the same asset.
 
 ### Engine Connection
 
-![Engine Connection panel showing zero connected clients and runtime debugger controls](images/editor/engine-connection.png)
+![Engine Connection panel showing zero connected clients and runtime debugger controls](images/editor/engine-connection-en.png)
 
 Start with **Preview transport**. In the screenshot the local server is running,
 but **Connected clients: 0** means no external viewer is connected. After
@@ -276,7 +300,7 @@ them in a public screenshot.
 
 ### Native preview profiler
 
-![Profiler CPU overview waiting for a connected client and a profile snapshot](images/editor/profiler.png)
+![Profiler CPU overview waiting for a connected client and a profile snapshot](images/editor/profiler-en.png)
 
 Select a supported preview client and start capture. **CPU overview** summarizes
 the reported work; click a cost bar to see its scope, call count, and timings
@@ -286,7 +310,7 @@ isn't a measurement of the effect's cost.
 
 ### Live Game Instances
 
-![Live Game Instances with no endpoint selected and the restart action disabled](images/editor/live-game.png)
+![Live Game Instances with no endpoint selected and the restart action disabled](images/editor/live-game-en.png)
 
 This tool changes an actual development game instance, not the editor preview.
 Select the private endpoint directory, authorize this session explicitly, and
@@ -296,21 +320,21 @@ the instance. The panel lists the supported graph restrictions before applying.
 
 ### Log, AI Chat, and crash reports
 
-![Log panel showing category and text filters alongside the graph](images/editor/log.png)
+![Log panel showing category and text filters alongside the graph](images/editor/log-en.png)
 
 Start with the category and text filters to narrow down a problem. **Find in
 visible log** navigates within the filtered results. Disable **Follow** if
 you want to read older lines without scrolling to each new event. Review
 paths and connection details before sharing an export.
 
-![AI Chat in the offline state with the model destination and permission controls visible](images/editor/chat.png)
+![AI Chat in the offline state with the model destination and permission controls visible](images/editor/chat-en.png)
 
 In **AI Chat**, check the adapter and destination before granting permission
 to send graph context. Connecting the local tools does not authorize sending
 context to a model. Review the proposed graph changes separately before applying
 them.
 
-![Crash report drafts and destinations without a draft or repository selected](images/editor/crash-reports.png)
+![Crash report drafts and destinations without a draft or repository selected](images/editor/crash-reports-en.png)
 
 Select a local draft, confirm the destination and visibility, and review the
 title, body, and optional diagnostics before sending. **Check destination**
@@ -321,24 +345,30 @@ window does not automatically create a report from project data or logs.
 
 ### Startup setup
 
-![Welcome to LIBERA FX with language, color scheme and continue controls](images/editor/startup.png)
+![Welcome to LIBERA FX with language, color scheme and continue controls](images/editor/startup-en.png)
 
 Choose **Language** and **Color scheme**, then select **Continue to LIBERA FX**.
 The crash-report button opens draft and destination management; choosing a theme
 or continuing startup does not send a report. You can change the appearance
 later under **Edit → Settings**.
 
-### Appearance and shortcuts
+### Appearance, fonts and shortcuts
 
-![Appearance settings showing language, color scheme and accent color](images/editor/settings-appearance.png)
+![Appearance settings showing language, color scheme and accent color](images/editor/settings-appearance-en.png)
 
 Use **Language** for menus and dialogs and **Node names** for built-in
 node labels. If you follow an English tutorial in a localized editor, you can
 keep the node labels in English without changing the menus. The color scheme
 and accent affect the editor, not project output.
-The node-name selector is not shown in this screenshot.
 
-![Shortcuts settings with command bindings and navigation controls](images/editor/settings-shortcuts.png)
+![Fonts settings with the editor font, the comment node font and a preview](images/editor/settings-fonts-en.png)
+
+In **Fonts**, choose the editor font and size, and the default font and size
+for comment nodes; **(Same as editor)** follows the editor font. A comment node
+can override both in its own Inspector. The preview shows the editor font above
+and the comment font below. **Reset fonts** returns to the defaults.
+
+![Shortcuts settings with command bindings and navigation controls](images/editor/settings-shortcuts-en.png)
 
 In **Shortcuts**, find the command you use and inspect its binding. Graph and
 curve panning and wheel modifiers are separate from command shortcuts. If
@@ -346,15 +376,26 @@ navigation differs between two machines, check these settings before assuming
 the graph is damaged. Resetting shortcuts changes editor preferences, not the
 open document.
 
+### Undo history
+
+![Undo history settings with Save all history checked and the maximum entry count](images/editor/settings-undo-history-en.png)
+
+The editor keeps the latest 200 states ready for editing and compresses older
+uninterrupted history in blocks of 200; select an archive in **History** to
+expand it. **Save all history (unlimited)** is the default. Clear it to set
+**Maximum saved history entries**: a finite limit shortens the history written
+to the project, including old intermediate states and branches. The open
+document keeps its full history until you close it.
+
 ### Servers and projects
 
-![Servers settings with separate MCP and preview port fields](images/editor/settings-servers.png)
+![Servers settings with separate MCP and preview port fields](images/editor/settings-servers-en.png)
 
 **Servers** shows separate ports for MCP and preview. Use **Save** and read
 the status after changing a port. Restart the editor and update the
 client configuration to match. A port number is not an access token.
 
-![Projects settings showing the profile selector, name, and node and Group directories](images/editor/settings-projects.png)
+![Projects settings showing the profile selector, name, and node and Group directories](images/editor/settings-projects-en.png)
 
 **Projects** controls which additional definitions and reusable Groups appear
 in the editor. Choose or create a profile, set its **Project node definitions
@@ -366,7 +407,7 @@ rewrite nodes or Group revisions already saved in an open graph.
 
 | Inspectors | Extensions |
 | --- | --- |
-| ![Inspector search and default inspector selection by value type](images/editor/settings-inspectors.png) | ![Extensions settings with the extension command selector](images/editor/settings-extensions.png) |
+| ![Inspector search and default inspector selection by value type](images/editor/settings-inspectors-en.png) | ![Extensions settings with the extension command selector](images/editor/settings-extensions-en.png) |
 
 Use **Inspectors** to see registered inspector providers and select defaults by
 type. Choose **Automatic / built-in** to go back to the default picker. The

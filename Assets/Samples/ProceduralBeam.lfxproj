@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "84bdc666-37a5-4dc1-a854-c02cf3c23814",
+      "Id": "e2af9212-5eb9-4847-8656-f685a8647525",
       "Name": "Beam Procedural Model",
       "Kind": "ProceduralModel",
       "X": 0,
@@ -16,7 +16,7 @@
         {
           "Id": "proceduralState",
           "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:8,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[0.25,3,0.25],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:1,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u00224b39437b-6f26-48d6-b0d4-44a1eb2dd521\u0022,\u0022kind\u0022:5,\u0022axis\u0022:1,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.03,5,0,0.8,0.5,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:8,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[0.25,3,0.25],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:1,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u0022b74a4374-97fe-43f7-a61b-8d4320334e45\u0022,\u0022kind\u0022:5,\u0022axis\u0022:1,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.03,5,0,0.8,0.5,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
         }
       ],
       "GroupAsset": null,
@@ -25,7 +25,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "fac32e78-22e4-4cef-b363-db3308d718f9",
+      "Id": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
       "Name": "Beam Procedural Texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -36,7 +36,7 @@
         {
           "Id": "proceduralState",
           "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022e7a291d3-cd24-403a-a664-d89c95b12d79\u0022,\u0022kind\u0022:13,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[8,5,0.15,0.08,4,0.5,0,0,0,0,0,0]},{\u0022id\u0022:\u002268e58c22-b6ec-4d8a-a003-077d2d82c683\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0.05,0.2,0,0.15,0.65,1,1,0.15,0.8,0,0]}],\u0022outputRegister\u0022:2,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002252fc9543-b0f8-4837-ad58-70f1a2c5e97a\u0022,\u0022kind\u0022:13,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[8,5,0.15,0.08,4,0.5,0,0,0,0,0,0]},{\u0022id\u0022:\u00225e7f3a8c-fa40-4f08-b2d4-6b829e6cb51a\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0.05,0.2,0,0.15,0.65,1,1,0.15,0.8,0,0]}],\u0022outputRegister\u0022:2,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
         }
       ],
       "GroupAsset": null,
@@ -45,7 +45,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
+      "Id": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
       "Name": "Beam Procedural Material",
       "Kind": "ProceduralMaterial",
       "X": 0,
@@ -56,7 +56,7 @@
         {
           "Id": "proceduralState",
           "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u00223bcbd725-6027-4aad-b3bb-373ea0f78492\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022e23ea084-2f03-45d4-bea8-6ed149c74813\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
         }
       ],
       "GroupAsset": null,
@@ -65,7 +65,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "a04d06d0-088d-4c58-85fd-67b110acadd2",
+      "Id": "75a162f3-758f-4a54-bc54-1984c90637aa",
       "Name": "Beam Draw",
       "Kind": "DirectDraw",
       "X": 430,
@@ -74,7 +74,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "e865abb6-4002-4b68-8832-4764c02a65d8",
+            "Id": "d677a308-b3a4-474e-a635-f42407b538a7",
             "Kind": "CpuParticleModelDraw",
             "Name": "Direct Model Renderer",
             "X": 720,
@@ -85,7 +85,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "6972d19a-6ca8-4ffd-b04b-0df2d35d3546",
+                  "Id": "7faf924d-1ef8-4462-b839-c80ae6a09bbe",
                   "Kind": "RenderView",
                   "Name": "Render View",
                   "X": 80,
@@ -102,7 +102,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "5081fed3-5b1f-4bef-990f-afcdbb2829d5",
+                  "Id": "29ac85d0-340c-4a27-9a05-dc0cd4b011f6",
                   "Kind": "MatrixAxes",
                   "Name": "Matrix Axes",
                   "X": 360,
@@ -119,7 +119,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
+                  "Id": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
                   "Kind": "RenderParticle",
                   "Name": "Render Particle",
                   "X": 80,
@@ -136,7 +136,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "Id": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "Kind": "RenderOutput",
                   "Name": "Render Output",
                   "X": 680,
@@ -159,7 +159,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "5d2b654b-ca75-41a5-9b52-9cfe27f0ee90",
+                  "Id": "b719b613-ce15-4791-8a78-a088264d6f85",
                   "Kind": "RenderContext",
                   "Name": "Render Context",
                   "X": 80,
@@ -176,7 +176,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "636febd8-7fc2-4800-9364-9988d5140408",
+                  "Id": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
                   "Kind": "MatrixAxes",
                   "Name": "Matrix Axes",
                   "X": 360,
@@ -195,44 +195,44 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "6972d19a-6ca8-4ffd-b04b-0df2d35d3546",
-                  "TargetNodeId": "5081fed3-5b1f-4bef-990f-afcdbb2829d5",
+                  "SourceNodeId": "7faf924d-1ef8-4462-b839-c80ae6a09bbe",
+                  "TargetNodeId": "29ac85d0-340c-4a27-9a05-dc0cd4b011f6",
                   "TargetPortId": "matrix",
                   "SourcePortId": "matrix"
                 },
                 {
-                  "SourceNodeId": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
-                  "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "SourceNodeId": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
+                  "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
-                  "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "SourceNodeId": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
+                  "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "TargetPortId": "color",
                   "SourcePortId": "color"
                 },
                 {
-                  "SourceNodeId": "5d2b654b-ca75-41a5-9b52-9cfe27f0ee90",
-                  "TargetNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
+                  "SourceNodeId": "b719b613-ce15-4791-8a78-a088264d6f85",
+                  "TargetNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
                   "TargetPortId": "matrix",
                   "SourcePortId": "drawMatrix"
                 },
                 {
-                  "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                  "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                  "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "TargetPortId": "xAxis",
                   "SourcePortId": "xAxis"
                 },
                 {
-                  "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                  "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                  "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "TargetPortId": "yAxis",
                   "SourcePortId": "yAxis"
                 },
                 {
-                  "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                  "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                  "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                  "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                   "TargetPortId": "zAxis",
                   "SourcePortId": "zAxis"
                 }
@@ -251,7 +251,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "b0f76719-e963-4f2a-bb4e-297af7945374",
+            "Id": "7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
             "Kind": "CpuParticleInputModel",
             "Name": "Particle Input Model",
             "X": 480,
@@ -268,7 +268,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
+            "Id": "4af7f515-20cc-4d33-9519-fcb7873b0dcd",
             "Kind": "CpuParticleInputMaterial",
             "Name": "Particle Input Material",
             "X": 480,
@@ -287,14 +287,14 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "b0f76719-e963-4f2a-bb4e-297af7945374",
-            "TargetNodeId": "e865abb6-4002-4b68-8832-4764c02a65d8",
+            "SourceNodeId": "7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
+            "TargetNodeId": "d677a308-b3a4-474e-a635-f42407b538a7",
             "TargetPortId": "model",
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
-            "TargetNodeId": "e865abb6-4002-4b68-8832-4764c02a65d8",
+            "SourceNodeId": "4af7f515-20cc-4d33-9519-fcb7873b0dcd",
+            "TargetNodeId": "d677a308-b3a4-474e-a635-f42407b538a7",
             "TargetPortId": "material",
             "SourcePortId": "value"
           }
@@ -328,38 +328,38 @@
   ],
   "Connections": [
     {
-      "SourceNodeId": "84bdc666-37a5-4dc1-a854-c02cf3c23814",
-      "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
-      "TargetPortId": "cpu:b0f76719-e963-4f2a-bb4e-297af7945374",
+      "SourceNodeId": "e2af9212-5eb9-4847-8656-f685a8647525",
+      "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
+      "TargetPortId": "cpu:7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "fac32e78-22e4-4cef-b363-db3308d718f9",
-      "TargetNodeId": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
+      "SourceNodeId": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
+      "TargetNodeId": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
-      "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
-      "TargetPortId": "cpu:03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
+      "SourceNodeId": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
+      "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
+      "TargetPortId": "cpu:4af7f515-20cc-4d33-9519-fcb7873b0dcd",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "0cf57d25-ef07-6fd4-c01f-dc41f85d9396",
-      "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
+      "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "ec15301a-962a-49e6-8644-e1a9ed6c6038",
-    "CurrentNodeId": "ec15301a-962a-49e6-8644-e1a9ed6c6038",
-    "TimelineRevisionId": "574ea571-ca39-476c-8e38-fcc2fa46fd78",
+    "RootId": "6bc5dcc7-4b93-41ee-b0ff-805dbb286bc2",
+    "CurrentNodeId": "6bc5dcc7-4b93-41ee-b0ff-805dbb286bc2",
+    "TimelineRevisionId": "415129e5-35ab-467c-b8d0-c47e54f5d37c",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "ec15301a-962a-49e6-8644-e1a9ed6c6038",
+        "Id": "6bc5dcc7-4b93-41ee-b0ff-805dbb286bc2",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -368,7 +368,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "84bdc666-37a5-4dc1-a854-c02cf3c23814",
+              "Id": "e2af9212-5eb9-4847-8656-f685a8647525",
               "Kind": "ProceduralModel",
               "Name": "Beam Procedural Model",
               "X": 0,
@@ -381,7 +381,7 @@
                 {
                   "Id": "proceduralState",
                   "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:8,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[0.25,3,0.25],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:1,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u00224b39437b-6f26-48d6-b0d4-44a1eb2dd521\u0022,\u0022kind\u0022:5,\u0022axis\u0022:1,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.03,5,0,0.8,0.5,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:8,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[0.25,3,0.25],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:1,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u0022b74a4374-97fe-43f7-a61b-8d4320334e45\u0022,\u0022kind\u0022:5,\u0022axis\u0022:1,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.03,5,0,0.8,0.5,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
                 }
               ],
               "GroupAsset": null,
@@ -391,7 +391,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "fac32e78-22e4-4cef-b363-db3308d718f9",
+              "Id": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
               "Kind": "ProceduralTexture",
               "Name": "Beam Procedural Texture",
               "X": 0,
@@ -404,7 +404,7 @@
                 {
                   "Id": "proceduralState",
                   "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022e7a291d3-cd24-403a-a664-d89c95b12d79\u0022,\u0022kind\u0022:13,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[8,5,0.15,0.08,4,0.5,0,0,0,0,0,0]},{\u0022id\u0022:\u002268e58c22-b6ec-4d8a-a003-077d2d82c683\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0.05,0.2,0,0.15,0.65,1,1,0.15,0.8,0,0]}],\u0022outputRegister\u0022:2,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002252fc9543-b0f8-4837-ad58-70f1a2c5e97a\u0022,\u0022kind\u0022:13,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[8,5,0.15,0.08,4,0.5,0,0,0,0,0,0]},{\u0022id\u0022:\u00225e7f3a8c-fa40-4f08-b2d4-6b829e6cb51a\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0.05,0.2,0,0.15,0.65,1,1,0.15,0.8,0,0]}],\u0022outputRegister\u0022:2,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
                 }
               ],
               "GroupAsset": null,
@@ -414,7 +414,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
+              "Id": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
               "Kind": "ProceduralMaterial",
               "Name": "Beam Procedural Material",
               "X": 0,
@@ -427,7 +427,7 @@
                 {
                   "Id": "proceduralState",
                   "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u00223bcbd725-6027-4aad-b3bb-373ea0f78492\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022e23ea084-2f03-45d4-bea8-6ed149c74813\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
                 }
               ],
               "GroupAsset": null,
@@ -437,7 +437,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "a04d06d0-088d-4c58-85fd-67b110acadd2",
+              "Id": "75a162f3-758f-4a54-bc54-1984c90637aa",
               "Kind": "DirectDraw",
               "Name": "Beam Draw",
               "X": 430,
@@ -448,7 +448,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "e865abb6-4002-4b68-8832-4764c02a65d8",
+                    "Id": "d677a308-b3a4-474e-a635-f42407b538a7",
                     "Kind": "CpuParticleModelDraw",
                     "Name": "Direct Model Renderer",
                     "X": 720,
@@ -459,7 +459,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "6972d19a-6ca8-4ffd-b04b-0df2d35d3546",
+                          "Id": "7faf924d-1ef8-4462-b839-c80ae6a09bbe",
                           "Kind": "RenderView",
                           "Name": "Render View",
                           "X": 80,
@@ -476,7 +476,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "5081fed3-5b1f-4bef-990f-afcdbb2829d5",
+                          "Id": "29ac85d0-340c-4a27-9a05-dc0cd4b011f6",
                           "Kind": "MatrixAxes",
                           "Name": "Matrix Axes",
                           "X": 360,
@@ -493,7 +493,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
+                          "Id": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
                           "Kind": "RenderParticle",
                           "Name": "Render Particle",
                           "X": 80,
@@ -510,7 +510,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "Id": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "Kind": "RenderOutput",
                           "Name": "Render Output",
                           "X": 680,
@@ -533,7 +533,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "5d2b654b-ca75-41a5-9b52-9cfe27f0ee90",
+                          "Id": "b719b613-ce15-4791-8a78-a088264d6f85",
                           "Kind": "RenderContext",
                           "Name": "Render Context",
                           "X": 80,
@@ -550,7 +550,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "636febd8-7fc2-4800-9364-9988d5140408",
+                          "Id": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
                           "Kind": "MatrixAxes",
                           "Name": "Matrix Axes",
                           "X": 360,
@@ -569,44 +569,44 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "6972d19a-6ca8-4ffd-b04b-0df2d35d3546",
-                          "TargetNodeId": "5081fed3-5b1f-4bef-990f-afcdbb2829d5",
+                          "SourceNodeId": "7faf924d-1ef8-4462-b839-c80ae6a09bbe",
+                          "TargetNodeId": "29ac85d0-340c-4a27-9a05-dc0cd4b011f6",
                           "TargetPortId": "matrix",
                           "SourcePortId": "matrix"
                         },
                         {
-                          "SourceNodeId": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
-                          "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "SourceNodeId": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
+                          "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "3ee8d9cc-d6b6-4e48-9893-17ee30d79328",
-                          "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "SourceNodeId": "b897467b-e7fc-46bf-9926-8b2531f7ec80",
+                          "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "TargetPortId": "color",
                           "SourcePortId": "color"
                         },
                         {
-                          "SourceNodeId": "5d2b654b-ca75-41a5-9b52-9cfe27f0ee90",
-                          "TargetNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
+                          "SourceNodeId": "b719b613-ce15-4791-8a78-a088264d6f85",
+                          "TargetNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
                           "TargetPortId": "matrix",
                           "SourcePortId": "drawMatrix"
                         },
                         {
-                          "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                          "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                          "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "TargetPortId": "xAxis",
                           "SourcePortId": "xAxis"
                         },
                         {
-                          "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                          "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                          "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "TargetPortId": "yAxis",
                           "SourcePortId": "yAxis"
                         },
                         {
-                          "SourceNodeId": "636febd8-7fc2-4800-9364-9988d5140408",
-                          "TargetNodeId": "594dd31c-d2c3-43e4-bd10-fe96ec5f423c",
+                          "SourceNodeId": "9c6268f1-eaf1-44f1-9fef-fd57ab8adce0",
+                          "TargetNodeId": "bd11469e-5742-4fcd-b3fc-ef0d92bc2755",
                           "TargetPortId": "zAxis",
                           "SourcePortId": "zAxis"
                         }
@@ -625,7 +625,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "b0f76719-e963-4f2a-bb4e-297af7945374",
+                    "Id": "7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
                     "Kind": "CpuParticleInputModel",
                     "Name": "Particle Input Model",
                     "X": 480,
@@ -642,7 +642,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
+                    "Id": "4af7f515-20cc-4d33-9519-fcb7873b0dcd",
                     "Kind": "CpuParticleInputMaterial",
                     "Name": "Particle Input Material",
                     "X": 480,
@@ -661,14 +661,14 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "b0f76719-e963-4f2a-bb4e-297af7945374",
-                    "TargetNodeId": "e865abb6-4002-4b68-8832-4764c02a65d8",
+                    "SourceNodeId": "7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
+                    "TargetNodeId": "d677a308-b3a4-474e-a635-f42407b538a7",
                     "TargetPortId": "model",
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
-                    "TargetNodeId": "e865abb6-4002-4b68-8832-4764c02a65d8",
+                    "SourceNodeId": "4af7f515-20cc-4d33-9519-fcb7873b0dcd",
+                    "TargetNodeId": "d677a308-b3a4-474e-a635-f42407b538a7",
                     "TargetPortId": "material",
                     "SourcePortId": "value"
                   }
@@ -706,26 +706,26 @@
           ],
           "Connections": [
             {
-              "SourceNodeId": "84bdc666-37a5-4dc1-a854-c02cf3c23814",
-              "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
-              "TargetPortId": "cpu:b0f76719-e963-4f2a-bb4e-297af7945374",
+              "SourceNodeId": "e2af9212-5eb9-4847-8656-f685a8647525",
+              "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
+              "TargetPortId": "cpu:7a3edc8a-d511-49f1-97f4-6ebb0f84b8bf",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "fac32e78-22e4-4cef-b363-db3308d718f9",
-              "TargetNodeId": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
+              "SourceNodeId": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
+              "TargetNodeId": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "3197e1b8-e6f0-4154-b638-4c97eab47b78",
-              "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
-              "TargetPortId": "cpu:03af5e87-e0d2-4a6c-8b4f-25d614b3ceae",
+              "SourceNodeId": "7b5d3f64-e1f5-4f4b-8284-45fd0341c58d",
+              "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
+              "TargetPortId": "cpu:4af7f515-20cc-4d33-9519-fcb7873b0dcd",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "0cf57d25-ef07-6fd4-c01f-dc41f85d9396",
-              "TargetNodeId": "a04d06d0-088d-4c58-85fd-67b110acadd2",
+              "TargetNodeId": "75a162f3-758f-4a54-bc54-1984c90637aa",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             }

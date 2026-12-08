@@ -17,7 +17,8 @@ First explore the bundled sample, then build a simple version from an empty grap
 ### 1. Open your own copy
 
 Choose **File → Open**, open `Assets/Samples/CpuFountain.lfxproj`, then **Save As** `MyFountain.lfxproj`.
-The graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material` and a guide comment.
+The document opens on its root cards; on the **Effect Graph** card, choose **Edit Graph**.
+The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material`, `Owner Matrix` and a guide comment.
 
 ### 2. Change the amount
 
@@ -27,7 +28,7 @@ The graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material` 
 4. Set the timeline to **Start = 0**, **End = 600**, **FPS = 60** and play.
 
 **Check:** fewer particles are born and individual paths become easier to follow.
-The particle's **Capacity** is a limit, not an emission rate; raising it alone does not create more particles.
+The particle's **Particle capacity** is a limit, not an emission rate; raising it alone does not create more particles.
 
 ### 3. Change the upward speed
 
@@ -57,7 +58,7 @@ Spawn settings apply to particles born after the edit. Stop and replay for a cle
 
 ### 6. Find the glow texture
 
-Back in the root graph, double-click `Glow texture`. It generates a soft round glow, so no image file is needed.
+Back in the Effect Graph, double-click `Glow texture`. It generates a soft round glow, so no image file is needed.
 `Glow material` turns it into a material, which is connected to the Fountain's Sprite renderer.
 
 ### 7. Inspect timing and movement
@@ -71,7 +72,7 @@ You have now found the controls for emission, initial velocity, gravity, size, l
 
 ### 1. Add CPU Particle
 
-Choose **File → New**. Search the Node List for **CPU Particle** and drag it into the graph.
+Choose **File → New**, then on the **Effect Graph** card choose **Edit Graph**. Search the Node List for **CPU Particle** and drag it into the graph.
 A new CPU Particle already works: it emits 30 particles per second that rise at 2.5 m/s, fall under gravity and live 1.5 seconds.
 
 ### 2. Change the amount
@@ -92,7 +93,7 @@ Open **Update → Edit Graph**. **Integrate Motion** moves the particles; its **
 
 ### 5. Choose the appearance and play
 
-In the root graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow, connect it to the material, and connect the material to the CPU Particle's renderer pin.
+In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow, connect it to the material, and connect the material to the CPU Particle's renderer pin.
 Save, then play in the connected engine preview.
 
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.

@@ -9,9 +9,9 @@ title: LIBERA FX ドキュメント
 **LIBERA FX とは？**  
 LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。パーティクル、2D 流体、プロシージャルメッシュ／マテリアル、マルチパス・リボン Topology をひとつのグラフエディターで組み、各エンジンのライブプレビューで確認してゲーム用パッケージへ書き出せます。
 
-[![グラフ・インスペクター・アウトライナー・再生コントロールを表示した LIBERA FX の制作画面](../images/editor/workspace.png)](../images/editor/workspace.png)
+[![グラフ・インスペクター・アウトライナー・再生コントロールを表示した LIBERA FX の制作画面](../images/editor/workspace-ja.png)](../images/editor/workspace-ja.png)
 
-[![最新エディターで撮影した SolarSystem サンプルグラフ](../images/editor/workspace-graph.png)](../images/editor/workspace-graph.png)
+[![LIBERA FX で開いた CpuFountain サンプルの Effect Graph](../images/editor/workspace-graph-ja.png)](../images/editor/workspace-graph-ja.png)
 
 </div>
 

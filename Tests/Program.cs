@@ -202,6 +202,12 @@ internal static class Program
             RibbonDocumentationCapture.Capture(ribbonDocumentationDirectory);
             return;
         }
+        if (args is ["--editor-documentation", var editorDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            EditorDocumentationCapture.Capture(editorDocumentationDirectory);
+            return;
+        }
         if (args is ["--cpu-particle-documentation", var cpuDocumentationDirectory])
         {
             InitializeIsolatedUi();

@@ -434,6 +434,8 @@ public static partial class ParticleSamples
 
     private sealed class Builder
     {
+        // Wider than the widest sample node (a CPU Particle card with a long renderer pin), so columns never overlap.
+        private const int ColumnWidth = 400;
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
         public GraphSnapshot Graph
@@ -465,14 +467,14 @@ public static partial class ParticleSamples
                 {
                     if (n.Kind == GraphNodeKind.Comment)
                     {
-                        laidOut.Add(n with { X = (maxDepth + 1) * 320, Y = commentRow++ * 240 });
+                        laidOut.Add(n with { X = (maxDepth + 1) * ColumnWidth + 60, Y = commentRow++ * 240 });
                     }
                     else
                     {
                         var col = depth[n.Id];
                         var row = rowByDepth.GetValueOrDefault(col);
                         rowByDepth[col] = row + 1;
-                        laidOut.Add(n with { X = col * 320, Y = row * 210 });
+                        laidOut.Add(n with { X = col * ColumnWidth, Y = row * 210 });
                     }
                 }
                 return new(laidOut.ToArray(), _edges.ToArray());
