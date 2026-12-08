@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "df6caa6d-55d6-4663-8593-16afca2e41d1",
+  "namespace": "LiberaFx",
+  "kind": "GpuParticleModelRenderer",
+  "name": "GPU Model Renderer",
+  "displayNameKey": "RenderGraph.Node.GpuModel",
+  "descriptionKey": "RenderGraph.Help.GpuModel",
+  "group": "GPU",
+  "groupNameKey": "Gpu.Group",
+  "rendererTarget": "Gpu",
+  "rendererCards": {
+    "gpuParticle": { "name": "GPU Model Renderer", "displayNameKey": "RenderGraph.Node.GpuModel" }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position"  } },
+      { "id": "xAxis", "name": "X Axis", "displayNameKey": "RenderGraph.Output.XAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [1, 0, 0] } },
+      { "id": "yAxis", "name": "Y Axis", "displayNameKey": "RenderGraph.Output.YAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 1, 0] } },
+      { "id": "zAxis", "name": "Z Axis", "displayNameKey": "RenderGraph.Output.ZAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 0, 1] } },
+      { "id": "scale", "name": "Scale", "displayNameKey": "RenderGraph.Output.Scale", "portType": "FloatX3", "space": "None", "default": { "value": [1, 1, 1] } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color"  } }
+    ]
+  }
+}

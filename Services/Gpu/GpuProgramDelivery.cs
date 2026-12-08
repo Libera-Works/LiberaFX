@@ -16,7 +16,15 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Materials = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Textures = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Inputs = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GpuRenderProgram? RenderGraph = null);
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GpuRenderProgram? RenderGraph = null)
+{
+    /// <summary>
+    /// "builtin:model": the model of the GPU Model Renderer (ParticleModelPayload), drawn with engine
+    /// instancing; its Render Graph places each live particle and colours it through custom data.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Model { get; init; }
+}
 /// <summary>
 /// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
 /// Trail / Chain / Radial strips from its particle buffer on the GPU and draws them with its fixed
@@ -428,7 +436,7 @@ public static class GpuProgramDeliveryService
             var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
                 ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
             var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
-                proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
+                proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters, resources);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
                 if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon Draws of its particles.");
@@ -609,7 +617,8 @@ public static class GpuProgramDeliveryService
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
-        GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null)
+        GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null,
+        IRenderResourceBindingContext? resources = null)
     {
         // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
         // step without a renderer node, exactly as the editor creates it.
@@ -626,6 +635,17 @@ public static class GpuProgramDeliveryService
             var renderer = GpuRenderGraph.Renderer(child, f.Id) ?? throw new InvalidDataException(
                 $"GPU sprite step '{f.Id}' of node '{nodeId:D}' has no GPU Sprite Renderer with a Render Graph.");
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
+            if (settings.Renderer == GpuSpriteRenderer.Model)
+            {
+                if (f.Resource is not null)
+                    throw new InvalidDataException($"GPU Model step '{f.Id}' of node '{nodeId:D}' must not reference a texture; its materials supply textures.");
+                // A model at each live particle: the model description of a model draw, placed by the Render Graph.
+                var scope = resources?.GetInstancePath(renderer.Id, []) ?? [];
+                return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
+                {
+                    Model = ParticleModelPayload.Create(renderer, resources, scope)
+                };
+            }
             return new GpuRendererBinding(f.Id, "builtin:sprite", settings.Material, settings.SizeScale,
                 sprite,
                 proceduralTexture,
@@ -642,7 +662,8 @@ public static class GpuProgramDeliveryService
                 (binding.Materials is null &&
                  binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive" or "builtin:procedural-material" or "builtin:procedural-texture"))))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // Version 5: every binding is "builtin:sprite" and carries its compiled Render Graph (4 was the removed private Ribbon carrier).
+        // Version 5: a binding is "builtin:sprite" or "builtin:model" (with its model) and carries its compiled
+        // Render Graph (4 was the removed private Ribbon carrier).
         const int bindingsVersion = 5;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(),

@@ -263,8 +263,9 @@ public static class GpuCompiler
             {
                 rendered = true;
                 if (f.Kernel is not null) Add("FlowBinding", "Billboard rendering does not reference a compute kernel.");
-                if (f.Resource is null || !resources.TryGetValue(f.Resource, out var r) || r.Kind != ResourceKind.Texture2D)
-                    Add("UndefinedResource", "Billboard rendering requires a Texture2D resource.");
+                // A render step's texture is optional: a Model step takes its textures from its materials only.
+                if (f.Resource is not null && (!resources.TryGetValue(f.Resource, out var r) || r.Kind != ResourceKind.Texture2D))
+                    Add("UndefinedResource", "A render step's texture must be a Texture2D resource.");
             }
         }
         if (p.Flow.Count == 0) Add("EmptyFlow", "At least one execution step is required.");

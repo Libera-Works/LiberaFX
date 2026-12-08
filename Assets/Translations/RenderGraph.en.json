@@ -48,5 +48,7 @@
   "RenderGraph.Output.XAxis": "X Axis",
   "RenderGraph.Output.YAxis": "Y Axis",
   "RenderGraph.Output.ZAxis": "Z Axis",
-  "RenderGraph.Output.Scale": "Scale"
+  "RenderGraph.Output.Scale": "Scale",
+  "RenderGraph.Node.GpuModel": "GPU Model Renderer",
+  "RenderGraph.Help.GpuModel": "Draws an engine model at each live GPU particle with engine instancing (no readback). Pick the model and its materials in the Inspector. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData)."
 }

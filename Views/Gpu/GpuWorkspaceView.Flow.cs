@@ -187,6 +187,14 @@ public partial class GpuWorkspaceView : UserControl
                 openRenderGraph.Tag = flow.Id;
                 openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openRenderGraph);
+                // A Model step: its model and material slots are the GPU Model Renderer node's, shown in the Inspector.
+                if (vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Model)
+                {
+                    var flowId = flow.Id;
+                    var inspectModel = Button(resourceText.Get("Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
+                    inspectModel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                    panel.Children.Add(inspectModel);
+                }
             }
 
             foreach (var reason in step.UnsupportedReasons)
@@ -243,6 +251,11 @@ public partial class GpuWorkspaceView : UserControl
             var animationItem = new MenuItem { Header = resourceText.Get("Gpu.SpriteAnimationAdd") };
             animationItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation));
             addRendererFlyout.Items.Add(animationItem);
+            // Model: an engine model at each particle, drawn with engine instancing and the model's own materials.
+            var modelCard = GraphNodeDefinition.Find(GpuRenderGraph.ModelRendererKind)?.Card(RendererCardContext.GpuParticle);
+            var modelItem = new MenuItem { Header = resourceText.Get(modelCard?.DisplayNameKey ?? "RenderGraph.Node.GpuModel") };
+            modelItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Model));
+            addRendererFlyout.Items.Add(modelItem);
             addRendererFlyout.Items.Add(ribbonItem);
             if (addRendererFlyout.Items.Count > 0)
             {
@@ -290,6 +303,14 @@ public partial class GpuWorkspaceView : UserControl
         ribbon.Name = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle)?.Name ?? ribbon.Name;
         InspectRibbon(vm, ribbon.Id);
         BuildFlow();
+    }
+
+    private static void InspectRenderer(GpuWorkspaceViewModel vm, string flowId)
+    {
+        var graph = ParticleGraph(vm);
+        graph.SelectNode(graph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
+            node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value && value.ToString() == flowId));
+        graph.ActivateEditingWorkspace();
     }
 
     private static void InspectRibbon(GpuWorkspaceViewModel vm, Guid ribbonId)

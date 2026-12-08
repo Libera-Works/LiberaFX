@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 338 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 339 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -54,7 +54,7 @@ title: 標準ノード図鑑
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (15)](#family-group-emitters)
   - [CPU パーティクル (58)](#family-group-cpu-particles)
-  - [GPU (6)](#family-2)
+  - [GPU (7)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
@@ -3222,6 +3222,17 @@ title: 標準ノード図鑑
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlemodelrenderer"></span>
+#### GPU Model Renderer
+
+`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity _LiberaCustomData）。
+
+- **入力:** なし
+- **出力:** なし
+- **設定と既定値:**
+  - Model `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-gpuparticlespriteanimationrenderer"></span>
 #### GPU Sprite Animation Renderer

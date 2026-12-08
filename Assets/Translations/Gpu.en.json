@@ -215,5 +215,6 @@
   "Gpu.OpDesc.Fbm": "Samples multi-octave fractal Brownian motion (FBM) noise.",
   "Gpu.OpDesc.Turbulence": "Samples multi-octave turbulence (absolute value) noise.",
   "Gpu.OpDesc.CurlNoise": "Computes divergence-free 3D curl noise for swirling motion.",
-  "Gpu.OpDesc.SampleFlowMap": "Samples a 2D FlowMap texture using UV or world coordinates."
+  "Gpu.OpDesc.SampleFlowMap": "Samples a 2D FlowMap texture using UV or world coordinates.",
+  "Gpu.ModelInspect": "Model and materials"
 }

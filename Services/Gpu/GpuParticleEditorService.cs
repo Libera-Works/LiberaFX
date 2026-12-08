@@ -16,8 +16,11 @@ namespace LiberaFx.Services.Gpu;
 
 public sealed record GpuPosition(double X, double Y);
 public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
-/// <summary>GPU sprite renderer types, matching the CPU Sprite and Sprite Animation renderers.</summary>
-public enum GpuSpriteRenderer { Sprite, SpriteAnimation }
+/// <summary>
+/// GPU renderer types of a render step, matching the CPU Sprite, Sprite Animation and Model renderers.
+/// A Model step draws the engine model of its GPU Model Renderer with engine instancing.
+/// </summary>
+public enum GpuSpriteRenderer { Sprite, SpriteAnimation, Model }
 /// <summary>Per sprite step settings. Sprite animation data is used only by the Sprite Animation renderer.</summary>
 public sealed record GpuRendererSettings(string Material = "builtin:unlit-alpha", double SizeScale = 1,
     SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,
@@ -133,9 +136,13 @@ public static class GpuParticleEditorService
                 ? field with { Provider = provider with { ProducerNodeId = replacement } } : field).ToList()
         };
     public static string RendererTypeName(GpuEditorState state, FlowStep flow) =>
-        flow.Kind == FlowKind.RenderSprite &&
-        state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.SpriteAnimation
-            ? "GPU Sprite Animation Renderer" : RendererTypeName(flow.Kind);
+        flow.Kind != FlowKind.RenderSprite ? RendererTypeName(flow.Kind) :
+        state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer switch
+        {
+            GpuSpriteRenderer.SpriteAnimation => "GPU Sprite Animation Renderer",
+            GpuSpriteRenderer.Model => "GPU Model Renderer",
+            _ => RendererTypeName(flow.Kind)
+        };
     public static string RendererTypeName(FlowKind kind) => kind switch
     {
         FlowKind.RenderSprite => "GPU Sprite Renderer",
@@ -640,6 +647,9 @@ public static class GpuParticleEditorService
             var current = state.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             state.RendererSettings[flow.Id] = current with {Material=edit.Material ?? current.Material,SizeScale=edit.SizeScale ?? current.SizeScale,
                 Renderer=edit.SpriteRenderer ?? current.Renderer};
+            // A Model step takes textures only through its materials: it keeps no texture of its own.
+            if (state.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Model && flow.Resource is not null)
+                p.Flow[p.Flow.IndexOf(flow)] = flow with { Resource = null };
             return state;
         }
         if (edit.Action == "capacity")
@@ -654,6 +664,8 @@ public static class GpuParticleEditorService
                 if (flow.Kind != FlowKind.RenderSprite)
                     throw new ArgumentException("A sprite renderer type applies only to a GPU sprite step.");
                 state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: spriteRenderer);
+                if (spriteRenderer == GpuSpriteRenderer.Model && flow.Resource is not null)
+                    throw new ArgumentException("A GPU Model step has no texture of its own; its materials supply textures.");
             }
             if (edit.Kernel is { } kernel) p.Kernels.Add(kernel);
             return state;

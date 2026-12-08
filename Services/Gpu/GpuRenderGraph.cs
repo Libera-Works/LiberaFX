@@ -23,6 +23,7 @@ public static class GpuRenderGraph
 {
     public const string SpriteRendererName = "GpuParticleSpriteRenderer";
     public const string SpriteAnimationRendererName = "GpuParticleSpriteAnimationRenderer";
+    public const string ModelRendererName = "GpuParticleModelRenderer";
     public const string FlowIdParameter = "flowId";
 
     public static GraphNodeKind SpriteRendererKind => GraphNodeDefinition.All.Single(item =>
@@ -31,10 +32,17 @@ public static class GpuRenderGraph
     public static GraphNodeKind SpriteAnimationRendererKind => GraphNodeDefinition.All.Single(item =>
         item.Namespace == "LiberaFx" && item.TypeName == SpriteAnimationRendererName).Kind;
 
-    /// <summary>Renderer node kind for a sprite step, from its renderer type (Sprite or Sprite Animation).</summary>
+    public static GraphNodeKind ModelRendererKind => GraphNodeDefinition.All.Single(item =>
+        item.Namespace == "LiberaFx" && item.TypeName == ModelRendererName).Kind;
+
+    /// <summary>Renderer node kind for a render step, from its renderer type (Sprite, Sprite Animation or Model).</summary>
     public static GraphNodeKind RendererKind(GpuEditorState state, string flowId) =>
-        state.RendererSettings.GetValueOrDefault(flowId)?.Renderer == GpuSpriteRenderer.SpriteAnimation
-            ? SpriteAnimationRendererKind : SpriteRendererKind;
+        state.RendererSettings.GetValueOrDefault(flowId)?.Renderer switch
+        {
+            GpuSpriteRenderer.SpriteAnimation => SpriteAnimationRendererKind,
+            GpuSpriteRenderer.Model => ModelRendererKind,
+            _ => SpriteRendererKind
+        };
 
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RendererTarget == "Gpu";
 

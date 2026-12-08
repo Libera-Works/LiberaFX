@@ -143,6 +143,19 @@ internal static class Program
                     args.Length == 3 ? args[2] : "sprite"))));
             return;
         }
+        if (args is ["--gpu-model"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuModelRendererTests.Run();
+            return;
+        }
+        if (args is ["--gpu-model-fixture", var gpuModelPath])
+        {
+            InitializeIsolatedUi();
+            File.WriteAllBytes(gpuModelPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.Sample(out _))));
+            return;
+        }
         if (args is ["--direct-draw"])
         {
             InitializeIsolatedUi();

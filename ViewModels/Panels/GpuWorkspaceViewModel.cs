@@ -308,7 +308,9 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         {
             Action = "flow-add",
             Flow = new() { Id = "pass_" + Guid.NewGuid().ToString("N"), Kind = kind, Kernel = kernel?.Id,
-                Resource = kind == FlowKind.RenderSprite ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null },
+                // A Model step has no texture of its own: textures come only through its materials.
+                Resource = kind == FlowKind.RenderSprite && spriteRenderer != GpuSpriteRenderer.Model
+                    ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null },
             SpriteRenderer = spriteRenderer
         });
     }

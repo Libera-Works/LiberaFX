@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 338 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 339 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -54,7 +54,7 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (58)](#family-group-cpu-particles)
-  - [GPU (6)](#family-2)
+  - [GPU (7)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -3222,6 +3222,17 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlemodelrenderer"></span>
+#### GPU Model Renderer
+
+`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Pick the model and its materials in the Inspector. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
+
+- **Inputs:** None
+- **Outputs:** None
+- **Settings and defaults:**
+  - Model `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-gpuparticlespriteanimationrenderer"></span>
 #### GPU Sprite Animation Renderer

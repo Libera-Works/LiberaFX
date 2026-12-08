@@ -215,5 +215,6 @@
   "Gpu.OpDesc.Fbm": "複数オクターブの FBM（フラクタルブラウン運動）ノイズを生成します。",
   "Gpu.OpDesc.Turbulence": "複数オクターブのタービュランス（絶対値）ノイズを生成します。",
   "Gpu.OpDesc.CurlNoise": "渦のような動きを作る発散なしの 3D カールノイズを計算します。",
-  "Gpu.OpDesc.SampleFlowMap": "UV またはワールド座標で 2D FlowMap テクスチャをサンプリングします。"
+  "Gpu.OpDesc.SampleFlowMap": "UV またはワールド座標で 2D FlowMap テクスチャをサンプリングします。",
+  "Gpu.ModelInspect": "モデルとマテリアル"
 }

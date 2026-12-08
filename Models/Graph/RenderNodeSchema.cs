@@ -26,7 +26,7 @@ public static class RenderNodeSchema
 
     /// <summary>Draws a model asset with its material slots: Model Draw and the particle model renderers.</summary>
     public static bool IsModelDraw(GraphNodeDefinition definition) =>
-        definition.TypeName is "ModelDraw" or "CpuParticleModelDraw" or "GpuParticleMeshRenderer";
+        definition.TypeName is "ModelDraw" or "CpuParticleModelDraw" or "GpuParticleModelRenderer";
 
     public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) ||
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
