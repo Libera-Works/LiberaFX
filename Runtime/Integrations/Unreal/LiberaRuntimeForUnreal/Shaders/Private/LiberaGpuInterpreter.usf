@@ -1313,7 +1313,10 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 1u) result = asuint(float4(LiberaGpuTime, 0.0, 0.0, 0.0));
             else if (aux == 2u) result = asuint(float4(LiberaGpuEmitterPosition.xyz, 0.0));
             else if (aux == 12u) result = asuint(float4(float(i), 0.0, 0.0, 0.0));
-            else if (aux >= 3u && aux <= 6u) result = asuint(LiberaGpuEmitterRows[aux - 3u]);
+            // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
+            // which spawned some particles at garbage positions once an Emitter Matrix was connected.
+            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? LiberaGpuEmitterRows[0] :
+                aux == 4u ? LiberaGpuEmitterRows[1] : aux == 5u ? LiberaGpuEmitterRows[2] : LiberaGpuEmitterRows[3]);
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
         else if (op == 41u) result = LiberaGpuFlowMap(type, aux, dIndex, immediate, asfloat(a));
