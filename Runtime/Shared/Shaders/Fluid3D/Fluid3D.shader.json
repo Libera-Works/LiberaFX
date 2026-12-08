@@ -8,6 +8,8 @@
   "version": 1,
   "prefix": "LiberaFluid3D",
   "source": "Fluid3D.lsl",
+  // World forces (world-layers.md §4.6) read the packed World Field bindings of W6-1.
+  "imports": [ "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
     { "name": "Read1", "kind": "buffer", "type": "float4" },
@@ -17,7 +19,9 @@
     // Four float4 per cell-force node (8), then one float4 per World Field force (4).
     { "name": "Nodes", "kind": "buffer", "type": "float4" },
     // Collect: the GpuFieldReduce cell table (4 header words, then 5 words per slot).
-    { "name": "Cells", "kind": "rwBuffer", "type": "uint" }
+    { "name": "Cells", "kind": "rwBuffer", "type": "uint" },
+    // The packed World Field bindings (world_field::pack), one uint per word.
+    { "name": "WorldFieldData", "kind": "buffer", "type": "uint" }
   ],
   "constants": [
     // xyz cells, w step (seconds).
@@ -42,7 +46,9 @@
     { "name": "EffectToDomain", "type": "float4x4" },
     { "name": "SlotCount", "type": "uint" },
     { "name": "Cell", "type": "float" },
-    { "name": "Threshold", "type": "float" }
+    { "name": "Threshold", "type": "float" },
+    // Words in WorldFieldData (0: no World forces).
+    { "name": "WorldFieldWordCount", "type": "uint" }
   ],
   "kernels": [
     { "name": "Clear", "threads": [4, 4, 4] },
@@ -59,12 +65,10 @@
   ],
   "profiles": {
     "compute": {
-      "backends": {
-        // World Field forces read the packed bindings of W6-1 (LiberaWorldField.ush).
-        "unreal": { "inserts": { "worldField": "snippets/unreal-world-field.ush" } }
-      },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaFluid3D.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid3D.usf" },
+        "unity": { "path": "Runtime/Fluid3D/LiberaFluid3D.compute" },
+        "godot": { "path": "src/Fluid3D/LiberaFluid3DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3D" }
       }
     }
   }

@@ -100,6 +100,182 @@
       ]
     },
     {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Runtime/Resources/LiberaFluid3DVolume.shader",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "_DomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "_ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "_PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "_Camera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "_Color",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "_Look",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "_Light",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Fluid3D/LiberaFluid3D.compute",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "_Read0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "_Read1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "_Write0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "_Write1",
+          "slot": -1
+        },
+        {
+          "name": "Nodes",
+          "engineName": "_Nodes",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldData",
+          "engineName": "_WorldFieldData",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "Motion",
+          "engineName": "_Motion",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "_Source",
+          "slot": -1
+        },
+        {
+          "name": "SourceVelocity",
+          "engineName": "_SourceVelocity",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "_Model",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "_Reaction",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "_Color",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "_Time",
+          "slot": -1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "_DomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "EffectToDomain",
+          "engineName": "_EffectToDomain",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "_SlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "_Cell",
+          "slot": -1
+        },
+        {
+          "name": "Threshold",
+          "engineName": "_Threshold",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "_WorldFieldWordCount",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

@@ -1,6 +1,0 @@
-#include "/LiberaGpu/Private/LiberaWorldField.ush"
-float4 LiberaFluid3DWorldField(uint field, uint selector, float3 effectPosition)
-{
-    if (LiberaWorldFieldWordCount == 0u) return float4(0.0, 0.0, 0.0, 0.0);
-    return LiberaWorldFieldRead(field, selector, effectPosition);
-}

@@ -72,8 +72,8 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         parameters->LiberaFluid3DWrite1 = graph.CreateUAV(write1 ? write1 : noWrite1);
         parameters->LiberaFluid3DNodes = graph.CreateSRV(nodes);
         parameters->LiberaFluid3DCells = graph.CreateUAV(noCells);
-        parameters->LiberaWorldFieldData = graph.CreateUAV(world);
-        parameters->LiberaWorldFieldWordCount = uint32(words);
+        parameters->LiberaFluid3DWorldFieldData = graph.CreateSRV(world);
+        parameters->LiberaFluid3DWorldFieldWordCount = uint32(words);
         parameters->LiberaFluid3DGrid = LiberaFluid3DVector(constants.grid);
         parameters->LiberaFluid3DDomain = LiberaFluid3DVector(constants.domain);
         parameters->LiberaFluid3DMotion = LiberaFluid3DVector(constants.motion);

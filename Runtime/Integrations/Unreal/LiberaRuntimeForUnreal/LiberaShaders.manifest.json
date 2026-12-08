@@ -277,6 +277,11 @@
           "slot": -1
         },
         {
+          "name": "WorldFieldData",
+          "engineName": "LiberaFluid3DWorldFieldData",
+          "slot": -1
+        },
+        {
           "name": "Grid",
           "engineName": "LiberaFluid3DGrid",
           "slot": -1
@@ -344,6 +349,11 @@
         {
           "name": "Threshold",
           "engineName": "LiberaFluid3DThreshold",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "LiberaFluid3DWorldFieldWordCount",
           "slot": -1
         }
       ]

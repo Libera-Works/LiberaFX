@@ -1,14 +1,13 @@
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of float4 cells,
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
 // Water keeps its fraction in State.w and pins the pressure of air cells to zero.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two float4 per cell): at the cell index xyz velocity (m/s, effect
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
 // axes) and w density; at cells + index x temperature, y smoke, z water fraction.
 LIBERA_DECLARATIONS
-LIBERA_INSERT(worldField)
 
 int3 LiberaFluid3DSize()
 {
@@ -242,7 +241,7 @@ float3 LiberaFluid3DAuthoredForce(int3 cell, float density, float temperature)
 float3 LiberaFluid3DWorldForce(int3 cell)
 {
     int count = int(LIBERA_CONST(Time).z);
-    if (count <= 0) return float3(0.0, 0.0, 0.0);
+    if (count <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float3(0.0, 0.0, 0.0);
     float3 effectPosition = LIBERA_TRANSFORM(DomainToEffect, float4(LiberaFluid3DCentre(cell), 1.0)).xyz;
     float3 total = float3(0.0, 0.0, 0.0);
     LIBERA_LOOP for (int index = 0; index < 4; ++index)
@@ -251,8 +250,8 @@ float3 LiberaFluid3DWorldForce(int3 cell)
         float4 force = LIBERA_LOAD(Nodes, 32u + uint(index));
         uint field = uint(force.x + 0.5);
         float3 value = float3(0.0, 0.0, 0.0);
-        if (force.y < 0.5) value = LiberaFluid3DWorldField(field, 10u, effectPosition).xyz;
-        else value = LiberaFluid3DWorldField(field, 4u, effectPosition).xyz * LiberaFluid3DWorldField(field, 0u, effectPosition).x;
+        if (force.y < 0.5) value = LiberaWorldFieldRead(field, 10u, effectPosition).xyz;
+        else value = LiberaWorldFieldRead(field, 4u, effectPosition).xyz * LiberaWorldFieldRead(field, 0u, effectPosition).x;
         total += value * force.z;
     }
     float3 domainForce = LIBERA_TRANSFORM(EffectToDomain, float4(total, 0.0)).xyz;

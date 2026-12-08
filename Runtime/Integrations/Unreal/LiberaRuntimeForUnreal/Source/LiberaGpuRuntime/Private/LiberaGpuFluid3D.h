@@ -21,8 +21,7 @@
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaFluid3DWrite1) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluid3DNodes) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaFluid3DCells) \
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaWorldFieldData) \
-    SHADER_PARAMETER(uint32, LiberaWorldFieldWordCount) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaFluid3DWorldFieldData) \
     SHADER_PARAMETER(FVector4f, LiberaFluid3DGrid) \
     SHADER_PARAMETER(FVector4f, LiberaFluid3DDomain) \
     SHADER_PARAMETER(FVector4f, LiberaFluid3DMotion) \
@@ -36,7 +35,8 @@
     SHADER_PARAMETER(FMatrix44f, LiberaFluid3DEffectToDomain) \
     SHADER_PARAMETER(uint32, LiberaFluid3DSlotCount) \
     SHADER_PARAMETER(float, LiberaFluid3DCell) \
-    SHADER_PARAMETER(float, LiberaFluid3DThreshold)
+    SHADER_PARAMETER(float, LiberaFluid3DThreshold) \
+    SHADER_PARAMETER(uint32, LiberaFluid3DWorldFieldWordCount)
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DParameters, )
     LIBERA_FLUID3D_PARAMETERS()

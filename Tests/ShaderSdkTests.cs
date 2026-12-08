@@ -58,8 +58,8 @@ internal static class ShaderSdkTests
         // RenderFields overrides the image format of Output.
         var fluid = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "fluid-2d");
         Require(fluid.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
-            [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("Parameters", 5)]) &&
-            fluid.Output.Content.Contains("layout(set=0,binding=5,std140) uniform Parameters", StringComparison.Ordinal) &&
+            [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("WorldFieldData", 5), ("Parameters", 6)]) &&
+            fluid.Output.Content.Contains("layout(set=0,binding=6,std140) uniform Parameters", StringComparison.Ordinal) &&
             Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderFields =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
             Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderDye =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");

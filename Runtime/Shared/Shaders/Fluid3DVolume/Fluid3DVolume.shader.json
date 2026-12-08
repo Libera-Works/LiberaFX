@@ -39,7 +39,9 @@
   "profiles": {
     "raster": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolume.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolume.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DVolume.shader", "shaderName": "Hidden/LiberaFx/Fluid3DVolume" },
+        "godot": { "path": "src/Fluid3D/LiberaFluid3DVolumeShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DVolume" }
       }
     }
   }

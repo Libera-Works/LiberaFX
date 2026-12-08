@@ -105,6 +105,192 @@
       ]
     },
     {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Fluid3D/LiberaFluid3DVolumeShader.h",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": 0
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "pc.DomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "pc.PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "pc.Look",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "pc.Light",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fluid3D/LiberaFluid3DShaderSource.h",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "_Read0",
+          "slot": 0
+        },
+        {
+          "name": "Read1",
+          "engineName": "_Read1",
+          "slot": 1
+        },
+        {
+          "name": "Write0",
+          "engineName": "_Write0",
+          "slot": 2
+        },
+        {
+          "name": "Write1",
+          "engineName": "_Write1",
+          "slot": 3
+        },
+        {
+          "name": "Nodes",
+          "engineName": "_Nodes",
+          "slot": 4
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": 5
+        },
+        {
+          "name": "WorldFieldData",
+          "engineName": "_WorldFieldData",
+          "slot": 6
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 7
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Motion",
+          "engineName": "pc.Motion",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        },
+        {
+          "name": "SourceVelocity",
+          "engineName": "pc.SourceVelocity",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "pc.Model",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "pc.Reaction",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "pc.DomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "EffectToDomain",
+          "engineName": "pc.EffectToDomain",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "pc.SlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "pc.Cell",
+          "slot": -1
+        },
+        {
+          "name": "Threshold",
+          "engineName": "pc.Threshold",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "pc.WorldFieldWordCount",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",
