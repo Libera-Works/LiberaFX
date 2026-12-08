@@ -255,7 +255,7 @@ namespace LiberaFx.Unity
         void BeginSelectedVerificationCore(bool lifecycleEvents)
         {
             if (!Application.isPlaying || !IsConfigured || running || selectedFrame != null || RuntimeExecuted || frame != 0 ||
-                program.capacity > 4096 ||
+                program.capacity > 4096 || gpuProgram.IsModel ||
                 proceduralMaterial != null || spriteAnimation != null || !gpuProgram.HasRenderGraph ||
                 drawTransformConnected || program.customFloatStride != 0 || program.emitterMatrix ||
                 program.emitterDeltaMatrix || billboardMaterial.shader.name != "Libera/GPU Particle Billboard" ||

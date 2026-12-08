@@ -1,0 +1,42 @@
+// A ready-made material shader for the LiberaFX GPU Model Renderer: unlit, _Color times _MainTex times
+// the particle's Render Graph color (LiberaGpuModelCustomData). Your own shaders draw GPU models the
+// same way: see LiberaGpuModel.hlsl.
+Shader "Libera/GPU Model Unlit"
+{
+    Properties
+    {
+        _MainTex ("Texture", 2D) = "white" {}
+        _Color ("Color", Color) = (1,1,1,1)
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #include "UnityCG.cginc"
+            #include "LiberaGpuModel.hlsl"
+            sampler2D _MainTex;
+            float4 _MainTex_ST;
+            float4 _Color;
+            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct v2f { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            v2f vert(appdata v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                v2f o;
+                o.position = UnityObjectToClipPos(v.vertex);
+                o.uv = TRANSFORM_TEX(v.uv, _MainTex);
+                o.color = LiberaGpuModelCustomData() * _Color;
+                return o;
+            }
+            float4 frag(v2f i) : SV_Target { return tex2D(_MainTex, i.uv) * i.color; }
+            ENDCG
+        }
+    }
+}

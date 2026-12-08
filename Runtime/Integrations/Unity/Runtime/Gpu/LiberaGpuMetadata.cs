@@ -141,8 +141,11 @@ namespace LiberaFx.Unity
                     throw new NotSupportedException("Unsupported GPU Spawn → Update → RenderSprite flow.");
             }
             if (kernels[0].id == kernels[1].id || flow[2] == null || flow[2].kind != "RenderSprite" ||
-                !string.IsNullOrEmpty(flow[2].kernelId) || string.IsNullOrEmpty(flow[2].resourceId))
+                !string.IsNullOrEmpty(flow[2].kernelId))
                 throw new NotSupportedException("Unsupported GPU Spawn → Update → RenderSprite flow.");
+            // A model render step has no texture (its textures come through its materials only); the
+            // program may still declare an unsampled Texture2D that nothing binds.
+            var modelStep = string.IsNullOrEmpty(flow[2].resourceId);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var step in flow)
                 if (string.IsNullOrEmpty(step.id) || !ids.Add(step.id))
@@ -154,7 +157,8 @@ namespace LiberaFx.Unity
                 var r = resources[i];
                 var billboard = r != null && r.id == flow[2].resourceId;
                 if (r == null || string.IsNullOrEmpty(r.id) || r.register != i || !resourceIds.Add(r.id) ||
-                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D" && r.kind != "SceneDepth"))
+                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D" && r.kind != "SceneDepth" &&
+                     !(modelStep && r.kind == "Texture2D")))
                     throw new ArgumentException("GPU resources must be the billboard Texture2D, FlowMap2D, Field2D and SceneDepth slots.");
                 if (r.kind == "Field2D")
                 {
@@ -170,10 +174,11 @@ namespace LiberaFx.Unity
                 }
                 else r.flowMap = null; // JsonUtility materializes omitted nested objects.
             }
-            if (!resourceIds.Contains(flow[2].resourceId)) throw new ArgumentException("The billboard texture is undeclared.");
+            if (!modelStep && !resourceIds.Contains(flow[2].resourceId)) throw new ArgumentException("The billboard texture is undeclared.");
             foreach (var kernel in kernels)
                 foreach (var id in kernel.flowMapResourceIds ?? Array.Empty<string>())
-                    if (string.IsNullOrEmpty(id) || id == flow[2].resourceId || !resourceIds.Contains(id))
+                    if (string.IsNullOrEmpty(id) || id == flow[2].resourceId || !resourceIds.Contains(id) ||
+                        Array.Exists(resources, r => r.id == id && r.kind == "Texture2D"))
                         throw new ArgumentException("GPU kernel references a missing FlowMap2D resource.");
         }
     }
@@ -229,12 +234,26 @@ namespace LiberaFx.Unity
         internal readonly int renderRegisters, renderStride;
         // Float offsets of position, right, up, size and color in a Render Graph output row.
         internal readonly int[] renderSlots = new int[5];
+        // A GPU Model Renderer ("builtin:model"): float offsets of position, xAxis, yAxis, zAxis, scale
+        // and color instead. Its model and materials come from the renderer binding; it has no texture.
+        internal readonly int[] modelSlots = new int[6];
+        public bool IsModel { get; }
         public bool HasRenderGraph => renderWords != null;
         public string TextureResourceId => Metadata.flow[2].resourceId;
+        // A model program's Texture2D resources: never sampled, never bound.
+        internal string[] UnboundModelTextures()
+        {
+            if (!IsModel) return Array.Empty<string>();
+            var ids = new List<string>();
+            foreach (var resource in Metadata.resources)
+                if (resource.kind == "Texture2D") ids.Add(resource.id);
+            return ids.ToArray();
+        }
 
-        LiberaGpuProgram(LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels, LiberaGpuRenderGraph graph)
+        LiberaGpuProgram(LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels, LiberaGpuRenderGraph graph, bool model = false)
         {
             Metadata = metadata;
+            IsModel = model;
             sampledResources = new bool[metadata.resources.Length];
             if (kernels == null || kernels.Length != 2) throw new ArgumentException("A GPU program needs its Spawn and Update packets.");
             foreach (var kernel in kernels)
@@ -255,7 +274,7 @@ namespace LiberaFx.Unity
             if (graph == null) return;
             var render = Decode(graph.base64, 4L * 1024 * 1024);
             renderStride = graph.stride;
-            renderRegisters = ValidateRenderGraph(render, graph, renderSlots);
+            renderRegisters = ValidateRenderGraph(render, graph, model ? modelSlots : renderSlots, model);
             renderWords = Words(render);
         }
 
@@ -268,7 +287,8 @@ namespace LiberaFx.Unity
             if (document?.metadata == null || document.rendererBindings == null || document.rendererBindings.Length != 1)
                 throw new ArgumentException("A GPU delivery needs metadata and one sprite renderer binding.");
             return Create(document.canonicalJson, document.metadata, document.registerKernels,
-                document.rendererBindingsVersion, document.rendererBindings[0].flowId, document.rendererBindings[0].renderGraph);
+                document.rendererBindingsVersion, document.rendererBindings[0].flowId, document.rendererBindings[0].renderGraph,
+                document.rendererBindings[0].renderer == "builtin:model");
         }
 
         /// <summary>Editor export files (metadata JSON + packets JSON) for simulation-only checks: no Render Graph, no draw.</summary>
@@ -282,7 +302,7 @@ namespace LiberaFx.Unity
         }
 
         internal static LiberaGpuProgram Create(string canonicalJson, LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels,
-            int rendererBindingsVersion, string rendererFlowId, LiberaGpuRenderGraph graph)
+            int rendererBindingsVersion, string rendererFlowId, LiberaGpuRenderGraph graph, bool model = false)
         {
             if (metadata == null) throw new ArgumentException("GPU metadata is missing.");
             metadata.Validate();
@@ -294,7 +314,9 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("The GPU renderer binding does not match the sprite flow.");
             if (graph == null || string.IsNullOrEmpty(graph.base64))
                 throw new ArgumentException("A GPU sprite renderer requires its compiled Render Graph.");
-            return new LiberaGpuProgram(metadata, kernels, graph);
+            if (model != string.IsNullOrEmpty(metadata.flow[2].resourceId))
+                throw new ArgumentException("A GPU model step has no texture; a sprite step has one.");
+            return new LiberaGpuProgram(metadata, kernels, graph, model);
         }
 
         internal static string Sha256(string text)
@@ -409,7 +431,7 @@ namespace LiberaFx.Unity
             return (int)registers;
         }
 
-        static int ValidateRenderGraph(byte[] bytes, LiberaGpuRenderGraph graph, int[] slots)
+        static int ValidateRenderGraph(byte[] bytes, LiberaGpuRenderGraph graph, int[] slots, bool model)
         {
             var size = (ulong)bytes.Length;
             var count = size >= BlockBytes ? Word(bytes, 12) : 0u;
@@ -440,21 +462,24 @@ namespace LiberaFx.Unity
                     throw new NotSupportedException("GPU Render Graph packet contains an unsupported instruction.");
                 if (op == 18) ++writes;
             }
-            var names = new[] { "position", "right", "up", "size", "color" };
-            var found = new bool[5];
+            var names = model ? new[] { "position", "xAxis", "yAxis", "zAxis", "scale", "color" }
+                : new[] { "position", "right", "up", "size", "color" };
+            var colorSlot = names.Length - 1;
+            var found = new bool[names.Length];
             foreach (var output in graph.outputs)
             {
                 if (output == null || output.offset < 0 || output.width < 1 || output.offset + output.width > graph.stride)
                     throw new ArgumentException("Invalid GPU Render Graph output layout.");
                 var slot = Array.IndexOf(names, output.id);
                 if (slot < 0) continue;
-                if (found[slot] || output.width != (slot == 3 ? 2 : slot == 4 ? 4 : 3))
-                    throw new ArgumentException("GPU Render Graph output does not match the Sprite contract.");
+                if (found[slot] || output.width != (slot == colorSlot ? 4 : !model && slot == 3 ? 2 : 3))
+                    throw new ArgumentException("GPU Render Graph output does not match the " + (model ? "Model" : "Sprite") + " contract.");
                 found[slot] = true;
                 slots[slot] = output.offset;
             }
             if (writes == 0 || Array.IndexOf(found, false) >= 0)
-                throw new ArgumentException("A GPU sprite Render Graph must declare position, right, up, size and color.");
+                throw new ArgumentException(model ? "A GPU model Render Graph must declare position, xAxis, yAxis, zAxis, scale and color."
+                    : "A GPU sprite Render Graph must declare position, right, up, size and color.");
             return (int)registers;
         }
     }

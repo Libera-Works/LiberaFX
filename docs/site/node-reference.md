@@ -3226,7 +3226,7 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Pick the model and its materials in the Inspector. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
+`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Pick the model and its materials in the Inspector. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
 
 - **Inputs:** None
 - **Outputs:** None

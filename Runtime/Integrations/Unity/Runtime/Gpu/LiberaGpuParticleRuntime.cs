@@ -137,8 +137,15 @@ namespace LiberaFx.Unity
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
         static readonly int[] FlowMapIds = Enumerable.Range(0, 64).Select(i => Shader.PropertyToID("_FlowMap" + i)).ToArray();
 
-        static void ValidateMaterial(Material material)
+        static void ValidateMaterial(Material material, LiberaGpuProgram next)
         {
+            // A GPU Model Renderer draws with its model's materials (ConfigureModel), not a billboard one.
+            if (next.IsModel)
+            {
+                if (material != null) throw new ArgumentException("A GPU model renderer takes no billboard material.");
+                if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
+                return;
+            }
             if (material == null) throw new ArgumentException("A billboard material is required.");
             if (!material.enableInstancing) throw new ArgumentException("The billboard material must enable GPU instancing.");
             if (!material.HasProperty("_Color")) throw new ArgumentException("The billboard Material must expose _Color.");
@@ -161,6 +168,8 @@ namespace LiberaFx.Unity
             foreach (var id in deferred ?? new HashSet<string>())
                 if (!map.ContainsKey(id)) map.Add(id, null);
                 else throw new ArgumentException("A resource has both generated and asset bindings.");
+            foreach (var id in next.UnboundModelTextures())
+                if (!map.ContainsKey(id)) map.Add(id, null);
             var metadata = next.Metadata;
             // Scene Depth slots (W7c) read the captured depth (LiberaFxSceneDepth), never a binding.
             foreach (var r in metadata.resources)
@@ -178,11 +187,11 @@ namespace LiberaFx.Unity
         public void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings)
         {
             if (next == null) throw new ArgumentNullException(nameof(next));
-            ValidateMaterial(material);
+            ValidateMaterial(material, next);
             var metadata = next.Metadata;
             var slotTextures = ResolveTextures(next, bindings);
-            var billboardBinding = bindings.First(b => b.resourceId == next.TextureResourceId);
-            var flags = (billboardBinding.premultipliedAlpha ? 1 : 0) | (billboardBinding.flipY ? 2 : 0);
+            var billboardBinding = next.IsModel ? null : bindings.First(b => b.resourceId == next.TextureResourceId);
+            var flags = billboardBinding == null ? 0 : (billboardBinding.premultipliedAlpha ? 1 : 0) | (billboardBinding.flipY ? 2 : 0);
             if (flags != 0 && (!material.HasProperty("_LiberaGpuTexturePremultiplied") || !material.HasProperty("_LiberaGpuTextureFlipY")))
                 throw new ArgumentException("The billboard material cannot interpret generated texture alpha/orientation.");
             var simulateSource = Resources.Load<ComputeShader>("LiberaGpuParticle");
@@ -262,7 +271,7 @@ namespace LiberaFx.Unity
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
             volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; operationsStandIn = nextOperations;
-            billboardTexture = slotTextures[Array.FindIndex(metadata.resources, r => r.id == next.TextureResourceId)];
+            billboardTexture = next.IsModel ? null : slotTextures[Array.FindIndex(metadata.resources, r => r.id == next.TextureResourceId)];
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
             if (fieldSources.All(source => source == null)) fieldSources = null;
@@ -322,7 +331,7 @@ namespace LiberaFx.Unity
             LiberaGpuTextureBinding[] bindings, ISet<string> deferredResources = null)
         {
             if (next == null) throw new ArgumentNullException(nameof(next));
-            ValidateMaterial(material);
+            ValidateMaterial(material, next);
             ResolveTextures(next, bindings, deferredResources);
         }
 
@@ -704,6 +713,11 @@ namespace LiberaFx.Unity
             // Standalone simulation runs in Unity world space at the emitter; Spawnable scopes are
             // emitter-local and pass their effect-world placement through SetRenderSpace.
             if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return;
+            if (gpuProgram.IsModel)
+            {
+                DrawModel(state, camera, emitterPosition);
+                return;
+            }
             properties.SetBuffer(DrawParticlesId, state.particles);
             properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
             properties.SetBuffer("_LiberaSpriteData", presentation.sprite);
@@ -873,6 +887,7 @@ namespace LiberaFx.Unity
             billboardSubmission = null;
             ReleaseTopologies();
             ReleaseFieldReadback();
+            ReleaseModel();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();

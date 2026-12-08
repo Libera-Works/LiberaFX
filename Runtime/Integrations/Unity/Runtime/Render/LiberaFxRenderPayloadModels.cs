@@ -235,6 +235,8 @@ namespace LiberaFx.Unity
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxRenderInputPayload[] inputs;
         public LiberaGpuRenderGraph renderGraph;
+        // "builtin:model": the GPU Model Renderer's model draw (an ordinary model draw node).
+        public LiberaFxRenderNodePayload model;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -297,6 +299,7 @@ namespace LiberaFx.Unity
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public string proceduralTexture, proceduralMaterial;
         public Material customMaterial;
+        public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source

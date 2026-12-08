@@ -18,19 +18,21 @@ namespace LiberaFx.Unity
             var nodeId = CanonicalGuid(program.nodeId);
             if (!gpuPrograms.TryGetValue(nodeId, out var binding))
                 throw new InvalidOperationException("No Unity GPU binding exists for node " + nodeId + ".");
-            if (!binding.billboardMaterial)
-                throw new InvalidOperationException("Unity GPU binding " + nodeId + " requires a billboard Material.");
             var delivery = program.delivery;
             if (delivery == null || delivery.metadata == null)
                 throw new InvalidOperationException("GPU executable payload is missing its delivery for " + nodeId + ".");
             var renderBindings = delivery.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
             if (renderBindings.Length != 1 || renderBindings[0] == null)
                 throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
+            // A GPU Model Renderer draws its model with the model's own materials: no billboard Material.
+            var isModel = renderBindings[0].renderer == "builtin:model";
+            if (!isModel && !binding.billboardMaterial)
+                throw new InvalidOperationException("Unity GPU binding " + nodeId + " requires a billboard Material.");
             LiberaGpuProgram gpuProgram;
             try
             {
                 gpuProgram = LiberaGpuProgram.Create(delivery.canonicalJson, delivery.metadata, delivery.registerKernels,
-                    delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph);
+                    delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph, isModel);
             }
             catch (ArgumentException error)
             {
@@ -46,7 +48,7 @@ namespace LiberaFx.Unity
             drawTransforms.TryGetValue(nodeId, out var drawTransform);
             var generated = program.generatedResources ?? Array.Empty<LiberaFxGeneratedGpuResource>();
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
-            ValidateGpuTextures(packageMetadata, configured.textures, nodeId, generatedIds);
+            ValidateGpuTextures(packageMetadata, configured.textures, nodeId, generatedIds, gpuProgram);
             foreach (var reference in generated)
                 if (!packageMetadata.resources.Any(resource => resource.id == reference.resourceId &&
                     ((reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D" ||
@@ -57,7 +59,26 @@ namespace LiberaFx.Unity
             Material customGpuMaterial = null;
             string gpuProceduralTexture = null;
             string gpuProceduralMaterial = null;
-            foreach (var renderer in renderBindings)
+            LiberaFxPreparedRenderNode model = null;
+            if (isModel)
+            {
+                // Validated like a model draw of a render configuration (JsonUtility materializes nulls).
+                var node = renderBindings[0].model;
+                if (node == null || node.kind != "model" || !TryCanonicalGuid(node.nodeId, out var modelId) ||
+                    string.IsNullOrWhiteSpace(node.assetPath) || node.assetPath.Length > 512)
+                    throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " has an invalid model draw.");
+                node.nodeId = modelId;
+                node.spriteAnimation = null;
+                foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
+                    if (input?.materialParameter != null && string.IsNullOrEmpty(input.materialParameter.name) &&
+                        string.IsNullOrEmpty(input.materialParameter.kind))
+                        input.materialParameter = null;
+                ValidateInputs(node);
+                model = ResolveRenderNode(node, false);
+                if (model.isSprite || model.mesh == null)
+                    throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
+            }
+            foreach (var renderer in isModel ? Array.Empty<LiberaFxGpuRendererBinding>() : renderBindings)
             {
                 if (renderer!=null)
                 {
@@ -96,7 +117,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    customGpuMaterial ? customGpuMaterial : configured.billboardMaterial, configured.textures, generatedIds);
+                    isModel ? null : customGpuMaterial ? customGpuMaterial : configured.billboardMaterial, configured.textures, generatedIds);
             }
             catch (ArgumentException error)
             {
@@ -129,17 +150,18 @@ namespace LiberaFx.Unity
                 spawnRate = packageMetadata.AuthoredSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 additiveBlend = renderBindings.Length > 0 && renderBindings[0].material == "builtin:unlit-additive",
-                spriteAnimation=renderBindings.Length==0 ? null : renderBindings[0].spriteAnimation,
+                spriteAnimation=renderBindings.Length==0 || isModel ? null : renderBindings[0].spriteAnimation,
                 generatedResources = generated,
                 drawMatrixRowNodeBytes = drawTransform?.rowNodeBytes,
                 proceduralTexture = gpuProceduralTexture,
                 proceduralMaterial = gpuProceduralMaterial,
-                customMaterial = customGpuMaterial
+                customMaterial = customGpuMaterial,
+                model = model
             };
         }
 
         private static void ValidateGpuTextures(LiberaGpuMetadata metadata,
-            LiberaGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null)
+            LiberaGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null, LiberaGpuProgram program = null)
         {
             var byId = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
             foreach (var binding in bindings ?? Array.Empty<LiberaGpuTextureBinding>())
@@ -151,6 +173,9 @@ namespace LiberaFx.Unity
             // Scene Depth slots (W7c) read the captured depth, never a binding.
             foreach (var resource in metadata.resources)
                 if (resource.kind == "SceneDepth" && !byId.ContainsKey(resource.id)) generated.Add(resource.id);
+            // A model program's unsampled Texture2D: nothing reads it, so nothing binds it.
+            foreach (var resource in program?.UnboundModelTextures() ?? Array.Empty<string>())
+                if (!byId.ContainsKey(resource)) generated.Add(resource);
             if (generated.Any(byId.ContainsKey) || metadata.resources.Length != byId.Count + generated.Count)
                 throw new InvalidOperationException("Unity GPU texture binding count does not match metadata for " + nodeId + ".");
             foreach (var resource in metadata.resources)

@@ -3226,7 +3226,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity _LiberaCustomData）。
+`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
 
 - **入力:** なし
 - **出力:** なし

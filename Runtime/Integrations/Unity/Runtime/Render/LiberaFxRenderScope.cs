@@ -191,8 +191,9 @@ namespace LiberaFx.Unity
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
                     var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
                     runtime.ConfigureForSpawnable(gpu.program,
-                        gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
+                        gpu.model != null ? null : gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
                         SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
+                    if (gpu.model != null) runtime.ConfigureModel(gpu.model);
                     runtime.SetProceduralMaterial(pixelMaterial);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);

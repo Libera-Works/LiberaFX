@@ -1,0 +1,162 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiberaFx.Unity
+{
+    // GPU Model Renderer (builtin:model): the Render Graph runs on the GPU, then the shader SDK's
+    // gpu-model-instances kernel (Resources/LiberaGpuModelInstances.compute) turns every particle slot
+    // into an instance: three affine rows (effect world placement, as EffectToHost * M * BasisInverse)
+    // and the Render Graph color. The model is drawn with its own materials by procedural instancing,
+    // with no readback. A material's shader reads the instances through LiberaGpuModel.hlsl
+    // (instancing_options procedural:LiberaGpuModelSetup); the color is its custom data
+    // (LiberaGpuModelCustomData(), the GPU form of _LiberaCustomData). Dead slots are all-zero rows.
+    public sealed partial class LiberaGpuParticleRuntime
+    {
+        static readonly int ModelInstancesId = Shader.PropertyToID("_Instances"),
+            ModelSlotsId = Shader.PropertyToID("_Slots"), ModelMoreSlotsId = Shader.PropertyToID("_MoreSlots"),
+            ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances");
+        Mesh modelMesh;
+        Material[] modelMaterials;
+        Material[] ownedModelMaterials;
+        MaterialPropertyBlock[] modelProperties;
+        ComputeShader modelKernel;
+        int modelKernelIndex;
+        ComputeBuffer modelInstances, modelArgs;
+        readonly Vector4[] modelRows = new Vector4[6];
+
+        internal int ModelDrawCount { get; private set; }
+
+        // The model of a configured builtin:model program: its mesh, one material per submesh (instancing
+        // enabled; a copy when the bound one has it off) and each slot's static parameters and textures.
+        internal void ConfigureModel(LiberaFxPreparedRenderNode model)
+        {
+            RejectSelectedMutation();
+            if (!IsConfigured || !gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU model program first.");
+            if (model?.mesh == null || model.materials == null || model.materials.Length == 0)
+                throw new ArgumentException("A GPU model renderer needs a Unity Mesh and its materials.");
+            var source = Resources.Load<ComputeShader>("LiberaGpuModelInstances");
+            if (source == null || !source.HasKernel("Instances"))
+                throw new InvalidOperationException("The GPU model instance shader is missing from Resources.");
+            ReleaseModel();
+            var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
+            modelKernel = Instantiate(source);
+            modelKernelIndex = modelKernel.FindKernel("Instances");
+            modelInstances = new ComputeBuffer(program.capacity * 4, 16);
+            modelInstances.SetData(new Vector4[program.capacity * 4]);
+            modelArgs = new ComputeBuffer(subMeshes * 5, sizeof(uint), ComputeBufferType.IndirectArguments);
+            var args = new uint[subMeshes * 5];
+            for (var slot = 0; slot < subMeshes; ++slot)
+            {
+                args[slot * 5] = model.mesh.GetIndexCount(slot);
+                args[slot * 5 + 1] = (uint)program.capacity;
+                args[slot * 5 + 2] = model.mesh.GetIndexStart(slot);
+                args[slot * 5 + 3] = model.mesh.GetBaseVertex(slot);
+            }
+            modelArgs.SetData(args);
+            modelMesh = model.mesh;
+            modelMaterials = new Material[subMeshes];
+            ownedModelMaterials = new Material[subMeshes];
+            modelProperties = new MaterialPropertyBlock[subMeshes];
+            for (var slot = 0; slot < subMeshes; ++slot)
+            {
+                var material = model.materials[slot];
+                if (material == null) throw new ArgumentException("A GPU model material slot is unbound.");
+                if (!material.enableInstancing)
+                {
+                    material = ownedModelMaterials[slot] = new Material(material) { enableInstancing = true };
+                }
+                modelMaterials[slot] = material;
+                var block = new MaterialPropertyBlock();
+                block.SetBuffer(ModelDrawInstancesId, modelInstances);
+                foreach (var texture in model.textures ?? Array.Empty<LiberaFxPreparedTextureParameter>())
+                    if (texture.slot == slot) block.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
+                for (var input = 0; input < (model.inputs?.Length ?? 0); ++input)
+                {
+                    var parameter = model.inputs[input].materialParameter;
+                    if (parameter == null || parameter.slot != slot) continue;
+                    var lanes = model.inputs[input].defaults ?? Array.Empty<double>();
+                    var id = Shader.PropertyToID(model.materialParameterPropertyNames[input]);
+                    if (parameter.kind == "scalar") block.SetFloat(id, lanes.Length > 0 ? (float)lanes[0] : 0);
+                    else block.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
+                }
+                modelProperties[slot] = block;
+            }
+            modelKernel.SetBuffer(modelKernelIndex, OutputsId, renderOutputs);
+            modelKernel.SetBuffer(modelKernelIndex, ModelInstancesId, modelInstances);
+            modelKernel.SetInt(CapacityId, program.capacity);
+            modelKernel.SetInt(OutputStrideId, gpuProgram.renderStride);
+            var slots = gpuProgram.modelSlots;
+            modelKernel.SetInts(ModelSlotsId, slots[0], slots[1], slots[2], slots[3]);
+            modelKernel.SetInts(ModelMoreSlotsId, slots[4], slots[5], 0, 0);
+
+            static float Lane(double[] lanes, int lane) => lanes.Length > lane ? (float)lanes[lane] : 0;
+        }
+
+        // After EvaluateRenderGraph: write the instances, then draw every submesh for camera.
+        void DrawModel(LiberaGpuParticleResources state, Camera camera, Vector3 emitterPosition)
+        {
+            if (modelMesh == null) return;
+            // Rows 0-2: effect world to Unity world. Rows 3-5: the inverse of the coordinate basis, so a
+            // model keeps its own axes in Unity (the authored draw space is that basis; else identity).
+            var basisInverse = Matrix4x4.identity;
+            if (drawTransformConnected)
+            {
+                var linear = effectToWorld;
+                linear.SetColumn(3, new Vector4(0, 0, 0, 1));
+                basisInverse = linear.inverse;
+            }
+            for (var row = 0; row < 3; ++row)
+            {
+                modelRows[row] = effectToWorld.GetRow(row);
+                modelRows[3 + row] = basisInverse.GetRow(row);
+            }
+            modelKernel.SetBuffer(modelKernelIndex, ParticlesId, state.particles);
+            modelKernel.SetVectorArray(RowsId, modelRows);
+            state.MarkSubmitted();
+            modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
+            var bounds = drawTransformConnected
+                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
+                : new Bounds(emitterPosition, boundsSize);
+            for (var slot = 0; slot < modelMaterials.Length; ++slot)
+            {
+                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, modelMaterials[slot], bounds, modelArgs,
+                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowCastingMode.On, true, gameObject.layer, camera);
+            }
+            DrawCount++;
+            ModelDrawCount++;
+        }
+
+        // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.
+        public float[] ReadModelInstancesForDiagnostics(Camera camera)
+        {
+            if (!IsConfigured || !gpuProgram.IsModel || modelInstances == null)
+                throw new InvalidOperationException("No GPU model is configured.");
+            using (var consumer = resources.AcquireLegacyConsumer())
+            {
+                if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
+                    throw new InvalidOperationException("No Render Graph is configured.");
+                DrawModel(consumer.Owner, camera, Vector3.zero);
+            }
+            var values = new float[program.capacity * 16];
+            modelInstances.GetData(values);
+            return values;
+        }
+
+        void ReleaseModel()
+        {
+            modelInstances?.Release();
+            modelArgs?.Release();
+            modelInstances = modelArgs = null;
+            if (modelKernel != null) DestroyOwnedObject(modelKernel);
+            modelKernel = null;
+            foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())
+                if (material != null) DestroyOwnedObject(material);
+            ownedModelMaterials = null;
+            modelMaterials = null;
+            modelProperties = null;
+            modelMesh = null;
+            ModelDrawCount = 0;
+        }
+    }
+}
