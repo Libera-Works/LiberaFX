@@ -161,7 +161,7 @@
       "module": "fluid-3d",
       "moduleVersion": 1,
       "profile": "compute",
-      "path": "Runtime/Fluid3D/LiberaFluid3D.compute",
+      "path": "Runtime/Resources/LiberaFluid3D.compute",
       "bindings": [
         {
           "name": "Read0",

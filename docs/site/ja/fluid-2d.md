@@ -93,7 +93,7 @@ Flow の下にある **ソルバーの手順（詳細）** には、シミュレ
 
 速度は流体の平面に沿った Vector3、密度と温度は 1 つの値です。Field の名前を変えると Sample Field ノードも追従し、カーネルが読んでいる Field は削除できません。
 
-Fluid 2D の Field は Unreal・Unity・Godot で動きます。Fluid 3D の Field は Unreal だけです。固定の流れのテクスチャには [Flow Map Field](local-field.md) を使います。
+Fluid 2D と Fluid 3D の Field は Unreal・Unity・Godot で動きます。固定の流れのテクスチャには [Flow Map Field](local-field.md) を使います。
 
 煙のある所だけにパーティクルを出すには、Spawn でランダムな位置の密度を比べます。フルイドは同じフレームでパーティクルより先に計算されます。フルイドとパーティクルは同じスコープに置き、どちらも潰れた（逆行列のない）変換にしないでください。
 

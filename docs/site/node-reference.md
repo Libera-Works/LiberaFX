@@ -3179,7 +3179,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 <span id="node-fluid3d"></span>
 #### Fluid 3D
 
-`Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid (Unreal for now); see Fluid 3D.
+`Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None

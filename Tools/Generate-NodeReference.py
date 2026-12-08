@@ -60,8 +60,8 @@ OPERATIONS = {
 NOTES = {
     "Fluid2D": ("Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.",
                 "2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。"),
-    "Fluid3D": ("Simulate a smoke, fire or water volume on a 3D grid (Unreal for now); see Fluid 3D.",
-                "3D の格子で煙・炎・水のボリュームを計算します（現在は Unreal のみ）。Fluid 3D のページを参照してください。"),
+    "Fluid3D": ("Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.",
+                "3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。"),
     "FlowMapField": ("Provide a flow texture as a Local Field that GPU particles read with Sample Field; see Local Field.",
                      "流れのテクスチャを Local Field として提供し、GPU パーティクルが Sample Field で読みます。Local Field のページを参照してください。"),
     "BoolToFloat": ("Convert false to 0 and true to 1 for numeric inputs.", "false を 0、true を 1 に変換し、数値入力へ渡します。"),

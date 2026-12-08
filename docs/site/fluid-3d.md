@@ -6,7 +6,7 @@ title: 3D fluids: smoke, fire and water
 
 Create volumetric smoke, fire and water on a 3D simulation grid, and connect them to Fields: GPU particles ride the fluid, World Fields push it, and the fluid can itself become a World Field source.
 
-Fluid 3D runs in Unreal first. Unity and Godot support follows in a later release; until then those SDKs reject packages that contain a Fluid 3D node.
+Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result in all three engines.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -23,7 +23,7 @@ Fluid 3D runs in Unreal first. Unity and Godot support follows in a later releas
 3. Set the grid (8 to 256 cells per side, 4,194,304 cells at most; 64³ by default) and the domain box in metres. Start small: 64³ owns about 36 MiB of GPU memory, 128³ about 288 MiB, and a scope's GPU budget is 256 MiB.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
 5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the effect origin, spanning `[0, size]` on each axis (Y up).
-6. Export the whole effect as `.lfxp` and play it in Unreal.
+6. Export the whole effect as `.lfxp` and play it in Unreal, Unity or Godot.
 
 | Model | Simulation | Volume renderer |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.m
 
 ## Limits
 
-- Unreal only for now.
+- The volume is drawn over the scene after opaque objects and is not hidden behind them. In Unreal it is drawn after tone mapping; in Unity it is a transparent draw for each camera; in Godot it is a compositor effect after the transparent pass.
 - Up to 16 GPU programs per scope, Fluid 3D included, within the 256 MiB budget.
 - A fluid never goes idle. When the Fluid 3D is in the root graph, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. The samples already do this.
 - No scene-depth occlusion, obstacles or droplets yet.

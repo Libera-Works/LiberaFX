@@ -9,13 +9,15 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         ILiberaGpuFieldSource[] fieldSources;
+        // Fluid 3D volume slots: the producer's Published grid binds _VolumeFields (one producer per program).
+        ILiberaGpuVolumeFieldSource[] volumeSources;
         // Scene Depth slots (W7c): the captured linear depth and effect -> view rows.
         int[] sceneDepthSlots;
         Vector4[] fieldMappings;
 
         void UploadFieldMappings()
         {
-            if (fieldSources == null && sceneDepthSlots == null || mappingStandIn == null) return;
+            if (fieldSources == null && sceneDepthSlots == null && volumeSources == null || mappingStandIn == null) return;
             fieldMappings ??= new Vector4[mappingStandIn.count];
             var consumerToWorld = effectToWorld * drawRows;
             // Without a depth source, capture the main camera (built-in render pipeline).
@@ -43,6 +45,17 @@ namespace LiberaFx.Unity
                 fieldMappings[slot * 4 + 1] = uvV;
                 fieldMappings[slot * 4 + 2] = axisU;
                 fieldMappings[slot * 4 + 3] = axisV;
+            }
+            for (var slot = 0; volumeSources != null && slot < volumeSources.Length && slot * 4 + 3 < fieldMappings.Length; ++slot)
+            {
+                var source = volumeSources[slot];
+                if (source == null || source.Published == null) continue;
+                source.GetVolumeMapping(consumerToWorld, out var r0, out var r1, out var r2, out var r3);
+                fieldMappings[slot * 4] = r0;
+                fieldMappings[slot * 4 + 1] = r1;
+                fieldMappings[slot * 4 + 2] = r2;
+                fieldMappings[slot * 4 + 3] = r3;
+                simulate.SetBuffer(simulateKernel, VolumeFieldsId, source.Published);
             }
             mappingStandIn.SetData(fieldMappings);
         }

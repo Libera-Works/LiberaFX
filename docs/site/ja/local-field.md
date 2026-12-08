@@ -44,7 +44,7 @@ title: Local Field
 | ボタン | 追加するもの |
 | --- | --- |
 | **+ Fluid 2D** | [2D フルイド](fluid-2d.md)。Velocity・Density・Temperature を出します。 |
-| **+ Fluid 3D** | [3D フルイド](fluid-3d.md)（今は Unreal のみ）。Volume Velocity・Volume Density・Volume Temperature を出します。 |
+| **+ Fluid 3D** | [3D フルイド](fluid-3d.md)。Volume Velocity・Volume Density・Volume Temperature を出します。 |
 | **+ Flow Map** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度を出します。 |
 
 追加は 1 回の取り消しで戻せます。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
@@ -77,4 +77,3 @@ Flow Map Field は、テクスチャに描いた固定の速度場をパーテ�
 - Local Field を読めるのは **GPU パーティクルだけ**です。CPU パーティクルは読めません（GPU → CPU の読み戻しが必要になるため）。
 - ひとつの GPU パーティクルが読める **Fluid 3D は 1 つまで**です。
 - **Field Inside** は Flow Map Field を読めません。Flow Map は範囲全体を覆うためです。
-- Fluid 3D はまず Unreal で動きます。Unity と Godot では今は使えません。

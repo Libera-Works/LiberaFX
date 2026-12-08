@@ -44,7 +44,7 @@ Under each column:
 | Button | Adds |
 | --- | --- |
 | **+ Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
-| **+ Fluid 3D** | A [3D fluid](fluid-3d.md) (Unreal only for now). Publishes Volume Velocity, Volume Density and Volume Temperature. |
+| **+ Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
 | **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity. |
 
 Each addition is one undoable step. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
@@ -77,4 +77,3 @@ When the effect is built, each particle that reads a Flow Map Field gets the tex
 - Only **GPU particles** read Local Fields. CPU particles cannot (that would need a GPU → CPU readback).
 - A GPU particle reads the fields of at most **one Fluid 3D**.
 - **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.
-- Fluid 3D runs on Unreal first; Unity and Godot reject it for now.

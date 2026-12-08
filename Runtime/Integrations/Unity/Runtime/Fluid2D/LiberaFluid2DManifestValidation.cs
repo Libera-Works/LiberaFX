@@ -18,6 +18,9 @@ namespace LiberaFx.Unity
         internal LiberaFxGeneratedRenderTexturePayload[] drawBindings = System.Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
         // Local Field: Fluid 2D producers of ancestor scopes, and the scopes above this one (nearest first, null = root).
         internal readonly HashSet<string> ancestorProducers = new HashSet<string>(StringComparer.Ordinal);
+        // Fluid 3D (docs/design/fluid-3d.md): this scope's volumes and the ancestor scopes' volume producers.
+        internal List<LiberaFxFluid3DManifestProgram> volumes = new List<LiberaFxFluid3DManifestProgram>();
+        internal readonly HashSet<string> ancestorVolumes = new HashSet<string>(StringComparer.Ordinal);
         internal string[] parentScopes;
     }
     internal sealed class LiberaFluid2DModelParameters
@@ -90,12 +93,9 @@ namespace LiberaFx.Unity
             var root = Object(new Reader(json).Read(), "GPU manifest");
             if (!root.TryGetValue("version", out var version) || !(version is double n) || n != 4)
                 throw new InvalidOperationException("GPU manifest must use the current schema.");
-            // Fluid 3D runs on Unreal first (docs/design/fluid-3d.md); Unity follows in W8.
-            if (root.ContainsKey("fluid3DPrograms"))
-                throw new NotSupportedException("Fluid 3D is not supported by the Unity SDK yet.");
             var programs = Array(root, "programs");
             var fluids = OptionalArray(root, "fluidPrograms");
-            if (programs.Count + fluids.Count > 16)
+            if (programs.Count + fluids.Count + OptionalArray(root, "fluid3DPrograms").Count > 16)
                 throw new InvalidOperationException("GPU manifest program count is invalid.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in programs)
@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
                                 !LiberaFxUnityBindingLookup.TryCanonicalGuid(producer, out var producerId) ||
                                 !Guid.TryParse(producerId, out var guid) || guid == Guid.Empty ||
                                 !(Required(reference, "outputId") is string output) ||
-                                output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput")
+                                output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput" && output != "VolumeOutput")
                                 throw new InvalidOperationException("Invalid generated texture reference.");
                             bindings.Add(new LiberaFxGeneratedGpuResource { resourceId = pair.Key, producerNodeId = producerId, outputId = output });
                         }
@@ -255,15 +255,18 @@ namespace LiberaFx.Unity
                     double.IsNaN(scale) || double.IsInfinity(scale) || scale <= 0 || scale > 10000)
                     throw new InvalidOperationException("Unsupported fluid renderer.");
             }
+            result.volumes = ReadFluid3DPrograms(root, ids);
+            var volumeIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var volume in result.volumes) volumeIds.Add(volume.nodeId);
             foreach (var item in OptionalArray(root, "ancestorProducers"))
             {
                 var ancestor = Object(item, "ancestor producer");
                 var kind = Required(ancestor, "kind") as string;
-                if (kind == "Fluid3D") throw new NotSupportedException("Fluid 3D is not supported by the Unity SDK yet.");
-                if (kind != "Fluid2D" || !(Required(ancestor, "nodeId") is string node) ||
+                if (kind != "Fluid2D" && kind != "Fluid3D" || !(Required(ancestor, "nodeId") is string node) ||
                     !LiberaFxUnityBindingLookup.TryCanonicalGuid(node, out var nodeId) || fluidIds.Contains(nodeId) ||
-                    !result.ancestorProducers.Add(nodeId))
+                    volumeIds.Contains(nodeId) || !result.ancestorProducers.Add(nodeId))
                     throw new InvalidOperationException("Invalid ancestor producer.");
+                if (kind == "Fluid3D") result.ancestorVolumes.Add(nodeId);
             }
             if (result.ancestorProducers.Count > 0)
             {
@@ -280,8 +283,15 @@ namespace LiberaFx.Unity
             }
             foreach (var references in result.generated.Values)
                 foreach (var reference in references)
-                    if (!fluidIds.Contains(reference.producerNodeId) && !result.ancestorProducers.Contains(reference.producerNodeId))
+                {
+                    // VolumeOutput comes from a Fluid 3D; the plane outputs from a Fluid 2D.
+                    var volume = reference.outputId == "VolumeOutput";
+                    var local = volume ? volumeIds.Contains(reference.producerNodeId) : fluidIds.Contains(reference.producerNodeId);
+                    var ancestor = result.ancestorProducers.Contains(reference.producerNodeId) &&
+                        result.ancestorVolumes.Contains(reference.producerNodeId) == volume;
+                    if (!local && !ancestor)
                         throw new InvalidOperationException("Generated texture producer is not a fluid in this execution scope or an ancestor scope.");
+                }
             result.drawBindings = ReadDrawBindings(root, fluidIds);
             return result;
         }

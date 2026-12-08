@@ -12,6 +12,13 @@ namespace LiberaFx.Unity
         void GetMapping(Matrix4x4 consumerToWorld, out Vector4 uvU, out Vector4 uvV, out Vector4 velocityU, out Vector4 velocityV);
         void GetGridSize(out int width, out int height);
     }
+    // A Fluid 3D producer (fluid-3d.md §6.1): its Published grid and the consumer mapping rows
+    // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).
+    internal interface ILiberaGpuVolumeFieldSource
+    {
+        ComputeBuffer Published { get; }
+        void GetVolumeMapping(Matrix4x4 consumerToWorld, out Vector4 row0, out Vector4 row1, out Vector4 row2, out Vector4 row3);
+    }
     [Serializable] public sealed class LiberaGpuTextureBinding
     {
         public string resourceId;
@@ -19,6 +26,7 @@ namespace LiberaFx.Unity
         public bool premultipliedAlpha;
         public bool flipY;
         [NonSerialized] internal ILiberaGpuFieldSource generatedSource;
+        [NonSerialized] internal ILiberaGpuVolumeFieldSource volumeSource;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -161,7 +169,8 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("GPU texture bindings do not exactly match the program resources.");
             if (metadata.resources.Any(r => r.kind == "FlowMap2D" && map[r.id] == null))
                 throw new ArgumentException("Flow Maps are static textures; sample a generated fluid through a Field instead.");
-            if (metadata.resources.Any(r => r.kind == "Field2D" && map[r.id] != null && map[r.id].generatedSource == null))
+            if (metadata.resources.Any(r => r.kind == "Field2D" && map[r.id] != null &&
+                (r.fieldVolume ? map[r.id].volumeSource == null : map[r.id].generatedSource == null)))
                 throw new ArgumentException("Field2D slots read a generated producer output.");
             return metadata.resources.Select(r => map[r.id]?.texture).ToArray();
         }
@@ -257,6 +266,9 @@ namespace LiberaFx.Unity
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
             if (fieldSources.All(source => source == null)) fieldSources = null;
+            volumeSources = metadata.resources.Select(r => r.kind == "Field2D"
+                ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.volumeSource : null).ToArray();
+            if (volumeSources.All(source => source == null)) volumeSources = null;
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
             billboardTextureFlags = flags;
@@ -873,7 +885,7 @@ namespace LiberaFx.Unity
             operationsStandIn?.Release(); operationsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = null;
-            fieldSources = null; fieldMappings = null; sceneDepthSlots = null;
+            fieldSources = null; volumeSources = null; fieldMappings = null; sceneDepthSlots = null;
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);
             simulate = render = null;

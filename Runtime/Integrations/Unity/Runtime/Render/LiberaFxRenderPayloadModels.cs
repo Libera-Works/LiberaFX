@@ -316,6 +316,7 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
+        internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;
     }
 
     internal sealed class LiberaFxPreparedCpuParticleRenderer

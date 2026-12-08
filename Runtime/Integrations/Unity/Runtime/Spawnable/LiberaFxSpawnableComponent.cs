@@ -38,6 +38,9 @@ namespace LiberaFx.Unity
         // Verification: the root scope's Fluid 2D instances.
         internal IReadOnlyList<LiberaFluid2DInstance> RootFluidsForDiagnostics =>
             rootRenderScope?.FluidsForDiagnostics ?? (IReadOnlyList<LiberaFluid2DInstance>)Array.Empty<LiberaFluid2DInstance>();
+        // Verification: the root scope's Fluid 3D volumes.
+        internal IReadOnlyList<LiberaFluid3DInstance> RootVolumesForDiagnostics =>
+            rootRenderScope?.VolumesForDiagnostics ?? (IReadOnlyList<LiberaFluid3DInstance>)Array.Empty<LiberaFluid3DInstance>();
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
         private readonly Dictionary<string, LiberaFxPreparedScope> templateDefinitions =

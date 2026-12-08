@@ -67,7 +67,7 @@
     "compute": {
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaFluid3D.usf" },
-        "unity": { "path": "Runtime/Fluid3D/LiberaFluid3D.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3D.compute" },
         "godot": { "path": "src/Fluid3D/LiberaFluid3DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3D" }
       }
     }

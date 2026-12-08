@@ -91,7 +91,7 @@ A **field** is spatial data with a meaning and a unit, such as fluid velocity or
 
 Velocity is a Vector3 along the fluid plane; density and temperature are single values. Renaming a field renames its Sample Field nodes, and a field that a kernel still reads cannot be removed.
 
-Fluid 2D fields work in Unreal, Unity and Godot. Fluid 3D fields work in Unreal only. For a fixed flow texture, use a [Flow Map Field](local-field.md).
+Fluid 2D and Fluid 3D fields work in Unreal, Unity and Godot. For a fixed flow texture, use a [Flow Map Field](local-field.md).
 
 To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. The fluid and the particles must be in the same scope, and neither may have a flattened (non-invertible) transform.
 

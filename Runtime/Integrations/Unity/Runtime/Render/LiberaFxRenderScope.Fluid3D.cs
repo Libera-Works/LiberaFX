@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // Fluid 3D volumes of a render scope (docs/design/fluid-3d.md): placement, World forces, Local Field
+    // lookup for GPU particle volume fields and World Field publication through Collect.
+    internal sealed partial class LiberaFxRenderScope
+    {
+        private readonly List<LiberaFluid3DInstance> volumePrograms = new List<LiberaFluid3DInstance>();
+        internal IReadOnlyList<LiberaFluid3DInstance> VolumesForDiagnostics => volumePrograms;
+
+        // This scope's volume, else the nearest ancestor scope's (Local Field).
+        private bool TryGetVolume(string nodeId, out LiberaFluid3DInstance volume)
+        {
+            volume = volumePrograms.Find(item => item.NodeId == nodeId);
+            if (volume != null) return true;
+            if (parentScopes == null || findScope == null) return false;
+            var parentInstance = parentInstanceId;
+            foreach (var container in parentScopes)
+            {
+                var parent = findScope(container, parentInstance);
+                if (parent == null) return false;
+                volume = parent.volumePrograms.Find(item => item.NodeId == nodeId);
+                if (volume != null) return true;
+                parentInstance = parent.parentInstanceId;
+            }
+            return false;
+        }
+
+        // domain -> world: the Draw Matrix (world space when exported) or the effect space of the scope.
+        private void ApplyVolumes(NativeInstance.NativeSpawnableHostBase host)
+        {
+            if (host == null || volumePrograms.Count == 0) return;
+            if (volumePrograms.Exists(volume => volume.UsesWorldFields))
+            {
+                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                if (fields != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot read the World Fields of a Fluid 3D: " + fields + ".");
+                foreach (var volume in volumePrograms) volume.SetWorldFieldData(worldFieldWords, fieldWords);
+            }
+            var effectToWorld = (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix) *
+                host.CoordinateBasis.EffectToHostMatrix();
+            var shown = owner && owner.gameObject.activeInHierarchy;
+            foreach (var volume in volumePrograms)
+                volume.UpdateTransform(volume.DrawRows != null
+                    ? host.CoordinateBasis.EffectToHostMatrix() * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows)
+                    : effectToWorld, effectToWorld, shown);
+        }
+
+        // As the GPU particle systems: register, enable Collect while a Field takes the tags, hand fresh points over.
+        private void HandOffVolumeFieldSources(NativeInstance.NativeSpawnableHostBase host)
+        {
+            if (host == null) return;
+            foreach (var volume in volumePrograms)
+            {
+                if (volume.FieldReadback == null) continue;
+                var source = FieldSourceId(volume.NodeId);
+                fieldSourceHost = host;
+                var registered = fieldSources.TryGetValue(source, out var hasPoints);
+                var collected = registered && host.GpuFieldSourceCollected(source);
+                volume.FieldReadback.Enabled = collected;
+                var fresh = volume.FieldReadback.Consume(out var points, out var ids);
+                if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;
+                if (!collected)
+                {
+                    points = Array.Empty<double>();
+                    ids = Array.Empty<ulong>();
+                }
+                var result = host.SetGpuFieldSource(source, volume.FieldSource.tags, points, ids);
+                if (result != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot hand a Fluid 3D to the World Field: " + result + ".");
+                fieldSources[source] = ids.Length != 0;
+            }
+        }
+    }
+}

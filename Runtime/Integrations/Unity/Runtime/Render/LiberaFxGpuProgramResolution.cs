@@ -50,7 +50,8 @@ namespace LiberaFx.Unity
             foreach (var reference in generated)
                 if (!packageMetadata.resources.Any(resource => resource.id == reference.resourceId &&
                     ((reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D" ||
-                     reference.outputId == "FieldOutput" && resource.kind == "Field2D")))
+                     reference.outputId == "FieldOutput" && resource.kind == "Field2D" && !resource.fieldVolume ||
+                     reference.outputId == "VolumeOutput" && resource.kind == "Field2D" && resource.fieldVolume)))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
             var sizeScale = 1f;
             Material customGpuMaterial = null;
@@ -178,9 +179,11 @@ namespace LiberaFx.Unity
 
         private LiberaFxGpuManifestProgram[] ParseGpuPrograms(byte[] bytes, HashSet<string> authoredIds,
             LiberaFxGpuDrawTransformPayload[] drawTransforms, out LiberaFxFluidManifestProgram[] fluids,
-            out LiberaFxGeneratedRenderTexturePayload[] generatedDrawBindings, out string[] parentScopes)
+            out LiberaFxGeneratedRenderTexturePayload[] generatedDrawBindings, out string[] parentScopes,
+            out LiberaFxFluid3DManifestProgram[] volumes)
         {
             parentScopes = null;
+            volumes = Array.Empty<LiberaFxFluid3DManifestProgram>();
             fluids = Array.Empty<LiberaFxFluidManifestProgram>();
             generatedDrawBindings = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
             var transformIds = new HashSet<string>(
@@ -209,6 +212,7 @@ namespace LiberaFx.Unity
             var resources = LiberaFluid2DManifestValidation.Read(json);
             generatedDrawBindings = resources.drawBindings;
             parentScopes = resources.parentScopes;
+            volumes = resources.volumes.ToArray();
             foreach (var program in manifest.programs)
                 program.generatedResources = resources.generated.TryGetValue(CanonicalGuid(program.nodeId), out var generated)
                     ? generated : Array.Empty<LiberaFxGeneratedGpuResource>();
@@ -243,9 +247,12 @@ namespace LiberaFx.Unity
                 fluid.nodeId = id;
                 fluid.settings.Validate();
             }
+            foreach (var volume in volumes)
+                if (!ids.Add(volume.nodeId)) throw new InvalidOperationException("GPU Fluid 3D program is duplicated.");
             if (ids.Count != authoredIds.Count || authoredIds.Any(id => !ids.Contains(id)))
                 throw new InvalidOperationException("GPU authored node IDs do not match compiled executable programs.");
             if (fluids.Length != 0) LiberaFluid2DInstance.ValidateAssets();
+            if (volumes.Length != 0) LiberaFluid3DInstance.ValidateAssets();
             return programs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray();
         }
 

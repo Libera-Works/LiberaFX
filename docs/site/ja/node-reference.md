@@ -3179,7 +3179,7 @@ title: 標準ノード図鑑
 <span id="node-fluid3d"></span>
 #### Fluid 3D
 
-`Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します（現在は Unreal のみ）。Fluid 3D のページを参照してください。
+`Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし

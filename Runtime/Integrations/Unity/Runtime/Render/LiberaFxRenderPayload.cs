@@ -114,7 +114,8 @@ namespace LiberaFx.Unity
             var cpuParticles = ResolveCpuParticles(renderConfiguration.cpuParticles, renderNodes);
             var authoredGpuIds = ParseGpuContainerIds(gpuContainerBytes);
             var gpuPrograms = ParseGpuPrograms(gpuProgramBytes, authoredGpuIds,
-                renderConfiguration.gpuDrawTransforms, out var fluidPrograms, out var generatedDrawBindings, out var parentScopes);
+                renderConfiguration.gpuDrawTransforms, out var fluidPrograms, out var generatedDrawBindings, out var parentScopes,
+                out var volumePrograms);
             if ((renderConfiguration.gpuSpawnRates ?? Array.Empty<LiberaFxGpuSpawnRatePayload>())
                 .Any(rate => !gpuPrograms.Any(program => program.nodeId == rate.nodeId)))
                 throw new InvalidOperationException("GPU spawn rate binding does not match an executable particle.");
@@ -158,6 +159,15 @@ namespace LiberaFx.Unity
                     {
                         nodeId = program.nodeId, settings = program.settings,
                         sizeScale = program.renderer.sizeScale, automaticPlane = program.automaticPlane,
+                        drawMatrixRowNodeBytes = transform?.rowNodeBytes
+                    };
+                }).ToArray(),
+                fluid3DPrograms = volumePrograms.Select(program =>
+                {
+                    transforms.TryGetValue(program.nodeId, out var transform);
+                    return new LiberaFxPreparedFluid3DProgram
+                    {
+                        nodeId = program.nodeId, settings = program.settings, fieldSource = program.fieldSource,
                         drawMatrixRowNodeBytes = transform?.rowNodeBytes
                     };
                 }).ToArray()

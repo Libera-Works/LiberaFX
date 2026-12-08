@@ -52,14 +52,38 @@ namespace LiberaFx.Unity
         int latencySteps;
         bool fresh, disposed;
 
-        internal LiberaGpuFieldReadback(LiberaGpuFieldSourcePayload source)
+        // reduction false: the caller fills the table (Fluid 3D's Collect) between Begin and Finish.
+        internal LiberaGpuFieldReadback(LiberaGpuFieldSourcePayload source, bool reduction = true)
         {
+            if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
+            cell = (float)source.cell;
+            if (!reduction) return;
             var shader = Resources.Load<ComputeShader>("LiberaGpuFieldReduce");
             if (!shader) throw new InvalidOperationException("The GPU Field reduction shader (LiberaGpuFieldReduce) is unavailable.");
-            if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
             reduce = UnityEngine.Object.Instantiate(shader);
             kernel = reduce.FindKernel("Reduce");
-            cell = (float)source.cell;
+        }
+
+        internal float Cell => cell;
+
+        /// <summary>Once per step: the cleared table to fill, or false while disabled or every download is in flight.</summary>
+        internal bool Begin(out GraphicsBuffer table)
+        {
+            ++step;
+            table = null;
+            if (!Enabled || pending >= Ring) return false; // never wait
+            cells ??= new GraphicsBuffer(GraphicsBuffer.Target.Structured, Words, 4);
+            cells.SetData(Zero);
+            table = cells;
+            return true;
+        }
+
+        /// <summary>After the table was filled: download it asynchronously.</summary>
+        internal void Finish()
+        {
+            var enqueued = step;
+            ++pending;
+            AsyncGPUReadback.Request(cells, request => Received(request, enqueued));
         }
 
         /// <summary>Set by the render scope each frame: a Field collected these tags in the last advance.</summary>
@@ -69,19 +93,15 @@ namespace LiberaFx.Unity
         /// <summary>After the interpreter wrote this step's particles.</summary>
         internal void Step(ComputeBuffer particles, int capacity)
         {
-            ++step;
-            if (!Enabled || particles == null || capacity <= 0 || pending >= Ring) return; // never wait
-            cells ??= new GraphicsBuffer(GraphicsBuffer.Target.Structured, Words, 4);
-            cells.SetData(Zero);
+            if (particles == null || capacity <= 0 || reduce == null) { ++step; return; }
+            if (!Begin(out _)) return;
             reduce.SetBuffer(kernel, ParticlesId, particles);
             reduce.SetBuffer(kernel, CellsId, cells);
             reduce.SetInt(CapacityId, capacity);
             reduce.SetInt(SlotCountId, Slots);
             reduce.SetFloat(CellId, cell);
             reduce.Dispatch(kernel, (capacity + 63) / 64, 1, 1);
-            var enqueued = step;
-            ++pending;
-            AsyncGPUReadback.Request(cells, request => Received(request, enqueued));
+            Finish();
         }
 
         void Received(AsyncGPUReadbackRequest request, int enqueued)

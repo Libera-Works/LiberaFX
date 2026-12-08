@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    internal sealed class LiberaFxRenderScope : IDisposable
+    internal sealed partial class LiberaFxRenderScope : IDisposable
     {
         private readonly bool rootScope;
         private readonly byte[] containerId;
@@ -76,7 +76,8 @@ namespace LiberaFx.Unity
             try
             {
                 if (prepared.renderNodes.Length == 0 && prepared.cpuParticles.Length == 0 &&
-                    prepared.gpuPrograms.Length == 0 && (prepared.fluidPrograms?.Length ?? 0) == 0)
+                    prepared.gpuPrograms.Length == 0 && (prepared.fluidPrograms?.Length ?? 0) == 0 &&
+                    (prepared.fluid3DPrograms?.Length ?? 0) == 0)
                     return scope;
 
                 if (prepared.gpuPrograms.Length != 0 || coordinateBasis.HasValue)
@@ -112,6 +113,8 @@ namespace LiberaFx.Unity
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
                     scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics));
+                foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
+                    scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics));
                 foreach (var node in prepared.renderNodes)
                 {
                     if (node.proceduralDraw != null)
@@ -153,6 +156,15 @@ namespace LiberaFx.Unity
                     var textures = new List<LiberaGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LiberaGpuTextureBinding>());
                     foreach (var reference in gpu.generatedResources)
                     {
+                        if (reference.outputId == "VolumeOutput")
+                        {
+                            // Fluid 3D (§6.1): the slot reads the producer's Published grid, not a texture.
+                            if (!scope.TryGetVolume(reference.producerNodeId, out var volume))
+                                throw new InvalidOperationException("Generated Fluid 3D producer is unavailable in this scope.");
+                            textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = Texture2D.blackTexture,
+                                volumeSource = volume });
+                            continue;
+                        }
                         if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.outputId, out var texture, out var source) || !texture)
                             throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
@@ -208,6 +220,7 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
             Apply(host, effectTime);
+            foreach (var volume in volumePrograms) volume.Start();
             foreach (var gpu in gpuPrograms) gpu.StartSimulation();
             if (scopeObject) scopeObject.SetActive(true);
             var localTime = LocalTime(effectTime);
@@ -217,6 +230,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("GPU scope initial age exceeds Unity float range.");
                 var emitterPosition = Vector3.zero;
                 foreach (var fluid in fluidPrograms) fluid.Step(localTime);
+                foreach (var volume in volumePrograms) volume.Step(localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
                         gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -247,6 +261,7 @@ namespace LiberaFx.Unity
             {
                 var emitterPosition = Vector3.zero;
                 foreach (var fluid in fluidPrograms) fluid.Step(delta);
+                foreach (var volume in volumePrograms) volume.Step(delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
                         gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -307,8 +322,9 @@ namespace LiberaFx.Unity
                     foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
                     foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
                 }
-                HandOffFieldSources(host);
             }
+            ApplyVolumes(host);
+            if (gpuPrograms.Count != 0 || volumePrograms.Count != 0) HandOffFieldSources(host);
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
@@ -516,6 +532,7 @@ namespace LiberaFx.Unity
         // clears them when nobody collects.
         private void HandOffFieldSources(NativeInstance.NativeSpawnableHostBase host)
         {
+            HandOffVolumeFieldSources(host);
             foreach (var gpu in gpuPrograms)
             {
                 if (!gpu || !gpu.IsFieldSource) continue;
@@ -585,6 +602,8 @@ namespace LiberaFx.Unity
             ribbons.Clear();
             foreach (var fluid in fluidPrograms) fluid.Dispose();
             fluidPrograms.Clear();
+            foreach (var volume in volumePrograms) volume.Dispose();
+            volumePrograms.Clear();
             ribbonHistory.Reset();
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {

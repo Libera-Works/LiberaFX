@@ -37,20 +37,21 @@ namespace LiberaFx.Unity
         static readonly string[] Types = { "Scalar", "Vector2", "Vector3", "Vector4" };
         static readonly string[] Units = { "None", "Normalized", "Metres", "MetresPerSecond", "Kelvin" };
 
-        // The packet encoding (channel | outOfBounds << 4 | nearest << 8) and the sampled components.
-        internal void Read(out uint encoding, out uint components)
+        // The packet encoding (channel | outOfBounds << 4 | nearest << 8 | Fluid 3D volume << 9) and the sampled components.
+        internal void Read(out uint encoding, out uint components, out bool volume)
         {
             if (string.IsNullOrEmpty(semantic) || string.IsNullOrEmpty(valueType) || string.IsNullOrEmpty(unit) ||
                 string.IsNullOrEmpty(backend) || provider == null || string.IsNullOrEmpty(provider.outputId))
                 throw new ArgumentException("Field2D resources require a field contract with a provider.");
-            if (provider.outputId.StartsWith("Volume", StringComparison.Ordinal))
-                throw new NotSupportedException("Fluid 3D volume fields run on the Unreal GPU backend only.");
+            // Fluid 3D outputs (VolumeVelocity / VolumeDensity / VolumeTemperature) read the Published grid.
+            volume = provider.outputId.StartsWith("Volume", StringComparison.Ordinal);
+            var plane = volume ? provider.outputId.Substring(6) : provider.outputId;
             var semanticIndex = Array.IndexOf(Semantics, semantic);
             var typeIndex = Array.IndexOf(Types, valueType);
             var unitIndex = Array.IndexOf(Units, unit);
             var samplingIndex = string.IsNullOrEmpty(sampling) ? 0 : Array.IndexOf(new[] { "Linear", "Nearest" }, sampling);
             var policyIndex = string.IsNullOrEmpty(outOfBounds) ? 0 : Array.IndexOf(new[] { "Clamp", "Zero", "Default" }, outOfBounds);
-            var channel = provider.outputId == "Velocity" ? 0 : provider.outputId == "Density" ? 2 : provider.outputId == "Temperature" ? 3 : -1;
+            var channel = plane == "Velocity" ? 0 : plane == "Density" ? 2 : plane == "Temperature" ? 3 : -1;
             if (semanticIndex < 0 || typeIndex < 0 || unitIndex < 0 || samplingIndex < 0 || policyIndex < 0 || channel < 0)
                 throw new ArgumentException("Unknown field semantic, type, unit, policy or provider output.");
             if (backend != "Gpu" || !string.IsNullOrEmpty(time) && time != "CurrentFrame")
@@ -67,9 +68,9 @@ namespace LiberaFx.Unity
                 7 => components == 1 && unitIndex == 1,
                 _ => true
             };
-            if (!valid || (channel == 0 ? components != 2 && components != 3 : components != 1))
+            if (!valid || (channel == 0 ? (volume ? components != 3 : components != 2 && components != 3) : components != 1))
                 throw new ArgumentException("Field contract and provider output disagree.");
-            encoding = (uint)channel | (uint)policyIndex << 4 | (uint)samplingIndex << 8;
+            encoding = (uint)channel | (uint)policyIndex << 4 | (uint)samplingIndex << 8 | (volume ? 1u << 9 : 0u);
         }
     }
     [Serializable] public sealed class LiberaGpuResourceMetadata
@@ -79,6 +80,7 @@ namespace LiberaFx.Unity
         public LiberaGpuFlowMapMetadata flowMap;
         public LiberaGpuFieldMetadata field;
         [NonSerialized] internal uint fieldEncoding, fieldComponents;
+        [NonSerialized] internal bool fieldVolume;
     }
 
     // Core GpuExportMetadata: what every engine needs besides the register packets. The shaders are
@@ -157,7 +159,7 @@ namespace LiberaFx.Unity
                 if (r.kind == "Field2D")
                 {
                     if (r.field == null) throw new ArgumentException("Field2D resources require a field contract with a provider.");
-                    r.field.Read(out r.fieldEncoding, out r.fieldComponents);
+                    r.field.Read(out r.fieldEncoding, out r.fieldComponents, out r.fieldVolume);
                 }
                 else r.field = null;
                 if (r.kind == "FlowMap2D")
