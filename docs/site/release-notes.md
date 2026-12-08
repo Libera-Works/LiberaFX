@@ -9,6 +9,7 @@ Each release keeps its own page. Update the editor, converter and engine SDKs to
 
 | Version | Released | Changes |
 | --- | --- | --- |
+| [2026.12.369 Preview](releases/2026.12.369.md) | 2026-12-09 | Sprites through materials on every engine, Direct Draw and model renderers, world placement (Owner Matrix), World Field components, lingering wind and Scene Depth, Fluid 3D in Unity and Godot, and retaken editor screenshots. |
 | [2026.12.333 Preview](releases/2026.12.333.md) | 2026-12-08 | LIBERA FX rename, World Field / Local Field across effects (Flow Map Field), Fluid 3D (UE), per-particle Topology Graphs with Custom Topology and Ribbon renderers, one Libera Shader SDK for Unreal / Unity / Godot, and root overview cards in the editor. |
 | [2026.12.280 Preview](releases/2026.12.280.md) | 2026-12-03 | Type-conversion auto-insert, inline pin editors, Ribbon UV modes & curve interpolation, Topology DAG multi-parent & wire/auto-layout UX, `World CPU/GPU Particle` modules (`#92`), `Ease` node (31 easings.net curves), and UE 5.7 `UnrealGame` Win64 binary plugin. |
 | [2026.11.191 Preview](releases/2026.11.191.md) | 2026-11-30 | CPU Particle multi-renderer Flow & auto-exposed renderer-labeled pins, data-driven `rendererTarget` & split `CpuParticleSpriteAnimationDraw`, streamlined `CpuParticleEmitterInput` / `Delta Matrix` / Signal `Burst`, and Solo/Mute visibility toggles. |
