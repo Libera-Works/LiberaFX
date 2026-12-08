@@ -182,14 +182,16 @@ internal static class SkeletalPoseSourceTests
                 var visibility = Node("ScalarToVector3");
                 var scale = Node("MultiplyVector3",
                     ("b", "vector3", new[] { 0.18, 0.18, 0.18 }));
-                var draw = Node("ModelDraw",
-                    ("assetPath", "string", "/Engine/BasicShapes/Cube.Cube"));
-                nodes.AddRange([point, visibility, scale, draw]);
+                var placement = Node("Transform");
+                var marker = LiberaFx.Services.Samples.DirectDrawAuthoring.Model("Marker", "/Engine/BasicShapes/Cube.Cube", "", 0, 0);
+                nodes.AddRange([point, visibility, scale, placement, .. marker.Nodes]);
+                connections.AddRange(marker.Connections);
                 connections.Add(new(source.Id, point.Id, "matrix", "value"));
                 connections.Add(new(source.Id, visibility.Id, "a", "valid"));
                 connections.Add(new(visibility.Id, scale.Id, "a"));
-                connections.Add(new(point.Id, draw.Id, "position", "value"));
-                connections.Add(new(scale.Id, draw.Id, "scale"));
+                connections.Add(new(point.Id, placement.Id, "position", "value"));
+                connections.Add(new(scale.Id, placement.Id, "scale"));
+                connections.Add(new(placement.Id, marker.Draw.Id, "drawMatrix", "value"));
             }
         }
         var package = SpawnableGroupPackage.Compile(new GraphSnapshot(nodes, connections)

@@ -172,20 +172,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             if (!SpawnCpuModel(system, batch)) return false;
             continue;
         }
-        auto* master = system.Material.Get();
-        if (!system.ProceduralMaterial.IsEmpty())
-        {
-            auto error = FString{};
-            master = LiberaProceduralMaterial::Resolve(system.bAdditive, true, error, true);
-            if (!master) return Fail(error);
-        }
-        auto* material = UMaterialInstanceDynamic::Create(master, &Owner);
-        if (!material)
-        {
-            return Fail(TEXT("Could not create a CPU particle batch material."));
-        }
-        material->SetTextureParameterValue(TEXT("Texture"), system.Texture.Get());
-        batch.Material.Reset(material);
+        if (!SpawnCpuSprite(system, batch)) return false;
     }
     if (instance->Definition->DebugConfiguration && !Owner.IsPreviewDebugDrawSuppressed())
     {

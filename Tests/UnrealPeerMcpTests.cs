@@ -84,7 +84,7 @@ internal static class UnrealPeerMcpTests
                 style = "sprite", semanticQuery = "retirement fixture", clientId
             });
             var sprite = authored.GetProperty("addedNodes").EnumerateArray().Single(node =>
-                node.GetProperty("kind").GetString() == "SpriteDraw").GetProperty("id").GetGuid();
+                node.GetProperty("kind").GetString() == LiberaFx.Models.Graph.DirectDrawSchema.KindName).GetProperty("id").GetGuid(); // TODO(step 3): Direct Draw sprite render status in Unreal
             bool Rendered(Guid peer, double frame) => model.PreviewAssets.RenderStatus(peer) is { } status &&
                 status.GetProperty("errors").GetArrayLength() == 0 &&
                 status.GetProperty("nodes").EnumerateArray().Any(item => item.GetProperty("nodeId").GetGuid() == sprite &&

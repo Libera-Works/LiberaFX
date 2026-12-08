@@ -1,3 +1,5 @@
+using LiberaFx.Models.Commands;
+using LiberaFx.ViewModels.Graph;
 using System.Diagnostics;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
@@ -16,11 +18,10 @@ internal static class GodotBreakpointTests
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Time);
         var time = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
             definition.PortType, definition.PortCategory);
-        var drawDefinition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "ModelDraw");
-        var draw = new GraphNodeSnapshot(Guid.NewGuid(), drawDefinition.Kind, drawDefinition.Name, 0, 0,
-            drawDefinition.PortType, drawDefinition.PortCategory, Parameters:
-            [new("assetPath", "string", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"))]);
-        var graph = new GraphSnapshot([time, draw], []) { AutoDestroyWhenIdle = false };
+        var model = new GraphWorkspaceViewModel(new UndoRedoManager());
+        DrawJson.PlacedModel(model, "/Engine/BasicShapes/Cube.Cube");
+        var drawing = model.CreateSnapshot();
+        var graph = new GraphSnapshot([time, .. drawing.Nodes], drawing.Connections) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         var file = Path.Combine(project, "breakpoint.lfxp");
         var resumedFile = Path.Combine(project, "breakpoint-resumed.flag");

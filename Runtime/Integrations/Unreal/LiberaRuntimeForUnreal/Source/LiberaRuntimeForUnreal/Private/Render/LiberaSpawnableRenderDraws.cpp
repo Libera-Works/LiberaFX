@@ -212,8 +212,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto cpuVersion = double{};
     if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
         (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 &&
-          cpuVersion != 6 && cpuVersion != 7)))
+         // 8: sprites are quads drawn with a material; prerelease, so older versions are not read.
+         cpuVersion != 8))
     {
         return Fail(TEXT("Unsupported CPU particle scene metadata version."));
     }
@@ -335,7 +335,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         const TSharedPtr<FJsonObject>* model = nullptr;
         auto modelId = FGuid{};
         if (!object || !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model")) continue;
-        if (cpuVersion < 7 || !object->TryGetObjectField(TEXT("model"), model) ||
+        if (!object->TryGetObjectField(TEXT("model"), model) ||
             !(*model)->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
             !(*model)->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, modelId) || !modelId.IsValid())
             return Fail(TEXT("CPU model renderer has no valid model draw."));
@@ -431,162 +431,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
                 definition.CpuParticles.Add(MoveTemp(draw));
                 continue;
             }
-            auto id = FString{}, asset = FString{}, blendMode = FString{};
-            auto drawScale = double{};
-            auto renderGraph = FString{};
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
-                !object->TryGetStringField(TEXT("assetPath"), asset) || asset.IsEmpty() ||
-                asset.Len() > 512 || !object->TryGetStringField(TEXT("blendMode"), blendMode) ||
-                (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||
-                !object->TryGetNumberField(TEXT("drawScale"), drawScale) ||
-                !FMath::IsFinite(drawScale) || drawScale <= 0 || drawScale > MAX_flt ||
-                !object->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty())
-            {
-                return Fail(TEXT("CPU particle Sprite descriptor is invalid or has no Render Graph."));
-            }
-            {
-                auto graphBytes = TArray<uint8>{};
-                if (!FBase64::Decode(renderGraph, graphBytes) ||
-                    liberafx::RenderGraphProgram::load(graphBytes.GetData(), graphBytes.Num(), draw.RenderGraph) != liberafx::Result::Ok)
-                {
-                    return Fail(TEXT("CPU particle Render Graph is invalid or unsupported by this runtime."));
-                }
-            }
-            // nodeId identifies the particle system; each renderer owns its batch.
-            draw.TextureIdentity = asset;
-            draw.DrawScale = static_cast<float>(drawScale);
-            if (object->HasField(TEXT("materialCustomSlots")))
-            {
-                const TArray<TSharedPtr<FJsonValue>>* slots = nullptr;
-                if (cpuVersion < 6 || !object->TryGetArrayField(TEXT("materialCustomSlots"), slots) || slots->Num() < 16 || slots->Num() > 1000000)
-                    return Fail(TEXT("CPU material custom slot mapping is invalid."));
-                for (const auto& sourceValue : *slots)
-                {
-                    auto slot = double{};
-                    if (!sourceValue.IsValid() || !sourceValue->TryGetNumber(slot) || !FMath::IsFinite(slot) || slot < 0 || slot >= 1000000 || slot != FMath::FloorToDouble(slot))
-                        return Fail(TEXT("CPU material custom source slot is invalid."));
-                    draw.MaterialCustomSlots.Add(static_cast<uint32>(slot));
-                }
-            }
-            draw.bAdditive = blendMode == TEXT("Additive");
-            if (!LiberaParticleSpriteData::Read(object, draw.HasSpriteAnimation, draw.SpriteAnimation) ||
-                (draw.HasSpriteAnimation && (cpuVersion < 4)))
-            {
-                return Fail(TEXT("Invalid CPU Sprite editor animation; metadata version 4 is required."));
-            }
-            const auto rowValue = object->TryGetField(TEXT("drawMatrixRowNodeIds"));
-            if (rowValue.IsValid() && rowValue->Type != EJson::Null)
-            {
-                const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
-                if (cpuVersion < 2 || !object->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows) || rows->Num() != 4)
-                    return Fail(TEXT("CPU Draw Matrix requires four row IDs."));
-                for (const auto& matrixRowValue : *rows)
-                {
-                    FString text;
-                    FGuid row;
-                    if (!matrixRowValue.IsValid() || !matrixRowValue->TryGetString(text) || !FGuid::Parse(text, row) || !row.IsValid())
-                        return Fail(TEXT("Invalid CPU Draw Matrix row identity."));
-                    draw.DrawRows.Add(row);
-                }
-            }
-            FString procTex, procMat;
-            if (object->TryGetStringField(TEXT("proceduralTexture"), procTex))
-            {
-                FGuid parsed;
-                draw.ProceduralTexture = FGuid::Parse(procTex, parsed)
-                    ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : procTex;
-            }
-            if (object->TryGetStringField(TEXT("proceduralMaterial"), procMat))
-            {
-                FGuid parsed;
-                draw.ProceduralMaterial = FGuid::Parse(procMat, parsed)
-                    ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : procMat;
-            }
-            auto texture = (asset == TEXT("builtin:white") || asset == TEXT("builtin:radial-glow") ||
-                            asset == TEXT("builtin:procedural-material") || asset == TEXT("builtin:procedural-texture"))
-                ? MakeWhiteTexture(asset == TEXT("builtin:radial-glow")) : Resolve<UTexture>(asset, EKind::Texture);
-            if (!texture)
-            {
-                return Fail(TEXT("Missing CPU particle Texture binding: ") + asset);
-            }
-            draw.Texture.Reset(texture);
-            if (draw.HasSpriteAnimation)
-            {
-                const auto *image = Cast<UTexture2D>(texture);
-                if (!image || !draw.SpriteAnimation.textureMatches(image->GetSizeX(), image->GetSizeY()))
-                {
-                    return Fail(TEXT("CPU particle sprite source dimensions do not match its authored cells."));
-                }
-            }
-            FString customMaterialPath;
-            const TArray<TSharedPtr<FJsonValue>>* matArray = nullptr;
-            if (object->TryGetArrayField(TEXT("materials"), matArray) && matArray && !matArray->IsEmpty())
-            {
-                for (const auto& matVal : *matArray)
-                {
-                    auto matObj = matVal.IsValid() && matVal->Type == EJson::Object ? matVal->AsObject() : nullptr;
-                    int32 matSlot = -1;
-                    FString matPath;
-                    if (matObj && matObj->TryGetNumberField(TEXT("slot"), matSlot) && matSlot == 0 &&
-                        matObj->TryGetStringField(TEXT("path"), matPath) && !matPath.IsEmpty())
-                    {
-                        customMaterialPath = matPath;
-                        break;
-                    }
-                }
-            }
-            if (!customMaterialPath.IsEmpty())
-            {
-                auto* customMaterial = Resolve<UMaterialInterface>(customMaterialPath, EKind::Material);
-                if (!customMaterial)
-                {
-                    return Fail(TEXT("Missing CPU particle Material binding: ") + customMaterialPath);
-                }
-                customMaterial->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-                draw.Material.Reset(customMaterial);
-                draw.bCustomMaterial = true;
-                draw.MaterialIdentity = customMaterialPath;
-            }
-            else if (!draw.ProceduralMaterial.IsEmpty())
-            {
-                auto error = FString{};
-                auto* material = LiberaProceduralMaterial::Resolve(draw.bAdditive, true, error, true);
-                if (!material) return Fail(error);
-                draw.Material.Reset(material);
-            }
-            else
-            {
-                const auto* materialIdentity = draw.bAdditive
-                    ? TEXT("builtin:cpu-particle-additive") : TEXT("builtin:cpu-particle-alpha");
-                auto* material = Resolve<UMaterialInterface>(materialIdentity, EKind::Material);
-                if (!material)
-                {
-                    return Fail(TEXT("Missing CPU particle Sprite material binding: ") + FString(materialIdentity));
-                }
-                const auto expectedBlend = draw.bAdditive ? BLEND_Additive : BLEND_Translucent;
-                if (material->GetBlendMode() != expectedBlend || !material->IsTwoSided() ||
-                    !material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes) ||
-                    !HasParameter(material, FMaterialParameterInfo(TEXT("Texture")), TEXT("texture")))
-                {
-                    return Fail(TEXT("CPU particle material must be two-sided, support instanced static meshes, ")
-                        TEXT("use the requested blend mode and expose a Texture parameter."));
-                }
-                draw.Material.Reset(material);
-                if ((draw.HasSpriteAnimation) &&
-                    !HasParameter(material, FMaterialParameterInfo(TEXT("AtlasRect")), TEXT("vector")))
-                {
-                    return Fail(TEXT(
-                        "CPU Sprite animation material must expose AtlasRect (top-left UV offset in XY, cell size in ZW)."));
-                }
-            }
-            auto* plane = Resolve<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane"),
-                EKind::Model, false);
-            if (!plane)
-            {
-                return Fail(TEXT("Unreal engine Plane mesh is unavailable for CPU particle billboards."));
-            }
-            draw.Mesh.Reset(plane);
+            if (!ReadCpuSprite(object, draw)) return false;
             definition.CpuParticles.Add(MoveTemp(draw));
         }
     }

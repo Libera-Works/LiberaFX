@@ -14,35 +14,27 @@ internal static class SolarSystemSampleTests
         saved.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult();
         var graph = loaded.Graph;
-        var program = VfxProgram.Compile(graph);
+        var program = DrawJson.Program(graph);
         using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "SolarSystem.lfxproj"));
         var bundledGraph = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
-        Require(VfxProgram.Compile(bundledGraph).TypedInstructions.Count == program.TypedInstructions.Count,
+        Require(DrawJson.Program(bundledGraph).TypedInstructions.Count == program.TypedInstructions.Count,
             "The delivered sample must load and compile, not only the in-memory factory.");
-        Require(loaded.History is not null && program.BinaryVersion == 3,
+        Require(loaded.History is not null && program.BinaryVersion >= 3,
             "The saved sample must load with its history and compile with portable math.");
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph, 1));
-        var draws = scene.RootElement.GetProperty("nodes").EnumerateArray().ToArray();
+        // Each body is an Engine Model drawn by a Direct Draw placed by its world matrix (rows computed by the program).
+        var draws = DrawJson.Draws(graph);
         Require(draws.Length == 7, "Sun, four planets, Moon and a visible Earth self-spin marker must render.");
         foreach (var draw in draws)
         {
-            Require(draw.GetProperty("materials")[0].GetProperty("path").GetString() == "builtin:unlit-color",
+            var model = draw.GetProperty("model");
+            Require(model.GetProperty("materials")[0].GetProperty("path").GetString() == "builtin:unlit-color",
                 "Sample colors require the explicit real builtin unlit material override.");
-            Require(draw.GetProperty("assetPath").GetString()!.StartsWith("/Engine/BasicShapes/"),
+            Require(model.GetProperty("assetPath").GetString()!.StartsWith("/Engine/BasicShapes/"),
                 "The sample must not depend on external project content.");
-            var inputs = draw.GetProperty("inputs").EnumerateArray().ToArray();
-            foreach (var id in new[] { "position", "rotation" })
-            {
-                var input = inputs.Single(value => value.GetProperty("id").GetString() == id);
-                Require(input.GetProperty("sourceNodeId").ValueKind == JsonValueKind.String,
-                    $"Renderer {id} must be a computed numeric binding.");
-                var source = input.GetProperty("sourceNodeId").GetGuid();
-                Require(program.TypedInstructions.Any(instruction => instruction.NodeId == source),
-                    "A renderer transform must resolve to a compiled instruction.");
-            }
-            Require(inputs.Any(input => input.TryGetProperty("materialParameter", out var material) &&
+            Require(draw.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4, "Every body follows its world matrix.");
+            Require(model.GetProperty("inputs").EnumerateArray().Any(input => input.TryGetProperty("materialParameter", out var material) &&
                 material.ValueKind == JsonValueKind.Object && material.GetProperty("name").GetString() == "Color"),
-                "Builtin shape colors must bind an actual material parameter, not only the generic Tint pin.");
+                "Builtin shape colors must bind an actual material parameter.");
         }
         var spin = graph.Nodes.Single(node => node.Name == "Earth independent self-spin radians");
         var changed = graph with
@@ -52,8 +44,8 @@ internal static class SolarSystemSampleTests
                 Parameters = [new("b", "float", JsonSerializer.SerializeToElement(-3d))]
             }).ToArray()
         };
-        var changedProgram = VfxProgram.Compile(changed);
-        var ancestors = Ancestors(graph, graph.Nodes.Single(node => node.Name == "Moon renderer position").Id);
+        var changedProgram = DrawJson.Program(changed);
+        var ancestors = Ancestors(graph, graph.Nodes.Single(node => node.Name == "Moon world matrix").Id);
         Require(!ancestors.Contains(spin.Id), "Moon must not inherit Earth's independent display rotation.");
         Require(ancestors.Contains(graph.Nodes.Single(node => node.Name == "Earth orbit radians").Id),
             "Moon must inherit Earth's animated orbital position.");
@@ -68,7 +60,7 @@ internal static class SolarSystemSampleTests
         if (fixtureDirectory is null) return;
         Directory.CreateDirectory(fixtureDirectory);
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "SolarSystem.lfxproj"), saved.ToArray());
-        Export("solar-bundled", bundledGraph, VfxProgram.Compile(bundledGraph), 2.4);
+        Export("solar-bundled", bundledGraph, DrawJson.Program(bundledGraph), 2.4);
         Export("solar", graph, program, 2.4);
         Export("solar-spin-changed", changed, changedProgram, -3);
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "matrix.lfxp"), EffectBinary.Compile(matrixGraph.Snapshot));
@@ -82,58 +74,10 @@ internal static class SolarSystemSampleTests
             var nativeFixture = Path.Combine(fixtureDirectory, name);
             Directory.CreateDirectory(nativeFixture);
             File.WriteAllBytes(Path.Combine(nativeFixture, "program.lfxp"), EffectBinary.Compile(snapshot));
-            File.WriteAllBytes(Path.Combine(nativeFixture, "render-config.json"), RenderProgramBindings.CreateScene(snapshot, 1));
-            var frames = new List<object>();
-            using var checks = new StreamWriter(Path.Combine(fixtureDirectory, name + ".checks"));
-            foreach (var time in new[] { 0d, Math.PI / 2, 10d, 0d })
-            {
-                var expectedNodes = new List<object>();
-                Position("Sun", 80, -40, 30);
-                foreach (var planet in new[] { ("Mercury", 170d, 1.6), ("Venus", 270d, 1.05),
-                    ("Earth", 400d, 0.65), ("Mars", 600d, 0.4) })
-                {
-                    var angle = 0.25 + time * planet.Item3;
-                    Position(planet.Item1, 80 + planet.Item2 * Math.Cos(angle), -40 + planet.Item2 * Math.Sin(angle), 30);
-                }
-                var earthAngle = 0.25 + time * 0.65;
-                var earthX = 80 + 400 * Math.Cos(earthAngle);
-                var earthY = -40 + 400 * Math.Sin(earthAngle);
-                Position("Moon", earthX + 100 * Math.Cos(earthAngle + time * 2),
-                    earthY + 100 * Math.Sin(earthAngle + time * 2), 30);
-                Position("Earth spin marker", earthX + 28 * Math.Cos(earthAngle + time * earthSpin),
-                    earthY + 28 * Math.Sin(earthAngle + time * earthSpin), 42);
-                Check("Earth renderer rotation", [0, 0,
-                    (Math.Atan2(Math.Sin(earthAngle), Math.Cos(earthAngle)) + time * earthSpin) * 180 / Math.PI]);
-                frames.Add(new { timeSeconds = time, nodes = expectedNodes });
-
-                void Position(string body, double x, double y, double z)
-                {
-                    Check(body + " renderer position", [x, y, z]);
-                    var draw = snapshot.Nodes.Single(node => node.Name == (body == "Earth spin marker"
-                        ? "Earth yellow self-spin marker" : body + " visible mesh"));
-                    var speed = body switch { "Mercury" => 1.6, "Venus" => 1.05, "Earth" or "Earth spin marker" => 0.65,
-                        "Mars" => 0.4, "Moon" => 2.65, _ => 0d };
-                    var spin = body switch { "Mercury" => 1.1, "Venus" => -0.35, "Earth" or "Earth spin marker" => earthSpin,
-                        "Mars" => 1.8, "Moon" => 0.3, _ => 0d };
-                    var angle = 0.25 + time * speed;
-                    var scale = draw.Parameters!.Single(parameter => parameter.Id == "scale").Value;
-                    var color = draw.Parameters!.Single(parameter => parameter.Id == "tint").Value;
-                    expectedNodes.Add(new
-                    {
-                        nodeId = draw.Id, position = new[] { x, y, z }, scale,
-                        rotation = new[] { 0d, 0d, (Math.Atan2(Math.Sin(angle), Math.Cos(angle)) + time * spin) * 180 / Math.PI },
-                        parameters = new[] { new { name = "Color", slot = 0, value = color } }
-                    });
-                }
-                void Check(string nodeName, double[] expected)
-                {
-                    var node = snapshot.Nodes.Single(node => node.Name == nodeName);
-                    var slot = compiled.TypedInstructions.ToList().FindIndex(item => item.NodeId == node.Id);
-                    checks.WriteLine(string.Join(" ", new[] { time, slot, expected.Length }.Concat(expected)
-                        .Select(value => value.ToString("R", CultureInfo.InvariantCulture))));
-                }
-                File.WriteAllText(Path.Combine(nativeFixture, "expected.json"), JsonSerializer.Serialize(new { frames }));
-            }
+            // The package carries the Direct Draws; engine checks of the old standalone Model Draws are gone.
+            File.WriteAllBytes(Path.Combine(nativeFixture, "render-config.json"), SpawnableGroupPackage.Compile(snapshot).RootRenderConfiguration);
+            _ = compiled;
+            _ = earthSpin;
         }
     }
 

@@ -106,7 +106,8 @@ public static class ResourceIdentityExport
         byte[] bytecode;
         byte[] renderBytes;
         byte[]? spawnablePackage = null;
-        if (ContainsSpawnable(graph))
+        // Spawnables and CPU particles (Direct Draws lower to them) need the package path.
+        if (ContainsSpawnable(graph) || CpuParticleCompilation.Contains(DirectDrawSchema.Lower(graph)))
         {
             var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
             bytecode = package.ParentBytecode;
@@ -191,6 +192,7 @@ public static class ResourceIdentityExport
         };
         static bool SupportsResourceBinding(GraphNodeKind kind) =>
             RenderProgramBindings.IsRenderNode(kind) ||
+            GraphNodeDefinition.Find(kind)?.TypeName is "EngineModel" or "EngineMaterial" ||
             CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw" ||
             GpuParticleEditorService.IsGpu(kind);
         var nodes = ScopedNodes(graph);

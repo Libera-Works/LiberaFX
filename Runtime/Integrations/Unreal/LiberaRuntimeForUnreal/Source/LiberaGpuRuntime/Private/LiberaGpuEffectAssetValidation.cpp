@@ -578,14 +578,12 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         }
         else if (step.Kind == TEXT("RenderSprite"))
         {
-            // A model step has no texture: its textures come only through its materials.
-            if ((step.bModel ? step.Index != INDEX_NONE : !Textures.IsValidIndex(step.Index)) ||
-                (!step.bModel && !Textures[step.Index].bBuiltinWhite && !Textures[step.Index].Texture &&
-                    !Textures[step.Index].IsGenerated()) ||
+            // A render step has no texture: its textures come only through its materials.
+            if (step.Index != INDEX_NONE ||
                 (step.BillboardBlend != ELiberaGpuBillboardBlend::Alpha && step.BillboardBlend != ELiberaGpuBillboardBlend::Additive) ||
                 !FMath::IsFinite(step.SizeScale) || step.SizeScale <= 0 || step.SizeScale > 10000)
             {
-                error = TEXT("Invalid GPU billboard texture, blend mode, or sizeScale.");
+                error = TEXT("Invalid GPU render step texture, blend mode, or sizeScale.");
                 return false;
             }
             if (step.bSpriteAnimation)
@@ -606,14 +604,6 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
                     !sprite.gpuCompatible())
                 {
                     error = TEXT("Invalid saved particle sprite timeline.");
-                    return false;
-                }
-                const auto &texture = Textures[step.Index];
-                const auto *image = texture.Texture.Get();
-                if (!texture.IsGenerated() &&
-                    !sprite.textureMatches(image ? image->GetSizeX() : 1, image ? image->GetSizeY() : 1))
-                {
-                    error = TEXT("GPU particle sprite source dimensions do not match its authored cells.");
                     return false;
                 }
             }

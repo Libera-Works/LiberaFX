@@ -310,7 +310,11 @@ public static class GraphMatrixLowering
                         edges.Add(new(source[row].NodeId, edge.TargetNodeId, $"row{row}", source[row].PortId));
                     continue;
                 }
-                if (original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" && edge.TargetPortId is "drawMatrix" or "emitterMatrix")
+                // CPU particles and Direct Draws bind their matrices in their own scope (CpuEmitterMatrixLowering); a copy
+                // seen from a parent scope (inside a Spawnable Group) gets the same row form as the GPU nodes.
+                if ((original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" ||
+                     CpuParticleSchema.IsContainer(original[edge.TargetNodeId].Kind) || DirectDrawSchema.IsNode(original[edge.TargetNodeId].Kind)) &&
+                    edge.TargetPortId is "drawMatrix" or "emitterMatrix")
                 {
                     var role = edge.TargetPortId == "emitterMatrix" ? "emitter" : "draw";
                     if (source.Count != 4)

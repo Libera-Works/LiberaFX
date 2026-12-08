@@ -133,10 +133,12 @@ public static class FireworksSample
                 Materials: [new(0, "builtin:unlit-color", "Unlit color",
                     [new("Color", "vector", JsonSerializer.SerializeToElement(color))])]));
             var colorPin = RenderNodeSchema.Describe(schema).Single().Id;
-            var draw = Node("ModelDraw", name, ("assetPath", "string", asset),
-                ("materialSchema", "string", schema), (colorPin, "vector4", color),
-                ("scale", "vector3", new[] { size, size, size }), ("tint", "vector4", color));
-            Connect(position, draw, "position");
+            var parts = DirectDrawAuthoring.Model(name, asset, schema, 0, 0, DirectDrawAuthoring.Value(colorPin, "vector4", color));
+            _nodes.AddRange(parts.Nodes);
+            _edges.AddRange(parts.Connections);
+            var transform = Node("Transform", name + " draw matrix", ("scale", "vector3", new[] { size, size, size }));
+            Connect(position, transform, "position");
+            Connect(transform, parts.Draw.Id, "drawMatrix", "value");
         }
     }
 }

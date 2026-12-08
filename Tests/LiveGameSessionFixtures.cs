@@ -16,8 +16,7 @@ internal static class LiveGameSessionFixtures
         graph.SetParameter(scalar, "value", JsonSerializer.SerializeToElement(1.0));
         var position = graph.CreateNode(new("ScalarToVector3"));
         Connect(scalar, position, "a");
-        var draw = graph.CreateNode(new("ModelDraw"));
-        graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
+        var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
         Connect(position, draw, "position");
         Save("Live.before.lfxp");
         var second = graph.CreateNode(new("Float"));

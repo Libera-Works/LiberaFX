@@ -55,21 +55,18 @@ FString Bundle(bool invalid)
 
 FString BillboardBundle()
 {
-    auto bundle = Bundle(false).Replace(TEXT("\"resources\":[]"),
-        TEXT("\"resources\":[{\"id\":\"billboardTexture\",\"kind\":\"Texture2D\",\"register\":0}]"));
-    bundle = bundle.Replace(TEXT("\"textures\":[]"),
-        TEXT("\"textures\":[{\"id\":\"billboardTexture\",\"objectPath\":\"builtin:white\"}]"));
-    return bundle.Replace(TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]"),
+    // A sprite step has no texture: its look is its material (sprite-materials.md).
+    return Bundle(false).Replace(TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]"),
         TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"},")
-        TEXT("{\"id\":\"draw\",\"kind\":\"RenderSprite\",\"resourceId\":\"billboardTexture\"}]"));
+        TEXT("{\"id\":\"draw\",\"kind\":\"RenderSprite\"}]"));
 }
 
 FString RendererBundle()
 {
     // Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) compiled by the frontend.
     return BillboardBundle().LeftChop(1) +
-        TEXT(",\"rendererBindingsVersion\":5,\"rendererBindings\":[{\"flowId\":\"draw\",")
-        TEXT("\"renderer\":\"builtin:sprite\",\"material\":\"builtin:unlit-additive\",\"sizeScale\":100,")
+        TEXT(",\"rendererBindingsVersion\":6,\"rendererBindings\":[{\"flowId\":\"draw\",")
+        TEXT("\"renderer\":\"builtin:sprite\",\"material\":\"builtin:default-sprite-additive\",\"sizeScale\":100,")
         TEXT("\"renderGraph\":{\"base64\":\"TEdQSwEAAABAAAAAJgAAACEAAAACAAAAUAAAADAAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAA////////////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAP///////////////wAAAAAAAAAA/////wAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAAIAAAAAAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAADAAAAAAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAABAAAAAAAAAD//////////wAAAAACAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAUAAAACAAAAAwAAAAQAAAAGAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAGAAAA////////////////BgAAABEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhAAAABwAAAAYAAAAFAAAA/////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAgAAAD///////////////8GAAAAEgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAAAAJAAAACAAAAAUAAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAACgAAAP///////////////wYAAAATAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQAAAAsAAAAKAAAABQAAAP////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAMAAAABwAAAAkAAAALAAAABQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAADQAAAP///////////////wYAAAANAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAA4AAAANAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAPAAAA////////////////BgAAAA4AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAEAAAAA8AAAD//////////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABEAAAD///////////////8GAAAADwAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAASAAAAEQAAAP//////////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAEwAAAA4AAAAQAAAAEgAAAAUAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABQAAAD///////////////8GAAAADQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAAVAAAAFAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAFgAAAP///////////////wYAAAAOAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAABcAAAAWAAAA//////////8AAAAAAQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAYAAAA////////////////BgAAAA8AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAGQAAABgAAAD//////////wAAAAABAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAABoAAAAVAAAAFwAAABkAAAAFAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAbAAAA////////////////BAAAAAMAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAHAAAAP///////////////wAAAAAVAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB0AAAD///////////////8AAAAAAAAAAP////8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAeAAAAHAAAAB0AAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAHwAAABsAAAAeAAAA/////wQAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAACAAAAD///////////////8GAAAAAgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////DAAAAP//////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////xMAAAD//////////wUAAAADAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAP////8aAAAA//////////8FAAAABgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////HwAAAP//////////BAAAAAkAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////yAAAAD//////////wYAAAALAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"stride\":15,\"outputs\":[")
         TEXT("{\"id\":\"position\",\"offset\":0,\"width\":3,\"space\":\"Position\"},")
         TEXT("{\"id\":\"right\",\"offset\":3,\"width\":3,\"space\":\"Direction\"},")
@@ -121,16 +118,14 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
         AddError(error);
         return false;
     }
-    TestTrue(TEXT("Builtin binding validates without UObject texture"), asset->ValidateProgram(error));
-    TestTrue(TEXT("White is an explicit serialized binding"), asset->GetTextures()[0].bBuiltinWhite);
-    TestNull(TEXT("Builtin texture does not pretend to be an imported UTexture2D"), asset->GetTextures()[0].Texture.Get());
+    TestTrue(TEXT("Builtin binding validates without a texture"), asset->ValidateProgram(error));
+    TestEqual(TEXT("A sprite step references no texture"), asset->GetFlow().Last().Index, int32(INDEX_NONE));
     TestEqual(TEXT("Additive selects a real blend mode"), asset->GetFlow().Last().BillboardBlend, ELiberaGpuBillboardBlend::Additive);
     TestEqual(TEXT("Draw-size multiplier retained"), asset->GetFlow().Last().SizeScale, 100.f);
     auto deliveryJson = RendererBundle().LeftChop(1) + TEXT(",\"programSequence\":1,\"nodeId\":\"GPUStarter\"}");
     deliveryJson = deliveryJson.Replace(TEXT("\"kernels\":"), TEXT("\"registerKernels\":"))
         .Replace(TEXT("\"packet\":"), TEXT("\"base64\":"))
-        .Replace(TEXT("\"textures\":[{\"id\":\"billboardTexture\",\"objectPath\":\"builtin:white\"}]"),
-            TEXT("\"resourceAssetPaths\":{\"billboardTexture\":\"builtin:white\"}"));
+        .Replace(TEXT("\"textures\":[]"), TEXT("\"resourceAssetPaths\":{}"));
     auto deliveryAsset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), deliveryJson, error);
     if (TestNotNull(TEXT("Exact frontend delivery field names accept white and versioned renderer bindings"), deliveryAsset))
         TestEqual(TEXT("Frontend renderer settings are not dropped"), deliveryAsset->GetFlow().Last().SizeScale, 100.f);
@@ -142,8 +137,9 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Working builtin asset survives rejection"), asset->ValidateProgram(error));
         TestEqual(TEXT("Working draw configuration survives rejection"), asset->GetFlow().Last().SizeScale, 100.f);
     };
-    reject(RendererBundle().Replace(TEXT("builtin:white"), TEXT("builtin:unknown")), TEXT("Unknown builtin GPU texture"));
-    reject(RendererBundle().Replace(TEXT("builtin:unlit-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("native UE materials are not evaluated"));
+    reject(RendererBundle().Replace(TEXT("builtin:default-sprite-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("Unsupported GPU sprite material"));
+    reject(RendererBundle().Replace(TEXT("\"kind\":\"RenderSprite\""), TEXT("\"kind\":\"RenderSprite\",\"resourceId\":\"billboardTexture\"")),
+        TEXT("must not reference a texture"));
     reject(RendererBundle().Replace(TEXT("builtin:sprite"), TEXT("builtin:billboard")), TEXT("Unsupported GPU renderer"));
     reject(RendererBundle().Replace(TEXT("\"renderGraph\""), TEXT("\"graph\"")), TEXT("compiled Render Graph"));
     reject(RendererBundle().Replace(TEXT("\"stride\":15"), TEXT("\"stride\":8")), TEXT("Render Graph"));
@@ -152,7 +148,7 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":0")), TEXT("sizeScale"));
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":1e-100")), TEXT("sizeScale"));
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":10001")), TEXT("sizeScale"));
-    reject(RendererBundle().Replace(TEXT("\"rendererBindingsVersion\":5"), TEXT("\"rendererBindingsVersion\":3")), TEXT("rendererBindingsVersion"));
+    reject(RendererBundle().Replace(TEXT("\"rendererBindingsVersion\":6"), TEXT("\"rendererBindingsVersion\":5")), TEXT("rendererBindingsVersion"));
     // Prerelease: a sprite step without a Render Graph binding is no longer drawable.
     TestNull(TEXT("A sprite step without a renderer binding is rejected"),
         ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), BillboardBundle(), error));

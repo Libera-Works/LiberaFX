@@ -26,15 +26,31 @@ public:
     bool CreateWithInstances(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,
         TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
-        const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues = {});
+        const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
+        TConstArrayView<float> extraCustom = {}, int32 extraStride = 0);
+    // Instance matrices (Unreal row-vector convention) instead of transforms: sprite parts may shear.
+    bool CreateWithMatrices(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+        TArrayView<TObjectPtr<UMaterialInterface>> materials,
+        TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
+        const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
+        TConstArrayView<float> extraCustom = {}, int32 extraStride = 0);
+    bool UpdateMatrices(TConstArrayView<FMatrix> worldTransforms,
+        TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
+        TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
+        TConstArrayView<float> extraCustom = {});
+    // extraCustom: extraStride more custom data floats per instance after the colour (sprites: the
+    // system channels 4-19, docs/design/sprite-materials.md); a particle index follows them when
+    // particleValues is given (procedural materials).
     bool Update(TConstArrayView<FTransform> worldTransforms,
         TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
-        TConstArrayView<LiberaParticleMaterialValues> particleValues = {});
+        TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
+        TConstArrayView<float> extraCustom = {});
     // GPU-written instances (GPU Model Renderer): capacity empty instances and 4 custom data floats,
     // whose transforms and colours a compute shader writes into the GPU Scene each frame. The
     // primitive bounds cover the world: the instances are culled one by one on the GPU.
     bool CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
-        TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity);
+        TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride = 0);
+    int32 GetCustomDataFloats() const;
     FSceneInterface* GetScene() const;
     FPrimitiveSceneDesc* GetSceneDesc() const;
     void SetVisible(bool visible);

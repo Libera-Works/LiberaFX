@@ -92,6 +92,9 @@ struct FLiberaGpuFlowStep
     int32 SpritePartCount = 0;
     UPROPERTY()
     TArray<float> SpriteValues;
+    // Crossfade between flipbook frames (the blend channel follows the fractional frame).
+    UPROPERTY()
+    bool bFrameBlend = false;
 
     UPROPERTY()
     FString Kind;

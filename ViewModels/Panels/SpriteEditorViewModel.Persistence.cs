@@ -25,14 +25,11 @@ public sealed partial class SpriteEditorViewModel
                 return;
             }
         }
-        if (node?.Definition.TypeName == "SpriteComposition" || particleData.Composition is not null)
+        if (particleData.Composition is not null)
         {
             try
             {
-                var composition = particle ? particleData.Composition : SpriteCompositionData.Deserialize(node!.GetParameterValue(
-                    node.Definition.Parameters.Single(item => item.Id == "compositionData")));
-                composition = composition
-                    ?? throw new InvalidDataException("Missing sprite composition.");
+                var composition = particleData.Composition;
                 _loadedComposition = composition;
                 _loadedData = null;
                 _draftTextureWidth = composition.TextureWidth;
@@ -55,8 +52,7 @@ public sealed partial class SpriteEditorViewModel
                 OnPropertyChanged(nameof(HasSpriteData));
                 OnPropertyChanged(nameof(IsComposition));
                 OnPropertyChanged(nameof(TotalFrames));
-                Status = LocalizationService.Shared.Get("Sprite.Loaded", particle ? particleData.Path : node!.GetParameterValue(
-                    node.Definition.Parameters.Single(item => item.Id == "assetPath")).GetString() ?? "");
+                Status = LocalizationService.Shared.Get("Sprite.Loaded", particleData.Path);
                 CaptureContext();
             }
             catch (Exception exception) when (exception is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
@@ -65,29 +61,27 @@ public sealed partial class SpriteEditorViewModel
             }
             return;
         }
-        if (!particle && node?.Definition.TypeName is not ("SpriteDraw" or "SpriteAnimation")) return;
+        if (!particle) return;
         _loadedComposition = null;
         ClearParts();
         AddPart();
-        string Read(string id) => particle ? id switch
+        string Read(string id) => id switch
         {
             "columns" or "rows" => "1",
             "fps" => (particleData.Animation?.Fps ?? 12).ToString(CultureInfo.InvariantCulture),
             "assetPath" => particleData.Path,
             _ => ""
-        } : node!.GetParameterValue(node.Definition.Parameters.Single(p => p.Id == id)).ToString();
+        };
         Catalog.Columns = Read("columns");
         Catalog.Rows = Read("rows");
         Catalog.Fps = Read("fps");
-        var frame = particle ? -1 : node!.GetParameterValue(node.Definition.Parameters.Single(p => p.Id == "frame")).GetDouble();
+        var frame = -1d;
         Frame = Math.Max(0, (int)frame).ToString(CultureInfo.InvariantCulture);
-        var savedPlaying = particle || frame < 0 && node!.GetParameterValue(node.Definition.Parameters.Single(p => p.Id == "playing")).GetBoolean();
+        var savedPlaying = true;
         SetSourceSizeMismatch(false);
         try
         {
-            var dataParameter = node!.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "spriteData");
-            _loadedData = particle ? particleData.Animation : dataParameter is null ? null :
-                SpriteAnimationData.Deserialize(node.GetParameterValue(dataParameter));
+            _loadedData = particleData.Animation;
             if (_loadedData is { } data)
             {
                 ReplaceDraft(data);
@@ -176,7 +170,7 @@ public sealed partial class SpriteEditorViewModel
                 Status = LocalizationService.Shared.Get("Sprite.InvalidComposition");
                 return;
             }
-            if (selected && _target?.Definition.TypeName != "SpriteComposition" && !ParticleSpriteAuthoring.Supports(_target))
+            if (selected && !ParticleSpriteAuthoring.Supports(_target))
             {
                 Status = LocalizationService.Shared.Get("Sprite.CreateCompositionFirst");
                 return;

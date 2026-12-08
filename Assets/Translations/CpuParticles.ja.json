@@ -138,6 +138,8 @@
   "Editor.Node.CpuParticleSpriteDraw": "CPU Sprite Renderer",
   "Editor.Node.EngineMaterial": "エンジンマテリアル (Engine Material)",
   "EngineMaterial.Description": "エンジン側のマテリアルアセットと動的パラメーターを、Renderer の Material ピンへ接続します。",
+  "Editor.Node.EngineModel": "エンジンモデル (Engine Model)",
+  "EngineModel.Description": "エンジン側のモデルアセットとマテリアルスロット・動的パラメーターを、Renderer の Model ピンへ接続します。Model ピンには Procedural Model もつなげます。",
   "Editor.Node.CpuParticleStageEvent": "CPU ステージイベント",
   "Editor.Node.CpuParticlePosition": "パーティクルの位置",
   "Editor.Node.CpuParticleVelocity": "パーティクルの速度",
@@ -176,6 +178,7 @@
   "Editor.Node.CpuParticleEmitterInput": "Emitter 入力",
   "Editor.Node.CpuParticleInputMesh": "パーティクル入力メッシュ",
   "Editor.Node.CpuParticleInputMaterial": "パーティクル入力マテリアル",
+  "Editor.Node.CpuParticleInputModel": "Particle Input Model",
   "Editor.Node.CpuParticleGetMeshInfo": "メッシュ情報取得",
   "Editor.Node.CpuParticleInputFloat": "パーティクル Float 入力",
   "Editor.Node.CpuParticleOutputFloat": "パーティクル Float 出力",
@@ -249,5 +252,5 @@
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
   "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
-  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。"
+  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。"
 }

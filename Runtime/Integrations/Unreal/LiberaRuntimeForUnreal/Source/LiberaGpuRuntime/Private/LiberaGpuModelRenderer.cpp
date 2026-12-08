@@ -1,7 +1,9 @@
-// GPU Model Renderer (docs/design/gpu-particles.md): an engine model at each live GPU particle, drawn
-// with engine instancing and the model's own materials. Per frame, in the GPU Scene update:
+// GPU Model and Sprite Renderers (docs/design/gpu-particles.md, sprite-materials.md): an engine model,
+// or the built-in quad with the sprite's material, at each live GPU particle, drawn with engine
+// instancing. Per frame, in the GPU Scene update:
 //   1. the step's Render Graph runs for the player camera (LiberaGpuRenderGraph.usf);
-//   2. LiberaGpuModelInstances.usf (shader SDK) turns its outputs into host instance rows and colour;
+//   2. LiberaGpuModelInstances.usf or LiberaGpuSpriteInstances.usf (shader SDK) turns its outputs into
+//      host instance rows and colour, plus for sprites the flipbook and time channels 4-19;
 //   3. LiberaGpuModelSceneWriter.usf writes them into the ISM primitive's GPU Scene instances
 //      (the FScene::UpdatePrimitiveInstancesFromCompute pattern of Engine/Plugins/PCG).
 #include "LiberaGpuState.h"
@@ -31,6 +33,31 @@ class FLiberaGpuModelInstancesCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuModelInstancesCS, "/LiberaGpu/Private/LiberaGpuModelInstances.usf", "Instances", SF_Compute);
 
+class FLiberaGpuSpriteInstancesCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLiberaGpuSpriteInstancesCS);
+    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuSpriteInstancesCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        // Generated from Runtime/Shared/Shaders/GpuSpriteInstances (gpu-sprite-instances).
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaSpriteParticle>, LiberaGpuSpriteParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuSpriteOutputs)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuSpriteTimeline)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuSpriteInstances)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuSpriteCustom)
+        SHADER_PARAMETER(uint32, LiberaGpuSpriteCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuSpriteOutputStride)
+        SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteSlots)
+        SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteMoreSlots)
+        SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteSpriteInfo)
+        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuSpriteRows, [6])
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuSpriteInstancesCS, "/LiberaGpu/Private/LiberaGpuSpriteInstances.usf", "Instances", SF_Compute);
+
 class FLiberaGpuModelSceneWriterCS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLiberaGpuModelSceneWriterCS);
@@ -41,6 +68,8 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaCustomDataCount)
         SHADER_PARAMETER(uint32, LiberaPayloadDataFlags)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaInstances)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaExtra)
+        SHADER_PARAMETER(uint32, LiberaExtraVectors)
         SHADER_PARAMETER_STRUCT_INCLUDE(FGPUSceneWriterParameters, GPUSceneWriterParameters)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
@@ -66,9 +95,25 @@ TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
     return steps;
 }
 
+TArray<FString> ULiberaGpuEffectRuntime::GetSpriteSteps() const
+{
+    auto steps = TArray<FString>{};
+    if (State)
+        for (const auto& step : State->Flow)
+            if (step.Kind == TEXT("RenderSprite") && !step.bModel) steps.Add(step.Id);
+    return steps;
+}
+
 int32 ULiberaGpuEffectRuntime::GetParticleCapacity() const
 {
     return State ? State->Capacity : 0;
+}
+
+int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
+{
+    const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; }) : nullptr;
+    if (!step) return 0;
+    return State->Capacity * (!step->bModel && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1);
 }
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
@@ -76,7 +121,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
-        !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.bModel; }))
+        !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.Kind == TEXT("RenderSprite"); }))
         return false;
     auto state = State.ToSharedRef();
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
@@ -91,47 +136,83 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         // Write only from the particles of the current scope; a sealed or adopted buffer keeps last frame's instances.
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer || !consumer->Owner->Particles) return;
-        RDG_EVENT_SCOPE(graph, "LiberaGpu.ModelInstances");
+        RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
         const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step);
         const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, featureLevel, *state->ProfileName);
         if (!outputs) return;
-        auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * 4u),
-            TEXT("LiberaGpu.ModelInstances"));
-        auto build = graph.AllocParameters<FLiberaGpuModelInstancesCS::FParameters>();
-        build->LiberaGpuModelParticles = particles;
-        build->LiberaGpuModelOutputs = graph.CreateSRV(outputs);
-        build->LiberaGpuModelInstances = graph.CreateUAV(instances);
-        build->LiberaGpuModelCapacity = uint32(count);
-        build->LiberaGpuModelOutputStride = uint32(step->RenderStride);
-        build->LiberaGpuModelSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot,
-            step->RenderZAxisSlot);
-        build->LiberaGpuModelMoreSlots = FUintVector4(step->RenderScaleSlot, step->RenderColorSlot, 0, 0);
-        // Effect world to host world; host model space to effect model space (the basis inverse, units
-        // included), so the model keeps its host size: the CPU Model Renderer's conjugation.
+        const auto sprite = !step->bModel;
+        const auto parts = sprite && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
+        const auto instanceCount = count * parts;
+        auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u),
+            sprite ? TEXT("LiberaGpu.SpriteInstances") : TEXT("LiberaGpu.ModelInstances"));
+        // Effect world to host world (rows 0-2), then the model's own space back to effect space
+        // (rows 3-5): a model keeps its host size (the CPU Model Renderer's conjugation); the sprite
+        // quad is authored in effect units, so its rows are the identity.
         const auto& host = render.EffectToHost;
-        const auto inverse = host.Inverse();
+        const auto inverse = sprite ? FMatrix44f::Identity : host.Inverse();
+        FVector4f rows[6];
         for (auto row = 0; row < 3; ++row)
         {
-            build->LiberaGpuModelRows[row] = FVector4f(host.M[row][0], host.M[row][1], host.M[row][2], host.M[row][3]);
-            build->LiberaGpuModelRows[row + 3] = FVector4f(inverse.M[row][0], inverse.M[row][1], inverse.M[row][2], 0);
+            rows[row] = FVector4f(host.M[row][0], host.M[row][1], host.M[row][2], host.M[row][3]);
+            rows[row + 3] = FVector4f(inverse.M[row][0], inverse.M[row][1], inverse.M[row][2], 0);
         }
         auto shaderMap = GetGlobalShaderMap(featureLevel);
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Build"),
-            TShaderMapRef<FLiberaGpuModelInstancesCS>(shaderMap), build, FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+        FRDGBufferRef extra = nullptr;
+        if (sprite)
+        {
+            extra = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u), TEXT("LiberaGpu.SpriteChannels"));
+            auto timeline = state->SpriteBuffer(graph, *step);
+            if (!timeline)
+            {
+                const auto zero = FVector4f(0, 0, 0, 0);
+                timeline = CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoSpriteTimeline"), sizeof(FVector4f), 1, &zero, sizeof(zero));
+            }
+            auto build = graph.AllocParameters<FLiberaGpuSpriteInstancesCS::FParameters>();
+            build->LiberaGpuSpriteParticles = particles;
+            build->LiberaGpuSpriteOutputs = graph.CreateSRV(outputs);
+            build->LiberaGpuSpriteTimeline = graph.CreateSRV(timeline);
+            build->LiberaGpuSpriteInstances = graph.CreateUAV(instances);
+            build->LiberaGpuSpriteCustom = graph.CreateUAV(extra);
+            build->LiberaGpuSpriteCapacity = uint32(count);
+            build->LiberaGpuSpriteOutputStride = uint32(step->RenderStride);
+            build->LiberaGpuSpriteSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, 0);
+            build->LiberaGpuSpriteMoreSlots = FUintVector4(step->RenderSizeSlot, step->RenderColorSlot, 0, 0);
+            build->LiberaGpuSpriteSpriteInfo = FUintVector4(uint32(parts), step->bFrameBlend ? 1u : 0u, step->bSpriteAnimation ? 1u : 0u, 0);
+            for (auto row = 0; row < 6; ++row) build->LiberaGpuSpriteRows[row] = rows[row];
+            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
+                TShaderMapRef<FLiberaGpuSpriteInstancesCS>(shaderMap), build, FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
+        }
+        else
+        {
+            auto build = graph.AllocParameters<FLiberaGpuModelInstancesCS::FParameters>();
+            build->LiberaGpuModelParticles = particles;
+            build->LiberaGpuModelOutputs = graph.CreateSRV(outputs);
+            build->LiberaGpuModelInstances = graph.CreateUAV(instances);
+            build->LiberaGpuModelCapacity = uint32(count);
+            build->LiberaGpuModelOutputStride = uint32(step->RenderStride);
+            build->LiberaGpuModelSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot,
+                step->RenderZAxisSlot);
+            build->LiberaGpuModelMoreSlots = FUintVector4(step->RenderScaleSlot, step->RenderColorSlot, 0, 0);
+            for (auto row = 0; row < 6; ++row) build->LiberaGpuModelRows[row] = rows[row];
+            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Build"),
+                TShaderMapRef<FLiberaGpuModelInstancesCS>(shaderMap), build, FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+        }
         auto write = graph.AllocParameters<FLiberaGpuModelSceneWriterCS::FParameters>();
         write->LiberaPrimitiveId = params.PersistentPrimitiveId;
-        write->LiberaInstanceCount = uint32(count);
+        write->LiberaInstanceCount = uint32(instanceCount);
         write->LiberaCustomDataCount = params.NumCustomDataFloats;
         write->LiberaPayloadDataFlags = params.PackedInstanceSceneDataFlags;
         write->LiberaInstances = graph.CreateSRV(instances);
+        write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
+        write->LiberaExtraVectors = extra ? 4u : 0u;
         PRAGMA_DISABLE_DEPRECATION_WARNINGS
         write->GPUSceneWriterParameters = params.GPUWriteParams;
         PRAGMA_ENABLE_DEPRECATION_WARNINGS
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Write"),
             ERDGPassFlags::Compute | ERDGPassFlags::NeverCull, TShaderMapRef<FLiberaGpuModelSceneWriterCS>(shaderMap), write,
-            FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(count, 64)));
+            FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(instanceCount, 64)));
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;

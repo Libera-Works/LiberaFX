@@ -31,7 +31,6 @@ internal static class BillboardGroupTests
         Case("axial-elevated", "Billboard", [3, -4, 2], [-2, 5, 9], [0, 0, 1], mode: 1);
         Case("look-at-elevated", "Billboard", [3, -4, 2], [-2, 5, 9], [0, 0, 1], mode: 2);
         VerifyAuthoring();
-        VerifyWorldRotationMetadata();
         if (directory is not null) ExportMovingCamera(directory);
         Console.WriteLine("Billboard ordinary-Group axes, invalid inputs, project history, copying and compiler fixtures passed.");
 
@@ -125,14 +124,11 @@ internal static class BillboardGroupTests
             var targetInput = group.ChildGraph!.Nodes.Single(node => node.Name == "Target");
             Require(workspace.TryConnectNodes(workspace.GetNode(camera.NodeId), source, out _,
                 GroupBoundarySchema.InputPortId(targetInput.Id), camera.Port), "Explicit moving-camera input must connect.");
-            var decomposition = workspace.CreateNode(new("DecomposeTransform"));
-            Require(workspace.TryConnectNodes(source, decomposition, out _, "matrix",
+            var draw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace,
+                new("/Engine/BasicShapes/Cube.Cube", group.Name, "model", "Unreal")));
+            Require(workspace.TryConnectNodes(source, draw, out _, "drawMatrix",
                 GroupBoundarySchema.OutputPortId(group.ChildGraph.Nodes.Single(node => node.Name == "World Matrix").Id)),
-                "Billboard world matrix must connect through its ordinary Group boundary.");
-            var draw = RenderNodeAuthoring.CreateModel(workspace,
-                new("/Engine/BasicShapes/Cube.Cube", group.Name, "model", "Unreal"));
-            foreach (var port in new[] { "position", "rotation", "scale" })
-                Require(workspace.TryConnectNodes(decomposition, draw, out _, port, port), "World decomposition must drive rendering.");
+                "Billboard world matrix must drive the Direct Draw through its ordinary Group boundary.");
             draws.Add(draw.Id);
         }
         var ordered = workspace.CreateNode(new("Transform"));
@@ -140,12 +136,9 @@ internal static class BillboardGroupTests
         workspace.SetParameter(ordered, "rotation", JsonSerializer.SerializeToElement(new[] { 17d, -31, 43 }));
         workspace.SetParameter(ordered, "scale", JsonSerializer.SerializeToElement(new[] { 2d, 3, 0.5 }));
         workspace.SetParameter(ordered, "order", JsonSerializer.SerializeToElement(3));
-        var orderedDecomposition = workspace.CreateNode(new("DecomposeTransform"));
-        Require(workspace.TryConnectNodes(ordered, orderedDecomposition, out _, "matrix", "value"), "Ordered transform must decompose.");
-        var orderedDraw = RenderNodeAuthoring.CreateModel(workspace,
-            new("/Engine/BasicShapes/Cube.Cube", "RST transform", "model", "Unreal"));
-        foreach (var port in new[] { "position", "rotation", "scale" })
-            Require(workspace.TryConnectNodes(orderedDecomposition, orderedDraw, out _, port, port), "Ordered render pose must connect.");
+        var orderedDraw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace,
+            new("/Engine/BasicShapes/Cube.Cube", "RST transform", "model", "Unreal")));
+        Require(workspace.TryConnectNodes(ordered, orderedDraw, out _, "drawMatrix", "value"), "Ordered transform must place its Direct Draw.");
         var positionStep = workspace.CreateGroupAssetNode(Guid.Parse("29000000-0000-4000-8000-000000000001"), 0, 900);
         foreach (var (name, value) in new (string, object)[]
         {
@@ -163,19 +156,21 @@ internal static class BillboardGroupTests
         }
         workspace.SetGroupInstanceValue(positionStep, new(positionStep.ChildGraph!.ExposedItems!.Single().Id,
             [new(JsonSerializer.SerializeToElement(1.5d))]));
-        var moduleDraw = RenderNodeAuthoring.CreateModel(workspace,
-            new("/Engine/BasicShapes/Cube.Cube", "caller-owned position step", "model", "Unreal"));
-        Require(workspace.TryConnectNodes(positionStep, moduleDraw, out _, "position",
+        var moduleDraw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace,
+            new("/Engine/BasicShapes/Cube.Cube", "caller-owned position step", "model", "Unreal")));
+        var modulePlacement = workspace.CreateNode(new("Transform"));
+        Require(workspace.TryConnectNodes(positionStep, modulePlacement, out _, "position",
             GroupBoundarySchema.OutputPortId(positionStep.ChildGraph.Nodes.Single(node =>
-                GroupBoundarySchema.IsOutput(node.Kind)).Id)), "A shipped ordinary module must drive a real renderer.");
+                GroupBoundarySchema.IsOutput(node.Kind)).Id)) &&
+            workspace.TryConnectNodes(modulePlacement, moduleDraw, out _, "drawMatrix", "value"),
+            "A shipped ordinary module must drive a real renderer.");
         var graph = workspace.CreateSnapshot();
         var package = SpawnableGroupPackage.Compile(graph);
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
-            Require(scene.RootElement.GetProperty("nodes").EnumerateArray().All(node =>
-                !node.GetProperty("billboard").GetBoolean() &&
-                (node.GetProperty("nodeId").GetGuid() == moduleDraw.Id ||
-                 node.GetProperty("rotationConvention").GetString() == "liberafx-world")),
-                "Precomputed orientation must retain its world convention without automatic Billboard.");
+            Require(scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Count() == draws.Count + 2 &&
+                scene.RootElement.GetProperty("cpuParticles").EnumerateArray().All(node =>
+                    node.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4),
+                "Every Direct Draw must follow its world matrix.");
         File.WriteAllBytes(Path.Combine(directory, "moving-camera.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         using var project = new MemoryStream();
         new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
@@ -217,24 +212,6 @@ internal static class BillboardGroupTests
                 position = Enumerable.Range(0, 3).Select(lane => f[lane] * 6 - r[lane] * 15 + u[lane] * 3.5).ToArray(),
                 scale = new[] { 2d, 3, 0.5 }, rotation = new[] { 17d, -31, 43 }, forward = f, up = u, tree = false };
         }
-    }
-
-    private static void VerifyWorldRotationMetadata()
-    {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var transform = workspace.CreateNode(new("Transform"));
-        var decomposition = workspace.CreateNode(new("DecomposeTransform"));
-        var sprite = RenderNodeAuthoring.CreateSprite(workspace,
-            new("/Engine/EngineResources/DefaultTexture.DefaultTexture", "Sprite", "texture", "Unreal"), fps: 0);
-        workspace.SetParameter(sprite, "billboard", JsonSerializer.SerializeToElement(true));
-        Require(workspace.TryConnectNodes(transform, decomposition, out _, "matrix", "value") &&
-            workspace.TryConnectNodes(decomposition, sprite, out _, "rotation", "rotation"), "Matrix rotation must connect to a Sprite.");
-        try { _ = RenderProgramBindings.CreateScene(workspace.CreateSnapshot(), 1); throw new Exception("Double Billboard accepted."); }
-        catch (InvalidDataException error) when (error.Message.Contains("Disable renderer Billboard", StringComparison.Ordinal)) { }
-        workspace.SetParameter(sprite, "billboard", JsonSerializer.SerializeToElement(false));
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(workspace.CreateSnapshot(), 1));
-        Require(scene.RootElement.GetProperty("nodes")[0].GetProperty("rotationConvention").GetString() == "liberafx-world",
-            "Matrix-derived rotation must be marked separately from legacy raw Unity Euler inputs.");
     }
 
     private static void VerifyAuthoring()

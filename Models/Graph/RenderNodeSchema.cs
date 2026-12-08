@@ -24,13 +24,13 @@ public static class RenderNodeSchema
     public const int MaximumSchemaCharacters = 128 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Draws a model asset with its material slots: Model Draw and the particle model renderers.</summary>
+    /// <summary>Holds a model asset with its material slots: Engine Model (for CPU / Direct Model renderers) and the GPU Model Renderer.</summary>
     public static bool IsModelDraw(GraphNodeDefinition definition) =>
-        definition.TypeName is "ModelDraw" or "CpuParticleModelDraw" or "GpuParticleModelRenderer";
+        definition.TypeName is "EngineModel" or "GpuParticleModelRenderer";
 
     public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) ||
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
-        definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "RibbonDraw");
+        definition.TypeName is "EngineMaterial" or "EngineModel" or "RibbonDraw");
 
     public static int MaterialAssociation(RenderMaterialParameter parameter) =>
         parameter.Association == 0 && parameter.Index == -1 ? 2 : parameter.Association;

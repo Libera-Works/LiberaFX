@@ -68,8 +68,8 @@ There is no editor-side Y-up/Z-up selector in this workflow. Keep authored graph
 
 ## Drawing without per-Draw scene components
 
-The effect-level playback Component/Node remains. Ordinary Model/Sprite Draw,
-CPU Sprite particles and Ribbon use engine-owned rendering resources
+The effect-level playback Component/Node remains. Direct Draw, CPU and GPU
+particles and Ribbon use engine-owned rendering resources
 without a MeshComponent, MeshRenderer or MeshInstance3D for each drawn item.
 Engine assets and materials are still used; portable Core does not implement a
 separate graphics engine.
@@ -280,7 +280,7 @@ The packaged renderers above draw ribbons for you. A custom host can generate th
 - **C# or GDScript:** On the root graph, use an `action.*` Output Signal. Bind it
   with `BindScriptAction` in Unity or `bind_script_action` in Godot. The handler
   runs on the engine thread and can write a reply to a named Input Property
-  for the next evaluation. Existing Model Draw and Sprite nodes can handle
+  for the next evaluation. Direct Draw and particle renderers can handle
   rendering; this path does not require C++ or a custom renderer.
 - **Project C++ nodes:** Register the descriptor matching the node JSON's UUID,
   ABI, and ports. Unreal registers descriptors at module startup. Unity and

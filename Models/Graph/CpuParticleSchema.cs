@@ -24,10 +24,12 @@ public static class CpuParticleSchema
     /// </summary>
     public static bool IsRibbonRenderer(GraphNodeKind kind) => kind == TopologyLayer.DrawKind;
     public static bool IsStageOnly(GraphNodeKind kind) => Name(kind).StartsWith(Prefix, StringComparison.Ordinal) &&
-        !HasChild(kind) && !IsRenderer(kind) && Name(kind) != "CpuParticleInputMaterial";
+        !HasChild(kind) && !IsRenderer(kind) && !IsRendererInput(kind);
+    /// <summary>A renderer input pin node inside a particle or Direct Draw: Input Material or Input Model.</summary>
+    public static bool IsRendererInput(GraphNodeKind kind) => Name(kind) is "CpuParticleInputMaterial" or "CpuParticleInputModel";
     public static string PortId(Guid id) => "cpu:" + id.ToString("D");
     public static IEnumerable<GraphNodeSnapshot> Boundaries(GraphSnapshot? child) =>
-        (child?.Nodes.Where(item => Name(item.Kind) == "CpuParticleInputMaterial") ?? [])
+        (child?.Nodes.Where(item => IsRendererInput(item.Kind)) ?? [])
         .Concat(child?.Nodes.Where(node => IsStage(node.Kind)).SelectMany(node =>
             node.ChildGraph?.Nodes.Where(item => IsBoundary(item.Kind)) ?? []) ?? []);
 
@@ -41,7 +43,7 @@ public static class CpuParticleSchema
         var rendererLabels = BuildRendererLabels(child);
         string PortLabel(GraphNodeSnapshot boundary)
         {
-            if (child is not null && Name(boundary.Kind) == "CpuParticleInputMaterial")
+            if (child is not null && IsRendererInput(boundary.Kind))
             {
                 var edge = child.Connections.FirstOrDefault(c => c.SourceNodeId == boundary.Id);
                 if (edge is not null && rendererLabels.TryGetValue(edge.TargetNodeId, out var drawInfo))
@@ -173,14 +175,15 @@ public static class CpuParticleSchema
                 var validContainerConnections = node.ChildGraph.Connections.All(edge =>
                     childNodesById.TryGetValue(edge.SourceNodeId, out var src) &&
                     childNodesById.TryGetValue(edge.TargetNodeId, out var dst) &&
-                    Name(src.Kind) == "CpuParticleInputMaterial" &&
+                    (Name(src.Kind) == "CpuParticleInputMaterial" &&
                     (IsRenderer(dst.Kind) && edge.TargetPortId == "material" ||
-                     IsRibbonRenderer(dst.Kind) && edge.TargetPortId == "proceduralMaterial"));
+                     IsRibbonRenderer(dst.Kind) && edge.TargetPortId == "proceduralMaterial") ||
+                     Name(src.Kind) == "CpuParticleInputModel" && IsRenderer(dst.Kind) && edge.TargetPortId == "model"));
                 if (stages.Count(item => Name(item.Kind) == "CpuParticleSpawn") != 1 ||
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
                         !IsRenderer(item.Kind) && !IsRibbonRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) &&
-                        Name(item.Kind) != "CpuParticleInputMaterial" &&
+                        !IsRendererInput(item.Kind) &&
                         item.Kind != GraphNodeKind.Comment && item.Kind != GraphLayers.ParticleTopologyKind) ||
                     !validContainerConnections)
                 {
@@ -195,7 +198,7 @@ public static class CpuParticleSchema
             }
             if (IsStage(node.Kind) && parent is { } drawOwner && DirectDrawSchema.IsNode(drawOwner))
                 throw new InvalidDataException("Direct Draw has no Spawn or Update stage.");
-            if (IsStage(node.Kind) || IsRenderer(node.Kind) || Name(node.Kind) == "CpuParticleInputMaterial")
+            if (IsStage(node.Kind) || IsRenderer(node.Kind) || IsRendererInput(node.Kind))
             {
                 if (parent is null || !IsContainer(parent.Value) && !DirectDrawSchema.IsNode(parent.Value))
                 {
@@ -206,7 +209,7 @@ public static class CpuParticleSchema
             {
                 throw new InvalidDataException($"'{node.Name}' is only valid directly inside a CPU Spawn/Update stage.");
             }
-            if ((IsBoundary(node.Kind) && Name(node.Kind) != "CpuParticleInputMaterial" || Name(node.Kind) == "CpuParticleStageEvent") &&
+            if ((IsBoundary(node.Kind) && !IsRendererInput(node.Kind) || Name(node.Kind) == "CpuParticleStageEvent") &&
                 (parent is null || !IsStage(parent.Value)))
             {
                 throw new InvalidDataException("CPU boundary nodes and Stage Event must be directly in Spawn/Update, not inside a nested Graph Group.");

@@ -1,3 +1,4 @@
+using LiberaFx.Services.Samples;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net;
@@ -141,8 +142,7 @@ internal static class CompiledPreviewProtocolTests
             var materialId = Guid.NewGuid();
             var document = await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var draw = model.Graph.CreateNode(new("ModelDraw"));
-                model.Graph.AssignRenderAsset(draw, new EngineAsset(legacy, "Legacy mesh", "model", "Unreal",
+                var draw = RenderNodeAuthoring.CreateModel(model.Graph, new EngineAsset(legacy, "Legacy mesh", "model", "Unreal",
                     Materials: [new EngineMaterial(0, legacyMaterial, "Legacy material", [])]));
                 var mappings = new ResourceIdentityDocument(1,
                     [new(meshId, "model", "Mapped cube"), new(materialId, "material", "Mapped material")],

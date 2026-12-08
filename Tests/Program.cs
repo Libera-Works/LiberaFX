@@ -67,6 +67,12 @@ internal static class Program
             ParticleBenchmarkFixtures.Write(benchmarkDirectory);
             return;
         }
+        if (args is ["--regenerate-samples", var regeneratedSamples])
+        {
+            InitializeIsolatedUi();
+            SampleRegeneration.Run(regeneratedSamples);
+            return;
+        }
         if (args is ["--write-authoring-samples", var authoringSampleOutput])
         {
             InitializeIsolatedUi();

@@ -13,6 +13,11 @@ struct ParticleSpriteSample final
     double uv[4]{0, 0, 1, 1};
     double x = 0, y = 0, rotation = 0, scaleX = 1, scaleY = 1;
     std::uint32_t cell = 0;
+    // Material flipbook values (system custom-data channels 4-15, docs/design/sprite-materials.md):
+    // the next cell's rect, blend (0 unless frame blending), frame index + fraction, frame count and
+    // the phase 0..1 through the timeline after looping.
+    double nextUv[4]{0, 0, 1, 1};
+    double blend = 0, framePosition = 0, frameCount = 1, phase = 0;
 };
 // Immutable after configure: no JSON/engine objects and no per-particle allocations.
 // CPU keeps double precision; GPU adapters upload the same float4 record layout.
@@ -69,7 +74,7 @@ class LIBERA_RUNTIME_CORE_API ParticleSpriteAnimation final
         return true;
     }
     Result configure(const double *values, std::size_t count, std::size_t parts) noexcept;
-    Result sample(std::size_t part, double age, ParticleSpriteSample &out) const noexcept
+    Result sample(std::size_t part, double age, ParticleSpriteSample &out, bool frameBlend = false) const noexcept
     {
         out = {};
         if (part >= parts_ || !std::isfinite(age) || age < 0)
@@ -103,6 +108,17 @@ class LIBERA_RUNTIME_CORE_API ParticleSpriteAnimation final
         out.uv[2] = f[3];
         out.uv[3] = f[4];
         out.cell = static_cast<std::uint32_t>(f[7]);
+        {
+            const auto following = low + 1 < frames ? low + 1 : (h[8] != 0 ? 0 : low);
+            const auto *n = values_.data() + offset + following * 8;
+            std::copy(n + 1, n + 5, out.nextUv);
+            const auto start = low ? values_[offset + (low - 1) * 8] : 0.0;
+            const auto fraction = f[0] > start ? std::clamp((ticks - start) / (f[0] - start), 0.0, 1.0) : 0.0;
+            out.blend = frameBlend && following != low ? fraction : 0.0;
+            out.framePosition = static_cast<double>(low) + fraction;
+            out.frameCount = static_cast<double>(frames);
+            out.phase = h[1] > 0 ? std::clamp(ticks / h[1], 0.0, 1.0) : 0.0;
+        }
         if (h[9] == 0)
         {
             return Result::Ok;

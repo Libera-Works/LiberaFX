@@ -13,6 +13,9 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Engine/Texture2D.h"
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
@@ -42,17 +45,35 @@ UTexture2D* WhiteTexture()
     }
     return white.Get();
 }
+namespace
+{
+UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bool particle, bool sprite);
+}
+
 UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle)
 {
-    static TStrongObjectPtr<UMaterialInterface> materials[8];
-    const auto index = (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    return Generate(additive, doubleSided, error, particle, false);
+}
+
+UMaterialInterface* ResolveSprite(bool additive, FString& error)
+{
+    return Generate(additive, true, error, false, true);
+}
+
+namespace
+{
+UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bool particle, bool sprite)
+{
+    static TStrongObjectPtr<UMaterialInterface> materials[10];
+    const auto index = sprite ? 8 + (additive ? 1 : 0) : (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
     }
     // The masters ship with the plugin and match the runtime that generates them: no version in the name.
     // After changing this generator, delete Content/Materials/M_Procedural_* and let the editor regenerate them.
-    const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
+    const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"),
+        sprite ? TEXT("Sprite") : particle ? TEXT("Particle") : TEXT("Mesh"),
         additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LiberaRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -97,6 +118,38 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
         textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
         const bool hasParticleValues = particle;
+        UMaterialExpression* instanceColor = nullptr;
+        if (sprite)
+        {
+            // Instance custom data is readable in the vertex shader only (outside Nanite): interpolate it.
+            const auto channel = [&](uint32 dataIndex, float fallback)
+            {
+                auto* data = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
+                data->DataIndex = dataIndex; data->ConstDefaultValue = fallback; expressions.AddExpression(data);
+                return data;
+            };
+            const auto append = [&](UMaterialExpression* a, UMaterialExpression* b)
+            {
+                auto* node = NewObject<UMaterialExpressionAppendVector>(material);
+                node->A.Connect(0, a); node->B.Connect(0, b); expressions.AddExpression(node);
+                return node;
+            };
+            const auto interpolate = [&](UMaterialExpression* value)
+            {
+                auto* node = NewObject<UMaterialExpressionVertexInterpolator>(material);
+                node->Input.Connect(0, value); expressions.AddExpression(node);
+                return node;
+            };
+            auto* rgb = NewObject<UMaterialExpressionPerInstanceCustomData3Vector>(material);
+            rgb->DataIndex = 0; rgb->ConstDefaultValue = FLinearColor::White; expressions.AddExpression(rgb);
+            instanceColor = interpolate(append(rgb, channel(3, 1)));
+            addInput(TEXT("InstanceColor"), instanceColor);
+            addInput(TEXT("InstanceMisc"), interpolate(append(append(channel(16, 0), channel(18, 0)), append(channel(19, 0), channel(20, 0)))));
+            textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
+            auto* enabled = NewObject<UMaterialExpressionScalarParameter>(material);
+            enabled->ParameterName = TEXT("ParticleValuesEnabled"); enabled->DefaultValue = 0;
+            expressions.AddExpression(enabled); addInput(TEXT("ValuesEnabled"), enabled);
+        }
         if (hasParticleValues)
         {
             // Particle draws (CPU sprites and ribbons) carry the particle index in UV1.x.
@@ -117,8 +170,18 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         scalarInput(TEXT("ExtraCount"), TEXT("ParticleExtraCount")); scalarInput(TEXT("ExtraWidth"), TEXT("ParticleExtraWidth"));
         auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material); expressions.AddExpression(uv); addInput(TEXT("UV"), uv);
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
-        evaluator->Code += hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
-        for (auto block = 0; block < 6; ++block)
+        evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);")
+            : hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
+        if (sprite)
+        {
+            evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
+            for (auto block = 2; block < 6; ++block)
+            {
+                const TCHAR* fields[] = {TEXT(""), TEXT(""), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
+                evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], block);
+            }
+        }
+        for (auto block = 0; block < 6 && !sprite; ++block)
         {
             const TCHAR* fields[] = {TEXT("color"), TEXT("standard"), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
             if (hasParticleValues)
@@ -136,7 +199,9 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
                 evaluator->Code += lane == 3 ? TEXT(");") : TEXT(",");
             }
         }
-        evaluator->Code += hasParticleValues
+        evaluator->Code += sprite
+            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")
+            : hasParticleValues
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler)*particle.color:float4(1,1,1,1);")
             : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);");
         expressions.AddExpression(evaluator);
@@ -145,7 +210,7 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
             auto* node = NewObject<UMaterialExpressionMultiply>(material);
             node->A.Connect(aOutput, a); node->B.Connect(bOutput, b); expressions.AddExpression(node); return node;
         };
-        UMaterialExpression* particleTint = color;
+        UMaterialExpression* particleTint = sprite ? instanceColor : static_cast<UMaterialExpression*>(color);
         auto* rgbMask = NewObject<UMaterialExpressionComponentMask>(material); rgbMask->Input.Connect(0, evaluator);
         rgbMask->R = rgbMask->G = rgbMask->B = true; rgbMask->A = false; expressions.AddExpression(rgbMask);
         auto* alphaMask = NewObject<UMaterialExpressionComponentMask>(material); alphaMask->Input.Connect(0, evaluator);
@@ -158,6 +223,11 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        if (sprite)
+        {
+            auto needsRecompile = false;
+            material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        }
         material->UpdateCachedExpressionData();
         material->PostEditChange();
         // Populate the expression metadata and matching shader map before saving
@@ -188,5 +258,6 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
 #endif
     materials[index].Reset(material);
     return material;
+}
 }
 }

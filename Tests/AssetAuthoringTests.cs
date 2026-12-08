@@ -88,11 +88,11 @@ internal static class AssetAuthoringTests
             ])]);
         var node = RenderNodeAuthoring.CreateModel(graph, asset);
         var legacyId = node.InputPorts.Single(port => port.Name == "LegacyGlobal").Id;
-        using var scene = JsonDocument.Parse(LiberaFx.Services.Compilation.RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 1));
-        if (scene.RootElement.GetProperty("nodes")[0].GetProperty("materials")[0].GetProperty("path").GetString()
+        var model = DrawJson.Model(graph.CreateSnapshot());
+        if (model.GetProperty("materials")[0].GetProperty("path").GetString()
             != asset.Materials![0].Path)
             throw new InvalidOperationException("Declared material overrides did not reach the renderer.");
-        var inputs = scene.RootElement.GetProperty("nodes")[0].GetProperty("inputs").EnumerateArray()
+        var inputs = model.GetProperty("inputs").EnumerateArray()
             .Where(input => input.TryGetProperty("materialParameter", out var parameter) &&
                 parameter.ValueKind == JsonValueKind.Object).ToArray();
         var legacy = inputs.Single(input => input.GetProperty("id").GetString() == legacyId).GetProperty("materialParameter");
@@ -106,7 +106,7 @@ internal static class AssetAuthoringTests
     private static void VerifyMaterialSchemaAndHistory()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var asset = Asset(
             ("Opacity", "scalar", JsonSerializer.SerializeToElement(0.6)),
             ("GlowTint", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 0.2, 0.1, 1d })),
@@ -155,7 +155,7 @@ internal static class AssetAuthoringTests
         var saved = graph.CreateSnapshot();
         var restoredGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         restoredGraph.InitializeFromSnapshot(saved);
-        var restored = restoredGraph.Nodes.Single(item => item.Definition.TypeName == "ModelDraw");
+        var restored = restoredGraph.Nodes.Single(item => item.Definition.TypeName == "EngineModel");
         if (restored.InputPorts.All(port => port.Id != opacity.Id) ||
             restored.GetParameterValue(restored.Definition.Parameters.Single(parameter => parameter.Id == opacity.Id))
                 .GetDouble() != 0.85 ||
@@ -179,7 +179,7 @@ internal static class AssetAuthoringTests
             throw new InvalidOperationException("Undo did not restore material pins, links, and parameter values.");
 
         var planGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var planAsset = Asset(("Opacity", "scalar", JsonSerializer.SerializeToElement(0.5)));
         var planSchema = RenderNodeSchema.Encode(planAsset);
         var planPin = RenderNodeSchema.Describe(planSchema).Single(item => item.Name == "Opacity");
@@ -194,7 +194,7 @@ internal static class AssetAuthoringTests
         ],
         [new("driver", "model", planPin.Id)]);
         planGraph.ApplyPlan(plan);
-        var plannedModel = planGraph.Nodes.Single(item => item.Definition.TypeName == "ModelDraw");
+        var plannedModel = planGraph.Nodes.Single(item => item.Definition.TypeName == "EngineModel");
         if (planGraph.Connections.Count != 1 || plannedModel.InputPorts.All(port => port.Id != planPin.Id))
             throw new InvalidOperationException("Parameterized render pins were not available during atomic graph-plan validation.");
         planGraph.History.Undo();
@@ -472,18 +472,19 @@ internal static class AssetAuthoringTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var atlas = new EngineAsset("/Game/Textures/T_Atlas.T_Atlas", "T_Atlas",
             "texture", "Unreal", 1024, 512);
+        // A sprite is a Direct Draw: the atlas grid is the Sprite renderer's sprite data, the texture its material's.
         var animated = RenderNodeAuthoring.CreateSprite(graph, atlas, 4, 2, 18);
-        var animatedFrame = animated.Definition.Parameters.Single(parameter => parameter.Id == "frame");
-        var animatedPlaying = animated.Definition.Parameters.Single(parameter => parameter.Id == "playing");
-        if (animated.Definition.TypeName != "SpriteAnimation" ||
-            animated.GetParameterValue(animatedFrame).GetDouble() != -1 ||
-            !animated.GetParameterValue(animatedPlaying).GetBoolean() ||
-            animated.GetParameterValue(animated.Definition.Parameters.Single(parameter => parameter.Id == "columns")).GetInt32() != 4)
-            throw new InvalidOperationException("Animated sprite atlas defaults or authored layout were not preserved.");
+        var data = DrawJson.SpriteData(graph.CreateSnapshot().Nodes.Single(node => node.Id == animated.Id));
+        if (!DirectDrawSchema.IsNode(animated.Definition.Kind) || data is not { Fps: 18, Loop: true } ||
+            data.Cells.Count != 8 || data.Frames.Count != 8 || data.Cells[1].X != 256 || data.Cells[4].Y != 256)
+            throw new InvalidOperationException("Animated sprite atlas layout was not preserved.");
+        var material = graph.Connections.Single(connection => connection.Target == animated).Source;
+        if (material.Definition.TypeName != "EngineMaterial" ||
+            !material.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == atlas.Path))
+            throw new InvalidOperationException("The sprite's texture must be on its built-in material.");
         var staticSprite = RenderNodeAuthoring.CreateSprite(graph, atlas, 2, 1, 0);
-        if (staticSprite.Definition.TypeName != "SpriteDraw" ||
-            staticSprite.GetParameterValue(staticSprite.Definition.Parameters.Single(parameter => parameter.Id == "frame")).GetDouble() != 0 ||
-            staticSprite.GetParameterValue(staticSprite.Definition.Parameters.Single(parameter => parameter.Id == "playing")).GetBoolean())
-            throw new InvalidOperationException("Static sprite defaults were not preserved.");
+        var still = DrawJson.SpriteData(graph.CreateSnapshot().Nodes.Single(node => node.Id == staticSprite.Id));
+        if (still is not { Frames.Count: 1 } || still.Cells.Count != 2)
+            throw new InvalidOperationException("Static sprite shows one cell.");
     }
 }

@@ -13,7 +13,7 @@ internal static class ResourceIdentityScopedPackageTests
         var resourceId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
         var modelId = Guid.NewGuid();
-        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var groupDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup);
         const string legacyPath = "/Game/Legacy/Model.Model";
         const string movedPath = "/Game/Moved/Model.Model";
@@ -26,6 +26,7 @@ internal static class ResourceIdentityScopedPackageTests
                     new("assetPath", "string", JsonSerializer.SerializeToElement(legacyPath))
                 ])
         ], []);
+        child = DrawJson.WithDirectDraw(child, modelId);
         var graph = new GraphSnapshot(
         [
             new GraphNodeSnapshot(groupId, groupDefinition.Kind, "Effect Model", 0, 0,
@@ -42,7 +43,7 @@ internal static class ResourceIdentityScopedPackageTests
 
         var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
         using var rendered = JsonDocument.Parse(package.Templates.Single().RenderConfiguration);
-        Require(rendered.RootElement.GetProperty("nodes")[0].GetProperty("assetPath").GetString() == movedPath,
+        Require(rendered.RootElement.GetProperty("cpuParticles")[0].GetProperty("model").GetProperty("assetPath").GetString() == movedPath,
             "Spawnable child render did not resolve its explicitly scoped binding.");
         Require(package.RootRenderConfiguration.Length > 0,
             "Spawnable package root render configuration was not produced.");
@@ -71,6 +72,7 @@ internal static class ResourceIdentityScopedPackageTests
                 modelDefinition.PortType, modelDefinition.PortCategory, Parameters:
                 [new("assetPath", "string", JsonSerializer.SerializeToElement(legacyPath))])
         ], []);
+        unityGraph = DrawJson.WithDirectDraw(unityGraph, unityNodeId);
         var unityDocument = new ResourceIdentityDocument(1,
             [new ResourceDefinition(unityResourceId, "model", "Unity Model")],
             [new ProjectResourceBinding(unityProject, unityResourceId, "model", unityBinding)],
@@ -81,8 +83,7 @@ internal static class ResourceIdentityScopedPackageTests
         var unityContext = new ResourceIdentityRenderContext(
             new ResourceIdentityResolver(unityDocument, unityProject, unityProbe),
             requireMappings: true, graph: unityGraph);
-        using var unityScene = JsonDocument.Parse(RenderProgramBindings.CreateScene(unityGraph, 1, unityContext));
-        Require(unityScene.RootElement.GetProperty("nodes")[0].GetProperty("assetPath").GetString() == unityCanonicalBinding,
+        Require(DrawJson.Draws(unityGraph, unityContext).Single().GetProperty("model").GetProperty("assetPath").GetString() == unityCanonicalBinding,
             "Unity render_config identity must use the same canonical GUID/local-file-ID key as binding delivery.");
 
         var unityMaterialId = Guid.NewGuid();
@@ -113,6 +114,7 @@ internal static class ResourceIdentityScopedPackageTests
                     new(unityParameterPin, "float", JsonSerializer.SerializeToElement(0.35))
                 ])
         ], []);
+        unityMaterialGraph = DrawJson.WithDirectDraw(unityMaterialGraph, unityNodeId);
         var unityParameterDocument = new ResourceIdentityDocument(1,
             [
                 new ResourceDefinition(unityResourceId, "model", "Unity Model"),
@@ -142,13 +144,10 @@ internal static class ResourceIdentityScopedPackageTests
         var unityParameterContext = new ResourceIdentityRenderContext(
             new ResourceIdentityResolver(unityParameterDocument, unityProject, unityParameterProbe),
             requireMappings: true, graph: unityMaterialGraph);
-        using var unityMaterialScene = JsonDocument.Parse(RenderProgramBindings.CreateScene(
-            unityMaterialGraph, 2, unityParameterContext));
-        var compiledUnityNode = unityMaterialScene.RootElement.GetProperty("nodes")[0];
+        var compiledUnityNode = DrawJson.Draws(unityMaterialGraph, unityParameterContext).Single().GetProperty("model");
         var compiledUnityInput = compiledUnityNode.GetProperty("inputs").EnumerateArray()
             .Single(item => item.GetProperty("id").GetString() == unityParameterPin);
-        using var legacyMaterialScene = JsonDocument.Parse(RenderProgramBindings.CreateScene(unityMaterialGraph, 2));
-        var legacyMaterialNode = legacyMaterialScene.RootElement.GetProperty("nodes")[0];
+        var legacyMaterialNode = DrawJson.Draws(unityMaterialGraph).Single().GetProperty("model");
         Require(legacyMaterialNode.GetProperty("assetPath").GetString() == legacyPath &&
             legacyMaterialNode.GetProperty("materials")[0].GetProperty("path").GetString() == legacyMaterialPath,
             "Unity delivery must not replace the authored graph's legacy paths.");

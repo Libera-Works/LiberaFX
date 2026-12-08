@@ -1,5 +1,6 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaSpriteMaterials.h"
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
 {
@@ -40,6 +41,15 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
                 defaults->ProceduralMaterialMasters.AddUnique(material);
             }
         }
+    }
+    // Sprites through materials: the procedural sprite masters and the built-in sprite materials.
+    for (const auto additive : {false, true})
+    {
+        auto* procedural = LiberaProceduralMaterial::ResolveSprite(additive, error);
+        auto* sprite = LiberaSpriteMaterials::Default(additive, error);
+        if (!procedural || !sprite) return false;
+        defaults->ProceduralMaterialMasters.AddUnique(procedural);
+        defaults->ProceduralMaterialMasters.AddUnique(sprite);
     }
     return true;
 }

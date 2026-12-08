@@ -221,6 +221,7 @@ public sealed partial class GraphWorkspaceViewModel
             specification.X,
             specification.Y,
             id: plannedId,
+            childGraph: specification.ChildGraph,
             parameters: GpuParticleEditorService.IsGpu(specification.Kind) &&
                 specification.Parameters?.Any(p => p.Id == GpuParticleEditorService.ParameterId) != true
                 ? [.. specification.Parameters ?? [], .. GpuParticleEditorService.InitialParameters(plannedId, specification.Kind)]

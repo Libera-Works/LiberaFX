@@ -73,6 +73,41 @@ void LiberaSpriteSample(uint part, float age, out vec4 uv, out vec2 offset, out 
     scale *= sizes.xy;
 }
 
+// The material flipbook values of one quad part at a particle age (system custom-data channels 4-15,
+// docs/design/sprite-materials.md): the current and next cell rects, the blend between them (0 unless
+// frameBlend, then the fraction through the current frame), the frame position (index + fraction),
+// the frame count and the phase 0..1 through the timeline after looping.
+void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 current, out vec4 next,
+    out float blend, out float framePosition, out float frameCount, out float phase)
+{
+    vec4 h = LiberaSpriteRead(part * 3u);
+    vec4 flags = LiberaSpriteRead(part * 3u + 2u);
+    bool loop = flags.x > 0.5;
+    float ticks = max(0.0, age) * h.x;
+    ticks = loop ? fmod(ticks, h.y) : min(ticks, h.y);
+    uint count = uint(h.w);
+    uint low = 0u;
+    uint high = count - 1u;
+     while (low < high)
+    {
+        uint middle = (low + high) / 2u;
+        if (ticks < LiberaSpriteRead(uint(h.z) + middle * 2u).x) high = middle; else low = middle + 1u;
+    }
+    vec4 f = LiberaSpriteRead(uint(h.z) + low * 2u);
+    vec4 g = LiberaSpriteRead(uint(h.z) + low * 2u + 1u);
+    current = vec4(f.yzw, g.x);
+    uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
+    vec4 nf = LiberaSpriteRead(uint(h.z) + following * 2u);
+    vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
+    next = vec4(nf.yzw, ng.x);
+    float start = low > 0u ? LiberaSpriteRead(uint(h.z) + (low - 1u) * 2u).x : 0.0;
+    float fraction = f.x > start ? saturate((ticks - start) / (f.x - start)) : 0.0;
+    blend = frameBlend && following != low ? fraction : 0.0;
+    framePosition = float(low) + fraction;
+    frameCount = float(count);
+    phase = h.y > 0.0 ? saturate(ticks / h.y) : 0.0;
+}
+
 // Where a quad corner lands along the billboard's right and up axes. corner is in [-1, 1]
 // (x right, y up); size is the particle's full width and height. The sprite part is scaled,
 // turned and offset (offset in units of size) first, then the whole quad turns by angle.

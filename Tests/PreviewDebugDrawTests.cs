@@ -125,7 +125,7 @@ internal static class PreviewDebugDrawTests
     }
     private static void VerifyResourceManifest(GraphSnapshot graph, GraphNodeSnapshot debugModel)
     {
-        var ordinary = Node("ModelDraw", ("assetPath", "string", "/Game/Ordinary/Shared.Shared"));
+        var ordinary = Node(DrawJson.EngineModelKind.Value, ("assetPath", "string", "/Game/Ordinary/Shared.Shared"));
         var sharedDebug = Node("DebugModel", ("assetPath", "string", "/Game/Ordinary/Shared.Shared"));
         graph = graph with { Nodes = [.. graph.Nodes, ordinary, sharedDebug] };
         var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());

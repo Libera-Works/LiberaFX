@@ -70,7 +70,7 @@ SDK は、位置・ベクトル・方向・法線・角速度ベクトル・変�
 ## 描画ごとのシーン Component を作らない方式
 
 対応する同じリリースのアダプターを導入してください。エフェクト全体を再生する
-Component／Node は残します。通常の Model／Sprite Draw、CPU Sprite パーティクル、
+Component／Node は残します。Direct Draw、CPU／GPU パーティクル、
 Ribbon は、描く物ごとの MeshComponent・MeshRenderer・MeshInstance3D を
 作らず、エンジンの描画データとして扱います。アセット・マテリアル・描画基盤は
 エンジンを使い、共通 Core に独自の描画エンジンを持ち込みません。
@@ -271,7 +271,7 @@ systemId, nodeId, particleId, time, kind, width, values[4]
 - **C# または GDScript:** ルートグラフに `action.*` という名前の Output Signal を用意し、
   Unity の `BindScriptAction` または Godot の `bind_script_action` で関数を登録します。
   関数はエンジンのメインスレッドで呼ばれ、戻り値は名前付き Input Property に渡して
-  次の評価から使えます。描画には既存の Model Draw や Sprite ノードを使えます。
+  次の評価から使えます。描画には Direct Draw やパーティクルのレンダラーを使えます。
 - **プロジェクト独自の C++ ノード:** ノード JSON の UUID、ABI、ピンに対応する
   ディスクリプターを登録します。Unreal ではモジュールの起動時に登録し、
   Unity・Godot ではネイティブブリッジに組み込みます。`.lfxp` パッケージのルートと子に対応します。

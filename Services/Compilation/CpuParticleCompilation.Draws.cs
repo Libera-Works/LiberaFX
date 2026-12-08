@@ -75,87 +75,38 @@ public static partial class CpuParticleCompilation
                 var modelScope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
                 var modelRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                // Its Material pin (an Engine Material or a Procedural Material) replaces the model's own slots;
+                // its Procedural Model pin replaces the model asset.
+                var material = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
+                var modelPort = InputPort(system, draw.Id, "model");
+                var modelEdge = modelPort is null ? null : flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == modelPort);
+                var modelSource = modelEdge is not null && flatNodes.TryGetValue(modelEdge.SourceNodeId, out var source) ? source : null;
+                var proceduralModel = modelPort is null ? null : ProceduralProgramBindings.Source(system, modelPort,
+                    "ProceduralModel", flatNodes, flatIncoming, emptyScopes);
+                object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
+                    : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"
+                        ? ParticleModelPayload.Create(modelSource, resources,
+                            // The Engine Model sits beside the particle node, in its parent graph's scope.
+                            resources?.GetInstancePath(modelSource.Id, item.Scope.Take(item.Scope.Count - 1).ToArray())
+                                ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
+                        : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
                 return (object)new CpuParticleModelDescriptor(system.Id, "model",
-                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows,
-                    ParticleModelPayload.Create(draw, resources, modelScope)) { RendererId = draw.Id };
+                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows, payload)
+                {
+                    RendererId = draw.Id,
+                    ProceduralModel = proceduralModel,
+                    ProceduralMaterial = material.Procedural,
+                    Materials = material.Materials.Length > 0 ? material.Materials : null,
+                    Textures = material.Textures.Length > 0 ? material.Textures : null,
+                    Inputs = material.Inputs.Length > 0 ? material.Inputs : null
+                };
             }
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
 
-            var materialEdge = system.ChildGraph.Connections.SingleOrDefault(e =>
-                e.TargetNodeId == draw.Id && e.TargetPortId == "material");
-            var outerPortId = materialEdge is not null
-                ? CpuParticleSchema.PortId(materialEdge.SourceNodeId)
-                : "proceduralMaterial";
-            var outerMatEdge = flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == outerPortId);
-            var engineMaterialNode = outerMatEdge is not null &&
-                flatNodes.TryGetValue(outerMatEdge.SourceNodeId, out var outerSrc) &&
-                GraphNodeDefinition.Find(outerSrc.Kind)?.TypeName == "EngineMaterial"
-                ? outerSrc
-                : null;
+            var (engineMaterialNode, proceduralMaterial, materials, textures, inputs) =
+                RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
             Guid? proceduralTexture = null;
-            var proceduralMaterial = materialEdge is not null
-                ? ProceduralProgramBindings.Source(system, CpuParticleSchema.PortId(materialEdge.SourceNodeId),
-                    "ProceduralMaterial", flatNodes, flatIncoming, emptyScopes)
-                : ProceduralProgramBindings.Source(system, "proceduralMaterial", "ProceduralMaterial",
-                    flatNodes, flatIncoming, emptyScopes);
-
-            var matSourceNode = engineMaterialNode ?? draw;
-            var matScope = engineMaterialNode is not null
-                ? (resources?.GetInstancePath(engineMaterialNode.Id, item.Scope) ?? item.Scope)
-                : scope;
-            var baseDrawDef = GraphNodeDefinition.All.Single(d => d.Kind == matSourceNode.Kind);
-            var drawDef = RenderNodeSchema.Effective(baseDrawDef, matSourceNode.Parameters);
-            var materialEntries = engineMaterialNode is null ? [] : RenderNodeSchema.Read(drawDef, matSourceNode.Parameters);
-            var materialSlots = engineMaterialNode is null ? [] : RenderNodeSchema.ReadMaterials(drawDef, matSourceNode.Parameters);
-            var materials = materialSlots
-                .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
-                    resources?.HasResourceUse(matSourceNode.Id, $"material:{slot.Slot}", matScope) == true)
-                .Select(slot => new
-                {
-                    slot = slot.Slot,
-                    path = resources?.ResolvePath(matSourceNode.Id, $"material:{slot.Slot}", "material",
-                        slot.Path, matScope) ?? slot.Path
-                }).ToArray();
-            var textures = materialEntries.Where(entry => entry.Kind == "texture")
-                .Select(entry =>
-                {
-                    var rawTex = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value.GetString()
-                        ?? drawDef.Parameters.Single(p => p.Id == entry.Id).DefaultValue.GetString() ?? "";
-                    return new
-                    {
-                        name = entry.Name,
-                        slot = entry.Slot,
-                        path = resources?.ResolvePath(matSourceNode.Id, "texture:" + entry.Id, "texture", rawTex, matScope) ?? rawTex,
-                        association = RenderNodeSchema.MaterialAssociation(entry),
-                        index = entry.Index
-                    };
-                }).ToArray();
-            var inputs = materialEntries.Where(entry => entry.Kind != "texture")
-                .Select(entry =>
-                {
-                    var declared = drawDef.Parameters.Single(p => p.Id == entry.Id);
-                    var val = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value ?? declared.DefaultValue;
-                    var defaults = entry.Kind == "scalar"
-                        ? new[] { val.GetDouble() }
-                        : val.EnumerateArray().Select(v => v.GetDouble()).ToArray();
-                    var source = flatIncoming[matSourceNode.Id].SingleOrDefault(e => e.TargetPortId == entry.Id);
-                    return new
-                    {
-                        id = entry.Id,
-                        width = defaults.Length,
-                        sourceNodeId = source is null ? (Guid?)null : source.SourceNodeId,
-                        sourceComponent = 0,
-                        defaults,
-                        materialParameter = new
-                        {
-                            name = entry.Name,
-                            slot = entry.Slot,
-                            association = RenderNodeSchema.MaterialAssociation(entry),
-                            index = entry.Index
-                        }
-                    };
-                }).ToArray();
 
             var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
@@ -197,6 +148,94 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("model")] object Model)
     {
         [JsonIgnore] public Guid RendererId { get; init; }
+        /// <summary>A Procedural Model wired to the card's Procedural Model pin: drawn instead of the model asset.</summary>
+        [JsonPropertyName("proceduralModel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralModel { get; init; }
+        /// <summary>The card's Material pin: a Procedural Material, or an Engine Material's slots, textures and inputs, replacing the model's.</summary>
+        [JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralMaterial { get; init; }
+        [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
+        [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
+        [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+    }
+
+    // The outer pin of a renderer input: the boundary node (Input Material / Input Model) wired to the port.
+    private static string? InputPort(GraphNodeSnapshot system, Guid drawId, string port) =>
+        system.ChildGraph!.Connections.FirstOrDefault(e => e.TargetNodeId == drawId && e.TargetPortId == port) is { } edge
+            ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
+
+    /// <summary>
+    /// A renderer's Material pin: the Engine Material (slots, textures, inputs with their graph sources) or the
+    /// Procedural Material wired to the particle's pin for it. Sprite and Model renderers read it the same way.
+    /// </summary>
+    private static (GraphNodeSnapshot? Engine, Guid? Procedural, object[] Materials, object[] Textures, object[] Inputs) RendererMaterial(
+        GraphNodeSnapshot system, GraphNodeSnapshot draw, IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes,
+        ILookup<Guid, GraphConnectionSnapshot> flatIncoming, IRenderResourceBindingContext? resources, IReadOnlyList<Guid> systemScope)
+    {
+        var outerPortId = InputPort(system, draw.Id, "material") ?? "proceduralMaterial";
+        var outerMatEdge = flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == outerPortId);
+        var engineMaterialNode = outerMatEdge is not null &&
+            flatNodes.TryGetValue(outerMatEdge.SourceNodeId, out var outerSrc) &&
+            GraphNodeDefinition.Find(outerSrc.Kind)?.TypeName == "EngineMaterial"
+            ? outerSrc
+            : null;
+        var proceduralMaterial = ProceduralProgramBindings.Source(system, outerPortId, "ProceduralMaterial",
+            flatNodes, flatIncoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
+        if (engineMaterialNode is null) return (null, proceduralMaterial, [], [], []);
+        var matSourceNode = engineMaterialNode;
+        // The Engine Material sits beside the particle node, in its parent graph's scope.
+        var parentScope = systemScope.Take(systemScope.Count - 1).ToArray();
+        var matScope = resources?.GetInstancePath(engineMaterialNode.Id, parentScope) ?? parentScope;
+        var drawDef = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(d => d.Kind == matSourceNode.Kind), matSourceNode.Parameters);
+        var materialEntries = RenderNodeSchema.Read(drawDef, matSourceNode.Parameters);
+        var materialSlots = RenderNodeSchema.ReadMaterials(drawDef, matSourceNode.Parameters);
+        var materials = materialSlots
+            .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
+                resources?.HasResourceUse(matSourceNode.Id, $"material:{slot.Slot}", matScope) == true)
+            .Select(object (slot) => new
+            {
+                slot = slot.Slot,
+                path = resources?.ResolvePath(matSourceNode.Id, $"material:{slot.Slot}", "material",
+                    slot.Path, matScope) ?? slot.Path
+            }).ToArray();
+        var textures = materialEntries.Where(entry => entry.Kind == "texture")
+            .Select(object (entry) =>
+            {
+                var rawTex = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value.GetString()
+                    ?? drawDef.Parameters.Single(p => p.Id == entry.Id).DefaultValue.GetString() ?? "";
+                return new
+                {
+                    name = entry.Name,
+                    slot = entry.Slot,
+                    path = resources?.ResolvePath(matSourceNode.Id, "texture:" + entry.Id, "texture", rawTex, matScope) ?? rawTex,
+                    association = RenderNodeSchema.MaterialAssociation(entry),
+                    index = entry.Index
+                };
+            }).ToArray();
+        var inputs = materialEntries.Where(entry => entry.Kind != "texture")
+            .Select(object (entry) =>
+            {
+                var declared = drawDef.Parameters.Single(p => p.Id == entry.Id);
+                var val = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value ?? declared.DefaultValue;
+                var defaults = entry.Kind == "scalar"
+                    ? new[] { val.GetDouble() }
+                    : val.EnumerateArray().Select(v => v.GetDouble()).ToArray();
+                var source = flatIncoming[matSourceNode.Id].SingleOrDefault(e => e.TargetPortId == entry.Id);
+                return new
+                {
+                    id = entry.Id,
+                    width = defaults.Length,
+                    sourceNodeId = source is null ? (Guid?)null : source.SourceNodeId,
+                    sourceComponent = 0,
+                    defaults,
+                    materialParameter = new
+                    {
+                        name = entry.Name,
+                        slot = entry.Slot,
+                        association = RenderNodeSchema.MaterialAssociation(entry),
+                        index = entry.Index
+                    }
+                };
+            }).ToArray();
+        return (engineMaterialNode, proceduralMaterial, materials, textures, inputs);
     }
 
     private sealed record CpuParticleDrawDescriptor(
@@ -231,7 +270,7 @@ public static partial class CpuParticleCompilation
         var draws = JsonSerializer.SerializeToNode(descriptors);
         if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
         {
-            var flat = GroupBoundaryLowering.Lower(graph);
+            var flat = GroupBoundaryLowering.Lower(ProceduralLowering.Lower(graph));
             var flatNodes = flat.Nodes.Where(n => n.Kind != GraphNodeKind.SpawnableGroup).ToDictionary(n => n.Id);
             var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
             var compiledProc = ProceduralProgramBindings.Resources(flatNodes, flatIncoming,

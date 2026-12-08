@@ -28,10 +28,11 @@ This editor capture shows how to select a step and edit its settings. It shows t
 2. In **Procedural Model**, choose a base shape, then add and arrange modifiers.
    They run from top to bottom. Select a step to edit it in the inspector;
    reorder, duplicate, remove and Undo/Redo are supported.
-3. Connect the model output to **Model Draw** at `proceduralModel`.
+3. Add a **Direct Draw**, choose its **Model** renderer, and connect the model output
+   to its **Model** pin (the same pin also takes an **Engine Model**).
 4. Connect texture outputs to a material's `texture0`–`texture3` inputs and use
    **Texture Sample** operations in the material. Connect the material output
-   to **Model Draw** at `proceduralMaterial`.
+   to the renderer's **Material** pin.
 
 No imported engine mesh or image is required for these generated resources.
 Continuous numeric values can also be driven by graph connections.

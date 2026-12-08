@@ -32,8 +32,12 @@ internal static class ModelDrawTests
         if (materialAnimation)
             graph.AssignRenderMaterial(model, new(material.Path, "PulseMaterial", "material", "Sample",
                 Materials: [material]), 0);
-        graph.SetParameter(model, "rotation", JsonSerializer.SerializeToElement(new[] { 15d, 30, 0 }));
-        graph.SetParameter(model, "scale", JsonSerializer.SerializeToElement(new[] { 1d, 1.5, 0.75 }));
+        // The Engine Model is drawn by a Direct Draw placed by a Transform (rotation, scale).
+        var directDraw = DrawJson.DirectDrawOf(graph, model);
+        var placement = graph.CreateNode(new("Transform"), 60, 300);
+        graph.SetParameter(placement, "rotation", JsonSerializer.SerializeToElement(new[] { 15d, 30, 0 }));
+        graph.SetParameter(placement, "scale", JsonSerializer.SerializeToElement(new[] { 1d, 1.5, 0.75 }));
+        Require(graph.TryConnectNodes(placement, directDraw, out _, "drawMatrix", "value"), "The Transform must place the Direct Draw.");
         GraphNodeViewModel tint;
         if (materialAnimation)
         {
@@ -78,9 +82,10 @@ internal static class ModelDrawTests
         var package = SpawnableGroupPackage.Compile(snapshot);
         using (var json = JsonDocument.Parse(package.RootRenderConfiguration))
         {
-            var draw = json.RootElement.GetProperty("nodes").EnumerateArray().Single();
-            Require(draw.GetProperty("nodeId").GetGuid() == modelId &&
-                draw.GetProperty("kind").GetString() == "model" &&
+            var cpu = json.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
+            var draw = cpu.GetProperty("model");
+            Require(cpu.GetProperty("nodeId").GetGuid() == directDraw.Id &&
+                cpu.GetProperty("kind").GetString() == "model" && cpu.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4 &&
                 draw.GetProperty("assetPath").GetString() == asset.Path, "Compilation lost the authored model.");
             Require(draw.GetProperty("materials")[0].GetProperty("path").GetString() == material.Path,
                 "Compilation lost the declared material binding.");
@@ -89,13 +94,9 @@ internal static class ModelDrawTests
             Require(inputs[colorPort].GetProperty("sourceNodeId").GetGuid() == tint.Id &&
                 inputs[colorPort].GetProperty("materialParameter").GetProperty("name").GetString() == "Color",
                 "The material color must come from the compiled graph, not an engine-side hardcoded color.");
-            Require(inputs["rotation"].GetProperty("defaults").EnumerateArray().Select(value => value.GetDouble())
-                .SequenceEqual(new[] { 15d, 30, 0 }) &&
-                inputs["scale"].GetProperty("defaults").EnumerateArray().Select(value => value.GetDouble())
-                .SequenceEqual(new[] { 1d, 1.5, 0.75 }), "Compilation lost the authored transform defaults.");
         }
         File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-        Console.WriteLine("Authored ModelDraw " + name + " project/package: " + directory);
+        Console.WriteLine("Authored Direct Draw model " + name + " project/package: " + directory);
     }
 
     private static void Require(bool condition, string message)

@@ -106,10 +106,15 @@ public:
     void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
     TArray<FString> GetModelSteps() const;
+    /// GPU Sprite Renderer steps (flow IDs): quads drawn with their material (docs/design/sprite-materials.md).
+    TArray<FString> GetSpriteSteps() const;
+    /// Instances of a step's primitive: the capacity, times the parts of a sprite composition.
+    int32 GetStepInstanceCount(const FString& flowId) const;
     /// Particle capacity: the instance count of each model step's primitive.
     int32 GetParticleCapacity() const;
-    /// Queues the GPU Scene write of a model step's instances into its ISM primitive (already in the
-    /// scene, with GetParticleCapacity() instances and 4 custom data floats): its Render Graph is
+    /// Queues the GPU Scene write of a model or sprite step's instances into its ISM primitive (already
+    /// in the scene, with GetStepInstanceCount() instances and 4 custom data floats, 20 for a sprite:
+    /// colour, then the system channels 4-19): its Render Graph is
     /// evaluated for this camera (host world) and every particle slot becomes one instance; dead
     /// slots are hidden. Call once per frame on the game thread, after the frame's simulation.
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
@@ -129,6 +134,7 @@ public:
 #if !UE_BUILD_SHIPPING
     // Explicit development-only diagnostic; never used by gameplay rendering.
     bool VerifyGpuSmoke(FString& report);
+    bool VerifyGeneratedTextureFramebuffer(FString& report);
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
@@ -140,7 +146,6 @@ public:
     // first `pointCount` built points (3 float4 each: position + width, color, u / along / strip).
     int32 GetTopologyCount() const;
     bool ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters, TArray<FVector4f>& points, FString& report);
-    bool VerifyGeneratedTextureFramebuffer(FString& report);
     bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
     bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);
     bool VerifyFluid2DPresentation(const FMatrix44f& localToWorld, bool visible);

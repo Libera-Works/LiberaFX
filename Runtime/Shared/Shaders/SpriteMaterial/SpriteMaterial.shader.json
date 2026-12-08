@@ -1,0 +1,18 @@
+{
+  // Sprite material helpers (docs/design/sprite-materials.md): cell UVs and the two-cell mix every
+  // engine's flipbook material function uses. The engine glue reads the custom-data channels.
+  "schemaVersion": 1,
+  "id": "sprite-material",
+  "version": 1,
+  "prefix": "LiberaSpriteMaterial",
+  "source": "SpriteMaterial.lsl",
+  "profiles": {
+    "material": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaSpriteMaterial.ush", "guard": "LIBERA_SPRITE_MATERIAL_INCLUDED" },
+        "unity": { "path": "Runtime/LiberaSpriteMaterial.hlsl", "guard": "LIBERA_SPRITE_MATERIAL_INCLUDED" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaSpriteMaterial.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "spriteMaterial" }
+      }
+    }
+  }
+}

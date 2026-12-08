@@ -15,7 +15,6 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
-#include "LiberaRenderGraphSpritePrimitive.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -67,9 +66,10 @@ struct FBatch
     TMap<uint32,TUniquePtr<FBatch>> Frames;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
-    // Render Graph (#94) per-view sprite primitive of the main CPU path.
-    TUniquePtr<FLiberaRenderGraphSpritePrimitive> GraphPrimitive;
     TArray<FTransform> Transforms;
+    // CPU sprites: one quad instance matrix per particle part (parts may shear).
+    TArray<FMatrix> Matrices;
+    TArray<float> SpriteChannels;
     TArray<FLinearColor> Colors;
     TArray<LiberaParticleMaterialValues> ParticleValues;
     TArray<float> ExtraValues;
@@ -376,15 +376,17 @@ struct FCpuParticleDraw
     TArray<uint32> MaterialCustomSlots;
     bool HasSpriteAnimation = false;
     liberafx::ParticleSpriteAnimation SpriteAnimation;
+    // Sprites through materials: crossfade flipbook frames; the built-in default sprite material
+    // (soft dot unless a texture is bound); an Engine Material's slot, textures and inputs.
+    bool bFrameBlend = false;
+    bool bDefaultSprite = false;
+    FDraw SpriteMaterial;
     TArray<FGuid> DrawRows;
     FGuid Id;
     float DrawScale = 1;
     bool bAdditive = false;
-    FString TextureIdentity;
     TStrongObjectPtr<UStaticMesh> Mesh;
-    TStrongObjectPtr<UTexture> Texture;
     TStrongObjectPtr<UMaterialInterface> Material;
-    FString ProceduralTexture;
     FString ProceduralMaterial;
     bool bCustomMaterial = false;
     // Scene identity of the slot-0 custom material; empty otherwise.
@@ -455,11 +457,15 @@ struct FDefinition
     TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
     // GPU Model Renderer steps: the model each draws, by GPU program (index into Gpu) and flow ID.
+    // A GPU Model or Sprite Renderer step: an engine model, or the sprite quad with its material
+    // (Sprite.Material, Sprite.SpriteMaterial, Sprite.ProceduralMaterial), drawn by engine instancing.
     struct FGpuModel
     {
         int32 GpuIndex = INDEX_NONE;
         FString FlowId;
         FDraw Draw;
+        bool bSprite = false;
+        FCpuParticleDraw Sprite;
     };
     TArray<FGpuModel> GpuModels;
     uint64 GpuBytes = 0;
@@ -491,6 +497,8 @@ struct FInstance
     // One engine-instanced primitive per Definition->GpuModels entry, written from the GPU each frame.
     TArray<TUniquePtr<FLiberaNativeInstancedMeshPrimitive>> GpuModels;
     TArray<TArray<TStrongObjectPtr<UMaterialInterface>>> GpuModelMaterials;
+    // The dynamic material of each GPU sprite entry (null for models): procedural bindings update it.
+    TArray<TStrongObjectPtr<UMaterialInstanceDynamic>> GpuSpriteMaterials;
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
@@ -603,8 +611,19 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateOpaqueDrawBatches(FInstance* instance);
 
     bool ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
+    bool ReadModelMaterialOverride(const TSharedPtr<FJsonObject>& object, FDraw& draw);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
+    // CPU Sprite Renderer: quad instances drawn with its material (LiberaSpawnableRenderCpuSprites.cpp).
+    bool ReadCpuSprite(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
+    bool ReadSpriteMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
+    bool ReadSpriteMaterialChoice(const TSharedPtr<FJsonObject>& object, const FString& material, FCpuParticleDraw& draw);
+    UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
+    bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
+    bool ReadRenderCamera(FVector& location, FQuat& rotation) const;
     bool SpawnGpuModels(FInstance& instance);
     void WriteGpuModels();
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,

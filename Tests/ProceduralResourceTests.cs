@@ -98,8 +98,10 @@ internal static class ProceduralResourceTests
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var root = render.RootElement;
             Require(root.GetProperty("proceduralVersion").GetInt32() == 1 &&
-                root.GetProperty("nodes").GetArrayLength() == 1 &&
-                root.GetProperty("nodes")[0].GetProperty("kind").GetString() == "proceduralModel", "Model Draw must consume the generated model.");
+                root.GetProperty("cpuParticles").GetArrayLength() == 1 &&
+                root.GetProperty("cpuParticles")[0].GetProperty("kind").GetString() == "model" &&
+                root.GetProperty("cpuParticles")[0].TryGetProperty("proceduralModel", out _),
+                "The Direct Draw model renderer must consume the generated model.");
             var resources = root.GetProperty("proceduralResources");
             Require(resources.GetArrayLength() == 3, "Three scoped producer definitions are required.");
             foreach (var resource in resources.EnumerateArray())
@@ -175,7 +177,10 @@ internal static class ProceduralResourceTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         GraphNodeViewModel Add(string kind) => graph.CreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == kind).Kind, 0, 0);
         var model = Add("ProceduralModel"); var texture = Add("ProceduralTexture");
-        var material = Add("ProceduralMaterial"); var draw = Add("ModelDraw");
+        var material = Add("ProceduralMaterial");
+        var directNode = DirectDrawAuthoring.Node(DirectDrawSchema.KindName, "Procedural draw", 0, 0,
+            child: DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin));
+        var draw = RenderNodeAuthoring.AddToGraph(graph, [directNode], [])[directNode.Id];
         foreach (var producer in new[] { texture, material })
         {
             var first = ProceduralResourceSchema.Effective(producer.BaseDefinition, producer.Parameters);
@@ -190,7 +195,7 @@ internal static class ProceduralResourceTests
         {
             Require(graph.TryConnectNodes(source, target, out var error, targetPortId: port, sourcePortId: "value"), error ?? "Typed procedural connection failed.");
         }
-        Connect(model, draw, "proceduralModel"); Connect(texture, material, "texture0"); Connect(material, draw, "proceduralMaterial");
+        Connect(model, draw, modelPin); Connect(texture, material, "texture0"); Connect(material, draw, materialPin);
         var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
@@ -225,10 +230,11 @@ internal static class ProceduralResourceTests
             if (name == "ModelOnly")
             {
                 var model = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralModel");
-                var draw = snapshot.Nodes.Single(n => n.Kind.Value == "ModelDraw");
+                var draw = snapshot.Nodes.Single(n => DirectDrawSchema.IsNode(n.Kind));
+                var modelWire = snapshot.Connections.Single(c => c.SourceNodeId == model.Id && c.TargetNodeId == draw.Id);
                 model = model with { Parameters = [new("proceduralState", "string", JsonSerializer.SerializeToElement(
                     ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 15, SegmentsU = 2, SegmentsV = 2 })))] };
-                snapshot = new([model, draw], [new(model.Id, draw.Id, "proceduralModel", "value")]) { AutoDestroyWhenIdle = false };
+                snapshot = new([model, draw], [modelWire]) { AutoDestroyWhenIdle = false };
             }
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
             using (var project = new MemoryStream())

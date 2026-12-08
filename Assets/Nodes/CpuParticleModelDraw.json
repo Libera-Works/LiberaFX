@@ -14,9 +14,13 @@
   },
   "portType": "Float",
   "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "model", "name": "Model", "portType": "Model", "category": "Parameter" },
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
+  ],
+  "outputPorts": [],
   "parameters": [
-    { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" }
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true }
   ],
   "renderGraph": {
     "outputs": [

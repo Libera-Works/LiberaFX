@@ -206,17 +206,14 @@ internal static class LogicalSignalTests
         }
         catch (InvalidDataException) { }
 
-        var binary = VfxProgram.Compile(graph).ToBinary();
+        var binary = DrawJson.Program(graph).ToBinary();
         Require(binary.Length >= 16 && binary.AsSpan(0, 4).SequenceEqual("LFXB"u8) &&
             binary[4] == 11,
             "Logical operations must compile to current internal bytecode v11.");
         Require(binary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "Compiled logical nodes are missing their LFLE routing metadata.");
-        using var renderConfig = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph, 1));
-        var model = renderConfig.RootElement.GetProperty("nodes").EnumerateArray().Single();
-        var position = model.GetProperty("inputs").EnumerateArray().Single(input =>
-            input.GetProperty("id").GetString() == "position");
-        Require(position.GetProperty("sourceNodeId").GetGuid() == FixtureIds.AndVector,
+        // The pulse places a Direct Draw through a Transform: the draw follows the matrix rows it computes.
+        Require(DrawJson.Draws(graph).Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "The render binding did not retain the same-update numeric logical dependency.");
         var groupGraph = BuildGroupIsolationGraph();
         GraphValidator.Validate(groupGraph);
@@ -262,16 +259,11 @@ internal static class LogicalSignalTests
 
         var matrixGraph = BuildMatrixDependentGraph();
         GraphValidator.Validate(matrixGraph);
-        var matrixBinary = VfxProgram.Compile(matrixGraph).ToBinary();
+        var matrixBinary = DrawJson.Program(matrixGraph).ToBinary();
         Require(matrixBinary[4] == 11 && matrixBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "The Signal To Number → Transform → Decompose graph must compile to logical bytecode.");
-        using var matrixScene = JsonDocument.Parse(RenderProgramBindings.CreateScene(matrixGraph, 1));
-        var drawBinding = matrixScene.RootElement.GetProperty("nodes").EnumerateArray().Single()
-            .GetProperty("inputs").EnumerateArray().Single(input =>
-                input.GetProperty("id").GetString() == "position");
-        Require(drawBinding.GetProperty("sourceNodeId").GetGuid() == FixtureIds.MatrixDecompose &&
-            drawBinding.GetProperty("sourceComponent").GetInt32() == 0,
-            "The compiled matrix dependency must remain connected to the renderer's position input.");
+        Require(DrawJson.Draws(matrixGraph).Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
+            "The compiled matrix dependency must remain connected to the renderer's Draw Matrix.");
         var matrixWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         matrixWorkspace.InitializeFromSnapshot(matrixGraph);
         using var matrixProject = new MemoryStream();
@@ -285,7 +277,7 @@ internal static class LogicalSignalTests
                 nameof(fixtureDirectory));
         Directory.CreateDirectory(fixtureDirectory);
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-runtime.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(graph).ToPackageBinary(), [])));
+            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(DrawJson.Program(graph).ToPackageBinary(), [])));
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-groups.lfxp"),
             SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(groupGraph).ToPackageBinary(), [])));
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-groups.lfxproj"), groupProjectBytes);
@@ -296,10 +288,10 @@ internal static class LogicalSignalTests
             SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(hostGraph).ToPackageBinary(), [])));
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-host.lfxproj"), hostProject.ToArray());
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-matrix.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(matrixGraph).ToPackageBinary(), [])));
+            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(DrawJson.Program(matrixGraph).ToPackageBinary(), [])));
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-matrix.lfxproj"), matrixProject.ToArray());
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-matrix-render-config.json"),
-            RenderProgramBindings.CreateScene(matrixGraph, 1));
+            SpawnableGroupPackage.Compile(matrixGraph).RootRenderConfiguration);
         File.WriteAllText(Path.Combine(fixtureDirectory, "logical-matrix.expected.json"),
             JsonSerializer.Serialize(new
             {
@@ -322,7 +314,7 @@ internal static class LogicalSignalTests
                 })
             }));
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "logical-render-config.json"),
-            RenderProgramBindings.CreateScene(graph, 1));
+            SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
         var fixtureWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         fixtureWorkspace.InitializeFromSnapshot(graph);
         using var project = new MemoryStream();
@@ -629,14 +621,10 @@ internal static class LogicalSignalTests
             item.Kind == new GraphNodeKind("ScalarToVector3")), FixtureIds.MatrixVector, "Position vector");
         var transform = Node(GraphNodeDefinition.All.Single(item =>
             item.Kind == new GraphNodeKind("Transform")), FixtureIds.MatrixTransform, "Signal-driven transform");
-        var decompose = Node(GraphNodeDefinition.All.Single(item =>
-            item.Kind == new GraphNodeKind("DecomposeTransform")), FixtureIds.MatrixDecompose, "Renderer position");
-        var drawDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
-        var draw = SetParameter(Node(drawDefinition, FixtureIds.MatrixDraw, "Signal-driven renderer"),
-            "assetPath", JsonSerializer.SerializeToElement(SolarSystemSample.CubeAsset));
+        var draw = DirectDraw(FixtureIds.MatrixDraw, "Signal-driven renderer");
         var nodes = new[]
         {
-            compare, counter, scalarToVector, transform, decompose, draw,
+            compare, counter, scalarToVector, transform, draw,
             Float(FixtureIds.MatrixCompareA, "Condition A", 1),
             Float(FixtureIds.MatrixCompareB, "Condition B", 2)
         };
@@ -651,10 +639,8 @@ internal static class LogicalSignalTests
             new GraphConnectionSnapshot(FixtureIds.MatrixCounter, FixtureIds.MatrixVector,
                 "a", GraphLogicalSchema.ValueOutput),
             new GraphConnectionSnapshot(FixtureIds.MatrixVector, FixtureIds.MatrixTransform, "position"),
-            new GraphConnectionSnapshot(FixtureIds.MatrixTransform, FixtureIds.MatrixDecompose,
-                "matrix", "value"),
-            new GraphConnectionSnapshot(FixtureIds.MatrixDecompose, FixtureIds.MatrixDraw,
-                "position", "position")
+            new GraphConnectionSnapshot(FixtureIds.MatrixTransform, FixtureIds.MatrixDraw,
+                "drawMatrix", "value")
         };
         return new GraphSnapshot(nodes, connections);
     }
@@ -753,8 +739,9 @@ internal static class LogicalSignalTests
             Float(FixtureIds.AndBias, "Pulse bias", 5),
             Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.ScalarToVector3),
                 FixtureIds.AndVector, "Render pulse"),
-            Node(GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw"),
-                FixtureIds.ModelDraw, "Pulse render binding"),
+            DirectDraw(FixtureIds.ModelDraw, "Pulse render binding"),
+            Node(GraphNodeDefinition.All.Single(item => item.Kind == new GraphNodeKind("Transform")),
+                FixtureIds.PulsePlacement, "Pulse placement"),
             Node(OrDefinition, FixtureIds.SignalOr, "Same update OR"),
             Signal(FixtureIds.OrA, "OR A"),
             Signal(FixtureIds.OrB, "OR B"),
@@ -831,7 +818,8 @@ internal static class LogicalSignalTests
             new(FixtureIds.SignalAnd, FixtureIds.AndAdd, "a", GraphLogicalSchema.PulseOutput),
             new(FixtureIds.AndBias, FixtureIds.AndAdd, "b"),
             new(FixtureIds.SignalAnd, FixtureIds.AndVector, "a", GraphLogicalSchema.PulseOutput),
-            new(FixtureIds.AndVector, FixtureIds.ModelDraw, "position"),
+            new(FixtureIds.AndVector, FixtureIds.PulsePlacement, "position"),
+            new(FixtureIds.PulsePlacement, FixtureIds.ModelDraw, "drawMatrix", "value"),
             new(FixtureIds.OrA, FixtureIds.SignalOr, GraphLogicalSchema.InputA),
             new(FixtureIds.OrB, FixtureIds.SignalOr, GraphLogicalSchema.InputB),
             new(FixtureIds.OrReset, FixtureIds.SignalOr, GraphLogicalSchema.ResetInput),
@@ -849,11 +837,12 @@ internal static class LogicalSignalTests
             new(FixtureIds.CounterSignal, FixtureIds.Counter, GraphLogicalSchema.SignalInput),
             new(FixtureIds.CounterReset, FixtureIds.Counter, GraphLogicalSchema.ResetInput)
         };
-        var model = nodes.Single(item => item.Id == FixtureIds.ModelDraw);
-        nodes[nodes.IndexOf(model)] = SetParameter(model, "assetPath",
-            JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
         return new GraphSnapshot(nodes, connections);
     }
+
+    // A Direct Draw with its default Sprite renderer (built-in sprite material).
+    private static GraphNodeSnapshot DirectDraw(Guid id, string name) =>
+        Node(GraphNodeDefinition.Find(DirectDrawSchema.Kind)!, id, name) with { ChildGraph = DirectDrawSchema.CreateChild() };
 
     private static GraphNodeSnapshot Node(GraphNodeDefinition definition, Guid id, string name) =>
         new(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
@@ -916,6 +905,7 @@ internal static class LogicalSignalTests
         public static readonly Guid CompareB = Create(11);
         public static readonly Guid AndBias = Create(12);
         public static readonly Guid ModelDraw = Create(13);
+        public static readonly Guid PulsePlacement = Create(244);
         public static readonly Guid SignalOr = Create(14);
         public static readonly Guid OrA = Create(15);
         public static readonly Guid OrB = Create(16);

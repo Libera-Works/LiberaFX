@@ -946,6 +946,69 @@
       ]
     },
     {
+      "module": "gpu-sprite-instances",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Timeline",
+          "engineName": "_Timeline",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Custom",
+          "engineName": "_Custom",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "_Slots",
+          "slot": -1
+        },
+        {
+          "name": "MoreSlots",
+          "engineName": "_MoreSlots",
+          "slot": -1
+        },
+        {
+          "name": "SpriteInfo",
+          "engineName": "_SpriteInfo",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "_Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-custom",
       "moduleVersion": 1,
       "profile": "compute",
@@ -1439,6 +1502,13 @@
           "slot": -1
         }
       ]
+    },
+    {
+      "module": "sprite-material",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/LiberaSpriteMaterial.hlsl",
+      "bindings": []
     }
   ]
 }

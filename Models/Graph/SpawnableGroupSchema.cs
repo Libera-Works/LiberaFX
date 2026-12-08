@@ -35,7 +35,8 @@ public static class SpawnableGroupSchema
         if (port?.StartsWith("emission:", StringComparison.Ordinal) == true)
             return ParticleEmission.RemapPort(original, clone, port);
         if (ParticleEmission.IsStage(original.Kind)) return GroupBoundarySchema.RemapPort(original, clone, port);
-        if (CpuParticleSchema.IsContainer(original.Kind) && original.ChildGraph is { } originalChild && clone is not null)
+        if ((CpuParticleSchema.IsContainer(original.Kind) || DirectDrawSchema.IsNode(original.Kind)) &&
+            original.ChildGraph is { } originalChild && clone is not null)
         {
             var oldBoundaries = CpuParticleSchema.Boundaries(originalChild).ToArray();
             var newBoundaries = CpuParticleSchema.Boundaries(clone).ToArray();
@@ -46,6 +47,11 @@ public static class SpawnableGroupSchema
                     return CpuParticleSchema.PortId(newBoundaries[index].Id);
                 }
             }
+            // A Direct Draw's Ribbon card pin is the card's own id: the clone keeps the node order.
+            if (originalChild.Nodes.Count == clone.Nodes.Count)
+                for (var index = 0; index < originalChild.Nodes.Count; index++)
+                    if (CpuParticleSchema.PortId(originalChild.Nodes[index].Id) == port)
+                        return CpuParticleSchema.PortId(clone.Nodes[index].Id);
             return port;
         }
         if (original.Kind == GraphNodeKind.GraphGroup)

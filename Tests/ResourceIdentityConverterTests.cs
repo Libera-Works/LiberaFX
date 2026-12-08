@@ -28,17 +28,20 @@ internal static class ResourceIdentityConverterTests
             var resourceId = Guid.NewGuid();
             var nodeId = Guid.NewGuid();
             var binding = new OpaqueBinding("unreal.object-path", "/Game/Mesh/Mesh.Mesh");
+            var drawId = Guid.NewGuid();
+            var drawChild = DirectDrawSchema.CreateModelChild(out var modelPin, out _);
             var project = new LiberaFxProjectDocument
             {
                 FormatVersion = 1,
-                Nodes = [new(nodeId, "Model", "ModelDraw", 0, 0, Parameters:
+                Nodes = [new(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, 0, Parameters:
                     [
                         new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old")),
                         new(ResourceIdentityExport.EmbeddedParameterId, ResourceIdentityExport.EmbeddedParameterType,
                             JsonSerializer.SerializeToElement(new EmbeddedResourceIdentities(1, [new("assetPath", resourceId)], [])))
                     ]),
-                    new(Guid.NewGuid(), "Value", "Float", 100, 0)],
-                Connections = []
+                    new(Guid.NewGuid(), "Value", "Float", 100, 0),
+                    new(drawId, "Draw", DirectDrawSchema.KindName, 400, 0, ChildGraph: drawChild)],
+                Connections = [new(nodeId, drawId, modelPin, "value")]
             };
             File.WriteAllBytes(input, JsonSerializer.SerializeToUtf8Bytes(project));
             var inputBefore = File.ReadAllBytes(input);
@@ -61,7 +64,7 @@ internal static class ResourceIdentityConverterTests
             Require(Invoke(executable, directory, Arguments(output, target)) == 0, "Mapped converter export failed.");
             using var result = JsonDocument.Parse(File.ReadAllBytes(output));
             Require(result.RootElement.GetProperty("uses")[0].GetProperty("resourceId").GetGuid() == resourceId &&
-                result.RootElement.GetProperty("renderConfiguration").GetProperty("nodes")[0].GetProperty("assetPath").GetString() == binding.Value,
+                result.RootElement.GetProperty("renderConfiguration").GetProperty("cpuParticles")[0].GetProperty("model").GetProperty("assetPath").GetString() == binding.Value,
                 "Converter output lost identity or resolved binding.");
             Require(inputBefore.SequenceEqual(File.ReadAllBytes(input)), "Converter rewrote its source project.");
             var rejected = Path.Combine(directory, "rejected.lfxrm");

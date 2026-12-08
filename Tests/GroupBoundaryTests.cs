@@ -701,15 +701,16 @@ internal static class GroupBoundaryTests
         var transform = graph.CreateNode(new GraphNodeKind("Transform"));
         var position = new[] { 10d, 20d, 30d };
         graph.SetParameter(transform, "position", JsonSerializer.SerializeToElement(position));
-        var point = graph.CreateNode(new GraphNodeKind("TransformPoint"));
+        var direct = DrawJson.DirectDrawOf(graph, draw);
+        matrixGroup = graph.GetNode(matrixGroup.Id);
+        transform = graph.GetNode(transform.Id);
         if (!graph.TryConnectNodes(transform, matrixGroup, out _, GroupBoundarySchema.InputPortId(matrixInput.Id), "value") ||
-            !graph.TryConnectNodes(matrixGroup, point, out _, "matrix", GroupBoundarySchema.OutputPortId(matrixOutput.Id)) ||
-            !graph.TryConnectNodes(point, draw, out _, "position", "value"))
+            !graph.TryConnectNodes(matrixGroup, direct, out _, "drawMatrix", GroupBoundarySchema.OutputPortId(matrixOutput.Id)))
             throw new InvalidOperationException("Cannot connect fixture Matrix to the rendered position.");
         var snapshot = graph.CreateSnapshot();
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "program.lfxp"), EffectBinary.Compile(snapshot));
-        File.WriteAllBytes(Path.Combine(directory, "render-config.json"), RenderProgramBindings.CreateScene(snapshot, 1));
+        File.WriteAllBytes(Path.Combine(directory, "render-config.json"), SpawnableGroupPackage.Compile(snapshot).RootRenderConfiguration);
         File.WriteAllText(Path.Combine(directory, "expected.json"), JsonSerializer.Serialize(new
         {
             frames = new[] { new { timeSeconds = 0d, nodes = new[] { new

@@ -236,7 +236,7 @@ public sealed partial class ResourceIdentityPaneViewModel
     {
         if (location.StartsWith("material:", StringComparison.Ordinal)) return "material";
         if (location.StartsWith("texture:", StringComparison.Ordinal)) return "texture";
-        return nodeKind?.Value is "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" ? "texture" : "model";
+        return "model";
     }
 
     private static IReadOnlyList<Guid> GetScope(GraphSnapshot graph, Guid nodeId) =>

@@ -158,13 +158,13 @@
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
+                        <MenuItem Header="{DynamicResource Text.Editor.NewDirectDraw}" Click="OnAddDirectDrawClick">
+                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Header="{DynamicResource Text.Editor.NewCpuParticle}" Click="OnAddCpuParticleClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Text.Editor.NewGpuParticle}" Click="OnAddGpuParticleClick">
-                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{DynamicResource Text.Editor.NewDirectDraw}" Click="OnAddDirectDrawClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />

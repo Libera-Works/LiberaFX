@@ -88,14 +88,15 @@ public sealed partial class GraphNodeViewModel
                 ports = ports.Select(port =>
                 {
                     var boundary = child.Nodes.FirstOrDefault(node =>
-                        CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial" &&
+                        CpuParticleSchema.IsRendererInput(node.Kind) &&
                         CpuParticleSchema.PortId(node.Id) == port.Id);
                     var edge = boundary is null ? null : child.Connections.FirstOrDefault(item =>
                         item.SourceNodeId == boundary.Id);
                     var draw = edge is null ? null : child.Nodes.FirstOrDefault(node =>
                         node.Id == edge.TargetNodeId && CpuParticleSchema.IsRenderer(node.Kind));
-                    if (draw is null || edge!.TargetPortId != "material") return port;
-                    return port with { Name = $"{CpuRendererLabel(child, draw)}: {LocalizationService.Shared.Get("SharedRibbon.Material")}" };
+                    if (draw is null || edge!.TargetPortId is not ("material" or "model")) return port;
+                    var pin = edge.TargetPortId == "model" ? "Model" : LocalizationService.Shared.Get("SharedRibbon.Material");
+                    return port with { Name = $"{CpuRendererLabel(child, draw)}: {pin}" };
                 }).ToArray();
             }
             if (IsCpuParticleAttributeStage && ports.Count > 0)

@@ -173,7 +173,7 @@ public static class ResourceWorkspaceTests
         Require(node.GetParameterValue(parameter).GetString() == texture.Path &&
                 node.GetParameterValue(node.Definition.Parameters.Single(parameter => parameter.Id == targets[0].Id)).GetString()
                     == "/Game/Textures/Old.Old" &&
-                Encoding.UTF8.GetString(LiberaFx.Services.Compilation.RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 1))
+                JsonSerializer.Serialize(DrawJson.Draws(graph.CreateSnapshot()))
                     .Contains(texture.Path),
             "Only the selected material texture must reach render delivery.");
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
@@ -220,9 +220,11 @@ public static class ResourceWorkspaceTests
             Connect(peer);
             var graph = main.Graph;
             var gpu = GpuParticleEditorService.Create(graph);
-            var resource = GpuParticleEditorService.ReadState(gpu).Program.Resources.Single();
-            GpuParticleEditorService.Apply(graph, gpu.Id, [new() { Action = "resource",
-                Resource = resource with { Id = "otherTexture" }, AssetPath = "builtin:white" }]);
+            // Two texture resources (e.g. sampled in kernels): the browser must ask which one to bind.
+            var resource = new LiberaGpu.Core.ResourceDeclaration { Id = "firstTexture", Kind = LiberaGpu.Core.ResourceKind.Texture2D };
+            GpuParticleEditorService.Apply(graph, gpu.Id, [
+                new() { Action = "resource", Resource = resource, AssetPath = "builtin:white" },
+                new() { Action = "resource", Resource = resource with { Id = "otherTexture" }, AssetPath = "builtin:white" }]);
             graph.SelectNode(gpu);
             using var browser = new EngineAssetsWindowViewModel(main);
             var window = new EngineAssetsWindow { DataContext = browser };

@@ -8,14 +8,14 @@
   "descriptionKey": "Procedural.Description.ProceduralModel",
   "groupNameKey": "Procedural.Group",
   "group": "Procedural",
-  "portType": "ProceduralModel",
+  "portType": "Model",
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
     {
       "id": "value",
       "name": "Output",
-      "portType": "ProceduralModel"
+      "portType": "Model"
     }
   ],
   "parameters": [

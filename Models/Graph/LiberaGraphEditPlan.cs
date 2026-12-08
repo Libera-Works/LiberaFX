@@ -18,7 +18,8 @@ public sealed record LiberaGraphNodeSpec(
     double Y,
     IReadOnlyList<NodeParameterSnapshot>? Parameters = null,
     bool IsPolymorphic = false,
-    bool IsPositionFixed = false);
+    bool IsPositionFixed = false,
+    GraphSnapshot? ChildGraph = null);
 
 /// <summary>Connects two node keys declared in the same graph plan.</summary>
 public sealed record LiberaGraphConnectionSpec(

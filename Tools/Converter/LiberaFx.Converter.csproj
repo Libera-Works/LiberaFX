@@ -96,6 +96,7 @@
     <Compile Include="..\..\Services\Compilation\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteAnimationData.cs" Link="Services\SpriteAnimationData.cs" />
     <Compile Include="..\..\Services\Sprite\ParticleSpriteAnimation.cs" Link="Services\ParticleSpriteAnimation.cs" />
+    <Compile Include="..\..\Services\Sprite\SpriteMaterial.cs" Link="Services\SpriteMaterial.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteCompositionData.cs" Link="Services\SpriteCompositionData.cs" />
     <Compile Include="..\..\Models\Resources\ResourceIdentity.cs" Link="Models\Resources\ResourceIdentity.cs" />
     <Compile Include="..\..\Models\Graph\GraphValueType.cs" Link="Models\Graph\GraphValueType.cs" />

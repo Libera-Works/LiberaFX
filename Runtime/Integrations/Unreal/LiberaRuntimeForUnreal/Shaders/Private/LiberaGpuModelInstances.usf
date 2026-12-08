@@ -21,16 +21,34 @@ uint LiberaGpuModelOutputStride;
 uint4 LiberaGpuModelSlots;
 uint4 LiberaGpuModelMoreSlots;
 float4 LiberaGpuModelRows[6];
+// Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
+// model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
+// vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
+// host world, 3-5 host model space to effect model space). Portable Libera shader source.
+
+float4 LiberaInstanceRow(uint r, float3 position, float3 c0, float3 c1, float3 c2)
+{
+    float4 e = LiberaGpuModelRows[r];
+    float3 linearRow = float3(e.x * c0.x + e.y * c0.y + e.z * c0.z, e.x * c1.x + e.y * c1.y + e.z * c1.z,
+        e.x * c2.x + e.y * c2.y + e.z * c2.z);
+    float translation = dot(e.xyz, position) + e.w;
+    float4 b0 = LiberaGpuModelRows[3];
+    float4 b1 = LiberaGpuModelRows[4];
+    float4 b2 = LiberaGpuModelRows[5];
+    return float4(dot(linearRow, float3(b0.x, b1.x, b2.x)), dot(linearRow, float3(b0.y, b1.y, b2.y)),
+        dot(linearRow, float3(b0.z, b1.z, b2.z)), translation);
+}
+
+bool LiberaInstanceFinite(float4 v)
+{
+    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
+        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
+}
+
 
 float3 LiberaGpuModelOutput3(uint row, uint slot)
 {
     return float3(LiberaGpuModelOutputs[row + slot], LiberaGpuModelOutputs[row + slot + 1u], LiberaGpuModelOutputs[row + slot + 2u]);
-}
-
-bool LiberaGpuModelFinite(float4 v)
-{
-    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
-        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
 
 
@@ -58,22 +76,9 @@ void InstancesMain(uint3 id)
     float4 color = float4(LiberaGpuModelOutputs[row + more.y], LiberaGpuModelOutputs[row + more.y + 1u],
         LiberaGpuModelOutputs[row + more.y + 2u], LiberaGpuModelOutputs[row + more.y + 3u]);
     float4 rows[3];
-    [unroll] for (uint r = 0u; r < 3u; ++r)
-    {
-        // Row r of EffectToHost * M (a 3x4 affine).
-        float4 e = LiberaGpuModelRows[r];
-        float3 linearRow = float3(e.x * c0.x + e.y * c0.y + e.z * c0.z, e.x * c1.x + e.y * c1.y + e.z * c1.z,
-            e.x * c2.x + e.y * c2.y + e.z * c2.z);
-        float translation = dot(e.xyz, position) + e.w;
-        // Times BasisInverse (linear): column k of the result is linearRow . BasisInverse column k.
-        float4 b0 = LiberaGpuModelRows[3];
-        float4 b1 = LiberaGpuModelRows[4];
-        float4 b2 = LiberaGpuModelRows[5];
-        rows[r] = float4(dot(linearRow, float3(b0.x, b1.x, b2.x)), dot(linearRow, float3(b0.y, b1.y, b2.y)),
-            dot(linearRow, float3(b0.z, b1.z, b2.z)), translation);
-    }
-    bool valid = LiberaGpuModelFinite(rows[0]) && LiberaGpuModelFinite(rows[1]) && LiberaGpuModelFinite(rows[2]) &&
-        LiberaGpuModelFinite(color);
+    [unroll] for (uint r = 0u; r < 3u; ++r) rows[r] = LiberaInstanceRow(r, position, c0, c1, c2);
+    bool valid = LiberaInstanceFinite(rows[0]) && LiberaInstanceFinite(rows[1]) && LiberaInstanceFinite(rows[2]) &&
+        LiberaInstanceFinite(color);
     LiberaGpuModelInstances[i * 4u]=valid ? rows[0] : zero;
     LiberaGpuModelInstances[i * 4u + 1u]=valid ? rows[1] : zero;
     LiberaGpuModelInstances[i * 4u + 2u]=valid ? rows[2] : zero;

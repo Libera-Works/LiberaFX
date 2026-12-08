@@ -50,16 +50,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
+// model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
+// vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
+// host world, 3-5 host model space to effect model space). Portable Libera shader source.
+
+vec4 LiberaInstanceRow(uint r, vec3 position, vec3 c0, vec3 c1, vec3 c2)
+{
+    vec4 e = pc.Rows[r];
+    vec3 linearRow = vec3(e.x * c0.x + e.y * c0.y + e.z * c0.z, e.x * c1.x + e.y * c1.y + e.z * c1.z,
+        e.x * c2.x + e.y * c2.y + e.z * c2.z);
+    float translation = dot(e.xyz, position) + e.w;
+    vec4 b0 = pc.Rows[3];
+    vec4 b1 = pc.Rows[4];
+    vec4 b2 = pc.Rows[5];
+    return vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
+        dot(linearRow, vec3(b0.z, b1.z, b2.z)), translation);
+}
+
+bool LiberaInstanceFinite(vec4 v)
+{
+    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
+        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
+}
+
 
 vec3 LiberaGpuModelOutput3(uint row, uint slot)
 {
     return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
-}
-
-bool LiberaGpuModelFinite(vec4 v)
-{
-    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
-        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
 
 
@@ -87,22 +105,9 @@ void InstancesMain(uvec3 id)
     vec4 color = vec4(_Outputs[row + more.y], _Outputs[row + more.y + 1u],
         _Outputs[row + more.y + 2u], _Outputs[row + more.y + 3u]);
     vec4 rows[3];
-    for (uint r = 0u; r < 3u; ++r)
-    {
-        // Row r of EffectToHost * M (a 3x4 affine).
-        vec4 e = pc.Rows[r];
-        vec3 linearRow = vec3(e.x * c0.x + e.y * c0.y + e.z * c0.z, e.x * c1.x + e.y * c1.y + e.z * c1.z,
-            e.x * c2.x + e.y * c2.y + e.z * c2.z);
-        float translation = dot(e.xyz, position) + e.w;
-        // Times BasisInverse (linear): column k of the result is linearRow . BasisInverse column k.
-        vec4 b0 = pc.Rows[3];
-        vec4 b1 = pc.Rows[4];
-        vec4 b2 = pc.Rows[5];
-        rows[r] = vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
-            dot(linearRow, vec3(b0.z, b1.z, b2.z)), translation);
-    }
-    bool valid = LiberaGpuModelFinite(rows[0]) && LiberaGpuModelFinite(rows[1]) && LiberaGpuModelFinite(rows[2]) &&
-        LiberaGpuModelFinite(color);
+    for (uint r = 0u; r < 3u; ++r) rows[r] = LiberaInstanceRow(r, position, c0, c1, c2);
+    bool valid = LiberaInstanceFinite(rows[0]) && LiberaInstanceFinite(rows[1]) && LiberaInstanceFinite(rows[2]) &&
+        LiberaInstanceFinite(color);
     _Instances[i * 4u]=valid ? rows[0] : zero;
     _Instances[i * 4u + 1u]=valid ? rows[1] : zero;
     _Instances[i * 4u + 2u]=valid ? rows[2] : zero;

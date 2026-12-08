@@ -14,7 +14,8 @@ internal static class ProceduralProgramBindings
         var edges = incoming[consumer.Id].Where(e => e.TargetPortId == port).ToArray();
         if (edges.Length == 0) return null;
         if (edges.Length == 1 && nodes.TryGetValue(edges[0].SourceNodeId, out var engineSource) &&
-            expected == "ProceduralMaterial" && GraphNodeDefinition.Find(engineSource.Kind)?.TypeName == "EngineMaterial" &&
+            (expected == "ProceduralMaterial" && GraphNodeDefinition.Find(engineSource.Kind)?.TypeName == "EngineMaterial" ||
+             expected == "ProceduralModel" && GraphNodeDefinition.Find(engineSource.Kind)?.TypeName == "EngineModel") &&
             edges[0].SourcePortId == "value" &&
             (scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(engineSource.Id) ?? []))
         {
@@ -40,14 +41,11 @@ internal static class ProceduralProgramBindings
         }
         var used = new HashSet<Guid>();
         foreach (var draw in nodes.Values.Where(n =>
-            GraphNodeDefinition.All.Single(d => d.Kind == n.Kind).TypeName == "ModelDraw" ||
             RibbonDrawSchema.IsNode(n.Kind) ||
             CpuParticleSchema.IsContainer(n.Kind) ||
             GpuParticleEditorService.IsGpu(n.Kind)))
         {
-            var isModel = GraphNodeDefinition.All.Single(d => d.Kind == draw.Kind).TypeName == "ModelDraw";
-            var model = isModel ? Source(draw, "proceduralModel", "ProceduralModel", nodes, incoming, scopes) : null;
-            var directTexture = isModel ? null : Source(draw, "proceduralTexture", "ProceduralTexture", nodes, incoming, scopes);
+            var directTexture = Source(draw, "proceduralTexture", "ProceduralTexture", nodes, incoming, scopes);
             var materials = new List<Guid>();
             if (Source(draw, "proceduralMaterial", "ProceduralMaterial", nodes, incoming, scopes) is { } legacyMatId)
                 materials.Add(legacyMatId);
@@ -58,8 +56,13 @@ internal static class ProceduralProgramBindings
                     if (Source(draw, CpuParticleSchema.PortId(inputMat.Id), "ProceduralMaterial", nodes, incoming, scopes) is { } matId)
                         materials.Add(matId);
                 }
+                // A model renderer's Model pin may carry a Procedural Model.
+                foreach (var inputModel in cpuChild.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputModel"))
+                {
+                    if (Source(draw, CpuParticleSchema.PortId(inputModel.Id), "ProceduralModel", nodes, incoming, scopes) is { } inputModelId)
+                        used.Add(inputModelId);
+                }
             }
-            if (model is { } modelId) used.Add(modelId);
             if (directTexture is { } directTextureId) used.Add(directTextureId);
             foreach (var materialId in materials)
             {

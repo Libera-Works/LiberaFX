@@ -80,8 +80,7 @@ internal static class MaterialAuthoringTests
         Require(index.Errors.Count == 0 && index.Uses.Any(use =>
             use.Target.Binding == "/Game/Materials/NoParameters.NoParameters" && use.Parameter == "material[0]"),
             "The resource index must track materials without exposed parameters.");
-        using (var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 0)))
-            Require(scene.RootElement.GetProperty("nodes")[0].GetProperty("materials").EnumerateArray()
+            Require(DrawJson.Model(graph.CreateSnapshot()).GetProperty("materials").EnumerateArray()
                 .Any(slot => slot.GetProperty("slot").GetInt32() == 0 &&
                     slot.GetProperty("path").GetString() == "/Game/Materials/NoParameters.NoParameters"),
                 "A material without exposed parameters must still reach the renderer.");
@@ -105,7 +104,7 @@ internal static class MaterialAuthoringTests
         Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph), "Material slots must survive project persistence.");
         var copied = new GraphWorkspaceViewModel(new UndoRedoManager());
         copied.PasteSnapshot(loaded.Graph, 1000, 1000);
-        var copy = copied.Nodes.Single(node => node.Definition.TypeName == "ModelDraw");
+        var copy = copied.Nodes.Single(node => node.Definition.TypeName == "EngineModel");
         Require(RenderNodeSchema.ReadMaterials(copy.Definition, copy.Parameters).Count == 2,
             "Copy/paste must preserve parameterless and secondary material slots.");
         var unchanged = graph.CreateSnapshot();
@@ -125,7 +124,7 @@ internal static class MaterialAuthoringTests
         var current = RenderNodeSchema.Encode(asset);
         var entries = RenderNodeSchema.Describe(current);
         var legacy = JsonSerializer.Serialize(entries, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         NodeParameterSnapshot[] Values(string schema) => [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema))];
         Require(RenderNodeSchema.ReadMaterials(definition, Values(legacy)).Single().Path == asset.Materials![0].Path &&
             RenderNodeSchema.Read(definition, Values(legacy)).Single().Id == entries.Single().Id,
@@ -174,7 +173,7 @@ internal static class MaterialAuthoringTests
 
     private static void VerifyMappedParameterlessMaterial(bool nested)
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Parameterless model", 0, 0,
             definition.PortType, definition.PortCategory, Parameters:
             [new("assetPath", "string", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube")),
@@ -182,9 +181,14 @@ internal static class MaterialAuthoringTests
                  [new(3, "/Game/Materials/Legacy.Legacy", "Plain material", [])])))]);
         var group = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.SpawnableGroup);
         var groupId = Guid.NewGuid();
+        // The Engine Model is drawn by a Direct Draw's Model renderer.
+        var directDefinition = GraphNodeDefinition.Find(DirectDrawSchema.Kind)!;
+        var direct = new GraphNodeSnapshot(Guid.NewGuid(), directDefinition.Kind, "Draw", 300, 0, directDefinition.PortType,
+            directDefinition.PortCategory, ChildGraph: DirectDrawSchema.CreateModelChild(out var modelPin, out _));
+        GraphSnapshot Scope(GraphNodeSnapshot model) => new([model, direct], [new(model.Id, direct.Id, modelPin, "value")]);
         GraphSnapshot Wrap(GraphNodeSnapshot model) => nested
             ? new([new(groupId, group.Kind, "Nested model", 0, 0, group.PortType, group.PortCategory,
-                ChildGraph: new([model], []))], []) : new([model], []);
+                ChildGraph: Scope(model))], []) : Scope(model);
         var graph = Wrap(node);
         var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
         var resource = Guid.NewGuid();
@@ -198,7 +202,7 @@ internal static class MaterialAuthoringTests
         var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
         using var rendered = JsonDocument.Parse(nested ? package.Templates.Single().RenderConfiguration :
             package.RootRenderConfiguration);
-        var material = rendered.RootElement.GetProperty("nodes")[0].GetProperty("materials")[0];
+        var material = rendered.RootElement.GetProperty("cpuParticles")[0].GetProperty("model").GetProperty("materials")[0];
         Require(material.GetProperty("slot").GetInt32() == 3 && material.GetProperty("path").GetString() == binding.Value,
             "Root and Spawnable mappings must resolve material slots independently of exposed parameters.");
         var missingModel = node with { Parameters = node.Parameters!.Where(parameter => parameter.Id != "assetPath").ToArray() };

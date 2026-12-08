@@ -33,6 +33,45 @@ public sealed class MatrixGraphAuthoring
     public void Connect(Output source, Output target, string input) =>
         _connections.Add(new(source.NodeId, target.NodeId, input, source.Port));
 
+    /// <summary>Adds prebuilt nodes and wires (e.g. a Direct Draw and its Engine Model), laid out like the others.</summary>
+    public void Add(DirectDrawAuthoring.Parts parts)
+    {
+        foreach (var node in parts.Nodes)
+        {
+            var index = _nodes.Count;
+            _nodes.Add(node with { X = index % 6 * 300, Y = index / 6 * 180 });
+        }
+        _connections.AddRange(parts.Connections);
+    }
+
+    /// <summary>A Matrix value from four row nodes (Compose Matrix).</summary>
+    public Output MatrixOf(Matrix matrix, string name)
+    {
+        var compose = Node("MatrixCompose", name);
+        for (var row = 0; row < 4; row++) Connect(matrix.Rows[row], compose, $"row{row}");
+        return compose;
+    }
+
+    public Output MatrixMultiply(Output parent, Output local, string name)
+    {
+        var multiply = Node("MatrixMultiply", name);
+        Connect(parent, multiply, "parent");
+        Connect(local, multiply, "local");
+        return multiply;
+    }
+
+    /// <summary>A model drawn at a Matrix: Engine Model (asset, one Color material value) → Direct Draw's Model pin.</summary>
+    public void DrawModel(string name, Output matrix, string asset, double[] color)
+    {
+        var schema = RenderNodeSchema.Encode(new LiberaFx.Services.Assets.EngineAsset(asset, name, "model", "Unreal",
+            Materials: [new(0, "builtin:unlit-color", "Unlit color",
+                [new("Color", "vector", JsonSerializer.SerializeToElement(color))])]));
+        var colorPin = RenderNodeSchema.Describe(schema).Single().Id;
+        var parts = DirectDrawAuthoring.Model(name, asset, schema, 0, 0, DirectDrawAuthoring.Value(colorPin, "vector4", color));
+        Add(parts);
+        Connect(matrix, new(parts.Draw.Id), "drawMatrix");
+    }
+
     public Output Scalar(double value, string name) => Node("Float", name, ("value", "float", value));
     public Output Vector(double[] value, string name) => Node($"FloatX{value.Length}", name,
         ("value", $"vector{value.Length}", value));

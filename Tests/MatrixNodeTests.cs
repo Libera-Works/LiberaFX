@@ -29,14 +29,13 @@ internal static class MatrixNodeTests
         var dedicated = SolarSystemSample.CreateDedicated();
         Require(dedicated.Nodes.Count < SolarSystemSample.Create().Nodes.Count / 2,
             "The dedicated Matrix sample must substantially reduce authoring graph complexity.");
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(dedicated, 1));
-        Require(scene.RootElement.GetProperty("nodes").GetArrayLength() == 7,
+        Require(DrawJson.Draws(dedicated).Length == 7,
             "The compact sample must retain all seven rendered objects.");
-        _ = VfxProgram.Compile(dedicated);
+        _ = DrawJson.Program(dedicated);
         using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "SolarSystemMatrix.lfxproj"));
         var bundled = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
         Require(bundled.Nodes.Count == dedicated.Nodes.Count, "The delivered compact sample must match the dedicated graph.");
-        _ = VfxProgram.Compile(bundled);
+        _ = DrawJson.Program(bundled);
         VerifySolarFixtures(bundled, fixtureDirectory);
     }
 
@@ -380,15 +379,17 @@ internal static class MatrixNodeTests
         _ = VfxProgram.Compile(graph);
         if (directory is null) return;
         var asset = new EngineAsset(SolarSystemSample.SphereAsset, "Point operation target", "model", "Unreal");
-        var draw = RenderNodeAuthoring.CreateModel(workspace, asset);
+        var draw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace, asset));
         translate = workspace.GetNode(translate.Id);
-        Require(workspace.TryConnectNodes(translate, draw, out _, "position", "value"),
+        var placement = workspace.CreateNode(new("Transform"));
+        Require(workspace.TryConnectNodes(translate, placement, out _, "position", "value") &&
+            workspace.TryConnectNodes(placement, draw, out _, "drawMatrix", "value"),
             "The point operation result must drive a rendered position.");
         var renderGraph = workspace.CreateSnapshot();
         var fixture = Path.Combine(directory, "point-operations-unreal");
         Directory.CreateDirectory(fixture);
         File.WriteAllBytes(Path.Combine(fixture, "program.lfxp"), EffectBinary.Compile(renderGraph));
-        File.WriteAllBytes(Path.Combine(fixture, "render-config.json"), RenderProgramBindings.CreateScene(renderGraph, 1));
+        File.WriteAllBytes(Path.Combine(fixture, "render-config.json"), SpawnableGroupPackage.Compile(renderGraph).RootRenderConfiguration);
         File.WriteAllText(Path.Combine(fixture, "expected.json"), JsonSerializer.Serialize(new
         {
             frames = new[] { new { timeSeconds = 0d, nodes = new[] { new
@@ -402,12 +403,12 @@ internal static class MatrixNodeTests
     private static void VerifySolarFixtures(GraphSnapshot graph, string? directory)
     {
         if (directory is null) return;
-        var program = VfxProgram.Compile(graph);
+        var program = DrawJson.Program(graph);
         File.WriteAllBytes(Path.Combine(directory, "solar-system-matrix.lfxp"), EffectBinary.Compile(graph));
         var nativeDirectory = Path.Combine(directory, "solar-system-matrix");
         Directory.CreateDirectory(nativeDirectory);
         File.WriteAllBytes(Path.Combine(nativeDirectory, "program.lfxp"), EffectBinary.Compile(graph));
-        File.WriteAllBytes(Path.Combine(nativeDirectory, "render-config.json"), RenderProgramBindings.CreateScene(graph, 1));
+        File.WriteAllBytes(Path.Combine(nativeDirectory, "render-config.json"), SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
         var frames = new List<object>();
         using var writer = new StreamWriter(Path.Combine(directory, "solar-system-matrix.checks"));
         foreach (var seconds in new[] { 0d, 0.5, 2 })
@@ -572,11 +573,10 @@ internal static class MatrixNodeTests
         _ = SpawnableGroupPackage.Compile(gpuGraph);
 
         var procedural = ProceduralSamples.Create("Slash");
-        var draw = procedural.Nodes.Single(item => item.Kind.Value == "ModelDraw");
-        var decompose = Node("DecomposeTransform", "procedural placement");
-        procedural = procedural with { Nodes = [.. procedural.Nodes, parent, child, decompose],
+        var draw = procedural.Nodes.Single(item => DirectDrawSchema.IsNode(item.Kind));
+        procedural = procedural with { Nodes = [.. procedural.Nodes, parent, child],
             Connections = [.. procedural.Connections, new(parent.Id, child.Id, "parent", "value"),
-                new(child.Id, decompose.Id, "matrix", "value"), new(decompose.Id, draw.Id, "position", "position")] };
+                new(child.Id, draw.Id, "drawMatrix", "value")] };
         _ = SpawnableGroupPackage.Compile(procedural);
         var expected = new[] { 0d, -3, 0, 7, 2, 0, 0, 26, 0, 0, 4, 22, 0, 0, 0, 1 };
         Export(directory, "matrix-parent", graph, [(child.Id, "value", expected), (mul.Id, "value", expected)]);
@@ -653,19 +653,17 @@ internal static class MatrixNodeTests
             (decompose.Id, "rotation", new[] { 0d,0,90 }),
             (decompose.Id, "scale", new[] { 1d,1,1 }), (decompose.Id, "valid", new[] { 1d })
         ]);
-        var draw = Node("ModelDraw", "render", ("assetPath", "string", SolarSystemSample.CubeAsset));
+        // A Direct Draw placed by the product matrix: its draw follows the four compiled matrix rows.
+        var draw = Node(DirectDrawSchema.KindName, "render") with { ChildGraph = DirectDrawSchema.CreateChild() };
         var renderGraph = graph with
         {
             Nodes = [.. graph.Nodes, draw],
-            Connections = [.. graph.Connections, new(decompose.Id, draw.Id, "position", "position"),
-                new(decompose.Id, draw.Id, "rotation", "rotation"), new(decompose.Id, draw.Id, "scale", "scale")]
+            Connections = [.. graph.Connections, new(multiply.Id, draw.Id, "drawMatrix", "value")]
         };
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(renderGraph, 1));
-        var renderProgram = VfxProgram.Compile(renderGraph);
-        foreach (var input in scene.RootElement.GetProperty("nodes")[0].GetProperty("inputs").EnumerateArray())
-            if (input.GetProperty("sourceNodeId").ValueKind == JsonValueKind.String)
-                Require(renderProgram.TypedInstructions.Any(item => item.NodeId == input.GetProperty("sourceNodeId").GetGuid()),
-                    "Every independent render_config binding must resolve to the exact compiled output.");
+        var renderProgram = DrawJson.Program(renderGraph);
+        Require(DrawJson.Draws(renderGraph).Single().GetProperty("drawMatrixRowNodeIds").EnumerateArray()
+                .All(row => renderProgram.TypedInstructions.Any(item => item.NodeId == row.GetGuid())),
+            "Every Draw Matrix row must resolve to a compiled output.");
     }
 
     private static void VerifyDefaultsAndFailures(string? directory)

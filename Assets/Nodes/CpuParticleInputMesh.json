@@ -8,11 +8,11 @@
   "displayNameKey": "Editor.Node.CpuParticleInputMesh",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
-  "portType": "ProceduralModel",
+  "portType": "Model",
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "value", "name": "Mesh", "portType": "ProceduralModel", "category": "Parameter" }
+    { "id": "value", "name": "Mesh", "portType": "Model", "category": "Parameter" }
   ],
   "parameters": []
 }

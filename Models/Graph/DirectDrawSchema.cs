@@ -40,6 +40,32 @@ public static class DirectDrawSchema
         return new([draw, material], [new(material.Id, draw.Id, "material", "value")]);
     }
 
+    /// <summary>
+    /// A Direct Draw child with one Model renderer and its Model and Material pins. <paramref name="modelPin"/> /
+    /// <paramref name="materialPin"/> are the outer pin ids (wire an Engine Model / Procedural Model, and optionally a material).
+    /// </summary>
+    public static GraphSnapshot CreateModelChild(out string modelPin, out string materialPin)
+    {
+        GraphNodeSnapshot Node(string typeName, string? name, double x, double y)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, name ?? definition.Name, x, y, definition.PortType, definition.PortCategory);
+        }
+        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw");
+        var draw = RenderGraphSchema.WithDefault(Node("CpuParticleModelDraw", modelDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80));
+        var model = Node("CpuParticleInputModel", null, 480, 140);
+        var material = Node("CpuParticleInputMaterial", null, 480, 220);
+        modelPin = CpuParticleSchema.PortId(model.Id);
+        materialPin = CpuParticleSchema.PortId(material.Id);
+        return new([draw, model, material], [new(model.Id, draw.Id, "model", "value"), new(material.Id, draw.Id, "material", "value")]);
+    }
+
+    /// <summary>The outer Material pin of a Direct Draw child's first Sprite renderer.</summary>
+    public static string? SpriteMaterialPin(GraphSnapshot child) =>
+        child.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw") is { } sprite &&
+        child.Connections.FirstOrDefault(edge => edge.TargetNodeId == sprite.Id && edge.TargetPortId == "material") is { } edge
+            ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
+
     public static bool IsRibbonCard(GraphNodeKind kind) => CpuParticleSchema.IsRibbonRenderer(kind);
 
     /// <summary>Only renderers (Sprite, Model, Ribbon), their Material inputs and comments live in a Direct Draw.</summary>
@@ -48,13 +74,14 @@ public static class DirectDrawSchema
         if (node.ChildGraph is not { } child)
             throw new InvalidDataException($"Direct Draw '{node.Name}' requires its renderer graph.");
         if (child.Nodes.Any(item => Card(item.Kind) is null &&
-                CpuParticleSchema.Name(item.Kind) != "CpuParticleInputMaterial" && item.Kind != GraphNodeKind.Comment))
+                !CpuParticleSchema.IsRendererInput(item.Kind) && item.Kind != GraphNodeKind.Comment))
             throw new InvalidDataException($"Direct Draw '{node.Name}' holds only renderers with a Direct Draw card and their Material inputs.");
         var nodes = child.Nodes.ToDictionary(item => item.Id);
         if (!child.Connections.All(edge => nodes.TryGetValue(edge.SourceNodeId, out var source) &&
                 nodes.TryGetValue(edge.TargetNodeId, out var target) &&
-                CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" &&
-                CpuParticleSchema.IsRenderer(target.Kind) && edge.TargetPortId == "material"))
+                CpuParticleSchema.IsRenderer(target.Kind) &&
+                (CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" && edge.TargetPortId == "material" ||
+                 CpuParticleSchema.Name(source.Kind) == "CpuParticleInputModel" && edge.TargetPortId == "model")))
             throw new InvalidDataException($"Direct Draw '{node.Name}' connects only Material inputs to its renderers.");
     }
 

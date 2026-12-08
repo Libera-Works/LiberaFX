@@ -1,10 +1,18 @@
 using System.Text.Json;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Samples;
 
+/// <summary>
+/// One-click samples from an engine asset, added as one undoable edit next to the existing graph:
+/// color-box (an Engine Model whose colour material value follows a sine of Time), sprite (a still cell),
+/// sprite-animation (the atlas playing) and hitmark (the atlas once over the duration, fading out).
+/// Every sample is a Direct Draw.
+/// </summary>
 public static class EffectSampleAuthoring
 {
     public static GraphSnapshot Create(GraphWorkspaceViewModel graph, EngineAsset asset, AssetMetadata metadata,
@@ -15,68 +23,50 @@ public static class EffectSampleAuthoring
             throw new ArgumentException("Choose color-box, sprite, sprite-animation or hitmark and a valid duration.");
         if (asset.AssetClass != (style == "color-box" ? "model" : "texture"))
             throw new ArgumentException("The sample requires the corresponding model or texture asset.");
-        var schema = RenderNodeSchema.Encode(asset);
-        var specifications = new List<LiberaGraphNodeSpec>();
-        var connections = new List<LiberaGraphConnectionSpec>();
-        GraphNodeKind Kind(string name) => graph.AvailableNodeDefinitions.Single(definition => definition.TypeName == name).Kind;
-        static NodeParameterSnapshot Parameter(string id, string type, object value) =>
-            new(id, type, JsonSerializer.SerializeToElement(value));
-        void Add(string key, string kind, double x, double y, params NodeParameterSnapshot[] parameters) =>
-            specifications.Add(new(key, Kind(kind), $"Sample {style}: {key}", x, y, parameters.Length == 0 ? null : parameters));
-        void Connect(string source, string target, string port, string? output = null) =>
-            connections.Add(new(source, target, port, output));
-
-        var drawParameters = new List<NodeParameterSnapshot>
+        var x0 = graph.Nodes.Count == 0 ? 20 : graph.Nodes.Select(existing => GraphFlowLayout.Bounds(existing).Right + 120).Max();
+        var nodes = new List<GraphNodeSnapshot>();
+        var connections = new List<GraphConnectionSnapshot>();
+        Guid Add(string kind, string key, double x, params (string Id, string Type, object Value)[] values)
         {
-            Parameter("assetPath", "string", asset.Path),
-            Parameter("materialSchema", "string", schema)
-        };
+            var node = DirectDrawAuthoring.Node(kind, $"Sample {style}: {key}", x0 + x, 30,
+                values.Select(value => DirectDrawAuthoring.Value(value.Id, value.Type, value.Value)).ToArray());
+            nodes.Add(node);
+            return node.Id;
+        }
+
+        DirectDrawAuthoring.Parts parts;
         if (style == "color-box")
         {
+            var schema = RenderNodeSchema.Encode(asset);
             var material = RenderNodeSchema.Describe(schema).Where(parameter => parameter.Kind == "vector")
                 .OrderByDescending(parameter => parameter.Name.Contains("color", StringComparison.OrdinalIgnoreCase) ||
                     parameter.Name.Contains("tint", StringComparison.OrdinalIgnoreCase)).FirstOrDefault()
                 ?? throw new InvalidOperationException("This model has no exposed vector material parameter for the color sample.");
-            Add("time", "Time", 20, 30);
-            Add("speed", "Multiply", 300, 30, Parameter("b", "float", 3.0));
-            Add("wave", "Sin", 580, 30);
-            Add("amplitude", "Multiply", 860, 30, Parameter("b", "float", 0.5));
-            Add("bias", "Add", 1140, 30, Parameter("b", "float", 0.5));
-            Add("color", "ComposeVector4", 1420, 30, Parameter("g", "float", 0.2),
-                Parameter("b", "float", 0.85), Parameter("a", "float", 1.0));
-            Connect("time", "speed", "a");
-            Connect("speed", "wave", "a");
-            Connect("wave", "amplitude", "a", "value");
-            Connect("amplitude", "bias", "a");
-            Connect("bias", "color", "r");
-            Connect("color", "draw", material.Id, "value");
-            specifications.Add(new("draw", Kind("ModelDraw"), "Sample: time-driven material color", 1700, 30, drawParameters));
+            var time = Add("Time", "time", 0);
+            var speed = Add("Multiply", "speed", 280, ("b", "float", 3.0));
+            var wave = Add("Sin", "wave", 560);
+            var amplitude = Add("Multiply", "amplitude", 840, ("b", "float", 0.5));
+            var bias = Add("Add", "bias", 1120, ("b", "float", 0.5));
+            var color = Add("ComposeVector4", "color", 1400, ("g", "float", 0.2), ("b", "float", 0.85), ("a", "float", 1.0));
+            parts = DirectDrawAuthoring.Model("Sample: time-driven material color", asset.Path, schema, x0 + 1680, 30);
+            connections.AddRange([new(time, speed, "a"), new(speed, wave, "a"), new(wave, amplitude, "a", "value"),
+                new(amplitude, bias, "a"), new(bias, color, "r"), new(color, parts.Source.Id, material.Id, "value")]);
         }
         else
         {
-            drawParameters.Add(Parameter("columns", "int", metadata.AtlasColumns));
-            drawParameters.Add(Parameter("rows", "int", metadata.AtlasRows));
-            drawParameters.Add(Parameter("fps", "float", style == "hitmark" ?
-                metadata.AtlasColumns * metadata.AtlasRows / duration : metadata.FramesPerSecond));
-            drawParameters.Add(Parameter("playing", "bool", style != "sprite"));
-            drawParameters.Add(Parameter("frame", "float", style == "sprite" ? 0d : -1d));
+            EngineAssetPath.Validate(asset.Path);
+            var cells = metadata.AtlasColumns * metadata.AtlasRows;
+            var fps = style switch { "sprite" => 0, "hitmark" => cells / duration, _ => metadata.FramesPerSecond };
+            var animation = DirectDrawAuthoring.Grid(asset.Width, asset.Height, metadata.AtlasColumns, metadata.AtlasRows, fps);
+            if (style == "hitmark") animation = animation with { Loop = false };
+            parts = DirectDrawAuthoring.Sprite($"Sample: {style}", asset.Path, style == "hitmark" ? "Additive" : "Alpha",
+                animation, x0, 30);
             if (style == "hitmark")
-            {
-                Add("time", "Time", 20, 30);
-                Add("progress", "Multiply", 300, 30, Parameter("b", "float", 1 / duration));
-                Add("clamp", "Clamp", 580, 30);
-                Add("fade", "Subtract", 860, 30, Parameter("a", "float", 1.0));
-                Add("flash", "ComposeVector4", 1140, 30, Parameter("r", "float", 2.0),
-                    Parameter("g", "float", 1.4), Parameter("b", "float", 0.6));
-                Connect("time", "progress", "a");
-                Connect("progress", "clamp", "a");
-                Connect("clamp", "fade", "b", "value");
-                Connect("fade", "flash", "a");
-                Connect("flash", "draw", "tint", "value");
-            }
-            specifications.Add(new("draw", Kind(style == "sprite" ? "SpriteDraw" : "SpriteAnimation"),
-                $"Sample: {style}", style == "hitmark" ? 1420 : 40, 30, drawParameters));
+                parts = parts with { Draw = DirectDrawAuthoring.WithFade(parts.Draw, duration, [2, 1.4, 0.6]) };
         }
-        return graph.ApplyPlan(new(specifications, connections));
+        nodes.AddRange(parts.Nodes);
+        connections.AddRange(parts.Connections);
+        RenderNodeAuthoring.AddToGraph(graph, nodes, connections);
+        return graph.CreateSnapshot();
     }
 }

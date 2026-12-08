@@ -213,7 +213,7 @@ public static class GpuProgramDeliveryService
                     ? GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == target.Kind) : null;
                 var parameter = definition is null ? null : RenderNodeSchema.Read(definition, target!.Parameters)
                     .FirstOrDefault(item => item.Id == consumer.ParameterId && item.Kind == "texture");
-                var main = consumer.ParameterId == "assetPath" && definition?.TypeName is "SpriteDraw" or "RibbonDraw";
+                var main = consumer.ParameterId == "assetPath" && definition?.TypeName is "RibbonDraw";
                 if (definition is null || (!main && parameter is null) || (main && consumer.OutputId != "ColorOutput") || !slots.Add((consumer.TargetNodeId, consumer.ParameterId)) ||
                     consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput"))
                 {
@@ -248,7 +248,7 @@ public static class GpuProgramDeliveryService
         {
             var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == node.Kind);
             if (definition is null || !RenderProgramBindings.IsRenderNode(node.Kind)) continue;
-            if (definition.TypeName is "SpriteDraw" or "RibbonDraw")
+            if (definition.TypeName is "RibbonDraw")
                 targets.Add(new(node.Id, node.Name, "assetPath", ""));
             foreach (var parameter in RenderNodeSchema.Read(definition, node.Parameters).Where(parameter => parameter.Kind == "texture"))
                 targets.Add(new(node.Id, node.Name, parameter.Id, parameter.Name));

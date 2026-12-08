@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 337 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 335 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,10 +50,10 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (9)](#family-14)
+  - [描画 (6)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (15)](#family-group-emitters)
-  - [CPU パーティクル (58)](#family-group-cpu-particles)
+  - [CPU パーティクル (59)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -2291,13 +2291,10 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとにモデルを描きます。モデルとマテリアルはインスペクターで選びます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。
 
-- **入力:** 定義上の既定ピン: `Float`
-- **出力:** 定義上の既定ピン: `Float`
-- **設定と既定値:**
-  - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
+- **入力:** Model `model`: `Model`, Material `material`: `Material`
+- **出力:** なし
 
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
@@ -2331,20 +2328,16 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-modeldraw"></span>
-#### モデル描画
+<span id="node-enginemodel"></span>
+#### エンジンモデル (Engine Model)
 
-`ModelDraw` — ホストエンジンで割り当てたリソースを使ってモデル描画を要求します。
+`EngineModel` — エンジン側のモデルアセットとマテリアルスロット・動的パラメーターを、Renderer の Model ピンへ接続します。Model ピンには Procedural Model もつなげます。
 
-- **入力:** Procedural Model `proceduralModel`: `ProceduralModel`, Material `proceduralMaterial`: `Material`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
-- **出力:** 定義上の既定ピン: `RenderInstance`
+- **入力:** なし
+- **出力:** Model `value`: `Model`
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
 
 <span id="node-ribbondraw"></span>
 #### リボン描画
@@ -2365,63 +2358,6 @@ title: 標準ノード図鑑
   - UV を繰り返す `repeat` (`bool`): `false`
   - 繰り返し長 `repeatLength` (`float`): `1`
   - 加算（GPU パーティクル） `additive` (`bool`): `false`
-
-<span id="node-spriteanimation"></span>
-#### スプライトアニメーション
-
-`SpriteAnimation` — スプライトアニメーションからフレームを選びます。
-
-- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
-- **出力:** 定義上の既定ピン: `RenderInstance`
-- **設定と既定値:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Frame (-1 = time) `frame` (`float`): `-1`
-  - Columns `columns` (`int`): `1`
-  - Rows `rows` (`int`): `1`
-  - Frames / second `fps` (`float`): `12`
-  - Animate `playing` (`bool`): `true`
-  - Billboard `billboard` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-
-<span id="node-spritecomposition"></span>
-#### スプライト合成
-
-`SpriteComposition` — 複数パーツからなるスプライト構成を使います。
-
-- **入力:** Tint `tint`: `FloatX4`
-- **出力:** 定義上の既定ピン: `RenderInstance`
-- **設定と既定値:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Composition data `compositionData` (`string`): `""`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-
-<span id="node-spritedraw"></span>
-#### スプライト描画
-
-`SpriteDraw` — ホストエンジンのリソースを使ってスプライト描画を要求します。
-
-- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
-- **出力:** 定義上の既定ピン: `RenderInstance`
-- **設定と既定値:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Frame (-1 = time) `frame` (`float`): `0`
-  - Columns `columns` (`int`): `1`
-  - Rows `rows` (`int`): `1`
-  - Frames / second `fps` (`float`): `12`
-  - Animate `playing` (`bool`): `false`
-  - Billboard `billboard` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
 
 <span id="family-group-ribbon"></span>
 ### リボン
@@ -2736,7 +2672,7 @@ title: 標準ノード図鑑
 
 `CpuParticleGetMeshInfo` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
-- **入力:** Mesh `mesh`: `ProceduralModel`
+- **入力:** Mesh `mesh`: `Model`
 - **出力:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
 
 <span id="node-cpuparticleid"></span>
@@ -2781,7 +2717,15 @@ title: 標準ノード図鑑
 `CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
-- **出力:** Mesh `value`: `ProceduralModel`
+- **出力:** Mesh `value`: `Model`
+
+<span id="node-cpuparticleinputmodel"></span>
+#### Particle Input Model
+
+`CpuParticleInputModel` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+
+- **入力:** なし
+- **出力:** Model `value`: `Model`
 
 <span id="node-cpuparticleinputsignal"></span>
 #### パーティクル Signal 入力
@@ -3450,7 +3394,7 @@ title: 標準ノード図鑑
 `ProceduralModel` — 基本形状に変形を重ね、ピボットを設定します。ダブルクリックでフローを編集し、Model Draw に接続してください。
 
 - **入力:** なし
-- **出力:** Output `value`: `ProceduralModel`
+- **出力:** Output `value`: `Model`
 
 <span id="node-proceduraltexture"></span>
 #### プロシージャルテクスチャ

@@ -15,7 +15,7 @@ internal static class Issue71E2EFixtures
         Directory.CreateDirectory(outputDirectory);
         var undo = new UndoRedoManager();
         var workspace = new GraphWorkspaceViewModel(undo);
-        var draw = workspace.CreateNode(new GraphNodeKind("ModelDraw"));
+        var draw = workspace.CreateNode(DrawJson.EngineModelKind);
         var resourceId = Guid.NewGuid();
         workspace.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Sphere.Sphere"));
 

@@ -182,8 +182,7 @@ internal static class SpawnablePackageBinaryTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         void Draw(string asset)
         {
-            var draw = graph.CreateNode(new("ModelDraw"));
-            graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement(asset));
+            var draw = DrawJson.PlacedModel(graph, asset).Placement;
             var position = graph.CreateNode(GraphNodeKind.FloatX3);
             Require(graph.TryConnectNodes(position, draw, out _, "position"),
                 "Could not connect the render fixture's runtime position.");
@@ -201,7 +200,7 @@ internal static class SpawnablePackageBinaryTests
         graph.NavigateToGraph(0);
         var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
         using var rootRender = JsonDocument.Parse(package.RootRenderConfiguration);
-        Require(rootRender.RootElement.GetProperty("nodes").GetArrayLength() == 2 &&
+        Require(rootRender.RootElement.GetProperty("cpuParticles").GetArrayLength() == 2 &&
             !rootRender.RootElement.GetRawText().Contains("Sphere", StringComparison.Ordinal) &&
             package.RootGpuContainers.Select(node => node.Id).SequenceEqual([rootGpu]) &&
             package.Templates.Single().GpuContainers.Select(node => node.Id).SequenceEqual([childGpu]),
@@ -218,14 +217,10 @@ internal static class SpawnablePackageBinaryTests
         void VerifySourceIds(byte[] render, byte[] bytecode, Guid expectedGpu, byte[] otherBytecode)
         {
             using var scene = JsonDocument.Parse(render);
-            foreach (var draw in scene.RootElement.GetProperty("nodes").EnumerateArray())
-            {
-                var input = draw.GetProperty("inputs").EnumerateArray()
-                    .Single(item => item.GetProperty("id").GetString() == "position");
-                var source = input.GetProperty("sourceNodeId").GetGuid();
-                Require(bytecode.AsSpan().IndexOf(source.ToByteArray(bigEndian: true)) >= 0,
-                    "Render binding references a source missing from its own runtime program.");
-            }
+            foreach (var draw in scene.RootElement.GetProperty("cpuParticles").EnumerateArray())
+                foreach (var row in draw.GetProperty("drawMatrixRowNodeIds").EnumerateArray())
+                    Require(bytecode.AsSpan().IndexOf(row.GetGuid().ToByteArray(bigEndian: true)) >= 0,
+                        "Render binding references a source missing from its own runtime program.");
             var transform = scene.RootElement.GetProperty("gpuDrawTransforms").EnumerateArray().Single();
             var rows = transform.GetProperty("rowNodeIds").EnumerateArray()
                 .Select(row => row.GetGuid().ToByteArray(bigEndian: true)).ToArray();
@@ -315,8 +310,7 @@ internal static class SpawnablePackageBinaryTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var signal = graph.CreateNode(GraphNodeKind.Signal);
         var rootPosition = graph.CreateNode(GraphNodeKind.FloatX3);
-        var rootDraw = graph.CreateNode(new("ModelDraw"));
-        graph.SetParameter(rootDraw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
+        var (rootDraw, _, rootPlacement) = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube");
         var material = new EngineAsset("/Game/FX/ModelMaterial", "Godot material", "material", "Godot", Materials:
             [new(0, "/Game/FX/ModelMaterial", "Godot material",
                 [new("strength", "scalar", JsonSerializer.SerializeToElement(0.75)),
@@ -326,7 +320,7 @@ internal static class SpawnablePackageBinaryTests
         {
             graph.AssignRenderMaterial(rootDraw, material, 0);
         }
-        Require(graph.TryConnectNodes(rootPosition, rootDraw, out _, "position"),
+        Require(graph.TryConnectNodes(rootPosition, rootPlacement, out _, "position"),
             "Could not connect the adapter fixture's root constant position.");
 
         var spawnable = graph.CreateNode(GraphNodeKind.SpawnableGroup);
@@ -337,8 +331,7 @@ internal static class SpawnablePackageBinaryTests
         graph.SetParameter(lifeTime, "seconds", JsonSerializer.SerializeToElement(2d));
         var time = graph.CreateNode(GraphNodeKind.Time);
         var vector = graph.CreateNode(new("ScalarToVector3"));
-        var templateDraw = graph.CreateNode(new("ModelDraw"));
-        graph.SetParameter(templateDraw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
+        var (templateDraw, _, templatePlacement) = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube");
         if (includeMaterials)
         {
             graph.AssignRenderMaterial(templateDraw, material, 0);
@@ -347,7 +340,7 @@ internal static class SpawnablePackageBinaryTests
                 "Could not connect the material fixture's child-local strength.");
         }
         Require(graph.TryConnectNodes(time, vector, out _, "a") &&
-            graph.TryConnectNodes(vector, templateDraw, out _, "position"),
+            graph.TryConnectNodes(vector, templatePlacement, out _, "position"),
             "Could not connect the adapter fixture's template time-to-position chain.");
         Guid? gpuNodeId = null;
         if (includeGpu) gpuNodeId = graph.CreateNode(new("GpuParticle")).Id;

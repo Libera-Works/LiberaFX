@@ -40,25 +40,30 @@ public static class DirectDrawTests
         }
         if (card == "model")
         {
-            var renderer = Node("CpuParticleModelDraw", 720, 80) with
+            // The Model card draws the Engine Model wired to its Model pin.
+            draw = draw with { ChildGraph = DirectDrawSchema.CreateModelChild(out var modelPin, out _) };
+            var model = Node("EngineModel", 80, 300) with
             {
                 Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(Cube))]
             };
-            renderer = RenderGraphSchema.WithDefault(renderer);
-            draw = draw with { ChildGraph = new([renderer], []) };
+            var matrixNode = MatrixNode();
+            return new([matrixNode, model, draw], [new(matrixNode.Id, draw.Id, "drawMatrix", "value"),
+                new(model.Id, draw.Id, modelPin, "value")]);
         }
-        var matrix = Node("MatrixCompose", 80, 80) with
+        var matrix = MatrixNode();
+        if (points is null) return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
+        var ribbonCard = draw.ChildGraph!.Nodes.Single();
+        return new([matrix, points, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
+            new(points.Id, draw.Id, CpuParticleSchema.PortId(ribbonCard.Id), null)]);
+    }
+
+    private static GraphNodeSnapshot MatrixNode() => Node("MatrixCompose", 80, 80) with
         {
             // Translation (1, 2, 3) in each row's w: the Draw Matrix maps column vectors.
             Parameters = [new("row0", "vector4", JsonSerializer.SerializeToElement(new double[] { 1, 0, 0, 1 })),
                 new("row1", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 1, 0, 2 })),
                 new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))]
         };
-        if (points is null) return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
-        var ribbonCard = draw.ChildGraph!.Nodes.Single();
-        return new([matrix, points, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
-            new(points.Id, draw.Id, CpuParticleSchema.PortId(ribbonCard.Id), null)]);
-    }
 
     public static void Run()
     {

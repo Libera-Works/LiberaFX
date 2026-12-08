@@ -18,7 +18,7 @@ internal static class ResourceIdentityExportTests
         var id = Guid.NewGuid();
         var nodeId = Guid.NewGuid();
         var binding = new OpaqueBinding("unreal.object-path", "/Game/New/New.New");
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var embedded = new EmbeddedResourceIdentities(1, [new("assetPath", id)], []);
         var node = new GraphNodeSnapshot(nodeId, definition.Kind, "Model", 0, 0,
             definition.PortType, definition.PortCategory, Parameters:
@@ -30,16 +30,13 @@ internal static class ResourceIdentityExportTests
         var floatDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float);
         var source = new GraphNodeSnapshot(Guid.NewGuid(), floatDefinition.Kind, "Value", 0, 0,
             floatDefinition.PortType, floatDefinition.PortCategory);
-        var graph = new GraphSnapshot([node, source], []);
+        var graph = DrawJson.WithDirectDraw(new GraphSnapshot([node, source], []), nodeId);
         GraphValidator.ValidateDocument(graph);
-        var project = new LiberaFxProjectDocument
-        {
-            FormatVersion = 1,
-            Nodes = [new(nodeId, node.Name, node.Kind.Value, node.X, node.Y, Parameters: node.Parameters),
-                new(source.Id, source.Name, source.Kind.Value, source.X, source.Y)],
-            Connections = []
-        };
-        using var serialized = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(project));
+        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        using var serialized = new MemoryStream();
+        new ProjectFileService().SaveAsync(serialized, workspace).GetAwaiter().GetResult();
+        serialized.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(serialized).GetAwaiter().GetResult().Graph;
         Require(GraphSnapshot.ContentEquals(graph, loaded), "Opaque identity metadata did not survive project loading.");
         var original = JsonSerializer.Serialize(loaded);
@@ -59,7 +56,7 @@ internal static class ResourceIdentityExportTests
         Require(root.GetProperty("project").GetProperty("projectId").GetGuid() == target.ProjectId, "Project scope");
         Require(root.GetProperty("uses")[0].GetProperty("resourceId").GetGuid() == id, "Original UUID");
         Require(root.GetProperty("uses")[0].GetProperty("binding").GetProperty("value").GetString() == binding.Value, "Explicit binding");
-        Require(root.GetProperty("renderConfiguration").GetProperty("nodes")[0].GetProperty("assetPath").GetString() == binding.Value, "Compiled render delivery");
+        Require(root.GetProperty("renderConfiguration").GetProperty("cpuParticles")[0].GetProperty("model").GetProperty("assetPath").GetString() == binding.Value, "Compiled render delivery");
         Require(root.GetProperty("bytecode").GetBytesFromBase64().Length > 0, "Compiled bytecode");
         Require(root.GetProperty("evidence").GetString() == "caller-supplied-snapshot-not-live", "Snapshot provenance");
         Require(original == JsonSerializer.Serialize(loaded), "Export mutated the original graph.");
@@ -77,10 +74,10 @@ internal static class ResourceIdentityExportTests
         {
             Uses = [new(nodeId, "assetPath", Guid.NewGuid())]
         }, target, probe), "Conflicting metadata");
-        Reject(() => ResourceIdentityExport.CreateManifest(new GraphSnapshot([node with
+        Reject(() => ResourceIdentityExport.CreateManifest(DrawJson.WithDirectDraw(new GraphSnapshot([node with
         {
             Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old"))]
-        }], []), map, target, probe), "Legacy path cannot silently become portable");
+        }], []), nodeId), map, target, probe), "Legacy path cannot silently become portable");
 
         var mappedLfxp = ResourceIdentityExport.CompileMappedBinary(loaded, map, target, probe);
         var pkg = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Deserialize(mappedLfxp);

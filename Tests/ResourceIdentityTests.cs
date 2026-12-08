@@ -36,7 +36,7 @@ internal static class ResourceIdentityTests
         ]);
         var schema = RenderNodeSchema.Encode(asset);
         var pin = RenderNodeSchema.Describe(schema).Single().Id;
-        var modelDef = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var modelDef = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var sourceDef = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float);
         var source = new GraphNodeSnapshot(sourceId, sourceDef.Kind, "Source", 0, 0,
             sourceDef.PortType, sourceDef.PortCategory);
@@ -47,7 +47,7 @@ internal static class ResourceIdentityTests
                 new("materialSchema", "string", JsonSerializer.SerializeToElement(schema)),
                 new(pin, "float", JsonSerializer.SerializeToElement(0.85))
             ]);
-        var graph = new GraphSnapshot([source, node], [new(sourceId, nodeId, pin)]);
+        var graph = DrawJson.WithDirectDraw(new GraphSnapshot([source, node], [new(sourceId, nodeId, pin)]), nodeId);
         var document = new ResourceIdentityDocument(1,
         [
             new(modelA, "model", "Model A"), new(modelB, "model", "Model B"),
@@ -98,10 +98,8 @@ internal static class ResourceIdentityTests
         probe.ActualKind = null;
 
         var before = JsonSerializer.Serialize(graph);
-        using var legacy = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph, 1));
-        using var mapped = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph, 1, new ResourceIdentityRenderContext(resolverA)));
-        var oldNode = legacy.RootElement.GetProperty("nodes")[0];
-        var newNode = mapped.RootElement.GetProperty("nodes")[0];
+        var oldNode = DrawJson.Draws(graph).Single().GetProperty("model");
+        var newNode = DrawJson.Draws(graph, new ResourceIdentityRenderContext(resolverA)).Single().GetProperty("model");
         Require(oldNode.GetProperty("assetPath").GetString() == oldPath, "Legacy path");
         Require(newNode.GetProperty("assetPath").GetString() == sharedPath, "Resolved path");
         Require(newNode.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/Materials/New.New", "Material path");
@@ -119,7 +117,7 @@ internal static class ResourceIdentityTests
                 new(ResourceIdentityExport.EmbeddedParameterId, ResourceIdentityExport.EmbeddedParameterType,
                     JsonSerializer.SerializeToElement(embedded))]
         };
-        var embeddedGraph = graph with { Nodes = [source, embeddedNode] };
+        var embeddedGraph = graph with { Nodes = graph.Nodes.Select(item => item.Id == nodeId ? embeddedNode : item).ToArray() };
         GraphValidator.ValidateDocument(embeddedGraph);
         var embeddedBefore = JsonSerializer.Serialize(embeddedGraph);
         var materialBinding = document.ResourceBindings.Single(item => item.Project == projectA && item.ResourceId == material).Binding;
@@ -134,8 +132,8 @@ internal static class ResourceIdentityTests
         var embeddedMap = document with { Uses = [], ParameterUses = [] };
         using var manifest = JsonDocument.Parse(ResourceIdentityExport.CreateManifest(embeddedGraph, embeddedMap,
             projectA, new ResourceIdentitySnapshotProbe(snapshot)));
-        var manifestInput = manifest.RootElement.GetProperty("renderConfiguration").GetProperty("nodes")[0]
-            .GetProperty("inputs").EnumerateArray().Single(item => item.GetProperty("id").GetString() == pin);
+        var manifestInput = manifest.RootElement.GetProperty("renderConfiguration").GetProperty("cpuParticles")[0]
+            .GetProperty("model").GetProperty("inputs").EnumerateArray().Single(item => item.GetProperty("id").GetString() == pin);
         Require(manifest.RootElement.GetProperty("parameterUses")[0].GetProperty("parameterId").GetGuid() == parameter &&
             manifestInput.GetProperty("sourceNodeId").GetGuid() == sourceId &&
             manifestInput.GetProperty("defaults")[0].GetDouble() == 0.85 &&
@@ -155,14 +153,14 @@ internal static class ResourceIdentityTests
             ResourceResolutionStatus.Unregistered, "Parameter requires explicit mapping");
         try
         {
-            _ = RenderProgramBindings.CreateScene(graph, 1,
+            _ = DrawJson.Draws(graph,
                 new ResourceIdentityRenderContext(new ResourceIdentityResolver(withoutParameter, projectA, probe)));
             throw new Exception("Unregistered parameter was silently delivered.");
         }
         catch (InvalidDataException) { }
         try
         {
-            _ = RenderProgramBindings.CreateScene(graph, 1, new ResourceIdentityRenderContext(resolverB));
+            _ = DrawJson.Draws(graph, new ResourceIdentityRenderContext(resolverB));
             throw new Exception("Different project silently reused a binding.");
         }
         catch (InvalidDataException) { }

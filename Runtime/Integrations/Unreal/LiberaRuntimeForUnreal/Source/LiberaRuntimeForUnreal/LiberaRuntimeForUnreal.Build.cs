@@ -23,7 +23,7 @@ public class LiberaRuntimeForUnreal : ModuleRules
             Path.Combine(ModuleDirectory, "Private", "Transport")
         });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "LiberaRuntimeCore", "LiberaGpuRuntime" });
-        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Json" });
+        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Json", "MeshDescription", "StaticMeshDescription" });
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "Slate", "SlateCore", "ProceduralMeshComponent" });
         var supportsEditorTransport =

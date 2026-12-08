@@ -138,6 +138,8 @@
   "Editor.Node.CpuParticleSpriteDraw": "CPU Sprite Renderer",
   "Editor.Node.EngineMaterial": "Engine Material",
   "EngineMaterial.Description": "Bind an engine material asset and its dynamic parameters to a renderer Material input.",
+  "Editor.Node.EngineModel": "Engine Model",
+  "EngineModel.Description": "Bind an engine model asset, its material slots and dynamic parameters to a renderer Model input. A Model input also takes a Procedural Model.",
   "Editor.Node.CpuParticleStageEvent": "CPU Stage Event",
   "Editor.Node.CpuParticlePosition": "Particle Position",
   "Editor.Node.CpuParticleVelocity": "Particle Velocity",
@@ -176,6 +178,7 @@
   "Editor.Node.CpuParticleEmitterInput": "Emitter Input",
   "Editor.Node.CpuParticleInputMesh": "Particle Input Mesh",
   "Editor.Node.CpuParticleInputMaterial": "Particle Input Material",
+  "Editor.Node.CpuParticleInputModel": "Particle Input Model",
   "Editor.Node.CpuParticleGetMeshInfo": "Get Mesh Info",
   "Editor.Node.CpuParticleInputFloat": "Particle Input Float",
   "Editor.Node.CpuParticleOutputFloat": "Particle Output Float",
@@ -249,5 +252,5 @@
   "Particle.MaterialLinks.ClearStale": "Clear unused links",
   "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time.",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
-  "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData)."
+  "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData)."
 }

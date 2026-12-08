@@ -1,72 +1,6 @@
 #include "LiberaEditorPreviewSession.h"
 #include "LiberaEditorPreviewSessionDetail.h"
 
-    UMaterial* GetBuiltinCpuParticlePreviewMaterial(bool additive)
-    {
-        static TStrongObjectPtr<UMaterial> cached[2];
-        const int32 idx = additive ? 1 : 0;
-        if (cached[idx].IsValid()) return cached[idx].Get();
-        auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
-        material->MaterialDomain = MD_Surface;
-        material->BlendMode = additive ? BLEND_Additive : BLEND_Translucent;
-        material->SetShadingModel(MSM_Unlit);
-        material->TwoSided = true;
-        material->TranslucencyPass = MTP_BeforeDOF;
-        const auto addExpr = [material]<typename T>()
-        {
-            auto* expr = NewObject<T>(material);
-            material->GetExpressionCollection().AddExpression(expr);
-            expr->Material = material;
-            expr->UpdateMaterialExpressionGuid(true, false);
-            return expr;
-        };
-        auto* uv = addExpr.operator()<UMaterialExpressionTextureCoordinate>();
-        auto* rect = addExpr.operator()<UMaterialExpressionVectorParameter>();
-        rect->ParameterName = TEXT("AtlasRect");
-        rect->DefaultValue = FLinearColor(0, 0, 1, 1);
-        auto* offset = addExpr.operator()<UMaterialExpressionComponentMask>();
-        offset->R = true; offset->G = true; offset->B = false; offset->A = false;
-        offset->Input.Connect(5, rect);
-        auto* size = addExpr.operator()<UMaterialExpressionComponentMask>();
-        size->R = false; size->G = false; size->B = true; size->A = true;
-        size->Input.Connect(5, rect);
-        auto* scaled = addExpr.operator()<UMaterialExpressionMultiply>();
-        scaled->A.Connect(0, uv); scaled->B.Connect(0, size);
-        auto* shifted = addExpr.operator()<UMaterialExpressionAdd>();
-        shifted->A.Connect(0, scaled); shifted->B.Connect(0, offset);
-        auto* texture = addExpr.operator()<UMaterialExpressionTextureSampleParameter2D>();
-        texture->ParameterName = TEXT("Texture");
-        texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-        texture->AutoSetSampleType();
-        texture->Coordinates.Connect(0, shifted);
-        auto* instanceColor = addExpr.operator()<UMaterialExpressionPerInstanceCustomData3Vector>();
-        instanceColor->DataIndex = 0;
-        instanceColor->ConstDefaultValue = FLinearColor::White;
-        // Render Graph sprites (#94) are a per-view dynamic mesh: colour arrives as
-        // vertex colour and instance data falls back to white. ISM quads keep
-        // white vertex colour, so both paths multiply correctly.
-        auto* vertexColor = addExpr.operator()<UMaterialExpressionVertexColor>();
-        auto* tinted = addExpr.operator()<UMaterialExpressionMultiply>();
-        tinted->A.Connect(0, texture); tinted->B.Connect(0, instanceColor);
-        auto* rgb = addExpr.operator()<UMaterialExpressionMultiply>();
-        rgb->A.Connect(0, tinted); rgb->B.Connect(0, vertexColor);
-        auto* instanceAlpha = addExpr.operator()<UMaterialExpressionPerInstanceCustomData>();
-        instanceAlpha->DataIndex = 3;
-        instanceAlpha->ConstDefaultValue = 1.0f;
-        auto* instanceTinted = addExpr.operator()<UMaterialExpressionMultiply>();
-        instanceTinted->A.Connect(4, texture); instanceTinted->B.Connect(0, instanceAlpha);
-        auto* alpha = addExpr.operator()<UMaterialExpressionMultiply>();
-        alpha->A.Connect(0, instanceTinted); alpha->B.Connect(4, vertexColor);
-        material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
-        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
-        auto needsRecompile = false;
-        material->UpdateCachedExpressionData();
-        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
-        material->PostEditChange();
-        cached[idx].Reset(material);
-        return material;
-    }
-
     FLiberaEditorPreviewSession::FLiberaEditorPreviewSession() = default;
 FLiberaEditorPreviewSession::~FLiberaEditorPreviewSession() = default;
 
@@ -547,8 +481,7 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         effect->RegisterComponent();
         effect->HostUnitsPerMetre = previewUnitsPerMetre;
         effect->bUseSharedSimulation = false;
-        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), GetBuiltinCpuParticlePreviewMaterial(true)});
-        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), GetBuiltinCpuParticlePreviewMaterial(false)});
+        // Sprites draw with the plugin's own sprite materials (M_LiberaSprite_Alpha/Additive).
         effect->AssetBindings.Add({TEXT("builtin:unlit-color"), CreatePreviewColorMaterial()});
         previewCamera.Reset(NewObject<UCameraComponent>(actor, NAME_None, RF_Transient));
         previewCamera->SetupAttachment(rootComponent);

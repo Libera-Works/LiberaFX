@@ -92,7 +92,7 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_render_create_model", Destructive = false, OpenWorld = false)]
-    [Description("Fetch a model's actual assigned material schema and add a model draw node with dynamic scalar/vector pins and texture properties, without replacing existing graph nodes.")]
+    [Description("Fetch a model's actual assigned material schema and add an Engine Model node (dynamic scalar/vector pins and texture properties) wired to a new Direct Draw's Model renderer, without replacing existing graph nodes. Returns the Engine Model id.")]
     public static async Task<string> CreateModel(ActiveGraphProvider graph, PreviewAssetStore assets,
         [Description("Model object path from libera_assets_search.")] string path,
         [Description("Optional horizontal graph coordinate.")] double? x = null,
@@ -104,7 +104,7 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_render_create_sprite", Destructive = false, OpenWorld = false)]
-    [Description("Create a textured sprite or sprite-animation node. Uses local atlas metadata by default; fps=0 creates a static sprite. Existing graph content is preserved.")]
+    [Description("Create a Direct Draw sprite: the built-in sprite material with the texture, playing the atlas grid. Uses local atlas metadata by default; fps=0 shows one still cell. Existing graph content is preserved. Returns the Direct Draw id.")]
     public static async Task<string> CreateSprite(ActiveGraphProvider graph, PreviewAssetStore assets,
         AssetMetadataStore metadata,
         [Description("Texture object path from libera_assets_search.")] string path,

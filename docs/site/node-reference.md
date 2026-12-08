@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 337 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 335 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,10 +50,10 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (9)](#family-14)
+  - [Rendering (6)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
-  - [CPU Particles (58)](#family-group-cpu-particles)
+  - [CPU Particles (59)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -2291,13 +2291,10 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — Draws a model at each live CPU particle. Pick the model and its materials in the Inspector. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
+`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
 
-- **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Implicit definition port: `Float`
-- **Settings and defaults:**
-  - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
+- **Inputs:** Model `model`: `Model`, Material `material`: `Material`
+- **Outputs:** None
 
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
@@ -2331,20 +2328,16 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-modeldraw"></span>
-#### Model Draw
+<span id="node-enginemodel"></span>
+#### Engine Model
 
-`ModelDraw` — Submit a model draw using resources bound in the host engine.
+`EngineModel` — Bind an engine model asset, its material slots and dynamic parameters to a renderer Model input. A Model input also takes a Procedural Model.
 
-- **Inputs:** Procedural Model `proceduralModel`: `ProceduralModel`, Material `proceduralMaterial`: `Material`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
-- **Outputs:** Implicit definition port: `RenderInstance`
+- **Inputs:** None
+- **Outputs:** Model `value`: `Model`
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
 
 <span id="node-ribbondraw"></span>
 #### Ribbon Draw
@@ -2365,63 +2358,6 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
   - Repeat UV `repeat` (`bool`): `false`
   - Repeat length `repeatLength` (`float`): `1`
   - Additive (GPU particles) `additive` (`bool`): `false`
-
-<span id="node-spriteanimation"></span>
-#### Sprite Animation
-
-`SpriteAnimation` — Select a frame from an authored sprite animation.
-
-- **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
-- **Outputs:** Implicit definition port: `RenderInstance`
-- **Settings and defaults:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Frame (-1 = time) `frame` (`float`): `-1`
-  - Columns `columns` (`int`): `1`
-  - Rows `rows` (`int`): `1`
-  - Frames / second `fps` (`float`): `12`
-  - Animate `playing` (`bool`): `true`
-  - Billboard `billboard` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-
-<span id="node-spritecomposition"></span>
-#### Sprite Composition
-
-`SpriteComposition` — Use an authored multi-part sprite composition.
-
-- **Inputs:** Tint `tint`: `FloatX4`
-- **Outputs:** Implicit definition port: `RenderInstance`
-- **Settings and defaults:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Composition data `compositionData` (`string`): `""`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-
-<span id="node-spritedraw"></span>
-#### Sprite Draw
-
-`SpriteDraw` — Submit a sprite draw using host-engine resources.
-
-- **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
-- **Outputs:** Implicit definition port: `RenderInstance`
-- **Settings and defaults:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
-  - Scale `scale` (`vector3`): `[1, 1, 1]`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Frame (-1 = time) `frame` (`float`): `0`
-  - Columns `columns` (`int`): `1`
-  - Rows `rows` (`int`): `1`
-  - Frames / second `fps` (`float`): `12`
-  - Animate `playing` (`bool`): `false`
-  - Billboard `billboard` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
 
 <span id="family-group-ribbon"></span>
 ### Ribbon
@@ -2736,7 +2672,7 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
 
 `CpuParticleGetMeshInfo` — Reads the current particle's attribute in a CPU Spawn/Update graph. Values belong to this particle, not a system-global sequence.
 
-- **Inputs:** Mesh `mesh`: `ProceduralModel`
+- **Inputs:** Mesh `mesh`: `Model`
 - **Outputs:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
 
 <span id="node-cpuparticleid"></span>
@@ -2781,7 +2717,15 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
 `CpuParticleInputMesh` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
-- **Outputs:** Mesh `value`: `ProceduralModel`
+- **Outputs:** Mesh `value`: `Model`
+
+<span id="node-cpuparticleinputmodel"></span>
+#### Particle Input Model
+
+`CpuParticleInputModel` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+
+- **Inputs:** None
+- **Outputs:** Model `value`: `Model`
 
 <span id="node-cpuparticleinputsignal"></span>
 #### Particle Input Signal
@@ -3450,7 +3394,7 @@ This reference covers 337 built-in authoring definitions. Some typed variants ar
 `ProceduralModel` — Choose a shape, stack modifiers and set its pivot. Double-click to edit the Flow, then connect to Model Draw.
 
 - **Inputs:** None
-- **Outputs:** Output `value`: `ProceduralModel`
+- **Outputs:** Output `value`: `Model`
 
 <span id="node-proceduraltexture"></span>
 #### Procedural Texture

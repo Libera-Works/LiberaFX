@@ -194,7 +194,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
-            "generated-sprite", "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-fields", "generated-mask" })
+            "generated-ribbon", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             GraphNodeViewModel? owner = null;
@@ -295,43 +295,18 @@ internal static class Fluid2DAuthoringTests
                     }
                 }], requireValid: true);
             }
-            if (mode is "generated-sprite" or "generated-ribbon")
+            if (mode is "generated-ribbon")
             {
-                var draw = scope.CreateNode(new(mode == "generated-sprite" ? "SpriteDraw" : "RibbonDraw"));
+                var draw = scope.CreateNode(new("RibbonDraw"));
                 scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
-                if (mode == "generated-sprite")
-                {
-                    scope.SetParameter(draw, "scale", JsonSerializer.SerializeToElement(new[] { 100d, 100d, 100d }));
-                    scope.SetParameter(draw, "billboard", JsonSerializer.SerializeToElement(false));
-                }
-                else
-                {
-                    var points = scope.CreateNode(new("RibbonPointList"));
-                    scope.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
-                        "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
-                    Require(scope.TryConnectNodes(points, draw, out var error, targetPortId: "points"),
-                        error ?? "Cannot connect the generated Ribbon point source.");
-                }
+                var points = scope.CreateNode(new("RibbonPointList"));
+                scope.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
+                    "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
+                Require(scope.TryConnectNodes(points, draw, out var error, targetPortId: "points"),
+                    error ?? "Cannot connect the generated Ribbon point source.");
                 GpuParticleEditorService.Apply(scope, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath", "ColorOutput")
-                }], requireValid: true);
-            }
-            if (mode.StartsWith("generated-material", StringComparison.Ordinal))
-            {
-                var draw = scope.CreateNode(new("ModelDraw"));
-                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/GeneratedMesh.GeneratedMesh"));
-                scope.SetParameter(draw, "scale", JsonSerializer.SerializeToElement(new[] { 1d, 1d, 1d }));
-                var asset = new EngineAsset("/Game/LiberaTests/GeneratedMesh.GeneratedMesh", "Generated test mesh", "model", "Unreal", Materials:
-                    [new(0, "/Game/LiberaTests/GeneratedMaterial.GeneratedMaterial", "Generated test material",
-                        [new("FluidTexture", "texture", JsonSerializer.SerializeToElement(""))])]);
-                RenderNodeAuthoring.AssignAsset(scope, draw, asset);
-                var schema = RenderNodeSchema.Encode(asset);
-                var parameter = RenderNodeSchema.Describe(schema).Single().Id;
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
-                {
-                    Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, parameter,
-                        mode.EndsWith("-fields", StringComparison.Ordinal) ? "FieldOutput" : mode.EndsWith("-dye", StringComparison.Ordinal) ? "DyeOutput" : "ColorOutput")
                 }], requireValid: true);
             }
             if (mode is "generated-fields" or "generated-mask")
@@ -386,8 +361,10 @@ internal static class Fluid2DAuthoringTests
             Require(graph.History.Undo() && GpuParticleEditorService.ReadState(graph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
                 "Force nodes must support Undo/Redo.");
             var before = graph.CreateSnapshot();
-            var draw = graph.CreateNode(new("SpriteDraw"));
+            var draw = graph.CreateNode(new("RibbonDraw"));
             graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
+            var drawPoints = graph.CreateNode(new("RibbonPointList"));
+            Require(graph.TryConnectNodes(drawPoints, draw, out _, targetPortId: "points"), "The generated Ribbon needs points.");
             GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
             var package = SpawnableGroupPackage.Compile(snapshot);

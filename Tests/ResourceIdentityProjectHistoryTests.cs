@@ -59,7 +59,7 @@ internal static class ResourceIdentityProjectHistoryTests
 
         // A pre-identity project remains references-first: a legacy path is retained verbatim
         // and does not become an ID or a binding merely because it looks like an engine path.
-        var legacyDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "ModelDraw");
+        var legacyDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var legacyId = Guid.NewGuid();
         var legacyNode = new LiberaFx.Models.Project.LiberaFxProjectNode(legacyId, "Model",
             legacyDefinition.Kind.Value, 0, 0, Parameters:

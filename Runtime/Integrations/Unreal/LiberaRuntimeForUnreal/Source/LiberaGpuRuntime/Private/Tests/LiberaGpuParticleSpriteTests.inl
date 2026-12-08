@@ -34,8 +34,7 @@ bool FLiberaGpuParticleSpriteTest::RunTest(const FString &parameters)
             return false;
         }
         const auto bundle = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("delivery"));
-        bundle->GetObjectField(TEXT("resourceAssetPaths"))
-            ->SetStringField(TEXT("billboardTexture"), texture->GetPathName());
+        // Sprites take their texture from their material: the diagnostic raster below samples the atlas itself.
         FString source;
         FJsonSerializer::Serialize(bundle.ToSharedRef(), TJsonWriterFactory<>::Create(&source));
         auto asset = NewObject<ULiberaGpuEffectAsset>();

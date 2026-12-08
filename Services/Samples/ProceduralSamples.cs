@@ -39,12 +39,12 @@ public static class ProceduralSamples
         var model = Producer("ProceduralModel", modelRecipe, 0);
         var texture = Producer("ProceduralTexture", textureRecipe, 250);
         var material = Producer("ProceduralMaterial", materialRecipe, 500);
-        var drawDefinition = GraphNodeDefinition.All.Single(d => d.TypeName == "ModelDraw");
-        var draw = new GraphNodeSnapshot(Guid.NewGuid(), drawDefinition.Kind, name + " Draw", 430, 100,
-            drawDefinition.PortType, drawDefinition.PortCategory);
+        // A Direct Draw's Model renderer draws the Procedural Model coloured by the Procedural Material.
+        var draw = DirectDrawAuthoring.Node(DirectDrawSchema.KindName, name + " Draw", 430, 100,
+            child: DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin));
         return new([model, texture, material, draw],
-        [new(model.Id, draw.Id, "proceduralModel", "value"), new(texture.Id, material.Id, "texture0", "value"),
-            new(material.Id, draw.Id, "proceduralMaterial", "value")]) { AutoDestroyWhenIdle = false };
+        [new(model.Id, draw.Id, modelPin, "value"), new(texture.Id, material.Id, "texture0", "value"),
+            new(material.Id, draw.Id, materialPin, "value")]) { AutoDestroyWhenIdle = false };
     }
     private static ProceduralModifier Modifier(int kind, int axis, float[] values, uint flags)
     {

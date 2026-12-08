@@ -104,7 +104,7 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
     FString expectedMaterial;
     if (FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedMaterial="), expectedMaterial))
     {
-        auto expectedBlend = expectedMaterial == TEXT("builtin:unlit-additive") ?
+        auto expectedBlend = expectedMaterial == TEXT("builtin:default-sprite-additive") ?
             ELiberaGpuBillboardBlend::Additive : ELiberaGpuBillboardBlend::Alpha;
         float expectedSizeScale = 1;
         FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedSizeScale="), expectedSizeScale);

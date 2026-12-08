@@ -65,7 +65,7 @@ advanced support to GPU kernels.
 | Playback controls | Timeline and workspace transport | Play, pause, seek, or step. Use the engine connection status to distinguish moving the playhead from successfully displaying a frame in an engine. |
 | Color editor | Open a color control in the inspector | Edit color channels and alpha. Editable color curves, where exposed, are opened from the corresponding curve control. |
 | GPU workspace | Double-click a GPU Particle node | Edit Spawn and Update kernels or billboard settings. See [GPU Particle Authoring](gpu-particles.md) for the separate workflow. |
-| Procedural workspace | Double-click a Procedural Model, Texture or Material | Edit the producer's ordered Flow in the main window. Connect its output to Model Draw; see [Procedural resources](procedural-resources.md). |
+| Procedural workspace | Double-click a Procedural Model, Texture or Material | Edit the producer's ordered Flow in the main window. Connect its output to a Model renderer (Model or Material pin); see [Procedural resources](procedural-resources.md). |
 | Effect settings | **Effect settings** button on the root graph toolbar | Open the flyout and change **End automatically when idle**. The setting is available from the root graph, not nested graphs. |
 | Sprite Animation | **Window → Sprite Animation** | Author sprite animation and composition data using the atlas, cells, and timeline. Previewing a composition in this pane is different from drawing a compiled package in an engine. |
 | Graph Problems | **Window → Graph problems** | Review graph diagnostics while editing. Resolve missing or incompatible definitions and connections before retrying compilation. |
@@ -243,7 +243,7 @@ For loading, editing and applying the animation, follow [Animate particle textur
 
 1. Open a local source image or pick a supported texture from a connected editor. **Source dimensions** must be known to edit exact pixel rectangles.
 2. In **Cut cells**, draw or add a rectangle and refine its pixel position and size. For an evenly spaced atlas, enter its grid dimensions, enable snap if useful, and use **Fill track from grid**.
-3. Use the bottom **Timeline** to insert, reorder, and preview frames. Use **Arrange parts** if you need to layer parts and key their transforms separately. The **Frame preview** lets you review the result before applying it to the selected CPU Particle, GPU Particle or Sprite Draw.
+3. Use the bottom **Timeline** to insert, reorder, and preview frames. Use **Arrange parts** if you need to layer parts and key their transforms separately. The **Frame preview** lets you review the result before applying it to the selected CPU Particle, GPU Particle or Direct Draw. With nothing selected, it adds a new Direct Draw.
 
 ### Content and asset references
 

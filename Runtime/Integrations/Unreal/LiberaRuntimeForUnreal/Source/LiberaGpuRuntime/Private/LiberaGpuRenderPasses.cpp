@@ -1,4 +1,6 @@
-// Billboard, Fluid 2D surface and diagnostic raster passes; flow-map texture binding.
+// Diagnostic billboard, Fluid 2D surface and diagnostic raster passes; flow-map texture binding.
+// Sprites draw as engine quad instances with their material (LiberaGpuModelRenderer.cpp); the
+// billboard raster only renders particles in tests and verification.
 #include "LiberaGpuState.h"
 
 #define LIBERA_GPU_BIND_FLOWMAP_TEXTURE(Index) \

@@ -1,0 +1,46 @@
+{
+  // GPU Sprite Renderer (docs/design/sprite-materials.md): one engine quad instance per particle slot
+  // and composition part, drawn with the sprite's material. Instances holds 16 floats per instance,
+  // exactly as gpu-model-instances (three host affine rows, then color = custom data 0-3); Custom
+  // holds the system custom-data channels 4-19 (current rect, next rect, blend / frame position /
+  // frame count / phase, age / normalized age / lifetime / random). A dead or invalid slot is all zeros.
+  "schemaVersion": 1,
+  "id": "gpu-sprite-instances",
+  "version": 1,
+  "prefix": "LiberaGpuSprite",
+  "source": "GpuSpriteInstances.lsl",
+  "imports": [ "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaSpriteParticle" },
+    // OutputStride floats per particle, written by the sprite Render Graph kernel.
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    // The prepared sprite timeline records (liberafx/LbParticleSprite.h); one dummy record without one.
+    { "name": "Timeline", "kind": "buffer", "type": "float4" },
+    { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Custom", "kind": "rwBuffer", "type": "float4" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    // Output offsets: x position, y right, z up.
+    { "name": "Slots", "type": "uint4" },
+    // Output offsets: x size (2 floats), y color.
+    { "name": "MoreSlots", "type": "uint4" },
+    // x parts per particle (instances = Capacity * parts), y frame blending, z has a timeline.
+    { "name": "SpriteInfo", "type": "uint4" },
+    // 0-2: effect world to host world (affine rows); 3-5: host quad space to effect model space.
+    { "name": "Rows", "type": "float4", "arrayLength": 6 }
+  ],
+  "kernels": [
+    { "name": "Instances", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuSpriteInstances.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuSpriteInstances" }
+      }
+    }
+  }
+}

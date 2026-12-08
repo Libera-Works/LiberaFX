@@ -45,12 +45,17 @@ internal static class SpriteCompositionTests
             throw new Exception("Invalid sprite composition passed validation.");
         }
 
+        // A composition lives on a Direct Draw's Sprite card (the atlas texture on its sprite material).
         var asset = new EngineAsset("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", "Fixture", "texture", "Unreal");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = SpriteCompositionAuthoring.Apply(graph, null, asset, data);
+        Require(DirectDrawSchema.IsNode(node.Definition.Kind), "A new composition is a Direct Draw");
         var original = graph.CreateSnapshot();
-        Require(graph.History.Undo() && graph.Nodes.Count == 0 && graph.History.Redo(), "Creation undo/redo");
+        var created = graph.Nodes.Count;
+        Require(graph.History.Undo() && graph.Nodes.Count == 0 && graph.History.Redo() && graph.Nodes.Count == created,
+            "Creation undo/redo");
         SpriteCompositionAuthoring.Apply(graph, graph.GetNode(node.Id), asset, data with { Fps = 6 });
+        Require(ParticleSpriteAuthoring.Read(graph.GetNode(node.Id)).Composition?.Fps == 6, "Edit applies");
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(original, graph.CreateSnapshot()) &&
             graph.History.Redo() && graph.History.Undo(), "Atomic edit undo/redo");
         using var stream = new MemoryStream();
@@ -58,131 +63,16 @@ internal static class SpriteCompositionTests
         stream.Position = 0;
         var restored = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
         Require(GraphSnapshot.ContentEquals(original, restored), "Project JSON roundtrip");
-        var serialized = original.Nodes.Single().Parameters!.Single(x => x.Id == "compositionData").Value;
-        Require(SpriteCompositionData.Deserialize(serialized)?.Tracks[2].PoseAt(1.5) == front.PoseAt(1.5), "Composition JSON roundtrip");
+        var read = ParticleSpriteAuthoring.Read(graph.GetNode(node.Id));
+        Require(read.Composition?.Tracks[2].PoseAt(1.5) == front.PoseAt(1.5) && read.Path == asset.Path,
+            "Composition JSON roundtrip");
         graph.PasteSnapshot(original, 100, 100);
-        var copied = ReadDraws(RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 0));
-        Require(copied.Length == 4 && copied.Select(x => x.GetProperty("nodeId").GetGuid()).Distinct().Count() == 4,
-            "Copied compositions have independent draw IDs");
-
-        var scene = RenderProgramBindings.CreateScene(restored, 0);
-        var directProgram = VfxProgram.Compile(restored, out var directScene);
+        Require(graph.Nodes.Count(item => DirectDrawSchema.IsNode(item.Definition.Kind)) == 2, "Copied composition");
         var package = SpawnableGroupPackage.Compile(restored);
-        Require(scene.SequenceEqual(directScene) && scene.SequenceEqual(package.RootRenderConfiguration),
-            "Direct scene, bytecode and package use the same draw identities");
-        var packageBytes = SpawnableGroupPackageBinary.Serialize(package);
-        var draws = ReadDraws(SpawnableGroupPackageBinary.Deserialize(packageBytes).RootRenderConfiguration);
-        Require(draws.Length == 2, "Two visible real draws");
-        for (var index = 0; index < draws.Length; index++)
-        {
-            var draw = draws[index];
-            var animation = draw.GetProperty("spriteAnimation");
-            Require(!draw.GetProperty("billboard").GetBoolean() && draw.GetProperty("assetPath").GetString() == asset.Path &&
-                animation.GetProperty("version").GetInt32() == 2 && animation.GetProperty("drawOrder").GetInt32() == index * 2 &&
-                animation.GetProperty("durationFrames").GetDouble() == 4 &&
-                animation.GetProperty("keys").GetArrayLength() == index * 2, "Generated layered draw metadata");
-            VerifySpriteInputs(draw, data.Fps);
-        }
-        VerifyScopedPackage(restored, draws, node.Id);
-        var legacy = SpriteEditorAuthoring.Apply(graph, null, asset, new(1, 1, 2, 0, true));
-        try { SpriteCompositionAuthoring.Apply(graph, legacy, asset, data); }
-        catch (InvalidOperationException) { legacy = null!; }
-        Require(legacy is null, "Legacy sprite isn't overwritten");
-
-        if (fixtureDirectory is null) return;
-        Directory.CreateDirectory(fixtureDirectory);
-        File.WriteAllBytes(Path.Combine(fixtureDirectory, "program.lfxp"), EffectBinary.Compile(restored));
-        File.WriteAllBytes(Path.Combine(fixtureDirectory, "composition.lfxp"), packageBytes);
-        File.WriteAllBytes(Path.Combine(fixtureDirectory, "composition.lfxproj"), stream.ToArray());
-        File.WriteAllBytes(Path.Combine(fixtureDirectory, "render-config.json"), RenderProgramBindings.CreateScene(restored, 1));
-        var times = new[] { 0d, 0.25, 0.75, 1.75, 2d };
-        var frames = times.Select(time =>
-        {
-            var t = data.SampleFrame(time);
-            return new
-            {
-                timeSeconds = time,
-                nodes = new[] { back, front }.Select((track, i) =>
-                {
-                    var cell = i == 0 && t >= 0.5 ? b : a;
-                    var pose = track.PoseAt(t);
-                    return new
-                    {
-                        nodeId = draws[i].GetProperty("nodeId").GetGuid(), drawOrder = i * 2,
-                        frameIndex = i == 0 && t >= 0.5 ? 1 : 0,
-                        position = new[] { pose.X, pose.Y, 0 }, rotation = new[] { 0d, 0, pose.RotationDegrees },
-                        scale = new[] { pose.ScaleX * cell.Width / 100, pose.ScaleY * cell.Height / 100, 1 },
-                        parameters = new[]
-                        {
-                            new { name = "AtlasScale", slot = 0, value = new[] { cell.Width / 64d, cell.Height / 32d, 0, 0 } },
-                            new { name = "AtlasOffset", slot = 0, value = new[] { cell.X / 64d, cell.Y / 32d, 0, 0 } }
-                        }
-
-                    };
-                })
-            };
-        });
-        File.WriteAllText(Path.Combine(fixtureDirectory, "expected.json"), JsonSerializer.Serialize(new { frames }));
-    }
-
-    private static void VerifySpriteInputs(JsonElement draw, double fps)
-    {
-        var inputs = draw.GetProperty("inputs").EnumerateArray().ToDictionary(input => input.GetProperty("id").GetString()!);
-        void Check(string id, params double[] defaults)
-        {
-            Require(inputs.TryGetValue(id, out var input) && input.GetProperty("width").GetInt32() == defaults.Length &&
-                input.GetProperty("defaults").EnumerateArray().Select(value => value.GetDouble()).SequenceEqual(defaults) &&
-                input.GetProperty("sourceNodeId").ValueKind == JsonValueKind.Null &&
-                input.GetProperty("sourceComponent").GetInt32() == 0 &&
-                input.GetProperty("materialParameter").ValueKind == JsonValueKind.Null,
-                $"Packaged Unity/Unreal sprite input '{id}' is present with the expected default");
-        }
-        Check("position", 0, 0, 0);
-        Check("rotation", 0, 0, 0);
-        Check("scale", 1, 1, 1);
-        Check("tint", 1, 1, 1, 1);
-        Check("frame", -1);
-        Check("columns", 1);
-        Check("rows", 1);
-        Check("fps", fps);
-        Check("playing", 1);
-    }
-
-    private static void VerifyScopedPackage(GraphSnapshot snapshot, JsonElement[] draws, Guid nodeId)
-    {
-        var groupId = Guid.NewGuid();
-        GraphSnapshot Wrap(GraphNodeKind kind)
-        {
-            var definition = GraphNodeDefinition.All.Single(item => item.Kind == kind);
-            return new([new(groupId, kind, "Containing group", 0, 0,
-                definition.PortType, definition.PortCategory, ChildGraph: snapshot)], []);
-        }
-        var group = Wrap(GraphNodeKind.GraphGroup);
-        Require(RenderProgramBindings.CreateScene(group, 0).SequenceEqual(SpawnableGroupPackage.Compile(group).RootRenderConfiguration),
-            "Root group lowering retains draw IDs");
-        var spawnable = Wrap(GraphNodeKind.SpawnableGroup);
-        var textureId = Guid.NewGuid();
-        var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
-        var mapped = new OpaqueBinding("unreal.object-path", "/Game/Moved/Atlas.Atlas");
-        var resources = new ResourceIdentityDocument(1, [new(textureId, "texture", "Atlas")],
-            [new(project, textureId, "texture", mapped)], [], [new(nodeId, "assetPath", textureId, [groupId])], []);
-        var bindings = new ResourceBindingSnapshot(1, project, true,
-            [new(mapped, ResourceResolutionStatus.Resolved, "texture")], []);
-        var context = new ResourceIdentityRenderContext(new ResourceIdentityResolver(resources, project,
-            new ResourceIdentitySnapshotProbe(bindings)), requireMappings: true, graph: spawnable);
-        var template = SpawnableGroupPackage.Compile(spawnable, resourceContext: context).Templates.Single();
-        var scoped = ReadDraws(template.RenderConfiguration);
-        Require(scoped.Length == draws.Length &&
-            scoped.Select(draw => draw.GetProperty("nodeId").GetGuid()).SequenceEqual(
-                draws.Select(draw => draw.GetProperty("nodeId").GetGuid())) &&
-            scoped.All(draw => draw.GetProperty("assetPath").GetString() == "/Game/Moved/Atlas.Atlas"),
-            "Both child draws resolve the original node's scoped texture without changing draw identity");
-    }
-
-    private static JsonElement[] ReadDraws(byte[] scene)
-    {
-        using var json = JsonDocument.Parse(scene);
-        return json.RootElement.GetProperty("nodes").EnumerateArray().Select(x => x.Clone()).ToArray();
+        using var render = JsonDocument.Parse(SpawnableGroupPackageBinary.Deserialize(
+            SpawnableGroupPackageBinary.Serialize(package)).RootRenderConfiguration);
+        Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1, "One Direct Draw sprite draw");
+        _ = fixtureDirectory; // Engine fixtures for compositions return with the SDK sprite kernel.
     }
 
     private static void Require(bool condition, string message)

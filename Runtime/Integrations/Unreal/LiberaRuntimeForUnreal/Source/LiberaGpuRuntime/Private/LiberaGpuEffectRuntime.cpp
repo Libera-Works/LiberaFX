@@ -110,43 +110,7 @@ public:
         if (!consumer) return output;
         const auto resourceOwner = consumer->Owner;
         auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
-        for (const auto& step : State->Flow)
-        {
-            // A model step draws through engine instancing (LiberaGpuModelRenderer.cpp), not here.
-            if (!particles || step.Kind != TEXT("RenderSprite") || step.bModel || !State->Textures.IsValidIndex(step.Index) ||
-                !State->Textures[step.Index].GetTexture()) continue;
-            auto parameters = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
-            parameters->VS.ParticleData = graph.CreateSRV(particles);
-            if (consumer->Selector != 0)
-            {
-                parameters->VS.SelectedReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->ParticleReceipt));
-                parameters->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->FrameSelector));
-            }
-            parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
-            parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
-            parameters->PS.BillboardTexture = State->Textures[step.Index].GetTexture();
-            parameters->PS.TextureFlags = State->Textures[step.Index].bGenerated ? (State->Textures[step.Index].bGeneratedStraight ? 0u : State->Textures[step.Index].bGeneratedFields ? 2u : 3u) : 0u;
-            const auto* material = State->RendererMaterials.Find(step.Id);
-            if (!material) material = &State.Get();
-            parameters->PS.PixelProgram = material->PixelProgram ? material->PixelProgram->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture0 = material->PixelTextures[0] ? material->PixelTextures[0]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture1 = material->PixelTextures[1] ? material->PixelTextures[1]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture2 = material->PixelTextures[2] ? material->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture3 = material->PixelTextures[3] ? material->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelCount = material->PixelCount; parameters->PS.PixelOutput = material->PixelOutput;
-            if (resourceOwner->CustomData)
-            {
-                parameters->PS.PixelCustomData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->CustomData));
-                parameters->PS.PixelCustomStride = State->CustomFloatStride;
-            }
-            parameters->PS.PixelTime = material->PixelTime; parameters->PS.PixelEmission = material->PixelEmission;
-            parameters->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-            parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
-            AddLiberaGpuBillboardRasterPass(graph, parameters, output.ViewRect, State->Capacity, view.GetFeatureLevel(),
-                                           *State->ProfileName, step.BillboardBlend, State->RenderView(view, step),
-                                           State->SpriteBuffer(graph, step),
-                                           step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation, consumer);
-        }
+        // Sprite and model steps draw through engine instancing (LiberaGpuModelRenderer.cpp), not here.
         if (particles && consumer->Selector == 0)
         {
             // W6-2: Ribbon Draws of these particles, from the points the last step built.

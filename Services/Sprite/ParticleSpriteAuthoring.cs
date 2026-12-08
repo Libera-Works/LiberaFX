@@ -19,7 +19,7 @@ public static class ParticleSpriteAuthoring
     public const string BuiltinTextureParameter = "Texture";
 
     public static bool Supports(GraphNodeViewModel? node) => node is not null &&
-        (CpuParticleSchema.IsContainer(node.Definition.Kind) || CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
+        (HoldsRenderers(node.Definition.Kind) || CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
          GpuParticleEditorService.IsGpu(node.Definition.Kind));
 
     /// <summary>The sprite data of the edited renderer and the texture its material shows (for cutting cells).</summary>
@@ -35,7 +35,7 @@ public static class ParticleSpriteAuthoring
         }
         GraphNodeSnapshot? draw;
         string path = "";
-        if (CpuParticleSchema.IsContainer(node.Definition.Kind))
+        if (HoldsRenderers(node.Definition.Kind))
         {
             draw = SpriteDraw(node.ChildGraph);
             if (draw is not null && MaterialPort(node.ChildGraph!, draw.Id) is { } port &&
@@ -57,6 +57,9 @@ public static class ParticleSpriteAuthoring
                 state.RendererSettings.GetValueOrDefault(flow.Id)?.SpriteComposition is not null)
             ?? sprites.FirstOrDefault();
     }
+
+    // A CPU Particle or a Direct Draw: both hold renderer cards whose Material pins are the node's pins.
+    private static bool HoldsRenderers(GraphNodeKind kind) => CpuParticleSchema.IsContainer(kind) || DirectDrawSchema.IsNode(kind);
 
     private static bool IsSpriteDraw(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw";
 
@@ -82,7 +85,7 @@ public static class ParticleSpriteAuthoring
     public static GraphNodeViewModel Apply(GraphWorkspaceViewModel graph, GraphNodeViewModel target, EngineAsset asset,
         SpriteAnimationData? animation, SpriteCompositionData? composition)
     {
-        if (!graph.Nodes.Contains(target) || !Supports(target)) throw new InvalidOperationException("Select a CPU or GPU particle node in the active graph.");
+        if (!graph.Nodes.Contains(target) || !Supports(target)) throw new InvalidOperationException("Select a CPU Particle, GPU Particle or Direct Draw in the active graph.");
         if (!string.Equals(asset.AssetClass, "texture", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Select a texture.");
         EngineAssetPath.Validate(asset.Path);
         _ = ParticleSpriteAnimation.Compile(animation, composition) ?? throw new InvalidDataException("Create a sprite animation first.");
@@ -106,9 +109,9 @@ public static class ParticleSpriteAuthoring
                 JsonSerializer.SerializeToElement(state with { RendererSettings = renderers }, GpuParticleEditorService.Json))) };
             materialPort = "proceduralMaterial";
         }
-        else if (CpuParticleSchema.IsContainer(node.Kind))
+        else if (HoldsRenderers(node.Kind))
         {
-            var draw = SpriteDraw(node.ChildGraph) ?? throw new InvalidDataException("The CPU Particle has no Sprite renderer.");
+            var draw = SpriteDraw(node.ChildGraph) ?? throw new InvalidDataException("The CPU Particle or Direct Draw has no Sprite renderer.");
             blend = Blend(draw);
             materialPort = MaterialPort(node.ChildGraph!, draw.Id);
             nodes[index] = node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes
@@ -163,7 +166,7 @@ public static class ParticleSpriteAuthoring
         draw.Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value is { ValueKind: JsonValueKind.String } value &&
         value.GetString() == "Additive" ? "Additive" : "Alpha";
 
-    private static GraphNodeSnapshot WithSpriteData(GraphNodeSnapshot draw, SpriteAnimationData? animation, SpriteCompositionData? composition) =>
+    public static GraphNodeSnapshot WithSpriteData(GraphNodeSnapshot draw, SpriteAnimationData? animation, SpriteCompositionData? composition) =>
         draw with
         {
             Parameters = (draw.Parameters ?? []).Where(p => p.Id is not ("spriteData" or "compositionData"))

@@ -519,7 +519,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         auto cpuVersion = double{};
         if (cpuParticles->Num() > 128 ||
             (!cpuParticles->IsEmpty() && (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-                (cpuVersion < 1 || cpuVersion > 7 || cpuVersion != FMath::FloorToDouble(cpuVersion)))))
+                cpuVersion != 8)))
         {
             return false;
         }
@@ -547,40 +547,43 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
                             return false;
                     }
                 }
-                continue;
-            }
-            if (!particle || !particle->TryGetStringField(TEXT("assetPath"), identity) ||
-                !particle->TryGetStringField(TEXT("blendMode"), blendMode) ||
-                (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||
-                (identity != TEXT("builtin:white") && identity != TEXT("builtin:radial-glow") &&
-                 identity != TEXT("builtin:procedural-material") && identity != TEXT("builtin:procedural-texture") &&
-                    !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Texture)))
-            {
-                return false;
-            }
-            const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-            auto hasCustomMaterial = false;
-            if (particle->TryGetArrayField(TEXT("materials"), materials) && materials && !materials->IsEmpty())
-            {
-                for (const auto& matVal : *materials)
+                // The renderer's Material pin (an Engine Material replacing the model's slots).
+                for (auto field : { TEXT("materials"), TEXT("textures") })
                 {
-                    auto matObj = matVal.IsValid() && matVal->Type == EJson::Object ? matVal->AsObject() : nullptr;
-                    auto matPath = FString{};
-                    if (matObj && matObj->TryGetStringField(TEXT("path"), matPath) && !matPath.IsEmpty())
+                    const FLiberaPackageResourceJsonArray* entries = nullptr;
+                    if (!particle->TryGetArrayField(field, entries)) continue;
+                    for (const auto& entry : *entries)
                     {
-                        if (!AddLiberaPackageResourceKey(keys, matPath, ELiberaPackageResourceKind::Material))
+                        auto object = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
+                        if (!object || !object->TryGetStringField(TEXT("path"), identity)) return false;
+                        if (identity.IsEmpty()) continue;
+                        if (!AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
+                                ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
                             return false;
-                        hasCustomMaterial = true;
                     }
                 }
+                continue;
             }
-            if (!hasCustomMaterial)
+            // A CPU Sprite Renderer: its material (an Engine Material's slot and textures; the built-in
+            // and procedural materials ship with the plugin).
+            auto material = FString{};
+            if (!particle || !particle->TryGetStringField(TEXT("material"), material) ||
+                !particle->TryGetStringField(TEXT("blendMode"), blendMode) ||
+                (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")))
+                return false;
+            if (material != TEXT("builtin:engine-material")) continue;
+            for (auto field : { TEXT("materials"), TEXT("textures") })
             {
-                const auto* materialIdentity = blendMode == TEXT("Additive")
-                    ? TEXT("builtin:cpu-particle-additive") : TEXT("builtin:cpu-particle-alpha");
-                if (!AddLiberaPackageResourceKey(keys, materialIdentity, ELiberaPackageResourceKind::Material))
+                const FLiberaPackageResourceJsonArray* entries = nullptr;
+                if (!particle->TryGetArrayField(field, entries)) continue;
+                for (const auto& entry : *entries)
                 {
-                    return false;
+                    auto object = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
+                    if (!object || !object->TryGetStringField(TEXT("path"), identity)) return false;
+                    if (identity.IsEmpty() || identity.StartsWith(TEXT("builtin:"))) continue;
+                    if (!AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
+                            ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
+                        return false;
                 }
             }
         }
@@ -636,8 +639,27 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
             {
                 auto object = binding && binding->Type == EJson::Object ? binding->AsObject() : nullptr;
                 auto renderer = FString{}, identity = FString{};
-                if (!object || !object->TryGetStringField(TEXT("renderer"), renderer) || renderer != TEXT("builtin:model"))
+                if (!object || !object->TryGetStringField(TEXT("renderer"), renderer)) continue;
+                if (renderer == TEXT("builtin:sprite"))
+                {
+                    // A GPU Sprite Renderer's Engine Material: its slot and textures.
+                    for (auto field : { TEXT("materials"), TEXT("textures") })
+                    {
+                        const FLiberaPackageResourceJsonArray* entries = nullptr;
+                        if (!object->TryGetArrayField(field, entries)) continue;
+                        for (const auto& entry : *entries)
+                        {
+                            auto item = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
+                            if (!item || !item->TryGetStringField(TEXT("path"), identity)) return false;
+                            if (identity.IsEmpty() || identity.StartsWith(TEXT("builtin:"))) continue;
+                            if (!AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
+                                    ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
+                                return false;
+                        }
+                    }
                     continue;
+                }
+                if (renderer != TEXT("builtin:model")) continue;
                 const TSharedPtr<FJsonObject>* model = nullptr;
                 if (!object->TryGetObjectField(TEXT("model"), model) || !(*model)->TryGetStringField(TEXT("assetPath"), identity) ||
                     !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Model))

@@ -1029,6 +1029,69 @@
       ]
     },
     {
+      "module": "gpu-sprite-instances",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuSpriteInstances.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuSpriteParticles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuSpriteOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Timeline",
+          "engineName": "LiberaGpuSpriteTimeline",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuSpriteInstances",
+          "slot": -1
+        },
+        {
+          "name": "Custom",
+          "engineName": "LiberaGpuSpriteCustom",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuSpriteCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuSpriteOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "LiberaGpuSpriteSlots",
+          "slot": -1
+        },
+        {
+          "name": "MoreSlots",
+          "engineName": "LiberaGpuSpriteMoreSlots",
+          "slot": -1
+        },
+        {
+          "name": "SpriteInfo",
+          "engineName": "LiberaGpuSpriteSpriteInfo",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "LiberaGpuSpriteRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-custom",
       "moduleVersion": 1,
       "profile": "compute",
@@ -1471,6 +1534,13 @@
           "slot": -1
         }
       ]
+    },
+    {
+      "module": "sprite-material",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaSpriteMaterial.ush",
+      "bindings": []
     },
     {
       "module": "world-field",

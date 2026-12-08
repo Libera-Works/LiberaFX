@@ -1,5 +1,6 @@
 // GPU programs and their scopes: reading, admission, registration and retirement.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSpriteMaterials.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 
@@ -311,8 +312,23 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             {
                 const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
                 auto renderer = FString{}, flowId = FString{};
-                if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer) || renderer != TEXT("builtin:model"))
+                if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
+                if (renderer == TEXT("builtin:sprite"))
+                {
+                    // A GPU Sprite Renderer: the quad drawn with its material (sprite-materials.md).
+                    auto sprite = FDefinition::FGpuModel{};
+                    auto material = FString{};
+                    if (!binding->TryGetStringField(TEXT("flowId"), sprite.FlowId) ||
+                        !binding->TryGetStringField(TEXT("material"), material))
+                        return Fail(TEXT("A GPU sprite renderer has no flow or material."));
+                    sprite.bSprite = true;
+                    sprite.Sprite.bAdditive = material == TEXT("builtin:default-sprite-additive");
+                    if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
+                    sprite.GpuIndex = definition.Gpu.Num();
+                    definition.GpuModels.Add(MoveTemp(sprite));
                     continue;
+                }
+                if (renderer != TEXT("builtin:model")) continue;
                 const TSharedPtr<FJsonObject>* model = nullptr;
                 auto gpuModel = FDefinition::FGpuModel{};
                 auto modelIds = TSet<FGuid>{};
@@ -669,8 +685,25 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
     for (const auto& model : instance.Definition->GpuModels)
     {
         if (!instance.Gpu.IsValidIndex(model.GpuIndex) || !instance.Gpu[model.GpuIndex].IsValid() ||
-            !instance.Gpu[model.GpuIndex]->GetModelSteps().Contains(model.FlowId))
-            return Fail(TEXT("A GPU model renderer lost its GPU program."));
+            !(model.bSprite ? instance.Gpu[model.GpuIndex]->GetSpriteSteps() : instance.Gpu[model.GpuIndex]->GetModelSteps())
+                .Contains(model.FlowId))
+            return Fail(TEXT("A GPU model or sprite renderer lost its GPU program."));
+        if (model.bSprite)
+        {
+            // The sprite quad: colour plus the system channels 4-19 per instance.
+            auto* material = MakeSpriteMaterial(model.Sprite);
+            if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
+            auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
+            auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+            if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
+                    instance.Gpu[model.GpuIndex]->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::SystemChannels))
+                return Fail(TEXT("Could not register a GPU sprite primitive."));
+            instance.GpuModels.Add(MoveTemp(primitive));
+            instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
+            instance.GpuSpriteMaterials.Emplace(material);
+            continue;
+        }
+        instance.GpuSpriteMaterials.Emplace();
         auto materials = TArray<TStrongObjectPtr<UMaterialInterface>>{};
         if (!MakeModelMaterials(model.Draw, materials)) return false;
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
@@ -685,18 +718,17 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
     return true;
 }
 
-// Each GPU model's instances for this frame: its Render Graph for the player camera, written into the GPU Scene.
+// Each GPU model's and sprite's instances for this frame: its Render Graph for the render camera, written into the GPU Scene.
 void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
 {
     auto* world = Owner.GetWorld();
     auto inverseView = FMatrix::Identity;
     auto origin = FVector::ZeroVector;
-    auto* controller = world ? world->GetFirstPlayerController() : nullptr;
-    if (auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr)
+    auto rotation = FQuat::Identity;
+    if (ReadRenderCamera(origin, rotation))
     {
         // Unreal view axes: X right, Y up, Z forward.
-        const auto axes = FRotationMatrix(camera->GetCameraRotation());
-        origin = camera->GetCameraLocation();
+        const auto axes = FRotationMatrix(rotation.Rotator());
         inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
     }
     const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
@@ -706,6 +738,14 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         {
             const auto& model = instance->Definition->GpuModels[index];
             const auto& primitive = instance->GpuModels[index];
+            if (model.bSprite && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
+                instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
+            {
+                auto* material = instance->GpuSpriteMaterials[index].Get();
+                if (auto* texture = instance->Procedural->GetResourceTexture(model.Sprite.ProceduralMaterial))
+                    material->SetTextureParameterValue(TEXT("Texture"), texture);
+                instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
+            }
             if (primitive && instance->Gpu.IsValidIndex(model.GpuIndex))
                 instance->Gpu[model.GpuIndex]->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
                     model.FlowId, inverseView, origin, time);

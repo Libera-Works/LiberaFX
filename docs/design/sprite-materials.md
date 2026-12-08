@@ -33,10 +33,12 @@ This uses the same instance kernel, the same engine paths and the same material 
 | 15 | animation phase 0..1 (time in the timeline / duration, after looping) | sprite with a flipbook |
 | 16 | particle age in seconds | sprite |
 | 17 | normalized age 0..1 | sprite |
-| 18-31 | reserved for the system | — |
+| 18 | particle lifetime in seconds | sprite |
+| 19 | particle random 0..1 (the seed procedural materials read) | sprite |
+| 20-31 | reserved for the system | — |
 | 32+ | user channels (the existing particle material links) | user |
 
-- Only the channels a renderer uses are allocated: 4 for a model, 18 for a sprite (a sprite without a flipbook writes a full-texture rect, blend 0, phase 0).
+- Only the channels a renderer uses are allocated: 4 for a model, 20 for a sprite (a sprite without a flipbook writes a full-texture rect, blend 0, phase 0).
 - Cell **rects**, not cell indexes and a grid. Sprite editor cells are arbitrary rectangles, so the material needs no cell table and no rows or columns parameters.
 - **Time values (13-17)** let a user material drive the engine's own flipbook instead of Libera's rects, for example Unreal's `Flipbook` material function (Animation Phase = channel 15, rows and columns as material parameters) for a uniform grid sheet, or any custom time-based effect.
 - **Blend:** 0 when the timeline steps between frames. The fractional frame position when frame blending is on (for slow motion), so the material can crossfade two cells.

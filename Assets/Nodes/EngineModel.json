@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000074",
+  "namespace": "LiberaFx",
+  "kind": "EngineModel",
+  "name": "Engine Model",
+  "displayNameKey": "Editor.Node.EngineModel",
+  "descriptionKey": "EngineModel.Description",
+  "groupNameKey": "Assets.Rendering",
+  "group": "Rendering",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Model",
+      "portType": "Model",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "assetPath",
+      "name": "Model",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "materialSchema",
+      "name": "Material schema",
+      "type": "string",
+      "defaultValue": "[]"
+    }
+  ]
+}

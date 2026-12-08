@@ -67,8 +67,7 @@ internal static class SpawnableAdapterFixtureTests
         }
         GraphNodeViewModel Draw(GraphNodeViewModel position)
         {
-            var draw = graph.CreateNode(new("ModelDraw"));
-            graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
+            var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
             Connect(position, draw, "position");
             return draw;
         }

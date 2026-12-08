@@ -161,14 +161,14 @@ internal static class TimelineTests
             throw new InvalidOperationException("The Unreal fixture could not connect the material color input.");
 
         var snapshot = graph.CreateSnapshot();
-        var program = VfxProgram.Compile(snapshot);
+        var program = DrawJson.Program(snapshot);
         var colorInstruction = program.TypedInstructions.Single(item => item.NodeId == color.Id);
         if (program.BinaryVersion != 4 || colorInstruction.Opcode != VfxOpcode.Vector3ToVector4)
             throw new InvalidOperationException("The Unreal render fixture did not compile the FCurve value path.");
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "program.lfxp"), EffectBinary.Compile(snapshot));
         File.WriteAllBytes(Path.Combine(directory, "render-config.json"),
-            RenderProgramBindings.CreateScene(snapshot, 1));
+            SpawnableGroupPackage.Compile(snapshot).RootRenderConfiguration);
         File.WriteAllText(Path.Combine(directory, "expected.json"), JsonSerializer.Serialize(new
         {
             frames = new[]

@@ -364,6 +364,12 @@ ParticleMaterialValues MakeParticle()
                         " return float4(corner + LiberaParticleSpriteUv(corner, cell), 0, 1); }\n";
                     variants.Add(("material", reader + text + entry, "Main", "vs_6_0"));
                 }
+                else if (shader.Module.Id == "sprite-material")
+                {
+                    const string entry = "float4 Main(float2 uv : TEXCOORD0, float4 a : TEXCOORD1, float4 b : TEXCOORD2) : SV_Target { float2 uvA, uvB; float blend;" +
+                        " LiberaFlipbookUV(uv, LiberaFlipbookRect(a), b, a.x, uvA, uvB, blend); return LiberaFlipbookMix(float4(uvA, 0, 1), float4(uvB, 0, 1), blend); }\n";
+                    variants.Add(("material", text + entry, "Main", "ps_6_0"));
+                }
                 else if (shader.Module.Id == "fluid-2d-shading")
                 {
                     const string entry = "float4 Main(float3 n : TEXCOORD0) : SV_Target { float2 s = LiberaFluid2DSlope(0.0, 1.0, 0.0, 1.0, float2(0.01, 0.01), float2(1.0, 1.0));" +

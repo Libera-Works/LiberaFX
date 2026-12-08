@@ -1,0 +1,28 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class UMaterialFunction;
+class UMaterialInterface;
+class UStaticMesh;
+
+// Sprites through materials (docs/design/sprite-materials.md): a sprite is a unit quad instance drawn
+// with a material that reads the system custom-data channels (0-3 colour, 4-19 flipbook and time).
+// The material functions and the built-in sprite materials ship in the plugin's Content/Materials;
+// the editor generates any that are missing, like the procedural material masters.
+namespace LiberaSpriteMaterials
+{
+// The built-in quad: corners at +-0.5 in local x/y, normal +z, uv (0,0) at the top-left corner (-0.5, +0.5).
+UStaticMesh* Quad(FString& error);
+// MF_LiberaColor: the instance colour (channels 0-3).
+UMaterialFunction* ColorFunction(FString& error);
+// MF_LiberaFlipbook: the texture sampled at the current and next cell rects and mixed by the blend
+// channel, plus the time values (phase, frame position, frame count, age, normalized age).
+UMaterialFunction* FlipbookFunction(FString& error);
+// builtin:default-sprite-alpha / builtin:default-sprite-additive: Texture through the flipbook, times
+// the colour. Without a texture binding the runtime sets the soft white dot.
+UMaterialInterface* Default(bool additive, FString& error);
+// The sprite materials a material identity names, or null when it is not a built-in sprite material.
+bool IsDefault(const FString& identity, bool& additive);
+// Number of custom data floats after the colour that a sprite instance carries (channels 4-19).
+constexpr int32 SystemChannels = 16;
+}

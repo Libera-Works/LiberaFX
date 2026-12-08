@@ -24,7 +24,7 @@ public static class SolarSystemSample
         var document = new LiberaFxProjectDocument
         {
             Nodes = snapshot.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name,
-                node.Kind.ToString(), node.X, node.Y, Parameters: node.Parameters)).ToList(),
+                node.Kind.ToString(), node.X, node.Y, ChildGraph: node.ChildGraph, Parameters: node.Parameters)).ToList(),
             Connections = snapshot.Connections.Select(connection => new LiberaFxProjectConnection(
                 connection.SourceNodeId, connection.TargetNodeId, connection.TargetPortId, connection.SourcePortId)).ToList(),
             History = new(historyId, historyId, Guid.NewGuid(), 1,
@@ -71,41 +71,26 @@ public static class SolarSystemSample
             return world;
         }
 
+        // A Direct Draw per body at world * self-spin * scale; Earth adds an asymmetric marker so its spin shows.
         void Draw(string name, MatrixGraphAuthoring.Matrix world, double size, double[] color,
             double spin, string asset)
         {
-            var materialAsset = new EngineAsset(asset, name, "model", "Unreal",
-                Materials: [new(0, "builtin:unlit-color", "Unlit color",
-                    [new("Color", "vector", System.Text.Json.JsonSerializer.SerializeToElement(color))])]);
-            var schema = RenderNodeSchema.Encode(materialAsset);
-            var colorPin = RenderNodeSchema.Describe(schema).Single().Id;
-            var draw = graph.Node("ModelDraw", $"{name} visible mesh", ("assetPath", "string", asset),
-                ("materialSchema", "string", schema), (colorPin, "vector4", color),
-                ("scale", "vector3", new[] { size, size, size }), ("tint", "vector4", color));
-            graph.Connect(graph.Position(world, name), draw, "position");
             var radians = graph.Scale(time, spin, $"{name} independent self-spin radians");
-            var parentAngle = graph.Node("ATan2", $"{name} parent orientation");
-            graph.Connect(graph.Component(world.Rows[1], 0, $"{name} basis Y"), parentAngle, "a");
-            graph.Connect(graph.Component(world.Rows[0], 0, $"{name} basis X"), parentAngle, "b");
-            var displayAngle = graph.Node("Add", $"{name} parent angle + independent spin");
-            graph.Connect(parentAngle, displayAngle, "a");
-            graph.Connect(radians, displayAngle, "b");
-            var degrees = graph.Unary("RadToDeg", displayAngle, $"{name} display rotation degrees");
+            var degrees = graph.Unary("RadToDeg", radians, $"{name} self-spin degrees");
             var zero = graph.Scalar(0, $"{name} spin zero");
             var rotation = graph.Unary("Vector4ToVector3",
-                graph.Compose([zero, zero, degrees, zero], $"{name} self-spin Euler Z"), $"{name} renderer rotation");
-            graph.Connect(rotation, draw, "rotation");
-            // An asymmetric marker makes sphere self-rotation observable using only engine builtin meshes.
+                graph.Compose([zero, zero, degrees, zero], $"{name} self-spin Euler Z"), $"{name} self-spin rotation");
+            var spinTransform = graph.Node("Transform", $"{name} self-spin");
+            graph.Connect(rotation, spinTransform, "rotation");
+            var display = graph.MatrixMultiply(graph.MatrixOf(world, $"{name} world matrix"), spinTransform, $"{name} display");
+            graph.DrawModel($"{name} visible mesh", graph.MatrixMultiply(display,
+                graph.Node("Transform", $"{name} size", ("scale", "vector3", new[] { size, size, size })), $"{name} draw matrix"),
+                asset, color);
             if (name != "Earth") return;
-            var display = graph.Multiply(world, graph.RotationZ(radians, "Earth display self-spin"),
-                "Earth display world (not Moon parent)");
-            var markerWorld = graph.Multiply(display, graph.Translation(28, 0, 12, "Earth spin marker local"),
-                "Earth spin marker world");
-            var marker = graph.Node("ModelDraw", "Earth yellow self-spin marker", ("assetPath", "string", CubeAsset),
-                ("materialSchema", "string", schema), (colorPin, "vector4", new[] { 1d, 1d, 0.1, 1d }),
-                ("scale", "vector3", new[] { 0.12, 0.06, 0.08 }), ("tint", "vector4", new[] { 1d, 1d, 0.1, 1d }));
-            graph.Connect(graph.Position(markerWorld, "Earth spin marker"), marker, "position");
-            graph.Connect(rotation, marker, "rotation");
+            graph.DrawModel("Earth yellow self-spin marker", graph.MatrixMultiply(display,
+                graph.Node("Transform", "Earth spin marker local", ("position", "vector3", new double[] { 28, 0, 12 }),
+                    ("scale", "vector3", new[] { 0.12, 0.06, 0.08 })), "Earth spin marker world"),
+                CubeAsset, [1, 1, 0.1, 1]);
         }
     }
 
@@ -162,20 +147,8 @@ public static class SolarSystemSample
             return frame;
         }
 
-        void Draw(string name, MatrixGraphAuthoring.Output matrix, double[] scale, double[] color, string asset)
-        {
-            var material = new EngineAsset(asset, name, "model", "Unreal",
-                Materials: [new(0, "builtin:unlit-color", "Unlit color",
-                        [new("Color", "vector", JsonSerializer.SerializeToElement(color))])]);
-            var schema = RenderNodeSchema.Encode(material);
-            var colorPin = RenderNodeSchema.Describe(schema).Single().Id;
-            var draw = graph.Node("ModelDraw", $"{name} mesh", ("assetPath", "string", asset),
-                ("materialSchema", "string", schema), (colorPin, "vector4", color),
-                ("scale", "vector3", scale), ("tint", "vector4", color));
-            var decompose = graph.Node("DecomposeTransform", $"{name} draw transform");
-            graph.Connect(matrix, decompose, "matrix");
-            graph.Connect(decompose with { Port = "position" }, draw, "position");
-            graph.Connect(decompose with { Port = "rotation" }, draw, "rotation");
-        }
+        void Draw(string name, MatrixGraphAuthoring.Output matrix, double[] scale, double[] color, string asset) =>
+            graph.DrawModel($"{name} mesh", Multiply(matrix, graph.Node("Transform", $"{name} size", ("scale", "vector3", scale)),
+                $"{name} draw matrix"), asset, color);
     }
 }

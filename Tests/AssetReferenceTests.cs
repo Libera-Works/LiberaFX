@@ -209,7 +209,7 @@ public static class AssetReferenceTests
                         model.Resources.All(resource => resource.Resource.Binding != Path.Combine(root, "invalid.lfxproj")),
                     "Cancelled scans must not restore cleared registrations or stale file rows.");
                 model.Mode = 0;
-                graph.CreateNode(GraphNodeDefinition.All.Single(definition => definition.TypeName == "ModelDraw").Kind);
+                graph.CreateNode(GraphNodeDefinition.All.Single(definition => definition.TypeName == "EngineModel").Kind);
                 Dispatcher.UIThread.RunJobs();
                 Require(model.Resources.Any(resource => resource.Resource.Kind == ReferenceResourceKind.Unassigned),
                     "An unassigned draw node must be shown as missing assignment, not a missing engine asset.");

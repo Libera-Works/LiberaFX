@@ -11,7 +11,7 @@
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "inputPorts": [
-    { "id": "mesh", "name": "Mesh", "portType": "ProceduralModel", "category": "Parameter" }
+    { "id": "mesh", "name": "Mesh", "portType": "Model", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "vertexCount", "name": "Vertex Count", "portType": "Float", "category": "Parameter" },

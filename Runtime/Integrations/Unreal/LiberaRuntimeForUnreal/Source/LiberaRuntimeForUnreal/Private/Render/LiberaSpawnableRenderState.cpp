@@ -363,15 +363,27 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             {
                 auto& batch = instance->CpuDraws[cpuIndex];
                 bool updated = true;
+                const auto follows = instance->Definition->CpuParticles[cpuIndex].DrawRows.IsEmpty();
+                const auto sprite = !instance->Definition->CpuParticles[cpuIndex].bModel;
                 LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
                     if (!frameBatch.Primitive.IsValid()) return;
-                    for (auto& transform : frameBatch.Transforms)
-                        if (instance->Definition->CpuParticles[cpuIndex].DrawRows.IsEmpty())
-                            transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
-                    updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
+                    if (sprite)
+                    {
+                        // Quad instances: move the matrices with the owner, keep the system channels.
+                        const auto moved = instance->PresentationRootTransform.ToMatrixWithScale().Inverse() * rootTransform.ToMatrixWithScale();
+                        if (follows)
+                            for (auto& matrix : frameBatch.Matrices) matrix = matrix * moved;
+                        updated = frameBatch.Primitive->UpdateMatrices(frameBatch.Matrices, frameBatch.Colors, rootTransform, {},
+                            frameBatch.SpriteChannels) && updated;
+                    }
+                    else
+                    {
+                        for (auto& transform : frameBatch.Transforms)
+                            if (follows) transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
+                        updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
+                    }
                     frameBatch.Primitive->SetVisible(visible);
                 });
-                if (batch.GraphPrimitive.IsValid()) batch.GraphPrimitive->SetVisible(visible);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
                     return;
@@ -391,7 +403,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
-                if (batch.GraphPrimitive.IsValid()) batch.GraphPrimitive->SetVisible(visible);
             }
             for (auto& plane : instance->Ribbons)
             {
@@ -478,13 +489,6 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
                 allocatedInstanceCapacity += frameBatch.Primitive->GetAllocatedInstanceCapacity();
                 submittedBytes += frameBatch.Primitive->SubmittedBytes;
             });
-            if (batch.GraphPrimitive.IsValid())
-            {
-                ++cpuParticleBatches;
-                ++nativePrimitives;
-                liveCpuParticles += batch.GraphPrimitive->LiveCount;
-                submittedBytes += batch.GraphPrimitive->SubmittedBytes;
-            }
         }
         nativePrimitives += instance->Ribbons.Num();
         for (const auto& plane : instance->Ribbons)

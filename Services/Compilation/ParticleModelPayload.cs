@@ -11,7 +11,24 @@ namespace LiberaFx.Services.Compilation;
 /// </summary>
 public static class ParticleModelPayload
 {
-    public static object Create(GraphNodeSnapshot draw, IRenderResourceBindingContext? resources, IReadOnlyList<Guid> scope)
+    /// <summary>A Procedural Model wired to a model renderer: no model asset; the renderer's Material pin colours it.</summary>
+    public static object Procedural(Guid rendererId) => new
+    {
+        nodeId = rendererId, kind = "model", assetPath = "", materials = Array.Empty<object>(),
+        inputs = Placement(), textures = Array.Empty<object>(), billboard = false
+    };
+
+    // The fixed placement inputs every engine's model draw reads; each particle replaces them with its Render Graph.
+    private static List<object> Placement() => new[] { ("position", new double[] { 0, 0, 0 }), ("rotation", new double[] { 0, 0, 0 }),
+        ("scale", new double[] { 1, 1, 1 }), ("tint", new double[] { 1, 1, 1, 1 }) }
+        .Select(object (item) => new { id = item.Item1, width = item.Item2.Length, sourceNodeId = (Guid?)null, sourceComponent = 0,
+            defaults = item.Item2, materialParameter = (object?)null }).ToList();
+
+    /// <param name="draw">The node holding the model: an Engine Model (CPU / Direct Model Renderer) or the GPU Model Renderer.</param>
+    /// <param name="rendererId">The renderer the payload belongs to (defaults to <paramref name="draw"/>).</param>
+    /// <param name="flatIncoming">Graph wires into the model node: its dynamic material parameters read their sources.</param>
+    public static object Create(GraphNodeSnapshot draw, IRenderResourceBindingContext? resources, IReadOnlyList<Guid> scope,
+        Guid? rendererId = null, ILookup<Guid, GraphConnectionSnapshot>? flatIncoming = null)
     {
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == draw.Kind), draw.Parameters);
         JsonElement Parameter(string id)
@@ -22,7 +39,7 @@ public static class ParticleModelPayload
         var path = Parameter("assetPath").GetString() ?? "";
         path = resources?.ResolvePath(draw.Id, "assetPath", "model", path, scope) ?? path;
         if (path.Length == 0)
-            throw new InvalidDataException($"Model renderer '{draw.Name}' has no model.");
+            throw new InvalidDataException($"Model '{draw.Name}' has no model asset.");
         if (resources is null || !resources.HasResourceUse(draw.Id, "assetPath", scope)) EngineAssetPath.Validate(path);
         var entries = RenderNodeSchema.Read(definition, draw.Parameters);
         var slots = RenderNodeSchema.ReadMaterials(definition, draw.Parameters);
@@ -44,9 +61,10 @@ public static class ParticleModelPayload
             var value = Parameter(entry.Id);
             var defaults = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(lane => lane.GetDouble()).ToArray()
                 : [value.GetDouble()];
+            var source = flatIncoming?[draw.Id].SingleOrDefault(edge => edge.TargetPortId == entry.Id);
             return new
             {
-                id = entry.Id, width = defaults.Length, sourceNodeId = (Guid?)null, sourceComponent = 0, defaults,
+                id = entry.Id, width = defaults.Length, sourceNodeId = source?.SourceNodeId, sourceComponent = 0, defaults,
                 materialParameter = new
                 {
                     name = mapped[entry.Id]?.Name ?? entry.Name, kind = entry.Kind, slot = entry.Slot,
@@ -55,10 +73,7 @@ public static class ParticleModelPayload
                 }
             };
         }).ToList();
-        // The fixed placement inputs every engine's model draw reads; each particle replaces them with its Render Graph.
-        foreach (var (id, defaults) in new[] { ("position", new double[] { 0, 0, 0 }), ("rotation", new double[] { 0, 0, 0 }),
-            ("scale", new double[] { 1, 1, 1 }), ("tint", new double[] { 1, 1, 1, 1 }) })
-            inputs.Add(new { id, width = defaults.Length, sourceNodeId = (Guid?)null, sourceComponent = 0, defaults, materialParameter = (object?)null });
+        inputs.AddRange(Placement());
         var materials = slots
             .Where(slot => !string.IsNullOrEmpty(slot.Path) || resources?.HasResourceUse(draw.Id, $"material:{slot.Slot}", scope) == true)
             .Select(slot => new
@@ -66,6 +81,6 @@ public static class ParticleModelPayload
                 slot = slot.Slot,
                 path = resources?.ResolvePath(draw.Id, $"material:{slot.Slot}", "material", slot.Path, scope) ?? slot.Path
             }).ToArray();
-        return new { nodeId = draw.Id, kind = "model", assetPath = path, materials, inputs, textures, billboard = false };
+        return new { nodeId = rendererId ?? draw.Id, kind = "model", assetPath = path, materials, inputs, textures, billboard = false };
     }
 }

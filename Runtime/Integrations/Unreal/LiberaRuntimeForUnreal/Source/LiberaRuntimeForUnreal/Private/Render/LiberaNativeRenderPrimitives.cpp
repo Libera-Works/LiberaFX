@@ -276,6 +276,7 @@ void SetInitialSceneState(FPrimitiveSceneDesc& sceneDesc, FPrimitiveSceneInfoDat
 struct FLiberaNativeInstancedMeshPrimitive::FImpl
 {
     int32 CustomStride = 4;
+    int32 ExtraStride = 0;
     struct FUploadBuffer
     {
         TArray<FRenderTransform> Transforms;
@@ -309,17 +310,40 @@ bool FLiberaNativeInstancedMeshPrimitive::Create(ULiberaSpawnableComponent& owne
         primitiveTransform);
 }
 
+namespace
+{
+TArray<FMatrix> LiberaMatrices(TConstArrayView<FTransform> transforms)
+{
+    auto matrices = TArray<FMatrix>{};
+    matrices.Reserve(transforms.Num());
+    for (const auto& transform : transforms) matrices.Add(transform.ToMatrixWithScale());
+    return matrices;
+}
+}
+
 bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableComponent& owner,
     UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
     TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
-    const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues)
+    const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
+    TConstArrayView<float> extraCustom, int32 extraStride)
+{
+    return CreateWithMatrices(owner, mesh, materials, LiberaMatrices(worldTransforms), customData, primitiveTransform,
+        particleValues, extraCustom, extraStride);
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableComponent& owner,
+    UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
+    TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
+    const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
+    TConstArrayView<float> extraCustom, int32 extraStride)
 {
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
     auto* world = actor ? actor->GetWorld() : nullptr;
     if (!actor || !world || !world->Scene || !mesh || !mesh->GetRenderData() ||
         materials.IsEmpty() || worldTransforms.Num() != customData.Num() ||
-        (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()))
+        (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
+        extraStride < 0 || extraStride > 64 || extraCustom.Num() != worldTransforms.Num() * extraStride)
     {
         return false;
     }
@@ -329,7 +353,8 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableCo
     }
     Impl = MakeUnique<FImpl>();
     auto& impl = *Impl;
-    impl.CustomStride = particleValues.IsEmpty() ? 4 : 5;
+    impl.ExtraStride = extraStride;
+    impl.CustomStride = 4 + extraStride + (particleValues.IsEmpty() ? 0 : 1);
     impl.Scene = world->Scene;
     impl.OwnerObject.Reset(&owner);
     impl.Mesh.Reset(mesh);
@@ -359,16 +384,18 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableCo
     auto localBounds = FBox(ForceInit);
     initialTransforms.Reserve(worldTransforms.Num());
     initialCustomData.Reserve(worldTransforms.Num() * impl.CustomStride);
+    const auto primitiveInverse = primitiveTransform.ToMatrixWithScale().Inverse();
     for (auto index = 0; index < worldTransforms.Num(); ++index)
     {
-        const auto localTransform = worldTransforms[index].GetRelativeTransform(primitiveTransform);
-        initialTransforms.Emplace(FMatrix44f(localTransform.ToMatrixWithScale()));
+        const auto localTransform = worldTransforms[index] * primitiveInverse;
+        initialTransforms.Emplace(FMatrix44f(localTransform));
         localBounds += impl.MeshBounds.TransformBy(localTransform).GetBox();
         const auto& color = customData[index];
         initialCustomData.Add(static_cast<float>(color.R));
         initialCustomData.Add(static_cast<float>(color.G));
         initialCustomData.Add(static_cast<float>(color.B));
         initialCustomData.Add(static_cast<float>(color.A));
+        if (extraStride) initialCustomData.Append(extraCustom.GetData() + index * extraStride, extraStride);
         if (!particleValues.IsEmpty())
         {
             initialCustomData.Add(static_cast<float>(index));
@@ -431,12 +458,20 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableCo
 
 bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worldTransforms,
     TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
-    TConstArrayView<LiberaParticleMaterialValues> particleValues)
+    TConstArrayView<LiberaParticleMaterialValues> particleValues, TConstArrayView<float> extraCustom)
+{
+    return UpdateMatrices(LiberaMatrices(worldTransforms), customData, primitiveTransform, particleValues, extraCustom);
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix> worldTransforms,
+    TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
+    TConstArrayView<LiberaParticleMaterialValues> particleValues, TConstArrayView<float> extraCustom)
 {
     check(IsInGameThread());
     if (!Impl || worldTransforms.Num() != customData.Num() ||
         (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
-        (!worldTransforms.IsEmpty() && Impl->CustomStride != (particleValues.IsEmpty() ? 4 : 5)) ||
+        extraCustom.Num() != worldTransforms.Num() * Impl->ExtraStride ||
+        (!worldTransforms.IsEmpty() && Impl->CustomStride != 4 + Impl->ExtraStride + (particleValues.IsEmpty() ? 0 : 1)) ||
         !Impl->InstanceDataProxy.IsValid() || !Impl->bAdded)
     {
         return false;
@@ -452,16 +487,18 @@ bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> wor
     upload.Transforms.Reserve(worldTransforms.Num());
     upload.CustomData.Reserve(worldTransforms.Num() * Impl->CustomStride);
     auto localBounds = FBox(ForceInit);
+    const auto primitiveInverse = primitiveTransform.ToMatrixWithScale().Inverse();
     for (auto index = 0; index < worldTransforms.Num(); ++index)
     {
-        const auto localTransform = worldTransforms[index].GetRelativeTransform(primitiveTransform);
-        upload.Transforms.Emplace(FMatrix44f(localTransform.ToMatrixWithScale()));
+        const auto localTransform = worldTransforms[index] * primitiveInverse;
+        upload.Transforms.Emplace(FMatrix44f(localTransform));
         localBounds += Impl->MeshBounds.TransformBy(localTransform).GetBox();
         const auto& color = customData[index];
         upload.CustomData.Add(static_cast<float>(color.R));
         upload.CustomData.Add(static_cast<float>(color.G));
         upload.CustomData.Add(static_cast<float>(color.B));
         upload.CustomData.Add(static_cast<float>(color.A));
+        if (Impl->ExtraStride) upload.CustomData.Append(extraCustom.GetData() + index * Impl->ExtraStride, Impl->ExtraStride);
         if (!particleValues.IsEmpty())
         {
             upload.CustomData.Add(static_cast<float>(index));
@@ -490,16 +527,18 @@ bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> wor
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
-    TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity)
+    TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride)
 {
     check(IsInGameThread());
-    if (capacity <= 0) return false;
+    if (capacity <= 0 || extraStride < 0 || extraStride > 64) return false;
     // Zero-scale instances at the origin until the first GPU write hides or places them.
     auto transforms = TArray<FTransform>{};
     transforms.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), capacity);
     auto colors = TArray<FLinearColor>{};
     colors.Init(FLinearColor::Transparent, capacity);
-    if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity)) return false;
+    auto extra = TArray<float>{};
+    extra.SetNumZeroed(capacity * extraStride);
+    if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity, {}, extra, extraStride)) return false;
     const auto world = FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX * UE_SQRT_3);
     Impl->SceneDesc.LocalBounds = world;
     Impl->SceneDesc.Bounds = world;
@@ -516,6 +555,11 @@ FSceneInterface* FLiberaNativeInstancedMeshPrimitive::GetScene() const
 FPrimitiveSceneDesc* FLiberaNativeInstancedMeshPrimitive::GetSceneDesc() const
 {
     return Impl && Impl->bAdded ? &Impl->SceneDesc : nullptr;
+}
+
+int32 FLiberaNativeInstancedMeshPrimitive::GetCustomDataFloats() const
+{
+    return Impl ? Impl->CustomStride : 0;
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::HasSceneProxy() const

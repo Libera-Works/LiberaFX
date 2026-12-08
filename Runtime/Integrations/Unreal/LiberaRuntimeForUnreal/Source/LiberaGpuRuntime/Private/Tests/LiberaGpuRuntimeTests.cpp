@@ -918,7 +918,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     FString editedBundle;
     if (FFileHelper::LoadFileToString(editedBundle, *LiberaGpuFixturePath(TEXT("white-emitter.lfxgpu"))))
     {
-        editedBundle = editedBundle.Replace(TEXT("builtin:unlit-additive"), TEXT("builtin:unlit-alpha"));
+        editedBundle = editedBundle.Replace(TEXT("builtin:default-sprite-additive"), TEXT("builtin:default-sprite-alpha"));
         auto alphaAsset = ULiberaGpuEffectAsset::CreateInMemory(actor, editedBundle, error);
         TestTrue(TEXT("Accepted material edit can replace the GPU runtime effect"), alphaAsset && runtime->SetEffect(alphaAsset));
         TestTrue(TEXT("Material edit starts a fresh renderer snapshot"), runtime->Play() && runtime->State != state);

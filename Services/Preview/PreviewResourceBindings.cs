@@ -101,7 +101,7 @@ internal static class PreviewResourceBindings
         {
             if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
                 !RenderProgramBindings.IsRenderNode(node.Kind) &&
-                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineMaterial" ||
+                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel" ||
                     GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")))
                 throw new InvalidDataException($"Live resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
         }

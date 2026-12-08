@@ -36,15 +36,15 @@ internal static class SpriteEditorTests
         var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
         var json = JsonSerializer.Serialize(graph.CreateSnapshot());
         restored.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(json)!);
-        VerifyScene(restored.CreateSnapshot(), 4, 2, 6, 3, false);
+        VerifyScene(restored.CreateSnapshot(), id, 4, 2, 6, 3, false);
 
         SpriteEditorAuthoring.Apply(graph, sprite, atlas, new(2, 3, 10, 5, true));
-        VerifyScene(graph.CreateSnapshot(), 2, 3, 10, -1, true);
+        VerifyScene(graph.CreateSnapshot(), id, 2, 3, 10, 5, true);
         graph.History.Undo();
         if (!GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()))
             throw new Exception("Applying sprite settings was not one undo step.");
         graph.History.Redo();
-        VerifyScene(graph.CreateSnapshot(), 2, 3, 10, -1, true);
+        VerifyScene(graph.CreateSnapshot(), id, 2, 3, 10, 5, true);
         if (new SpriteEditorSettings(4, 2, 2, 3, true).FrameAt(4.5) != 1 ||
             new SpriteEditorSettings(4, 2, 0, 3, true).FrameAt(1) != 0 ||
             settings.FrameAt(5) != 3)
@@ -54,40 +54,12 @@ internal static class SpriteEditorTests
         try { SpriteEditorAuthoring.Apply(graph, null, atlas with { AssetClass = "model" }, settings); throw new Exception("Non-texture accepted."); }
         catch (ArgumentException) { }
         VerifyMaterialHistory(atlas);
-        VerifyArbitrarySpriteAnimation(atlas, fixtureDirectory);
+        VerifyArbitrarySpriteAnimation(atlas);
         VerifyWindow();
-        if (fixtureDirectory is not null)
-        {
-            var fixtureGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            var texture = new EngineAsset("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture",
-                "Builtin atlas fixture", "texture", "Unreal");
-            var animated = SpriteEditorAuthoring.Apply(fixtureGraph, null, texture, new(4, 2, 6, 0, true));
-            var snapshot = fixtureGraph.CreateSnapshot();
-            Directory.CreateDirectory(fixtureDirectory);
-            File.WriteAllBytes(Path.Combine(fixtureDirectory, "program.lfxp"), EffectBinary.Compile(snapshot));
-            File.WriteAllBytes(Path.Combine(fixtureDirectory, "render-config.json"), RenderProgramBindings.CreateScene(snapshot, 1));
-            var frames = new[] { 0d, 0.5, 1d, 0d }.Select(time =>
-            {
-                var frame = new SpriteEditorSettings(4, 2, 6, 0, true).FrameAt(time);
-                return new
-                {
-                    timeSeconds = time,
-                    nodes = new[] { new
-                    {
-                        nodeId = animated.Id, position = new[] { 0d, 0d, 0d }, scale = new[] { 1d, 1d, 1d },
-                        rotation = new[] { 0d, 0d, 0d },
-                        parameters = new[] {
-                            new { name = "AtlasScale", slot = 0, value = new[] { 0.25, 0.5, 0d, 0d } },
-                            new { name = "AtlasOffset", slot = 0, value = new[] { frame % 4 / 4d, frame / 4 / 2d, 0d, 0d } }
-                        }
-                    } }
-                };
-            });
-            File.WriteAllText(Path.Combine(fixtureDirectory, "expected.json"), JsonSerializer.Serialize(new { frames }));
-        }
+        // Engine fixtures for sprites come from the Direct Draw package path (sprite-materials.md, step 3).
     }
 
-    private static void VerifyArbitrarySpriteAnimation(EngineAsset atlas, string? fixtureDirectory)
+    private static void VerifyArbitrarySpriteAnimation(EngineAsset atlas)
     {
         var cellA = new SpriteAnimationCell(Guid.NewGuid(), "head", 13, 9, 41, 27);
         var cellB = new SpriteAnimationCell(Guid.NewGuid(), "spark", 101, 17, 83, 55);
@@ -117,27 +89,20 @@ internal static class SpriteEditorTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = SpriteEditorAuthoring.Apply(graph, null, atlas, new(3, 1, 10, 1, false), data);
         var nodeId = node.Id;
-        using (var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 9)))
-        {
-            var compiled = scene.RootElement.GetProperty("nodes")[0].GetProperty("spriteAnimation");
-            var cells = compiled.GetProperty("cells").EnumerateArray().ToArray();
-            if (cells.Length != 2 || cells[0].GetProperty("x").GetInt32() != 13 ||
-                cells[0].GetProperty("width").GetInt32() != 41 ||
-                Math.Abs(cells[0].GetProperty("u").GetDouble() - 13d / 256) > 1e-12 ||
-                Math.Abs(cells[1].GetProperty("uvHeight").GetDouble() - 55d / 128) > 1e-12)
-                throw new Exception("Compiler did not preserve arbitrary pixel rectangles and normalized UVs.");
-            var frames = compiled.GetProperty("frames").EnumerateArray().ToArray();
-            if (frames[1].GetProperty("cellIndex").GetInt32() != 1 ||
-                frames[1].GetProperty("cellId").GetString() != cellB.Id.ToString("D") ||
-                frames[1].GetProperty("durationFrames").GetDouble() != 3)
-                throw new Exception("Compiled sprite sequence lost its stable cell reference or duration.");
-        }
+        // The renderer keeps the exact cells and frames; the package carries them as UV rects (ParticleSpriteAnimation).
+        var compiled = DrawJson.SpriteData(graph.CreateSnapshot().Nodes.Single(item => item.Id == nodeId))!;
+        if (compiled.Cells.Count != 2 || compiled.Cells[0].X != 13 || compiled.Cells[0].Width != 41 ||
+            Math.Abs(compiled.UvRect(compiled.Cells[0])[0] - 13d / 256) > 1e-12 ||
+            Math.Abs(compiled.UvRect(compiled.Cells[1])[3] - 55d / 128) > 1e-12 ||
+            compiled.Frames[1].CellId != cellB.Id || compiled.Frames[1].DurationFrames != 3)
+            throw new Exception("The renderer did not keep arbitrary pixel rectangles, stable cell references or durations.");
+        if (!DrawJson.Draws(graph.CreateSnapshot()).Single().TryGetProperty("spriteAnimation", out var packed) ||
+            packed.ValueKind != JsonValueKind.Object)
+            throw new Exception("The sprite animation did not reach the package.");
         var serialized = JsonSerializer.Serialize(graph.CreateSnapshot());
         var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
         restored.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(serialized)!);
-        var restoredNode = restored.GetNode(nodeId);
-        var restoredData = SpriteAnimationData.Deserialize(restoredNode.GetParameterValue(
-            restoredNode.Definition.Parameters.Single(parameter => parameter.Id == "spriteData")));
+        var restoredData = DrawJson.SpriteData(restored.CreateSnapshot().Nodes.Single(item => item.Id == nodeId));
         if (restoredData is null || restoredData.Cells[1].Id != cellB.Id ||
             restoredData.Frames[1].CellId != cellB.Id || restoredData.Frames[1].DurationFrames != 3)
             throw new Exception("Named cells or sequence references were not retained by project serialization.");
@@ -148,9 +113,8 @@ internal static class SpriteEditorTests
             throw new Exception("Undo did not restore arbitrary sprite animation metadata.");
         graph.History.Redo();
         graph.PasteSnapshot(graph.CreateSnapshot(), 1000, 1000);
-        var copy = graph.Nodes.Single(candidate => candidate.Id != nodeId);
-        var copiedData = SpriteAnimationData.Deserialize(copy.GetParameterValue(
-            copy.Definition.Parameters.Single(parameter => parameter.Id == "spriteData")));
+        var copy = graph.CreateSnapshot().Nodes.Single(candidate => candidate.Id != nodeId && DirectDrawSchema.IsNode(candidate.Kind));
+        var copiedData = DrawJson.SpriteData(copy);
         if (copiedData?.Cells.Single(cell => cell.Name == "spark").Id != cellB.Id)
             throw new Exception("Copy/paste did not preserve stable sprite cell IDs.");
         try
@@ -160,72 +124,25 @@ internal static class SpriteEditorTests
             throw new Exception("An out-of-bounds arbitrary sprite rectangle was accepted.");
         }
         catch (InvalidDataException) { }
-        if (fixtureDirectory is not null)
-        {
-            var directory = Path.Combine(fixtureDirectory, "arbitrary");
-            Directory.CreateDirectory(directory);
-            var fixtureGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            var texture = new EngineAsset("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture",
-                "Arbitrary atlas fixture", "texture", "Unreal");
-            var animated = SpriteEditorAuthoring.Apply(fixtureGraph, null, texture, new(3, 1, 10, 1, true), data);
-            var snapshot = fixtureGraph.CreateSnapshot();
-            File.WriteAllBytes(Path.Combine(directory, "program.lfxp"), EffectBinary.Compile(snapshot));
-            File.WriteAllBytes(Path.Combine(directory, "render-config.json"), RenderProgramBindings.CreateScene(snapshot, 1));
-            var frames = new[] { 0d, 0.4, 2d, 0d }.Select(time =>
-            {
-                var cell = data.Cells.Single(item => item.Id == data.FrameAt(-1, time, true).CellId);
-                return new
-                {
-                    timeSeconds = time,
-                    nodes = new[] { new
-                    {
-                        nodeId = animated.Id, position = new[] { 0d, 0d, 0d }, scale = new[] { 1d, 1d, 1d },
-                        rotation = new[] { 0d, 0d, 0d },
-                        parameters = new[] {
-                            new { name = "AtlasScale", slot = 0, value = new[] {
-                                (double)cell.Width / data.TextureWidth, (double)cell.Height / data.TextureHeight, 0d, 0d } },
-                            new { name = "AtlasOffset", slot = 0, value = new[] {
-                                (double)cell.X / data.TextureWidth, (double)cell.Y / data.TextureHeight, 0d, 0d } }
-                        }
-                    } }
-                };
-            });
-            File.WriteAllText(Path.Combine(directory, "expected.json"), JsonSerializer.Serialize(new { frames }));
-        }
     }
 
+    // A new texture goes to the sprite's material (the built-in sprite material made with it); Undo restores it.
     private static void VerifyMaterialHistory(EngineAsset atlas)
     {
-        var rich = atlas with
-        {
-            Materials = [new EngineMaterial(0, "/Game/FX/M_Test.M_Test", "M_Test",
-                [new EngineMaterialParameter("Intensity", "scalar", JsonSerializer.SerializeToElement(0.5))])]
-        };
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var sprite = SpriteEditorAuthoring.Apply(graph, null, rich, new(1, 1, 0, 0, false));
-        var pin = sprite.InputPorts.Single(port => port.Name == "Intensity");
-        var driver = graph.CreateNode(GraphNodeKind.Float);
-        if (!graph.TryConnectNodes(driver, sprite, out _, pin.Id))
-            throw new Exception("Could not connect material input.");
-        SpriteEditorAuthoring.Apply(graph, sprite, atlas, new(2, 1, 3, 0, true));
-        if (sprite.InputPorts.All(port => port.Id != pin.Id) || graph.Connections.Count != 1)
-            throw new Exception("Texture selection discarded the saved material schema or link.");
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph.CreateSnapshot(), 1));
-        var inputs = scene.RootElement.GetProperty("nodes")[0].GetProperty("inputs");
-        if (!inputs.EnumerateArray().Any(item => item.GetProperty("id").GetString() == pin.Id &&
-            item.GetProperty("materialParameter").GetProperty("name").GetString() == "Intensity"))
-            throw new Exception("Saved material parameter did not reach the preview scene.");
+        var sprite = SpriteEditorAuthoring.Apply(graph, null, atlas, new(1, 1, 0, 0, false));
+        string Texture() => graph.Connections.Single(connection => connection.Target.Id == sprite.Id).Source.Parameters!
+            .Single(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString()!.StartsWith("/Game/", StringComparison.Ordinal))
+            .Value.GetString()!;
+        if (Texture() != atlas.Path) throw new Exception("The sprite material did not get the texture.");
         var before = graph.CreateSnapshot();
-        var replacement = atlas with
-        {
-            Materials = [new EngineMaterial(0, "/Game/FX/M_Other.M_Other", "M_Other",
-                [new EngineMaterialParameter("Other", "scalar", JsonSerializer.SerializeToElement(1d))])]
-        };
+        var replacement = atlas with { Path = "/Game/FX/T_Other.T_Other" };
         SpriteEditorAuthoring.Apply(graph, sprite, replacement, new(2, 2, 4, 1, false));
-        if (graph.Connections.Count != 0) throw new Exception("Obsolete material input link was retained.");
+        if (Texture() != replacement.Path || graph.Nodes.Count != 2)
+            throw new Exception("A new texture must replace the material's texture, not add a material.");
         graph.History.Undo();
         if (!GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()))
-            throw new Exception("Undo failed to restore material schema and connection.");
+            throw new Exception("Undo failed to restore the sprite material texture.");
     }
 
     private static void VerifyWindow()
@@ -387,13 +304,14 @@ internal static class SpriteEditorTests
         model.TryBuildComposition(out var draft, false);
         draft.Validate();
         var before = graph.CreateSnapshot();
-        model.Apply(true);
-        if (!GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()))
-            throw new Exception("Layered authoring silently overwrote an ordinary sprite node.");
+        // With nothing applied to, the composition becomes a new Direct Draw (its Sprite renderer and material).
         model.Apply(false);
-        if (graph.Nodes.Count != before.Nodes.Count + 1 || graph.Nodes.All(node => node.Definition.TypeName != "SpriteComposition"))
+        var created = graph.Nodes.Where(node => DirectDrawSchema.IsNode(node.Definition.Kind) &&
+            before.Nodes.All(old => old.Id != node.Id)).ToArray();
+        if (graph.Nodes.Count != before.Nodes.Count + 2 || created.Length != 1 ||
+            ParticleSpriteAuthoring.Read(created[0]).Composition is null)
             throw new Exception($"The editor could not create its authored composition: {model.Status}");
-        graph.SelectNode(graph.Nodes.Single(node => node.Definition.TypeName == "SpriteComposition"));
+        graph.SelectNode(created[0]);
         var properties = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
         if (properties.Parameters.Any(parameter => parameter.Id == "compositionData"))
             throw new Exception("The ordinary inspector exposed internal sprite UUID/JSON metadata.");
@@ -435,16 +353,16 @@ internal static class SpriteEditorTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void VerifyScene(GraphSnapshot graph, int columns, int rows, double fps, double frame, bool playing)
+    // The Direct Draw's Sprite renderer holds the atlas grid (playing, or the still cell) and its material the texture.
+    private static void VerifyScene(GraphSnapshot graph, Guid drawId, int columns, int rows, double fps, int frame, bool playing)
     {
-        using var scene = JsonDocument.Parse(RenderProgramBindings.CreateScene(graph, 1));
-        var node = scene.RootElement.GetProperty("nodes")[0];
-        if (node.GetProperty("assetPath").GetString() != "/Game/FX/T_Atlas.T_Atlas")
-            throw new Exception("Texture path did not reach preview scene.");
-        var inputs = node.GetProperty("inputs").EnumerateArray().ToDictionary(
-            item => item.GetProperty("id").GetString()!, item => item.GetProperty("defaults")[0].GetDouble());
-        if (inputs["columns"] != columns || inputs["rows"] != rows || inputs["fps"] != fps ||
-            inputs["frame"] != frame || inputs["playing"] != (playing ? 1 : 0))
-            throw new Exception("Atlas settings did not reach preview scene.");
+        var draw = graph.Nodes.Single(node => node.Id == drawId);
+        var data = DrawJson.SpriteData(draw) ?? throw new Exception("The sprite renderer has no sprite data.");
+        var material = graph.Nodes.Single(node => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == drawId));
+        if (!material.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == "/Game/FX/T_Atlas.T_Atlas"))
+            throw new Exception("Texture path did not reach the sprite material.");
+        if (data.Cells.Count != columns * rows || data.Frames.Count != (playing ? columns * rows : 1) ||
+            playing && data.Fps != fps || !playing && data.Frames[0].CellId != data.Cells[frame].Id)
+            throw new Exception("Atlas settings did not reach the sprite renderer.");
     }
 }

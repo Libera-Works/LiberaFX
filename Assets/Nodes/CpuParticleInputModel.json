@@ -1,0 +1,23 @@
+{
+  "descriptionKey": "Cpu.Help.Boundary",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000073",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleInputModel",
+  "name": "Particle Input Model",
+  "displayNameKey": "Editor.Node.CpuParticleInputModel",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Model",
+      "portType": "Model",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": []
+}

@@ -86,8 +86,7 @@ internal static class AuthoredLifecycleTests
         var position = graph.CreateNode(selectorKind);
         var tint = graph.CreateNode(selectorKind);
         var vector = graph.CreateNode(new("Vector4ToVector3"));
-        var draw = graph.CreateNode(new("ModelDraw"));
-        graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Engine/BasicShapes/Cube.Cube"));
+        var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
         Connect(phase, position, "selector", "phase");
         Connect(phase, tint, "selector", "phase");
         for (var index = 0; index < 3; index++)
@@ -103,7 +102,7 @@ internal static class AuthoredLifecycleTests
         }
         Connect(position, vector, "a");
         Connect(vector, draw, "position");
-        Connect(tint, draw, "tint");
+        _ = tint; // Phase-selected colors stay authored; Direct Draw colors come from its Render Graph.
         File.WriteAllBytes(Path.Combine(directory, "PhasePresetRender.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph.CreateSnapshot())));
         using var renderedProject = new MemoryStream();

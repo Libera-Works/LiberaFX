@@ -1,0 +1,362 @@
+#include "LiberaSpriteMaterials.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialFunction.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
+#if WITH_EDITOR
+#include "HAL/FileManager.h"
+#include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionFunctionInput.h"
+#include "Materials/MaterialExpressionFunctionOutput.h"
+#include "Materials/MaterialExpressionLinearInterpolate.h"
+#include "Materials/MaterialExpressionMaterialFunctionCall.h"
+#include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureObject.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "UObject/SavePackage.h"
+#endif
+
+namespace LiberaSpriteMaterials
+{
+namespace
+{
+const TCHAR* Folder = TEXT("/LiberaRuntimeForUnreal/Materials/");
+
+template<class T> T* LoadShipped(const FString& name)
+{
+    const auto packageName = Folder + name;
+    return LoadObject<T>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
+}
+
+#if WITH_EDITOR
+bool Save(UPackage* package, UObject* asset, FString& error)
+{
+    package->MarkPackageDirty();
+    auto arguments = FSavePackageArgs{};
+    arguments.TopLevelFlags = RF_Public | RF_Standalone;
+    arguments.SaveFlags = SAVE_NoError;
+    const auto filename = FPackageName::LongPackageNameToFilename(package->GetName(), FPackageName::GetAssetPackageExtension());
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(filename), true);
+    if (!UPackage::SavePackage(package, asset, *filename, arguments))
+    {
+        error = TEXT("Cannot save shipped sprite material asset: ") + filename;
+        return false;
+    }
+    return true;
+}
+
+// Builds expressions inside a material or a material function.
+struct FGraph
+{
+    UObject* Outer = nullptr;
+    UMaterial* Material = nullptr;
+    UMaterialFunction* Function = nullptr;
+
+    template<class T> T* Add()
+    {
+        auto* expression = NewObject<T>(Outer);
+        if (Material)
+        {
+            expression->Material = Material;
+            Material->GetExpressionCollection().AddExpression(expression);
+        }
+        else
+        {
+            expression->Function = Function;
+            Function->GetExpressionCollection().AddExpression(expression);
+        }
+        return expression;
+    }
+    // One custom-data channel, read in the vertex shader (pixel shaders read instance data only with Nanite).
+    UMaterialExpression* Channel(uint32 index, float fallback = 0)
+    {
+        auto* data = Add<UMaterialExpressionPerInstanceCustomData>();
+        data->DataIndex = index;
+        data->ConstDefaultValue = fallback;
+        return data;
+    }
+    UMaterialExpression* Channels4(uint32 index, const FLinearColor& fallback)
+    {
+        auto* xyz = Add<UMaterialExpressionPerInstanceCustomData3Vector>();
+        xyz->DataIndex = index;
+        xyz->ConstDefaultValue = fallback;
+        return Append(xyz, Channel(index + 3, fallback.A));
+    }
+    UMaterialExpression* Append(UMaterialExpression* a, UMaterialExpression* b)
+    {
+        auto* node = Add<UMaterialExpressionAppendVector>();
+        node->A.Connect(0, a);
+        node->B.Connect(0, b);
+        return node;
+    }
+    UMaterialExpression* Interpolate(UMaterialExpression* value)
+    {
+        auto* node = Add<UMaterialExpressionVertexInterpolator>();
+        node->Input.Connect(0, value);
+        return node;
+    }
+    UMaterialExpression* Mask(UMaterialExpression* value, bool r, bool g, bool b, bool a)
+    {
+        auto* node = Add<UMaterialExpressionComponentMask>();
+        node->Input.Connect(0, value);
+        node->R = r; node->G = g; node->B = b; node->A = a;
+        return node;
+    }
+    UMaterialExpression* Multiply(UMaterialExpression* a, UMaterialExpression* b)
+    {
+        auto* node = Add<UMaterialExpressionMultiply>();
+        node->A.Connect(0, a);
+        node->B.Connect(0, b);
+        return node;
+    }
+    void Output(const TCHAR* name, UMaterialExpression* value, int32 order)
+    {
+        auto* output = Add<UMaterialExpressionFunctionOutput>();
+        output->OutputName = FName(name);
+        output->SortPriority = order;
+        output->A.Connect(0, value);
+    }
+};
+
+UMaterialFunction* NewFunction(const FString& name, UPackage*& package, const TCHAR* description)
+{
+    package = CreatePackage(*(Folder + name));
+    auto* function = NewObject<UMaterialFunction>(package, *name, RF_Public | RF_Standalone);
+    function->Description = description;
+    function->bExposeToLibrary = true;
+    return function;
+}
+
+UMaterialFunction* Finish(UMaterialFunction* function, UPackage* package, FString& error)
+{
+    function->UpdateInputOutputTypes();
+    function->PostEditChange();
+    return Save(package, function, error) ? function : nullptr;
+}
+#endif
+}
+
+UStaticMesh* Quad(FString& error)
+{
+    static TStrongObjectPtr<UStaticMesh> quad;
+    if (quad.IsValid()) return quad.Get();
+    auto description = FMeshDescription{};
+    auto attributes = FStaticMeshAttributes(description);
+    attributes.Register();
+    const auto group = description.CreatePolygonGroup();
+    attributes.GetPolygonGroupMaterialSlotNames()[group] = TEXT("Sprite");
+    const FVector3f corners[4]{{-0.5f, 0.5f, 0}, {0.5f, 0.5f, 0}, {0.5f, -0.5f, 0}, {-0.5f, -0.5f, 0}};
+    const FVector2f uvs[4]{{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    auto instances = TArray<FVertexInstanceID>{};
+    for (auto corner = 0; corner < 4; ++corner)
+    {
+        const auto vertex = description.CreateVertex();
+        attributes.GetVertexPositions()[vertex] = corners[corner];
+        const auto instance = description.CreateVertexInstance(vertex);
+        attributes.GetVertexInstanceUVs().Set(instance, 0, uvs[corner]);
+        attributes.GetVertexInstanceNormals()[instance] = FVector3f::UnitZ();
+        attributes.GetVertexInstanceTangents()[instance] = FVector3f::UnitX();
+        attributes.GetVertexInstanceBinormalSigns()[instance] = 1;
+        attributes.GetVertexInstanceColors()[instance] = FVector4f::One();
+        instances.Add(instance);
+    }
+    description.CreateTriangle(group, {instances[0], instances[2], instances[1]});
+    description.CreateTriangle(group, {instances[0], instances[3], instances[2]});
+    auto* mesh = NewObject<UStaticMesh>(GetTransientPackage(), TEXT("LiberaSpriteQuad"), RF_Transient);
+    mesh->GetStaticMaterials().Add(FStaticMaterial(nullptr, TEXT("Sprite"), TEXT("Sprite")));
+    auto parameters = UStaticMesh::FBuildMeshDescriptionsParams{};
+    parameters.bBuildSimpleCollision = false;
+    parameters.bFastBuild = true;
+    parameters.bAllowCpuAccess = false;
+    if (!mesh->BuildFromMeshDescriptions({&description}, parameters))
+    {
+        error = TEXT("Cannot build the sprite quad mesh.");
+        return nullptr;
+    }
+    quad.Reset(mesh);
+    return mesh;
+}
+
+UMaterialFunction* ColorFunction(FString& error)
+{
+    static TStrongObjectPtr<UMaterialFunction> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("MF_LiberaColor"));
+    auto* function = LoadShipped<UMaterialFunction>(name);
+#if WITH_EDITOR
+    if (!function)
+    {
+        UPackage* package = nullptr;
+        function = NewFunction(name, package,
+            TEXT("LIBERA FX particle colour (custom data 0-3) of a particle model or sprite instance."));
+        auto graph = FGraph{function, nullptr, function};
+        auto* color = graph.Interpolate(graph.Channels4(0, FLinearColor::White));
+        graph.Output(TEXT("Color"), color, 0);
+        graph.Output(TEXT("RGB"), graph.Mask(color, true, true, true, false), 1);
+        graph.Output(TEXT("Alpha"), graph.Mask(color, false, false, false, true), 2);
+        function = Finish(function, package, error);
+    }
+#endif
+    if (!function)
+    {
+        if (error.IsEmpty()) error = TEXT("The shipped material function was not cooked: MF_LiberaColor");
+        return nullptr;
+    }
+    cached.Reset(function);
+    return function;
+}
+
+UMaterialFunction* FlipbookFunction(FString& error)
+{
+    static TStrongObjectPtr<UMaterialFunction> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("MF_LiberaFlipbook"));
+    auto* function = LoadShipped<UMaterialFunction>(name);
+#if WITH_EDITOR
+    if (!function)
+    {
+        UPackage* package = nullptr;
+        function = NewFunction(name, package,
+            TEXT("LIBERA FX sprite flipbook: samples Texture at the current and next cell (custom data 4-11) of a sprite ")
+            TEXT("instance and mixes them by the blend (12). Also gives the time values for engine flipbooks and effects."));
+        auto graph = FGraph{function, nullptr, function};
+        auto* input = graph.Add<UMaterialExpressionFunctionInput>();
+        input->InputName = TEXT("Texture");
+        input->InputType = FunctionInput_Texture2D;
+        input->SortPriority = 0;
+        input->bUsePreviewValueAsDefault = true;
+        auto* preview = graph.Add<UMaterialExpressionTextureObject>();
+        preview->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        input->Preview.Connect(0, preview);
+        // The cell UVs are linear in the quad UV: computed per vertex and interpolated exactly.
+        auto* uv = graph.Add<UMaterialExpressionTextureCoordinate>();
+        auto* cells = graph.Add<UMaterialExpressionCustom>();
+        cells->Inputs.Reset();
+        cells->OutputType = CMOT_Float4;
+        cells->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaSpriteMaterial.ush"));
+        const auto addInput = [&](const TCHAR* inputName, UMaterialExpression* expression)
+        {
+            auto custom = FCustomInput{};
+            custom.InputName = FName(inputName);
+            custom.Input.Connect(0, expression);
+            cells->Inputs.Add(custom);
+        };
+        addInput(TEXT("QuadUV"), uv);
+        addInput(TEXT("Current"), graph.Channels4(4, FLinearColor(0, 0, 0, 0)));
+        addInput(TEXT("Next"), graph.Channels4(8, FLinearColor(0, 0, 0, 0)));
+        cells->Code = TEXT("float2 a; float2 b; float blend; ")
+            TEXT("LiberaFlipbookUV(QuadUV, LiberaFlipbookRect(Current), LiberaFlipbookRect(Next), 0.0, a, b, blend); ")
+            TEXT("return float4(a, b);");
+        cells->Description = TEXT("Libera flipbook cells");
+        auto* interpolated = graph.Interpolate(cells);
+        auto* uvA = graph.Mask(interpolated, true, true, false, false);
+        auto* uvB = graph.Mask(interpolated, false, false, true, true);
+        auto* blend = graph.Interpolate(graph.Channel(12));
+        auto* sampleA = graph.Add<UMaterialExpressionTextureSample>();
+        sampleA->TextureObject.Connect(0, input);
+        sampleA->Coordinates.Connect(0, uvA);
+        auto* sampleB = graph.Add<UMaterialExpressionTextureSample>();
+        sampleB->TextureObject.Connect(0, input);
+        sampleB->Coordinates.Connect(0, uvB);
+        auto* mix = graph.Add<UMaterialExpressionLinearInterpolate>();
+        mix->A.Connect(0, sampleA);
+        mix->B.Connect(0, sampleB);
+        mix->Alpha.Connect(0, blend);
+        graph.Output(TEXT("Color"), mix, 0);
+        graph.Output(TEXT("UV A"), uvA, 1);
+        graph.Output(TEXT("UV B"), uvB, 2);
+        graph.Output(TEXT("Blend"), blend, 3);
+        graph.Output(TEXT("Phase"), graph.Interpolate(graph.Channel(15)), 4);
+        graph.Output(TEXT("Frame Position"), graph.Interpolate(graph.Channel(13)), 5);
+        graph.Output(TEXT("Frame Count"), graph.Interpolate(graph.Channel(14, 1)), 6);
+        graph.Output(TEXT("Age"), graph.Interpolate(graph.Channel(16)), 7);
+        graph.Output(TEXT("Normalized Age"), graph.Interpolate(graph.Channel(17)), 8);
+        function = Finish(function, package, error);
+    }
+#endif
+    if (!function)
+    {
+        if (error.IsEmpty()) error = TEXT("The shipped material function was not cooked: MF_LiberaFlipbook");
+        return nullptr;
+    }
+    cached.Reset(function);
+    return function;
+}
+
+UMaterialInterface* Default(bool additive, FString& error)
+{
+    static TStrongObjectPtr<UMaterialInterface> cached[2];
+    auto& slot = cached[additive ? 1 : 0];
+    if (slot.IsValid()) return slot.Get();
+    // After changing this generator, delete Content/Materials/M_LiberaSprite_* and MF_Libera* to regenerate them.
+    const auto name = FString(additive ? TEXT("M_LiberaSprite_Additive") : TEXT("M_LiberaSprite_Alpha"));
+    auto* material = LoadShipped<UMaterial>(name);
+#if WITH_EDITOR
+    if (!material)
+    {
+        auto* flipbook = FlipbookFunction(error);
+        auto* colorFunction = ColorFunction(error);
+        if (!flipbook || !colorFunction) return nullptr;
+        auto* package = CreatePackage(*(Folder + name));
+        material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
+        material->MaterialDomain = MD_Surface;
+        material->BlendMode = additive ? BLEND_Additive : BLEND_Translucent;
+        material->SetShadingModel(MSM_Unlit);
+        material->TwoSided = true;
+        material->TranslucencyPass = MTP_BeforeDOF;
+        auto graph = FGraph{material, material, nullptr};
+        auto* texture = graph.Add<UMaterialExpressionTextureObjectParameter>();
+        texture->ParameterName = TEXT("Texture");
+        texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        texture->AutoSetSampleType();
+        auto* play = graph.Add<UMaterialExpressionMaterialFunctionCall>();
+        play->SetMaterialFunction(flipbook);
+        play->FunctionInputs[0].Input.Connect(0, texture);
+        auto* tint = graph.Add<UMaterialExpressionMaterialFunctionCall>();
+        tint->SetMaterialFunction(colorFunction);
+        auto* texel = graph.Add<UMaterialExpressionMultiply>();
+        texel->A.Connect(0, play);
+        texel->B.Connect(0, tint);
+        auto* rgb = graph.Mask(texel, true, true, true, false);
+        auto* alpha = graph.Mask(texel, false, false, false, true);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, additive ? graph.Multiply(rgb, alpha) : rgb);
+        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        auto needsRecompile = false;
+        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        material->UpdateCachedExpressionData();
+        material->PostEditChange();
+        material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        if (!Save(package, material, error)) return nullptr;
+    }
+#endif
+    if (!material)
+    {
+        error = TEXT("The shipped sprite material was not cooked: ") + name;
+        return nullptr;
+    }
+#if WITH_EDITOR
+    material->UpdateCachedExpressionData();
+    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+#endif
+    slot.Reset(material);
+    return material;
+}
+
+bool IsDefault(const FString& identity, bool& additive)
+{
+    additive = identity == TEXT("builtin:default-sprite-additive");
+    return additive || identity == TEXT("builtin:default-sprite-alpha");
+}
+}

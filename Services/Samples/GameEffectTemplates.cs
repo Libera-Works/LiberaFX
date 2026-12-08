@@ -152,13 +152,9 @@ public static class GameEffectTemplates
                     new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value))).ToArray()));
             return id;
         }
-        var draw = nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "ModelDraw");
-        var time = Add("Time");
-        var progress = Add("Divide", ("b", "float", duration));
-        var clamp = Add("Clamp"); var fade = Add("Subtract", ("a", "float", 1d));
-        var tint = Add("ComposeVector4", ("r", "float", rgb[0]), ("g", "float", rgb[1]), ("b", "float", rgb[2]));
-        edges.AddRange([new(time, progress, "a"), new(progress, clamp, "a"), new(clamp, fade, "b", "value"),
-            new(fade, tint, "a"), new(tint, draw.Id, "tint", "value")]);
+        // The Direct Draw's model fades out over the duration: its Render Graph colours it (r, g, b, 1 - age / duration).
+        var drawIndex = nodes.FindIndex(node => DirectDrawSchema.IsNode(node.Kind));
+        nodes[drawIndex] = DirectDrawAuthoring.WithFade(nodes[drawIndex], duration, rgb);
         Add("LifeTime", ("seconds", "float", duration));
         var groupDefinition = GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!;
         var group = new GraphNodeSnapshot(Guid.NewGuid(), groupDefinition.Kind, archetype, 320, 80,
