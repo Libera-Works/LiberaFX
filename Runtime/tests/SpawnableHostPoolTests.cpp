@@ -55,6 +55,8 @@ void operator delete[](void* pointer,std::size_t,std::align_val_t alignment) noe
 namespace liberafx::pool_tests {
 void require(bool valid,const char* message) { if (!valid) throw std::runtime_error(message); }
 void check(Result result,const char* where="native") { if (result!=Result::Ok) throw std::runtime_error(std::string(where)+": "+std::to_string(static_cast<int>(result))); }
+// Samples carry an Owner Matrix port (#92), so a fixture can have Game I/O without "position" or "trigger".
+template<class Package> bool hasPort(const Package& package,const char* name) { for (const auto& port:package.gameIoPorts) if (std::string(port.name)==name) return true; return false; }
 SpawnablePackage load(const char* path) {
     auto stream=std::ifstream(path,std::ios::binary); require(stream.good(),"Missing CPU pool fixture.");
     const auto bytes=std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream),{});
@@ -180,7 +182,7 @@ void fixture(const char* path,bool batching) {
     for (auto i=0u;i<preparedHosts.size();++i) check(pool->acquire(preparedLeases[i],preparedHosts[i]));
     for (auto i=0u;i<preparedHosts.size();++i) {
         auto reference=std::unique_ptr<SpawnableHost>{}; check(SpawnableHost::create(package,options.host,reference));
-        if (!package.gameIoPorts.empty()) {
+        if (hasPort(package,"position")) {
             const double position[]={static_cast<double>(i),2,3};
             check(preparedHosts[i]->setGameProperty("position",position,3)); check(reference->setGameProperty("position",position,3));
         }
@@ -212,9 +214,11 @@ void fixture(const char* path,bool batching) {
         require(allocation_check::count.load()==before,"Acquire allocated memory.");
         if (playback%2==0) {
             check(host->setCoordinateBasis({{2,3,1},100})); check(reference->setCoordinateBasis({{2,3,1},100}));
-            if (!package.gameIoPorts.empty()) {
+            if (hasPort(package,"position")) {
                 const double position[]={10,20,30};
                 check(host->setGameProperty("position",position,3)); check(reference->setGameProperty("position",position,3));
+            }
+            if (!package.gameIoPorts.empty()) {
                 const double matrix[]={1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1};
                 check(host->setOwnerMatrix(matrix,16)); check(reference->setOwnerMatrix(matrix,16));
             }
@@ -227,7 +231,7 @@ void fixture(const char* path,bool batching) {
             const auto actual=host->advance(time,delta), expected=reference->advance(time,delta);
             require(actual==expected,"Fresh/recycled hosts returned different errors.");
             if (actual!=Result::Ok) { failed=true; break; }
-            if (frame==10 && !package.gameIoPorts.empty()) { check(host->fireGameSignal("trigger")); check(reference->fireGameSignal("trigger")); }
+            if (frame==10 && hasPort(package,"trigger")) { check(host->fireGameSignal("trigger")); check(reference->fireGameSignal("trigger")); }
             compare(*host,*reference,id);
             for (const auto& port:package.gameIoPorts) if (port.kind==static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix)) {
                 require(port.runtimeNodeIds.has_value(),"Owner Matrix fixture lost runtime rows.");

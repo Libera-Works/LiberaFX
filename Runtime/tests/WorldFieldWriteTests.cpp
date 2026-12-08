@@ -183,7 +183,9 @@ void externals()
     frame.addExternal(kHand, hand);
     auto other = sphere;
     other.center = {-50, 0, 0};
-    frame.addExternal(std::vector<std::string>{"Libera.Rock"}, other);
+    // The frame keeps a pointer to the tags (as EffectWorld does), so they must outlive it: not a temporary.
+    const auto rock = std::vector<std::string>{"Libera.Rock"};
+    frame.addExternal(rock, other);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectExternal, kHand)};
     auto world = wf::kIdentity;
     world[3] = 4; // effect origin at x = 4: effect (1.5, 0, 0) is world (5.5, 0, 0)

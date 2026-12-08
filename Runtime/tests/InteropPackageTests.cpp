@@ -103,7 +103,8 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
         until([&] { return libera_spawnable_debug_poll(host, &work) == LIBERA_OK; });
         assert(work == LIBERA_OK);
         assert(libera_spawnable_debug_detach(host) == LIBERA_OK);
-        assert(libera_spawnable_host_active_count(host, &count) == LIBERA_OK && count == 2);
+        // Two Spawnable instances plus the root Direct Draw (a one-particle CPU system) stay active.
+        assert(libera_spawnable_host_active_count(host, &count) == LIBERA_OK && count == 3);
     };
     verify(nullptr, .1);
     verify(&spawned[0], .2);

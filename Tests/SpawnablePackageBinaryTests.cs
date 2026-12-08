@@ -133,9 +133,16 @@ internal static class SpawnablePackageBinaryTests
         var invalidRootPrograms = binary.ToArray();
         invalidRootPrograms[RootGpuProgramsOffset(package) + sizeof(int)] = 0xff;
         Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidRootPrograms), "invalid root GPU program UTF-8");
-        var invalidTemplatePrograms = binary.ToArray();
-        invalidTemplatePrograms[^1] = 0xff;
-        Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidTemplatePrograms), "invalid template GPU program UTF-8");
+        if (package.Templates.Count != 0)
+        {
+            // Template GPU program blobs follow the root one; corrupt the last byte of the last template's blob.
+            var end = RootGpuProgramsOffset(package) + sizeof(int) + EffectiveGpuPrograms(package.RootGpuPrograms).Length;
+            foreach (var template in package.Templates)
+                end += sizeof(int) + EffectiveGpuPrograms(template.GpuPrograms).Length;
+            var invalidTemplatePrograms = binary.ToArray();
+            invalidTemplatePrograms[end - 1] = 0xff;
+            Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidTemplatePrograms), "invalid template GPU program UTF-8");
+        }
         return binary;
     }
 
@@ -174,8 +181,19 @@ internal static class SpawnablePackageBinaryTests
 
     private static byte[] EffectiveGpuPrograms(byte[] bytes) => bytes.Length == 0 ? EmptyGpuPrograms : bytes;
 
-    private static int RootGpuProgramsOffset(SpawnableGroupPackage package) =>
-        SpawnableGroupPackageBinary.Serialize(package).Length - TailProgramBytes(package);
+    // The root GPU program blob (length, then bytes) is the first program blob written; CPU program blobs follow
+    // the GPU ones, so the offset is found in the serialized package rather than counted from its end.
+    private static int RootGpuProgramsOffset(SpawnableGroupPackage package)
+    {
+        var binary = SpawnableGroupPackageBinary.Serialize(package);
+        var programs = EffectiveGpuPrograms(package.RootGpuPrograms);
+        var blob = new byte[sizeof(int) + programs.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(blob, programs.Length);
+        programs.CopyTo(blob, sizeof(int));
+        var offset = binary.AsSpan().IndexOf(blob);
+        if (offset < 0) throw new InvalidOperationException("The root GPU program blob is missing from the package.");
+        return offset;
+    }
 
     private static byte[] VerifyRootPayloads()
     {

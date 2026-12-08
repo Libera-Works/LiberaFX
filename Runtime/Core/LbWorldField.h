@@ -369,6 +369,7 @@ class Frame final
     // firstBurst: this is the frame a Burst with physics sends its one impulse.
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,
                       bool firstBurst = false);
+    // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
     void addExternal(const std::vector<std::string> &tags, const External &shape);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the

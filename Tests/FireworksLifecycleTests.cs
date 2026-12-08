@@ -57,9 +57,12 @@ internal static class FireworksLifecycleTests
             SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = false }));
         WriteCustomSpawnableFixture(output, graph, launch);
         using (var render = JsonDocument.Parse(package.Templates.Single(template => template.ContainerId == launch.Id).RenderConfiguration))
-            Require(render.RootElement.GetProperty("nodes").GetArrayLength() == 1, "Launch render binding missing.");
+            // Direct Draw models compile to CPU particle systems, not root render nodes.
+            Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1 &&
+                render.RootElement.GetProperty("nodes").GetArrayLength() == 0, "Launch render binding missing.");
         using (var render = JsonDocument.Parse(package.Templates.Single(template => template.ContainerId == burst.Id).RenderConfiguration))
-            Require(render.RootElement.GetProperty("nodes").GetArrayLength() == FireworksSample.BurstParticleCount, "Burst render binding count incorrect.");
+            Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == FireworksSample.BurstParticleCount &&
+                render.RootElement.GetProperty("nodes").GetArrayLength() == 0, "Burst render binding count incorrect.");
         File.WriteAllText(Path.Combine(output, "Fireworks.package.json"), JsonSerializer.Serialize(package, new JsonSerializerOptions { WriteIndented = true }));
         var launchTemplate = package.Templates.Single(template => template.ContainerId == launch.Id);
         var burstTemplate = package.Templates.Single(template => template.ContainerId == burst.Id);
