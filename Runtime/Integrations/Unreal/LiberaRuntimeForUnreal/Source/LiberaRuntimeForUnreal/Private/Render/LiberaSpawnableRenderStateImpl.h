@@ -454,6 +454,14 @@ struct FDefinition
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
     TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
+    // GPU Model Renderer steps: the model each draws, by GPU program (index into Gpu) and flow ID.
+    struct FGpuModel
+    {
+        int32 GpuIndex = INDEX_NONE;
+        FString FlowId;
+        FDraw Draw;
+    };
+    TArray<FGpuModel> GpuModels;
     uint64 GpuBytes = 0;
 };
 
@@ -480,6 +488,9 @@ struct FInstance
     TArray<TStrongObjectPtr<ULiberaGpuEffectRuntime>> Gpu;
     TArray<FGuid> GpuRuntimeNodeIds;
     TArray<bool> GpuRuntimeIsFluid;
+    // One engine-instanced primitive per Definition->GpuModels entry, written from the GPU each frame.
+    TArray<TUniquePtr<FLiberaNativeInstancedMeshPrimitive>> GpuModels;
+    TArray<TArray<TStrongObjectPtr<UMaterialInterface>>> GpuModelMaterials;
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
@@ -576,6 +587,7 @@ struct FLiberaSpawnableRenderState::FImpl
     UTexture2D* MakeWhiteTexture(bool radial = false);
 
     bool ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition);
+    bool ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids);
 
     bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
         FDefinition& definition, FGuid container);
@@ -592,6 +604,9 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
+    bool SpawnGpuModels(FInstance& instance);
+    void WriteGpuModels();
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
 

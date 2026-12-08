@@ -1,0 +1,42 @@
+{
+  // GPU Model Renderer (docs/design/gpu-particles.md): turns a model renderer's Render Graph
+  // outputs into one engine instance per particle slot. Each instance is 16 floats: three rows of
+  // its host affine transform (row-major, column vectors, translation in w) and its colour, the
+  // per-instance custom data. A dead or invalid slot gets all-zero rows, which the engine hides.
+  // The layout is Godot's MultiMesh buffer (Transform3D + custom data); Unreal writes it to the
+  // GPU Scene and Unity reads it in its procedural-instancing include.
+  "schemaVersion": 1,
+  "id": "gpu-model-instances",
+  "version": 1,
+  "prefix": "LiberaGpuModel",
+  "source": "GpuModelInstances.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaModelParticle" },
+    // OutputStride floats per particle, written by the Render Graph kernel.
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    { "name": "Instances", "kind": "rwBuffer", "type": "float4" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    // Output offsets: x position, y xAxis, z yAxis, w zAxis.
+    { "name": "Slots", "type": "uint4" },
+    // Output offsets: x scale, y color.
+    { "name": "MoreSlots", "type": "uint4" },
+    // 0-2: effect world to host world (affine rows); 3-5: host model space to effect model space
+    // (the inverse of the pure coordinate basis, units included), so a model keeps its host size.
+    { "name": "Rows", "type": "float4", "arrayLength": 6 }
+  ],
+  "kernels": [
+    { "name": "Instances", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuModelInstances.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuModelInstances.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuModelInstances" }
+      }
+    }
+  }
+}

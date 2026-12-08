@@ -175,6 +175,53 @@ FLiberaGpuRenderView LiberaGpuDiagnosticView(const FVector3f& right, const FVect
     return render;
 }
 
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
+{
+    const auto* step = render.Step;
+    if (!step || step->RenderPacket.Num() < 64 || step->RenderStride <= 0 || count <= 0 || !particles)
+    {
+        return nullptr;
+    }
+    const auto word = [&](int32 offset)
+    {
+        return uint32(step->RenderPacket[offset]) | uint32(step->RenderPacket[offset + 1]) << 8 |
+            uint32(step->RenderPacket[offset + 2]) << 16 | uint32(step->RenderPacket[offset + 3]) << 24;
+    };
+    const auto registerCount = word(16);
+    if (registerCount == 0 || uint64(count) * registerCount * 16ull > 1024ull * 1024 * 1024)
+    {
+        return nullptr;
+    }
+    auto shaderMap = GetGlobalShaderMap(featureLevel);
+    RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderGraph");
+    auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
+        step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
+    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * registerCount),
+        TEXT("LiberaGpu.RenderGraphRegisters"));
+    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
+        TEXT("LiberaGpu.RenderGraphOutputs"));
+    AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
+    auto evaluate = graph.AllocParameters<FLiberaGpuRenderGraphCS::FParameters>();
+    evaluate->LiberaGpuRenderParticles = particles;
+    evaluate->LiberaGpuRenderInstructions = graph.CreateSRV(program);
+    evaluate->LiberaGpuRenderRegisters = graph.CreateUAV(registers);
+    evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
+    evaluate->LiberaGpuRenderCapacity = uint32(count);
+    evaluate->LiberaGpuRenderOutputStride = uint32(step->RenderStride);
+    evaluate->LiberaGpuRenderTime = render.Time;
+    evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
+    for (auto row = 0; row < 4; ++row)
+    {
+        evaluate->LiberaGpuRenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);
+        evaluate->LiberaGpuRenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
+    }
+    TShaderMapRef<FLiberaGpuRenderGraphCS> evaluator(shaderMap);
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
+        FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+    return outputs;
+}
+
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,
@@ -213,48 +260,12 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     auto shaderMap = GetGlobalShaderMap(featureLevel);
     // The Render Graph decides position, axes, size and colour per view; without it nothing is drawn.
     const auto* step = render.Step;
-    if (!step || step->RenderPacket.Num() < 64 || step->RenderStride <= 0 || count <= 0 || !parameters->VS.ParticleData)
+    auto outputs = AddLiberaGpuRenderGraphPass(graph, parameters->VS.ParticleData, count, render, featureLevel, profileName);
+    if (!outputs)
     {
         return;
     }
-    const auto word = [&](int32 offset)
-    {
-        return uint32(step->RenderPacket[offset]) | uint32(step->RenderPacket[offset + 1]) << 8 |
-            uint32(step->RenderPacket[offset + 2]) << 16 | uint32(step->RenderPacket[offset + 3]) << 24;
-    };
-    const auto registerCount = word(16);
-    if (registerCount == 0 || uint64(count) * registerCount * 16ull > 1024ull * 1024 * 1024)
-    {
-        return;
-    }
-    {
-        RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderGraph");
-        auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
-            step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
-        auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * registerCount),
-            TEXT("LiberaGpu.RenderGraphRegisters"));
-        auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
-            TEXT("LiberaGpu.RenderGraphOutputs"));
-        AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
-        auto evaluate = graph.AllocParameters<FLiberaGpuRenderGraphCS::FParameters>();
-        evaluate->LiberaGpuRenderParticles = parameters->VS.ParticleData;
-        evaluate->LiberaGpuRenderInstructions = graph.CreateSRV(program);
-        evaluate->LiberaGpuRenderRegisters = graph.CreateUAV(registers);
-        evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
-        evaluate->LiberaGpuRenderCapacity = uint32(count);
-        evaluate->LiberaGpuRenderOutputStride = uint32(step->RenderStride);
-        evaluate->LiberaGpuRenderTime = render.Time;
-        evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
-        for (auto row = 0; row < 4; ++row)
-        {
-            evaluate->LiberaGpuRenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);
-            evaluate->LiberaGpuRenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
-        }
-        TShaderMapRef<FLiberaGpuRenderGraphCS> evaluator(shaderMap);
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
-            FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
-        parameters->VS.RenderOutputs = graph.CreateSRV(outputs);
-    }
+    parameters->VS.RenderOutputs = graph.CreateSRV(outputs);
     parameters->VS.RenderStride = uint32(step->RenderStride);
     parameters->VS.RenderSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, step->RenderSizeSlot);
     parameters->VS.RenderColorSlot = uint32(step->RenderColorSlot);

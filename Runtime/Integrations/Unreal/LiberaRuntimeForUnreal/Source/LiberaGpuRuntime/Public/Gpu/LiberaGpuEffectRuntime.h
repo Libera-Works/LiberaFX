@@ -18,6 +18,8 @@ struct FStreamableHandle;
 class FLiberaGpuViewExtension;
 class ISceneViewExtension;
 struct FLiberaProceduralMaterialBinding;
+class FSceneInterface;
+struct FPrimitiveSceneDesc;
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
 UCLASS(Transient)
@@ -102,6 +104,16 @@ public:
     bool ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps);
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
+    /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
+    TArray<FString> GetModelSteps() const;
+    /// Particle capacity: the instance count of each model step's primitive.
+    int32 GetParticleCapacity() const;
+    /// Queues the GPU Scene write of a model step's instances into its ISM primitive (already in the
+    /// scene, with GetParticleCapacity() instances and 4 custom data floats): its Render Graph is
+    /// evaluated for this camera (host world) and every particle slot becomes one instance; dead
+    /// slots are hidden. Call once per frame on the game thread, after the frame's simulation.
+    bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
 
     void LoadSoftEffect();

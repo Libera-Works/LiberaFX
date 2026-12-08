@@ -384,19 +384,21 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
                 error = TEXT("Invalid or duplicate GPU renderer binding.");
                 return false;
             }
-            if (renderer != TEXT("builtin:sprite"))
+            const auto model = renderer == TEXT("builtin:model");
+            if (renderer != TEXT("builtin:sprite") && !model)
             {
-                error = TEXT("Unsupported GPU renderer. This backend supports only builtin:sprite.");
+                error = TEXT("Unsupported GPU renderer. This backend supports builtin:sprite and builtin:model.");
                 return false;
             }
-            // Every sprite renderer draws through its compiled Render Graph; there is no fallback.
+            // Every renderer draws through its compiled Render Graph; there is no fallback.
             FLiberaGpuFlowStep graphStep;
-            if (!ReadGpuRenderGraph(object, graphStep, error))
+            if (!ReadGpuRenderGraph(object, graphStep, error, model))
             {
                 return false;
             }
             rendererGraphs.Add(flowId, MoveTemp(graphStep));
-            if (material != TEXT("builtin:unlit-alpha") && material != TEXT("builtin:unlit-additive") &&
+            // A model draws with its own engine materials (read by the engine glue from "model").
+            if (!model && material != TEXT("builtin:unlit-alpha") && material != TEXT("builtin:unlit-additive") &&
                 material != TEXT("builtin:procedural-material") && material != TEXT("builtin:procedural-texture") &&
                 !object->HasField(TEXT("materials")))
             {
@@ -634,9 +636,13 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         }
         else if (kind == TEXT("RenderSprite"))
         {
-            if (!object->TryGetStringField(TEXT("resourceId"), id) || !textureIndices.Contains(id))
-            { error = TEXT("Missing sprite texture."); return false; }
-            step.Index = textureIndices[id];
+            // A model step has no texture: its textures come only through its materials.
+            const auto* graphOfStep = rendererGraphs.Find(step.Id);
+            const auto model = graphOfStep && graphOfStep->bModel;
+            if (model ? object->HasField(TEXT("resourceId")) && !object->TryGetField(TEXT("resourceId"))->IsNull()
+                : !object->TryGetStringField(TEXT("resourceId"), id) || !textureIndices.Contains(id))
+            { error = model ? TEXT("A GPU model step must not reference a texture.") : TEXT("Missing sprite texture."); return false; }
+            step.Index = model ? INDEX_NONE : textureIndices[id];
             {
                 auto blend = rendererBindings.Find(step.Id);
                 if (!blend || usedRenderers.Contains(step.Id))
@@ -652,6 +658,9 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
                 step.RenderUpSlot = graphStep.RenderUpSlot;
                 step.RenderSizeSlot = graphStep.RenderSizeSlot;
                 step.RenderColorSlot = graphStep.RenderColorSlot;
+                step.bModel = graphStep.bModel;
+                step.RenderZAxisSlot = graphStep.RenderZAxisSlot;
+                step.RenderScaleSlot = graphStep.RenderScaleSlot;
                 step.BillboardBlend = *blend;
                 step.SizeScale = rendererSizeScales[step.Id];
                 if (const auto *sprite = rendererSprites.Find(step.Id))

@@ -334,7 +334,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     return true;
 }
 
-bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error)
+bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model)
 {
     const TSharedPtr<FJsonObject>* graph = nullptr;
     FString encoded;
@@ -395,8 +395,31 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
             return false;
         }
         const auto expected = id == TEXT("size") ? 2.0 : id == TEXT("color") ? 4.0 : 3.0;
-        if (width != expected) { error = TEXT("GPU Render Graph output does not match the Sprite contract."); return false; }
+        if (width != expected) { error = TEXT("GPU Render Graph output does not match its renderer contract."); return false; }
         slots.Add(id, int32(offset));
+    }
+    if (model)
+    {
+        const TCHAR* ids[] = {TEXT("position"), TEXT("xAxis"), TEXT("yAxis"), TEXT("zAxis"), TEXT("scale"), TEXT("color")};
+        int32 found[6]{};
+        for (auto n = 0; n < 6; ++n)
+        {
+            const auto* slot = slots.Find(ids[n]);
+            if (!slot || writes == 0)
+            {
+                error = TEXT("A GPU model Render Graph must declare position, xAxis, yAxis, zAxis, scale and color.");
+                return false;
+            }
+            found[n] = *slot;
+        }
+        step.bModel = true;
+        step.RenderPositionSlot = found[0];
+        step.RenderRightSlot = found[1];
+        step.RenderUpSlot = found[2];
+        step.RenderZAxisSlot = found[3];
+        step.RenderScaleSlot = found[4];
+        step.RenderColorSlot = found[5];
+        return true;
     }
     const auto* position = slots.Find(TEXT("position"));
     const auto* right = slots.Find(TEXT("right"));
@@ -555,8 +578,10 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         }
         else if (step.Kind == TEXT("RenderSprite"))
         {
-            if (!Textures.IsValidIndex(step.Index) ||
-                (!Textures[step.Index].bBuiltinWhite && !Textures[step.Index].Texture && !Textures[step.Index].IsGenerated()) ||
+            // A model step has no texture: its textures come only through its materials.
+            if ((step.bModel ? step.Index != INDEX_NONE : !Textures.IsValidIndex(step.Index)) ||
+                (!step.bModel && !Textures[step.Index].bBuiltinWhite && !Textures[step.Index].Texture &&
+                    !Textures[step.Index].IsGenerated()) ||
                 (step.BillboardBlend != ELiberaGpuBillboardBlend::Alpha && step.BillboardBlend != ELiberaGpuBillboardBlend::Additive) ||
                 !FMath::IsFinite(step.SizeScale) || step.SizeScale <= 0 || step.SizeScale > 10000)
             {

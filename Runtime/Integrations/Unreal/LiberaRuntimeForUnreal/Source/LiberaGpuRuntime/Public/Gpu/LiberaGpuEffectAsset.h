@@ -133,6 +133,18 @@ struct FLiberaGpuFlowStep
 
     UPROPERTY()
     int32 RenderColorSlot = 0;
+
+    // A GPU Model Renderer step ("builtin:model"): no texture and no raster pass of its own; the
+    // engine model draws through engine instancing. Its Render Graph declares position, xAxis
+    // (RenderRightSlot), yAxis (RenderUpSlot), zAxis, scale and color.
+    UPROPERTY()
+    bool bModel = false;
+
+    UPROPERTY()
+    int32 RenderZAxisSlot = 0;
+
+    UPROPERTY()
+    int32 RenderScaleSlot = 0;
 };
 
 // W6-3: this program's particles are a World Field source with these tags. While a Collect Libera

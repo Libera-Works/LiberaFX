@@ -1,5 +1,7 @@
 // GPU programs and their scopes: reading, admission, registration and retirement.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
 {
@@ -300,6 +302,28 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
             if (!texture) return Fail(TEXT("Missing GPU Texture2D binding: ") + identity);
             entry.Value = MakeShared<FJsonValueString>(texture->GetPathName());
+        }
+        // GPU Model Renderers: each "builtin:model" binding's model, read like a model draw node.
+        const TArray<TSharedPtr<FJsonValue>>* bindings = nullptr;
+        if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), bindings))
+        {
+            for (const auto& value : *bindings)
+            {
+                const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto renderer = FString{}, flowId = FString{};
+                if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer) || renderer != TEXT("builtin:model"))
+                    continue;
+                const TSharedPtr<FJsonObject>* model = nullptr;
+                auto gpuModel = FDefinition::FGpuModel{};
+                auto modelIds = TSet<FGuid>{};
+                if (!binding->TryGetStringField(TEXT("flowId"), flowId) || !binding->TryGetObjectField(TEXT("model"), model))
+                    return Fail(TEXT("A GPU model renderer has no model."));
+                if (!ReadDrawNode(*model, gpuModel.Draw, modelIds)) return false;
+                if (gpuModel.Draw.bSprite) return Fail(TEXT("A GPU model renderer must draw a model."));
+                gpuModel.GpuIndex = definition.Gpu.Num();
+                gpuModel.FlowId = flowId;
+                definition.GpuModels.Add(MoveTemp(gpuModel));
+            }
         }
         // W6-2: textures of the Ribbon Draws this program draws from its particles.
         const TArray<TSharedPtr<FJsonValue>>* topologyDraws = nullptr;
@@ -636,5 +660,55 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     bGpuFrameStaged = false;
     bGpuBoundaryOnlyStaged = false;
     PendingGpuDispatches.Reset();
+    WriteGpuModels();
     return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
+{
+    for (const auto& model : instance.Definition->GpuModels)
+    {
+        if (!instance.Gpu.IsValidIndex(model.GpuIndex) || !instance.Gpu[model.GpuIndex].IsValid() ||
+            !instance.Gpu[model.GpuIndex]->GetModelSteps().Contains(model.FlowId))
+            return Fail(TEXT("A GPU model renderer lost its GPU program."));
+        auto materials = TArray<TStrongObjectPtr<UMaterialInterface>>{};
+        if (!MakeModelMaterials(model.Draw, materials)) return false;
+        auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
+        for (const auto& material : materials) overrides.Add(material.Get());
+        auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
+                instance.Gpu[model.GpuIndex]->GetParticleCapacity()))
+            return Fail(TEXT("Could not register a GPU model primitive."));
+        instance.GpuModels.Add(MoveTemp(primitive));
+        instance.GpuModelMaterials.Add(MoveTemp(materials));
+    }
+    return true;
+}
+
+// Each GPU model's instances for this frame: its Render Graph for the player camera, written into the GPU Scene.
+void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
+{
+    auto* world = Owner.GetWorld();
+    auto inverseView = FMatrix::Identity;
+    auto origin = FVector::ZeroVector;
+    auto* controller = world ? world->GetFirstPlayerController() : nullptr;
+    if (auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr)
+    {
+        // Unreal view axes: X right, Y up, Z forward.
+        const auto axes = FRotationMatrix(camera->GetCameraRotation());
+        origin = camera->GetCameraLocation();
+        inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
+    }
+    const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
+    for (const auto& instance : Instances)
+    {
+        for (auto index = 0; index < instance->GpuModels.Num(); ++index)
+        {
+            const auto& model = instance->Definition->GpuModels[index];
+            const auto& primitive = instance->GpuModels[index];
+            if (primitive && instance->Gpu.IsValidIndex(model.GpuIndex))
+                instance->Gpu[model.GpuIndex]->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
+                    model.FlowId, inverseView, origin, time);
+        }
+    }
 }

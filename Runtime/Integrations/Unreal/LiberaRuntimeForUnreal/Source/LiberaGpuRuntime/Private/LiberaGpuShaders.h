@@ -417,6 +417,11 @@ auto RegisterLiberaGpuSelectedConsumer(
     const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer,
     const FGPUFenceRHIRef& completion) -> bool;
 
+/// Evaluates a renderer's Render Graph for every particle slot (count): one output row of
+/// RenderStride floats per slot, zero for dead slots. Null when the step has no valid graph.
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
+
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,

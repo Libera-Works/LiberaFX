@@ -40,7 +40,7 @@ public static class GpuModelRendererTests
             Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId),
                 new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
         };
-        return new([gpu], []);
+        return new([gpu], []) { AutoDestroyWhenIdle = false };
     }
 
     public static void Run()

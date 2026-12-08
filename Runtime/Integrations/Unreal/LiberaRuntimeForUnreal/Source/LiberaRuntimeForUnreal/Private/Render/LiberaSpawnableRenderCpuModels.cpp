@@ -45,7 +45,18 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const TSharedPtr<FJsonObje
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch)
 {
-    const auto& draw = system.ModelDraw;
+    if (!MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
+    auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
+    if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
+        return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));
+    batch.ModelEvaluator = std::move(evaluator);
+    return true;
+}
+
+// The materials of a particle model renderer's model: its slots, with the authored material parameters and textures.
+bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
+    TArray<TStrongObjectPtr<UMaterialInterface>>& materials)
+{
     for (auto slot = 0; slot < draw.Materials.Num(); ++slot)
     {
         const auto parameterized = draw.Inputs.ContainsByPredicate([&](const auto& input) { return input.bMaterial && input.Slot == slot; }) ||
@@ -67,12 +78,8 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& s
             material = instance;
         }
         material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-        batch.ModelMaterials.Emplace(material);
+        materials.Emplace(material);
     }
-    auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
-    if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
-        return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));
-    batch.ModelEvaluator = std::move(evaluator);
     return true;
 }
 

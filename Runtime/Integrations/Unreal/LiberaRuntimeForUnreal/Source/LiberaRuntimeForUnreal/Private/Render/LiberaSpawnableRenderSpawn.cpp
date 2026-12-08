@@ -304,6 +304,10 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!gpu->Play())
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
     }
+    if (!SpawnGpuModels(*instance))
+    {
+        return false;
+    }
     if (!RegisterGpuScope(*instance))
     {
         return false; // Local instance destructor stops every staged runtime.

@@ -112,7 +112,8 @@ public:
         auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
         for (const auto& step : State->Flow)
         {
-            if (!particles || step.Kind != TEXT("RenderSprite") || !State->Textures.IsValidIndex(step.Index) ||
+            // A model step draws through engine instancing (LiberaGpuModelRenderer.cpp), not here.
+            if (!particles || step.Kind != TEXT("RenderSprite") || step.bModel || !State->Textures.IsValidIndex(step.Index) ||
                 !State->Textures[step.Index].GetTexture()) continue;
             auto parameters = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
             parameters->VS.ParticleData = graph.CreateSRV(particles);

@@ -1,0 +1,51 @@
+// GPU Model Renderer: writes the instances LiberaGpuModelInstances built (three host affine rows
+// and a colour per particle slot) into the GPU Scene instances of the model's ISM primitive.
+// Unreal only: the GPU Scene writer API has no counterpart in the other engines, which read the
+// instance buffer directly. Runs in the scene update (FScene::UpdatePrimitiveInstancesFromCompute).
+
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Private/ComputeShaderUtils.ush"
+#include "/Engine/Private/GPUScene/GPUSceneWriter.ush"
+
+uint LiberaPrimitiveId;
+uint LiberaInstanceCount;
+uint LiberaCustomDataCount;
+uint LiberaPayloadDataFlags;
+StructuredBuffer<float4> LiberaInstances;
+
+[numthreads(64, 1, 1)]
+void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV_GroupIndex)
+{
+    const uint LocalInstanceId = GetUnWrappedDispatchThreadId(GroupId, GroupIndex, 64);
+    if (LocalInstanceId >= LiberaInstanceCount)
+    {
+        return;
+    }
+    const FPrimitiveSceneData PrimitiveData = GetPrimitiveData(LiberaPrimitiveId);
+    const uint InstanceId = PrimitiveData.InstanceSceneDataOffset + LocalInstanceId;
+    const float4 Row0 = LiberaInstances[LocalInstanceId * 4u];
+    const float4 Row1 = LiberaInstances[LocalInstanceId * 4u + 1u];
+    const float4 Row2 = LiberaInstances[LocalInstanceId * 4u + 2u];
+    const float4 Color = LiberaInstances[LocalInstanceId * 4u + 3u];
+    // All-zero rows: a dead or invalid particle slot.
+    if (all(Row0.xyz == 0) && all(Row1.xyz == 0) && all(Row2.xyz == 0))
+    {
+        WriteInstancePrimitiveIdAndFlags(InstanceId, LiberaPrimitiveId, INSTANCE_SCENE_DATA_FLAG_HIDDEN);
+        return;
+    }
+    // Row-major column-vector rows to Unreal's row-vector LocalToWorld.
+    float4x4 LocalToWorld;
+    LocalToWorld[0] = Row0;
+    LocalToWorld[1] = Row1;
+    LocalToWorld[2] = Row2;
+    LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    LocalToWorld = transpose(LocalToWorld);
+    InitializeInstanceSceneDataWS(InstanceId, LiberaPrimitiveId, LocalInstanceId, LiberaPayloadDataFlags,
+        LiberaCustomDataCount, 0.0f, DFFromTileOffset(LWCPromote(LocalToWorld)));
+    if (LiberaCustomDataCount >= 4u)
+    {
+        const FInstancePayloadDataOffsets PayloadOffsets = GetInstancePayloadDataOffsets(LiberaPrimitiveId,
+            LiberaPayloadDataFlags, LocalInstanceId);
+        WriteInstanceCustomData(PayloadOffsets, 0u, Color);
+    }
+}

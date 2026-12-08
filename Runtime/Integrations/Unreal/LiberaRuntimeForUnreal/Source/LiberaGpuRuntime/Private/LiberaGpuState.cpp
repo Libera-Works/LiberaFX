@@ -127,15 +127,21 @@ auto FLiberaGpuParticleConsumerLease::CanSubmit() const -> bool
 
 FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const
 {
+    return RenderView(view.ViewMatrices.GetInvViewMatrix(), view.ViewMatrices.GetViewOrigin(),
+        view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step);
+}
+
+FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin, float time,
+    const FLiberaGpuFlowStep& step) const
+{
     FLiberaGpuRenderView render;
     render.Step = &step;
-    render.View = LiberaGpuRenderViewMatrix(view.ViewMatrices.GetInvViewMatrix(), view.ViewMatrices.GetViewOrigin(),
-        bHasRenderBasis ? &RenderBasis : nullptr);
+    render.View = LiberaGpuRenderViewMatrix(inverseView, origin, bHasRenderBasis ? &RenderBasis : nullptr);
     render.Draw = EffectToHost.Inverse() * DrawTransform;
     render.EffectToHost = EffectToHost;
     render.UnitsPerMetre = UnitsPerMetre;
     render.SizeScale = step.SizeScale;
-    render.Time = view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f;
+    render.Time = time;
     return render;
 }
 

@@ -489,6 +489,35 @@ bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> wor
     return true;
 }
 
+bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity)
+{
+    check(IsInGameThread());
+    if (capacity <= 0) return false;
+    // Zero-scale instances at the origin until the first GPU write hides or places them.
+    auto transforms = TArray<FTransform>{};
+    transforms.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), capacity);
+    auto colors = TArray<FLinearColor>{};
+    colors.Init(FLinearColor::Transparent, capacity);
+    if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity)) return false;
+    const auto world = FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX * UE_SQRT_3);
+    Impl->SceneDesc.LocalBounds = world;
+    Impl->SceneDesc.Bounds = world;
+    WorldBounds = world;
+    Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
+    return true;
+}
+
+FSceneInterface* FLiberaNativeInstancedMeshPrimitive::GetScene() const
+{
+    return Impl && Impl->bAdded ? Impl->Scene : nullptr;
+}
+
+FPrimitiveSceneDesc* FLiberaNativeInstancedMeshPrimitive::GetSceneDesc() const
+{
+    return Impl && Impl->bAdded ? &Impl->SceneDesc : nullptr;
+}
+
 bool FLiberaNativeInstancedMeshPrimitive::HasSceneProxy() const
 {
     return Impl && Impl->SceneDesc.GetSceneProxy() != nullptr;

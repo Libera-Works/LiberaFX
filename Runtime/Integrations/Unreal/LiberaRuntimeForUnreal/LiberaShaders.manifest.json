@@ -392,6 +392,54 @@
       ]
     },
     {
+      "module": "gpu-model-instances",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuModelInstances.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuModelParticles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuModelOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuModelInstances",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuModelCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuModelOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "LiberaGpuModelSlots",
+          "slot": -1
+        },
+        {
+          "name": "MoreSlots",
+          "engineName": "LiberaGpuModelMoreSlots",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "LiberaGpuModelRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle",
       "moduleVersion": 1,
       "profile": "compute",

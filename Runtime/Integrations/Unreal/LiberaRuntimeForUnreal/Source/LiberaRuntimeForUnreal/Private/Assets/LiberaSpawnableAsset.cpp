@@ -628,6 +628,35 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
                     !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Texture)))
                 return false;
         }
+        // A GPU Model Renderer: its model and the materials and textures of its model draw.
+        const FLiberaPackageResourceJsonArray* bindings = nullptr;
+        if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), bindings))
+        {
+            for (const auto& binding : *bindings)
+            {
+                auto object = binding && binding->Type == EJson::Object ? binding->AsObject() : nullptr;
+                auto renderer = FString{}, identity = FString{};
+                if (!object || !object->TryGetStringField(TEXT("renderer"), renderer) || renderer != TEXT("builtin:model"))
+                    continue;
+                const TSharedPtr<FJsonObject>* model = nullptr;
+                if (!object->TryGetObjectField(TEXT("model"), model) || !(*model)->TryGetStringField(TEXT("assetPath"), identity) ||
+                    !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Model))
+                    return false;
+                for (auto field : { TEXT("materials"), TEXT("textures") })
+                {
+                    const FLiberaPackageResourceJsonArray* entries = nullptr;
+                    if (!(*model)->TryGetArrayField(field, entries)) return false;
+                    for (const auto& entry : *entries)
+                    {
+                        auto item = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
+                        if (!item || !item->TryGetStringField(TEXT("path"), identity) ||
+                            !AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
+                                ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
+                            return false;
+                    }
+                }
+            }
+        }
     }
     for (const auto& value : *fluids)
     {

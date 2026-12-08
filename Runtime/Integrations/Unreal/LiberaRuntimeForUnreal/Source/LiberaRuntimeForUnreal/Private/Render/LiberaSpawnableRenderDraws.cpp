@@ -405,136 +405,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             ++definition.DebugCount;
             continue;
         }
-        if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) ||
-            !draw.Id.IsValid() || ids.Contains(draw.Id) ||
-            !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("model") && kind != TEXT("sprite")) ||
-            !object->TryGetStringField(TEXT("assetPath"), asset))
-            return Fail(TEXT("Invalid or duplicate render node."));
-        ids.Add(draw.Id);
-        draw.bSprite = kind == TEXT("sprite");
-        object->TryGetBoolField(TEXT("billboard"), draw.bBillboard);
-        if (draw.bSprite && !ReadSpriteAnimation(object, draw.SpriteAnimation, draw.bBillboard)) return false;
-        draw.Mesh.Reset(Resolve<UStaticMesh>(draw.bSprite ? TEXT("/Engine/BasicShapes/Plane.Plane") : asset,
-            EKind::Model, !draw.bSprite));
-        if (!draw.Mesh.IsValid() || draw.Mesh->GetStaticMaterials().Num() < 1 ||
-            draw.Mesh->GetStaticMaterials().Num() > 256)
-            return Fail(TEXT("Missing StaticMesh binding: ") + asset);
-        for (const auto& slot : draw.Mesh->GetStaticMaterials()) draw.Materials.Emplace(slot.MaterialInterface.Get());
-        const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-        if (!object->TryGetArrayField(TEXT("materials"), materials) || materials->Num() > 256)
-            return Fail(TEXT("Invalid material overrides."));
-        auto slots = TSet<int32>{};
-        for (const auto& value : *materials)
-        {
-            auto material = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto slot = int32{};
-            auto identity = FString{};
-            if (!material || !Integer(material, TEXT("slot"), slot) || !draw.Materials.IsValidIndex(slot) ||
-                slots.Contains(slot) || !material->TryGetStringField(TEXT("path"), identity))
-                return Fail(TEXT("Invalid material slot or identity."));
-            slots.Add(slot);
-            draw.Materials[slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
-            if (!draw.Materials[slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
-        }
-        if (draw.bSprite)
-        {
-            if (!slots.Contains(0)) draw.Materials[0].Reset(
-                Resolve<UMaterialInterface>(TEXT("builtin:sprite"), EKind::Material));
-            draw.bGeneratedMain = asset == TEXT("builtin:generated-texture");
-            auto texture = draw.bGeneratedMain ? nullptr : Resolve<UTexture>(asset, EKind::Texture);
-            if (!texture && !draw.bGeneratedMain) return Fail(TEXT("Missing sprite Texture binding: ") + asset);
-            if (!draw.Materials[0].IsValid() ||
-                !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Texture")), TEXT("texture")) ||
-                !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("AtlasRect")), TEXT("vector")))
-                return Fail(TEXT("Sprites require a Texture binding and a material exposing Texture and AtlasRect."));
-            draw.Textures.Add({0, FMaterialParameterInfo(TEXT("Texture")), TStrongObjectPtr<UTexture>(texture)});
-        }
-        for (const auto& material : draw.Materials)
-            if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
-        const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-        if (!object->TryGetArrayField(TEXT("inputs"), inputs) || inputs->Num() > 256)
-            return Fail(TEXT("Invalid render inputs."));
-        auto inputIds = TSet<FString>{};
-        for (const auto& value : *inputs)
-        {
-            auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto input = FInput{};
-            const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-            if (!inputObject || !inputObject->TryGetStringField(TEXT("id"), input.Id) ||
-                inputIds.Contains(input.Id) || !Integer(inputObject, TEXT("width"), input.Width) ||
-                input.Width < 1 || input.Width > 4 || !Integer(inputObject, TEXT("sourceComponent"), input.Component) ||
-                input.Component < 0 || input.Component > 4 - input.Width ||
-                !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() != input.Width)
-                return Fail(TEXT("Invalid render input shape."));
-            inputIds.Add(input.Id);
-            for (auto lane = 0; lane < input.Width; ++lane)
-                if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
-                    return Fail(TEXT("Render defaults must be numeric."));
-            if (!Finite(input.Defaults)) return Fail(TEXT("Non-finite render defaults."));
-            auto source = FString{};
-            if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
-                (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
-                return Fail(TEXT("Invalid render source identity."));
-            const TSharedPtr<FJsonObject>* parameter = nullptr;
-            if (inputObject->TryGetObjectField(TEXT("materialParameter"), parameter))
-            {
-                input.bMaterial = true;
-                if (!ReadParameter(*parameter, input.Parameter, input.Slot) ||
-                    !(*parameter)->TryGetStringField(TEXT("kind"), input.Kind) ||
-                    (input.Kind != TEXT("scalar") && input.Kind != TEXT("vector")) ||
-                    !draw.Materials.IsValidIndex(input.Slot) ||
-                    !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
-                    return Fail(TEXT("Requested material parameter is unavailable."));
-            }
-            else if (input.Id != TEXT("position") && input.Id != TEXT("rotation") &&
-                input.Id != TEXT("scale") && input.Id != TEXT("tint") && input.Id != TEXT("frame") &&
-                input.Id != TEXT("columns") && input.Id != TEXT("rows") &&
-                input.Id != TEXT("fps") && input.Id != TEXT("playing"))
-                return Fail(TEXT("Unsupported render input: ") + input.Id);
-            if (input.Id == TEXT("tint") && (input.Source.IsValid() || input.Defaults != FVector4(1, 1, 1, 1)) &&
-                !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Tint")), TEXT("vector")) &&
-                !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Color")), TEXT("vector")))
-                return Fail(TEXT("Tint requires a material exposing Tint or Color."));
-            draw.Values.Add(input.Id, input.Defaults);
-            draw.Inputs.Add(MoveTemp(input));
-        }
-        for (auto slot = 0; slot < draw.Materials.Num(); ++slot)
-            for (const auto name : {TEXT("Tint"), TEXT("Color")})
-                if (HasParameter(draw.Materials[slot].Get(), FMaterialParameterInfo(name), TEXT("vector")) &&
-                    !draw.Inputs.ContainsByPredicate([&](const auto& input)
-                        { return input.bMaterial && input.Slot == slot && input.Parameter.Name == FName(name); }))
-                    draw.TintTargets.Emplace(slot, FName(name));
-        const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
-        if (!object->TryGetArrayField(TEXT("textures"), textures) || textures->Num() > 256)
-            return Fail(TEXT("Invalid texture overrides."));
-        for (const auto& value : *textures)
-        {
-            auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto texture = FDraw::FTexture{};
-            auto path = FString{};
-            if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) ||
-                !textureObject->TryGetStringField(TEXT("path"), path) || !draw.Materials.IsValidIndex(texture.Slot) ||
-                !HasParameter(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture")))
-                return Fail(TEXT("Requested material texture parameter is unavailable."));
-            if (path.IsEmpty())
-            {
-                continue;
-            }
-            texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
-            if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
-            draw.Textures.Add(MoveTemp(texture));
-        }
-        draw.bOpaqueBatchCandidate = !draw.bSprite && !draw.bBillboard;
-        for (const auto& material : draw.Materials)
-        {
-            const auto blendMode = material->GetBlendMode();
-            if ((blendMode != BLEND_Opaque && blendMode != BLEND_Masked) ||
-                !material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
-            {
-                draw.bOpaqueBatchCandidate = false;
-                break;
-            }
-        }
+        if (!ReadDrawNode(object, draw, ids)) return false;
         definition.Draws.Add(MoveTemp(draw));
     }
     auto modelDraws = TArray<FDraw>{};
@@ -717,6 +588,144 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             }
             draw.Mesh.Reset(plane);
             definition.CpuParticles.Add(MoveTemp(draw));
+        }
+    }
+    return true;
+}
+
+// One model or sprite draw node of a render configuration (also the model a particle model renderer carries).
+bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids)
+{
+    using EKind = ELiberaPackageResourceKind;
+    auto id = FString{}, kind = FString{}, asset = FString{};
+    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) ||
+        !draw.Id.IsValid() || ids.Contains(draw.Id) ||
+        !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("model") && kind != TEXT("sprite")) ||
+        !object->TryGetStringField(TEXT("assetPath"), asset))
+        return Fail(TEXT("Invalid or duplicate render node."));
+    ids.Add(draw.Id);
+    draw.bSprite = kind == TEXT("sprite");
+    object->TryGetBoolField(TEXT("billboard"), draw.bBillboard);
+    if (draw.bSprite && !ReadSpriteAnimation(object, draw.SpriteAnimation, draw.bBillboard)) return false;
+    draw.Mesh.Reset(Resolve<UStaticMesh>(draw.bSprite ? TEXT("/Engine/BasicShapes/Plane.Plane") : asset,
+        EKind::Model, !draw.bSprite));
+    if (!draw.Mesh.IsValid() || draw.Mesh->GetStaticMaterials().Num() < 1 ||
+        draw.Mesh->GetStaticMaterials().Num() > 256)
+        return Fail(TEXT("Missing StaticMesh binding: ") + asset);
+    for (const auto& slot : draw.Mesh->GetStaticMaterials()) draw.Materials.Emplace(slot.MaterialInterface.Get());
+    const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
+    if (!object->TryGetArrayField(TEXT("materials"), materials) || materials->Num() > 256)
+        return Fail(TEXT("Invalid material overrides."));
+    auto slots = TSet<int32>{};
+    for (const auto& value : *materials)
+    {
+        auto material = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto slot = int32{};
+        auto identity = FString{};
+        if (!material || !Integer(material, TEXT("slot"), slot) || !draw.Materials.IsValidIndex(slot) ||
+            slots.Contains(slot) || !material->TryGetStringField(TEXT("path"), identity))
+            return Fail(TEXT("Invalid material slot or identity."));
+        slots.Add(slot);
+        draw.Materials[slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
+        if (!draw.Materials[slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
+    }
+    if (draw.bSprite)
+    {
+        if (!slots.Contains(0)) draw.Materials[0].Reset(
+            Resolve<UMaterialInterface>(TEXT("builtin:sprite"), EKind::Material));
+        draw.bGeneratedMain = asset == TEXT("builtin:generated-texture");
+        auto texture = draw.bGeneratedMain ? nullptr : Resolve<UTexture>(asset, EKind::Texture);
+        if (!texture && !draw.bGeneratedMain) return Fail(TEXT("Missing sprite Texture binding: ") + asset);
+        if (!draw.Materials[0].IsValid() ||
+            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Texture")), TEXT("texture")) ||
+            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("AtlasRect")), TEXT("vector")))
+            return Fail(TEXT("Sprites require a Texture binding and a material exposing Texture and AtlasRect."));
+        draw.Textures.Add({0, FMaterialParameterInfo(TEXT("Texture")), TStrongObjectPtr<UTexture>(texture)});
+    }
+    for (const auto& material : draw.Materials)
+        if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
+    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
+    if (!object->TryGetArrayField(TEXT("inputs"), inputs) || inputs->Num() > 256)
+        return Fail(TEXT("Invalid render inputs."));
+    auto inputIds = TSet<FString>{};
+    for (const auto& value : *inputs)
+    {
+        auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto input = FInput{};
+        const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
+        if (!inputObject || !inputObject->TryGetStringField(TEXT("id"), input.Id) ||
+            inputIds.Contains(input.Id) || !Integer(inputObject, TEXT("width"), input.Width) ||
+            input.Width < 1 || input.Width > 4 || !Integer(inputObject, TEXT("sourceComponent"), input.Component) ||
+            input.Component < 0 || input.Component > 4 - input.Width ||
+            !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() != input.Width)
+            return Fail(TEXT("Invalid render input shape."));
+        inputIds.Add(input.Id);
+        for (auto lane = 0; lane < input.Width; ++lane)
+            if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
+                return Fail(TEXT("Render defaults must be numeric."));
+        if (!Finite(input.Defaults)) return Fail(TEXT("Non-finite render defaults."));
+        auto source = FString{};
+        if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
+            (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
+            return Fail(TEXT("Invalid render source identity."));
+        const TSharedPtr<FJsonObject>* parameter = nullptr;
+        if (inputObject->TryGetObjectField(TEXT("materialParameter"), parameter))
+        {
+            input.bMaterial = true;
+            if (!ReadParameter(*parameter, input.Parameter, input.Slot) ||
+                !(*parameter)->TryGetStringField(TEXT("kind"), input.Kind) ||
+                (input.Kind != TEXT("scalar") && input.Kind != TEXT("vector")) ||
+                !draw.Materials.IsValidIndex(input.Slot) ||
+                !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
+                return Fail(TEXT("Requested material parameter is unavailable."));
+        }
+        else if (input.Id != TEXT("position") && input.Id != TEXT("rotation") &&
+            input.Id != TEXT("scale") && input.Id != TEXT("tint") && input.Id != TEXT("frame") &&
+            input.Id != TEXT("columns") && input.Id != TEXT("rows") &&
+            input.Id != TEXT("fps") && input.Id != TEXT("playing"))
+            return Fail(TEXT("Unsupported render input: ") + input.Id);
+        if (input.Id == TEXT("tint") && (input.Source.IsValid() || input.Defaults != FVector4(1, 1, 1, 1)) &&
+            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Tint")), TEXT("vector")) &&
+            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Color")), TEXT("vector")))
+            return Fail(TEXT("Tint requires a material exposing Tint or Color."));
+        draw.Values.Add(input.Id, input.Defaults);
+        draw.Inputs.Add(MoveTemp(input));
+    }
+    for (auto slot = 0; slot < draw.Materials.Num(); ++slot)
+        for (const auto name : {TEXT("Tint"), TEXT("Color")})
+            if (HasParameter(draw.Materials[slot].Get(), FMaterialParameterInfo(name), TEXT("vector")) &&
+                !draw.Inputs.ContainsByPredicate([&](const auto& input)
+                    { return input.bMaterial && input.Slot == slot && input.Parameter.Name == FName(name); }))
+                draw.TintTargets.Emplace(slot, FName(name));
+    const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
+    if (!object->TryGetArrayField(TEXT("textures"), textures) || textures->Num() > 256)
+        return Fail(TEXT("Invalid texture overrides."));
+    for (const auto& value : *textures)
+    {
+        auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto texture = FDraw::FTexture{};
+        auto path = FString{};
+        if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) ||
+            !textureObject->TryGetStringField(TEXT("path"), path) || !draw.Materials.IsValidIndex(texture.Slot) ||
+            !HasParameter(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture")))
+            return Fail(TEXT("Requested material texture parameter is unavailable."));
+        if (path.IsEmpty())
+        {
+            continue;
+        }
+        texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
+        if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
+        draw.Textures.Add(MoveTemp(texture));
+    }
+    draw.bOpaqueBatchCandidate = !draw.bSprite && !draw.bBillboard;
+    for (const auto& material : draw.Materials)
+    {
+        const auto blendMode = material->GetBlendMode();
+        if ((blendMode != BLEND_Opaque && blendMode != BLEND_Masked) ||
+            !material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
+        {
+            draw.bOpaqueBatchCandidate = false;
+            break;
         }
     }
     return true;

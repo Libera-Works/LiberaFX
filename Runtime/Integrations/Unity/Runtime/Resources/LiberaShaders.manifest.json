@@ -309,6 +309,54 @@
       ]
     },
     {
+      "module": "gpu-model-instances",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuModelInstances.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "_Slots",
+          "slot": -1
+        },
+        {
+          "name": "MoreSlots",
+          "engineName": "_MoreSlots",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "_Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle",
       "moduleVersion": 1,
       "profile": "compute",

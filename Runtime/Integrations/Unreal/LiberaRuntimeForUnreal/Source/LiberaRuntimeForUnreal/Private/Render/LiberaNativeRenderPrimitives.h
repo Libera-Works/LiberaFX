@@ -30,6 +30,13 @@ public:
     bool Update(TConstArrayView<FTransform> worldTransforms,
         TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
         TConstArrayView<LiberaParticleMaterialValues> particleValues = {});
+    // GPU-written instances (GPU Model Renderer): capacity empty instances and 4 custom data floats,
+    // whose transforms and colours a compute shader writes into the GPU Scene each frame. The
+    // primitive bounds cover the world: the instances are culled one by one on the GPU.
+    bool CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+        TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity);
+    FSceneInterface* GetScene() const;
+    FPrimitiveSceneDesc* GetSceneDesc() const;
     void SetVisible(bool visible);
     void Remove();
     ~FLiberaNativeInstancedMeshPrimitive();
