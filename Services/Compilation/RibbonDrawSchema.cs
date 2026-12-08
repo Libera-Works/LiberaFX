@@ -321,10 +321,35 @@ public static class RibbonDrawSchema
                     program = particles.Program ?? ""
                 }
             };
+        // A Ribbon with a Render Graph (Direct Draw's Ribbon card): each list or history point is evaluated as a
+        // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
+        string? renderGraph = null;
+        Guid[]? drawMatrixRowNodeIds = null;
+        if (node.ChildGraph is not null && particles is null)
+        {
+            renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(node, resources).Binary);
+            var rows = CpuEmitterMatrixLowering.RowIds(node.Id, "draw");
+            if (nodes.ContainsKey(rows[0])) drawMatrixRowNodeIds = rows;
+        }
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
             proceduralTexture, proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
-            billboard = false };
+            billboard = false, renderGraph, drawMatrixRowNodeIds };
+    }
+
+    /// <summary>
+    /// A Ribbon Draw's Draw Matrix becomes four FloatX4 row values (as for CPU particles) that engines read
+    /// for its Render Graph context. Run after Direct Draw lowering, before the render scope is compiled.
+    /// </summary>
+    public static GraphSnapshot BindDrawMatrices(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes.Where(item => IsNode(item.Kind)).ToArray())
+            graph = CpuEmitterMatrixLowering.Bind(graph, node, "draw").Graph;
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child && !RenderGraphSchema.IsRenderer(node.Kind)
+                ? node with { ChildGraph = BindDrawMatrices(child) } : node).ToArray()
+        };
     }
 
     /// <summary>W6-2: a Ribbon Draw of GPU particles. It is drawn by the GPU program, not the render configuration.</summary>

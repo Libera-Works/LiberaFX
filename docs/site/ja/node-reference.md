@@ -2363,7 +2363,7 @@ title: 標準ノード図鑑
 
 `RibbonDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
 
-- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
+- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`

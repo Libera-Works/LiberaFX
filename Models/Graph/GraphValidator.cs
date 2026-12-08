@@ -78,7 +78,9 @@ public static class GraphValidator
                 (node.Kind == GraphNodeKind.FloatFCurve) != (node.Curve is not null) ||
                 ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
                  CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsHidden(node.Kind)) != (node.ChildGraph is not null) &&
-                    !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null)) ||
+                    !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null) &&
+                    // A Ribbon Draw's Render Graph is optional (a Direct Draw Ribbon card has one).
+                    !(CpuParticleSchema.IsRibbonRenderer(node.Kind) && node.ChildGraph is null)) ||
                 (node.GroupAsset is not null &&
                  (node.Kind != GraphNodeKind.GraphGroup && node.Kind != GraphNodeKind.SpawnableGroup || node.GroupAsset.Id == Guid.Empty || node.GroupAsset.Revision < 1)) ||
                 !nodes.TryAdd(node.Id, node))

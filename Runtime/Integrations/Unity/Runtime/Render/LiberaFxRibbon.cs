@@ -99,6 +99,9 @@ namespace LiberaFx.Unity
         internal Camera camera;
         internal string historySignature;
         internal bool particles;
+        // Render Graph (Direct Draw Ribbon card): places each list / history point; drawRows are the Draw Matrix rows.
+        internal byte[] renderGraph;
+        internal byte[][] drawRows;
         internal int field = -1;
         internal uint ribbonMode;
         internal byte[] sourceBytes;
@@ -256,6 +259,31 @@ namespace LiberaFx.Unity
             }
             prepared.Require("width", 1);
             prepared.Require("tint", 4);
+            if (!string.IsNullOrEmpty(node.renderGraph))
+            {
+                if (particles) throw new InvalidOperationException("A particle Ribbon has no Render Graph.");
+                try { prepared.renderGraph = Convert.FromBase64String(node.renderGraph); }
+                catch (FormatException) { throw new InvalidOperationException("Invalid Ribbon Render Graph."); }
+                using (var graph = new LiberaFxRenderGraph(prepared.renderGraph))
+                {
+                    graph.Require("position", 3);
+                    graph.Require("size", 2);
+                    graph.Require("color", 4);
+                    if (graph.CustomSlotCount != 0) throw new InvalidOperationException("A Ribbon Render Graph reads no custom data.");
+                }
+            }
+            if (node.drawMatrixRowNodeIds != null && node.drawMatrixRowNodeIds.Length != 0)
+            {
+                if (prepared.renderGraph == null || node.drawMatrixRowNodeIds.Length != 4)
+                    throw new InvalidOperationException("Invalid Ribbon Draw Matrix rows.");
+                prepared.drawRows = new byte[4][];
+                for (var row = 0; row < 4; row++)
+                {
+                    if (!Guid.TryParse(node.drawMatrixRowNodeIds[row], out var rowId) || rowId == Guid.Empty)
+                        throw new InvalidOperationException("Invalid Ribbon Draw Matrix row.");
+                    prepared.drawRows[row] = new NativeSignal(node.drawMatrixRowNodeIds[row]).Id;
+                }
+            }
             if (prepared.byId["width"].defaults[0] < 0)
             {
                 throw new InvalidOperationException("Ribbon default width multiplier is negative.");
@@ -413,6 +441,9 @@ namespace LiberaFx.Unity
         private SpriteVertex[] nativeVertices;
         private uint[] nativeIndices;
         private readonly LiberaFxRibbonTopology topology;
+        private readonly LiberaFxRenderGraph renderGraph;
+        private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
+        private double[] renderOutputs = Array.Empty<double>();
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
@@ -442,6 +473,7 @@ namespace LiberaFx.Unity
             points = new LiberaFxRibbonPoint[capacity];
             nativeVertices = new SpriteVertex[capacity * 2];
             nativeIndices = new uint[(capacity - 1) * 6];
+            if (definition.renderGraph != null) renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
             materialParameterPropertyIds = new int[definition.materialParameterPropertyNames.Length];
             for (var index = 0; index < materialParameterPropertyIds.Length; index++)
             {
@@ -631,6 +663,10 @@ namespace LiberaFx.Unity
                 }
                 camera = parent.InverseTransformPoint(definition.camera.transform.position);
             }
+            if (renderGraph != null && !definition.particles)
+            {
+                EvaluateRenderGraph(host, root, container, instance, (int)count, camera);
+            }
             var options = new LiberaFxRibbonOptions
             {
                 facing = definition.payload.facing == "camera" ? 1u : 0u,
@@ -696,6 +732,55 @@ namespace LiberaFx.Unity
             submission.SetMatrix(parent.localToWorldMatrix);
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
+        }
+
+        // Places each point with the Render Graph, in the ribbon's own space (as the points): the Draw
+        // Matrix rows are its context and the view sits at the camera. Outputs replace position, width and color.
+        private unsafe void EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
+            ulong instance, int count, Vector3 camera)
+        {
+            var draw = Matrix4x4.identity;
+            if (definition.drawRows != null)
+            {
+                for (var row = 0; row < 4; row++)
+                {
+                    var result = root ? host.ReadRootValue(definition.drawRows[row], out var value)
+                        : host.ReadChildValue(container, instance, definition.drawRows[row], out value);
+                    if (result != NativeResult.Ok || value.ComponentCount != 4)
+                        throw new InvalidOperationException("Ribbon Draw Matrix read failed: " + result);
+                    draw.SetRow(row, new Vector4(Checked(value.X), Checked(value.Y), Checked(value.Z), Checked(value.W)));
+                }
+            }
+            var view = Matrix4x4.identity;
+            view.SetColumn(3, new Vector4(camera.x, camera.y, camera.z, 1));
+            renderGraph.SetContext(draw, 1);
+            renderGraph.SetView(view);
+            if (renderParticles.Length < count) renderParticles = new NativeRenderParticle[count];
+            if (renderOutputs.Length < count * renderGraph.Stride) renderOutputs = new double[count * renderGraph.Stride];
+            for (var index = 0; index < count; index++)
+            {
+                var p = points[index];
+                var particle = new NativeRenderParticle { id = (ulong)index };
+                particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
+                particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
+                particle.size[0] = p.width; particle.size[1] = p.width;
+                renderParticles[index] = particle;
+            }
+            renderGraph.Evaluate(renderParticles, count, null, 0, renderOutputs);
+            int position = renderGraph.Require("position", 3), size = renderGraph.Require("size", 2), color = renderGraph.Require("color", 4);
+            for (var index = 0; index < count; index++)
+            {
+                var o = index * renderGraph.Stride;
+                var width = Checked(renderOutputs[o + size]);
+                if (width < 0) throw new InvalidOperationException("Ribbon Render Graph width is negative.");
+                points[index] = new LiberaFxRibbonPoint
+                {
+                    x = Checked(renderOutputs[o + position]), y = Checked(renderOutputs[o + position + 1]),
+                    z = Checked(renderOutputs[o + position + 2]), width = width,
+                    r = Checked(renderOutputs[o + color]), g = Checked(renderOutputs[o + color + 1]),
+                    b = Checked(renderOutputs[o + color + 2]), a = Checked(renderOutputs[o + color + 3])
+                };
+            }
         }
 
         private Vector4 Read(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
@@ -768,6 +853,7 @@ namespace LiberaFx.Unity
             }
             disposed = true;
             topology?.Dispose();
+            renderGraph?.Dispose();
             submission?.Dispose();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);

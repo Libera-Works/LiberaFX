@@ -75,6 +75,9 @@ namespace LiberaFx.Unity
         public string kind;
         public string proceduralModel, proceduralTexture, proceduralMaterial;
         public LiberaFxRibbonPayload ribbon;
+        // Ribbon with a Render Graph (Direct Draw Ribbon card): base64 LFRG and the Draw Matrix rows.
+        public string renderGraph;
+        public string[] drawMatrixRowNodeIds;
         public string assetPath;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;

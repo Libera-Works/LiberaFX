@@ -2363,7 +2363,7 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
 
 `RibbonDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
 
-- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
+- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`

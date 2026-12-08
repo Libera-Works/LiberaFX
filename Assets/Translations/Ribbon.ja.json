@@ -12,6 +12,7 @@
   "Ribbon.Texture": "テクスチャ",
   "Ribbon.WidthMultiplier": "幅の倍率",
   "Ribbon.Tint": "乗算色",
+  "Ribbon.DrawMatrix": "描画行列",
   "Ribbon.CameraFacing": "カメラ向き",
   "Ribbon.CrossRibbon": "クロスリボン（2面）",
   "Ribbon.Up": "固定上方向",

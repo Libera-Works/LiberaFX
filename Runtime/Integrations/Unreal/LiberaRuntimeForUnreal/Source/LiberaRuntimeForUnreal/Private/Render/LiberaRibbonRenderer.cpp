@@ -340,6 +340,23 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         }
         definition.inputs.push_back(std::move(parsed));
     }
+    // Direct Draw Ribbon card: a Render Graph places each point, with the Draw Matrix rows as its context.
+    auto renderGraph = FString{};
+    if (node->HasTypedField(TEXT("renderGraph"), EJson::String))
+        renderGraph = node->GetStringField(TEXT("renderGraph"));
+    else if (node->HasField(TEXT("renderGraph")) && !node->HasTypedField(TEXT("renderGraph"), EJson::Null))
+        return false;
+    if (!loadRenderGraph(TCHAR_TO_UTF8(*renderGraph), definition)) return false;
+    const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
+    if (node->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows))
+    {
+        auto rowText = FString{};
+        if (!definition.renderGraph || rows->Num() != 4) return false;
+        for (auto row = 0; row < 4; ++row)
+            if (!(*rows)[row].IsValid() || !(*rows)[row]->TryGetString(rowText) || !guid(rowText, definition.drawRows[row]))
+                return false;
+        definition.hasDrawRows = true;
+    }
     return validate(definition);
 }
 }

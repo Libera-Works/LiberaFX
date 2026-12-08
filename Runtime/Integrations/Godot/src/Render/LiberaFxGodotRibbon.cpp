@@ -323,6 +323,23 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
         }
         output.inputs.push_back(std::move(parsed));
     }
+    // Direct Draw Ribbon card: a Render Graph places each point, with the Draw Matrix rows as its context.
+    const auto renderGraph = node.get("renderGraph", godot::Variant{});
+    if (renderGraph.get_type() != godot::Variant::NIL && renderGraph.get_type() != godot::Variant::STRING) return false;
+    if (!ribbon_adapter::loadRenderGraph(renderGraph.get_type() == godot::Variant::STRING
+            ? std::string(godot::String(renderGraph).utf8().get_data()) : std::string{}, output))
+        return false;
+    const auto rowValue = node.get("drawMatrixRowNodeIds", godot::Variant{});
+    if (rowValue.get_type() == godot::Variant::ARRAY)
+    {
+        const auto rows = godot::Array(rowValue);
+        if (!output.renderGraph || rows.size() != 4) return false;
+        for (auto row = 0; row < 4; ++row)
+            if (rows[row].get_type() != godot::Variant::STRING || !guid(godot::String(rows[row]), output.drawRows[row]))
+                return false;
+        output.hasDrawRows = true;
+    }
+    else if (rowValue.get_type() != godot::Variant::NIL) return false;
     return ribbon_adapter::validate(output);
 }
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRibbonDraw.h"
 #include <algorithm>
 #include <array>
@@ -44,7 +45,35 @@ struct Definition {
     // Field table) captured instead of a particle system (engines call
     // SpawnableHost::cpuFieldRead); source is then only an identity.
     std::int32_t field = -1;
+    // Render Graph (a Direct Draw Ribbon card): each list / history point is evaluated as a particle
+    // (position, size = (width, width), color) and its position, size.x and color outputs replace the
+    // point. Evaluated in the ribbon's own space (as the points); drawRows are the Draw Matrix rows.
+    std::shared_ptr<const RenderGraphProgram> renderGraph;
+    std::array<Id, 4> drawRows{};
+    bool hasDrawRows = false;
 };
+
+inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
+
+// Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
+// position (3), size (2) and color (4) and reads no custom particle data.
+inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
+{
+    definition.renderGraph.reset();
+    if (base64.empty()) return true;
+    auto bytes = std::vector<std::uint8_t>{};
+    auto program = std::shared_ptr<const RenderGraphProgram>{};
+    if (!decodeBase64(base64, bytes) ||
+        RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok || program->customSlotCount() != 0)
+        return false;
+    const auto has = [&program](const char* id, std::uint8_t width) {
+        const auto index = program->find(id);
+        return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
+    };
+    if (!has("position", 3) || !has("size", 2) || !has("color", 4)) return false;
+    definition.renderGraph = std::move(program);
+    return true;
+}
 
 // The supplied read callback executes on the owning engine thread.
 using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
@@ -134,6 +163,7 @@ inline auto validate(const Definition& definition) -> bool
     }
     if (definition.particles)
     {
+        if (definition.renderGraph) return false;
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
             definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
@@ -311,6 +341,69 @@ class Geometry final {
     std::unique_ptr<LiberaRibbonTopology, TopologyDeleter> topology_;
     std::vector<LiberaCpuParticleSnapshot> particles_;
     LiberaResult created_ = LIBERA_OK;
+    std::unique_ptr<RenderGraphEvaluator> evaluator_;
+    std::vector<RenderParticle> renderParticles_;
+    std::vector<double> renderOutputs_;
+
+    // Places each point with the Render Graph: Draw Matrix context, a view at the camera.
+    auto evaluateRenderGraph(const Definition& definition, const Read& read, std::uint32_t count,
+                             float cameraX, float cameraY, float cameraZ) -> LiberaResult
+    {
+        const auto& program = *definition.renderGraph;
+        if (!evaluator_ || &evaluator_->program() != &program)
+        {
+            evaluator_.reset();
+            if (RenderGraphEvaluator::create(definition.renderGraph, evaluator_) != Result::Ok) return LIBERA_INVALID_BINARY;
+        }
+        double draw[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (definition.hasDrawRows)
+        {
+            if (!read) return LIBERA_INVALID_ARGUMENT;
+            for (auto row = 0u; row < 4u; ++row)
+            {
+                auto values = std::array<double, 4>{};
+                auto width = std::uint8_t{};
+                const auto result = read(definition.drawRows[row], values.data(), width);
+                if (result != LIBERA_OK) return result;
+                if (width != 4) return LIBERA_INVALID_BINARY;
+                std::copy(values.begin(), values.end(), draw + row * 4);
+            }
+        }
+        const double view[16] = {1, 0, 0, cameraX, 0, 1, 0, cameraY, 0, 0, 1, cameraZ, 0, 0, 0, 1};
+        if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view) != Result::Ok)
+            return LIBERA_INVALID_ARGUMENT;
+        renderParticles_.resize(count);
+        for (auto index = 0u; index < count; ++index)
+        {
+            const auto& p = points_[index];
+            auto& particle = renderParticles_[index];
+            particle = RenderParticle{};
+            particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
+            particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
+            particle.size[0] = particle.size[1] = p.width;
+            particle.id = index;
+        }
+        const auto stride = program.stride();
+        renderOutputs_.resize(static_cast<std::size_t>(count) * stride);
+        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
+            return LIBERA_NON_FINITE;
+        const auto offset = [&program](const char* id) {
+            return program.output(static_cast<std::size_t>(program.find(id)))->offset;
+        };
+        const auto position = offset("position"), size = offset("size"), color = offset("color");
+        for (auto index = 0u; index < count; ++index)
+        {
+            const auto* out = renderOutputs_.data() + static_cast<std::size_t>(index) * stride;
+            const auto values = std::array<double, 8>{out[position], out[position + 1], out[position + 2], out[size],
+                out[color], out[color + 1], out[color + 2], out[color + 3]};
+            if (!std::all_of(values.begin(), values.end(), finiteFloat)) return LIBERA_ARITHMETIC_OVERFLOW;
+            if (values[3] < 0) return LIBERA_INVALID_ARGUMENT;
+            points_[index] = {static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]),
+                static_cast<float>(values[3]), static_cast<float>(values[4]), static_cast<float>(values[5]),
+                static_cast<float>(values[6]), static_cast<float>(values[7])};
+        }
+        return LIBERA_OK;
+    }
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          double time, const LiberaRibbonOptions& options) -> LiberaResult
@@ -467,6 +560,11 @@ public:
             p.g = static_cast<float>(values[2]);
             p.b = static_cast<float>(values[3]);
             p.a = static_cast<float>(values[4]);
+        }
+        if (definition.renderGraph)
+        {
+            result = evaluateRenderGraph(definition, read, count, cameraX, cameraY, cameraZ);
+            if (result != LIBERA_OK) return result;
         }
         auto options = definition.options;
         options.cameraX = cameraX;

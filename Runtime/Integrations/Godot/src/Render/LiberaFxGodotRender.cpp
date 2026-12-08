@@ -240,6 +240,13 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto renderInstances = static_cast<std::uint64_t>(procedural_ ? procedural_->drawCount() : 0);
     auto ribbonUpdates = std::uint64_t{};
     auto ribbonVertices = std::uint64_t{};
+    auto ribbonBounds = godot::AABB{};
+    auto hasRibbonBounds = false;
+    const auto addRibbonBounds = [&](const RibbonRenderer& ribbon) {
+        if (ribbon.vertexCount() == 0) return;
+        ribbonBounds = hasRibbonBounds ? ribbonBounds.merge(ribbon.bounds()) : ribbon.bounds();
+        hasRibbonBounds = true;
+    };
     auto allocatedDrawInstances = std::uint64_t{};
     auto allocatedRibbonInstances = std::uint64_t{};
     for (const auto& renderable : rootRenderables_) {
@@ -252,6 +259,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
         if (renderable.ribbon) {
             ribbonUpdates += renderable.ribbon->surfaceUpdates();
             ribbonVertices += renderable.ribbon->vertexCount();
+            addRibbonBounds(*renderable.ribbon);
             if (renderable.ribbon->hasAllocatedInstance()) {
                 ++allocatedRibbonInstances;
             }
@@ -268,6 +276,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
             if (renderable.ribbon) {
                 ribbonUpdates += renderable.ribbon->surfaceUpdates();
                 ribbonVertices += renderable.ribbon->vertexCount();
+                addRibbonBounds(*renderable.ribbon);
                 if (renderable.ribbon->hasAllocatedInstance()) {
                     ++allocatedRibbonInstances;
                 }
@@ -326,6 +335,8 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["opaque_model_multimesh_members"] = static_cast<std::int64_t>(modelBatchMembers);
     stats["ribbon_surface_updates"] = static_cast<std::int64_t>(ribbonUpdates);
     stats["ribbon_vertices"] = static_cast<std::int64_t>(ribbonVertices);
+    // Scope-local bounds of all drawn ribbons (for tests).
+    stats["ribbon_bounds"] = ribbonBounds;
     stats["effect_scope_nodes"] = static_cast<std::int64_t>(scopeNodes);
     stats["cpu_multimesh_buffer_uploads"] = static_cast<std::int64_t>(cpuBufferUploads_);
     stats["cpu_particle_active_records"] = static_cast<std::int64_t>(cpuActiveRecords_);

@@ -28,6 +28,7 @@
   "RenderGraph.Output.Right": "Right",
   "RenderGraph.Output.Up": "Up",
   "RenderGraph.Output.Size": "Size",
+  "RenderGraph.Output.RibbonSize": "Size (X = width)",
   "RenderGraph.Output.Color": "Color",
   "RenderGraph.Breadcrumb": "Render Graph",
   "RenderGraph.Open": "Edit Graph",

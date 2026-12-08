@@ -55,6 +55,8 @@
     <Compile Include="..\..\Services\Compilation\EmitterContextLowering.cs" Link="Services\EmitterContextLowering.cs" />
     <Compile Include="..\..\Services\Compilation\ParticleEmissionLowering.cs" Link="Services\ParticleEmissionLowering.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleSchema.cs" Link="Models\CpuParticleSchema.cs" />
+    <Compile Include="..\..\Models\Graph\DirectDrawSchema.cs" Link="Models\DirectDrawSchema.cs" />
+    <Compile Include="..\..\Services\Compilation\ParticleModelPayload.cs" Link="Services\ParticleModelPayload.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />

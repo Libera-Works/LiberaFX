@@ -22,11 +22,23 @@ public static class DirectDrawTests
 
     public const string Cube = "/Engine/BasicShapes/Cube.Cube";
 
-    // A Direct Draw with a sprite card, or with a model card drawing a cube (model: true).
-    public static GraphSnapshot Sample(out GraphNodeSnapshot draw, bool model = false)
+    // A Direct Draw with a sprite card, a model card drawing a cube ("model"), or a ribbon card drawing a
+    // two-point Ribbon Point List, (0,0,0) to (1,0,0), wired to its Points pin ("ribbon").
+    public static GraphSnapshot Sample(out GraphNodeSnapshot draw, string card = "sprite")
     {
         draw = Node(DirectDrawSchema.KindName, 400, 80, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind));
-        if (model)
+        GraphNodeSnapshot? points = null;
+        if (card == "ribbon")
+        {
+            var ribbon = RenderGraphSchema.WithDefault(Node("RibbonDraw", 720, 80) with
+            {
+                Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(TopologyLayer.MigratedRibbonTexture)),
+                    new("cameraFacing", "bool", JsonSerializer.SerializeToElement(false))]
+            });
+            draw = draw with { ChildGraph = new([ribbon], []) };
+            points = Node("RibbonPointList", 80, 300);
+        }
+        if (card == "model")
         {
             var renderer = Node("CpuParticleModelDraw", 720, 80) with
             {
@@ -42,7 +54,10 @@ public static class DirectDrawTests
                 new("row1", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 1, 0, 2 })),
                 new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))]
         };
-        return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
+        if (points is null) return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
+        var ribbonCard = draw.ChildGraph!.Nodes.Single();
+        return new([matrix, points, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
+            new(points.Id, draw.Id, CpuParticleSchema.PortId(ribbonCard.Id), null)]);
     }
 
     public static void Run()
@@ -53,6 +68,10 @@ public static class DirectDrawTests
         Require(effective.InputPorts!.Any(port => port.Id == "drawMatrix"), "Direct Draw has a Draw Matrix pin.");
         Require(effective.InputPorts!.Count(port => port.PortType == "Material") == 1, "The sprite card exposes its Material pin.");
         CpuParticleSchema.ValidateContext(graph);
+        // Its cards are named "Direct ... Renderer" though they are the CPU particle renderers inside.
+        Require(draw.ChildGraph!.Nodes.Any(node => node.Name == "Direct Sprite Renderer") &&
+            DirectDrawSchema.CardName(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw").Kind) == "Direct Model Renderer" &&
+            DirectDrawSchema.CardName(TopologyLayer.DrawKind) == "Direct Ribbon Renderer", "Direct Draw names its renderer cards.");
 
         // Lowering keeps the id and the renderers and adds one particle that never moves.
         var lowered = DirectDrawSchema.Lower(graph);
@@ -81,7 +100,7 @@ public static class DirectDrawTests
         Throws(() => CpuParticleSchema.ValidateContext(bad), "A stage inside Direct Draw is rejected.");
 
         // A model card: the model description of a model draw, placed by its Render Graph.
-        var modelGraph = Sample(out var modelDraw, model: true);
+        var modelGraph = Sample(out var modelDraw, "model");
         var modelRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(modelGraph).RootRenderConfiguration)!;
         var cpu = modelRender["cpuParticles"]!.AsArray().Single()!;
         Require((int)modelRender["cpuParticleVersion"]! == 7 && (string)cpu["kind"]! == "model" &&
@@ -89,6 +108,22 @@ public static class DirectDrawTests
             cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
             "The model card packages its model and Render Graph: " + modelRender.ToJsonString());
         Require((string)cpu["nodeId"]! == modelDraw.Id.ToString("D"), "The model draws the Direct Draw's particle.");
+
+        // A ribbon card: a Points pin on the node; lowered to a Ribbon Draw with the Draw Matrix and a Render Graph.
+        var ribbonGraph = Sample(out var ribbonDraw, "ribbon");
+        var ribbonCard = ribbonDraw.ChildGraph!.Nodes.Single();
+        var ribbonEffective = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(ribbonDraw.Kind)!, ribbonDraw.ChildGraph);
+        Require(ribbonEffective.InputPorts!.Any(port => port.Id == CpuParticleSchema.PortId(ribbonCard.Id) && port.PortType == "RibbonPoints"),
+            "The ribbon card exposes a Points pin.");
+        CpuParticleSchema.ValidateContext(ribbonGraph);
+        var ribbonLowered = DirectDrawSchema.Lower(ribbonGraph);
+        Require(ribbonLowered.Nodes.All(node => node.Id != ribbonDraw.Id) && ribbonLowered.Nodes.Any(node => node.Id == ribbonCard.Id) &&
+            ribbonLowered.Connections.Count(edge => edge.TargetNodeId == ribbonCard.Id) == 2,
+            "A ribbon-only Direct Draw becomes a Ribbon Draw with its points and Draw Matrix.");
+        var ribbonRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ribbonGraph).RootRenderConfiguration)!;
+        var ribbonNode = ribbonRender["nodes"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
+        Require(((string)ribbonNode["renderGraph"]!).Length > 0 && ribbonNode["drawMatrixRowNodeIds"]!.AsArray().Count == 4,
+            "The ribbon packages its Render Graph and Draw Matrix rows: " + ribbonNode.ToJsonString());
         Console.WriteLine("Direct Draw tests passed.");
     }
 

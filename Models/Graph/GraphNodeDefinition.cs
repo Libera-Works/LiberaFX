@@ -642,8 +642,9 @@ public sealed record GraphNodeDefinition(
                     { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
-            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology"))
-                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both or Topology.");
+            // Ribbon: Ribbon Draw, whose Render Graph places each point (not a particle renderer list entry).
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Ribbon"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology or Ribbon.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
                 node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&

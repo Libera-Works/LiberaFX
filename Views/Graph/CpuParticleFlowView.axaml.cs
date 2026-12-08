@@ -120,6 +120,14 @@ public partial class CpuParticleFlowView : UserControl
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
+            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind) && direct)
+            {
+                // A Direct Draw Ribbon card: the point list on its Points pin, placed by its Render Graph.
+                items.Add(new(draw, $"{first + i}. {draw.Name}", text.Get("DirectDraw.Ribbon.Detail"),
+                    text.Get("Cpu.RenderGraph.Open"), i > 0, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
+                continue;
+            }
             if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
             {
                 // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
@@ -192,8 +200,10 @@ public partial class CpuParticleFlowView : UserControl
         }
         graph.ActivateEditingWorkspace();
         // Every renderer owns a mandatory Render Graph child graph: open it like a stage.
+        // A particle's Ribbon renderer is selected (it names a topology); a Direct Draw Ribbon card opens its Render Graph.
         if (CpuParticleSchema.IsStage(node.Definition.Kind) || ParticleEmission.IsStage(node.Definition.Kind) ||
-            RenderGraphSchema.IsRenderer(node.Definition.Kind))
+            RenderGraphSchema.IsRenderer(node.Definition.Kind) &&
+            (!CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind) || graph.IsDirectDrawOverview))
             graph.EnterInlineStage(node);
         else
             graph.SelectNode(node);
@@ -210,7 +220,10 @@ public partial class CpuParticleFlowView : UserControl
     {
         if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
         var text = LocalizationService.Shared;
+        // In a Direct Draw the cards are "Direct ... Renderer" (DirectDrawSchema.CardName).
+        var direct = graph.IsDirectDrawOverview;
         string Label(GraphNodeDefinition def) =>
+            direct && DirectDrawSchema.CardName(def.Kind) is not null ? text.Get(DirectDrawSchema.CardNameKey(def.Kind)) :
             string.IsNullOrEmpty(def.DisplayNameKey) ? def.Name : text.Get(def.DisplayNameKey);
         var renderers = graph.AvailableNodeDefinitions
             .Where(d => d.IsCpuRenderer)
@@ -227,15 +240,16 @@ public partial class CpuParticleFlowView : UserControl
         foreach (var def in renderers)
         {
             var item = new MenuItem { Header = Label(def), Tag = def };
-            item.Click += (_, _) => AddRenderer(graph, def);
+            item.Click += (_, _) => AddRenderer(graph, def, direct ? DirectDrawSchema.CardName(def.Kind) : null);
             menu.Items.Add(item);
         }
-        // Ribbon: draws a ◆ topology of this particle; it starts empty and the user picks the topology.
-        var ribbonItem = new MenuItem { Header = text.Get("Particle.Ribbon.Cpu") };
-        ribbonItem.Click += (_, _) => AddRenderer(graph, GraphNodeDefinition.Find(TopologyLayer.DrawKind)!,
-            text.GetEnglishOrDefault("Particle.Ribbon.Cpu", "CPU Ribbon Renderer"));
-        // Direct Draw has no particle topology; its ribbon card comes with the Direct Ribbon renderer.
-        if (!graph.IsDirectDrawOverview) menu.Items.Add(ribbonItem);
+        // Ribbon: in a particle it draws a ◆ topology of the particle (empty until the user picks one);
+        // in a Direct Draw it draws the point list wired to its Points pin.
+        var ribbonDefinition = GraphNodeDefinition.Find(TopologyLayer.DrawKind)!;
+        var ribbonItem = new MenuItem { Header = direct ? Label(ribbonDefinition) : text.Get("Particle.Ribbon.Cpu") };
+        ribbonItem.Click += (_, _) => AddRenderer(graph, ribbonDefinition, direct ? DirectDrawSchema.CardName(ribbonDefinition.Kind)
+            : text.GetEnglishOrDefault("Particle.Ribbon.Cpu", "CPU Ribbon Renderer"));
+        menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }
@@ -247,7 +261,8 @@ public partial class CpuParticleFlowView : UserControl
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
             if (!string.IsNullOrEmpty(customName)) node.Name = customName;
-            WireRendererInputs(graph, node);
+            // A Ribbon takes its points (and in a Direct Draw nothing else) from pins, not Material inputs.
+            if (!CpuParticleSchema.IsRibbonRenderer(drawDef.Kind)) WireRendererInputs(graph, node);
             graph.SelectNode(node);
         });
     }

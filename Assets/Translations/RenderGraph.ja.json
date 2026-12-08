@@ -28,6 +28,7 @@
   "RenderGraph.Output.Right": "右方向",
   "RenderGraph.Output.Up": "上方向",
   "RenderGraph.Output.Size": "サイズ",
+  "RenderGraph.Output.RibbonSize": "サイズ（X = 幅）",
   "RenderGraph.Output.Color": "色",
   "RenderGraph.Breadcrumb": "Render Graph",
   "RenderGraph.Open": "グラフを編集",

@@ -12,6 +12,7 @@
   "Ribbon.Texture": "Texture",
   "Ribbon.WidthMultiplier": "Width multiplier",
   "Ribbon.Tint": "Tint",
+  "Ribbon.DrawMatrix": "Draw Matrix",
   "Ribbon.CameraFacing": "Camera facing",
   "Ribbon.CrossRibbon": "Cross ribbon (2 planes)",
   "Ribbon.Up": "Fixed up",

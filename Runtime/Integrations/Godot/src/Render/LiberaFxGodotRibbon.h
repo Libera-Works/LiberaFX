@@ -44,6 +44,8 @@ public:
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
     // Vertices of the last generated geometry (0 while hidden).
     auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
+    // Local bounds of the last generated geometry (meaningful while vertexCount() > 0).
+    auto bounds() const -> godot::AABB { return mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{}; }
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
     auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;

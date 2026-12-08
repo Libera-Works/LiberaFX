@@ -54,10 +54,16 @@ public static class CpuParticleSchema
             return boundary.Name;
         }
         definition = ParticleEmission.Effective(definition, child);
+        // A Direct Draw shows a Points pin for each Ribbon card.
+        var ribbonPins = DirectDrawSchema.IsNode(definition.Kind)
+            ? (child?.Nodes.Where(node => IsRibbonRenderer(node.Kind)) ?? []).Select(node =>
+                new GraphInputPortDefinition(PortId(node.Id), $"{node.Name}: Points", "RibbonPoints", GraphPortCategory.Parameter))
+            : [];
         return definition with
         {
             InputPorts = [.. definition.InputPorts ?? [], .. boundaries.Where(node => IsInput(node.Kind))
-                .Select(node => new GraphInputPortDefinition(PortId(node.Id), PortLabel(node), node.PortType, node.PortCategory))],
+                .Select(node => new GraphInputPortDefinition(PortId(node.Id), PortLabel(node), node.PortType, node.PortCategory)),
+                .. ribbonPins],
             OutputPorts = [.. boundaries.Where(node => IsOutput(node.Kind))
                 .Select(node => new GraphOutputPortDefinition(PortId(node.Id), node.Name, node.PortType, node.PortCategory))]
         };
