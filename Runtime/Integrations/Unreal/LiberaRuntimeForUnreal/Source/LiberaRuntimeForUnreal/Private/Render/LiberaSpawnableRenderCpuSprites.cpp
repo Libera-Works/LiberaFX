@@ -256,8 +256,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
 {
     auto* actor = Owner.GetOwner();
     auto* root = actor ? actor->GetRootComponent() : nullptr;
-    if (!root || !batch.Material.IsValid() || !batch.ModelEvaluator)
-        return Fail(TEXT("An owned CPU Sprite batch lost its actor root, material or evaluator."));
+    if (!actor || !batch.Material.IsValid() || !batch.ModelEvaluator)
+        return Fail(TEXT("An owned CPU Sprite batch lost its actor, material or evaluator."));
     if (instance.Procedural && !system.ProceduralMaterial.IsEmpty())
     {
         if (auto* texture = instance.Procedural->GetResourceTexture(system.ProceduralMaterial))
@@ -265,7 +265,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get()))
             return Fail(TEXT("Cannot bind CPU Sprite procedural material."));
     }
-    const auto rootTransform = root->GetComponentTransform();
+    // An actor without a root component draws at the actor transform.
+    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
     // Simulation space -> host world: the owner, or the authored Draw Matrix.
     auto drawWorld = Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
     if (!system.DrawRows.IsEmpty())
@@ -418,7 +419,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
             batch.Material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), 1);
         }
     }
-    const auto visible = root->IsVisible() && !actor->IsHidden();
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
     if (!batch.Primitive.IsValid())
     {
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};

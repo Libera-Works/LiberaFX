@@ -232,14 +232,20 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
     int32 lit = 0;
     FColor sample = FColor::Black;
     bool resolved = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuGeneratedFramebuffer)([state, &colored, &lit, &sample, &resolved](FRHICommandListImmediate& commandList)
+    int32 reason = 0;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuGeneratedFramebuffer)([state, &colored, &lit, &sample, &resolved, &reason](FRHICommandListImmediate& commandList)
     {
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer) return;
+        if (!consumer) { reason = 1; return; }
         const auto resourceOwner = consumer->Owner;
-        if (!resourceOwner->Particles || state->Textures.Num() != 1 || !state->Textures[0].bGenerated) return;
+        if (!resourceOwner->Particles) { reason = 2; return; }
+        if (state->Textures.Num() != 1) { reason = 100 + state->Textures.Num(); return; }
+        if (!state->Textures[0].bGenerated) { reason = 3; return; }
         auto owner = state->Textures[0].GeneratedOwner;
-        if (!owner || owner->bFluidVisible || !state->Textures[0].GetTexture()) return;
+        if (!owner) { reason = 4; return; }
+        // The source plane's visibility is not this check's concern: GPU sprites sample textures through
+        // their material, so a kernel-readable generated texture no longer replaces the automatic plane.
+        if (!state->Textures[0].GetTexture()) { reason = 6; return; }
         resolved = true;
         FRHIGPUTextureReadback readback(TEXT("LiberaGpu.GeneratedFramebuffer"));
         FRDGBuilder graph(commandList);
@@ -285,8 +291,8 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         readback.Unlock();
     });
     FlushRenderingCommands();
-    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: native binding=%d, source plane hidden, consumer colored pixels=%d (lit %d, first %s, size scale %.4f, render packet %d bytes, blend %d)"),
-        resolved, colored, lit, *sample.ToString(), state->Flow.Last().SizeScale, state->Flow.Last().RenderPacket.Num(),
+    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: unresolved reason=%d, native binding=%d, consumer colored pixels=%d (lit %d, first %s, size scale %.4f, render packet %d bytes, blend %d)"),
+        reason, resolved, colored, lit, *sample.ToString(), state->Flow.Last().SizeScale, state->Flow.Last().RenderPacket.Num(),
         int32(state->Flow.Last().BillboardBlend));
     return resolved && colored > 0;
 }

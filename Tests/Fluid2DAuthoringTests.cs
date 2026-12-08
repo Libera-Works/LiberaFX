@@ -194,7 +194,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
-            "generated-ribbon", "generated-fields", "generated-mask" })
+            "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             GraphNodeViewModel? owner = null;
@@ -309,6 +309,17 @@ internal static class Fluid2DAuthoringTests
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath", "ColorOutput")
                 }], requireValid: true);
             }
+            // A Direct Draw Model card whose Engine Material samples the generated texture.
+            GeneratedMaterialParts? generatedMaterial = null;
+            if (mode.StartsWith("generated-material", StringComparison.Ordinal))
+            {
+                generatedMaterial = CreateGeneratedMaterialDraw();
+                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                {
+                    Action = "fluid-consumer-bind", GeneratedConsumer = new(generatedMaterial.Material.Id, generatedMaterial.ParameterId,
+                        mode.EndsWith("-fields", StringComparison.Ordinal) ? "FieldOutput" : mode.EndsWith("-dye", StringComparison.Ordinal) ? "DyeOutput" : "ColorOutput")
+                }], requireValid: true);
+            }
             if (mode is "generated-fields" or "generated-mask")
             {
                 // The producer plane spans 100 units (set above): the consumer at (0, -30, 0) samples uv (0.5, 0.2).
@@ -339,10 +350,26 @@ internal static class Fluid2DAuthoringTests
                         ? item with { ChildGraph = item.ChildGraph! with { AutoDestroyWhenIdle = false } } : item).ToArray()
                 };
             }
-            File.WriteAllBytes(Path.Combine(directory, mode + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(snapshot)));
+            if (generatedMaterial is not null)
+                snapshot = snapshot with
+                {
+                    Nodes = [.. snapshot.Nodes, .. generatedMaterial.Nodes],
+                    Connections = [.. snapshot.Connections, .. generatedMaterial.Connections]
+                };
+            var compiled = SpawnableGroupPackage.Compile(snapshot);
+            if (generatedMaterial is not null)
+            {
+                using var render = JsonDocument.Parse(compiled.RootRenderConfiguration);
+                using var programs = JsonDocument.Parse(compiled.RootGpuPrograms);
+                var model = render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
+                var drawId = model.GetProperty("nodeId").GetGuid();
+                Require(model.GetProperty("generatedTextures").EnumerateArray().Single().GetProperty("nodeId").GetGuid() == drawId &&
+                    programs.RootElement.GetProperty("generatedDrawBindings").EnumerateArray().Single().GetProperty("nodeId").GetGuid() == drawId,
+                    "A Direct Draw Model card's Engine Material must receive the generated texture binding.");
+            }
+            File.WriteAllBytes(Path.Combine(directory, mode + ".lfxp"), SpawnableGroupPackageBinary.Serialize(compiled));
             File.WriteAllBytes(Path.Combine(directory, mode + ".json"),
-                GpuProgramDeliveryService.CreateExecutablePayload(scope.CreateCurrentSnapshot()));
+                GpuProgramDeliveryService.CreateExecutablePayload(generatedMaterial is not null ? snapshot : scope.CreateCurrentSnapshot()));
         }
         LocalFieldTests.WriteFixture(directory);
     }
@@ -393,6 +420,32 @@ internal static class Fluid2DAuthoringTests
             Require(GraphSnapshot.ContentEquals(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Models, force nodes and ordinary draw references must survive project save/load.");
         }
+    }
+
+    private sealed record GeneratedMaterialParts(GraphNodeSnapshot Material, string ParameterId,
+        IReadOnlyList<GraphNodeSnapshot> Nodes, IReadOnlyList<GraphConnectionSnapshot> Connections);
+
+    // The engine smoke binds GeneratedMesh to a 100-unit plane and GeneratedMaterial to a material with FluidTexture.
+    private static GeneratedMaterialParts CreateGeneratedMaterialDraw()
+    {
+        GraphNodeSnapshot Node(string typeName, string name, IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? child = null)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, name, 420, 240, definition.PortType, definition.PortCategory,
+                ChildGraph: child, Parameters: parameters);
+        }
+        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/LiberaTests/GeneratedMaterial.GeneratedMaterial",
+            "Generated test material", [new EngineMaterialParameter("FluidTexture", "texture", JsonSerializer.SerializeToElement(""))])]);
+        var texture = RenderNodeSchema.Describe(schema).Single();
+        var material = Node("EngineMaterial", "Generated material", [
+            new("materialSchema", "string", JsonSerializer.SerializeToElement(schema)),
+            new(texture.Id, "string", JsonSerializer.SerializeToElement(""))]);
+        var model = Node("EngineModel", "Generated mesh", [
+            new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/GeneratedMesh.GeneratedMesh"))]);
+        var draw = Node(DirectDrawSchema.KindName, "Generated draw",
+            child: DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin));
+        return new(material, texture.Id, [material, model, draw],
+            [new(model.Id, draw.Id, modelPin, "value"), new(material.Id, draw.Id, materialPin, "value")]);
     }
 
     private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, Guid producer, bool mask)

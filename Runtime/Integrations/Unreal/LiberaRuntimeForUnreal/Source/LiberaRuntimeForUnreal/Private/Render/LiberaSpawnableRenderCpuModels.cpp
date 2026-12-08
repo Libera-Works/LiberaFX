@@ -4,6 +4,15 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
 
+namespace
+{
+FString CanonicalModelId(const FString& text)
+{
+    auto parsed = FGuid{};
+    return FGuid::Parse(text, parsed) ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : text;
+}
+}
+
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw)
 {
     auto id = FString{}, renderGraph = FString{};
@@ -37,8 +46,18 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const TSharedPtr<FJsonObje
             draw.DrawRows.Add(row);
         }
     }
-    if (object->HasField(TEXT("proceduralModel")) || object->HasField(TEXT("proceduralMaterial")))
-        return Fail(TEXT("A Procedural Model or Procedural Material on a CPU Model Renderer is not supported by the Unreal runtime yet."));
+    auto procedural = FString{};
+    if (object->TryGetStringField(TEXT("proceduralModel"), procedural))
+    {
+        // The procedural scope draws the generated mesh with its Procedural Material (or white).
+        if (procedural.IsEmpty() || object->HasField(TEXT("materials")))
+            return Fail(TEXT("A Procedural Model takes a Procedural Material, not an Engine Material."));
+        draw.ProceduralModel = CanonicalModelId(procedural);
+        draw.bModel = true;
+        return true;
+    }
+    if (object->HasField(TEXT("proceduralMaterial")))
+        return Fail(TEXT("A Procedural Material on an Engine Model is not supported by the Unreal runtime yet."));
     // The renderer's Material pin (an Engine Material) replaces the model's slots, textures and parameters.
     if (!ReadModelMaterialOverride(object, draw.ModelDraw)) return false;
     draw.bModel = true;
@@ -109,6 +128,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterialOverride(const TShared
                     return Fail(TEXT("CPU model Material pin defaults must be numeric."));
             if (!Finite(input.Defaults) || !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
                 return Fail(TEXT("Requested CPU model Material pin parameter is unavailable."));
+            auto source = FString{};
+            if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
+                (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
+                return Fail(TEXT("Invalid CPU model Material pin source."));
             draw.Inputs.Add(MoveTemp(input));
         }
     }
@@ -118,7 +141,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterialOverride(const TShared
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch)
 {
-    if (!MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
+    if (system.ProceduralModel.IsEmpty() && !MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));
@@ -161,8 +184,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
 {
     auto* actor = Owner.GetOwner();
     auto* root = actor ? actor->GetRootComponent() : nullptr;
-    if (!root || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor root or evaluator."));
-    const auto rootTransform = root->GetComponentTransform();
+    if (!actor || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor or evaluator."));
+    // An actor without a root component draws at the actor transform.
+    const auto rootTransform = root ? root->GetComponentTransform() : actor->GetActorTransform();
     // Simulation space -> host world, as for CPU sprites: the owner, or the authored Draw Matrix.
     auto drawWorld = Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
     if (!system.DrawRows.IsEmpty())
@@ -246,7 +270,35 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Transforms.Add(FTransform(matrix));
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
-    const auto visible = root->IsVisible() && !actor->IsHidden();
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    if (!system.ProceduralModel.IsEmpty())
+    {
+        auto error = FString{};
+        if (!instance.Procedural ||
+            !instance.Procedural->PresentModel(system.Id.ToString(EGuidFormats::DigitsWithHyphens).ToLower(),
+                batch.Transforms, batch.Colors, visible, error))
+            return Fail(error.IsEmpty() ? FString(TEXT("A procedural model renderer has no procedural scope.")) : error);
+        return true;
+    }
+    // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
+    for (const auto& input : system.ModelDraw.Inputs)
+    {
+        if (!input.bMaterial || !input.Source.IsValid() || !batch.ModelMaterials.IsValidIndex(input.Slot)) continue;
+        auto* material = Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[input.Slot].Get());
+        if (!material) continue;
+        auto value = input.Defaults;
+        auto source = FVector4{};
+        auto width = int32{};
+        const auto read = instance.Container.IsValid()
+            ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, width)
+            : Owner.ReadRootValue(input.Source, source, width);
+        if (read != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
+            return Fail(TEXT("A CPU model cannot read its material input's source value."));
+        for (auto lane = 0; lane < input.Width; ++lane) value[lane] = source[input.Component + lane];
+        if (!Finite(value)) return Fail(TEXT("A CPU model material input is not finite."));
+        if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, value.X);
+        else material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
+    }
     if (!batch.Primitive.IsValid())
     {
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};

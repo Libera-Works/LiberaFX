@@ -261,16 +261,12 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("Compatible opaque Draws share an instanced native primitive"),
-        opaqueBatches >= 1 && logicalRenderObjects > opaqueBatches);
-    TestEqual(TEXT("Fixture produces one actual opaque instance batch"), opaqueBatches, 1);
-    TestEqual(TEXT("Compatible fixture Draws occupy one native primitive"), nativePrimitives, 1);
-    TestTrue(TEXT("Batch diagnostics include the actual submitted payload and allocated staging"),
-        submittedBytes > 0 && allocatedInstanceCapacity >= opaqueBatches);
-    TestTrue(TEXT("Opaque batch counters do not exceed native scene primitives"),
-        nativePrimitives >= opaqueBatches);
-    TestTrue(TEXT("Opaque Draw batch creates no StaticMesh Components"),
-        component->GetNativeDrawPrimitiveCount() == nativePrimitives);
+    // Each Direct Draw Model card is its own instanced native primitive (no cross-draw batching).
+    TestEqual(TEXT("Each Direct Draw model is one instanced CPU model primitive"), cpuParticleBatches, 2);
+    TestEqual(TEXT("Direct Draw models occupy one native primitive each"), nativePrimitives, 2);
+    TestEqual(TEXT("No ordinary-draw opaque batches remain"), opaqueBatches, 0);
+    TestTrue(TEXT("Diagnostics include the actual submitted payload and allocated staging"),
+        submittedBytes > 0 && allocatedInstanceCapacity >= 2 && liveCpuParticles == 2);
     auto meshComponents = TArray<UStaticMeshComponent*>{};
     actor->GetComponents(meshComponents);
     TestEqual(TEXT("Native opaque rendering creates no StaticMesh Components"),
@@ -278,8 +274,8 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     component->Stop();
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("Stop removes batch and transparent native primitives"),
-        logicalRenderObjects == 0 && nativePrimitives == 0 && opaqueBatches == 0);
+    TestTrue(TEXT("Stop removes the model primitives"),
+        logicalRenderObjects == 0 && nativePrimitives == 0 && cpuParticleBatches == 0);
 
     component->AssetBindings.Reset();
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), opaqueMesh});
@@ -298,8 +294,8 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     renderFence.Wait();
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("Translucent material is excluded from opaque instancing"),
-        logicalRenderObjects > 0 && opaqueBatches == 0 && nativePrimitives == logicalRenderObjects);
+    TestTrue(TEXT("A translucent model keeps its own instanced primitive"),
+        cpuParticleBatches == 2 && opaqueBatches == 0 && nativePrimitives == 2);
     component->Stop();
 
     component->AssetBindings.Reset();
@@ -319,8 +315,8 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     renderFence.Wait();
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("Mirrored Draws stay in independent reverse-culling primitives"),
-        logicalRenderObjects > 1 && opaqueBatches == 0 && nativePrimitives == logicalRenderObjects);
+    TestTrue(TEXT("Mirrored Direct Draw models stay in independent primitives"),
+        cpuParticleBatches == 2 && opaqueBatches == 0 && nativePrimitives == 2);
     component->Stop();
     root->SetRelativeScale3D(FVector::OneVector);
     world->DestroyWorld(false);

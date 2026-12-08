@@ -94,6 +94,7 @@ public static partial class CpuParticleCompilation
                     Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows, payload)
                 {
                     RendererId = draw.Id,
+                    MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
                     Materials = material.Materials.Length > 0 ? material.Materials : null,
@@ -148,6 +149,8 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("model")] object Model)
     {
         [JsonIgnore] public Guid RendererId { get; init; }
+        /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
+        [JsonIgnore] public Guid? MaterialNodeId { get; init; }
         /// <summary>A Procedural Model wired to the card's Procedural Model pin: drawn instead of the model asset.</summary>
         [JsonPropertyName("proceduralModel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralModel { get; init; }
         /// <summary>The card's Material pin: a Procedural Material, or an Engine Material's slots, textures and inputs, replacing the model's.</summary>
@@ -268,7 +271,8 @@ public static partial class CpuParticleCompilation
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
         var descriptors = CollectDraws(graph, resources, options);
         var draws = JsonSerializer.SerializeToNode(descriptors);
-        if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
+        if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||
+                d?["proceduralModel"] is not null))
         {
             var flat = GroupBoundaryLowering.Lower(ProceduralLowering.Lower(graph));
             var flatNodes = flat.Nodes.Where(n => n.Kind != GraphNodeKind.SpawnableGroup).ToDictionary(n => n.Id);
@@ -309,6 +313,18 @@ public static partial class CpuParticleCompilation
                 root, material, descriptor.RendererId, null, descriptor.AttributeBindings, customSlots: customSlots,
                 declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
+        }
+        // Fluid 2D generated textures bound to a Model card's Engine Material: the runtime binds them to
+        // this renderer's material slots (the GPU payload gathers them as generatedDrawBindings).
+        var generated = descriptors.Any(d => d is CpuParticleModelDescriptor { MaterialNodeId: not null })
+            ? GpuProgramDeliveryService.GeneratedDrawBindings(graph) : [];
+        for (var index = 0; index < descriptors.Length && generated.Count != 0; ++index)
+        {
+            if (descriptors[index] is not CpuParticleModelDescriptor { MaterialNodeId: { } materialId } model) continue;
+            var bindings = generated.Where(binding => binding.NodeId == materialId)
+                .Select(binding => binding with { NodeId = model.NodeId }).ToArray();
+            if (bindings.Length != 0)
+                draws![index]!["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
         // 8: sprites are quads drawn with a material ("material" replaces the texture "assetPath");
         // prerelease, so older versions are not read (version-policy).

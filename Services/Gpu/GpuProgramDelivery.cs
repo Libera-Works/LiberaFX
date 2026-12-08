@@ -247,7 +247,8 @@ public static class GpuProgramDeliveryService
         foreach (var node in ScopeNodes(graph))
         {
             var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == node.Kind);
-            if (definition is null || !RenderProgramBindings.IsRenderNode(node.Kind)) continue;
+            // Render nodes, and Engine Materials feeding a Direct Draw / particle renderer's Material pin.
+            if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || definition.TypeName == "EngineMaterial")) continue;
             if (definition.TypeName is "RibbonDraw")
                 targets.Add(new(node.Id, node.Name, "assetPath", ""));
             foreach (var parameter in RenderNodeSchema.Read(definition, node.Parameters).Where(parameter => parameter.Kind == "texture"))

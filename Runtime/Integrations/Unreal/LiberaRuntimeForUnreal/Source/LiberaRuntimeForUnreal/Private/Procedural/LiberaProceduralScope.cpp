@@ -52,6 +52,15 @@ struct FLiberaProceduralScope::FImpl
     TSharedPtr<FLiberaProceduralDefinition> Definition;
     std::map<FString, std::shared_ptr<FResource>> Resources;
     std::vector<FDraw> Draws;
+    // Model Renderer instances drawing a Procedural Model, by renderer node identity.
+    struct FModelUse
+    {
+        TStrongObjectPtr<UMaterialInterface> Master;
+        float Emission = 1;
+        std::vector<FDraw> Instances;
+    };
+    std::map<FString, FModelUse> ModelUses;
+    TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
     static FVector Convert(const float* value) { return FVector(value[0], value[2], value[1]) * 100; }
     static FVector3f Direction(const float* value) { return FVector3f(value[0], value[2], value[1]); }
     static bool UploadProgram(FResource& resource)
@@ -125,7 +134,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
 {
     Impl->Definition = definition;
-    if (!definition || (definition->Draws.empty() && definition->Resources.empty()))
+    if (!definition || (definition->Draws.empty() && definition->Resources.empty() && definition->ModelUses.empty()))
     {
         return true;
     }
@@ -207,6 +216,17 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             cache.insert(key, resource);
             Impl->Resources.emplace(id, std::move(resource));
         }
+    }
+    Impl->Owner = &owner;
+    for (const auto& [system, use] : definition->ModelUses)
+    {
+        const auto* material = use.Material.IsEmpty() ? nullptr : Impl->Resources.at(use.Material).get();
+        const auto format = material ? material->Native->definition() : liberafx::procedural_adapter::Definition{};
+        auto modelUse = FImpl::FModelUse{};
+        modelUse.Master.Reset(LiberaProceduralMaterial::Resolve(format.blend == 1, format.doubleSided, error));
+        if (!modelUse.Master.IsValid()) return false;
+        modelUse.Emission = material ? format.emission : 1;
+        Impl->ModelUses.emplace(system, MoveTemp(modelUse));
     }
     for (const auto& data : definition->Draws)
     {
@@ -321,6 +341,49 @@ void FLiberaProceduralScope::SetPresentation(const FTransform& transform, bool v
     }
 }
 int32 FLiberaProceduralScope::DrawCount() const { return Impl->Draws.size(); }
+bool FLiberaProceduralScope::PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
+    TConstArrayView<FLinearColor> colors, bool visible, FString& error)
+{
+    const auto found = Impl->ModelUses.find(system);
+    auto* owner = Impl->Owner.Get();
+    if (found == Impl->ModelUses.end() || !owner || !Impl->Definition || transforms.Num() != colors.Num())
+    {
+        error = TEXT("A procedural model renderer lost its procedural scope.");
+        return false;
+    }
+    const auto& definition = Impl->Definition->ModelUses.at(system);
+    auto& use = found->second;
+    const auto& model = *Impl->Resources.at(definition.Model);
+    auto* texture = definition.Material.IsEmpty() ? LiberaProceduralMaterial::WhiteTexture()
+        : Impl->Resources.at(definition.Material)->Gpu->GetTexture();
+    while (use.Instances.size() < static_cast<std::size_t>(transforms.Num()))
+    {
+        auto draw = FImpl::FDraw{};
+        draw.Material.Reset(UMaterialInstanceDynamic::Create(use.Master.Get(), owner));
+        draw.Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+        draw.Primitive->SetLocalBounds(model.Bounds);
+        if (!draw.Material.IsValid() || !draw.Primitive->Create(*owner, draw.Material.Get(), FTransform::Identity, model.Geometry))
+        {
+            error = TEXT("Cannot create procedural model primitive.");
+            return false;
+        }
+        use.Instances.push_back(MoveTemp(draw));
+    }
+    use.Instances.resize(transforms.Num());
+    for (auto index = 0; index < transforms.Num(); ++index)
+    {
+        auto& draw = use.Instances[index];
+        draw.Material->SetTextureParameterValue(TEXT("Texture"), texture);
+        draw.Material->SetScalarParameterValue(TEXT("Emission"), use.Emission);
+        draw.Material->SetVectorParameterValue(TEXT("Tint"), colors[index]);
+        if (!definition.Material.IsEmpty()) BindMaterial(definition.Material, draw.Material.Get());
+        // The model's pivot first, then the instance placement.
+        draw.Primitive->SetLocalBounds(model.Bounds);
+        draw.Primitive->SetTransform(FTransform(-model.Pivot) * transforms[index]);
+        draw.Primitive->SetVisible(visible);
+    }
+    return true;
+}
 bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const
 {
     const auto found = Impl->Resources.find(resourceId);

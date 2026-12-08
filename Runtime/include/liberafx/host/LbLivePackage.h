@@ -12,12 +12,22 @@ inline auto validateLiveRestart(const std::uint8_t* bytes, std::size_t count) no
     auto package = SpawnablePackage{};
     auto result = loadSpawnablePackage(bytes, count, package);
     if (result != Result::Ok) return result;
+    // On Start alone is kept: the restarted instance plays from age zero and fires it again (a Direct Draw
+    // lowers to a one-particle burst on start). With templates it could spawn children, which are rejected.
     if (package.hasDeferredSignals || package.hasChildDeferredSignals ||
-        package.onStartNodeId || package.onDestroyNodeId ||
+        (package.onStartNodeId && !package.templates.empty()) || package.onDestroyNodeId ||
         !package.destroyRoutes.empty() || !package.signalRoutes.empty() || !package.gameIoPorts.empty())
         return Result::UnsupportedBinary;
+    // V3 programs with custom nodes (the built-in matrix and vector composers a Direct Draw's Draw Matrix
+    // uses) need binding storage; built-ins resolve without a registry.
+    const auto& code = package.parentBytecode;
+    if (code.size() < 16) return Result::InvalidBinary;
+    auto nodes = std::uint32_t{};
+    for (auto index = 0u; index < 4; ++index) nodes |= std::uint32_t{code[8 + index]} << (index * 8);
+    if (nodes > 10000) return Result::InvalidBinary;
+    auto bindings = std::vector<CustomNodeBinding>(nodes);
     auto program = Program{};
-    result = Program::load(package.parentBytecode.data(), package.parentBytecode.size(), program);
+    result = Program::load(code.data(), code.size(), nullptr, 0, bindings.data(), bindings.size(), program);
     if (result != Result::Ok) return result;
     return program.version() == 11 ? Result::Ok : Result::UnsupportedBinary;
 }

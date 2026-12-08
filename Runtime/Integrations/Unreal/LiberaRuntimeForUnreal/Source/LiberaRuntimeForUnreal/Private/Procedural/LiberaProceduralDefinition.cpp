@@ -173,6 +173,27 @@ bool Prepare(const TSharedPtr<FJsonObject>& config, TSharedPtr<FLiberaProcedural
         }
         definition->Draws.push_back(std::move(draw));
     }
+    const TArray<TSharedPtr<FJsonValue>>* cpuParticles = nullptr;
+    if (config->TryGetArrayField(TEXT("cpuParticles"), cpuParticles))
+    {
+        for (const auto& value : *cpuParticles)
+        {
+            const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+            auto use = FLiberaProceduralModelUseDefinition{}; auto system = FString{}; auto guid = liberafx::ribbon_adapter::Id{};
+            if (!object || !object->TryGetStringField(TEXT("proceduralModel"), use.Model)) continue;
+            if (!object->TryGetStringField(TEXT("nodeId"), system) || !Id(system, guid) || definition->ModelUses.contains(system) ||
+                !definition->Resources.contains(use.Model) || definition->Resources.at(use.Model).Native.kind != 0)
+            {
+                return fail();
+            }
+            if (object->TryGetStringField(TEXT("proceduralMaterial"), use.Material) &&
+                (!definition->Resources.contains(use.Material) || definition->Resources.at(use.Material).Native.kind != 2))
+            {
+                return fail();
+            }
+            definition->ModelUses.emplace(system, std::move(use));
+        }
+    }
     output = std::move(definition);
     return true;
 }

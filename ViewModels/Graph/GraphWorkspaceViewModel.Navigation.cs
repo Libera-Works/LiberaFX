@@ -386,8 +386,9 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return "CPU boundary nodes and Stage Event must be directly in Spawn/Update.";
         }
+        // Any renderer with a Direct Draw card (Sprite, Model, Ribbon, project-defined), as DirectDrawSchema.Validate.
         if (owner is not null && DirectDrawSchema.IsNode(owner.Kind) && additions.Any(kind =>
-                !CpuParticleSchema.IsRenderer(kind) && !CpuParticleSchema.IsRendererInput(kind) && kind != GraphNodeKind.Comment))
+                DirectDrawSchema.Card(kind) is null && !CpuParticleSchema.IsRendererInput(kind) && kind != GraphNodeKind.Comment))
         {
             return "A Direct Draw holds only its renderers and their Material inputs.";
         }

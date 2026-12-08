@@ -561,6 +561,26 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                 }
             }
         }
+        // CPU and Direct Model Renderers: one entry per drawn model instance.
+        for (auto system = 0; system < instance->CpuDraws.Num() && system < instance->Definition->CpuParticles.Num(); ++system)
+        {
+            const auto& definition = instance->Definition->CpuParticles[system];
+            const auto& batch = instance->CpuDraws[system];
+            if (!definition.bModel) continue;
+            for (const auto& transform : batch.Transforms)
+            {
+                auto& draw = draws.AddDefaulted_GetRef();
+                draw.DrawId = definition.Id;
+                draw.ContainerId = instance->Container;
+                draw.InstanceId = instance->Id;
+                draw.Mesh = definition.Mesh.Get();
+                for (const auto& material : batch.ModelMaterials) draw.Materials.Add(material.Get());
+                draw.WorldTransform = transform;
+                draw.LocalTransform = transform.GetRelativeTransform(instance->PresentationRootTransform);
+                draw.bBatched = true;
+                draw.bHasSceneProxy = batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy();
+            }
+        }
     }
 }
 

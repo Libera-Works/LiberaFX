@@ -495,6 +495,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             }
             binding.Parameter = FMaterialParameterInfo(*name, EMaterialParameterAssociation(association), index);
             auto* draw = definition.Draws.FindByPredicate([&](const auto& item) { return item.Id == binding.NodeId; });
+            // A Direct Draw / CPU Model card's Engine Material.
+            auto* cpuModel = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
+                return item.bModel && item.ProceduralModel.IsEmpty() && item.Id == binding.NodeId; });
+            if (cpuModel) draw = &cpuModel->ModelDraw;
             const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
             if (binding.bMainTexture)
             {
@@ -520,6 +524,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             if (draw)
             {
                 draw->bOpaqueBatchCandidate = false;
+            }
+            if (cpuModel)
+            {
+                // A material instance for the slot; the generated texture is set at spawn.
+                cpuModel->ModelDraw.Textures.Add({binding.Slot, binding.Parameter, nullptr});
             }
             definition.GeneratedDrawTextures.Add(MoveTemp(binding));
         }
@@ -680,12 +689,27 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     return true;
 }
 
+namespace
+{
+// GpuIndex counts the definition's particle programs; the instance's runtimes put fluids first.
+ULiberaGpuEffectRuntime* GpuModelRuntime(const FInstance& instance, int32 gpuIndex)
+{
+    if (!instance.Definition->GpuNodeIds.IsValidIndex(gpuIndex)) return nullptr;
+    const auto& id = instance.Definition->GpuNodeIds[gpuIndex];
+    for (auto index = 0; index < instance.Gpu.Num(); ++index)
+        if (instance.GpuRuntimeNodeIds.IsValidIndex(index) && instance.GpuRuntimeNodeIds[index] == id &&
+            !instance.GpuRuntimeIsFluid[index])
+            return instance.Gpu[index].Get();
+    return nullptr;
+}
+}
+
 bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
 {
     for (const auto& model : instance.Definition->GpuModels)
     {
-        if (!instance.Gpu.IsValidIndex(model.GpuIndex) || !instance.Gpu[model.GpuIndex].IsValid() ||
-            !(model.bSprite ? instance.Gpu[model.GpuIndex]->GetSpriteSteps() : instance.Gpu[model.GpuIndex]->GetModelSteps())
+        auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
+        if (!runtime || !(model.bSprite ? runtime->GetSpriteSteps() : runtime->GetModelSteps())
                 .Contains(model.FlowId))
             return Fail(TEXT("A GPU model or sprite renderer lost its GPU program."));
         if (model.bSprite)
@@ -696,7 +720,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
-                    instance.Gpu[model.GpuIndex]->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::SystemChannels))
+                    runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::SystemChannels))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
             instance.GpuModels.Add(MoveTemp(primitive));
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
@@ -710,7 +734,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         for (const auto& material : materials) overrides.Add(material.Get());
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
-                instance.Gpu[model.GpuIndex]->GetParticleCapacity()))
+                runtime->GetParticleCapacity()))
             return Fail(TEXT("Could not register a GPU model primitive."));
         instance.GpuModels.Add(MoveTemp(primitive));
         instance.GpuModelMaterials.Add(MoveTemp(materials));
@@ -746,8 +770,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     material->SetTextureParameterValue(TEXT("Texture"), texture);
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
             }
-            if (primitive && instance->Gpu.IsValidIndex(model.GpuIndex))
-                instance->Gpu[model.GpuIndex]->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
+            if (auto* runtime = primitive ? GpuModelRuntime(*instance, model.GpuIndex) : nullptr)
+                runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
                     model.FlowId, inverseView, origin, time);
         }
     }

@@ -14,10 +14,19 @@ internal static class LiveGameSessionFixtures
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var scalar = graph.CreateNode(new("Float"));
         graph.SetParameter(scalar, "value", JsonSerializer.SerializeToElement(1.0));
-        var position = graph.CreateNode(new("ScalarToVector3"));
+        // The Direct Draw's Draw Matrix translates along X by the scalar: row 0 = (1, 0, 0, x).
+        // Plain vector ops keep the program restartable (a Transform node lowers to custom operations).
+        var position = graph.CreateNode(new("ComposeVector4"));
+        graph.SetParameter(position, "r", JsonSerializer.SerializeToElement(1.0));
         Connect(scalar, position, "a");
-        var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
-        Connect(position, draw, "position");
+        var draw = graph.CreateNode(new("MatrixCompose"));
+        graph.SetParameter(draw, "row1", JsonSerializer.SerializeToElement(new[] { 0d, 1, 0, 0 }));
+        graph.SetParameter(draw, "row2", JsonSerializer.SerializeToElement(new[] { 0d, 0, 1, 0 }));
+        Connect(position, draw, "row0");
+        var placed = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube");
+        graph.DisconnectConnection(graph.Connections.Single(edge => edge.Target.Id == placed.Draw.Id && edge.TargetPortId == "drawMatrix"));
+        graph.DeleteNode(placed.Placement);
+        Connect(draw, placed.Draw, "drawMatrix");
         Save("Live.before.lfxp");
         var second = graph.CreateNode(new("Float"));
         graph.SetParameter(second, "value", JsonSerializer.SerializeToElement(2.0));
@@ -30,15 +39,19 @@ internal static class LiveGameSessionFixtures
         graph.CreateNode(new("OnDestroy")); // explicitly unsupported side effects
         Save("Live.unsupported.lfxp");
         File.WriteAllText(Path.Combine(output, "Live.identities.json"),
-            JsonSerializer.Serialize(new { position = position.Id, draw = draw.Id, before = 1, after = 3 }));
+            JsonSerializer.Serialize(new { position = position.Id, draw = placed.Draw.Id, before = 1, after = 3 }));
         Console.WriteLine("Live game component graph-replacement compiler fixtures: " + output);
         return;
         void Connect(GraphNodeViewModel source, GraphNodeViewModel target, string port)
         {
-            if (!graph.TryConnectNodes(graph.GetNode(source.Id), graph.GetNode(target.Id), out var error, port))
+            if (!graph.TryConnectNodes(graph.GetNode(source.Id), graph.GetNode(target.Id), out var error, port,
+                source.Definition.OutputPorts is { Count: > 0 } ? "value" : null))
                 throw new InvalidOperationException(error);
         }
-        void Save(string name) => File.WriteAllBytes(Path.Combine(output, name),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph.CreateSnapshot())));
+        void Save(string name)
+        {
+            var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+            File.WriteAllBytes(Path.Combine(output, name), SpawnableGroupPackageBinary.Serialize(package));
+        }
     }
 }

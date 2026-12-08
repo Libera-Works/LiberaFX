@@ -243,6 +243,16 @@ internal static class ProceduralResourceTests
                 File.WriteAllBytes(Path.Combine(directory, "Procedural" + name + ".lfxproj"), project.ToArray());
             }
             var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+            using (var render = JsonDocument.Parse(package.RootRenderConfiguration))
+            {
+                // Every Procedural Model a Direct Draw draws ships with its resource, with or without a Procedural Material.
+                var models = render.RootElement.GetProperty("cpuParticles").EnumerateArray()
+                    .Select(draw => draw.GetProperty("proceduralModel").GetGuid()).ToArray();
+                var resources = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
+                    .Select(resource => resource.GetProperty("nodeId").GetGuid()).ToHashSet();
+                if (models.Length == 0 || !models.All(resources.Contains))
+                    throw new Exception($"{name}: the Direct Draw's Procedural Model resource is missing.");
+            }
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
             File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
         }

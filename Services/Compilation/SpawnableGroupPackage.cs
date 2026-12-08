@@ -368,7 +368,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;
-        var bindings = render["nodes"]!.AsArray().Where(node => node?["generatedTextures"] is JsonArray)
+        var bindings = render["nodes"]!.AsArray()
+            .Concat(render["cpuParticles"] as JsonArray ?? [])
+            .Where(node => node?["generatedTextures"] is JsonArray)
             .SelectMany(node => node!["generatedTextures"]!.AsArray()).Select(binding => binding!.DeepClone()).ToArray();
         if (bindings.Length == 0) return bytes;
         var payload = JsonNode.Parse(bytes)!;

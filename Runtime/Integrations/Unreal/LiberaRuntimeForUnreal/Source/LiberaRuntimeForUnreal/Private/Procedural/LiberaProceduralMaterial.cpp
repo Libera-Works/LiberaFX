@@ -215,8 +215,9 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         rgbMask->R = rgbMask->G = rgbMask->B = true; rgbMask->A = false; expressions.AddExpression(rgbMask);
         auto* alphaMask = NewObject<UMaterialExpressionComponentMask>(material); alphaMask->Input.Connect(0, evaluator);
         alphaMask->R = alphaMask->G = alphaMask->B = false; alphaMask->A = true; expressions.AddExpression(alphaMask);
-        auto* tintAlpha = NewObject<UMaterialExpressionComponentMask>(material); tintAlpha->Input.Connect(4, particleTint);
-        tintAlpha->A = false; tintAlpha->R = true; tintAlpha->G = tintAlpha->B = false; expressions.AddExpression(tintAlpha);
+        // A parameter's output 4 is its alpha; the sprite's interpolated instance colour has one float4 output.
+        auto* tintAlpha = NewObject<UMaterialExpressionComponentMask>(material); tintAlpha->Input.Connect(sprite ? 0 : 4, particleTint);
+        tintAlpha->A = sprite; tintAlpha->R = !sprite; tintAlpha->G = tintAlpha->B = false; expressions.AddExpression(tintAlpha);
         auto* tintRgb = NewObject<UMaterialExpressionComponentMask>(material); tintRgb->Input.Connect(0, particleTint);
         tintRgb->R = tintRgb->G = tintRgb->B = true; tintRgb->A = false; expressions.AddExpression(tintRgb);
         auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);

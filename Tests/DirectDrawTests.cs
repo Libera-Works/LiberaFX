@@ -131,6 +131,13 @@ public static class DirectDrawTests
         var ribbonNode = ribbonRender["nodes"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
         Require(((string)ribbonNode["renderGraph"]!).Length > 0 && ribbonNode["drawMatrixRowNodeIds"]!.AsArray().Count == 4,
             "The ribbon packages its Render Graph and Draw Matrix rows: " + ribbonNode.ToJsonString());
+        // The editor adds a Ribbon card inside a Direct Draw (the Add Renderer menu creates the node in its graph).
+        var editor = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        var direct = editor.CreateNode(DirectDrawSchema.Kind);
+        var inside = editor.OpenInlineGraph(direct);
+        var added = inside.CreateNode(TopologyLayer.DrawKind);
+        Require(inside.Nodes.Contains(added) && RenderGraphSchema.IsRenderer(added.Definition.Kind),
+            "A Ribbon card can be added inside a Direct Draw.");
         Console.WriteLine("Direct Draw tests passed.");
     }
 

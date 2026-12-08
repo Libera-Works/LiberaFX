@@ -335,6 +335,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         const TSharedPtr<FJsonObject>* model = nullptr;
         auto modelId = FGuid{};
         if (!object || !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model")) continue;
+        if (object->HasField(TEXT("proceduralModel")))
+        {
+            // Drawn by the procedural scope: no engine model draw to read.
+            modelIds.Add(FGuid{});
+            continue;
+        }
         if (!object->TryGetObjectField(TEXT("model"), model) ||
             !(*model)->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
             !(*model)->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, modelId) || !modelId.IsValid())
@@ -411,6 +417,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto modelDraws = TArray<FDraw>{};
     for (const auto& modelId : modelIds)
     {
+        if (!modelId.IsValid())
+        {
+            modelDraws.AddDefaulted();
+            continue;
+        }
         const auto found = definition.Draws.IndexOfByPredicate([&](const auto& draw) { return draw.Id == modelId; });
         if (found == INDEX_NONE || definition.Draws[found].bSprite) return Fail(TEXT("CPU model renderer has no model draw."));
         modelDraws.Add(MoveTemp(definition.Draws[found]));

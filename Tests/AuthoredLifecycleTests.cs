@@ -86,7 +86,19 @@ internal static class AuthoredLifecycleTests
         var position = graph.CreateNode(selectorKind);
         var tint = graph.CreateNode(selectorKind);
         var vector = graph.CreateNode(new("Vector4ToVector3"));
-        var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
+        var placed = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube");
+        var draw = placed.Placement;
+        // The phase colour drives the Color input of the Engine Material on the Direct Draw's Material pin.
+        var materialDefinition = GraphNodeDefinition.All.Single(definition => definition.TypeName == "EngineMaterial");
+        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:unlit-color", "Unlit color",
+            [new EngineMaterialParameter("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1, 1 }))])]);
+        var materialNode = new GraphNodeSnapshot(Guid.NewGuid(), materialDefinition.Kind, "Phase color", 0, 300,
+            materialDefinition.PortType, materialDefinition.PortCategory,
+            Parameters: [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema))]);
+        var material = LiberaFx.Services.Samples.RenderNodeAuthoring.AddToGraph(graph, [materialNode], [])[materialNode.Id];
+        var colorInput = RenderNodeSchema.Describe(schema).Single().Id;
+        var materialPin = CpuParticleSchema.PortId(placed.Draw.ChildGraph!.Nodes
+            .Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
         Connect(phase, position, "selector", "phase");
         Connect(phase, tint, "selector", "phase");
         for (var index = 0; index < 3; index++)
@@ -102,7 +114,8 @@ internal static class AuthoredLifecycleTests
         }
         Connect(position, vector, "a");
         Connect(vector, draw, "position");
-        _ = tint; // Phase-selected colors stay authored; Direct Draw colors come from its Render Graph.
+        Connect(tint, graph.GetNode(material.Id), colorInput);
+        Connect(graph.GetNode(material.Id), graph.GetNode(placed.Draw.Id), materialPin);
         File.WriteAllBytes(Path.Combine(directory, "PhasePresetRender.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph.CreateSnapshot())));
         using var renderedProject = new MemoryStream();

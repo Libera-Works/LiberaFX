@@ -106,6 +106,16 @@ public static class RenderGraphSchema
         {
             edges.Add(new(axes.Id, output.Id, "up", "yAxis"));
         }
+        if (renderer.TypeName == "CpuParticleModelDraw")
+        {
+            // A CPU or Direct Draw model turns and scales with its Draw Matrix (a Direct Draw's Transform),
+            // as its position does: the model axes are the Draw Matrix columns.
+            var context = Node(ContextKind, 80, 460);
+            var drawAxes = Node("MatrixAxes", 360, 460);
+            edges.Add(new(context.Id, drawAxes.Id, "matrix", "drawMatrix"));
+            foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(drawAxes.Id, output.Id, axis, axis));
+            return new GraphSnapshot([view, axes, particle, output, context, drawAxes], edges);
+        }
         return new GraphSnapshot([view, axes, particle, output], edges);
     }
 

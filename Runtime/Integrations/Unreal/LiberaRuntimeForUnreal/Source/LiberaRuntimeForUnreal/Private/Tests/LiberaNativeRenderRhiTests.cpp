@@ -461,11 +461,9 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logical, primitives, batches,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
-    const auto safeBatching = batches == 1 && primitives == 1 && logical > batches;
-    const auto mirroredDrawsStaySeparate = mirrorDrawTransforms && batches == 0 &&
-        logical > 1 && primitives == logical;
-    if (!test.TestTrue(TEXT("Opaque native scene submission matches the transform parity"),
-        (safeBatching || mirroredDrawsStaySeparate) && submittedBytes > 0))
+    // Two Direct Draw Model cards: one instanced native primitive each, mirrored or not.
+    if (!test.TestTrue(TEXT("Direct Draw models submit one native primitive each"),
+        cpuBatches == 2 && primitives == 2 && batches == 0 && submittedBytes > 0))
     {
         component->Stop();
         return false;
@@ -560,16 +558,19 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         texture->RemoveFromRoot();
         return false;
     }
+    // The sprites draw with their built-in material (colour = per-instance custom data 0-3); the bound
+    // material only keeps the old binding identity honest: it must not be required.
     component->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), material});
     if (!test.TestEqual(TEXT("CPU particle package starts"), component->Play(), ELiberaRuntimeResult::Ok))
     {
         texture->RemoveFromRoot();
         return false;
     }
+    // The burst flies at 10 m/s under a 100x root: short steps keep the quads in front of the capture.
     const auto ticks = nested ? 30 : 4;
     for (auto tick = 0; tick < ticks; ++tick)
     {
-        StepFrame(*world, *component, 0.1f);
+        StepFrame(*world, *component, nested ? 0.1f : 0.001f);
     }
     if (!WaitForShaderCompilation(test, TEXT("CPU Sprite custom data")))
     {
@@ -944,6 +945,11 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     material->BlendMode = BLEND_Translucent;
     material->SetShadingModel(MSM_Unlit);
     material->TwoSided = true;
+    {
+        // Direct Draw models are instanced primitives.
+        auto needsRecompile = false;
+        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    }
     auto* sample = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
     sample->ParameterName = TEXT("Texture");
     sample->Texture = texture;
@@ -976,7 +982,8 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     camera->RegisterComponent();
     camera->SetWorldLocationAndRotation(FVector(0, 0, 200), FRotator(-90, 0, 0));
     component->EffectCameraOverride = camera;
-    for (const auto* mode : {TEXT("generated-sprite"), TEXT("generated-ribbon"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields")})
+    // Sprites sample textures through their material only; the Model card's Engine Material covers that path.
+    for (const auto* mode : {TEXT("generated-ribbon"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Generated ordinary draw fixture loads"), FFileHelper::LoadFileToArray(bytes,
@@ -1113,6 +1120,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         component->Package = package;
         if (!TestEqual(TEXT("Procedural effect starts without mesh bindings"), component->Play(), ELiberaRuntimeResult::Ok))
         {
+            AddError(FString(sample) + TEXT(": ") + component->LastError);
             return false;
         }
         if (!WaitForShaderCompilation(*this, TEXT("Shipped procedural materials")))

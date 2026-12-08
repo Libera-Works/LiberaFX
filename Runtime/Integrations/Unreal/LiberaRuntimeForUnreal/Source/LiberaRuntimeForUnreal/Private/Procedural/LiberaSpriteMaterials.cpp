@@ -127,6 +127,9 @@ struct FGraph
         output->OutputName = FName(name);
         output->SortPriority = order;
         output->A.Connect(0, value);
+        // A saved function needs stable ids: an unset id is regenerated on every load, and a material's
+        // call to the function then drops all its links (inputs and outputs are matched by id).
+        output->ConditionallyGenerateId(true);
     }
 };
 
@@ -236,6 +239,7 @@ UMaterialFunction* FlipbookFunction(FString& error)
         input->InputName = TEXT("Texture");
         input->InputType = FunctionInput_Texture2D;
         input->SortPriority = 0;
+        input->ConditionallyGenerateId(true);
         input->bUsePreviewValueAsDefault = true;
         auto* preview = graph.Add<UMaterialExpressionTextureObject>();
         preview->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));

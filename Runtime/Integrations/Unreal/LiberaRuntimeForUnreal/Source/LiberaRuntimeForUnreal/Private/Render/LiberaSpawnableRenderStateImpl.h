@@ -397,6 +397,8 @@ struct FCpuParticleDraw
     // output offsets of position, xAxis, yAxis, zAxis, scale and color.
     bool bModel = false;
     FDraw ModelDraw;
+    // A Procedural Model drawn by the instance's procedural scope instead of ModelDraw's mesh.
+    FString ProceduralModel;
     int32 ModelSlots[6]{};
 };
 

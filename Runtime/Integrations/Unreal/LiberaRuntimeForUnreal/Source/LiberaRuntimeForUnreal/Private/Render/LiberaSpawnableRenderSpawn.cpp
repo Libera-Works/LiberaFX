@@ -162,14 +162,19 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     for (const auto& system : instance->Definition->CpuParticles)
     {
-        if (!root)
-        {
-            return Fail(TEXT("CPU particle rendering requires an actor root component."));
-        }
         auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
         if (system.bModel)
         {
             if (!SpawnCpuModel(system, batch)) return false;
+            for (const auto& binding : instance->Definition->GeneratedDrawTextures)
+            {
+                if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+                auto* material = batch.ModelMaterials.IsValidIndex(binding.Slot)
+                    ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
+                auto* texture = resolveGenerated(binding);
+                if (!material || !texture) return Fail(TEXT("Generated model material texture is unavailable."));
+                material->SetTextureParameterValueByInfo(binding.Parameter, texture);
+            }
             continue;
         }
         if (!SpawnCpuSprite(system, batch)) return false;

@@ -357,7 +357,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             AddInfo(report);
             if (FCString::Stricmp(name, TEXT("generated-output")) == 0)
             {
-                TestTrue(TEXT("Generated DyeOutput is drawn through the actual GPU particle billboard pipeline"),
+                TestTrue(TEXT("Generated DyeOutput is bound to the GPU particle program and samples (diagnostic raster)"),
                     particleRuntimes[0]->VerifyGeneratedTextureFramebuffer(report));
                 AddInfo(report);
             }
