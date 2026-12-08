@@ -62,8 +62,19 @@ auto PackageGpuRenderer::outputTexture(const std::array<std::uint8_t, 16>& produ
 }
 
 auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,
-    std::unique_ptr<PackageGpuRenderer>& out, godot::String& error) -> Result
+    std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel) -> Result
 {
+    // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
+    const auto resolveModels = [&](std::vector<EmitterConfig>& configs) -> Result
+    {
+        for (auto& config : configs)
+        {
+            if (!config.model) continue;
+            if (!resolveModel || resolveModel(config.modelPayload, config.modelMesh) != Result::Ok || config.modelMesh.is_null())
+                return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
+        }
+        return Result::Ok;
+    };
     error = godot::String{};
     if (!godot::Thread::is_main_thread() || out) {
         return fail(error, "GPU playback must be created on Godot's main thread with an empty result",
@@ -80,6 +91,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     {
         result = readGeneratedDrawBindings(package.rootGpuProgramsJson, package.rootRenderConfiguration, rootFluids, impl->drawBindings, error);
     }
+    if (result == Result::Ok) result = resolveModels(rootEmitters);
     if (result != Result::Ok) {
         return result;
     }
@@ -101,6 +113,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         {
             result = readGeneratedDrawBindings(entry.gpuProgramsJson, entry.renderConfiguration, definition.fluids, definition.drawBindings, error);
         }
+        if (result == Result::Ok) result = resolveModels(definition.emitters);
         if (result != Result::Ok) {
             return result;
         }
@@ -218,6 +231,21 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             {
                 return fail(error, "Godot could not create the GPU Render Graph pipeline", Result::NotReady);
             }
+            auto modelSourceObject = Ref<RDShaderSource>{};
+            modelSourceObject.instantiate();
+            modelSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, modelInstancesSource);
+            const auto modelSpirv = impl->device->shader_compile_spirv_from_source(modelSourceObject);
+            if (modelSpirv.is_null() || !modelSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            {
+                return fail(error, "Godot could not compile the GPU model instance shader" + (modelSpirv.is_null() ? String{} :
+                    ": " + modelSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
+            }
+            impl->modelShader = impl->device->shader_create_from_spirv(modelSpirv, "LiberaFX GPU model instances");
+            impl->modelPipeline = impl->modelShader.is_valid() ? impl->device->compute_pipeline_create(impl->modelShader) : RID{};
+            if (!impl->modelPipeline.is_valid())
+            {
+                return fail(error, "Godot could not create the GPU model instance pipeline", Result::NotReady);
+            }
             for (auto& standIn : impl->standIns)
             {
                 auto zero = PackedByteArray{};
@@ -301,6 +329,32 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 Result::NotReady);
         }
         auto& resourceOwner = emitter.particleResources();
+        if (emitter.model)
+        {
+            // A GPU Model Renderer: the model's MultiMesh (with its own materials), whose GPU buffer the
+            // instance kernel writes each frame. Transform3D + custom data (the Render Graph colour,
+            // INSTANCE_CUSTOM); all-zero rows until then (and for dead slots) draw nothing.
+            resourceOwner.multiMesh.instantiate();
+            resourceOwner.multiMesh->set_transform_format(godot::MultiMesh::TRANSFORM_3D);
+            resourceOwner.multiMesh->set_use_colors(false);
+            resourceOwner.multiMesh->set_use_custom_data(true);
+            resourceOwner.multiMesh->set_instance_count(emitter.capacity);
+            resourceOwner.multiMesh->set_mesh(emitter.modelMesh);
+            auto zero = godot::PackedFloat32Array{};
+            zero.resize(static_cast<int64_t>(emitter.capacity) * 16);
+            zero.fill(0.0f);
+            resourceOwner.multiMesh->set_buffer(zero);
+            resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
+            auto* node = memnew(godot::MultiMeshInstance3D);
+            node->set_as_top_level(emitter.hasMatrix);
+            node->set_multimesh(resourceOwner.multiMesh);
+            if (auto* server = godot::RenderingServer::get_singleton())
+                server->instance_set_ignore_culling(node->get_instance(), true);
+            resourceOwner.visualId = node->get_instance_id();
+            root.add_child(node);
+            attachTopologies(root, emitter.hasMatrix, emitter.topologyDraws, resourceOwner.topologies);
+            return Result::Ok;
+        }
         const auto shader = makeParticleMaterialShader(emitter.additive, false);
         auto material = godot::Ref<godot::ShaderMaterial>{};
         material.instantiate();
@@ -812,11 +866,15 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
             }
         }
-        for (const auto& emitter : impl_->emitters)
+        for (auto& emitter : impl_->emitters)
         {
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
+            }
+            if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
+            {
+                return fail(error, "Could not write the GPU model instances", Result::NotReady);
             }
             if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
             {

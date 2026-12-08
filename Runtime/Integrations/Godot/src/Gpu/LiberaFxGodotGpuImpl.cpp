@@ -88,12 +88,19 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.renderUniforms);
         }
         emitter.renderUniforms = RID{};
+        // The model uniform set references the MultiMesh buffer: free it before the MultiMesh goes.
+        if (emitter.modelUniforms.is_valid() && device->uniform_set_is_valid(emitter.modelUniforms))
+        {
+            device->free_rid(emitter.modelUniforms);
+        }
+        emitter.modelUniforms = RID{};
         if (emitter.renderOutputTexture.is_valid())
         {
             emitter.renderOutputTexture->set_texture_rd_rid(RID{});
         }
         for (auto* resource : {&emitter.renderStorage, &emitter.renderRegisters,
-            &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers})
+            &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers,
+            &emitter.modelParameters})
         {
             if (resource->is_valid())
             {
@@ -258,6 +265,8 @@ PackageGpuRenderer::Impl::~Impl()
         fieldReducePipeline.release(*device);
         release(renderPipeline);
         release(renderShader);
+        release(modelPipeline);
+        release(modelShader);
         release(publishPipeline);
         release(publishShader);
         release(selectedPublishPipeline);

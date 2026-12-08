@@ -260,6 +260,13 @@ private:
                           const std::vector<GeneratedGpuDrawTexture>* generated = nullptr) -> Result;
     static auto applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
                                RenderInstance& out) -> Result;
+public:
+    // A particle model renderer's model draw node (a GPU Model Renderer's "model"): its bound mesh,
+    // duplicated with its material overrides, authored material parameters and textures.
+    static auto prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
+        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+        godot::Ref<godot::Mesh>& mesh) -> Result;
+private:
     auto updateMaterials(SpawnableHost& host, const Draw& draw, const RenderInstance& renderable,
                          const VisualScope* child) const -> Result;
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;

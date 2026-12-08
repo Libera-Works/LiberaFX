@@ -10,6 +10,7 @@
 #include "Shaders/LiberaGpuRecordedReceipt.h"
 #include "Shaders/LiberaGpuParticle.h"
 #include "Shaders/LiberaGpuRenderGraph.h"
+#include "Shaders/LiberaGpuModelInstances.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -93,6 +94,9 @@ constexpr auto flowMapBinding = 8;
 constexpr auto pushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8].
 constexpr auto renderParameterBytes = 144u;
+constexpr auto modelInstancesSource = liberafx::gpu::shaders::gpuModelInstances;
+// gpu-model-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, Rows[6].
+constexpr auto modelParameterBytes = 144u;
 constexpr auto billboardSource =
 #include "Shaders/LgpkBillboard.gdshader.inc"
 ;
@@ -168,6 +172,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.
 auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
+auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool;
 
 } // namespace gpu_runtime_detail
 } // namespace liberafx::godot_adapter

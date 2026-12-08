@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -29,9 +32,11 @@ struct GeneratedGpuDrawTexture final {
 // render thread's global RenderingDevice; delivered shader text is never executed.
 class PackageGpuRenderer final {
 public:
+    // resolveModel turns a GPU Model Renderer's model draw node into its mesh with material overrides.
+    using ModelResolver = std::function<Result(const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh)>;
     static auto create(const SpawnablePackage& package,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
-        std::unique_ptr<PackageGpuRenderer>& out, godot::String& error) -> Result;
+        std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {}) -> Result;
     ~PackageGpuRenderer();
     PackageGpuRenderer(const PackageGpuRenderer&) = delete;
     auto operator=(const PackageGpuRenderer&) -> PackageGpuRenderer& = delete;

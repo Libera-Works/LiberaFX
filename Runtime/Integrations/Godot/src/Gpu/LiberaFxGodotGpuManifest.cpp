@@ -225,6 +225,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     auto flowIds = std::unordered_set<std::string>{};
     auto renderId = String{};
     auto textureId = String{};
+    // A model step has no texture: its textures come only through its materials.
+    auto firstRenderer = Dictionary{};
+    emitter.model = object(renderers[0], firstRenderer) && text(firstRenderer, "renderer") == "builtin:model";
     for (auto i = 0; i < 3; ++i) {
         auto step = Dictionary{};
         if (!object(flow[i], step)) {
@@ -242,8 +245,11 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         if (i == 2 && kind == "RenderSprite" &&
             step.get("kernelId", Variant{}).get_type() == Variant::NIL) {
             renderId = id;
+            if (emitter.model && step.get("resourceId", Variant{}).get_type() == Variant::NIL) {
+                continue;
+            }
             textureId = text(step, "resourceId");
-            if (token(textureId)) {
+            if (!emitter.model && token(textureId)) {
                 continue;
             }
         }
@@ -283,6 +289,12 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             continue;
         }
         if (depthSampled) return fail(error, "Scene Depth instruction references a non Scene Depth slot");
+        // A model program's unused sprite texture: a model takes its textures from its materials only.
+        if (emitter.model && kind == "Texture2D" && !sampled && !fieldSampled && !generated.has(id)) {
+            if (!token(id) || !resourceIds.insert(textKey(id)).second)
+                return fail(error, "Invalid or duplicate LGPK resource");
+            continue;
+        }
         if (!token(id) || !resourceIds.insert(textKey(id)).second ||
             (billboard ? kind != "Texture2D" || sampled || fieldSampled : field ? sampled : kind != "FlowMap2D" || fieldSampled)) {
             return fail(error, "Invalid LGPK billboard, FlowMap or Field resource");
@@ -364,7 +376,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     {
         return fail(error, "Generated GPU texture binding is undeclared or duplicated");
     }
-    if (resourceIds.count(textKey(textureId)) == 0) {
+    if (!emitter.model && resourceIds.count(textKey(textureId)) == 0) {
         return fail(error, "LGPK billboard texture is undeclared");
     }
     for (const auto& kernel : emitter.kernels)
@@ -408,8 +420,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
-    if (text(renderer, "renderer") != "builtin:sprite" ||
-        (material != "builtin:unlit-alpha" && material != "builtin:unlit-additive") ||
+    if ((text(renderer, "renderer") != "builtin:sprite" && !emitter.model) ||
+        (!emitter.model && material != "builtin:unlit-alpha" && material != "builtin:unlit-additive") ||
         !std::isfinite(size) || size <= 0 || size > 10000) {
         return fail(error, "Unsupported LGPK sprite renderer, material or sizeScale",
             Result::UnsupportedBinary);
@@ -421,6 +433,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return graphResult;
     }
     emitter.additive = material == "builtin:unlit-additive";
+    if (emitter.model && !object(renderer.get("model", Variant{}), emitter.modelPayload))
+    {
+        return fail(error, "A GPU model renderer has no model", Result::InvalidBinary);
+    }
     if (renderer.get("proceduralMaterial", Variant{}).get_type() == Variant::STRING)
     {
         auto id = NodeId{};

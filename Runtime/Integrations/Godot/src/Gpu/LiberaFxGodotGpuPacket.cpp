@@ -298,6 +298,34 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
         }
         writes += op == 18 ? 1u : 0u;
     }
+    if (emitter.model)
+    {
+        // Model contract: position, xAxis, yAxis, zAxis, scale (3 lanes) and color (4).
+        auto modelFound = std::array<bool, 6>{};
+        const auto modelNames = std::array<const char*, 6>{"position", "xAxis", "yAxis", "zAxis", "scale", "color"};
+        for (auto index = 0; index < outputs.size(); ++index)
+        {
+            auto output = Dictionary{};
+            if (!object(outputs[index], output)) return fail(error, "Invalid GPU Render Graph output layout");
+            const auto id = text(output, "id");
+            const auto offset = number(output, "offset");
+            const auto lanes = number(output, "width");
+            if (!std::isfinite(offset) || !std::isfinite(lanes) || offset < 0 || lanes < 1 ||
+                offset != std::floor(offset) || offset + lanes > stride)
+                return fail(error, "Invalid GPU Render Graph output layout");
+            for (auto slot = 0u; slot < modelNames.size(); ++slot)
+            {
+                if (id != modelNames[slot]) continue;
+                if (modelFound[slot] || lanes != (slot == 5 ? 4.0 : 3.0))
+                    return fail(error, "GPU Render Graph output does not match the Model contract");
+                modelFound[slot] = true;
+                emitter.modelSlots[slot] = static_cast<std::uint32_t>(offset);
+            }
+        }
+        if (writes == 0 || std::find(modelFound.begin(), modelFound.end(), false) != modelFound.end())
+            return fail(error, "A GPU model Render Graph must declare position, xAxis, yAxis, zAxis, scale and color");
+        return Result::Ok;
+    }
     auto found = std::array<bool, 5>{};
     const auto names = std::array<const char*, 5>{"position", "right", "up", "size", "color"};
     for (auto index = 0; index < outputs.size(); ++index)

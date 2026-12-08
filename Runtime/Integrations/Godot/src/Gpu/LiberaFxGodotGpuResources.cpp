@@ -725,9 +725,17 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     auto effectBasis = Transform3D{};
     const auto basisConverted = effectToHost(host.coordinateBasis(), Transform3D{}, effectBasis);
     if (basisConverted != Result::Ok) return fail(error, "GPU coordinate conversion failed", basisConverted);
-    resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
-    resourceOwner.material->set_shader_parameter("draw_matrix", applied);
-    resourceOwner.material->set_shader_parameter("draw_is_world", emitter.hasMatrix);
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column) emitter.effectToHost[row * 4 + column] = static_cast<float>(effectBasis.basis.rows[row][column]);
+        emitter.effectToHost[row * 4 + 3] = static_cast<float>(effectBasis.origin[row]);
+    }
+    if (resourceOwner.material.is_valid()) // A GPU model draws with its own materials.
+    {
+        resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
+        resourceOwner.material->set_shader_parameter("draw_matrix", applied);
+        resourceOwner.material->set_shader_parameter("draw_is_world", emitter.hasMatrix);
+    }
     setTopologyTransform(resourceOwner.topologies, applied);
     resourceOwner.multiMesh->set_visible_instance_count(
         emitter.hasSpriteAnimation && emitter.spriteAnimation.partCount() == 0 ? 0 : emitter.capacity);
@@ -809,6 +817,58 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     beginPass();
     device.compute_list_dispatch(list, groups, 1, 1);
     device.compute_list_add_barrier(list);
+    return true;
+}
+
+// GPU Model Renderer: the Render Graph outputs become the MultiMesh's instances, written straight
+// into its GPU buffer by the shader SDK's gpu-model-instances kernel (no readback, no CPU copy).
+auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool
+{
+    auto& resourceOwner = emitter.particleResources();
+    auto* server = RenderingServer::get_singleton();
+    if (!emitter.model || resourceOwner.multiMesh.is_null() || !server) return true;
+    if (!resourceOwner.modelUniforms.is_valid())
+    {
+        const auto instances = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
+        resourceOwner.modelParameters = device.uniform_buffer_create(modelParameterBytes);
+        if (!instances.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, resourceOwner.particles));
+        bindings.append(storageUniform(1, resourceOwner.renderOutputs));
+        bindings.append(storageUniform(2, instances));
+        auto parameters = Ref<RDUniform>{};
+        parameters.instantiate();
+        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+        parameters->set_binding(3);
+        parameters->add_id(resourceOwner.modelParameters);
+        bindings.append(parameters);
+        resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
+        if (!resourceOwner.modelUniforms.is_valid()) return false;
+    }
+    auto parameters = PackedByteArray{};
+    if (parameters.resize(modelParameterBytes) != OK) return false;
+    parameters.fill(0);
+    auto* data = parameters.ptrw();
+    putWord(data, emitter.capacity);
+    putWord(data + 4, emitter.renderStride);
+    for (auto slot = 0u; slot < 4; ++slot) putWord(data + 16 + slot * 4, emitter.modelSlots[slot]);
+    putWord(data + 32, emitter.modelSlots[4]);
+    putWord(data + 36, emitter.modelSlots[5]);
+    // Rows 0-2: effect to host (affine); rows 3-5: its inverse's linear part (host model space to effect).
+    const auto& e = emitter.effectToHost;
+    const auto basis = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10]));
+    const auto inverse = basis.inverse();
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 48 + index * 4, e[index]);
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column)
+            putFloat(data + 96 + (row * 4 + column) * 4, static_cast<float>(inverse.rows[row][column]));
+    if (device.buffer_update(resourceOwner.modelParameters, 0, modelParameterBytes, parameters) != OK) return false;
+    const auto list = device.compute_list_begin();
+    if (list < 0) return false;
+    device.compute_list_bind_compute_pipeline(list, pipeline);
+    device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
+    device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
+    device.compute_list_end();
     return true;
 }
 

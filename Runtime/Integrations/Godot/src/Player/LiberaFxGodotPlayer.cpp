@@ -70,7 +70,10 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         return code(result);
     }
     auto candidate = std::make_unique<Playback>();
-    result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_);
+    result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
+        [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh) {
+            return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh);
+        });
     if (result == Result::Ok) {
         result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,
             candidate->renderer, candidate->gpu.get());

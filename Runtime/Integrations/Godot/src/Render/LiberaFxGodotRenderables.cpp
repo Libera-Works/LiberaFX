@@ -372,3 +372,42 @@ auto PackageRenderRenderer::updateMaterials(SpawnableHost& host, const Draw& dra
 }
 
 } // namespace liberafx::godot_adapter
+
+namespace liberafx::godot_adapter {
+auto PackageRenderRenderer::prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
+    const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+    godot::Ref<godot::Mesh>& mesh) -> Result
+{
+    // Read the node exactly like a model draw of a render configuration.
+    auto config = godot::Dictionary{};
+    config["type"] = "render_config";
+    auto nodes = godot::Array{};
+    nodes.push_back(model);
+    config["nodes"] = nodes;
+    const auto text = godot::JSON::stringify(config).utf8();
+    const auto bytes = std::vector<std::uint8_t>(reinterpret_cast<const std::uint8_t*>(text.get_data()),
+        reinterpret_cast<const std::uint8_t*>(text.get_data()) + text.length());
+    auto draws = std::vector<Draw>{};
+    auto result = readDraws(bytes, meshBindings, textureBindings, materialBindings, draws, nullptr, nullptr);
+    if (result != Result::Ok) return result;
+    if (draws.size() != 1 || draws[0].sprite || draws[0].ribbon) return Result::InvalidBinary;
+    const auto& draw = draws[0];
+    auto found = meshBindings.find(draw.assetIdentity);
+    if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;
+    auto prepared = found->second;
+    auto materials = RenderInstance{};
+    result = applyMaterials(prepared, draw, materials);
+    if (result != Result::Ok) return result;
+    for (const auto& parameter : draw.parameters)
+    {
+        if (parameter.texture.is_valid()) continue;
+        const auto& lanes = parameter.input.defaults;
+        const auto value = parameter.type == godot::Variant::FLOAT ? godot::Variant(lanes[0])
+            : parameter.type == godot::Variant::COLOR ? godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]))
+            : godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
+        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, value);
+    }
+    mesh = prepared;
+    return Result::Ok;
+}
+}

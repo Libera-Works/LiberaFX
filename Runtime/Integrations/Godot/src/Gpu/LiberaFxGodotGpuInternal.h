@@ -69,6 +69,13 @@ struct EmitterConfig {
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
     std::array<std::uint32_t, 5> renderSlots{};
+    // A GPU Model Renderer ("builtin:model") instead of the sprite: no texture of its own; its Render
+    // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelPayload is the
+    // model draw node; modelMesh is that model with its material overrides, resolved at creation.
+    bool model = false;
+    std::array<std::uint32_t, 6> modelSlots{};
+    godot::Dictionary modelPayload;
+    godot::Ref<godot::Mesh> modelMesh;
     MatrixRows matrixRows{};
     MatrixRows emitterRows{};
     bool hasEmitterMatrix = false;
@@ -175,6 +182,8 @@ struct EmitterResources {
         swap(renderUniforms, other.renderUniforms);
         swap(renderOutput, other.renderOutput);
         swap(renderOutputTexture, other.renderOutputTexture);
+        swap(modelParameters, other.modelParameters);
+        swap(modelUniforms, other.modelUniforms);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
@@ -231,6 +240,9 @@ struct EmitterResources {
     // RGBA32F presentation of the output rows that the billboard material reads.
     godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
     godot::Ref<godot::Texture2DRD> renderOutputTexture;
+    // GPU Model Renderer: the instance kernel's parameters (UBO) and bindings; it writes the
+    // MultiMesh's own GPU buffer (Transform3D + custom data, 16 floats per particle slot).
+    godot::RID modelParameters, modelUniforms;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
@@ -295,6 +307,9 @@ struct EmitterFrame {
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     float renderTime = 0;
+    // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
+    // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.
+    std::array<float, 12> effectToHost{1,0,0,0, 0,1,0,0, 0,0,1,0};
 };
 
 struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
