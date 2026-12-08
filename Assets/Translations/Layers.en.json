@@ -210,5 +210,6 @@
   "Field.Param.MaxShapes": "Max shapes",
   "Field.Param.ParticleShape": "Shape",
   "Field.Param.MaxParticles": "Max particles",
-  "Field.Param.Thickness": "Thickness"
+  "Field.Param.Thickness": "Thickness",
+  "Field.WriteToWorldField": "Write to World Field"
 }

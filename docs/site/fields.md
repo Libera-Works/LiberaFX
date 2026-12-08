@@ -20,7 +20,7 @@ Fields that an effect makes and reads only by itself, such as fluid velocity, ar
 
 ## How it works
 
-1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. Tags use dots for parent and child names, such as `Ki.Goku`.
+1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. Tags use dots for parent and child names, such as `Ki.Goku`. A particle system (CPU Particle, GPU Particle, Fluid 3D or Direct Draw) is collected only when its **Write to World Field** is on. It is off by default, so tagging an effect does not publish all of its particles.
 2. Open the **World Field** card at the top of the file and choose **Edit Graph**. Add a node that collects tagged things and give the field a **Field name**.
 3. In the Effect Graph, read the field by its name with a **World Field** node inside a particle's Spawn or Update.
 

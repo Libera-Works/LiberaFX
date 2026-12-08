@@ -308,7 +308,8 @@ internal static partial class WorldFieldTests
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSparks", 0, 0, definition.PortType, definition.PortCategory,
-            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
+                Parameter(WorldFieldTable.WriteParameter, "bool", true)],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 4)], [])));
         var graph = GraphLayers.Ensure(new GraphSnapshot([gpu], []), GraphLayer.Field, out var container);
         return graph with
@@ -397,6 +398,8 @@ internal static partial class WorldFieldTests
         Require(own!["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki", "Libera.Debris"]) && (double)own["cell"]! == 2,
             "A GPU system's own tags join the effect's.");
         Require(Source(WithGpuSystem(Crystal(), [])) is null, "An untagged GPU system reads nothing back.");
+        Require(Source(WithGpuSystem(Aura(), ["Libera.Debris"], write: false)) is null,
+            "A tagged GPU system with Write to World Field off (the default) is not a source.");
         Expect(() => SpawnableGroupPackage.Compile(WithGpuSystem(Aura(), [], cell: 0)), "Field readback cell");
 
         // The editor badge counts this document's GPU systems a collector would read back.
@@ -411,7 +414,7 @@ internal static partial class WorldFieldTests
         Require(gpuKi is not null && gpuKi["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki.Spark"]), "A GPU-only tagged effect is a Field source.");
     }
 
-    private static GraphSnapshot WithGpuSystem(GraphSnapshot graph, string[] tags, double cell = 0.5)
+    private static GraphSnapshot WithGpuSystem(GraphSnapshot graph, string[] tags, double cell = 0.5, bool write = true)
     {
         var state = new GpuEditorState();
         state = state with
@@ -423,7 +426,7 @@ internal static partial class WorldFieldTests
         var id = Guid.NewGuid();
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSparks", 0, 0, definition.PortType, definition.PortCategory,
             Parameters: GraphLayers.WithTags([new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
-                Parameter(GpuFieldReadback.CellParameterId, "float", cell)], tags),
+                Parameter(GpuFieldReadback.CellParameterId, "float", cell), Parameter(WorldFieldTable.WriteParameter, "bool", write)], tags),
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
         return graph with { Nodes = [.. graph.Nodes, gpu] };
     }
@@ -544,7 +547,8 @@ internal static partial class WorldFieldTests
 
     private static GraphNodeSnapshot System(string name, StageEdit spawnEdit, StageEdit updateEdit, int burst = 1)
     {
-        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", burst)) with
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", burst),
+            Parameter(WorldFieldTable.WriteParameter, "bool", true)) with
         {
             Name = name, ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
         };

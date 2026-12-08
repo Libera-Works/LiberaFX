@@ -100,7 +100,7 @@ public static partial class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == sparks
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Spark"]) } : node).ToArray()
+                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Spark"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();

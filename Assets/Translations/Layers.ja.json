@@ -210,5 +210,6 @@
   "Field.Param.MaxShapes": "形の上限",
   "Field.Param.ParticleShape": "形",
   "Field.Param.MaxParticles": "粒子の上限",
-  "Field.Param.Thickness": "厚み"
+  "Field.Param.Thickness": "厚み",
+  "Field.WriteToWorldField": "World Field に書き込む"
 }

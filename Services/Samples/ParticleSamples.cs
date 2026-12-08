@@ -108,7 +108,7 @@ public static partial class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Name == "Ribbon stream"
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Trail"]) } : node).ToArray()
+                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Trail"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
         var fields = new Builder();
@@ -152,7 +152,7 @@ public static partial class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == debris
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Debris"]) } : node).ToArray()
+                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Debris"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
@@ -324,7 +324,7 @@ public static partial class ParticleSamples
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == producer
-                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Smoke"]) } : node).ToArray()
+                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Smoke"]) } : node).ToArray()
         };
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
@@ -589,4 +589,10 @@ public static partial class ParticleSamples
             return (cpuNode, positionInput, meshInput);
         }
     }
+
+    // A sample's Field source: its tags, and Write to World Field on (off by default).
+    internal static IReadOnlyList<NodeParameterSnapshot> WritingToWorldField(IReadOnlyList<NodeParameterSnapshot>? parameters,
+        IReadOnlyList<string> tags) =>
+        [.. GraphLayers.WithTags(parameters, tags).Where(parameter => parameter.Id != LiberaFx.Services.Compilation.WorldFieldTable.WriteParameter),
+            new NodeParameterSnapshot(LiberaFx.Services.Compilation.WorldFieldTable.WriteParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))];
 }

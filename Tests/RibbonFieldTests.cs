@@ -147,7 +147,8 @@ internal static class RibbonFieldTests
             nodes.AddRange([id, position]);
             edges.AddRange([new(id.Id, position.Id, "a", "value"), new(position.Id, output.Id, "position")]);
         }, null);
-        ribbon = ribbon with { Parameters = GraphLayers.WithTags(ribbon.Parameters, ["Libera.Trail"]) };
+        ribbon = ribbon with { Parameters = [.. GraphLayers.WithTags(ribbon.Parameters, ["Libera.Trail"])!,
+            new NodeParameterSnapshot(WorldFieldTable.WriteParameter, "bool", JsonSerializer.SerializeToElement(true))] };
         var sparks = System("Sparks", 2, (spawn, output, nodes, edges) =>
         {
             var id = Node("CpuParticleId");

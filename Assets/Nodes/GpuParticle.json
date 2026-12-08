@@ -38,6 +38,7 @@
   "outputPorts": [],
   "parameters": [
     { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
+    { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     { "id": "fieldCell", "name": "Field readback cell", "displayNameKey": "Field.ReadbackCell", "type": "float", "defaultValue": 0.5 },
     {
       "id": "liberafxParticleTopologyDraft",

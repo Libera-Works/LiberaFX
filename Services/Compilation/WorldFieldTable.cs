@@ -152,10 +152,16 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
     }
 
-    // Tags an effect-graph CPU particle system publishes: effect tags ∪ its own.
-    public IReadOnlyList<string> SystemTags(GraphNodeSnapshot system) =>
+    // Tags an effect-graph particle system publishes: effect tags ∪ its own. Only a system with
+    // Write to World Field on publishes; any other has no tags, so no Collect Libera Particles sees it.
+    public IReadOnlyList<string> SystemTags(GraphNodeSnapshot system) => !WritesToWorldField(system) ? [] :
         EffectTags.Concat(Normalize(GraphLayers.ReadTags(system), $"CPU Particle '{system.Name}'"))
             .Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).Take(GraphLayers.MaxTags).ToArray();
+
+    public const string WriteParameter = "fieldWrite";
+
+    public static bool WritesToWorldField(GraphNodeSnapshot system) =>
+        system.Parameters?.FirstOrDefault(parameter => parameter.Id == WriteParameter)?.Value.ValueKind == JsonValueKind.True;
 
     public static void WriteTags(BinaryWriter writer, IReadOnlyList<string> tags)
     {

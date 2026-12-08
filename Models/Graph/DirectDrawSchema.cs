@@ -79,7 +79,8 @@ public static class DirectDrawSchema
             {
                 Nodes = [emission, Stage("CpuParticleSpawn", Spawn(node.Id)), Stage("CpuParticleUpdate", Update(node.Id)), .. child.Nodes]
             },
-            Parameters: [new("capacity", "int", JsonSerializer.SerializeToElement(1))]);
+            Parameters: [new("capacity", "int", JsonSerializer.SerializeToElement(1)),
+                .. node.Parameters?.Where(parameter => parameter.Id == "fieldWrite") ?? []]);
     }
 
     private static GraphNodeSnapshot Value(Guid owner, string role, string kind, string type, object value)
