@@ -3,22 +3,85 @@
   "Nodes": [
     {
       "Id": "416910d7-f3d0-4d52-a4d3-359e12c23b41",
-      "Name": "Elapsed time",
       "Kind": "Time",
+      "Name": "Elapsed time",
       "X": 0,
       "Y": 0,
+      "PortType": "Float",
+      "PortCategory": "Parameter",
       "Parameters": []
     },
     {
       "Id": "d316826d-e06c-454d-a652-b3a36f0188a6",
-      "Name": "Fixed position",
       "Kind": "FloatX3",
+      "Name": "Fixed position",
       "X": 100,
       "Y": 0,
+      "PortType": "FloatX3",
+      "PortCategory": "Parameter",
       "Parameters": [
-        { "Id": "value", "Type": "vector3", "Value": [1, 2, 3] }
+        {
+          "Id": "value",
+          "Type": "vector3",
+          "Value": [
+            1,
+            2,
+            3
+          ]
+        }
       ]
     }
   ],
-  "Connections": []
+  "Connections": [],
+  "History": {
+    "RootId": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000001",
+    "CurrentNodeId": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000001",
+    "TimelineRevisionId": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000002",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "5a3c1e2f-7b64-4d1a-9c0e-c10c00000001",
+        "ParentId": null,
+        "PreferredChildId": null,
+        "Description": "clock",
+        "BranchName": "Main",
+        "IsPinned": false,
+        "State": {
+          "Nodes": [
+            {
+              "Id": "416910d7-f3d0-4d52-a4d3-359e12c23b41",
+              "Kind": "Time",
+              "Name": "Elapsed time",
+              "X": 0,
+              "Y": 0,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Parameters": []
+            },
+            {
+              "Id": "d316826d-e06c-454d-a652-b3a36f0188a6",
+              "Kind": "FloatX3",
+              "Name": "Fixed position",
+              "X": 100,
+              "Y": 0,
+              "PortType": "FloatX3",
+              "PortCategory": "Parameter",
+              "Parameters": [
+                {
+                  "Id": "value",
+                  "Type": "vector3",
+                  "Value": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ]
+            }
+          ],
+          "Connections": []
+        }
+      }
+    ]
+  }
 }
