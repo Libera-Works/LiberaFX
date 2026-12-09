@@ -329,6 +329,7 @@ namespace LiberaFx.Unity
                     return;
                 }
                 sourceInitialAdvancePending = false;
+                rootRenderScope.QualityTier = GpuQualityTier();
                 rootRenderScope.Initialize(current, 0);
                 FinishFrame(current);
                 return;
@@ -636,6 +637,7 @@ namespace LiberaFx.Unity
                         // A reentrant batch may already hold a retired target's
                         // notice, so an idempotent native force need not emit a new
                         // kind 5. Retire that adapter snapshot immediately as well.
+                        rootRenderScope.QualityTier = GpuQualityTier();
                         rootRenderScope.Initialize(current, 0);
                         DrainEvents(current);
                         break;

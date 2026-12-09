@@ -116,6 +116,7 @@ uint _FrameIndex;
 uint _WorldFieldWordCount;
 uint _TracePass;
 uint _TraceCount;
+uint _QualityTier;
 float4 _EmitterPosition;
 float4 _EmitterRows[4];
 uint LiberaAtomicAdd__Trace(uint index, uint value) { uint original; InterlockedAdd(_Trace[index], value, original); return original; }
@@ -2050,6 +2051,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 1u) result = asuint(float4(_Time, 0.0, 0.0, 0.0));
             else if (aux == 2u) result = asuint(float4(_EmitterPosition.xyz, 0.0));
             else if (aux == 12u) result = asuint(float4(float(i), 0.0, 0.0, 0.0));
+            // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
+            else if (aux == 22u) result = asuint(float4(_QualityTier == 0u ? 2.0 : float(min(_QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? _EmitterRows[0] :

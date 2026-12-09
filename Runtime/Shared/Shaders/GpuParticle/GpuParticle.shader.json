@@ -106,6 +106,9 @@
     // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced.
     { "name": "TracePass", "type": "uint" },
     { "name": "TraceCount", "type": "uint" },
+    // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. Fills the
+    // padding before EmitterPosition, so the block stays 128 bytes.
+    { "name": "QualityTier", "type": "uint" },
     { "name": "EmitterPosition", "type": "float4" },
     { "name": "EmitterRows", "type": "float4", "arrayLength": 4 }
   ],

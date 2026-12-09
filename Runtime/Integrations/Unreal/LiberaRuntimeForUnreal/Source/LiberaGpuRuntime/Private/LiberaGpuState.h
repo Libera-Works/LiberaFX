@@ -18,6 +18,8 @@ struct FLiberaGpuFrame
     uint32 Frame = 0;
     float Delta = 0;
     float Time = 0;
+    // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
+    uint32 QualityTier = 0;
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;

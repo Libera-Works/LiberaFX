@@ -1,6 +1,7 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbWorldFieldPack.h"
+#include "Transport/LiberaQualityContext.h"
 
 bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)
 {
@@ -18,6 +19,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         return false;
     }
     PendingGpuDispatches.Reset();
+    auto qualitySnapshot = liberafx::HostQualitySnapshot{};
+    const auto qualityTier = ReadLiberaQualitySnapshot(GFrameCounter, qualitySnapshot) == liberafx::Result::Ok &&
+            qualitySnapshot.availability == liberafx::HostQualityAvailability::Known
+        ? int32(qualitySnapshot.tier) : -1;
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -451,6 +456,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
                 gpu->SetWorldFieldData(consumer.GetData(), consumer.Num());
             }
+            // #109: GPU Scalability reads the tier the CPU nodes read (Known tier, otherwise High).
+            gpu->SetQualityTier(qualityTier);
             if (const auto* fieldSource = gpu->GetFieldSource())
             {
                 // W6-3: register the system (no points yet) so the next advance can tell whether a
