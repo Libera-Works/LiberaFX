@@ -62,11 +62,26 @@ internal static partial class Program
         Reject(One(new GpuNode { Id = "s", Op = GpuOp.Scalability, Type = GpuType.Float3, Value = [1, 2, 3, 4, 5] }), "TypeMismatch");
         var render = One(new GpuNode { Id = "s", Op = GpuOp.Scalability, Type = GpuType.Float, Value = [1, 2, 3, 4, 5] });
         render = render with { Kernels = [render.Kernels[0] with { Stage = KernelStage.Render }] };
-        Check(GpuCompiler.Validate(render).Any(d => d.Code == "ScalabilityStage"), "Scalability is rejected in render kernels.");
+        Check(GpuCompiler.Validate(render).Any(d => d.Code == "ScalabilityStage"), "Scalability is rejected in simulation render kernels.");
+        // GPU Render Graphs: the render kernel lowers Scalability to the render-graph qualityTier (slot 22, same encoding).
+        var renderKernel = render.Kernels[0] with { Writes = [new("w", "output:0", "s")] };
+        var renderCompiled = GpuRenderKernel.Compile(renderKernel, ParticleAbi.Attributes);
+        Check(renderCompiled.Instructions.Count(i => i.Opcode == GpuInstructionOpcode.ReadUniform && i.Aux == (uint)GpuUniformSlot.QualityTier) == 1 &&
+            renderCompiled.Instructions.All(i => (uint)i.Opcode < 60u), "A GPU Render Graph reads the tier from render uniform 22.");
+        var renderLowered = GpuScalabilityLowering.LowerKernel(renderKernel);
+        for (var tier = 0; tier < 5; tier++)
+            Check(EvaluateTier(renderLowered, tier)["output:0"] == tier + 1, $"The render kernel selects tier {tier}.");
         try
         {
-            GpuRenderKernel.Compile(render.Kernels[0] with { Writes = [new("w", "output:0", "s")] }, ParticleAbi.Attributes);
-            throw new InvalidOperationException("A render kernel took Scalability.");
+            GpuRenderKernel.Compile(renderKernel, ParticleAbi.Attributes, topology: true);
+            throw new InvalidOperationException("A Custom Topology rule took Scalability.");
+        }
+        catch (GpuValidationException) { }
+        try
+        {
+            GpuRenderKernel.Compile(renderKernel with { Nodes = [new GpuNode { Id = "s", Op = GpuOp.Scalability, Type = GpuType.Float, Value = [1, 2] }] },
+                ParticleAbi.Attributes);
+            throw new InvalidOperationException("A render kernel took a Scalability with two values.");
         }
         catch (GpuValidationException) { }
         Check(GpuOperationRegistry.Operations[GpuOp.Scalability] is { MinInputs: 0, MaxInputs: 0, DisplayName: "Scalability" }, "Scalability is a palette op with no inputs.");

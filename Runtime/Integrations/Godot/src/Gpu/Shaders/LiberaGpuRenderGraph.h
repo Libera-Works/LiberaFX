@@ -23,7 +23,7 @@ struct LiberaParticle
     uvec4 seedAlive;
 };
 // Render Graph evaluation. Shared operations come from GpuInterpreterCore.lsl; this kernel adds
-// the render globals (time, view and draw rows, size scale) and op 18, which writes an output.
+// the render globals (time, view and draw rows, size scale, quality tier) and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
@@ -37,6 +37,7 @@ layout(set=0,binding=4,std140) uniform Parameters
     float Time;
     float SizeScale;
     vec4 Rows[8];
+    uint QualityTier;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -558,6 +559,8 @@ void RenderMain(uvec3 id)
             if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 13u && aux <= 20u) result = asuint(pc.Rows[aux - 13u]);
             else if (aux == 21u) result = asuint(vec4(pc.SizeScale, 0.0, 0.0, 0.0));
+            // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
+            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
         {

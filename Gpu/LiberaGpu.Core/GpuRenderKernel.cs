@@ -23,7 +23,9 @@ public static class GpuRenderKernel
 
     private static readonly HashSet<string> Uniforms =
     [
-        "time", "sizeScale", "viewRow0", "viewRow1", "viewRow2", "viewRow3", "drawRow0", "drawRow1", "drawRow2", "drawRow3"
+        "time", "sizeScale", "viewRow0", "viewRow1", "viewRow2", "viewRow3", "drawRow0", "drawRow1", "drawRow2", "drawRow3",
+        // #109: the live quality tier (render slot 22, QualityTier constant = tier + 1, 0 reads High). Render Graphs only.
+        GpuScalabilityLowering.TierUniform
     ];
 
     public const int MaximumTopologyInputs = 32;
@@ -84,13 +86,27 @@ public static class GpuRenderKernel
         };
     }
 
-    /// <summary>Validates and compiles a render kernel. Attributes are the simulation program's declarations.</summary>
-    public static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes)
+    /// <summary>
+    /// Validates and compiles a render kernel. Attributes are the simulation program's declarations.
+    /// Scalability (#109) lowers to the qualityTier uniform first; a Custom Topology rule kernel
+    /// (<paramref name="topology"/>) runs in the topology shader, which has no tier, so it rejects both.
+    /// </summary>
+    public static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes, bool topology = false)
     {
         ArgumentNullException.ThrowIfNull(kernel);
         ArgumentNullException.ThrowIfNull(attributes);
         var errors = new List<GpuDiagnostic>();
         void Add(string message, string? node = null) => errors.Add(new("RenderGraph", message, kernel.Id, node));
+        foreach (var node in kernel.Nodes.Where(node => node.Op == GpuOp.Scalability ||
+                     node.Op == GpuOp.ReadUniform && node.Uniform == GpuScalabilityLowering.TierUniform))
+        {
+            if (topology) Add("Scalability and Quality Tier are not available in a GPU Custom Topology.", node.Id);
+            else if (node.Op == GpuOp.Scalability && (node.Type != GpuType.Float || node.Inputs.Count != 0 ||
+                     node.Value.Count != GpuScalabilityLowering.TierCount || node.Value.Any(v => !double.IsFinite(v) || Math.Abs(v) > float.MaxValue)))
+                Add("Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", node.Id);
+        }
+        if (errors.Count != 0) throw new GpuValidationException(errors);
+        kernel = GpuScalabilityLowering.LowerKernel(kernel);
         if (kernel.Stage != KernelStage.Render) Add("A render kernel must use the Render stage.");
         if (kernel.Nodes.Count > MaximumNodes) Add($"A GPU Render Graph is limited to {MaximumNodes} operations.");
         var declared = attributes.ToDictionary(a => a.Id, a => a.Type, StringComparer.Ordinal);

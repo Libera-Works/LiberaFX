@@ -161,7 +161,7 @@ public static class GpuRenderGraph
         IReadOnlyList<AttributeDeclaration> attributes)
     {
         var kernel = new GpuRenderKernelBuilder(custom, topology: true).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, attributes);
+        var compiled = GpuRenderKernel.Compile(kernel, attributes, topology: true);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -371,6 +371,14 @@ public static class GpuRenderGraph
                     case "PI": Output(Scalar(Math.PI)); break;
                     case "TwoPI": Output(Scalar(2 * Math.PI)); break;
                     case "Time": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time")); break;
+                    // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
+                    case "Scalability" or "QualityTier" when topology:
+                        throw new InvalidDataException($"'{node.Name}' is not available in a GPU Custom Topology ('{renderer.Name}').");
+                    case "Scalability":
+                        Output(Emit(GpuOp.Scalability, GpuType.Float, value: new[] { "low", "medium", "high", "ultra", "cinematic" }
+                            .Select(tier => Default(definition, node, tier, 1)[0]).ToArray()));
+                        break;
+                    case "QualityTier": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuScalabilityLowering.TierUniform)); break;
                     case "Floor":
                         {
                             var step = Input("b", type);

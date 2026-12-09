@@ -18,7 +18,7 @@ struct LiberaParticle
     uint4 seedAlive;
 };
 // Render Graph evaluation. Shared operations come from GpuInterpreterCore.lsl; this kernel adds
-// the render globals (time, view and draw rows, size scale) and op 18, which writes an output.
+// the render globals (time, view and draw rows, size scale, quality tier) and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 StructuredBuffer<LiberaParticle> LiberaGpuRenderParticles;
@@ -30,6 +30,7 @@ uint LiberaGpuRenderOutputStride;
 float LiberaGpuRenderTime;
 float LiberaGpuRenderSizeScale;
 float4 LiberaGpuRenderRows[8];
+uint LiberaGpuRenderQualityTier;
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
 // compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
 // Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules.
@@ -527,6 +528,8 @@ void RenderMain(uint3 id)
             if (aux == 1u) result = asuint(float4(LiberaGpuRenderTime, 0.0, 0.0, 0.0));
             else if (aux >= 13u && aux <= 20u) result = asuint(LiberaGpuRenderRows[aux - 13u]);
             else if (aux == 21u) result = asuint(float4(LiberaGpuRenderSizeScale, 0.0, 0.0, 0.0));
+            // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
+            else if (aux == 22u) result = asuint(float4(LiberaGpuRenderQualityTier == 0u ? 2.0 : float(min(LiberaGpuRenderQualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
         {

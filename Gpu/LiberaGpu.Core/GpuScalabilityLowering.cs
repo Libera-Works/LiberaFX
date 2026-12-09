@@ -25,7 +25,11 @@ public static class GpuScalabilityLowering
         return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
     }
 
-    private static KernelGraph LowerKernel(KernelGraph kernel)
+    /// <summary>
+    /// Lowers the Scalability nodes of one kernel. GPU Render Graphs (GpuRenderKernel.Compile) call it directly:
+    /// their render kernel reads the same <c>qualityTier</c> uniform (render slot 22).
+    /// </summary>
+    public static KernelGraph LowerKernel(KernelGraph kernel)
     {
         if (!kernel.Nodes.Any(node => node.Op == GpuOp.Scalability)) return kernel;
         var used = kernel.Nodes.Select(node => node.Id).Concat(kernel.Writes.Select(write => write.Id))
