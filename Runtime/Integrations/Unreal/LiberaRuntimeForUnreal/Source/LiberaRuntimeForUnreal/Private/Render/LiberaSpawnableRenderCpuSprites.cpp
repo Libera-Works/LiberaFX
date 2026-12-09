@@ -306,6 +306,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
             return Fail(TEXT("Invalid CPU Sprite Render View."));
     }
     if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU Sprite Render View."));
+    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());
     const auto stride = static_cast<int32>(program.stride());

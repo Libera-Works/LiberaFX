@@ -307,7 +307,7 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!knownOp || !references || type > 6 || (op != 18 && dst >= registers) ||
-            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 21)) ||
+            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 22)) ||
             (op == 18 && aux + width > emitter.renderStride))
         {
             return fail(error, "GPU Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);

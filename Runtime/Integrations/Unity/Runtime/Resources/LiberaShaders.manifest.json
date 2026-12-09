@@ -1153,6 +1153,11 @@
           "name": "Rows",
           "engineName": "_Rows",
           "slot": -1
+        },
+        {
+          "name": "QualityTier",
+          "engineName": "_QualityTier",
+          "slot": -1
         }
       ]
     },

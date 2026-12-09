@@ -179,6 +179,7 @@ auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
   return Result::Ok;
 }
 auto SpawnableHost::coordinateBasis() const noexcept -> CoordinateBasis { return impl_->coordinateBasis; }
+auto SpawnableHost::hostQuality() const noexcept -> HostQualitySnapshot { return impl_->quality; }
 auto SpawnableHost::setGameSpatialProperty(const char* name, SpatialValueKind kind,
     const double* values, std::size_t width) -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};

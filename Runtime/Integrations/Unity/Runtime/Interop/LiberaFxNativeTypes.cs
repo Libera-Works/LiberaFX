@@ -479,6 +479,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_render_graph_set_quality(IntPtr graph, byte availability, byte tier, byte source, ulong frameSerial);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
             double* custom, ulong customStride, double* output);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

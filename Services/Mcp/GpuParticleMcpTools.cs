@@ -46,7 +46,7 @@ public sealed class GpuParticleMcpTools
         },
         scalability = "#109: the Scalability op (no inputs, value = five numbers Low, Medium, High, Ultra, Cinematic; Float) gives the value for the live quality tier; " +
             "DSL scalability(0.25, 0.5, 1, 1, 1). The qualityTier uniform reads the tier as a Float 0..4 (High when the game provides none). " +
-            "Spawn and Update kernels only (not GPU Render Graphs). Engines pass the tier every frame, so changing quality applies at once without reallocating; capacity stays the authored maximum.",
+            "Spawn and Update kernels of the program; a GPU renderer's Render Graph takes the Scalability and Quality Tier nodes instead (same live tier, render uniform 22; not Custom Topology rules). Engines pass the tier every frame, so changing quality applies at once without reallocating; capacity stays the authored maximum.",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",

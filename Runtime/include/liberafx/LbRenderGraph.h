@@ -85,6 +85,10 @@ public:
     Result setView(const double cameraToWorld[16]) noexcept;
     // Simulation space to effect world space, and the renderer's draw scale.
     Result setContext(const double drawMatrix[16], double drawScale) noexcept;
+    // The host quality snapshot read by Scalability / Quality Tier nodes. Without
+    // one (or when availability is not Known) the graph reads High, like other VM
+    // programs. Engines call it once per frame next to setView/setContext.
+    Result setQuality(const HostQualitySnapshot& snapshot) noexcept;
     // Evaluates count particles. custom holds customStride doubles per particle
     // (customStride >= program().customSlotCount(); may be null when 0).
     // out receives count * program().stride() doubles in effect space.

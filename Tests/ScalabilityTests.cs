@@ -6,6 +6,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Graph;
 
@@ -23,6 +24,16 @@ internal static class ScalabilityTests
     private delegate int Limit(ulong profile, uint limit, byte tier, out ulong value, out byte found);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int DefaultTier(ulong profile, out byte tier, out byte found);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GraphDestroy(IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GraphQuality(IntPtr graph, byte availability, byte tier, byte source, ulong serial);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
+
+    private static readonly double[] RenderTierValues = [0.5, 1, 2, 4, 8];
 
     public static void Run()
     {
@@ -83,7 +94,73 @@ internal static class ScalabilityTests
         var describe = GpuParticleMcpTools.Describe();
         if (!describe.Contains("\"Scalability\"", StringComparison.Ordinal) || !describe.Contains("qualityTier", StringComparison.Ordinal))
             throw new Exception("gpu_describe must list Scalability and qualityTier.");
-        Console.WriteLine("Scalability: tier values compiled (CPU and GPU); profile parsed, limits per tier, errors with line numbers.");
+        VerifyRenderGraphs(Export<GraphCreate>("libera_render_graph_create"), Export<GraphDestroy>("libera_render_graph_destroy"),
+            Export<GraphQuality>("libera_render_graph_set_quality"), Export<GraphEvaluate>("libera_render_graph_evaluate"));
+        Console.WriteLine("Scalability: tier values compiled (CPU, GPU, Render Graphs); Render Graphs follow the tier; profile parsed, limits per tier, errors with line numbers.");
+    }
+
+    // Render Graphs (#109): a Scalability node drives the sprite size. CPU: the native evaluator returns the tier's value
+    // after libera_render_graph_set_quality (High without one). GPU: the render kernel reads render uniform 22.
+    private static void VerifyRenderGraphs(GraphCreate create, GraphDestroy destroy, GraphQuality quality, GraphEvaluate evaluate)
+    {
+        var cpu = RenderGraphCompilation.Compile(ScalableRenderer(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleSpriteDraw").Kind));
+        var size = cpu.Outputs.Single(output => output.Id == "size").Offset;
+        var created = create(cpu.Binary, (ulong)cpu.Binary.Length, out var graph);
+        if (created != 0) throw new Exception($"The Scalability Render Graph did not load ({created}).");
+        try
+        {
+            var particle = new byte[120]; // RenderParticle: position, velocity, color, size, age, life, id.
+            foreach (var (offset, value) in new[] { (48, 1.0), (56, 1.0), (64, 1.0), (72, 1.0), (80, 1.0), (88, 1.0) })
+                BitConverter.TryWriteBytes(particle.AsSpan(offset), value);
+            var output = new double[cpu.Stride];
+            double Size()
+            {
+                if (evaluate(graph, particle, 1, IntPtr.Zero, 0, output) != 0) throw new Exception("Render Graph evaluation failed.");
+                return output[size];
+            }
+            if (Size() != RenderTierValues[2]) throw new Exception("A Render Graph without a quality snapshot must read High.");
+            for (var tier = 0; tier < 5; tier++)
+                if (quality(graph, 1, (byte)tier, 0, (ulong)tier) != 0 || Size() != RenderTierValues[tier])
+                    throw new Exception($"The Render Graph must follow tier {tier} ({output[size]}).");
+            if (quality(graph, 2, 0, 0, 9) != 0 || Size() != RenderTierValues[2]) throw new Exception("An unknown tier must read High.");
+            if (quality(graph, 9, 0, 0, 10) == 0) throw new Exception("An invalid quality snapshot must be rejected.");
+        }
+        finally
+        {
+            destroy(graph);
+        }
+
+        var gpu = GpuRenderGraph.Compile(ScalableRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
+        var packet = Convert.FromBase64String(gpu.Base64);
+        var reads = Enumerable.Range(1, packet.Length / 64 - 1).Count(index =>
+            BitConverter.ToUInt32(packet, index * 64) == (uint)LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
+            BitConverter.ToUInt32(packet, index * 64 + 24) == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier);
+        if (reads != 1) throw new Exception("A GPU Render Graph Scalability must read render uniform 22 once.");
+    }
+
+    /// <summary>A renderer whose Render Graph sizes sprites by Scalability (0.5, 1, 2, 4, 8); also the Core fixture.</summary>
+    internal static GraphNodeSnapshot ScalableRenderer(GraphNodeKind kind)
+    {
+        var definition = GraphNodeDefinition.Find(kind)!;
+        var graph = RenderGraphSchema.CreateDefault(kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        GraphNodeSnapshot Node(string typeName, params (string Id, double Value)[] values)
+        {
+            var node = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName);
+            return new GraphNodeSnapshot(Guid.NewGuid(), node.Kind, node.Name, 0, 0, node.PortType, node.PortCategory,
+                Parameters: values.Length == 0 ? null : values.Select(item => new NodeParameterSnapshot(item.Id,
+                    node.Parameters.Single(parameter => parameter.Id == item.Id).Type, JsonSerializer.SerializeToElement(item.Value))).ToArray());
+        }
+        var scalability = Node("Scalability", ("low", RenderTierValues[0]), ("medium", RenderTierValues[1]), ("high", RenderTierValues[2]),
+            ("ultra", RenderTierValues[3]), ("cinematic", RenderTierValues[4]));
+        var vector = Node("ScalarToVector2");
+        var child = graph with
+        {
+            Nodes = [.. graph.Nodes, scalability, vector],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                new(scalability.Id, vector.Id, "a", "value"), new(vector.Id, output.Id, "size", null)]
+        };
+        return new GraphNodeSnapshot(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: child);
     }
 
     private static bool Contains(byte[] haystack, byte[] needle)

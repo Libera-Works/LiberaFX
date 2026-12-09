@@ -21,7 +21,10 @@
     { "name": "Time", "type": "float" },
     { "name": "SizeScale", "type": "float" },
     // 0-3: view (camera) rows in effect world space; 4-7: draw rows, simulation to effect world space.
-    { "name": "Rows", "type": "float4", "arrayLength": 8 }
+    { "name": "Rows", "type": "float4", "arrayLength": 8 },
+    // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. After Rows,
+    // so the earlier offsets are unchanged (Godot's std140 block grows from 144 to 160 bytes).
+    { "name": "QualityTier", "type": "uint" }
   ],
   "kernels": [
     { "name": "Render", "threads": [64, 1, 1] }

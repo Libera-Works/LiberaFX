@@ -145,6 +145,11 @@ auto RenderGraphEvaluator::setContext(const double drawMatrix[16], double drawSc
     return impl_->setRows(RenderGraphInputSource::DrawRow, drawMatrix);
 }
 
+auto RenderGraphEvaluator::setQuality(const HostQualitySnapshot& snapshot) noexcept -> Result
+{
+    return impl_->instance.setHostQuality(snapshot);
+}
+
 auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t count,
     const double* custom, std::size_t customStride, double* out) noexcept -> Result
 {

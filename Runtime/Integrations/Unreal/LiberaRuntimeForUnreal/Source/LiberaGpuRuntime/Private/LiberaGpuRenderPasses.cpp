@@ -213,6 +213,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     evaluate->LiberaGpuRenderOutputStride = uint32(step->RenderStride);
     evaluate->LiberaGpuRenderTime = render.Time;
     evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
+    evaluate->LiberaGpuRenderQualityTier = render.QualityTier;
     for (auto row = 0; row < 4; ++row)
     {
         evaluate->LiberaGpuRenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);

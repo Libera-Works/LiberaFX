@@ -36,7 +36,12 @@ title: 品質とプラットフォームの上限
 - **Read Uniform → 品質ティア**（テキストでは `qualityTier`）は、ティアを Float で出します（0 Low … 4 Cinematic）。
 - ゲームがティアを渡す前は、CPU と同じく **High** を使います。
 - 容量は作者が決めた最大のままです。Scalability は容量ではなく、ステップごとの処理（サイズ、寿命、ノイズの細かさなど）に使います。
-- Render Graph はまだティアに追従しません。GPU の Render Graph では Scalability を使えず、CPU の Render Graph では常に High の値になります。
+
+### Render Graph で使う {#in-render-graphs}
+
+レンダラーの [Render Graph](render-graph.md) でも、CPU・GPU どちらのレンダラーでも **Scalability** と **品質ティア** を使えます。シミュレーションと同じティアに追従するので、サイズや色、フェードを品質設定に合わせて下げられます。ゲームがティアを渡す前は **High** を使います。
+
+Custom Topology のルールグラフでは使えません。GPU パーティクルではエフェクトのコンパイル時にエラーになり、CPU パーティクルでは常に High の値になります。
 
 ### エディタでティアを試す
 

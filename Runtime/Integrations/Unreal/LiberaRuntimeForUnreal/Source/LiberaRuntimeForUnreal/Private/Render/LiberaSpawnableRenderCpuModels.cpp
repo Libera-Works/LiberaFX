@@ -227,6 +227,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
             return Fail(TEXT("Invalid CPU model Render View."));
     }
     if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU model Render View."));
+    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());
     const auto stride = static_cast<int32>(program.stride());

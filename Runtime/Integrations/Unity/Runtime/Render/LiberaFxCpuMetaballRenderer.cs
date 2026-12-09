@@ -124,6 +124,7 @@ namespace LiberaFx.Unity
                 }
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(LiberaGpuParticleRuntime.RenderView(Camera.main, effectToWorld));
+                renderGraph.SetQuality(host.HostQuality);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)

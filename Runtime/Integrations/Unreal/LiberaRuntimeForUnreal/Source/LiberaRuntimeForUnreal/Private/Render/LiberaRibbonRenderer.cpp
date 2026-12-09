@@ -3,6 +3,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "Components/SceneComponent.h"
 #include "liberafx/LbCpuParticles.h"
+#include "Transport/LiberaQualityContext.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Texture.h"
 #include "GameFramework/Actor.h"
@@ -508,6 +509,10 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         ? liberafx::ribbon_adapter::ReadParticles([&readParticles](std::uint32_t first, LiberaCpuParticleSnapshot* output,
             std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readParticles(first, output, capacity, written); })
         : liberafx::ribbon_adapter::ReadParticles{};
+    // #109: Scalability in the ribbon's Render Graph follows the live tier (High when it is not Known).
+    auto quality = liberafx::HostQualitySnapshot{};
+    ReadLiberaQualitySnapshot(GFrameCounter, quality);
+    geometry_.setQuality(quality);
     const auto result = geometry_.update(definition_.native, history, reader, time,
         static_cast<float>(camera.X), static_cast<float>(camera.Y), static_cast<float>(camera.Z), particleReader);
     if (result != LIBERA_OK)

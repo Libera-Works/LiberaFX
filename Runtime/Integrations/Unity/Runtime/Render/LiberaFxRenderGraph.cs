@@ -57,6 +57,9 @@ namespace LiberaFx.Unity
 
         public void SetView(Matrix4x4 cameraToEffectWorld) => Check(Apply(cameraToEffectWorld, null), "view");
         public void SetContext(Matrix4x4 drawMatrix, double drawScale) => Check(Apply(drawMatrix, drawScale), "context");
+        // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
+        public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
+            (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
 
         NativeResult Apply(Matrix4x4 matrix, double? scale)
         {

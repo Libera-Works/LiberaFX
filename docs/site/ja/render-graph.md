@@ -140,7 +140,7 @@ CPU の Render Graph との違い:
 * **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
   Normalized Age、Seed を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
 * **Render Particle Custom** は GPU のカスタムスロット 0〜2（Custom0〜Custom2）を読みます。
-* 使えるノード：定数と Time、Add・Subtract・Multiply・Divide・Min・Max・Clamp・Lerp・Mad、
+* 使えるノード：定数と Time、Scalability と品質ティア（実行中の品質ティアに追従します。[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）、Add・Subtract・Multiply・Divide・Min・Max・Clamp・Lerp・Mad、
   Sin・Cos・Tan・Abs・Floor・Ceil・Round・Fraction・Sign・Modulo・Pow・Sqrt・Exp・Exp2・Log・Log10・Saturate、
   度とラジアンの変換、PI と 2 PI、ベクトルの合成・分解・変換、Normalize・Length・Dot・Cross、
   Matrix Axes とコンテキストノード。それ以外はコンパイルエラーになります。

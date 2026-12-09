@@ -179,6 +179,9 @@ internal static class RenderGraphTests
                 new(negate.Id, output.Id, "up", null)]
         };
         File.WriteAllBytes(Path.Combine(directory, "SpriteRotated90.lfrg"), RenderGraphCompilation.Compile(Renderer(rotated)).Binary);
+        // #109: size = Scalability(0.5, 1, 2, 4, 8); the Core test sets the quality per tier.
+        File.WriteAllBytes(Path.Combine(directory, "SpriteScalability.lfrg"),
+            RenderGraphCompilation.Compile(ScalabilityTests.ScalableRenderer(Definition("CpuParticleSpriteDraw").Kind)).Binary);
         var graph = Effect();
         File.WriteAllBytes(Path.Combine(directory, "CpuSpriteRenderGraph.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));

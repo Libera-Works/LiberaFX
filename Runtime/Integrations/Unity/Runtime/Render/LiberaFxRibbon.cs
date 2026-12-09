@@ -809,6 +809,7 @@ namespace LiberaFx.Unity
             view.SetColumn(3, new Vector4(camera.x, camera.y, camera.z, 1));
             renderGraph.SetContext(draw, 1);
             renderGraph.SetView(view);
+            renderGraph.SetQuality(host.HostQuality);
             if (renderParticles.Length < count) renderParticles = new NativeRenderParticle[count];
             if (renderOutputs.Length < count * renderGraph.Stride) renderOutputs = new double[count * renderGraph.Stride];
             for (var index = 0; index < count; index++)

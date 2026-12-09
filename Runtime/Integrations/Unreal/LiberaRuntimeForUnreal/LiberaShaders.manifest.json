@@ -1236,6 +1236,11 @@
           "name": "Rows",
           "engineName": "LiberaGpuRenderRows",
           "slot": -1
+        },
+        {
+          "name": "QualityTier",
+          "engineName": "LiberaGpuRenderQualityTier",
+          "slot": -1
         }
       ]
     },
