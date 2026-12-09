@@ -162,6 +162,20 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     for (const auto& system : instance->Definition->CpuParticles)
     {
         auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
+        if (system.bMetaball)
+        {
+            if (!SpawnCpuMetaball(system, batch)) return false;
+            // Fluid 2D generated textures bound to the Material pin's Engine Material.
+            for (const auto& binding : instance->Definition->GeneratedDrawTextures)
+            {
+                if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+                auto* material = Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
+                auto* texture = resolveGenerated(binding);
+                if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball material texture is unavailable."));
+                material->SetTextureParameterValueByInfo(binding.Parameter, texture);
+            }
+            continue;
+        }
         if (system.bModel)
         {
             if (!SpawnCpuModel(system, batch)) return false;

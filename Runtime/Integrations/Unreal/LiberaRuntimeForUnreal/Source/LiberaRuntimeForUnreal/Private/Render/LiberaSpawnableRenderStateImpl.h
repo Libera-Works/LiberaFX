@@ -22,6 +22,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuMetaballSurface.h"
 #include "LiberaFluid2DJson.h"
 #include "LiberaFluid3DJson.h"
 #include "liberafx/gpu/LbFluid2D.h"
@@ -81,12 +82,14 @@ struct FBatch
     // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
-    // CPU Metaball Renderer: dynamic Marching Cubes mesh.
-    TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
-    TStrongObjectPtr<UMaterialInterface> MetaballMaterial;
+    // CPU Metaball Renderer: dynamic Marching Cubes mesh. The upload arrays and their fence come before the
+    // primitive so they are destroyed after it: the primitive's destructor removes it and waits for the
+    // render thread, which may still be swapping these arrays into the proxy.
     FRenderCommandFence MetaballFence;
     TArray<FDynamicMeshVertex> MetaballVertices;
     TArray<uint32> MetaballIndices;
+    TStrongObjectPtr<UMaterialInterface> MetaballMaterial;
+    TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -484,6 +487,8 @@ struct FDefinition
         FString FlowId;
         FDraw Draw;
         bool bSprite = false;
+        // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material, Procedural Material or none).
+        bool bMetaball = false;
         FCpuParticleDraw Sprite;
     };
     TArray<FGpuModel> GpuModels;
@@ -518,6 +523,10 @@ struct FInstance
     TArray<TArray<TStrongObjectPtr<UMaterialInterface>>> GpuModelMaterials;
     // The dynamic material of each GPU sprite entry (null for models): procedural bindings update it.
     TArray<TStrongObjectPtr<UMaterialInstanceDynamic>> GpuSpriteMaterials;
+    // GPU Metaball Renderers, by Definition->GpuModels entry (null for models and sprites): the surface the
+    // compute writes and the primitive that draws it (declared last: removed from the scene first).
+    TArray<TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>> GpuMetaballSurfaces;
+    TArray<TUniquePtr<FLiberaNativeRibbonPrimitive>> GpuMetaballs;
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
@@ -650,7 +659,11 @@ struct FLiberaSpawnableRenderState::FImpl
     void WriteGpuModels();
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // CPU Metaball Renderer (LiberaSpawnableRenderCpuMetaballs.cpp).
     bool ReadCpuMetaball(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
+    bool ReadMetaballMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
+    bool SpawnCpuMetaball(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
 

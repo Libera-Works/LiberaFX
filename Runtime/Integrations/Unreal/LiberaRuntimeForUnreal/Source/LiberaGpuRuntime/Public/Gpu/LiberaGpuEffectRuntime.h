@@ -22,6 +22,7 @@ class ISceneViewExtension;
 struct FLiberaProceduralMaterialBinding;
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
+class FLiberaGpuMetaballSurface;
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
 UCLASS(Transient)
@@ -135,6 +136,15 @@ public:
     /// slots are hidden. Call once per frame on the game thread, after the frame's simulation.
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
+    /// GPU Metaball Renderer steps (flow IDs): fused iso-surfaces (docs/design/metaball-renderer.md).
+    TArray<FString> GetMetaballSteps() const;
+    /// Vertex capacity of a metaball step's surface (liberafx::metaball::GpuVertexBudget); 0 for other steps.
+    int32 GetMetaballMaxVertices(const FString& flowId) const;
+    /// Builds a metaball step's surface on the GPU for this camera (host world): its Render Graph, the
+    /// Shader SDK metaball kernels and the vertex factory buffers plus indirect arguments the surface
+    /// draws. Call once per frame on the game thread, after the frame's simulation.
+    bool WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
+        const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
 
     void LoadSoftEffect();

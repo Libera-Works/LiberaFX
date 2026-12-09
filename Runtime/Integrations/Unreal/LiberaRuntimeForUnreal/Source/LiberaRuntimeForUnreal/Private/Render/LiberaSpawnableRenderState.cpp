@@ -386,6 +386,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     }
                     frameBatch.Primitive->SetVisible(visible);
                 });
+                if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
                     return;
@@ -405,6 +406,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
+                // A metaball surface hides with its owner; its next update shows it again only when visible.
+                if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
             }
             for (auto& plane : instance->Ribbons)
             {

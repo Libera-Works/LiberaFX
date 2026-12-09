@@ -1,0 +1,78 @@
+// GPU Metaball Renderer (docs/design/metaball-renderer.md): copies the surface the Shader SDK kernels
+// built (LiberaGpuMetaball.usf: host-space vertices, three per triangle, and the clamped vertex count in
+// DrawArgs[0]) into the vertex buffers of Unreal's local vertex factory, and writes the indexed indirect
+// draw arguments (index count, 1 instance, 0, 0, 0) over an identity index buffer.
+// Unreal only: the other engines draw the SDK vertices without a vertex factory, so this layout has no
+// portable meaning. Positions stay in the primitive's space (an identity primitive transform).
+
+#include "/Engine/Public/Platform.ush"
+
+struct LiberaMetaballVertex
+{
+    float4 position;
+    float4 normal;
+    float4 color;
+    float4 uv0;
+};
+
+StructuredBuffer<LiberaMetaballVertex> LiberaMetaballVertices;
+StructuredBuffer<uint> LiberaMetaballDrawArgs;
+RWBuffer<float> LiberaMetaballPositions;   // 3 floats a vertex (PositionComponentSRV, PF_R32_FLOAT)
+RWBuffer<uint> LiberaMetaballTangents;     // TangentX, TangentZ as SNORM8x4 (TangentsSRV, PF_R8G8B8A8_SNORM)
+RWBuffer<float> LiberaMetaballTexCoords;   // 2 floats a vertex (TextureCoordinatesSRV, PF_G32R32F)
+RWBuffer<uint> LiberaMetaballColors;       // FColor bytes B, G, R, A (ColorComponentsSRV, PF_R8G8B8A8)
+RWBuffer<uint> LiberaMetaballIndirectArgs; // FRHIDrawIndexedIndirectParameters
+uint LiberaMetaballMaxVertices;
+
+uint LiberaMetaballPackSnorm(float4 value)
+{
+    const int4 lanes = int4(round(clamp(value, -1.0, 1.0) * 127.0));
+    return (uint(lanes.x) & 0xffu) | ((uint(lanes.y) & 0xffu) << 8) | ((uint(lanes.z) & 0xffu) << 16) |
+        ((uint(lanes.w) & 0xffu) << 24);
+}
+
+// FLinearColor::ToFColor(true): sRGB-encoded bytes, as the CPU Metaball Renderer uploads them.
+float LiberaMetaballToSrgb(float linearValue)
+{
+    const float value = saturate(linearValue);
+    return value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+}
+
+uint LiberaMetaballPackColor(float4 color)
+{
+    const uint r = uint(round(LiberaMetaballToSrgb(color.r) * 255.0));
+    const uint g = uint(round(LiberaMetaballToSrgb(color.g) * 255.0));
+    const uint b = uint(round(LiberaMetaballToSrgb(color.b) * 255.0));
+    const uint a = uint(round(saturate(color.a) * 255.0));
+    return b | (g << 8) | (r << 16) | (a << 24);
+}
+
+[numthreads(64, 1, 1)]
+void WriteVertices(uint3 id : SV_DispatchThreadID)
+{
+    const uint count = min(LiberaMetaballDrawArgs[0], LiberaMetaballMaxVertices);
+    if (id.x == 0u)
+    {
+        LiberaMetaballIndirectArgs[0] = count;
+        LiberaMetaballIndirectArgs[1] = 1u;
+        LiberaMetaballIndirectArgs[2] = 0u;
+        LiberaMetaballIndirectArgs[3] = 0u;
+        LiberaMetaballIndirectArgs[4] = 0u;
+    }
+    if (id.x >= count)
+    {
+        return;
+    }
+    const LiberaMetaballVertex source = LiberaMetaballVertices[id.x];
+    const float3 normal = normalize(source.normal.xyz);
+    const float3 helper = abs(normal.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+    const float3 tangent = normalize(cross(helper, normal));
+    LiberaMetaballPositions[id.x * 3u + 0u] = source.position.x;
+    LiberaMetaballPositions[id.x * 3u + 1u] = source.position.y;
+    LiberaMetaballPositions[id.x * 3u + 2u] = source.position.z;
+    LiberaMetaballTangents[id.x * 2u + 0u] = LiberaMetaballPackSnorm(float4(tangent, 1.0));
+    LiberaMetaballTangents[id.x * 2u + 1u] = LiberaMetaballPackSnorm(float4(normal, 1.0));
+    LiberaMetaballTexCoords[id.x * 2u + 0u] = source.uv0.x;
+    LiberaMetaballTexCoords[id.x * 2u + 1u] = source.uv0.y;
+    LiberaMetaballColors[id.x] = LiberaMetaballPackColor(source.color);
+}

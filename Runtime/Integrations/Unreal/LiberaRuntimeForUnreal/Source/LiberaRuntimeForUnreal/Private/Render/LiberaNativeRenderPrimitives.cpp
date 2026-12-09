@@ -1,5 +1,6 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaProceduralGeometry.h"
+#include "LiberaGpuMetaballSurface.h"
 
 #include "LiberaSpawnableComponent.h"
 #include "Engine/StaticMesh.h"
@@ -142,9 +143,10 @@ class FLiberaRibbonSceneProxy final : public FPrimitiveSceneProxy
 public:
     FLiberaRibbonSceneProxy(const FPrimitiveSceneProxyDesc& description,
         UMaterialInterface& material, TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
-        std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
+        std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr)
         : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
-          ExactMaterialFailure(std::move(exactMaterialFailure))
+          ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface))
     {
         MaterialProxy = material.GetRenderProxy();
 #if UE_VERSION_OLDER_THAN(5, 7, 0)
@@ -185,6 +187,11 @@ public:
             if (ProceduralGeometry)
             {
                 ProceduralGeometry->Draw(*this, MaterialProxy, viewIndex, collector);
+                continue;
+            }
+            if (GpuSurface)
+            {
+                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector);
                 continue;
             }
             if (Vertices.IsEmpty())
@@ -236,6 +243,7 @@ private:
     std::atomic<bool> bOwnerVisible = true;
     TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> ProceduralGeometry;
     std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
+    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> GpuSurface;
 };
 
 struct FLiberaRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
@@ -728,7 +736,8 @@ FLiberaNativeMeshPrimitive::~FLiberaNativeMeshPrimitive()
 bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
     TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
-    std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
+    std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
+    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface)
 {
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
@@ -757,7 +766,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds);
     SceneData.SceneProxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
-        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure));
+        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
     if (!SceneData.SceneProxy)
     {
         return false;

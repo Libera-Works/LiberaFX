@@ -15,6 +15,7 @@ class ULiberaSpawnableComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class FLiberaProceduralGeometry;
+class FLiberaGpuMetaballSurface;
 class FSceneInterface;
 
 class FLiberaNativeInstancedMeshPrimitive final
@@ -107,7 +108,9 @@ public:
     bool Create(ULiberaSpawnableComponent& owner, UMaterialInterface* material,
         const FTransform& worldTransform,
         TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry = nullptr,
-        std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {});
+        std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {},
+        // A GPU Metaball surface: drawn from the buffers its compute writes instead of CPU geometry.
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr);
     void SetLocalBounds(const FBoxSphereBounds& bounds);
     // Success means the CPU array swap was enqueued, not that it ran or that
     // any draw completed. Arrays remain owned by the caller through the fence;

@@ -313,9 +313,40 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
                 auto renderer = FString{}, flowId = FString{};
                 if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
-                if (renderer == TEXT("builtin:sprite") || renderer == TEXT("builtin:metaball"))
+                if (renderer == TEXT("builtin:metaball"))
                 {
-                    // A GPU Sprite or Metaball Renderer: drawn with its material (sprite-materials.md).
+                    // A GPU Metaball Renderer: a surface the compute builds, drawn with its Material pin.
+                    auto metaball = FDefinition::FGpuModel{};
+                    auto material = FString{};
+                    if (!binding->TryGetStringField(TEXT("flowId"), metaball.FlowId) ||
+                        !binding->TryGetStringField(TEXT("material"), material))
+                        return Fail(TEXT("A GPU metaball renderer has no flow or material."));
+                    metaball.bMetaball = true;
+                    if (material == TEXT("builtin:procedural-material"))
+                    {
+                        auto procedural = FString{};
+                        auto parsed = FGuid{};
+                        if (!binding->TryGetStringField(TEXT("proceduralMaterial"), procedural) || !FGuid::Parse(procedural, parsed))
+                            return Fail(TEXT("A procedural GPU metaball needs its Procedural Material."));
+                        metaball.Sprite.ProceduralMaterial = parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+                    }
+                    else if (material == TEXT("builtin:engine-material"))
+                    {
+                        if (!ReadMetaballMaterial(binding, metaball.Sprite.SpriteMaterial)) return false;
+                        metaball.Sprite.Material.Reset(metaball.Sprite.SpriteMaterial.Materials[0].Get());
+                        metaball.Sprite.bCustomMaterial = true;
+                    }
+                    else if (material != TEXT("builtin:default-metaball"))
+                    {
+                        return Fail(TEXT("Unsupported GPU metaball material: ") + material);
+                    }
+                    metaball.GpuIndex = definition.Gpu.Num();
+                    definition.GpuModels.Add(MoveTemp(metaball));
+                    continue;
+                }
+                if (renderer == TEXT("builtin:sprite"))
+                {
+                    // A GPU Sprite Renderer: drawn with its material (sprite-materials.md).
                     auto sprite = FDefinition::FGpuModel{};
                     auto material = FString{};
                     if (!binding->TryGetStringField(TEXT("flowId"), sprite.FlowId) ||
@@ -323,9 +354,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                         return Fail(TEXT("A GPU renderer has no flow or material."));
                     sprite.bSprite = true;
                     sprite.Sprite.bAdditive = material == TEXT("builtin:default-sprite-additive");
-                    const FString resolvedMat = material == TEXT("builtin:default-metaball")
-                        ? TEXT("builtin:default-sprite-alpha") : material;
-                    if (!ReadSpriteMaterialChoice(binding, resolvedMat, sprite.Sprite)) return false;
+                    if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
                     sprite.GpuIndex = definition.Gpu.Num();
                     definition.GpuModels.Add(MoveTemp(sprite));
                     continue;
@@ -501,6 +530,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             auto* cpuModel = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
                 return item.bModel && item.ProceduralModel.IsEmpty() && item.Id == binding.NodeId; });
             if (cpuModel) draw = &cpuModel->ModelDraw;
+            // A CPU / Direct Metaball card's Engine Material (slot 0).
+            auto* cpuMetaball = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
+                return item.bMetaball && item.Material.IsValid() && item.Id == binding.NodeId; });
+            if (cpuMetaball) draw = &cpuMetaball->SpriteMaterial;
             const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
             if (binding.bMainTexture)
             {
@@ -713,9 +746,32 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
     for (const auto& model : instance.Definition->GpuModels)
     {
         auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
-        if (!runtime || !(model.bSprite ? runtime->GetSpriteSteps() : runtime->GetModelSteps())
-                .Contains(model.FlowId))
-            return Fail(TEXT("A GPU model or sprite renderer lost its GPU program."));
+        if (!runtime || !(model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
+                runtime->GetModelSteps()).Contains(model.FlowId))
+            return Fail(TEXT("A GPU model, sprite or metaball renderer lost its GPU program."));
+        if (model.bMetaball)
+        {
+            // The surface the metaball compute writes, drawn by a dynamic primitive in host space.
+            auto* material = MakeMetaballMaterial(model.Sprite);
+            auto* world = Owner.GetWorld();
+            if (!material || !world || !world->Scene) return Fail(TEXT("Could not create a GPU metaball material."));
+            auto surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(),
+                uint32(runtime->GetMetaballMaxVertices(model.FlowId)));
+            auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+            if (!primitive->Create(Owner, material, FTransform::Identity, nullptr, {}, surface))
+                return Fail(TEXT("Could not register a GPU metaball primitive."));
+            // The surface's extent is known only on the GPU: bounds that never cull it.
+            primitive->SetLocalBounds(FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX));
+            primitive->SetTransform(FTransform::Identity);
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
+            instance.GpuSpriteMaterials.Emplace(material);
+            instance.GpuMetaballSurfaces.Add(MoveTemp(surface));
+            instance.GpuMetaballs.Add(MoveTemp(primitive));
+            continue;
+        }
+        instance.GpuMetaballSurfaces.Emplace();
+        instance.GpuMetaballs.Emplace();
         if (model.bSprite)
         {
             // The sprite quad: colour plus the system channels 4-19 per instance.
@@ -766,13 +822,20 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         {
             const auto& model = instance->Definition->GpuModels[index];
             const auto& primitive = instance->GpuModels[index];
-            if (model.bSprite && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
+            if ((model.bSprite || model.bMetaball) && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {
                 auto* material = instance->GpuSpriteMaterials[index].Get();
                 if (auto* texture = instance->Procedural->GetResourceTexture(model.Sprite.ProceduralMaterial))
                     material->SetTextureParameterValue(TEXT("Texture"), texture);
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
+            }
+            if (model.bMetaball)
+            {
+                auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);
+                if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
+                    runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin, time);
+                continue;
             }
             if (auto* runtime = primitive ? GpuModelRuntime(*instance, model.GpuIndex) : nullptr)
                 runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
