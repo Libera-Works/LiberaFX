@@ -163,6 +163,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     if (liberafx::gpu::gpuParticleStorageBytes(emitter.capacity, emitter.customFloatStride) > liberafx::gpu::kGpuMaxWorkBytes)
         return fail(error, "GPU particle and custom attribute memory budget exceeded", Result::InsufficientWork);
+    // #108: the constraint solver's settings (absent = no solver); offsets must fit the custom stride.
+    if (const auto constraints = readGpuConstraints(metadata, emitter.customFloatStride, emitter.constraints, error);
+        constraints != Result::Ok)
+        return constraints;
     auto used = std::array<std::array<bool, maxFlowResources>, 2>{};
     auto fieldUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
     auto depthUsed = std::array<std::array<bool, maxFlowResources>, 2>{};

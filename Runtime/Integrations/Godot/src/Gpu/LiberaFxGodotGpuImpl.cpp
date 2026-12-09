@@ -58,6 +58,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         emitter.receiptUniforms = RID{};
         releaseTopologies(*device, emitter.topologies);
         releaseMetaball(*device, emitter.metaballSurface);
+        releaseConstraints(*device, emitter.constraintSolver);
         releaseFieldReadback(*device, emitter.fieldReadback);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
@@ -282,6 +283,7 @@ PackageGpuRenderer::Impl::~Impl()
         }
         topologyPipelines.release(*device);
         metaballPipelines.release(*device);
+        constraintPipelines.release(*device);
         fieldReducePipeline.release(*device);
         release(renderPipeline);
         release(renderShader);

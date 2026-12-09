@@ -328,6 +328,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 result = impl->metaballPipelines.create(*impl->device, error);
                 if (result != Result::Ok) return result;
             }
+            const auto constrained = [](const EmitterConfig& config) { return config.constraints.enabled; };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), constrained) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
+                    return std::any_of(definition.emitters.begin(), definition.emitters.end(), constrained); }))
+                if (result = impl->constraintPipelines.create(*impl->device, error); result != Result::Ok) return result;
             const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
                 return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
             };
@@ -366,6 +371,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result == Result::Ok && emitter.metaball) {
                     result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.particles, emitter.renderOutputs,
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
+                }
+                if (result == Result::Ok && emitter.constraints.enabled) {
+                    result = setupConstraints(*impl->device, impl->constraintPipelines, emitter.particles, emitter.customStorage,
+                        emitter.capacity, emitter.constraintSolver, error);
                 }
                 if (result == Result::Ok) {
                     result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,
@@ -630,6 +639,9 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.particles, emitter.renderOutputs,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
+                    if (topologies == Result::Ok && emitter.constraints.enabled)
+                        topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
+                            emitter.customStorage, emitter.capacity, emitter.constraintSolver, error);
                     return topologies != Result::Ok ? topologies : setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
                         emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
                 }, error);
@@ -948,7 +960,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
         for (auto& emitter : impl_->emitters) {
             auto& resourceOwner = emitter.particleResources();
-            if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond))
+            if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
+                    nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline))
             {
                 device.compute_list_end();
                 return fail(error, "Cannot mutate a sealed or retired GPU generation", Result::NotReady);

@@ -52,6 +52,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuTopology.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
     src/Gpu/LiberaFxGodotGpuMetaball.cpp
+    src/Gpu/LiberaFxGodotGpuConstraints.cpp
     src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
     src/Gpu/LiberaFxGodotFluidFieldReadback.cpp
     src/Fluid2D/LiberaFxGodotFluid2D.cpp

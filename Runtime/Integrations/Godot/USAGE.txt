@@ -546,6 +546,24 @@ It checks the CPU mesh (triangles, outward Godot winding, effect-space mesh
 drawn under the coordinate basis once) and the GPU surface (non-zero clamped
 vertex count equal to the published count, finite outward triangles).
 
+GPU constraint solver smoke (#108 stage 1, needs LIBERAFX_GODOT_TEST_HOOKS and
+a Vulkan device): write the fixtures with
+`dotnet run --project Tests -- --gpu-constraint-fixtures <new dir>`, copy
+`gpu-constraint-rope.lfxp`, `gpu-constraint-cloth.lfxp`,
+`gpu-constraint-break.lfxp` and `Tests\gpu_constraint_smoke.gd` to the scratch
+project, and run:
+
+  --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://gpu_constraint_smoke.gd --quit-after 600
+
+It steps each fixture manually at 1/60 s and reads the particles back: rope
+(120 steps: pins at (0,0,s*0.5), free ends below y -0.3, links within 8% of
+0.1, strands apart), cloth (120 steps: top row pinned, links within 12%) and
+break (10 steps: pins put, pushed particles at x = 1.0), the numbers of
+Unreal's Libera.Runtime.GpuConstraints. A package with `metadata.constraints`
+records Begin before the Update interpreter pass and Solve x passes + Finish
+after it (src/Gpu/LiberaFxGodotGpuConstraints.cpp); the verification copies
+(recorded/selected/inactive frames) do not run the solver.
+
 Godot RID migration verification
 --------------------------------
 The migration was built against the pinned Godot 4.7 godot-cpp API and run

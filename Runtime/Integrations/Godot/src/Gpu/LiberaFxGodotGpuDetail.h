@@ -184,10 +184,14 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
 
 // Record both real interpreter stages against one acquired payload owner.
 // CPU clocks still advance under the existing mode; this is not a transaction.
+// constraints (#108): with ready pipelines and the emitter's solver resources, Begin is recorded before
+// Update and Solve x passes + Finish after it; interpreterPipeline (the pipeline the caller bound) is
+// rebound after them. Null: no solver passes (verification copies).
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
     double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t) = nullptr,
-    void* prepareContext = nullptr, bool recordEmptyStep = false) -> bool;
+    void* prepareContext = nullptr, bool recordEmptyStep = false,
+    const GpuConstraintPipelines* constraints = nullptr, const RID& interpreterPipeline = RID{}) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.

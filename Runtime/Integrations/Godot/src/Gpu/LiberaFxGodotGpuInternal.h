@@ -3,6 +3,7 @@
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuMetaball.h"
+#include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
@@ -85,6 +86,8 @@ struct EmitterConfig {
     float metaballIsoLevel = 0.5f;
     float metaballVoxelSize = 0.1f;
     std::int32_t metaballMaxGridResolution = 48;
+    // GPU constraint solver (#108, metadata.constraints); disabled = no solver passes.
+    GpuConstraintConfig constraints;
     godot::Dictionary modelPayload;
     godot::Ref<godot::Mesh> modelMesh;
     MatrixRows matrixRows{};
@@ -236,6 +239,7 @@ struct EmitterResources {
         swap(verificationHost, other.verificationHost);
         swap(topologies, other.topologies);
         swap(metaballSurface, other.metaballSurface);
+        swap(constraintSolver, other.constraintSolver);
         swap(fieldReadback, other.fieldReadback);
     }
     std::function<void(EmitterResources&)> cleanup;
@@ -280,6 +284,8 @@ struct EmitterResources {
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
     // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
     GpuMetaballResources metaballSurface;
+    // The constraint solver's scratch and uniform sets (EmitterConfig::constraints); released by releaseConstraints.
+    GpuConstraintResources constraintSolver;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;
@@ -321,6 +327,8 @@ struct EmitterFrame {
     std::uint32_t pendingBurst = 0;
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
+    // GPU constraints (#108): particles spawned since this emitter's state began, this step's included.
+    std::uint32_t constraintSpawnTotal = 0;
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

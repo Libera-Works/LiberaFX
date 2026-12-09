@@ -1,0 +1,132 @@
+extends SceneTree
+
+# Constraint System on GPU particles (#108 stage 1, docs/design/constraints.md), same expectations as Unreal's
+# Libera.Runtime.GpuConstraints and the managed twin Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs. Fixtures:
+# CommentImageSmokeTests --gpu-constraint-fixtures <dir>; copy gpu-constraint-rope.lfxp, gpu-constraint-cloth.lfxp
+# and gpu-constraint-break.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
+# player steps manually at 1/60 s and the particle buffer (simulation = effect space) is read back.
+#   rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned; after 120 steps
+#          the pins stay put, the free ends hang below -0.3, links stay within 8% of 0.1 and strands do not join.
+#   cloth: 8 x 8 Grid in XY, top row pinned; after 120 steps links stay within 12% of 0.1.
+#   break: 4 pairs, the second of each pushed +X; after 10 steps the pushed particle is at x = 1.0.
+# Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
+
+const STEP := 1.0 / 60.0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	if not check(RenderingServer.get_rendering_device() != null, "GPU particles need a RenderingDevice"):
+		return
+	var rope: PackedFloat32Array = await play("gpu-constraint-rope.lfxp", 120, 32)
+	if rope.is_empty() or not check_rope(rope):
+		return
+	var cloth: PackedFloat32Array = await play("gpu-constraint-cloth.lfxp", 120, 64)
+	if cloth.is_empty() or not check_cloth(cloth):
+		return
+	var pairs: PackedFloat32Array = await play("gpu-constraint-break.lfxp", 10, 8)
+	if pairs.is_empty() or not check_break(pairs):
+		return
+	print("PASS: Godot GPU constraints match Unreal")
+	quit(0)
+
+
+# Plays a fixture for `steps` manual steps and returns the particle state (20 floats a particle);
+# empty on failure. The first `count` slots must be alive.
+func play(file: String, steps: int, count: int) -> PackedFloat32Array:
+	var bytes := FileAccess.get_file_as_bytes("res://" + file)
+	if not check(not bytes.is_empty(), "Fixture exists: " + file):
+		return PackedFloat32Array()
+	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 0, 5)
+	camera.make_current()
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	if not check(player.play_package(bytes) == 0, "Play " + file + ": " + player.get_gpu_error()):
+		return PackedFloat32Array()
+	player.set_process(false)
+	for step in steps:
+		if not check(player.advance(STEP) == 0, "Step %d of %s: %s" % [step, file, player.get_gpu_error()]):
+			return PackedFloat32Array()
+	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
+	if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):
+		return PackedFloat32Array()
+	var state: PackedFloat32Array = gpu["state"]
+	var state_bytes := state.to_byte_array()
+	if not check(int(gpu["capacity"]) >= count, "%s capacity holds %d particles" % [file, count]):
+		return PackedFloat32Array()
+	for index in count:
+		if not check(state_bytes.decode_u32(index * 80 + 68) != 0, "%s particle %d is alive" % [file, index]):
+			return PackedFloat32Array()
+	player.stop()
+	holder.queue_free()
+	camera.queue_free()
+	await process_frame
+	return state
+
+
+func position(state: PackedFloat32Array, index: int) -> Vector3:
+	return Vector3(state[index * 20], state[index * 20 + 1], state[index * 20 + 2])
+
+
+func check_rope(state: PackedFloat32Array) -> bool:
+	var worst := 0.0
+	for strand in 4:
+		var pin := position(state, strand * 8)
+		if not check(pin.distance_to(Vector3(0, 0, strand * 0.5)) < 1e-4, "Rope pin %d stays at its spawn position (%s)" % [strand, pin]):
+			return false
+		var end := position(state, strand * 8 + 7)
+		if not check(end.y < -0.3, "Rope end %d hangs (y %f)" % [strand, end.y]):
+			return false
+		for link in 7:
+			var length := position(state, strand * 8 + link).distance_to(position(state, strand * 8 + link + 1))
+			worst = maxf(worst, absf(length - 0.1) / 0.1)
+	print("OBS: rope worst link error ", worst * 100.0, "%")
+	if not check(worst < 0.08, "Rope links stay within 8%% of rest (worst %.2f%%)" % (worst * 100.0)):
+		return false
+	return check(absf(position(state, 7).z - position(state, 8).z) > 0.4, "Strands do not join")
+
+
+func check_cloth(state: PackedFloat32Array) -> bool:
+	var worst := 0.0
+	for index in 64:
+		var column := index % 8
+		if index < 8 and not check(position(state, index).distance_to(Vector3(column * 0.1, 0, 0)) < 1e-4,
+				"Cloth top row %d stays pinned (%s)" % [index, position(state, index)]):
+			return false
+		if column < 7:
+			worst = maxf(worst, absf(position(state, index).distance_to(position(state, index + 1)) - 0.1) / 0.1)
+		if index + 8 < 64:
+			worst = maxf(worst, absf(position(state, index).distance_to(position(state, index + 8)) - 0.1) / 0.1)
+	print("OBS: cloth worst link error ", worst * 100.0, "%")
+	return check(worst < 0.12, "Cloth links stay within 12%% of rest (worst %.2f%%)" % (worst * 100.0))
+
+
+func check_break(state: PackedFloat32Array) -> bool:
+	for pair in 4:
+		var pin := position(state, pair * 2)
+		if not check(pin.distance_to(Vector3(0, 0, pair * 0.5)) < 1e-4, "Break pin %d stays put (%s)" % [pair, pin]):
+			return false
+		var pushed := position(state, pair * 2 + 1)
+		if not check(absf(pushed.x - 1.0) < 1e-3, "Pair %d broke and moved freely (x %f)" % [pair, pushed.x]):
+			return false
+	return true
+
+
+func check(condition: bool, label: String) -> bool:
+	if not condition:
+		push_error(label)
+		quit(1)
+	return condition

@@ -808,7 +808,8 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
     double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
-    void* prepareContext, bool recordEmptyStep) -> bool
+    void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
+    const RID& interpreterPipeline) -> bool
 {
     if (resourceOwner.writeSealed)
     {
@@ -846,7 +847,16 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     putWord(parameters + 24, emitter.frame++);
     putWord(parameters + 28, resourceOwner.worldFieldWords);
     // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
+    const auto spawnStart = emitter.cursor;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
+    if (emitter.constraints.enabled)
+    {
+        emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, spawnStart, count, emitter.capacity);
+    }
+    const auto solve = constraints && constraints->ready() && emitter.constraints.enabled &&
+        resourceOwner.constraintSolver.ready() && interpreterPipeline.is_valid();
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal,
+        static_cast<float>(localDelta)};
     if (beforeSimulation)
     {
         beforeSimulation(prepareContext, count);
@@ -876,10 +886,22 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         device.compute_list_dispatch(list, groups, 1, 1);
         device.compute_list_add_barrier(list);
     }
+    if (solve)
+    {
+        // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions.
+        recordConstraintBegin(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep);
+        device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
+    }
     device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
     beginPass();
     device.compute_list_dispatch(list, groups, 1, 1);
     device.compute_list_add_barrier(list);
+    if (solve)
+    {
+        // Solve x (Substeps * Iterations) and Finish, so every later pass sees the constrained particles.
+        recordConstraintSolve(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep);
+        device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
+    }
     return true;
 }
 
