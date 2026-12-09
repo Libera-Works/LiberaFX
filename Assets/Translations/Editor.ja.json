@@ -422,5 +422,8 @@
   "Outliner.ClearVisibility": "S/M リセット",
   "Preview.Solo": "プレビューでソロ表示（チェックした要素のみ描画）",
   "Preview.Mute": "プレビューでミュート（この描画を非表示）",
-  "Editor.Documentation": "ドキュメント（Web）(_D)..."
+  "Editor.Documentation": "ドキュメント（Web）(_D)...",
+  "Editor.UnknownNode.Label": "不明なノード：{0}",
+  "Editor.UnknownNode.Help": "このノードの定義が見つかりません（独自ノードが入っていないなど）。設定と配線はそのまま残り、保存しても失われません。定義を入れるか「ノードの差し替え」を使ってください。不明なノードが残っている間はエフェクトを書き出せません。",
+  "Editor.UnknownNode.ReplaceHistory": "不明なノードの差し替え"
 }

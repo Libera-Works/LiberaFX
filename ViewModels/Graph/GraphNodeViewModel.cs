@@ -129,6 +129,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public IBrush LifecycleAccentBrush => ThemeSettingsService.EditorBrush(
         IsSpawnableGroup || Definition.Kind.Value == "LifeTime" ? "GraphParameter" : "GraphSignal");
     public bool ShowGroupHint => IsGraphGroup && !IsSpawnableGroup;
+    /// <summary>#117: a node whose definition is missing; kept whole, shown with its original type, cannot be exported.</summary>
+    public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
+    public string UnknownNodeText => !IsUnknownNode ? string.Empty :
+        LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value);
+    public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
     public bool IsProcedural => ProceduralResourceSchema.IsMetadata(Definition.Kind);
     public bool HasInlineWorkspace => IsGraphGroup || IsGpuParticle || IsProcedural;

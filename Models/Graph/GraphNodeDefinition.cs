@@ -538,6 +538,16 @@ public sealed record GraphNodeDefinition(
         return loaded.AsReadOnly();
     }
 
+    /// <summary>#117: adds an unknown-node placeholder (UnknownNodes); a kind that is already known is left alone.</summary>
+    internal static void RegisterUnknown(GraphNodeDefinition definition)
+    {
+        lock (RegistryLock)
+        {
+            if (_all.Any(item => item.Kind == definition.Kind)) return;
+            Volatile.Write(ref _all, Array.AsReadOnly<GraphNodeDefinition>([.. _all, definition]));
+        }
+    }
+
     public static string DisplayPortType(string portType) => portType switch
     {
         "Float" => "Scalar",

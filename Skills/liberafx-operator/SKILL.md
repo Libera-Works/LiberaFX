@@ -193,6 +193,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `libera_graph_connect_nodes`, `libera_graph_disconnect_nodes`,
   `libera_graph_move_node`, `libera_graph_rename_node`,
   `libera_graph_delete_node`.
+- Unknown nodes (definition missing, e.g. a custom node not installed) open
+  with an "Unknown node: <type>" band; parameters, wires and child graph are
+  kept and saved unchanged, but export fails until none are left. Replace one
+  with `libera_graph_replace_unknown_node` (ports matched by id or name; the
+  wires that find no port are returned), or install the definition.
 - For an additive batch, prefer `libera_graph_apply_plan`: it produces one
   undoable edit, and connection keys refer only to nodes declared in that plan.
   Use `layout: "flow"` and omit x/y for nodes that may be placed

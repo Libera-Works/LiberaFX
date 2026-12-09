@@ -103,6 +103,13 @@
                            FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectForegroundBrush}"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
+            <Border x:Name="UnknownNodePanel" Grid.Row="1" Margin="8,4" Padding="4,2" CornerRadius="3"
+                    IsVisible="{Binding IsUnknownNode}" BorderBrush="{Binding UnknownNodeBrush}" BorderThickness="1"
+                    ToolTip.Tip="{DynamicResource Text.Editor.UnknownNode.Help}"
+                    AutomationProperties.HelpText="{DynamicResource Text.Editor.UnknownNode.Help}">
+                <TextBlock Text="{Binding UnknownNodeText}" TextWrapping="Wrap" Foreground="{Binding UnknownNodeBrush}"
+                           FontSize="{DynamicResource EditorSmallFontSize}" />
+            </Border>
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsSequence}" TextWrapping="Wrap"
                        Text="{DynamicResource Text.Editor.Sequence.Hint}"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />

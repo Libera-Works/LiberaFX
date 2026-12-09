@@ -27,11 +27,18 @@ public static class ProjectDocumentReader
         if (document.Nodes is null || document.Connections is null)
             throw new InvalidDataException("The project file is missing its graph data.");
 
+        // #117: nodes whose definition is missing open as unknown nodes (kept whole) instead of refusing the project.
+        UnknownNodes.Register(
+            document.Nodes.Where(node => node is not null).Select(node => (node!.Id, node.Kind)),
+            document.Connections.Where(edge => edge is not null).Select(edge =>
+                new GraphConnectionSnapshot(edge!.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)),
+            document.Nodes.Select(node => node?.ChildGraph)
+                .Concat(document.History?.Entries.Select(entry => entry.State) ?? []));
         var nodes = new List<GraphNodeSnapshot>(document.Nodes.Count);
         foreach (var node in document.Nodes)
         {
             if (node is null || !GraphNodeDefinition.TryFind(node.Kind, out var definition))
-                throw new InvalidDataException("The project contains an unknown node type.");
+                throw new InvalidDataException("The project contains an empty or nameless node.");
             nodes.Add(new GraphNodeSnapshot(node.Id, definition!.Kind, node.Name, node.X, node.Y,
                 definition.PortType, definition.PortCategory, node.Curve, node.ChildGraph, node.Parameters,
                 node.GroupAsset, node.IsPolymorphic, node.GroupOverrides) { SignalKeys = node.SignalKeys });

@@ -422,5 +422,8 @@
   "Outliner.ClearVisibility": "Reset S/M",
   "Preview.Solo": "Solo in preview (show only soloed nodes)",
   "Preview.Mute": "Mute in preview (hide this node)",
-  "Editor.Documentation": "_Documentation (web)..."
+  "Editor.Documentation": "_Documentation (web)...",
+  "Editor.UnknownNode.Label": "Unknown node: {0}",
+  "Editor.UnknownNode.Help": "This node's definition is missing (for example a custom node that is not installed). Its settings and wiring are kept and saved unchanged. Install the definition or use Replace Node; the effect cannot be exported while it contains unknown nodes.",
+  "Editor.UnknownNode.ReplaceHistory": "Replace unknown node"
 }

@@ -441,6 +441,37 @@ public sealed partial class LiberaFxMcpTools
             return SerializeNode(graph, node.Id);
         });
 
+    [McpServerTool(Name = "libera_graph_replace_unknown_node", Destructive = true, OpenWorld = false)]
+    [Description("Replace an unknown node (its definition is missing, shown as 'Unknown node') in the active graph with an installed node type. Keeps the id, name, position and parameters with the same id and type; wires follow ports with the same id or name. Returns the node and the wires that found no port (removed). One undoable edit.")]
+    public static async Task<string> ReplaceUnknownNode(
+        ActiveGraphProvider activeGraph,
+        [Description("Node ID of the unknown node.")] string nodeId,
+        [Description("Replacement node type: kind, qualified name or type UUID from libera_graph_list_node_types.")] string nodeType) =>
+        await ChatMcpExecution.InvokeAsync(() =>
+        {
+            var graph = activeGraph.Graph;
+            var node = FindNode(graph, nodeId);
+            if (!GraphNodeDefinition.TryFind(nodeType, out var definition) || UnknownNodes.IsUnknown(definition!))
+                throw new McpException("Unknown replacement node type.");
+            try
+            {
+                var dropped = graph.ReplaceUnknownNode(node, definition!.Kind);
+                return JsonSerializer.Serialize(new
+                {
+                    node = JsonDocument.Parse(SerializeNode(graph, node.Id)).RootElement,
+                    droppedConnections = dropped.Select(edge => new
+                    {
+                        source = edge.SourceNodeId, sourcePort = edge.SourcePortId,
+                        target = edge.TargetNodeId, targetPort = edge.TargetPortId
+                    })
+                });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                throw new McpException(ex.Message);
+            }
+        });
+
     [McpServerTool(Name = "libera_graph_move_node", OpenWorld = false)]
     [Description("Move a node to an absolute position in the active graph.")]
     public static async Task<string> MoveNode(

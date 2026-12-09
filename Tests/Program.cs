@@ -800,6 +800,14 @@ internal static class Program
             Console.WriteLine("Custom node compilation regression passed (no windows).");
             return;
         }
+        if (args is ["--unknown-nodes"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the unknown node regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            UnknownNodeTests.Run();
+            return;
+        }
         if (args is ["--game-io"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

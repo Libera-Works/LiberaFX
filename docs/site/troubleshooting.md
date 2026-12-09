@@ -80,6 +80,21 @@ Browsing capabilities differ by engine. An empty engine catalog does not imply
 the document has no local resources. Follow [your engine's steps](production-workflow.md)
 rather than copying another engine's binding names.
 
+## A node shows "Unknown node"
+
+The project uses a node whose definition is not installed here, for example a
+custom node from another machine or a type that was removed. LIBERA FX still
+opens the project and keeps that node whole: its original type (shown on the
+node), parameters, wires and child graph are saved unchanged, so nothing is lost
+if you save.
+
+You can edit everything around it, but **Export VFX** reports which unknown
+nodes are left. To fix it, install the node's definition and reopen the
+project, or replace the node with an installed type. Replacing keeps the
+node's name, position and the parameters that match; wires follow ports with
+the same id or name, and the wires that find no port are listed (MCP:
+`libera_graph_replace_unknown_node`).
+
 ## Report a problem
 
 Include the build number, engine version, reproduction steps, expected result and
