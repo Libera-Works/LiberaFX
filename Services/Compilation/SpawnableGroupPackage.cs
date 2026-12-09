@@ -97,6 +97,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // #112: Post Process Screen nodes only at the top of the Effect Graph.
+        PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));

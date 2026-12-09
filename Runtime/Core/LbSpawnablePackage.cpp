@@ -310,7 +310,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             auto kind = std::uint8_t{};
             auto width = std::int32_t{};
             if (!reader.readGuid(port.nodeId) || !reader.readString(port.name) ||
-                !reader.readU8(kind) || kind > 4 || !reader.readI32(width) ||
+                !reader.readU8(kind) || kind > 5 || !reader.readI32(width) ||
                 width < 0 || width > 16 || !reader.readBoolean(port.isColor))
                 return false;
             port.kind = kind;

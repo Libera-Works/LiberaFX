@@ -323,6 +323,23 @@ Messages survive the particle's death in the same step. Drain them from the engi
 
 The queue is bounded by the CPU Particle's queue capacity. **Drain it every frame**: a full queue stops the effect with an error rather than dropping messages. No SDK callback runs on the simulation worker.
 
+## Post Process
+
+A **Post Process Screen** node at the top of the Effect Graph changes the whole screen while the effect plays: exposure, saturation, contrast, tint, vignette, chromatic aberration, flash, radial blur, bloom and distortion strength. Every input is a change from neutral, so 0 does nothing. Wire curves or signals into the inputs to time them. **Weight** scales them all. **Falloff Start** and **Falloff End** (metres from the camera to the effect) fade the weight with distance; **Fade Off Screen** drops it to 0 when the effect is outside the view. **Blur Centre at Effect** puts the radial blur centre where the effect is on screen. When several effects are in view, **Priority** and **Mode** decide how they combine: an Override replaces everything of lower priority, and Blend cards at or above it add.
+
+The runtime evaluates the nodes and the falloffs; the engine applies one merged block per camera:
+
+```c
+LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; float block[16];
+for each playing effect host:
+    libera_spawnable_host_post_process_entries(host, cameraToWorld, fovY, aspect,
+                                               entries + used, 64 - used, &count);
+    used += count;
+libera_post_process_merge(entries, used, block, &active);  // active == 0: skip the pass
+```
+
+`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). Applying the block (the post-process pass in Unreal, Unity and Godot) is in progress: today the engines read nothing from it.
+
 ## Ribbon geometry in a custom host
 
 The packaged renderers above draw ribbons for you. A custom host can generate the same geometry with the portable C API in `Runtime/include/liberafx/LbRibbonDraw.h`:

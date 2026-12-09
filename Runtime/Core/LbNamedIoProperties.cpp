@@ -1,6 +1,7 @@
 #include "LbNamedIoInternal.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace liberafx {
 
@@ -29,6 +30,34 @@ auto NamedIo::Impl::setParameters(const ParameterHandle* parameters, const doubl
         }
     }
     return Result::Ok;
+}
+
+auto NamedIo::postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept -> Result
+{
+    count = 0;
+    const named_io_detail::Port* values = nullptr;
+    for (const auto& port : impl_->ports)
+    {
+        if (port.kind != NamedIoKind::PostProcess) continue;
+        if (!values)
+        {
+            values = &port;
+            continue;
+        }
+        if (out && count < capacity)
+        {
+            auto lanes = std::array<double, 16>{};
+            for (const auto* item : {values, &port})
+            {
+                const auto result = impl_->readOutputValues(*item, lanes);
+                if (result != Result::Ok) return result;
+                std::memcpy(out + count * 32 + (item == values ? 0 : 16), lanes.data(), sizeof(lanes));
+            }
+        }
+        ++count;
+        values = nullptr;
+    }
+    return values ? Result::InvalidBinary : Result::Ok;
 }
 
 auto NamedIo::Impl::readOutputValues(const named_io_detail::Port& port,

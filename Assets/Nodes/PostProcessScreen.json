@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5c7e0112-0000-4a11-9d00-000000000001",
+  "namespace": "LiberaFx",
+  "kind": "PostProcessScreen",
+  "name": "Post Process Screen",
+  "displayNameKey": "PostProcess.Node.Screen",
+  "descriptionKey": "PostProcess.Help.Screen",
+  "group": "Post Process",
+  "groupNameKey": "PostProcess.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "exposure",
+      "name": "Exposure",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "saturation",
+      "name": "Saturation",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "contrast",
+      "name": "Contrast",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "tintR",
+      "name": "Tint R",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "tintG",
+      "name": "Tint G",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "tintB",
+      "name": "Tint B",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "vignette",
+      "name": "Vignette",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "aberration",
+      "name": "Chromatic Aberration",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "flashR",
+      "name": "Flash R",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "flashG",
+      "name": "Flash G",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "flashB",
+      "name": "Flash B",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "radialBlur",
+      "name": "Radial Blur",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "blurCenterU",
+      "name": "Blur Centre U",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "blurCenterV",
+      "name": "Blur Centre V",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "distortion",
+      "name": "Distortion Scale",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "weight",
+      "name": "Weight",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [],
+  "parameters": [
+    {
+      "id": "exposure",
+      "name": "Exposure",
+      "displayNameKey": "PostProcess.Parameter.Exposure",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "saturation",
+      "name": "Saturation",
+      "displayNameKey": "PostProcess.Parameter.Saturation",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "contrast",
+      "name": "Contrast",
+      "displayNameKey": "PostProcess.Parameter.Contrast",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "tintR",
+      "name": "Tint R",
+      "displayNameKey": "PostProcess.Parameter.TintR",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "tintG",
+      "name": "Tint G",
+      "displayNameKey": "PostProcess.Parameter.TintG",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "tintB",
+      "name": "Tint B",
+      "displayNameKey": "PostProcess.Parameter.TintB",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "vignette",
+      "name": "Vignette",
+      "displayNameKey": "PostProcess.Parameter.Vignette",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "aberration",
+      "name": "Chromatic Aberration",
+      "displayNameKey": "PostProcess.Parameter.Aberration",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "flashR",
+      "name": "Flash R",
+      "displayNameKey": "PostProcess.Parameter.FlashR",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "flashG",
+      "name": "Flash G",
+      "displayNameKey": "PostProcess.Parameter.FlashG",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "flashB",
+      "name": "Flash B",
+      "displayNameKey": "PostProcess.Parameter.FlashB",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "radialBlur",
+      "name": "Radial Blur",
+      "displayNameKey": "PostProcess.Parameter.RadialBlur",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "blurCenterU",
+      "name": "Blur Centre U",
+      "displayNameKey": "PostProcess.Parameter.BlurCenterU",
+      "type": "float",
+      "defaultValue": 0.5
+    },
+    {
+      "id": "blurCenterV",
+      "name": "Blur Centre V",
+      "displayNameKey": "PostProcess.Parameter.BlurCenterV",
+      "type": "float",
+      "defaultValue": 0.5
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom",
+      "displayNameKey": "PostProcess.Parameter.Bloom",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "distortion",
+      "name": "Distortion Scale",
+      "displayNameKey": "PostProcess.Parameter.Distortion",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "weight",
+      "name": "Weight",
+      "displayNameKey": "PostProcess.Parameter.Weight",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "falloffStart",
+      "name": "Falloff Start",
+      "displayNameKey": "PostProcess.Parameter.FalloffStart",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "falloffEnd",
+      "name": "Falloff End",
+      "displayNameKey": "PostProcess.Parameter.FalloffEnd",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "screenFalloff",
+      "name": "Screen Falloff",
+      "displayNameKey": "PostProcess.Parameter.ScreenFalloff",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "autoBlurCenter",
+      "name": "Blur Centre at Effect",
+      "displayNameKey": "PostProcess.Parameter.AutoBlurCenter",
+      "type": "bool",
+      "defaultValue": true
+    },
+    {
+      "id": "priority",
+      "name": "Priority",
+      "displayNameKey": "PostProcess.Parameter.Priority",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "displayNameKey": "PostProcess.Parameter.Mode",
+      "type": "enum:5c7e0112-0000-4a11-9d00-0000000000e1",
+      "defaultValue": 0
+    }
+  ]
+}

@@ -659,6 +659,8 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
   if (result != Result::Ok) return result;
   if (impl_->rootForced) return Result::NotReady;
+  // The Post Process falloffs use the owner even when no node reads the Owner Matrix.
+  if (width == 16) impl_->ownerMatrix = converted;
   return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), width) : Result::NotReady;
 }
 

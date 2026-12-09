@@ -8,7 +8,9 @@
 namespace liberafx {
 
 enum class NamedIoKind : std::uint8_t {
-    InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix
+    InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix,
+    // #112: a Post Process Screen's values or control rows (16 lanes); read by the runtime, never published.
+    PostProcess
 };
 
 struct NamedIoPort final {
@@ -54,6 +56,9 @@ public:
     Result resetBindings() noexcept;
     Result setProperty(const char* name, const double* values, std::size_t width) noexcept;
     Result setOwnerMatrix(const double* values, std::size_t width) noexcept;
+    // #112: the Post Process Screens' current rows, 32 doubles each (16 values, then 16 control lanes), in
+    // compile order. count = how many Screens; out may be null to ask only for the count.
+    Result postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept;
     // Must be called after initial input/binding setup. Calling it again is
     // idempotent; restart requires reinitializing the instance and resetting or replacing this facade.
     Result start(double time, const std::uint8_t* onStartNodeId,

@@ -21,7 +21,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(LiberaInstance instanc
     for (auto index = std::size_t{}; index < count; ++index)
     {
       auto port = liberafx::ProgramGameIoPort{};
-      if (!native->owner->program.gameIoPort(index, port) || port.kind > 4)
+      if (!native->owner->program.gameIoPort(index, port) || port.kind > 5)
       {
         return LIBERA_INVALID_BINARY;
       }

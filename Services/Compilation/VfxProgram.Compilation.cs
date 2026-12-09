@@ -88,6 +88,9 @@ public sealed partial class VfxProgram
         graph = TemporalValueSchema.Lower(graph);
         var lifeNodeId = graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime")?.Id;
         var (loweredGameIo, gameIoPorts) = GameIoSchema.Lower(graph);
+        var (loweredPostProcess, postProcessPorts) = PostProcessLowering.Lower(loweredGameIo);
+        loweredGameIo = loweredPostProcess;
+        gameIoPorts = [.. gameIoPorts, .. postProcessPorts];
         graph = LowerLifecycle(loweredGameIo, lifeNodeId is not null);
 #if LIBERAFX_CONVERTER
         GraphTypeDiagnostics.Validate(graph);
@@ -110,6 +113,7 @@ public sealed partial class VfxProgram
         graph = matrixLowering.Graph;
         gameIoPorts = gameIoPorts.Select(port =>
         {
+            if (port.RuntimeNodeIds is not null) return port;
             if (port.Width != 16) return port with { RuntimeNodeIds = [port.NodeId] };
             if (!matrixLowering.Outputs.TryGetValue((port.NodeId, "value"), out var outputs) ||
                 outputs.Count != 4)

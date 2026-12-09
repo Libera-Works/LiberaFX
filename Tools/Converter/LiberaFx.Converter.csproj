@@ -34,6 +34,7 @@
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\SpawnInputMatrixLowering.cs" Link="Models\SpawnInputMatrixLowering.cs" />
     <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
     <Compile Include="..\..\Services\Compilation\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
     <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />

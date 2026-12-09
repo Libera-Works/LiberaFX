@@ -325,7 +325,7 @@ public static class SpawnableGroupPackageBinary
         WriteCount(writer, ports.Count);
         foreach (var port in ports)
         {
-            if ((byte)port.Kind > (byte)GameIoPortKind.OwnerMatrix || port.Width is < 0 or > 16)
+            if ((byte)port.Kind > (byte)GameIoPortKind.PostProcess || port.Width is < 0 or > 16)
                 throw new InvalidDataException("Invalid Game I/O descriptor.");
             WriteGuid(writer, port.NodeId);
             WriteString(writer, port.Name);
@@ -349,7 +349,7 @@ public static class SpawnableGroupPackageBinary
             var nodeId = ReadGuid(reader);
             var name = ReadString(reader);
             var kind = reader.ReadByte();
-            if (kind > (byte)GameIoPortKind.OwnerMatrix) throw new InvalidDataException("Invalid Game I/O port kind.");
+            if (kind > (byte)GameIoPortKind.PostProcess) throw new InvalidDataException("Invalid Game I/O port kind.");
             var width = reader.ReadInt32();
             if (width is < 0 or > 16) throw new InvalidDataException("Invalid Game I/O port width.");
             var isColor = ReadBoolean(reader);

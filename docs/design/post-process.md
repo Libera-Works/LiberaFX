@@ -8,10 +8,11 @@ packages and engine glue do not change shape after RC.
 
 ## 1. Two cards
 
-Both are Render Graph renderer cards (node JSON `rendererCards`), so they come from the definitions like every
-other card.
+The Distortion card is a Render Graph renderer card (node JSON `rendererCards`). The Screen is effect-wide, so it is
+an Effect Graph node, **Post Process Screen** (`PostProcessScreen`), at the top of the Effect Graph only (revised
+2026-12-10; a Direct Draw card would have needed a particle to carry it).
 
-### 1.1 Screen card (one per effect place, not per particle)
+### 1.1 Screen node (effect-wide, at most 16 per effect)
 
 Effect-wide values, evaluated on the CPU each frame from the card's inputs (signals, curves, Scalability):
 
@@ -50,21 +51,23 @@ Particles and ribbons draw into a screen **distortion buffer** instead of colour
 
 ## 2. Engine ABI
 
-The runtime merges every Screen card that draws in a view into **one block per view per frame** (§3). The engine
-reads it after the effects step, alongside the view's camera:
+Engines usually play many effect hosts, so the runtime gives each host's Screens for one camera and merges
+everything once per view (§3):
 
 ```
-libera_effect_world_post_process(world, const float cameraToWorld[16], float fovY, float aspect,
-                                 float out[16], uint32_t* activeCount)
-libera_spawnable_host_post_process(host, const float cameraToWorld[16], float fovY, float aspect,
-                                   float out[16], uint32_t* activeCount)
+libera_spawnable_host_post_process_entries(host, const double cameraToWorld[16], double fovY, double aspect,
+                                           LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count)
+libera_post_process_merge(const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active)
 ```
 
-- The view is the camera the engine draws with, passed in the same layout as `libera_render_graph_set_view`
-  (the runtime has no view names; one call per drawing camera). The camera gives the distance falloff, the
+- The view is the camera the engine draws with, in the same layout as `libera_render_graph_set_view` (the runtime
+  has no view names; one call per drawing camera). With the host's Owner Matrix it gives the distance falloff, the
   screen falloff (frustum from `fovY`, `aspect`) and the projected radial blur centre.
-- The Screen card's 16 parameters, weight, falloffs, priority and mode are effect-graph values, evaluated by the
-  host step like the Direct Draw matrix rows; the call only merges them (§3).
+- `LiberaPostProcessEntry` = 16 floats (values), weight (falloffs applied), priority, mode, reserved (80 bytes).
+- How the values travel (implemented 2026-12-10): the compiler lowers each Screen to eight FloatX4 rows and two
+  Game I/O ports of kind 5 **PostProcess** (`__LFX_POST_PROCESS.<n>.values`, `.control`; the prefix is reserved).
+  control = (weight, falloff start, falloff end, screen falloff) (priority, mode, blur centre at effect, 0) (0) (0).
+  The root program evaluates them every step like any value; PostProcess ports never raise Game I/O events.
 
 - `out` = the 16 parameters of §1.1 after merging (neutral when `activeCount` is 0, so the engine can skip the pass).
 - The block layout is version 1 of the post-process contract; new parameters go after index 15 in a larger block
@@ -102,5 +105,7 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 
 ## 5. Later (implementation)
 
-Card definitions and compiler; core merge and C ABI; distortion `.lsl` module; Unreal → Godot → Unity glue;
-samples (shock wave, hit flash); docs EN/JA, MCP, tests.
+- [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
+- [ ] Distortion card and the `.lsl` composite module.
+- [ ] Unreal → Godot → Unity glue (Screen block, distortion buffer and composite).
+- [ ] Samples (shock wave, hit flash); MCP notes for the engines' passes.

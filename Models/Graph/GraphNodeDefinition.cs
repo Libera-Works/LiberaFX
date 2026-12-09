@@ -367,6 +367,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000109")] = "RotatePoint",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010a")] = "TranslatePoint",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010b")] = "OwnerMatrix",
+        [Guid.Parse("5c7e0112-0000-4a11-9d00-000000000001")] = "PostProcessScreen",
         [Guid.Parse("b17b0000-0000-4000-8000-000000000102")] = "CurrentCamera",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010d")] = "MatrixAxes",
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000001")] = "RenderView",
@@ -694,7 +695,7 @@ public sealed record GraphNodeDefinition(
                 !(BuiltInIds.TryGetValue(node.TypeId, out var builtInKind) &&
                   (GroupBoundarySchema.IsOutput(new GraphNodeKind(builtInKind)) ||
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
-                       "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
+                       "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
                        "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))

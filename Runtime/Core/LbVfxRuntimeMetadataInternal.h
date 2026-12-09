@@ -72,14 +72,14 @@ inline auto validGameIoMetadata(const std::uint8_t *data, std::size_t size,
     auto bindingCount = record[67];
     auto nameLength = read16(record + 68);
     auto matrix = width == 16;
-    if (kind > 4 || isColor > 1 || nameLength == 0 ||
+    if (kind > 5 || isColor > 1 || nameLength == 0 ||
         nameLength > 128 || read16(record + 70) != 0 ||
         bindingCount != (matrix ? 4 : 1) ||
         (kind == 1 || kind == 3
              ? width != 0 || isColor != 0 || bindingCount != 1
              : (matrix ? kind == 1 || kind == 3 || isColor != 0
                        : width < 1 || width > 4 || (isColor && width != 4)) ||
-                   (kind == 4 && !matrix))) {
+                   ((kind == 4 || kind == 5) && !matrix))) {
       return false;
     }
     auto nameOffset = cursor + currentRecordSize;

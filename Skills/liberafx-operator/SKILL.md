@@ -401,6 +401,15 @@ and refreshes the graph context before the next shared message.
   material to the renderer's Material pin. Flipbook/sprite animation is read
   by the material from system channels; do not try to wire textures straight
   into a renderer.
+- **Post Process Screen** (`PostProcessScreen`, #112) changes the whole screen
+  while the effect plays. Put it at the top of the Effect Graph only (not in
+  groups, particles or spawned groups; at most 16). Its Float inputs are
+  changes from neutral (0 = nothing): `exposure`, `saturation`, `contrast`,
+  `tintR/G/B`, `vignette`, `aberration`, `flashR/G/B`, `radialBlur`,
+  `blurCenterU/V`, `bloom`, `distortion`, plus `weight`; wire curves or time
+  into them. Params `falloffStart`/`falloffEnd` (metres from the camera),
+  `screenFalloff`, `autoBlurCenter`, `priority`, `mode` (0 Blend, 1 Override).
+  The engines do not apply it yet: say so when a user asks to see it.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

@@ -307,6 +307,9 @@ struct SpawnableHost::Impl final {
   double time = -1;
   double rootAge = 0;
   CoordinateBasis coordinateBasis{};
+  // #112: the last Owner Matrix in effect space (identity until the host sets one); its translation is the
+  // origin the Post Process falloffs measure from.
+  std::array<double, 16> ownerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
   // Its own lingering wind (§4.6), so Linger also works in the preview.

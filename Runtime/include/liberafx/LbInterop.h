@@ -981,6 +981,26 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, const uint8_t userSignalNodeId[16]);
+/* #112 Post Process (docs/design/post-process.md): one Post Process Screen as seen by one camera. values = the 16
+   parameters (deltas; 12-13 the blur centre in screen UV), weight already includes the distance and screen
+   falloffs, mode 0 Blend / 1 Override. */
+typedef struct LiberaPostProcessEntry {
+    float values[16];
+    float weight;
+    int32_t priority;
+    uint32_t mode;
+    uint32_t reserved;
+} LiberaPostProcessEntry;
+/* The root Post Process Screens for one drawing camera: cameraToWorld as for libera_render_graph_set_view (host
+   convention), fovY the vertical field of view in radians, aspect = width / height. *count is always set;
+   LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). At most 16 Screens. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(
+    LiberaSpawnableHostHandle host, const double cameraToWorld[16], double fovY, double aspect,
+    LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count);
+/* Merges every effect's entries for one view into the 16-float block (priority, Override / Blend, sum or max,
+   clamped). out is neutral and *active 0 when nothing takes part, so the engine can skip the pass. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge(
+    const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_root_value(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16], LiberaValue* outValue);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_child_value(

@@ -23,6 +23,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldKinds.cpp
     Core/LbWorldFieldSdf.cpp
     Core/LbPostProcess.cpp
+    Core/LbSpawnableHostPostProcess.cpp
     Core/LbPointSetFreeze.cpp
     Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
@@ -91,6 +92,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/CpuParticles/LbInteropCpuParticles.cpp Core/LbInteropPointSetCurve.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropMetaball.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropPostProcess.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Integrations/Unity/Native/LiberaGpuVerificationHostInterop.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
