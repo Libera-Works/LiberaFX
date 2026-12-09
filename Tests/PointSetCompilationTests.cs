@@ -85,7 +85,62 @@ internal static class PointSetCompilationTests
             EngineMesh(true, bones: true);
             EngineMesh(false, morph: true);
             WeightedSurface();
-            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs and Point Set Weight passed.");
+            ProceduralSpline();
+            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight and the Procedural Spline curve passed.");
+
+            // #105 Procedural Spline: a closed Catmull-Rom circle (radius 2, eight knots in the XZ plane) as the source.
+            // Surface sampling picks segments by length, so the burst lies on the circle and goes all the way round.
+            void ProceduralSpline()
+            {
+                var attributes = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+                var child = attributes.ChildGraph!;
+                var model = child.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+                var definition = GraphNodeDefinition.Find(new(PointSetTable.ProceduralSplineKind))!;
+                var knots = "[" + string.Join(",", Enumerable.Range(0, 8).Select(i =>
+                    FormattableString.Invariant($"{{\"position\":[{2 * Math.Cos(i * Math.PI / 4):R},0,{2 * Math.Sin(i * Math.PI / 4):R}]}}"))) + "]";
+                var spline = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Ring", 0, 0, definition.PortType, definition.PortCategory,
+                    Parameters: [new("closed", "bool", JsonSerializer.SerializeToElement(true)), new("knots", "string", JsonSerializer.SerializeToElement(knots))]);
+                child = child with
+                {
+                    Nodes = [.. child.Nodes.Where(node => node.Id != model.Id), spline],
+                    Connections = child.Connections.Select(edge => edge.SourceNodeId == model.Id ? edge with { SourceNodeId = spline.Id, SourcePortId = "points" } : edge).ToArray()
+                };
+                var curveGraph = graph with { Nodes = graph.Nodes.Select(node => node.Id == attributes.Id ? node with { ChildGraph = child } : node).ToArray() };
+                Require(PointSetTable.Extract(curveGraph).Sets.Single().Curve is { Type: ProceduralCurve.CatmullRom, Closed: true, KnotCount: 8 },
+                    "The Procedural Spline's curve is read with its defaults (Catmull-Rom) and Closed.");
+                var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(curveGraph));
+                Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+                var memory = Marshal.AllocHGlobal(80);
+                try
+                {
+                    Check(advance(host, 0, 0));
+                    var id = system.Id.ToByteArray(true);
+                    Check(count(host, id, out var alive));
+                    var quadrants = new int[4];
+                    for (uint index = 0; index < alive; ++index)
+                    {
+                        Check(particle(host, id, index, memory));
+                        var x = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8));
+                        var y = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16));
+                        var z = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 24));
+                        Require(Math.Abs(Math.Sqrt(x * x + z * z) - 2) < .03 && Math.Abs(y) < 1e-6, $"Particle {index} at ({x}, {y}, {z}) is on the circle.");
+                        ++quadrants[(x >= 0 ? 0 : 1) + (z >= 0 ? 0 : 2)];
+                    }
+                    Require(alive == 256 && quadrants.All(n => n > 40), $"The burst goes round the circle ({alive} alive; {string.Join(", ", quadrants)}).");
+                }
+                finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+                Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0,0]}]")), "at least two knots");
+                Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0]},{\"position\":[1,0,0]}]")), "needs three numbers");
+                Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "nope")), "not valid JSON");
+
+                static GraphSnapshot Replace(GraphSnapshot root, GraphNodeSnapshot node, string knots)
+                {
+                    var layer = root.Nodes.Single(item => item.Kind == GraphLayers.AttributeKind);
+                    var replaced = layer.ChildGraph! with { Nodes = layer.ChildGraph.Nodes.Select(item => item.Id == node.Id
+                        ? item with { Parameters = [new("knots", "string", JsonSerializer.SerializeToElement(knots))] } : item).ToArray() };
+                    return root with { Nodes = root.Nodes.Select(item => item.Id == layer.Id ? item with { ChildGraph = replaced } : item).ToArray() };
+                }
+            }
 
             // Point Set Weight: Position.y masked at 0.01 keeps the sphere's upper half (the equator ring excluded),
             // so every particle of the burst starts at y >= 0.

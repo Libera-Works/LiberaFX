@@ -103,8 +103,9 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
 // system of the scope (Particle Points), 3 an Engine Mesh (a u32-length asset identity the host
 // supplies the mesh for), 2 a topology (Topology Points): u8 source kind (0 a
 // 16-byte CPU system id, 1 a u32 Field index, 2 a u32 Point Set index), the rule
-// (readTopology) and a u32-length custom rule program; then its World Field tags. An empty
-// table means the scope has no Point Sets.
+// (readTopology) and a u32-length custom rule program; 5 a Procedural Spline (#105): u8 type (0 Bezier,
+// 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot (point_set::CurveKnot, effect space); then its World
+// Field tags. An empty table means the scope has no Point Sets.
 auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     sources.clear();
     gpu = false;
@@ -134,10 +135,33 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 4) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 5) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
+        if (kind == 5) {
+            auto knots = std::uint32_t{};
+            if (left < 2 || cursor[0] > 1 || cursor[1] > 1) return Result::InvalidBinary;
+            const auto type = static_cast<point_set::CurveType>(cursor[0]);
+            const auto closed = cursor[1] == 1;
+            cursor += 2;
+            left -= 2;
+            if (!readU32(cursor, left, knots) || knots < 2 || knots > point_set::kMaxCurveKnots ||
+                left < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
+            std::vector<point_set::CurveKnot> values(knots);
+            std::memcpy(values.data(), cursor, std::size_t{knots} * sizeof(point_set::CurveKnot));
+            cursor += std::size_t{knots} * sizeof(point_set::CurveKnot);
+            left -= std::size_t{knots} * sizeof(point_set::CurveKnot);
+            auto source = std::make_unique<PointSetSource>();
+            auto curve = std::make_shared<point_set::PointSet>();
+            if (const auto status = curve->configureCurve(values.data(), knots, type, closed); status != Result::Ok)
+                return status == Result::NonFinite ? Result::InvalidBinary : status;
+            source->curve = true;
+            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (const auto status = source->adopt(std::move(curve)); status != Result::Ok) return status;
+            sources.push_back(std::move(source));
+            continue;
+        }
         if (kind == 3 || kind == 4) {
             // Engine Mesh (3) or Skeletal Mesh (4): a u32-length UTF-8 asset identity; empty until the host
             // supplies the mesh (and, for a skeletal mesh, its skin and each pose).
@@ -250,7 +274,7 @@ auto PointSetLibrary::refresh(double time) -> Result {
         }
     if (time == lastTime) return Result::Ok;
     for (auto& source : sources) {
-        if (source->particles || source->topology || source->engineMesh) continue;
+        if (source->particles || source->topology || source->engineMesh || source->curve) continue;
         auto changed = std::uint32_t{};
         auto status = libera_procedural_model_evaluate(source->model, &source->definition.model,
             source->definition.modifiers.data(), static_cast<std::uint32_t>(source->definition.modifiers.size()), time, &changed);

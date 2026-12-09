@@ -25,6 +25,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | Source | Points |
 | --- | --- |
 | **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
+| **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Particle Points** | The live particles of a CPU particle system in this effect, without triangles. Readers see the previous frame. |
 | **Topology Points** | The lines of a ◆ topology: every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
@@ -98,6 +99,26 @@ The shorter routes have their own samples:
 * `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
 * `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
+
+## Use a curve
+
+**Procedural Spline** makes a curve without an engine. Its points are the curve's knots, and its primitives are the segments between them.
+
+* **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.
+* **Closed:** adds the segment from the last knot back to the first.
+* **Knots:** a JSON list. Only `position` is required. Each knot can also have `arrive`, `leave`, `up` (the direction the curve's normal turns to there), `roll` (radians about the curve) and `scale`, for example `[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`.
+
+A segment is sampled by its length. **Point Set Sample** with **Surface** therefore spreads particles evenly along the whole curve. Reading the location returns these values:
+
+| Value | What it holds |
+| --- | --- |
+| **Position** | the point on the curve |
+| **Tangent** | the direction along the curve |
+| **Normal** | a direction across the curve that does not twist |
+| **UV0** | x: how far along the whole curve (0 to 1); y: how far along the segment |
+| **UV1** | x: the length from the start; y: the roll |
+
+Knot editing in the viewer, curves from the game engine, and nodes that move particles along a curve come later ([issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)).
 
 ## Use engine meshes
 

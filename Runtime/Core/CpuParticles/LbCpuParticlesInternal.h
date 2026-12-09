@@ -356,6 +356,8 @@ struct PointSetSource final {
     // Engine Mesh (#103): the asset identity the host supplies a mesh for (empty until it does).
     bool engineMesh = false;
     bool skinned = false; // a Skeletal Mesh (table kind 4)
+    // Procedural Spline (#105, table kind 5): a curve built once at load.
+    bool curve = false;
     std::string meshIdentity;
     std::uint64_t meshRevision = ~std::uint64_t{};
     // Tagged sets publish their points into the World Field (effect world, ids = index + 1).

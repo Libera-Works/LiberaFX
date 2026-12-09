@@ -1,0 +1,291 @@
+#include "liberafx/LbPointSet.h"
+#include <algorithm>
+#include <cmath>
+#include <new>
+
+// Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
+// an arc-length table of kCurveSteps equal-length steps a segment, and rotation-minimising frames.
+namespace liberafx::point_set {
+struct CurveData final {
+    CurveType type = CurveType::Bezier;
+    bool closed = false;
+    std::vector<std::array<double, 12>> controls; // a segment: P0, P1, P2, P3
+    std::vector<float> steps;                     // a segment: (kCurveSteps + 1) * 4 floats: t, transported normal
+    std::vector<double> upRoll, knotRoll, scale;  // a knot (scale: 3); upRoll aligns the frame with the knot's up
+    double twist = 0;                             // closed: transport angle left at the end, spread over the length
+};
+
+namespace {
+using V = std::array<double, 3>;
+constexpr auto kPi = 3.14159265358979323846;
+constexpr std::uint32_t kLengthSamples = 256;
+constexpr std::uint32_t kStepFloats = (kCurveSteps + 1) * 4;
+
+auto add(const V& a, const V& b) noexcept -> V { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
+auto sub(const V& a, const V& b) noexcept -> V { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+auto mul(const V& a, double s) noexcept -> V { return {a[0] * s, a[1] * s, a[2] * s}; }
+auto dot(const V& a, const V& b) noexcept { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+auto cross(const V& a, const V& b) noexcept -> V {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+auto length(const V& a) noexcept { return std::sqrt(dot(a, a)); }
+auto normalized(const V& a, const V& fallback) noexcept -> V {
+    const auto l = length(a);
+    return l > 1e-12 && std::isfinite(l) ? mul(a, 1 / l) : fallback;
+}
+// The part of v perpendicular to unit axis t, normalised; any perpendicular when v is parallel to t.
+auto perpendicular(const V& v, const V& t) noexcept -> V {
+    const auto p = sub(v, mul(t, dot(v, t)));
+    if (length(p) > 1e-9) return normalized(p, p);
+    const V other = std::abs(t[1]) < .9 ? V{0, 1, 0} : V{1, 0, 0};
+    return normalized(sub(other, mul(t, dot(other, t))), V{1, 0, 0});
+}
+auto rotate(const V& v, const V& axis, double angle) noexcept -> V { // Rodrigues, unit axis
+    const auto c = std::cos(angle), s = std::sin(angle);
+    return add(add(mul(v, c), mul(cross(axis, v), s)), mul(axis, dot(axis, v) * (1 - c)));
+}
+auto signedAngle(const V& from, const V& to, const V& axis) noexcept {
+    return std::atan2(dot(cross(from, to), axis), dot(from, to));
+}
+auto point(const std::array<double, 12>& c, double t) noexcept -> V {
+    const auto u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+    return {b0 * c[0] + b1 * c[3] + b2 * c[6] + b3 * c[9], b0 * c[1] + b1 * c[4] + b2 * c[7] + b3 * c[10],
+        b0 * c[2] + b1 * c[5] + b2 * c[8] + b3 * c[11]};
+}
+auto derivative(const std::array<double, 12>& c, double t) noexcept -> V {
+    const auto u = 1 - t, d0 = 3 * u * u, d1 = 6 * u * t, d2 = 3 * t * t;
+    V out{};
+    for (auto lane = 0u; lane < 3; ++lane)
+        out[lane] = d0 * (c[3 + lane] - c[lane]) + d1 * (c[6 + lane] - c[3 + lane]) + d2 * (c[9 + lane] - c[6 + lane]);
+    return out;
+}
+// Unit direction of travel. Where the derivative vanishes (a tangent of zero length at a knot) a nearby one is used,
+// then the chord, then +Z.
+auto tangent(const std::array<double, 12>& c, double t) noexcept -> V {
+    auto d = derivative(c, t);
+    if (length(d) > 1e-12) return normalized(d, d);
+    d = derivative(c, std::clamp(t < .5 ? t + 1e-3 : t - 1e-3, 0.0, 1.0));
+    if (length(d) > 1e-12) return normalized(d, d);
+    return normalized(V{c[9] - c[0], c[10] - c[1], c[11] - c[2]}, V{0, 0, 1});
+}
+// Double reflection (Wang et al. 2008): carries normal n from (p0, t0) to (p1, t1) with minimal rotation.
+auto transport(const V& n, const V& p0, const V& t0, const V& p1, const V& t1) noexcept -> V {
+    const auto v1 = sub(p1, p0);
+    const auto c1 = dot(v1, v1);
+    auto r = n, t = t0;
+    if (c1 > 1e-18) {
+        r = sub(n, mul(v1, 2 / c1 * dot(v1, n)));
+        t = sub(t0, mul(v1, 2 / c1 * dot(v1, t0)));
+    }
+    const auto v2 = sub(t1, t);
+    const auto c2 = dot(v2, v2);
+    if (c2 > 1e-18) r = sub(r, mul(v2, 2 / c2 * dot(v2, r)));
+    return perpendicular(r, t1);
+}
+auto vec(const float* f) noexcept -> V { return {f[0], f[1], f[2]}; }
+}
+
+auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept -> Result {
+    if (!knots || count < 2 || count > kMaxCurveKnots ||
+        (type != CurveType::Bezier && type != CurveType::CatmullRom))
+        return Result::InvalidArgument;
+    for (auto k = 0u; k < count; ++k) {
+        const auto* f = &knots[k].position[0];
+        for (auto i = 0u; i < 16; ++i) if (!std::isfinite(f[i])) return Result::NonFinite;
+    }
+    try {
+        auto data = std::make_shared<CurveData>();
+        data->type = type;
+        data->closed = closed;
+        const auto segments = closed ? count : count - 1;
+        auto position = [&](std::int64_t k) { return vec(knots[(k % count + count) % count].position); };
+        data->controls.resize(segments);
+        for (auto s = 0u; s < segments; ++s) {
+            const auto a = position(s), b = position(s + 1);
+            V p1, p2;
+            if (type == CurveType::Bezier) {
+                p1 = add(a, vec(knots[s].leave));
+                p2 = add(b, vec(knots[(s + 1) % count].arrive));
+            } else {
+                // Centripetal Catmull-Rom (alpha 0.5); open ends mirror their neighbour.
+                const auto prev = closed || s > 0 ? position(std::int64_t{s} - 1) : sub(mul(a, 2), b);
+                const auto next = closed || s + 2 < count ? position(s + 2) : sub(mul(b, 2), a);
+                const auto d12 = std::sqrt(length(sub(b, a)));
+                if (d12 < 1e-9) { p1 = a; p2 = b; }
+                else {
+                    auto d01 = std::sqrt(length(sub(a, prev))), d23 = std::sqrt(length(sub(next, b)));
+                    if (d01 < 1e-9) d01 = d12;
+                    if (d23 < 1e-9) d23 = d12;
+                    const auto m1 = mul(add(sub(mul(sub(a, prev), 1 / d01), mul(sub(b, prev), 1 / (d01 + d12))),
+                        mul(sub(b, a), 1 / d12)), d12);
+                    const auto m2 = mul(add(sub(mul(sub(b, a), 1 / d12), mul(sub(next, a), 1 / (d12 + d23))),
+                        mul(sub(next, b), 1 / d23)), d12);
+                    p1 = add(a, mul(m1, 1.0 / 3));
+                    p2 = sub(b, mul(m2, 1.0 / 3));
+                }
+            }
+            auto& c = data->controls[s];
+            for (auto lane = 0u; lane < 3; ++lane) {
+                c[lane] = a[lane]; c[3 + lane] = p1[lane]; c[6 + lane] = p2[lane]; c[9 + lane] = b[lane];
+            }
+        }
+        // Arc length: a dense polyline a segment, inverted at kCurveSteps equal lengths.
+        auto candidate = std::make_shared<Geometry>();
+        data->steps.resize(std::size_t{segments} * kStepFloats);
+        std::vector<double> run(kLengthSamples + 1);
+        for (auto s = 0u; s < segments; ++s) {
+            const auto& c = data->controls[s];
+            auto previous = point(c, 0);
+            run[0] = 0;
+            for (auto k = 1u; k <= kLengthSamples; ++k) {
+                const auto p = point(c, double(k) / kLengthSamples);
+                run[k] = run[k - 1] + length(sub(p, previous));
+                previous = p;
+            }
+            const auto segmentLength = run[kLengthSamples];
+            if (!std::isfinite(segmentLength)) return Result::NonFinite;
+            auto* step = data->steps.data() + std::size_t{s} * kStepFloats;
+            for (auto j = 0u; j <= kCurveSteps; ++j) {
+                auto t = double(j) / kCurveSteps;
+                if (segmentLength > 1e-12 && j > 0 && j < kCurveSteps) {
+                    const auto target = segmentLength * j / kCurveSteps;
+                    const auto k = static_cast<std::uint32_t>(std::upper_bound(run.begin(), run.end(), target) - run.begin()) - 1;
+                    const auto span = run[k + 1] - run[k];
+                    t = (k + (span > 0 ? (target - run[k]) / span : 0)) / kLengthSamples;
+                }
+                step[j * 4] = static_cast<float>(t);
+            }
+            candidate->area += segmentLength;
+            candidate->areaEnd.push_back(candidate->area);
+            candidate->triangles.push_back({s, (s + 1) % count, (s + 1) % count});
+        }
+        // Frames: transport the effect's up along every step end, segment after segment.
+        const auto& first = data->controls[0];
+        auto t0 = tangent(first, 0);
+        auto normal = perpendicular(V{0, 1, 0}, t0);
+        const auto start = normal;
+        auto p0 = point(first, 0);
+        for (auto s = 0u; s < segments; ++s) {
+            auto* step = data->steps.data() + std::size_t{s} * kStepFloats;
+            for (auto j = 0u; j <= kCurveSteps; ++j) {
+                const auto t = double(step[j * 4]);
+                const auto p = point(data->controls[s], t);
+                const auto t1 = tangent(data->controls[s], t);
+                normal = transport(normal, p0, t0, p, t1);
+                p0 = p; t0 = t1;
+                for (auto lane = 0u; lane < 3; ++lane) step[j * 4 + 1 + lane] = static_cast<float>(normal[lane]);
+            }
+        }
+        if (closed) data->twist = signedAngle(normal, start, tangent(first, 0));
+        // Knot rolls: the angle from the (twist-corrected) transported normal to the knot's up, plus its roll.
+        data->upRoll.resize(count);
+        data->knotRoll.resize(count);
+        data->scale.resize(std::size_t{count} * 3);
+        const auto total = candidate->area;
+        for (auto k = 0u; k < count; ++k) {
+            const auto last = !closed && k == count - 1;
+            const auto s = last ? segments - 1 : k;
+            const auto* step = data->steps.data() + std::size_t{s} * kStepFloats + (last ? kCurveSteps * 4 : 0);
+            const auto t = tangent(data->controls[s], step[0]);
+            const auto along = (last ? candidate->area : (s ? candidate->areaEnd[s - 1] : 0.0));
+            const auto n = rotate(perpendicular(V{step[1], step[2], step[3]}, t), t,
+                total > 0 ? data->twist * along / total : 0.0);
+            const auto up = vec(knots[k].up);
+            data->upRoll[k] = length(up) > 1e-12 && length(sub(up, mul(t, dot(up, t)))) > 1e-9
+                ? signedAngle(n, perpendicular(up, t), t) : 0.0;
+            data->knotRoll[k] = knots[k].roll;
+            for (auto lane = 0u; lane < 3; ++lane) data->scale[std::size_t{k} * 3 + lane] = knots[k].scale[lane];
+        }
+        // Point columns describe the knots: position, frame normal and tangent, global u in UV0.x, white.
+        candidate->points = count;
+        candidate->columns.resize(static_cast<std::size_t>(Attribute::BuiltInCount));
+        for (auto column = 0u; column < candidate->columns.size(); ++column) {
+            candidate->columns[column].width = builtInWidth(static_cast<Attribute>(column));
+            candidate->columns[column].values.assign(std::size_t{candidate->columns[column].width} * count, 0.0f);
+        }
+        candidate->curve = data;
+        // The knot columns read frames, so the geometry goes in first; nothing below can fail.
+        auto& columns = candidate->columns;
+        geometry_ = candidate;
+        pose_.reset();
+        morphWeights_.reset();
+        weights_.reset();
+        for (auto k = 0u; k < count; ++k) {
+            CurveFrame frame;
+            const auto last = !closed && k == count - 1;
+            curveFrame(Location{0, Domain::Primitive, last ? segments - 1 : k, last ? 1.0f : 0.0f, 0}, frame);
+            for (auto lane = 0u; lane < 3; ++lane) {
+                columns[0].values[k * 3 + lane] = knots[k].position[lane];
+                columns[1].values[k * 3 + lane] = static_cast<float>(frame.normal[lane]);
+                columns[2].values[k * 4 + lane] = static_cast<float>(frame.tangent[lane]);
+            }
+            columns[2].values[k * 4 + 3] = 1;
+            columns[3].values[k * 2] = static_cast<float>(frame.curveU);
+            std::fill_n(columns[5].values.begin() + k * 4, 4, 1.0f);
+        }
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::curveLocation(std::uint32_t set, double u, Location& output) const noexcept -> Result {
+    const auto& g = *geometry_;
+    if (!g.curve) return Result::InvalidArgument;
+    if (!std::isfinite(u)) return Result::NonFinite;
+    u = g.curve->closed ? u - std::floor(u) : std::clamp(u, 0.0, 1.0);
+    const auto target = u * g.area;
+    const auto segments = static_cast<std::uint32_t>(g.areaEnd.size());
+    auto segment = static_cast<std::uint32_t>(std::upper_bound(g.areaEnd.begin(), g.areaEnd.end(), target) - g.areaEnd.begin());
+    segment = std::min(segment, segments - 1);
+    const auto begin = segment ? g.areaEnd[segment - 1] : 0.0, span = g.areaEnd[segment] - begin;
+    output = Location{set, Domain::Primitive, segment,
+        static_cast<float>(span > 0 ? std::clamp((target - begin) / span, 0.0, 1.0) : 0.0), 0};
+    return Result::Ok;
+}
+
+auto PointSet::curveFrame(const Location& location, CurveFrame& output) const noexcept -> Result {
+    const auto& g = *geometry_;
+    if (!g.curve) return Result::InvalidArgument;
+    const auto& curve = *g.curve;
+    const auto segments = static_cast<std::uint32_t>(curve.controls.size());
+    auto segment = location.index;
+    double u = location.u;
+    if (location.domain == Domain::Point) {
+        // A knot: the start of its segment, or the end of the last one on an open curve.
+        if (segment >= g.points) { output = CurveFrame{}; return Result::Ok; }
+        if (segment >= segments) { segment = segments - 1; u = 1; } else u = 0;
+    } else if (segment >= segments) { output = CurveFrame{}; return Result::Ok; }
+    if (!std::isfinite(u)) return Result::NonFinite;
+    u = std::clamp(u, 0.0, 1.0);
+    const auto* step = curve.steps.data() + std::size_t{segment} * kStepFloats;
+    const auto x = u * kCurveSteps;
+    const auto j = std::min(static_cast<std::uint32_t>(x), kCurveSteps - 1);
+    const auto f = x - j;
+    const auto t = step[j * 4] + (double(step[j * 4 + 4]) - step[j * 4]) * f;
+    const auto& c = curve.controls[segment];
+    const auto position = point(c, t);
+    const auto tan = tangent(c, t);
+    V n{};
+    for (auto lane = 0u; lane < 3; ++lane)
+        n[lane] = step[j * 4 + 1 + lane] + (double(step[j * 4 + 5 + lane]) - step[j * 4 + 1 + lane]) * f;
+    n = perpendicular(n, tan);
+    const auto begin = segment ? g.areaEnd[segment - 1] : 0.0;
+    const auto along = begin + (g.areaEnd[segment] - begin) * u;
+    const auto a = segment, b = (segment + 1) % g.points;
+    const auto upDelta = std::remainder(curve.upRoll[b] - curve.upRoll[a], 2 * kPi);
+    const auto roll = curve.upRoll[a] + upDelta * u + curve.knotRoll[a] + (curve.knotRoll[b] - curve.knotRoll[a]) * u;
+    n = rotate(n, tan, roll + (g.area > 0 ? curve.twist * along / g.area : 0.0));
+    const auto binormal = cross(tan, n);
+    for (auto lane = 0u; lane < 3; ++lane) {
+        output.position[lane] = position[lane];
+        output.tangent[lane] = tan[lane];
+        output.normal[lane] = n[lane];
+        output.binormal[lane] = binormal[lane];
+        output.scale[lane] = curve.scale[a * 3 + lane] + (curve.scale[b * 3 + lane] - curve.scale[a * 3 + lane]) * u;
+    }
+    output.roll = roll;
+    output.length = along;
+    output.curveU = g.area > 0 ? along / g.area : 0.0;
+    return Result::Ok;
+}
+}

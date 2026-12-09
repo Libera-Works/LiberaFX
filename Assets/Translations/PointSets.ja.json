@@ -56,5 +56,12 @@
   "PointSet.WeightHigh": "High（重み 1）",
   "PointSet.Help.Weight": "点ごとに選ばれやすさを変えます。各点の重みは、選んだアトリビュートのチャンネルを Low で 0、High で 1 に変換した値です。三角形の重みは、面積 × 3 つの角の重みの平均です。Low と High を同じ値にするとマスクになり、その値以上の点だけから出ます。例: Procedural Model → Point Set Weight（色・R・0.5・0.5）→ Point Set Output で、赤い部分だけから出ます。すべての重みが 0 のときは、重みなしと同じに選びます。Skeletal Mesh では基本ポーズの値で重みを決めます。 ボーン（Skeletal Mesh のみ）: 指定したボーンへのスキンウェイトが重みになります。たとえば Hand_L* で、キャラクターの一部分から出せます。",
   "PointSet.Attribute.Bones": "ボーン（スキンウェイト）",
-  "PointSet.Bones": "ボーン（カンマ区切り。名前* で前方一致）"
+  "PointSet.Bones": "ボーン（カンマ区切り。名前* で前方一致）",
+  "PointSet.Node.ProceduralSpline": "Procedural Spline",
+  "PointSet.Help.ProceduralSpline": "ここで編集する曲線です。エンジンがなくても使えます。Catmull-Rom はすべての点を通り、Bezier は各 knot の Arrive / Leave のハンドルを使います。Points は knot、Primitives はセグメントです。セグメントは長さで選ばれるので、Point Set Sample（Surface）を使うと曲線に沿って均等に粒が並びます。位置（Location）で Position、Normal、Tangent を読むと、曲線上の点と向きが得られます。UV0 は（曲線全体での u、セグメント内の u）、UV1 は（始点からの長さ、ロール）です。Knots は {position, arrive, leave, up, roll, scale} の JSON の配列で、必要なのは position だけです。",
+  "PointSet.CurveType": "曲線",
+  "PointSet.CurveType.CatmullRom": "Catmull-Rom（点を通る）",
+  "PointSet.CurveType.Bezier": "Bezier（ハンドル付き）",
+  "PointSet.Closed": "閉じる",
+  "PointSet.Knots": "Knots"
 }

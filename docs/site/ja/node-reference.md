@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 339 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 340 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -62,7 +62,7 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Set (6)](#family-group-point-sets)
+  - [Point Set (7)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3438,6 +3438,18 @@ title: 標準ノード図鑑
 - **出力:** 点 `points`: `Model`
 - **設定と既定値:**
   - CPU パーティクルシステム `system` (`string`): `""`
+
+<span id="node-pointsetproceduralspline"></span>
+#### Procedural Spline
+
+`PointSetProceduralSpline` — ここで編集する曲線です。エンジンがなくても使えます。Catmull-Rom はすべての点を通り、Bezier は各 knot の Arrive / Leave のハンドルを使います。Points は knot、Primitives はセグメントです。セグメントは長さで選ばれるので、Point Set Sample（Surface）を使うと曲線に沿って均等に粒が並びます。位置（Location）で Position、Normal、Tangent を読むと、曲線上の点と向きが得られます。UV0 は（曲線全体での u、セグメント内の u）、UV1 は（始点からの長さ、ロール）です。Knots は {position, arrive, leave, up, roll, scale} の JSON の配列で、必要なのは position だけです。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - 曲線 `curveType` (`string`): `"catmullRom"`
+  - 閉じる `closed` (`bool`): `false`
+  - Knots `knots` (`string`): `"[{\"position\":[-2,0,0]},{\"position\":[-0.7,0.8,0]},{\"position\":[0.7,-0.8,0]},{\"position\":[2,0,0]}]"`
 
 <span id="node-pointsetskeletalmesh"></span>
 #### Skeletal Mesh

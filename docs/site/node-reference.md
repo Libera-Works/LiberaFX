@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 339 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 340 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -62,7 +62,7 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Sets (6)](#family-group-point-sets)
+  - [Point Sets (7)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3438,6 +3438,18 @@ This reference covers 339 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Points `points`: `Model`
 - **Settings and defaults:**
   - CPU Particle system `system` (`string`): `""`
+
+<span id="node-pointsetproceduralspline"></span>
+#### Procedural Spline
+
+`PointSetProceduralSpline` — A curve you edit here, with no engine needed. Catmull-Rom passes through every point; Bezier uses each knot's arrive and leave handles. Points are its knots, primitives its segments, and a segment is sampled by length, so Point Set Sample (Surface) spreads particles evenly along the curve. Reading Position, Normal and Tangent at a location gives the point and frame on the curve; UV0 is (u along the whole curve, u in the segment) and UV1 is (length from the start, roll). Knots: a JSON list of {position, arrive, leave, up, roll, scale}; only position is required.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Curve `curveType` (`string`): `"catmullRom"`
+  - Closed `closed` (`bool`): `false`
+  - Knots `knots` (`string`): `"[{\"position\":[-2,0,0]},{\"position\":[-0.7,0.8,0]},{\"position\":[0.7,-0.8,0]},{\"position\":[2,0,0]}]"`
 
 <span id="node-pointsetskeletalmesh"></span>
 #### Skeletal Mesh

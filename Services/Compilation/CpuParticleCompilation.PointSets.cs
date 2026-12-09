@@ -149,7 +149,16 @@ public static partial class CpuParticleCompilation
             if (ownerRows.Length == 4) foreach (var row in ownerRows) GuidId(table_, row);
             foreach (var set in table.Sets)
             {
-                if (set.EngineMesh is { } mesh)
+                if (set.Curve is { } curve)
+                {
+                    // 5 Procedural Spline: u8 type (0 Bezier, 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot.
+                    table_.Write((byte)5);
+                    table_.Write(curve.Type);
+                    table_.Write((byte)(curve.Closed ? 1 : 0));
+                    table_.Write(curve.KnotCount);
+                    foreach (var value in curve.Knots) table_.Write(value);
+                }
+                else if (set.EngineMesh is { } mesh)
                 {
                     table_.Write((byte)(set.Skinned ? 4 : 3));
                     var identity = Encoding.UTF8.GetBytes(mesh);

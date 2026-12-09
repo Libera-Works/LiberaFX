@@ -22,6 +22,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldKinds.cpp
     Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
+    Core/LbPointSetCurve.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
     Core/LbGeneratorPoolEvaluation.cpp
@@ -153,6 +154,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_point_set_tests tests/PointSetTests.cpp)
     target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)
+    add_executable(liberafx_point_set_curve_tests tests/PointSetCurveTests.cpp)
+    target_link_libraries(liberafx_point_set_curve_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_point_set_curve_tests COMMAND liberafx_point_set_curve_tests)
     add_executable(liberafx_fluid2d_contract_tests tests/Fluid2DContractTests.cpp)
     target_link_libraries(liberafx_fluid2d_contract_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_fluid2d_contract_tests COMMAND liberafx_fluid2d_contract_tests)

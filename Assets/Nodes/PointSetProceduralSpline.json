@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c46",
+  "namespace": "LiberaFx",
+  "kind": "PointSetProceduralSpline",
+  "name": "Procedural Spline",
+  "displayNameKey": "PointSet.Node.ProceduralSpline",
+  "descriptionKey": "PointSet.Help.ProceduralSpline",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "curveType",
+      "name": "Curve",
+      "displayNameKey": "PointSet.CurveType",
+      "type": "string",
+      "defaultValue": "catmullRom",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "catmullRom",
+            "name": "Catmull-Rom (through the points)",
+            "displayNameKey": "PointSet.CurveType.CatmullRom"
+          },
+          {
+            "value": "bezier",
+            "name": "Bezier (with handles)",
+            "displayNameKey": "PointSet.CurveType.Bezier"
+          }
+        ]
+      }
+    },
+    {
+      "id": "closed",
+      "name": "Closed",
+      "displayNameKey": "PointSet.Closed",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "knots",
+      "name": "Knots",
+      "displayNameKey": "PointSet.Knots",
+      "type": "string",
+      "defaultValue": "[{\"position\":[-2,0,0]},{\"position\":[-0.7,0.8,0]},{\"position\":[0.7,-0.8,0]},{\"position\":[2,0,0]}]"
+    }
+  ]
+}

@@ -66,6 +66,26 @@ struct Weighting {
     std::vector<std::string> bones;
 };
 
+// Curves (#105, docs/design/spline-point-sets.md): a curve set's points are its knots and its primitives its
+// segments, stored as (i, i + 1, i + 1) like lines. A segment location's u is the arc-length fraction inside the
+// segment. Catmull-Rom (centripetal) becomes Bezier tangents at configure time, so every read evaluates one form.
+enum class CurveType : std::uint8_t { Bezier = 0, CatmullRom = 1 };
+// A knot in effect space. arrive / leave: Bezier control-point offsets from position (Bezier only). up: a direction
+// fixing the roll at this knot (zero: none); roll: radians about the tangent, added on top.
+struct CurveKnot final {
+    float position[3], arrive[3], leave[3], up[3], roll, scale[3];
+};
+static_assert(sizeof(CurveKnot) == 16 * sizeof(float), "A knot is 16 floats.");
+// Arc-length steps a segment (fixed), and the most knots a curve.
+inline constexpr std::uint32_t kCurveSteps = 32, kMaxCurveKnots = 65536;
+// A point on a curve: its frame (unit tangent, normal, binormal = tangent x normal) and the values along it.
+// Curve Matrix: origin position, X = normal * scale.x, Y = binormal * scale.y, Z = tangent * scale.z.
+struct CurveFrame final {
+    double position[3] = {}, tangent[3] = {}, normal[3] = {}, binormal[3] = {}, scale[3] = {1, 1, 1};
+    double roll = 0, length = 0, curveU = 0;
+};
+struct CurveData;
+
 class LIBERA_RUNTIME_CORE_API PointSet final {
 public:
     // Points are the model's vertices (pivot relative); primitives its triangles.
@@ -73,6 +93,14 @@ public:
     // lines: every index triple is a segment (a, b, b), weighted by length (Topology Points).
     Result configure(const LiberaProceduralModelView& view, bool lines = false) noexcept;
     bool lines() const noexcept { return geometry_->lines; }
+    // A curve through `count` knots (2 or more; closed adds the segment back to the first). Builds the arc-length
+    // table and the frames. Failure leaves the set unchanged.
+    Result configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept;
+    bool curve() const noexcept { return geometry_->curve != nullptr; }
+    // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.
+    Result curveLocation(std::uint32_t set, double u, Location& output) const noexcept;
+    // The frame at a segment location (a point location gives its knot). Fails on a set that is not a curve.
+    Result curveFrame(const Location& location, CurveFrame& output) const noexcept;
     // Skin: four bone indices and weights for each point (weights are normalised; all zero keeps the point at
     // rest). Clears the pose to identity matrices. Failure leaves the set unchanged.
     // names: one per bone (empty = unnamed), for bone groups.
@@ -138,6 +166,7 @@ private:
         std::vector<std::string> boneNames;
         std::uint32_t morphCount = 0;
         std::vector<float> morphs; // 6 a point a morph
+        std::shared_ptr<const CurveData> curve; // curve sets only
     };
     struct Weights {
         std::vector<double> pointEnd, primitiveEnd; // running totals

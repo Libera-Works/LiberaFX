@@ -56,5 +56,12 @@
   "PointSet.WeightHigh": "High (weight 1)",
   "PointSet.Help.Weight": "Makes some points more likely to be picked than others. Each point's weight is the chosen attribute channel mapped from Low (weight 0) to High (weight 1); a triangle weighs its area times the mean weight of its corners. Set Low and High to the same value for a mask: points at or above it emit, the rest do not. Example: Procedural Model → Point Set Weight (Color, R, 0.5, 0.5) → Point Set Output, so only the red part emits. When every weight is 0, the set is picked as if unweighted. Weights use the rest pose of a Skeletal Mesh. Bones (Skeletal Mesh only): the weight is each point's skin weight on the named bones, for example Hand_L*, so particles come from one part of a character.",
   "PointSet.Attribute.Bones": "Bones (skin weight)",
-  "PointSet.Bones": "Bones (comma separated; Name* matches by prefix)"
+  "PointSet.Bones": "Bones (comma separated; Name* matches by prefix)",
+  "PointSet.Node.ProceduralSpline": "Procedural Spline",
+  "PointSet.Help.ProceduralSpline": "A curve you edit here, with no engine needed. Catmull-Rom passes through every point; Bezier uses each knot's arrive and leave handles. Points are its knots, primitives its segments, and a segment is sampled by length, so Point Set Sample (Surface) spreads particles evenly along the curve. Reading Position, Normal and Tangent at a location gives the point and frame on the curve; UV0 is (u along the whole curve, u in the segment) and UV1 is (length from the start, roll). Knots: a JSON list of {position, arrive, leave, up, roll, scale}; only position is required.",
+  "PointSet.CurveType": "Curve",
+  "PointSet.CurveType.CatmullRom": "Catmull-Rom (through the points)",
+  "PointSet.CurveType.Bezier": "Bezier (with handles)",
+  "PointSet.Closed": "Closed",
+  "PointSet.Knots": "Knots"
 }

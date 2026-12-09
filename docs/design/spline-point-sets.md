@@ -23,7 +23,7 @@ A curve is a Point Set with the **curve** flag (GPU flags bit 3), next to the ex
 - **Points** are the knots. Built-in knot columns:
   - `Position`
   - `ArriveTangent` and `LeaveTangent`: Bezier control-point offsets from the knot, in effect space
-  - `Rotation` (quaternion) or, for sources without one, `Roll` (radians about the tangent)
+  - `Up` (a direction; zero when the source has none) and `Roll` (radians about the tangent, added on top). Engines turn their own knot rotation into an up vector, so Core never needs to know which local axis an engine calls up.
   - `Scale` (3)
   - user columns (`Color`, `Width`, …), interpolated linearly in u
 - **Primitives** are the segments: `knots - 1` when open, `knots` when **closed** (the last segment returns to the first knot).
@@ -39,7 +39,7 @@ Built by Core whenever the knots change (`revision`), never per read:
 
 - Each segment is split into **32 equal-length steps**. For each of the 33 step ends the table stores the Bezier parameter `t` and the transported normal (3 floats): 4 floats a step end, 132 a segment.
 - The running segment lengths go in the existing area table (`areaEnd`), so "pick a segment by length" is the same binary search as picking a triangle by area, and a global u maps to (segment, local u) the same way.
-- **Frames:** parallel transport (rotation-minimising, double reflection) along the whole curve, starting from a normal perpendicular to the first tangent. A closed curve spreads the leftover twist evenly so the frame meets itself. The knot `Rotation` (as a roll relative to the transported frame at that knot) or `Roll` is then interpolated along u and added about the tangent.
+- **Frames:** parallel transport (rotation-minimising, double reflection) along the whole curve, starting from the effect's up (+Y) projected off the first tangent (+X when they are parallel). A closed curve spreads the leftover twist evenly so the frame meets itself. At each knot, the angle from the transported normal to the knot's `Up` (projected off the tangent) plus its `Roll` gives the knot's roll; rolls are interpolated linearly in u (the shorter way round) and applied about the tangent.
 
 ### Location
 
@@ -73,7 +73,7 @@ A curve set uses the same 21 header words as other sets (Position at word 2, Col
 
 - 21: curve type | closed << 8
 - 22: offset of the arc-length table (132 floats a segment)
-- 23: offset of the knot tangents and rotation (3 + 3 + 4 + 3 floats a knot: arrive, leave, rotation quaternion, scale)
+- 23: offset of the knot data (8 floats a knot: roll, scale xyz, arrive... see `LbPointSet.h`)
 
 Words 9 and 10 hold the running segment lengths and the total length. `PointSet.lsl` gets `PointSetCurveSample` (global u or Location → position, tangent, normal, binormal, scale) and the existing Read op reads the table above. A C# twin in `Tests/PointSetGpuTests.cs` walks the same words.
 
@@ -97,7 +97,10 @@ A mesh is an asset, a spline is a scene instance. So the effect declares only a 
 ### Host API (same flow as Engine Mesh)
 
 - `pointSetCurveSlots()`: the slot names, with each slot's first set and maximum count.
-- `setPointSetCurve(slot, curve, type, closed, knots, count)`: one spline of a slot. A knot is 16 floats in the engine's units and axes (position 3, arrive 3, leave 3, rotation quaternion 4, scale 3); Core converts them with the host's coordinate basis. Calling it again replaces the curve; engines resend a spline when its points change (a moving spline). Unfilled curves of a slot stay empty and are skipped.
+- `setPointSetCurve(slot, curve, type, closed, knots, count)`: one spline of a slot. A knot is 16 floats in the engine's units and axes (position 3, arrive 3, leave 3, up 3, roll 1, scale 3); Core converts them with the host's coordinate basis.
+  - **Unreal:** up = `GetUpVectorAtSplinePoint`, roll 0.
+  - **Unity:** up = `math.rotate(knot.Rotation, up)`, roll 0.
+  - **Godot:** up zero, roll = `tilt`. Calling it again replaces the curve; engines resend a spline when its points change (a moving spline). Unfilled curves of a slot stay empty and are skipped.
 - `setPointSetPoints(slot, positions, count, attributes, attributeCount)`: External Points, 3 floats a point plus named float columns.
 - C ABI: `libera_spawnable_host_point_set_curve_slots`, `…_set_point_set_curve`, `…_set_point_set_points`.
 

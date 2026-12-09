@@ -18,6 +18,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public bool Skinned { get; init; }
     // Point Set Weight between the source and the output: picks favour heavy points.
     public PointSetWeighting? Weighting { get; init; }
+    // #105 Procedural Spline: a curve whose points are its knots and primitives its segments.
+    public ProceduralCurve? Curve { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -37,6 +39,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const string EngineMeshKind = "PointSetEngineMesh";
     public const string SkeletalMeshKind = "PointSetSkeletalMesh";
     public const string WeightKind = "PointSetWeight";
+    public const string ProceduralSplineKind = "PointSetProceduralSpline";
     private static readonly string[] WeightAttributes = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
     private static readonly int[] WeightWidths = [3, 3, 4, 2, 2, 4];
 
@@ -122,7 +125,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (sets.Any(set => set.Name == name))
                 throw new InvalidDataException($"Two Point Set Outputs are named '{name}'. Point Set names must be unique.");
             var (model, weighting) = Source(graph, output.Id)
-                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points to its Source input.");
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
             var tags = GraphLayers.ReadTags(output);
@@ -146,6 +149,15 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var topology = Parameter(model, "topology").Trim();
                 if (topology.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the topology of its Topology Points.");
                 sets.Add(new PointSetDefinition(name, []) { Tags = tags, Topology = topology, Weighting = weighting });
+                continue;
+            }
+            if (model.Kind.Value == ProceduralSplineKind)
+            {
+                if (weighting?.Attribute == PointSetWeighting.BonesAttribute)
+                    throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+                var curve = ProceduralSplineKnots.Parse(Effective(model, "curveType").GetString() ?? "",
+                    Effective(model, "closed").ValueKind == System.Text.Json.JsonValueKind.True, Effective(model, "knots").GetString() ?? "", name);
+                sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = curve, Weighting = weighting });
                 continue;
             }
             if (model.Kind.Value == ParticlesKind)
@@ -186,6 +198,12 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static float Number(GraphNodeSnapshot node, string id, float fallback) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.Number } value
             ? value.GetSingle() : fallback;
+
+    // A parameter's value, or the node definition's default when the snapshot does not carry it.
+    private static System.Text.Json.JsonElement Effective(GraphNodeSnapshot node, string id) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value
+        ?? GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == id)?.DefaultValue
+        ?? default;
 
     private static string Parameter(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value

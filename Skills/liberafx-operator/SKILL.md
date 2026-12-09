@@ -64,8 +64,9 @@ graph or assuming hidden behavior.
     has them; check `libera_graph_list_node_types`.
   - **World Topology**: builds points and lines (◆ names) from World Fields or
     Point Sets.
-  - **Attribute**: **Point Sets**, named point lists (procedural shapes, engine
-    meshes, skeletal meshes) with Position, Normal, Tangent, UV and Color.
+  - **Attribute**: **Point Sets**, named point lists (procedural shapes,
+    procedural splines, engine meshes, skeletal meshes) with Position, Normal,
+    Tangent, UV and Color.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.
@@ -255,6 +256,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Spawn stage. A Point Set can also feed a World Field (tag its output) or a
   Topology Source. Engine and skeletal mesh Point Sets need a connected engine
   that supplies the mesh; procedural ones work anywhere.
+- To emit along a curve: use a **Procedural Spline** as the Point Set's source
+  (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
+  `closed` loops it). Surface sampling spreads particles evenly by length;
+  reading the location gives the point (Position), its direction (Tangent),
+  a non-twisting Normal, UV0.x = how far along the whole curve.
 
 ### Undo, Redo and history
 

@@ -110,6 +110,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
 auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
     const auto& g = *geometry_;
     const auto bones = weighting.attribute == kBoneWeight;
+    const auto segments = g.lines || g.curve; // primitives (a, b, b)
     if ((!bones && (weighting.attribute >= g.columns.size() || weighting.lane >= g.columns[weighting.attribute].width)) ||
         (bones && weighting.bones.empty()) ||
         !std::isfinite(weighting.low) || !std::isfinite(weighting.high) || weighting.high < weighting.low)
@@ -148,7 +149,7 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             const auto& triangle = g.triangles[t];
             const auto area = g.areaEnd[t] - (t ? g.areaEnd[t - 1] : 0.0);
             // A segment (a, b, b) weighs its two ends equally.
-            const auto mean = g.lines ? (point[triangle[0]] + point[triangle[1]]) / 2
+            const auto mean = segments ? (point[triangle[0]] + point[triangle[1]]) / 2
                                       : (point[triangle[0]] + point[triangle[1]] + point[triangle[2]]) / 3;
             weights->primitives += area * mean;
             weights->primitiveEnd.push_back(weights->primitives);
@@ -168,7 +169,7 @@ auto PointSet::shareWeights(const PointSet& other) noexcept -> bool {
 auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::uint32_t boneCount,
     const std::vector<std::string>& names) noexcept -> Result {
     const auto points = geometry_->points;
-    if (boneCount == 0 || boneCount > kMaxSkinBones || (points && (!bones || !weights)) || geometry_->lines ||
+    if (boneCount == 0 || boneCount > kMaxSkinBones || (points && (!bones || !weights)) || geometry_->lines || geometry_->curve ||
         (!names.empty() && names.size() != boneCount))
         return Result::InvalidArgument;
     try {
@@ -199,7 +200,7 @@ auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::ui
 
 auto PointSet::setMorphs(const float* deltas, std::uint32_t morphCount) noexcept -> Result {
     const auto points = std::size_t{geometry_->points};
-    if (morphCount == 0 || morphCount > kMaxMorphs || (points && !deltas) || geometry_->lines ||
+    if (morphCount == 0 || morphCount > kMaxMorphs || (points && !deltas) || geometry_->lines || geometry_->curve ||
         points * morphCount * 6 > std::size_t{64} * 1024 * 1024) return Result::InvalidArgument;
     for (auto i = std::size_t{}; i < points * morphCount * 6; ++i)
         if (!std::isfinite(deltas[i])) return Result::NonFinite;
@@ -298,7 +299,8 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
             if (!(area > 0)) { output = result; return Result::Ok; }
             result.index = pick(geometry_->areaEnd, area);
         }
-        if (geometry_->lines) result.u = static_cast<float>(r1); // uniform along the segment
+        // Uniform along a segment (a curve segment's u is already by length).
+        if (geometry_->lines || geometry_->curve) result.u = static_cast<float>(r1);
         else {
             const auto root = std::sqrt(r1);
             result.u = static_cast<float>(root * (1 - r2));
@@ -320,7 +322,30 @@ auto PointSet::read(const Location& location, std::uint32_t attribute, double* o
     }
     double value[4] = {};
     if (location.domain == Domain::Point) corner(attribute, location.index, value);
-    else {
+    else if (g.curve) {
+        // Curves evaluate the segment: Position, Normal, Tangent (w 1) from the frame, UV0 = (global u, segment u),
+        // UV1 = (length, roll); other columns blend the segment's two knots.
+        if (!std::isfinite(location.u)) return Result::NonFinite;
+        CurveFrame frame;
+        if (const auto result = curveFrame(location, frame); result != Result::Ok) return result;
+        switch (static_cast<Attribute>(attribute)) {
+        case Attribute::Position: std::copy_n(frame.position, 3, value); break;
+        case Attribute::Normal: std::copy_n(frame.normal, 3, value); break;
+        case Attribute::Tangent: std::copy_n(frame.tangent, 3, value); value[3] = 1; break;
+        case Attribute::UV0: value[0] = frame.curveU; value[1] = location.u; break;
+        case Attribute::UV1: value[0] = frame.length; value[1] = frame.roll; break;
+        default: {
+            const auto& segment = g.triangles[location.index];
+            const auto u = std::clamp(double(location.u), 0.0, 1.0);
+            double a[4] = {}, b[4] = {};
+            corner(attribute, segment[0], a);
+            corner(attribute, segment[1], b);
+            for (auto lane = 0u; lane < width; ++lane) value[lane] = a[lane] + (b[lane] - a[lane]) * u;
+        }
+        }
+        std::copy_n(value, width, output);
+        return Result::Ok;
+    } else {
         if (!std::isfinite(location.u) || !std::isfinite(location.v)) return Result::NonFinite;
         const auto& triangle = g.triangles[location.index];
         const double weights[3] = {1.0 - location.u - location.v, location.u, location.v};
@@ -367,7 +392,8 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     const auto heavy = weights_ && weights_->primitives > 0;
     for (const auto end : heavy ? weights_->primitiveEnd : g.areaEnd) out.push_back(bits(static_cast<float>(end)));
     header[10] = bits(static_cast<float>(heavy ? weights_->primitives : g.area));
-    header[11] = (g.lines ? 1u : 0u) | (skinned() ? 2u : 0u);
+    // Until the GPU module reads curves (#105 phase 3) a curve uploads as the lines between its knots.
+    header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u);
     if (weights_ && weights_->points > 0) {
         header[16] = offset();
         for (const auto end : weights_->pointEnd) out.push_back(bits(static_cast<float>(end)));

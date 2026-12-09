@@ -25,6 +25,7 @@ title: Point Set
 | ソース | 点 |
 | --- | --- |
 | **Procedural Model** | エディターで作る形（球・トーラス・ノットなど）。 |
+| **Procedural Spline** | エディターで作る曲線。[曲線を使う](#use-a-curve)を参照してください。 |
 | **Engine Mesh** / **Skeletal Mesh** | ゲームエンジンのスタティックメッシュ / スキンメッシュ。[エンジンのメッシュを使う](#use-engine-meshes)を参照してください。 |
 | **パーティクルの点**（Particle Points） | このエフェクト内の CPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。 |
 | **Topology Points** | ◆ トポロジーの線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
@@ -98,6 +99,27 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 * `CpuPointSetField.lfxproj`：Attribute → Field。火花が球の殻を通る間だけ光ります。
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
+
+<a id="use-a-curve"></a>
+## 曲線を使う
+
+**Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の knot、プリミティブは knot の間のセグメントです。
+
+* **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。
+* **閉じる**：最後の knot から最初の knot へ戻るセグメントを足します。
+* **Knots**：JSON の配列です。必要なのは `position` だけです。ほかに `arrive`、`leave`、`up`（そこで曲線の法線が向く方向）、`roll`（曲線を軸にした回転、ラジアン）、`scale` を持てます。例：`[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`
+
+セグメントは長さで選ばれます。そのため **Point Set Sample** の **表面** で、曲線全体に均等にパーティクルが散らばります。位置（Location）で読むと、次の値が得られます。
+
+| 値 | 中身 |
+| --- | --- |
+| **位置** | 曲線上の点 |
+| **接線** | 曲線に沿った向き |
+| **法線** | 曲線を横切る向き（ねじれません） |
+| **UV0** | x：曲線全体のどこか（0〜1）、y：セグメント内のどこか |
+| **UV1** | x：始点からの長さ、y：ロール |
+
+ビューアーでの knot の編集、ゲームエンジンの曲線、曲線に沿ってパーティクルを動かすノードは、このあと追加します（[issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)）。
 
 <a id="use-engine-meshes"></a>
 ## エンジンのメッシュを使う
