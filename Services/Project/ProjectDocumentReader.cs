@@ -136,7 +136,7 @@ public static class ProjectDocumentReader
             (GroupExposedItems.ContainsMetadata(graph) ||
              document.History?.Entries?.Any(entry => GroupExposedItems.ContainsMetadata(entry.State)) == true))
             throw new InvalidDataException("This project uses group exposed items with an older format version.");
-        return new LoadedLiberaFxProject(graph, document.History);
+        return new LoadedLiberaFxProject(graph, document.History) { Dependencies = document.Dependencies };
     }
 
     private static void ValidateHistory(UndoRedoHistorySnapshot history, GraphSnapshot graph)

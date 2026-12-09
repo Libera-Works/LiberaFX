@@ -198,6 +198,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   kept and saved unchanged, but export fails until none are left. Replace one
   with `libera_graph_replace_unknown_node` (ports matched by id or name; the
   wires that find no port are returned), or install the definition.
+- Every save records dependencies (custom nodes, groups, engine assets, tool and
+  format versions); opening logs what is missing. File → Export Archive
+  gathers project + groups + custom node definitions into one empty folder.
 - For an additive batch, prefer `libera_graph_apply_plan`: it produces one
   undoable edit, and connection keys refer only to nodes declared in that plan.
   Use `layout: "flow"` and omit x/y for nodes that may be placed

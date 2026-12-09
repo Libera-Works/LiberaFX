@@ -423,6 +423,9 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleConstraintRuntime" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
+    /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SourceFile { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
     public string? RendererTarget { get; init; }
@@ -506,7 +509,7 @@ public sealed record GraphNodeDefinition(
                 var parsed = new List<GraphNodeDefinition>();
                 using var stream = File.OpenRead(path);
                 AddDefinition(stream, parsed, ids, names);
-                var definition = parsed.Single();
+                var definition = parsed.Single() with { SourceFile = path };
                 lock (RegistryLock)
                 {
                     if (Core.Any(item => item.TypeId == definition.TypeId ||

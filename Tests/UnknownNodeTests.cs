@@ -48,6 +48,19 @@ internal static class UnknownNodeTests
         new ProjectFileService().SaveAsync(resaved, reopened).GetAwaiter().GetResult();
         var again = ProjectDocumentReader.LoadAsync(new MemoryStream(resaved.ToArray())).GetAwaiter().GetResult();
         Require(GraphSnapshot.ContentEquals(loaded.Graph, again.Graph), "Saving an unknown node loses nothing.");
+        // #117 dependencies: the save records the missing custom node; opening reports it; an archive lists it.
+        Require(again.Dependencies is { } deps && deps.CustomNodes.Any(item => item.Kind == MissingKind) &&
+                deps.ProjectFormatVersion == ProjectDocumentReader.CurrentFormatVersion && deps.ToolVersion.Length > 0,
+            "The project records its custom node dependencies.");
+        var issues = ProjectDependencyCollector.Check(again.Dependencies, _ => null);
+        Require(issues.Any(issue => issue.Contains(MissingKind)), "Opening reports the missing custom node: " + string.Join(" | ", issues));
+        var archive = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "archive-" + Guid.NewGuid().ToString("N"));
+        var manifest = ProjectArchive.Export(archive, "Glow", resaved.ToArray(), again.Dependencies!, _ => null);
+        Require(File.Exists(Path.Combine(archive, "Glow.lfxproj")) && File.Exists(Path.Combine(archive, ProjectArchive.ManifestName)) &&
+                manifest.NotCollected.Any(item => item.Contains(MissingKind)) && ProjectArchive.Read(archive)?.Project == "Glow.lfxproj",
+            "The archive holds the project and its manifest and lists what it could not collect.");
+        try { ProjectArchive.Export(archive, "Glow", resaved.ToArray(), again.Dependencies!, _ => null); throw new InvalidOperationException("An archive must go to an empty folder."); }
+        catch (IOException) { }
 
         try
         {

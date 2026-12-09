@@ -171,6 +171,19 @@ the Inspector. **Target engines** chooses the engines the effect is made for; ea
 target engine and **Export VFX...** writes one package per engine (see
 [Engine resources per engine](production-workflow.md#engine-resources)).
 
+Every save records what the project depends on: the custom node types it uses
+(type UUID, name, runtime ABI and definition file), group assets with their
+revision, engine asset paths, and the editor and format versions. When a project
+opens, the Log lists anything that is missing or different here; the project
+still opens. **File → Export Archive...** gathers the project, its group assets
+(`groups/`) and its custom node definition files (`nodes/`) into one empty folder
+with `archive.json`, which lists the dependencies and what could not be
+collected (engine assets stay in the engine project). To use an archive on
+another machine, point a team profile's node folder at `nodes/` and its group
+folder at `groups/`, then open the project. A node whose definition is still
+missing opens as an unknown node (see
+[Troubleshooting](troubleshooting.md#a-node-shows-unknown-node)).
+
 Placement is explicit in every graph: an unconnected **Emitter Matrix** or
 **Draw Matrix** is the world origin. Wire an **Owner Matrix** node to follow the
 actor that plays the effect (Emitter Matrix for particles, Draw Matrix for

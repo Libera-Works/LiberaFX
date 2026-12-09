@@ -6,6 +6,9 @@ namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphWorkspaceViewModel
 {
+    /// <summary>#117: the dependency list this project was loaded with; a save keeps entries for nodes missing now.</summary>
+    public LiberaFx.Models.Project.ProjectDependencies? SavedDependencies { get; set; }
+
     /// <summary>
     /// #117: replaces an unknown node with an installed node type as one undoable edit. Returns the wires that found no
     /// matching port (they are removed) so the caller can list them.
