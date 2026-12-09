@@ -142,6 +142,15 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
+[ロープ・布（Constraint）](constraints.md)
+{: .doc-card-title}
+
+Constraint Solver で粒をつなぎ、ロープ・鎖・布にします。固定したり、伸びすぎたら切ったりできます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [帯・軌跡を作る](ribbon-draw.md)
 {: .doc-card-title}
 

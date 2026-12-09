@@ -153,6 +153,10 @@ Other effects see this particle's particles only when **Write to World Field** i
 
 Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Particle Goals](particle-goals.md).
 
+## Hold particles together (ropes and cloth)
+
+A **Constraint Solver** at the end of the Update chain links particles by the order they are born (Chain or Grid) and keeps the distances between them, so a line becomes a rope and a sheet becomes cloth. **InvMass** (an advanced pin of Particle Stage Output and Input) pins particles: 0 holds a particle in place. See [Constraints](constraints.md).
+
 ## Draw particles as a ribbon
 
 1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Particle topology](particle-topology.md).

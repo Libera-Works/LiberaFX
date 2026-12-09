@@ -82,6 +82,11 @@
           "ja": "目標へ向かわせる（Goal）"
         },
         {
+          "path": "constraints.html",
+          "en": "Ropes and cloth (Constraints)",
+          "ja": "ロープ・布（Constraint）"
+        },
+        {
           "path": "ribbon-draw.html",
           "en": "Ribbons and trails",
           "ja": "帯・軌跡を作る"

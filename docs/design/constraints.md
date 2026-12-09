@@ -1,6 +1,6 @@
 # Constraint System (#108)
 
-Status: design and stage 1 plan, 2026-12-10. Stage 1 is being implemented.
+Status: design and stage 1 plan, 2026-12-10. Stage 1 is being implemented. CPU: implemented 2026-12-10 — the Constraint Solver node lowers to the runtime op `CpuParticleConstraintRuntime` (0xC1) with its settings as constants, so the CPU package format did not change; the state takes the last twelve custom channels (PrevPosition 3, InvMass 1 with start value 1, eight rest lengths with start value −1); solver in `Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp`; samples `CpuConstraintRope` / `CpuConstraintCloth`; `.NET --constraints` and ctest `liberafx_constraint_tests` pass. A particle with a bound link takes v = (x − x0)/dt · (1 − damping), newborns included (their x0 is the Spawn position). Engines not run.
 
 ## Goal
 
@@ -38,7 +38,7 @@ A **Constraint Links** setting on the particle system decides each particle's pa
 
 | Pattern | Partners | Use |
 |---|---|---|
-| **Chain** | id − 1 and id + 1 (segment length = `count` per strand, so strands do not join) | rope, chain, hair, tail |
+| **Chain** | id − 1 and id + 1 (segment length = `strand` per strand, so strands do not join) | rope, chain, hair, tail |
 | **Grid** | id ± 1 within a row of `width`, id ± width | cloth, flag, net |
 | **Bend** (option on both) | additionally id ± 2 (and ± 2·width on Grid) as weaker distance links | resists folding |
 
@@ -74,7 +74,7 @@ Notes:
 
 ## Authoring (stage 1)
 
-- **CPU particles**: a **Constraint Solver** node (signal node in the Update chain, after the last Update node). Parameters: pattern (Chain / Grid), `count` (Chain strand length) or `width` (Grid row), bend (on/off), `iterations` 1–32, `substeps` 1–8, `compliance`, `bendCompliance`, `damping` 0–1, `breakStretch` (0 = off). Input pin `invMass` is read from the particle (written in Spawn through Attributes Output's advanced pin `invMass`).
+- **CPU particles**: a **Constraint Solver** node (signal node in the Update chain, after the last Update node). Parameters: pattern (Chain / Grid), `strand` (Chain strand length) or `width` (Grid row), bend (on/off), `iterations` 1–32, `substeps` 1–8, `compliance`, `bendCompliance`, `damping` 0–1, `breakStretch` (0 = off). Input pin `invMass` is read from the particle (written in Spawn through Attributes Output's advanced pin `invMass`).
 - **GPU particles**: a **Constraints** section on the program (the same parameters), since the solve is its own kernel pass, not an op inside Update.
 - Rest length: captured automatically. (Later: from an attribute.)
 

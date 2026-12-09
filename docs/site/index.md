@@ -142,6 +142,15 @@ Give each particle a target and a home, spring it back or make it arrive on time
 </div>
 <div class="doc-card" markdown="1">
 
+[Ropes and cloth](constraints.md)
+{: .doc-card-title}
+
+Link particles into ropes, chains and cloth with the Constraint Solver; pin them and let links snap.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Ribbons & Trails](ribbon-draw.md)
 {: .doc-card-title}
 

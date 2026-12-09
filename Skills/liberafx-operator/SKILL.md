@@ -294,6 +294,21 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Position overrides forces. Read the stored values with Particle Stage
   Input's Target / Target Color / Home pins. Attraction alone needs no goal:
   use a World Field Attractor.
+- Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
+  (`CpuParticleConstraintSolver`) at the end of the Update chain (wire the last
+  node's Then, usually Particle Stage Output, into its `signal`/Solve pin; one
+  per system, Update only). Links come from spawn order (spawn index
+  k = Particle ID − 1): `pattern` Chain (0; `strand` = particles per strand,
+  links k±1 inside a strand) or Grid (1; `width` = row length, links k±1 in
+  the row and k±width); `bend` adds weaker k±2 (and k±2·width) links with
+  `bendCompliance`. Also `iterations` 1–32, `substeps` 1–8, `compliance` (0 =
+  rigid), `damping` 0–1, `breakStretch` (0 = never, else > 1). Rest lengths are
+  captured the first step both ends are alive, so lay the particles out in
+  Spawn (Burst = count, Rate 0). Pin with the advanced **InvMass** pin of
+  Particle Stage Output (default 1, 0 = pinned; e.g. `min(k, 1)`); a pinned
+  particle still runs Update, so multiply forces by Particle Stage Input's
+  InvMass. Samples: `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles
+  use a Constraints section on the program instead.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
   Source → optional **Point Attributes** and **Point Set Weight** (one each,

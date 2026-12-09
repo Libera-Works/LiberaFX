@@ -158,6 +158,10 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[目標へ向かわせる（Goal）](particle-goals.md) を参照してください。
 
+## 粒をつなぎとめる（ロープ・布）
+
+Update チェーンの最後に置く **Constraint Solver** は、粒を生まれた順番（Chain か Grid）でつなぎ、粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。[ロープ・布（Constraint）](constraints.md) を参照してください。
+
 ## パーティクルをリボンで描く
 
 1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology・リボン](particle-topology.md)を参照してください。
