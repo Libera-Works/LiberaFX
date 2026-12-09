@@ -81,7 +81,7 @@
   "Layers.FlowHint.Topology": "点は上から下へ流れます：ソース → トレイル / チェーン / 放射 / 近傍 / 最短経路 / 伝搬 / 生成順 / カスタムトポロジー（合成・除去）→ Topology の出力。ノードの下の点から別のノードへドラッグするとつながります。",
   "Layers.FlowHint.ParticleTopology": "このパーティクルの Topology です。ソースはこのパーティクルで、トレイル・チェーン・放射・近傍・最短経路・伝搬・生成順・カスタムトポロジー（結果は合成・除去で組み合わせ）でつなぎ、Topology の出力で名前を付けます。Ribbon Draw の ◆ 名前で描きます。",
   "Layers.FlowEmpty": "まだ何もありません。「+ ノードを追加」か右クリックで追加します。",
-  "Layers.FlowInput": "入力",
+  "Layers.FlowInput": "上のノードへドラッグしてつなぐ",
   "Layers.FlowOutput": "下のノードへドラッグしてつなぐ",
   "Layers.FlowThisParticle": "このパーティクル",
   "Layers.FlowCannotConnect": "このノード同士はつなげません。",

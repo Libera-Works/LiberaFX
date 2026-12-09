@@ -40,6 +40,7 @@ public sealed partial class LayerFlowView : UserControl
     private GraphNodeViewModel? _wireSource;
     private Path? _pendingWire;
     private bool _refreshQueued;
+    private bool _wireFromInput;
     private Point? _marqueeStart;
     private bool _marqueeAdditive;
     private Rectangle? _marquee;
@@ -319,14 +320,16 @@ public sealed partial class LayerFlowView : UserControl
         ToolTip.SetTip(dot, LocalizationService.Shared.Get(input ? "Layers.FlowInput" : "Layers.FlowOutput"));
         Canvas.SetLeft(dot, x);
         Canvas.SetTop(dot, y);
-        if (!input)
-            dot.PointerPressed += (_, e) =>
-            {
-                if (graph.IsReadOnly) return;
-                _wireSource = node;
-                e.Pointer.Capture(_canvas);
-                e.Handled = true;
-            };
+        // Either end starts a wire: from an output it drops on a card below, from an input it drops on a card that
+        // has an output (dragging "backwards" connects too, instead of starting a box selection).
+        dot.PointerPressed += (_, e) =>
+        {
+            if (graph.IsReadOnly) return;
+            _wireSource = node;
+            _wireFromInput = input;
+            e.Pointer.Capture(_canvas);
+            e.Handled = true;
+        };
         return dot;
     }
 
@@ -355,8 +358,10 @@ public sealed partial class LayerFlowView : UserControl
         }
         if (_wireSource is null || !_positions.TryGetValue(_wireSource.Id, out var from)) return;
         if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
-        _pendingWire = WirePath(new Point(from.X + CardWidth / 2, from.Y + CardHeight), e.GetPosition(_canvas),
-            ThemeBrush("EffectSelectionBorderBrush"), 2);
+        _pendingWire = _wireFromInput
+            ? WirePath(e.GetPosition(_canvas), new Point(from.X + CardWidth / 2, from.Y), ThemeBrush("EffectSelectionBorderBrush"), 2)
+            : WirePath(new Point(from.X + CardWidth / 2, from.Y + CardHeight), e.GetPosition(_canvas),
+                ThemeBrush("EffectSelectionBorderBrush"), 2);
         _pendingWire.IsHitTestVisible = false;
         _canvas.Children.Add(_pendingWire);
     }
@@ -386,14 +391,16 @@ public sealed partial class LayerFlowView : UserControl
         if (_wireSource is not { } source || _graph is not { } graph) return;
         var point = e.GetPosition(_canvas);
         // The card plus a margin, so a drop on the input dot (which sits above the card's top edge) connects.
-        var target = graph.Nodes.FirstOrDefault(node => node != source && _positions.TryGetValue(node.Id, out var at) &&
-            new Rect(at, new Size(CardWidth, CardHeight)).Inflate(DropMargin).Contains(point));
+        var fromInput = _wireFromInput;
+        var other = graph.Nodes.FirstOrDefault(node => node != source && (!fromInput || HasOutput(node)) &&
+            _positions.TryGetValue(node.Id, out var at) && new Rect(at, new Size(CardWidth, CardHeight)).Inflate(DropMargin).Contains(point));
         e.Pointer.Capture(null);
         CancelWire();
-        if (target is null) return;
+        if (other is null) return;
+        var (from, to) = fromInput ? (other, source) : (source, other);
         graph.RunAuthoringAction(() =>
         {
-            if (!graph.TryConnectNodes(source, target, out var error, replaceExisting: true))
+            if (!graph.TryConnectNodes(from, to, out var error, replaceExisting: true))
                 graph.ReportStatus(error ?? LocalizationService.Shared.Get("Layers.FlowCannotConnect"));
         });
     }
@@ -421,6 +428,7 @@ public sealed partial class LayerFlowView : UserControl
     private void CancelWire()
     {
         _wireSource = null;
+        _wireFromInput = false;
         if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
         _pendingWire = null;
     }

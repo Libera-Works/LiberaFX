@@ -44,7 +44,7 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 ## 1. サンプルを開く（1 分）
 
 1. `Assets/Samples/CpuMeshSurface.lfxproj` を開き、**ファイル → 名前を付けて保存** で自分用のコピーを作ります。
-2. **Attribute Graph** カードを開きます。**Procedural Model**（球）のカードには点と三角形の数が出ていて、その下の **Point Set Output**「**Sphere**」のカードに流れます。Output カードには点のサムネイルとタグが出ます。カードをつなぐには、カード下の点から別のカードへドラッグします。空いているところを右クリックするとカードを追加できます。
+2. **Attribute Graph** カードを開きます。**Procedural Model**（球）のカードには点と三角形の数が出ていて、その下の **Point Set Output**「**Sphere**」のカードに流れます。Output カードには点のサムネイルとタグが出ます。カードをつなぐには、カード下の点から別のカードへドラッグします（下のカードの上の点から、上のカードへドラッグしてもつながります）。空いているところを右クリックするとカードを追加できます。
 
 [![Attribute Graph：プロシージャルの球を Point Set Output「Sphere」へつないだ例](../images/editor/point-set-attribute-graph-ja.png)](../images/editor/point-set-attribute-graph-ja.png)
 

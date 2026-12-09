@@ -44,7 +44,7 @@ Point Sets live in the **Attribute Graph**, one of the cards of a new document. 
 ## 1. Open the sample (1 minute)
 
 1. Open `Assets/Samples/CpuMeshSurface.lfxproj`, then **File → Save As** to keep your own copy.
-2. Open the **Attribute Graph** card. The **Procedural Model** card (a sphere) shows its point and triangle counts, and flows into the **Point Set Output** card named **Sphere**, which shows a thumbnail of the points and its tags. To connect two cards, drag from the dot at the bottom of one to the other; right-click empty space to add a card.
+2. Open the **Attribute Graph** card. The **Procedural Model** card (a sphere) shows its point and triangle counts, and flows into the **Point Set Output** card named **Sphere**, which shows a thumbnail of the points and its tags. To connect two cards, drag from the dot at the bottom of one to the other (or from the top dot of the lower card up to the upper one); right-click empty space to add a card.
 
 [![The Attribute Graph: a procedural sphere wired into a Point Set Output named Sphere](images/editor/point-set-attribute-graph-en.png)](images/editor/point-set-attribute-graph-en.png)
 

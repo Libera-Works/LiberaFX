@@ -81,7 +81,7 @@
   "Layers.FlowHint.Topology": "Points flow from top to bottom: Source → Trail / Chain / Radial / Spatial / Shortest Path / Neighbor Propagation / Sequential / Custom Topology (Merge, Filter) → Topology Output. Drag from a node's bottom dot to another node to connect.",
   "Layers.FlowHint.ParticleTopology": "Topologies of this particle. Source is this particle; join it with Trail, Chain, Radial, Spatial, Shortest Path, Neighbor Propagation, Sequential or Custom Topology (combine results with Merge and Filter) and name the result with a Topology Output. Ribbon Draw ◆ name draws it.",
   "Layers.FlowEmpty": "Nothing here yet. Add a node with + Add node or by right-clicking.",
-  "Layers.FlowInput": "Input",
+  "Layers.FlowInput": "Drag to a node above to connect",
   "Layers.FlowOutput": "Drag to a node below to connect",
   "Layers.FlowThisParticle": "This particle",
   "Layers.FlowCannotConnect": "These nodes cannot be connected.",
