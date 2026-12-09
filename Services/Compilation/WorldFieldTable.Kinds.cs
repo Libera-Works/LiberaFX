@@ -56,6 +56,22 @@ public sealed partial record WorldFieldTable
         return sets;
     }
 
+    // Curve Fields (#105): the curve Point Set each one reads and the internal tag Extract gives it.
+    public static IReadOnlyList<(string PointSet, string Tag)> DerivedCurves(GraphSnapshot root)
+    {
+        var curves = new List<(string, string)>();
+        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is not { } graph) return curves;
+        var k = 0;
+        foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+        {
+            var index = k++;
+            if (Number(node, "source", 0) != 2) continue;
+            var pointSet = Text(node, "pointSet").Trim();
+            if (pointSet.Length > 0) curves.Add((pointSet, DerivedTag(index)));
+        }
+        return curves;
+    }
+
     private static WorldFieldDefinition ReadKind(GraphNodeSnapshot node, string name, int derivedIndex)
     {
         var strength = Number(node, "strength", 1);
@@ -100,18 +116,26 @@ public sealed partial record WorldFieldTable
             }
             case DerivedKind:
             {
-                var source = Choice(node, "source", 1, name, "From must be 0 (a ribbon of particles) or 1 (a topology)");
+                var source = Choice(node, "source", 2, name, "From must be 0 (a ribbon of particles), 1 (a topology) or 2 (a curve Point Set)");
                 var radius = Number(node, "radius", 1);
                 if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
-                var target = Text(node, source == 0 ? "system" : "topology").Trim();
+                var target = Text(node, source switch { 0 => "system", 1 => "topology", _ => "pointSet" }).Trim();
                 if (target.Length == 0)
-                    throw new InvalidDataException(source == 0
-                        ? $"Derived Field '{name}': choose the CPU particle system its ribbon follows."
-                        : $"Derived Field '{name}': choose the topology whose lines it reads.");
+                    throw new InvalidDataException(source switch
+                    {
+                        0 => $"Derived Field '{name}': choose the CPU particle system its ribbon follows.",
+                        1 => $"Derived Field '{name}': choose the topology whose lines it reads.",
+                        _ => $"Derived Field '{name}': choose the curve Point Set it follows."
+                    });
+                var flow = source == 2 ? Number(node, "flow", 0) : 0;
+                var swirl = source == 2 ? Number(node, "swirl", 0) : 0;
+                if (!(Math.Abs(flow) <= 1e6) || !(Math.Abs(swirl) <= 1e6))
+                    throw new InvalidDataException($"Field '{name}' Flow and Swirl must be -1000000 to 1000000.");
                 return new WorldFieldDefinition(name, WorldFieldKind.CollectParticles, LiberaTagQueryMode.Any, [], [DerivedTag(derivedIndex)],
                     radius, strength, false, 4096, (0, 0, 0), WorldFieldShape.Ribbon)
                 {
-                    SelfOnly = true, DerivedSystem = source == 0 ? target : null, DerivedTopology = source == 1 ? target : null
+                    SelfOnly = true, DerivedSystem = source == 0 ? target : null, DerivedTopology = source == 1 ? target : null,
+                    DerivedPointSet = source == 2 ? target : null, Flow = flow, Swirl = swirl
                 };
             }
             default:
@@ -200,6 +224,11 @@ public sealed partial record WorldFieldTable
     private static void WriteKind(BinaryWriter writer, WorldFieldDefinition field)
     {
         writer.Write(field.SelfOnly ? (byte)1 : (byte)0);
+        if (field.SelfOnly)
+        {
+            writer.Write(field.Flow);
+            writer.Write(field.Swirl);
+        }
         if (field.Composite is { } composite)
         {
             writer.Write((uint)composite.First);

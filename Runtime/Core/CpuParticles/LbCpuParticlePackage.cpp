@@ -92,13 +92,14 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 // v11 Field kinds (docs/design/field-kinds.md): u8 selfOnly, then by kind — Composite: u32 first, u32 step
 // count (1..8), steps (u8 op, u32 b, u32 weight or kNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
 // u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
-// u32 source or kNoField.
+// u32 source or kNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105).
 static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t fieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
     if (!reader.u8(selfOnly) || selfOnly > 1 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
     field.selfOnly = selfOnly != 0;
     auto finite = [&](double& value, double low, double high) { return reader.number(value) && std::isfinite(value) && value >= low && value <= high; };
+    if (field.selfOnly && (!finite(field.flow, -1e6, 1e6) || !finite(field.swirl, -1e6, 1e6))) return false;
     if (field.kind == world_field::Kind::Composite)
     {
         auto steps = std::uint32_t{};

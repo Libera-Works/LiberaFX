@@ -135,7 +135,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var derived = WorldFieldTable.DerivedTopologies(root);
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
         {
-            if (derived.Count == 0) return Empty;
+            if (derived.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
@@ -225,6 +225,21 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var definition = GraphNodeDefinition.Find(model.Kind)!;
             sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
                 ProceduralResourceSchema.ReadEffective(definition, model.Parameters), model, incoming))) { Tags = tags, Weighting = weighting });
+        }
+        // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
+        foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root))
+        {
+            var found = false;
+            for (var index = 0; index < sets.Count; index++)
+            {
+                var set = sets[index];
+                if (set.Name != curveName && !(set.CurveSlot is not null && set.Name.StartsWith(curveName + "#", StringComparison.Ordinal))) continue;
+                if (set.Curve is null && set.CurveSlot is null)
+                    throw new InvalidDataException($"Curve Field: Point Set '{curveName}' is not a curve. Use a Procedural Spline or an Engine Spline.");
+                sets[index] = set with { Tags = [.. set.Tags, tag] };
+                found = true;
+            }
+            if (!found) throw new InvalidDataException($"Curve Field: there is no Point Set named '{curveName}'.");
         }
         // Topology rules resolve against the whole table: their Source may name another Point Set.
         if (sets.Any(set => set.Topology is not null))

@@ -56,6 +56,30 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                 auto points = std::vector<double>{};
                 auto ids = std::vector<std::uint64_t>{};
                 auto colors = std::vector<std::uint32_t>{};
+                if (source->set->curve())
+                {
+                    // A curve (#105, Curve Field) publishes points along it, kCurveSampleSteps a segment, so a ribbon
+                    // read follows the curve and not the knots.
+                    constexpr auto kCurveSampleSteps = 8u;
+                    const auto segments = source->set->count(point_set::Domain::Primitive);
+                    auto add = [&](std::uint32_t segment, float u) {
+                        const auto at = point_set::Location{0, point_set::Domain::Primitive, segment, u, 0};
+                        double position[4], placedPosition[3], color[4] = {1, 1, 1, 1};
+                        if (source->set->read(at, 0, position) != Result::Ok) return;
+                        world_field::transformPoint(impl_->pointSets.placement, position, placedPosition);
+                        points.insert(points.end(), placedPosition, placedPosition + 3);
+                        ids.push_back(ids.size() + 1);
+                        source->set->read(at, 5, color);
+                        colors.push_back(world_field::packColor(color));
+                    };
+                    for (auto segment = 0u; segment < segments; ++segment)
+                        for (auto step = 0u; step < kCurveSampleSteps; ++step)
+                            add(segment, static_cast<float>(step) / kCurveSampleSteps);
+                    if (segments > 0) add(segments - 1, 1.0f);
+                    frame.addSource(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, std::move(points), std::move(ids),
+                        nullptr, std::move(colors));
+                    continue;
+                }
                 points.reserve(std::size_t{count} * 3);
                 ids.reserve(count);
                 for (auto index = 0u; index < count; ++index)

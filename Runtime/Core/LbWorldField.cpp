@@ -400,6 +400,8 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         binding.strength = definition.strength;
         binding.combine = definition.combine;
         binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly;
+        binding.flow = definition.flow;
+        binding.swirl = definition.swirl;
         auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
         const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
         if (remembers)
@@ -544,6 +546,8 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         out[base + 17] = bits(binding.time);
         out[base + 18] = static_cast<std::uint32_t>(binding.combine);
         out[base + 19] = bits(binding.strength);
+        out[base + 21] = bits(binding.flow);
+        out[base + 22] = bits(binding.swirl);
         if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
         {
             auto segments = std::vector<float>{};
@@ -861,7 +865,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     }
     double p[3];
     transformPoint(view.world, effectPosition, p);
-    double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]};
+    double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, worldTangent[3]{};
     result.distance = binding.radius;
     if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
     {
@@ -885,6 +889,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
                 worldNearest[axis] = p[axis] + proximity.direction[axis] * proximity.distance;
             }
             double tangent[3] = {proximity.tangent[0], proximity.tangent[1], proximity.tangent[2]};
+            std::copy_n(tangent, 3, worldTangent);
             transformVector(view.inverse, tangent, result.tangent);
             normalize(result.tangent);
         }
@@ -985,7 +990,15 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
     if (binding.pulls)
-        for (auto axis = 0; axis < 3; ++axis) worldForce[axis] = worldDirection[axis] * binding.strength * result.influence;
+    {
+        normalize(worldTangent);
+        const double around[3] = {worldTangent[1] * worldDirection[2] - worldTangent[2] * worldDirection[1],
+            worldTangent[2] * worldDirection[0] - worldTangent[0] * worldDirection[2],
+            worldTangent[0] * worldDirection[1] - worldTangent[1] * worldDirection[0]};
+        for (auto axis = 0; axis < 3; ++axis)
+            worldForce[axis] = (worldDirection[axis] * binding.strength + worldTangent[axis] * binding.flow + around[axis] * binding.swirl) *
+                result.influence;
+    }
     transformVector(view.inverse, worldDirection, result.direction);
     normalize(result.direction);
     transformVector(view.inverse, worldForce, result.force);

@@ -86,7 +86,7 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 |---|---|
 | **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
-| **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), or a topology's lines (**Topology**). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). |
+| **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). |
 | **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. At most 64 cells along an axis and 32,768 in all. |
 
 A **Primitive Field** is also a Field of the effect: wire its output into a Composite, or read it with a World Field node, without tags.
@@ -96,6 +96,7 @@ Typical uses:
 - **Turbulence inside a ball**: Noise × a Primitive sphere (Multiply), then + the same sphere (Add) to pull strays back. Sample **FieldNoiseSphere**.
 - **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
+- **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 
 The Simulation Field is stepped on the CPU; GPU particles read the same grid, and the other kinds run the same formulas on the GPU. See the design notes in [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md).
 

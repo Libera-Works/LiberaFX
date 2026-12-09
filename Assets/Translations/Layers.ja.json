@@ -229,7 +229,7 @@
   "Editor.Node.WorldFieldSimulation": "Simulation Field",
   "Field.Help.Composite": "このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。",
   "Field.Help.Procedural": "位置の式で作る、どこまでも続く Field です。Noise: カール ノイズ（たまらずに渦を巻く流れ）で、影響度は 0〜1 のノイズです。周波数で渦の大きさ（1 m あたり）、オクターブで細かさ、流れる速さで時間とともに流れ、シードで別の模様になります。Gradient: Offset で 0、Offset + End で 1 になり、End の向きに 強さ × 影響度 で押します。Radial: Offset から外へ押し（強さが負なら引き寄せ）、半径で 0 になるまで Falloff の累乗で弱まります。端が無いので、Composite の Multiply で Primitive Field を掛けて範囲を決めるのが基本です。",
-  "Field.Help.Derived": "このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクル システムの粒を、生まれた順につないだ軌跡。Topology: 選んだトポロジー（◆）の線。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。読めるのはこのエフェクトだけです。",
+  "Field.Help.Derived": "このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクル システムの粒を、生まれた順につないだ軌跡。Topology: 選んだトポロジー（◆）の線。Curve: 曲線の Point Set（Procedural Spline か Engine Spline。Engine Spline の 2 本目以降も含みます）。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。曲線では、線に沿った流れ（Tangent × 流れ）と線のまわりの渦（(Tangent × Direction) × 渦）も足します。読めるのはこのエフェクトだけです。",
   "Field.Help.Simulation": "自分で動く風です。Offset のまわりの箱（半分の大きさ）をセルに分けた格子で、Source につないだ Field が毎フレーム速度を押します。風は自分の流れに乗って運ばれ、拡散で広がり、減衰の秒数で弱まります（0 で残り続けます）。Fluid はさらに風がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は Velocity と、力 = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32768 セルまで。計算は CPU で、GPU パーティクルも同じ格子を読みます。",
   "Editor.Node.WorldFieldCollectFluids": "Collect Libera Fluids",
   "Field.Help.CollectFluids": "ワールド内のすべての Libera エフェクトから、タグが一致する Fluid 2D / Fluid 3D のシミュレーションを毎フレーム集めます。流体は「World Field に書き込む」をオンにすると参加し、タグは Tags ボタンで選びます。エンジンが各流体を GPU 上で粗いグリッド（各軸 64 セルまで）に縮め、非同期に読み戻すので、Field は 2〜3 フレーム遅れます。どの Field もその流体を集めていない間は読み戻しません。World Field ノードでは、Velocity が流体の速度（m/s）、Force が Velocity × 強さ、Influence が密度（最大 1）、Inside が流体の箱の内側で 1、Count がその点を含む流体の数です。重なった流体は速度を足し合わせます。Fluid 2D は平面のまわりに粗いセル 1 つ分の厚みを持ちます。例: Smoke タグの煙が、別のエフェクトの CPU パーティクルを運びます。",
@@ -264,5 +264,9 @@
   "Field.Derived.Ribbon": "リボン（パーティクル）",
   "Field.Derived.Topology": "トポロジー",
   "Field.Solver.Velocity": "速度",
-  "Field.Solver.Fluid": "流体"
+  "Field.Solver.Fluid": "流体",
+  "Field.Derived.Curve": "曲線（Point Set）",
+  "Field.Param.CurvePointSet": "曲線の Point Set",
+  "Field.Param.Flow": "流れ",
+  "Field.Param.Swirl": "渦"
 }

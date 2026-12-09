@@ -1203,8 +1203,15 @@ R"LFX(            vec3 r = p - at;
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -1252,15 +1259,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         if (t >= 0.5) result = b;
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
-        result.influence = mix(a.influence, b.influence, t);
+)LFX"
+R"LFX(        result.influence = mix(a.influence, b.influence, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
     }
-)LFX"
-R"LFX(    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
@@ -1505,13 +1512,13 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     // An if, not ?:, so segment 0 never loads below its table.
     float begin = 0.0;
     if (segment > 0u) begin = LiberaPointSetFloat(table - 145u);
-    float along = begin + (LiberaPointSetFloat(table) - begin) * at;
+)LFX"
+R"LFX(    float along = begin + (LiberaPointSetFloat(table) - begin) * at;
     float total = LiberaPointSetFloat(knots + 1u);
     if (column == 0u) return vec4(LiberaPointSetCurvePoint(table + 1u, t), 0.0);
     if (column == 3u) return vec4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
     uint a = knots + 2u + segment * 5u;
-)LFX"
-R"LFX(    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
     if (column == 7u)
         return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
@@ -1760,13 +1767,13 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 39u: return textureLod(_FlowMap39,uv,float(0.0));
         case 40u: return textureLod(_FlowMap40,uv,float(0.0));
         case 41u: return textureLod(_FlowMap41,uv,float(0.0));
-        case 42u: return textureLod(_FlowMap42,uv,float(0.0));
+)LFX"
+R"LFX(        case 42u: return textureLod(_FlowMap42,uv,float(0.0));
         case 43u: return textureLod(_FlowMap43,uv,float(0.0));
         case 44u: return textureLod(_FlowMap44,uv,float(0.0));
         case 45u: return textureLod(_FlowMap45,uv,float(0.0));
         case 46u: return textureLod(_FlowMap46,uv,float(0.0));
-)LFX"
-R"LFX(        case 47u: return textureLod(_FlowMap47,uv,float(0.0));
+        case 47u: return textureLod(_FlowMap47,uv,float(0.0));
         case 48u: return textureLod(_FlowMap48,uv,float(0.0));
         case 49u: return textureLod(_FlowMap49,uv,float(0.0));
         case 50u: return textureLod(_FlowMap50,uv,float(0.0));
@@ -1985,15 +1992,15 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
 
 void LiberaGpuRunParticle(uint i, bool tracing)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     if (i >= capacity) return;
     LiberaParticle p = _Particles[i];
     float deltaTime = pc.DeltaTime;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
-)LFX"
-R"LFX(        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
+        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if ((i + capacity - pc.SpawnStart) % capacity >= pc.SpawnCount || p.seedAlive.y != 0u) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = vec4(pc.EmitterPosition.xyz, 0.0);

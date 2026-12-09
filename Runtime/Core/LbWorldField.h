@@ -168,6 +168,8 @@ struct Definition final
     double shell = 0, growth = 0, delay = 0;
     // Collect Libera Particles: only this instance's own sources (Derived Fields read the effect's own lines).
     bool selfOnly = false;
+    // Curve Field (#105): flow along and swirl around the nearest line (selfOnly collects only).
+    double flow = 0, swirl = 0;
     // Composite: the first Field, then the folds.
     std::uint32_t first = 0;
     std::vector<CompositeStep> steps;
@@ -300,8 +302,10 @@ struct Binding final
     double strength = 1;
     Combine combine = Combine::Add;
     // Derived Field (selfOnly Collect Libera Particles): Force pulls toward the nearest point / line,
-    // direction * strength * influence (pack flag 4). Other collects leave Force at 0.
+    // (direction * strength + tangent * flow + (tangent x direction) * swirl) * influence (pack flag 4, words 21
+    // flow and 22 swirl; flow and swirl are a Curve Field's, #105). Other collects leave Force at 0.
     bool pulls = false;
+    double flow = 0, swirl = 0;
     // Composite: copied from the definition.
     std::uint32_t first = 0;
     std::vector<CompositeStep> steps;
@@ -401,7 +405,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //     4 count (points / segments / attractors), 5 data offset,
 //     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
-//     18 combine, 19 strength, 20 lingering wind block offset (0 none):
+//     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived):
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
 //   Composite: 4 step count, 5 steps (4 words: op, b, weight or kNoField, blend), 6 first.
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,

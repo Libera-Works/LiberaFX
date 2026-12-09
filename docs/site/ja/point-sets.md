@@ -156,6 +156,11 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 
 [![Procedural Spline の Point Set ビューアー：曲線と knot、選んだ knot のフレーム、knot の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
 
+<a id="a-field-along-a-curve"></a>
+### 曲線に沿った Field
+
+**Derived Field** の **元** を **Curve** にすると、曲線の Point Set を Field として読めます。**半径** の中のパーティクルを、線へ引き寄せ（**強さ**）、線に沿って押し（**流れ**）、線のまわりで回します（**渦**）。ほかの Field と同じように **Force** をパーティクルの速度に足すと、道すじに沿った風のトンネルになります。[Field](fields.md) を参照してください。
+
 <a id="curves-from-the-engine"></a>
 ### エンジンの曲線
 

@@ -643,8 +643,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -795,7 +802,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -806,8 +814,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -1063,15 +1070,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -1342,7 +1349,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -1350,8 +1358,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -2014,8 +2021,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -2166,7 +2180,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -2177,8 +2192,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -2434,15 +2448,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -2713,7 +2727,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -2721,8 +2736,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -3385,8 +3399,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -3537,7 +3558,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -3548,8 +3570,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -3805,15 +3826,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -4084,7 +4105,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -4092,8 +4114,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -4756,8 +4777,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -4908,7 +4936,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -4919,8 +4948,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -5176,15 +5204,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -5455,7 +5483,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -5463,8 +5492,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -6127,8 +6155,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -6279,7 +6314,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -6290,8 +6326,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -6547,15 +6582,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -6826,7 +6861,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -6834,8 +6870,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -7498,8 +7533,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -7650,7 +7692,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -7661,8 +7704,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -7918,15 +7960,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -8197,7 +8239,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -8205,8 +8248,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -8869,8 +8911,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -9021,7 +9070,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -9032,8 +9082,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -9289,15 +9338,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -9568,7 +9617,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -9576,8 +9626,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -10240,8 +10289,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -10392,7 +10448,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -10403,8 +10460,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -10660,15 +10716,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -10939,7 +10995,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -10947,8 +11004,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -11611,8 +11667,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -11763,7 +11826,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -11774,8 +11838,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -12031,15 +12094,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -12310,7 +12373,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -12318,8 +12382,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -12982,8 +13045,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -13134,7 +13204,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -13145,8 +13216,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -13402,15 +13472,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -13681,7 +13751,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -13689,8 +13760,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -14353,8 +14423,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -14505,7 +14582,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -14516,8 +14594,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -14773,15 +14850,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -15052,7 +15129,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -15060,8 +15138,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -15724,8 +15801,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -15876,7 +15960,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -15887,8 +15972,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -16144,15 +16228,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -16423,7 +16507,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -16431,8 +16516,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -17095,8 +17179,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -17247,7 +17338,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -17258,8 +17350,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -17515,15 +17606,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -17794,7 +17885,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -17802,8 +17894,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {
@@ -18466,8 +18557,15 @@ R"LFX(                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, exte
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -18618,7 +18716,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-    if (int(pc.Model.x + 0.5) == 1)
+)LFX"
+R"LFX(    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -18629,8 +18728,7 @@ vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
         velocity.x = 0;
     }
     if (cell.y == 0 || cell.y == int(pc.Grid.y) - 1)
-)LFX"
-R"LFX(    {
+    {
         velocity.y = 0;
     }
     return velocity;
@@ -18886,15 +18984,15 @@ void AdvectVelocityMain(uvec3 id)
 
 void ApplyForcesMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
-)LFX"
-R"LFX(        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
+        velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
         velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
@@ -19165,7 +19263,8 @@ void RenderColorMain(uvec3 id)
     vec4 outputColor = vec4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
     {
-        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
+)LFX"
+R"LFX(        alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 2)
@@ -19173,8 +19272,7 @@ void RenderColorMain(uvec3 id)
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - exp(-height * 4.0)) * pc.Color.w;
-)LFX"
-R"LFX(        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
+        outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
     {

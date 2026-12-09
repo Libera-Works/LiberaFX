@@ -65,8 +65,10 @@ graph or assuming hidden behavior.
   - **World Topology**: builds points and lines (◆ names) from World Fields or
     Point Sets.
   - **Attribute**: **Point Sets**, named point lists (procedural shapes,
-    procedural splines, engine meshes, skeletal meshes) with Position, Normal,
-    Tangent, UV and Color.
+    procedural splines, engine meshes, skeletal meshes, engine splines,
+    external points) with Position, Normal, Tangent, UV and Color.
+  - A Derived Field with `source` 2 (Curve) reads a curve Point Set
+    (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.

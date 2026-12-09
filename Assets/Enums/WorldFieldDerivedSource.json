@@ -13,6 +13,11 @@
       "value": 1,
       "name": "Topology",
       "displayNameKey": "Field.Derived.Topology"
+    },
+    {
+      "value": 2,
+      "name": "Curve",
+      "displayNameKey": "Field.Derived.Curve"
     }
   ]
 }

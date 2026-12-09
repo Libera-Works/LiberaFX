@@ -590,8 +590,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        float3 lineTangent = hasTangent ? worldTangent : float3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u LIBERA_CONTEXT_ARGS) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u LIBERA_CONTEXT_ARGS)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;

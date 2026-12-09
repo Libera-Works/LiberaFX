@@ -155,6 +155,10 @@ Every edit is written to the node's Knots and can be undone. A selected knot sho
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 
+### A Field along a curve
+
+A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a Field: particles within its **Radius** are pulled toward the line (**Strength**), pushed along it (**Flow**) and turned around it (**Swirl**). Add its **Force** to the particles' Velocity, like any Field, to make a wind tunnel along a path. See [Fields](fields.md).
+
 ### Curves from the engine
 
 **Engine Spline** reads splines of the game engine. The effect names only a **Slot** (for example `Rail`); the game decides which splines fill it, so one effect works with any track. It is a curve like a Procedural Spline: everything in [Use a curve](#use-a-curve) works the same.

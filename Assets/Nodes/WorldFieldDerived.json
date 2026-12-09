@@ -60,6 +60,17 @@
       }
     },
     {
+      "id": "pointSet",
+      "name": "Curve Point Set",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.CurvePointSet",
+      "enabledWhen": {
+        "parameter": "source",
+        "equals": 2
+      }
+    },
+    {
       "id": "radius",
       "name": "Radius",
       "type": "float",
@@ -72,6 +83,28 @@
       "type": "float",
       "defaultValue": 1,
       "displayNameKey": "Field.Param.Strength"
+    },
+    {
+      "id": "flow",
+      "name": "Flow",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Flow",
+      "enabledWhen": {
+        "parameter": "source",
+        "equals": 2
+      }
+    },
+    {
+      "id": "swirl",
+      "name": "Swirl",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Swirl",
+      "enabledWhen": {
+        "parameter": "source",
+        "equals": 2
+      }
     }
   ]
 }

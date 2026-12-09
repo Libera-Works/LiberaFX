@@ -653,8 +653,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -791,7 +798,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -807,8 +815,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -1087,11 +1094,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -1985,8 +1992,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -2123,7 +2137,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -2139,8 +2154,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -2419,11 +2433,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -3317,8 +3331,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -3455,7 +3476,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -3471,8 +3493,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -3751,11 +3772,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -4649,8 +4670,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -4787,7 +4815,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -4803,8 +4832,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -5083,11 +5111,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -5981,8 +6009,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -6119,7 +6154,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -6135,8 +6171,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -6415,11 +6450,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -7313,8 +7348,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -7451,7 +7493,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -7467,8 +7510,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -7747,11 +7789,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -8645,8 +8687,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -8783,7 +8832,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -8799,8 +8849,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -9079,11 +9128,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -9977,8 +10026,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -10115,7 +10171,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -10131,8 +10188,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -10411,11 +10467,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -11309,8 +11365,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -11447,7 +11510,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -11463,8 +11527,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -11743,11 +11806,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -12641,8 +12704,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -12779,7 +12849,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -12795,8 +12866,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -13075,11 +13145,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -13973,8 +14043,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -14111,7 +14188,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -14127,8 +14205,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -14407,11 +14484,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -15305,8 +15382,15 @@ R"LFX(                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0
         influence = min(1.0, density);
     }
 
-    // A Derived Field (flag 4) pulls toward its nearest point / line.
-    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
     LiberaWorldFieldSample result;
     result.influence = influence;
     result.inside = inside;
@@ -15443,7 +15527,8 @@ vec3 LiberaFluid3DCellSize()
 // Cell centre in domain metres.
 vec3 LiberaFluid3DCentre(ivec3 cell)
 {
-    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+)LFX"
+R"LFX(    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
 }
 
 vec4 LiberaFluid3DLoad0(ivec3 cell)
@@ -15459,8 +15544,7 @@ vec4 LiberaFluid3DLoad1(ivec3 cell)
 // Velocity with the normal component reflected outside the walls (no flow through them).
 vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 {
-)LFX"
-R"LFX(    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
     ivec3 n = LiberaFluid3DSize();
     if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
     if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
@@ -15739,11 +15823,11 @@ void ApplyForcesMain(uvec3 id)
     {
         vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
-        vec3 gradient = vec3(
+)LFX"
+R"LFX(        vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-)LFX"
-R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {

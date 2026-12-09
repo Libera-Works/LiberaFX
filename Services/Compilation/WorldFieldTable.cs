@@ -51,6 +51,10 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     // (through a hidden Point Set, PointSetTable.Extract).
     public string? DerivedSystem { get; init; }
     public string? DerivedTopology { get; init; }
+    // Curve Field (#105, Derived from a curve Point Set): the Point Set, and flow along / swirl around the line.
+    public string? DerivedPointSet { get; init; }
+    public double Flow { get; init; }
+    public double Swirl { get; init; }
 }
 
 // How collected particles are read: separate points, or ribbons joining
