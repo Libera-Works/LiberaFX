@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 356 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 358 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -60,7 +60,7 @@ title: 標準ノード図鑑
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (10)](#family-group-field)
+  - [Field (12)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Set (10)](#family-group-point-sets)
@@ -3507,6 +3507,40 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Scene"`
   - 厚み `thickness` (`float`): `0.5`
+
+<span id="node-worldfieldsdf"></span>
+#### SDF Field
+
+`WorldFieldSdf` — 表面までの符号付き距離です。内側は負で、外向きの法線（方向）と表面上の最も近い点（最近点）も、どこでも読めます。形状：Shapes につないだ SDF Shape の列を、オフセットに置いた Field のローカル空間で使います。焼き込み：形状またはメッシュファイル（OBJ）から「SDF を焼き込み」で作った距離の格子を使います。力のモード — 反発：半径の内で表面から外へ押す。吸着：表面へ引き、表面の外「浮かせる距離」の位置で止める。流れ：表面に沿って流す（流れの向きを表面に沿わせたもの）。なし：押さず、距離・方向・内側を読むためだけに使う。影響度は内側で 1、外では半径で 0 まで下がります。
+
+- **入力:** Shapes `shapes`: `SdfShape`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Surface"`
+  - ソース `source` (`WorldFieldSdfSource`): 形状 (0) — 選択肢: 形状 / 焼き込み
+  - 力のモード `forceMode` (`WorldFieldSdfForce`): 反発 (0) — 選択肢: 反発 / 吸着 / 流れ / なし
+  - 半径 `radius` (`float`): `1`
+  - 強さ `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - 浮かせる距離（m） `hover` (`float`): `0`
+  - 流れの向き `direction` (`vector3`): `[1, 0, 0]`
+  - 焼き込み解像度 `bakeResolution` (`int`): `32`
+  - 焼き込むメッシュファイル `bakeMesh` (`string`): `""`
+
+<span id="node-worldfieldsdfshape"></span>
+#### SDF Shape
+
+`WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「スムーズ」メートルにわたってなめらかにつなぎます。
+
+- **入力:** Previous `previous`: `SdfShape`
+- **出力:** Shape `shape`: `SdfShape`
+- **設定と既定値:**
+  - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面
+  - 演算 `operation` (`WorldFieldSdfOperation`): 和 (0) — 選択肢: 和 / 差 / 積 / スムーズ和 / スムーズ差 / スムーズ積
+  - スムーズ（m） `smooth` (`float`): `0.25`
+  - 中心 `center` (`vector3`): `[0, 0, 0]`
+  - 回転（度） `rotation` (`vector3`): `[0, 0, 0]`
+  - サイズ `size` (`vector3`): `[0.5, 0.5, 0.5]`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field

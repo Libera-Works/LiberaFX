@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 356 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 358 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -60,7 +60,7 @@ This reference covers 356 built-in authoring definitions. Some typed variants ar
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (10)](#family-group-field)
+  - [Field (12)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Sets (10)](#family-group-point-sets)
@@ -3507,6 +3507,40 @@ This reference covers 356 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Scene"`
   - Thickness `thickness` (`float`): `0.5`
+
+<span id="node-worldfieldsdf"></span>
+#### SDF Field
+
+`WorldFieldSdf` — A signed distance to a surface: negative inside, with the outward normal (Direction) and the closest surface point (Nearest), read everywhere. Shapes: the SDF Shape chain wired to Shapes, in the Field's local space at Offset. Baked: a distance grid made by Bake SDF from the shapes or from a mesh file (OBJ). Force mode — Repel: out of the surface within Radius; Attract: toward the surface, holding at Hover metres outside it; Flow: along the surface (Flow direction pressed onto it); None: no push, for reading Distance, Direction and Inside. Influence is 1 inside and fades to 0 at Radius outside.
+
+- **Inputs:** Shapes `shapes`: `SdfShape`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Surface"`
+  - Source `source` (`WorldFieldSdfSource`): Shapes (0) — Options: Shapes / Baked
+  - Force mode `forceMode` (`WorldFieldSdfForce`): Repel (0) — Options: Repel / Attract / Flow / None
+  - Radius `radius` (`float`): `1`
+  - Strength `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Hover (m) `hover` (`float`): `0`
+  - Flow direction `direction` (`vector3`): `[1, 0, 0]`
+  - Bake resolution `bakeResolution` (`int`): `32`
+  - Bake from mesh file `bakeMesh` (`string`): `""`
+
+<span id="node-worldfieldsdfshape"></span>
+#### SDF Shape
+
+`WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) or Plane (the XZ plane facing +Y). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
+
+- **Inputs:** Previous `previous`: `SdfShape`
+- **Outputs:** Shape `shape`: `SdfShape`
+- **Settings and defaults:**
+  - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane
+  - Operation `operation` (`WorldFieldSdfOperation`): Union (0) — Options: Union / Subtract / Intersect / Smooth Union / Smooth Subtract / Smooth Intersect
+  - Smooth (m) `smooth` (`float`): `0.25`
+  - Centre `center` (`vector3`): `[0, 0, 0]`
+  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
+  - Size `size` (`vector3`): `[0.5, 0.5, 0.5]`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field

@@ -121,6 +121,18 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 
 **World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 2D and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md), [Fluid 2D](fluid-2d.md#push-the-fluid-with-world-fields-wind) and [Fluid 3D](fluid-3d.md).
 
+## Surfaces: SDF Field
+
+An **SDF Field** is the signed distance to a surface: particles can stick to it, flow along it, bounce off it or test whether they are inside. Add it in the World Field graph and give it a **Field name**.
+
+- **Source — Shapes:** chain **SDF Shape** nodes through **Previous** and wire the last one into **Shapes**. Each shape is a **Sphere** (Size X = radius), **Box** (Size = half size), **Capsule** (X = radius, Y = half length along Y), **Torus** (X = ring radius, Y = tube radius) or **Plane** (the XZ plane facing +Y), with a **Centre** and **Rotation** (degrees). The first shape starts the surface; each next one folds in by **Operation**: Union, Subtract, Intersect, or their Smooth versions, which blend over **Smooth** metres.
+- **Source — Baked:** press **Bake** in Node Properties. The editor bakes the shapes, or the OBJ file named in **Bake from mesh file** (relative to the saved project), into a distance grid of **Bake resolution** cells along its longest side (at most 64) and switches Source to Baked. The grid covers the shapes plus Radius; outside it, the distance keeps growing correctly. The status line says when the shapes, the mesh or the settings changed since. The command line does the same with `LiberaFxConverter bake <project> <out.lfxbake> --sdf <Field name>`.
+- **Force mode:** **Repel** pushes out of the surface within **Radius**; **Attract** pulls toward the surface and holds particles **Hover** metres outside it; **Flow** moves them along the surface (the **Flow direction** pressed onto it); **None** only answers questions.
+
+Readers get, everywhere: **Distance** (negative inside), **Inside**, **Direction** (the outward normal) and **Nearest Point** (the closest surface point). **Influence** is 1 inside and fades to 0 at Radius outside. **Offset**, the Draw Matrix and the Owner Matrix move the surface with the effect.
+
+In a GPU Particle kernel, **Collide** also works on an SDF Field: `collide("Surface:position", p, v, float3(radius, bounce, friction))`, with the outputs **position**, **velocity** and **hit**, like Scene Depth below but for the whole surface, on screen or not.
+
 ## Collide with the scene (Scene Depth)
 
 **Scene Depth** (World Field graph) is a field made from the depth of what the camera sees, so GPU particles can hit the floor, walls and characters on screen. Give it a **Field name**. **Thickness** is how far behind a surface still counts as inside it; anything deeper is treated as being behind the object, not in it.

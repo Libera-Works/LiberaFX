@@ -79,6 +79,10 @@ graph or assuming hidden behavior.
     `bakeHeight`, `bakeResolution`) the same tool writes `Baked/<node>.png`
     next to the saved project and sets `scale`; the user imports the PNG into
     the engine (linear) and sets `assetPath`.
+    On an SDF Field node (`WorldFieldSdf`, shapes = a chain of `WorldFieldSdfShape`
+    through `previous` into `shapes`) it bakes the shapes or `bakeMesh` (OBJ) into
+    a distance grid and sets `source` = 1; GPU `collide("<sdf>:position", …)`
+    also works on SDF Fields.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.
