@@ -125,6 +125,8 @@ internal static partial class Program
                 GpuOp.Mul => Map(lane => Lane(0, lane) * Lane(1, lane)),
                 GpuOp.Div => Map(lane => Lane(1, lane) == 0 ? 0 : Lane(0, lane) / Lane(1, lane)),
                 GpuOp.Max => Map(lane => Math.Max(Lane(0, lane), Lane(1, lane))),
+                GpuOp.LessThan => Map(lane => Lane(0, lane) < Lane(1, lane) ? 1 : 0),
+                GpuOp.Select => Map(lane => inputs[0][0] != 0 ? Lane(1, lane) : Lane(2, lane)),
                 GpuOp.Sqrt => Map(lane => GpuMath.Sqrt(Lane(0, lane))),
                 GpuOp.Saturate => Map(lane => GpuMath.Saturate(Lane(0, lane))),
                 GpuOp.Ease => Map(lane => GpuMath.Ease(Lane(0, lane), Lane(1, lane))),

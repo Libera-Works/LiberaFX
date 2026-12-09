@@ -160,7 +160,7 @@ public static partial class CpuParticleCompilation
         return new(StringComparer.Ordinal) { ["acceleration"] = acceleration, ["velocity"] = newVelocity };
     }
 
-    // Arrive: Progress = Ease(saturate(time / max(arrival, 1e-6))); Position = lerp(start, target, Progress).
+    // Arrive: Progress = Ease(saturate(time / max(arrival, 1e-6) + (arrival < 1e-6))); Position = lerp(start, target, Progress).
     private static Dictionary<string, GoalBuilder.Source> LowerArrive(GraphNodeSnapshot node, GoalBuilder b,
         Func<string, Func<GoalBuilder.Source>, GoalBuilder.Source> input)
     {
@@ -172,7 +172,11 @@ public static partial class CpuParticleCompilation
             : b.Read("CpuParticleAge", "age"));
         var arrival = input("arrivalTime", () => b.Constant("arrivalTime", Number(node, "arrivalTime")));
         var duration = b.Op("Max", "duration", ("a", arrival), ("b", b.Constant("durationFloor", MinimumGoalTime)));
-        var linear = b.Op("Saturate", "linear", ("a", b.Op("Divide", "ratio", ("a", time), ("b", duration))));
+        // A zero (or negative) arrival time has already arrived, even at age 0: add 1 - step(arrival, floor).
+        var instant = b.Op("Subtract", "instant", ("a", b.Constant("instantOne", 1)),
+            ("b", b.Op("Step", "timed", ("a", arrival), ("b", b.Constant("instantFloor", MinimumGoalTime)))));
+        var linear = b.Op("Saturate", "linear", ("a", b.Op("Add", "ratioOrInstant",
+            ("a", b.Op("Divide", "ratio", ("a", time), ("b", duration))), ("b", instant))));
         var easeId = b.Node("Ease", "ease", ("type", EasingEnum, Parameter(node, "ease").Clone()));
         b.Wire(linear, easeId, "t");
         var progress = GoalBuilder.Output(easeId, "Ease");
