@@ -36,7 +36,12 @@ The Spawn and Update graphs of a [GPU Particle](gpu-particles.md) have the same 
 - **Read Uniform → Quality Tier** (`qualityTier` in text) gives the tier as a Float: 0 Low … 4 Cinematic.
 - Before the game provides a tier, **High** is used, as on the CPU.
 - The capacity stays the authored maximum. Use Scalability on what a step does (for example a size, a lifetime or a noise detail), not on the capacity.
-- Render Graphs do not follow the tier yet: GPU Render Graphs do not take Scalability, and in a CPU Render Graph it always gives the High value.
+
+### In Render Graphs
+
+A renderer's [Render Graph](render-graph.md) can use **Scalability** and **Quality Tier** too, on CPU and GPU renderers. They follow the same tier as the simulation, so a size, a colour or a fade can step down with the quality option. Before the game provides a tier, **High** is used.
+
+A Custom Topology rule graph does not take them: on GPU particles it is rejected when the effect is compiled, and on CPU particles it gives the High value.
 
 ### Try a tier in the editor
 

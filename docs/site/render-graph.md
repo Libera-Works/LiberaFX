@@ -142,7 +142,8 @@ Differences from the CPU Render Graph:
   Age, Life, Normalized Age and Seed. **ID** is not available on GPU; use Seed
   for a stable per-particle value.
 * **Render Particle Custom** reads the GPU custom slots 0–2 (Custom0–Custom2).
-* Supported nodes: constants and Time; Add, Subtract, Multiply, Divide, Min,
+* Supported nodes: constants and Time; Scalability and Quality Tier (they follow
+  the live quality tier, see [Quality and platform limits](scalability.md#in-render-graphs)); Add, Subtract, Multiply, Divide, Min,
   Max, Clamp, Lerp, Mad; Sin, Cos, Tan, Abs, Floor, Ceil, Round, Fraction,
   Sign, Modulo, Pow, Sqrt, Exp, Exp2, Log, Log10, Saturate; degree/radian
   conversion, PI and 2 PI; vector compose, break and convert, Normalize,
