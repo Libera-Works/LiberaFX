@@ -230,6 +230,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
+    ApplyLiberaRuntimeProfile(options);
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
@@ -696,6 +697,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     options.host.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
     options.host.memoryBudgetBytesPerTemplate =
         static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    ApplyLiberaRuntimeProfile(options.host);
     if (!registry->policies.IsEmpty())
     {
         options.host.customNodePolicies.assign(registry->policies.GetData(),

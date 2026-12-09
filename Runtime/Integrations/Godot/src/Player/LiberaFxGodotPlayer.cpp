@@ -1,5 +1,7 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 
@@ -85,6 +87,10 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         return code(result);
     }
     auto options = SpawnableHostOptions{};
+    if (runtimeProfile_) {
+        liberafx::profile::apply(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
+    }
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
     {
@@ -497,6 +503,27 @@ bool LiberaEffectPlayer::parse_node_id(const String& text, std::array<std::uint8
         ++digit;
     }
     return true;
+}
+
+void LiberaEffectPlayer::set_runtime_profile(const String& path)
+{
+    runtimeProfilePath_ = path;
+    runtimeProfile_.reset();
+    if (path.is_empty()) return;
+    if (!godot::FileAccess::file_exists(path)) {
+        godot::UtilityFunctions::push_error("LIBERA FX profile not found: ", path);
+        return;
+    }
+    const auto text = godot::FileAccess::get_file_as_string(path).utf8();
+    liberafx::profile::RuntimeProfile parsed;
+    std::string error;
+    if (liberafx::profile::parse(std::string_view(text.get_data(), static_cast<std::size_t>(text.length())), parsed, error) != Result::Ok) {
+        godot::UtilityFunctions::push_error("LIBERA FX profile ", path, ": ", error.c_str());
+        return;
+    }
+    for (const auto& warning : parsed.warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
+    if (qualityTier_ < 0 && parsed.defaultTier) qualityTier_ = static_cast<int>(*parsed.defaultTier);
+    runtimeProfile_ = std::move(parsed);
 }
 
 } // namespace liberafx::godot_adapter

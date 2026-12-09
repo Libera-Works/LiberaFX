@@ -20,6 +20,8 @@ namespace LiberaFx.Unity
         [SerializeField] private bool playOnEnable = true;
         [SerializeField, Min(0)] private float playRate = 1;
         [SerializeField] private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
+        // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
+        [SerializeField] private TextAsset runtimeProfile;
         [SerializeField, Min(1)] private int maxActivePerTemplate = 32;
         [SerializeField, Min(1024)] private int memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
         [SerializeField, Min(1)] private int eventCapacity = 128;
@@ -562,9 +564,13 @@ namespace LiberaFx.Unity
                 if (acquired == NativeResult.InsufficientWork) return Report(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return Report(acquired, "Prepared host acquisition failed.");
+                if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var profileError))
+                    Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + profileError, this);
+                var profileTier = LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
                 if (candidate == null) candidate = new NativeSpawnableHost(effect.PackageBytes,
-                    (uint)Math.Max(1, maxActivePerTemplate),
-                    (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
+                    (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
+                    LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
+                        ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
                     (uint)Math.Max(1, eventCapacity), instructionBudget);
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);

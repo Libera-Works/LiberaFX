@@ -7,6 +7,8 @@
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbRuntimeProfile.h"
+#include <optional>
 #include "liberafx/host/LbPreparedPlayback.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
@@ -276,6 +278,9 @@ public:
     // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
     void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
     int64_t get_quality_tier() const { return qualityTier_; }
+    // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
+    void set_runtime_profile(const String& path);
+    String get_runtime_profile() const { return runtimeProfilePath_; }
 
     godot::Dictionary get_render_stats() const;
 
@@ -350,6 +355,8 @@ private:
     String gpuError_;
     uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
+    String runtimeProfilePath_;
+    std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;
