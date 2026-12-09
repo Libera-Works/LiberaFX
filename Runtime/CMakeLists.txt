@@ -22,6 +22,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldLinger.cpp
     Core/LbWorldFieldKinds.cpp
     Core/LbWorldFieldSdf.cpp
+    Core/LbPostProcess.cpp
     Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
@@ -228,6 +229,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_world_field_sdf_tests tests/WorldFieldSdfTests.cpp)
     target_link_libraries(liberafx_world_field_sdf_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_sdf_tests COMMAND liberafx_world_field_sdf_tests)
+    add_executable(liberafx_post_process_tests tests/PostProcessTests.cpp)
+    target_link_libraries(liberafx_post_process_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_post_process_tests COMMAND liberafx_post_process_tests)
     add_executable(liberafx_world_field_fluids_tests tests/WorldFieldFluidsTests.cpp)
     target_link_libraries(liberafx_world_field_fluids_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_fluids_tests COMMAND liberafx_world_field_fluids_tests)

@@ -1,0 +1,41 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// Post Process (#112, docs/design/post-process.md): the Screen card block and how several effects merge into one
+// block per view per frame.
+namespace liberafx::post_process
+{
+inline constexpr std::size_t kParameters = 16;
+using Block = std::array<float, kParameters>;
+
+enum Parameter : std::size_t
+{
+    Exposure = 0, Saturation = 1, Contrast = 2, TintR = 3, TintG = 4, TintB = 5, Vignette = 6, Aberration = 7,
+    FlashR = 8, FlashG = 9, FlashB = 10, RadialBlur = 11, BlurCentreU = 12, BlurCentreV = 13, Bloom = 14, DistortionScale = 15,
+};
+
+enum class Mode : std::uint8_t
+{
+    Blend = 0,
+    Override = 1,
+};
+
+// One Screen card this frame in one view: its deltas (the blur centre is a position, not a delta), its weight after
+// the falloffs, priority and mode.
+struct Entry final
+{
+    Block values{};
+    float weight = 1;
+    std::int32_t priority = 0;
+    Mode mode = Mode::Blend;
+};
+
+// The neutral block: all deltas 0, the blur centre at the screen centre.
+Block neutral() noexcept;
+
+// Merges the entries (any order gives the same block). active = how many entries took part.
+Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noexcept;
+} // namespace liberafx::post_process
