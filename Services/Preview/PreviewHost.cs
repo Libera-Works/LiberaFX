@@ -534,6 +534,7 @@ public sealed class PreviewHost : IDisposable
                             Interlocked.Exchange(ref client.ForceSnapshot, 1);
                             if (_latest is not null) client.Channel.Writer.TryWrite(_latest);
                         }
+                        Dispatcher.UIThread.Post(() => _model?.OnPreviewEngineGreeted());
                     }
                     continue;
                 }

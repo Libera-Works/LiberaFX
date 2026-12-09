@@ -77,17 +77,29 @@ public partial class MainViewModel : ViewModelBase
             if (SetProperty(ref _previewStatus, value)) Log.Add("Preview", value);
         }
     }
+    // #113: armed while no engine is connected; the first engine that introduces itself (hello) starts the timeline,
+    // so the effect plays there at once. Later engines keep whatever the user chose (a pause stays a pause). Waiting
+    // for the hello, not the socket, keeps the first Program from being sent twice.
+    private bool _autoPlayArmed = true;
+
+    /// <summary>Whether the first engine to connect starts the timeline (on by default; the test host turns it off).</summary>
+    public static bool AutoPlayOnEngineConnect { get; set; } = true;
+
+    public void OnPreviewEngineGreeted()
+    {
+        if (!_autoPlayArmed || !AutoPlayOnEngineConnect) return;
+        _autoPlayArmed = false;
+        Playback.Play();
+    }
+
     public int PreviewClientCount
     {
         get => _previewClientCount;
         set
         {
-            var first = _previewClientCount == 0 && value > 0;
             if (!SetProperty(ref _previewClientCount, value)) return;
             Log.Add("Preview", LocalizationService.Shared.Get("Messages.ConnectedClients", value));
-            // The first engine to connect starts the timeline, so the effect plays there at once. Later engines
-            // joining keep whatever the user chose (a pause stays a pause).
-            if (first) Playback.Play();
+            if (value == 0) _autoPlayArmed = true;
         }
     }
 

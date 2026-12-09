@@ -30,6 +30,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // The suites drive the timeline themselves; an engine connecting must not start it (#113).
+        LiberaFx.ViewModels.Main.MainViewModel.AutoPlayOnEngineConnect = false;
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { CompleteTestApplication(); }

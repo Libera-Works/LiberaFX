@@ -19,6 +19,31 @@ internal static class PreviewProtocolTests
     {
         VerifyPackageParameterDelta();
         RunWithDispatcher(VerifyUnrealPackagePreviewDoesNotResendProgramAsync());
+        VerifyAutoPlayOnFirstEngine();
+    }
+
+    // #113: the first engine that says hello starts the timeline once; a pause stays a pause until every engine has left.
+    private static void VerifyAutoPlayOnFirstEngine()
+    {
+        var previous = MainViewModel.AutoPlayOnEngineConnect;
+        MainViewModel.AutoPlayOnEngineConnect = true;
+        try
+        {
+            var model = new MainViewModel();
+            model.PreviewClientCount = 1;
+            model.OnPreviewEngineGreeted();
+            if (!model.Playback.IsPlaying) throw new InvalidOperationException("The first engine did not start the timeline.");
+            model.Playback.Pause();
+            model.PreviewClientCount = 2;
+            model.OnPreviewEngineGreeted();
+            if (model.Playback.IsPlaying) throw new InvalidOperationException("A second engine restarted a paused timeline.");
+            model.PreviewClientCount = 0;
+            model.PreviewClientCount = 1;
+            model.OnPreviewEngineGreeted();
+            if (!model.Playback.IsPlaying) throw new InvalidOperationException("Reconnecting after all engines left did not start the timeline.");
+            model.Playback.Pause();
+        }
+        finally { MainViewModel.AutoPlayOnEngineConnect = previous; }
     }
 
     private static void RunWithDispatcher(Task task)
