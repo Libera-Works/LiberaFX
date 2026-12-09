@@ -20,6 +20,7 @@ run --world-field-fixtures "$S/wf"
 run --fluid-2d-fixtures "$S/f2d"
 run --model-draw "$S/model-draw"
 run --gpu-model-fixture "$S/gpu-model.lfxp"
+run --metaball-fixture "$S/metaball"
 run --direct-draw-fixture "$S/direct-model.lfxp" model
 run --direct-draw-fixture "$S/direct-ribbon.lfxp" ribbon
 run --direct-draw-fixture "$S/direct-sprite.lfxp" sprite

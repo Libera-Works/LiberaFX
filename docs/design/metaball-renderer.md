@@ -66,32 +66,44 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 
 ### 4.4 Shader SDK (GPU Metaball)
 - `Runtime/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.
-- Portable compute kernels using `LiberaAtomicAdd_` (fixed-point `uint` scaled by e.g. `4096.0` for density and color accumulation):
-  1. `Clear`: resets `Bounds` (atomic min/max initialized to sentinel) and `DrawArgs` (`vertexCount = 0`, `instanceCount = 1`).
-  2. `ReduceBounds`: computes effect-space AABB from active `Particles` + `Outputs` (`position`, `radius`, `weight`), stores `Bounds` + derived grid origin & voxel size.
-  3. `ClearGrid`: zeroes `Grid` buffer (`5 * gridVertexCount` `uint`s: density, r, g, b, a).
-  4. `Splat`: each thread (per particle) splats its Wyvill contribution into the covered voxel vertices via `LiberaAtomicAdd_Grid`.
-  5. `March`: each thread (per voxel cell) evaluates the 8 corners, looks up the Marching Cubes edge/triangle table, interpolates vertex position (transformed to host space via `Rows`), normal, and RGBA color, and appends triangles to `Vertices` via `LiberaAtomicAdd_DrawArgs`.
-- Generated for Unreal (`.usf`), Unity (`.compute`), and Godot (`.h` GLSL) via `LiberaFxConverter shaders`, verified with `--verify` and `--shader-sdk`.
+- Density and colour accumulate as fixed-point `uint` (scaled by `4096.0`) with `LIBERA_ATOMIC_ADD`; the bounds use `LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX` on order-preserving float encodings (single hardware atomics, no compare-exchange retry loop).
+- A sphere takes part only when its position, radius, weight and colour are finite and radius and weight are positive (the same rule as Core's mesher).
+- Kernels, in dispatch order:
+  1. `Clear` [1]: resets `Bounds` (min sentinels) and `DrawArgs` (`vertexCount = 0`, `instanceCount = 1`).
+  2. `ReduceBounds` [per particle]: effect-space AABB of the active spheres.
+  3. `FinalizeBounds` [1]: grid origin, voxel size and `(nx, ny, nz)` clamped to `maxGridResolution` (8..96).
+  4. `ClearGrid` [per grid cell, `ceil(res^3 / 64)` groups]: zeroes the cell's five words (density, r, g, b, a). One thread a cell keeps the 96^3 maximum at 13824 groups, inside the 65535 groups-per-dimension limit.
+  5. `Splat` [per particle]: the Wyvill contribution into the covered grid vertices.
+  6. `March` [per cell, 4x4x4 groups]: Marching Cubes with the triangle table (`libera_metaball_tri_table` / `liberafx::metaball::TriTable()`), host-space vertices through `Rows`, appended three at a time; a triangle that would pass `MaxVertices` is dropped.
+  7. `FinalizeDraw` [1]: clamps `DrawArgs[0]` to the whole triangles written (`MaxVertices - MaxVertices % 3`), so the indirect draw never reads past the buffer.
+- `MaxVertices` is `liberafx::metaball::GpuVertexBudget(maxGridResolution)` in every engine: `72 * res^2`, clamped to 49152..786432, a multiple of 3 (Unity replicates the formula in C#).
+- Generated for Unreal (`.usf`), Unity (`.compute`), and Godot (`.h` GLSL) via `LiberaFxConverter shaders`.
 
 ### 4.5 Engine Glue (Unreal → Godot → Unity)
+Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix and the Render View, builds the mesh with Core (`BuildMesh`, or `libera_metaball_build` from C#) and draws it with the Material pin: an Engine Material (textures, inputs and Fluid generated textures), a Procedural Material, or the built-in surface. The GPU renderer runs its Render Graph, the seven SDK kernels and a small engine glue pass, then draws indirectly with no readback.
 - **Unreal**:
-  - CPU: `FLiberaDynamicMeshPrimitive` / `ULiberaProceduralMesh` or `LiberaNativeRenderPrimitives` triangle mesh with vertex colors + material.
-  - GPU: RDG compute passes (`Clear` → `ReduceBounds` → `ClearGrid` → `Splat` → `March`) writing vertex buffer + indirect draw args, rendered with bound `UMaterialInterface` (VertexColor + ProceduralMaterial support).
+  - CPU: `FLiberaNativeRibbonPrimitive` dynamic mesh (host space). Engine Materials need no instanced-mesh usage flag. The batch's upload arrays and fence are declared before the primitive so the primitive is removed first.
+  - GPU: `ULiberaGpuEffectRuntime::WriteMetaballSurface` (one render command a frame after the simulation) → `LiberaGpuMetaballVertexWriter.usf` copies the SDK vertices into `FLocalVertexFactory` buffers and writes `FRHIDrawIndexedIndirectParameters`; `FLiberaGpuMetaballSurface::Draw` submits an indirect mesh batch over an identity index buffer. World-size bounds (the extent is only known on the GPU).
+  - Built-in surface: the procedural master (unlit vertex colour).
 - **Godot**:
-  - CPU: `ArrayMesh` / `RenderingServer::mesh_add_surface_from_arrays` with `ARRAY_VERTEX`, `ARRAY_NORMAL`, `ARRAY_COLOR`, `ARRAY_INDEX` + material.
-  - GPU: `RenderingDevice` compute dispatches writing storage vertex buffer + indirect draw / mesh surface, rendered with bound material.
+  - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once); visibility follows the CPU scope.
+  - GPU: one compute list (Render Graph, the seven kernels, a publish kernel into an RGBA32F texture with the vertex count in its last row); a `MultiMeshInstance3D` of index-only chunks whose vertex shader fetches by vertex index.
+  - Built-in surface: lit, vertex colour. A GPU surface cannot take an Engine Material (it falls back to the built-in surface with a warning).
 - **Unity**:
-  - CPU: `UnityEngine.Mesh` (`vertices`, `normals`, `colors`, `triangles`) drawn via `Graphics.RenderMesh` / `MeshFilter` + material.
-  - GPU: `ComputeShader` dispatches writing `GraphicsBuffer` (`StructuredBuffer<MetaballVertex>` + `IndirectArguments`) drawn via `Graphics.RenderPrimitivesIndirect` with material reading vertex buffer by `SV_VertexID`.
+  - CPU: a reused `Mesh` in Unity world space, triangle winding reversed for a mirrored basis.
+  - GPU: `LiberaGpuMetaballMesh.compute` copies the SDK vertices into the mesh's raw vertex buffer and writes `IndirectDrawIndexedArgs`; drawn with `Graphics.RenderMeshIndirect`.
+  - Built-in surface: `Libera/Metaball`, lit, vertex colour, no shadow caster.
+
+### 4.6 Material links
+Particle material links (a particle value per material input) are rejected on Metaball cards, CPU and GPU: the surface fuses many particles, so no single particle owns a surface point. Drive the surface through the Render Graph's Color output. Fluid generated textures bound to a CPU or Direct Metaball card's Engine Material are supported; a GPU Metaball card's Engine Material takes none (as for GPU Sprite cards).
 
 ## 5. Progress
 - [x] Design document written (`docs/design/metaball-renderer.md`)
 - [x] Layer 1: Node definitions & editor rules
-- [x] Layer 2: Compiler, package & fixtures
-- [x] Layer 3: C++ Core & `ctest` (`MetaballMesherTests` passed)
-- [x] Layer 4: Shader SDK (`GpuMetaball` generated & DXC verified)
-- [x] Layer 5: Unreal runtime wired (pending engine build & test)
-- [x] Layer 6: Godot runtime wired (pending engine build & test)
-- [x] Layer 7: Unity runtime wired (pending engine build & test)
+- [x] Layer 2: Compiler, package & fixtures (`CommentImageSmokeTests --metaball-fixture <dir>`; material links rejected)
+- [x] Layer 3: C++ Core & `ctest` (`MetaballMesherTests` incl. non-finite spheres, `MetaballInteropTests`)
+- [x] Layer 4: Shader SDK (`GpuMetaball`: atomic min/max, vertex cap, per-cell grid clear)
+- [x] Layer 5: Unreal runtime: CPU (materials, lifetime fix) and GPU (compute + indirect mesh draw) written; test `Libera.Runtime.Spawnable.MetaballFixtures` (`-LiberaMetaballFixtures=`) — pending engine build & run
+- [x] Layer 6: Godot runtime: CPU (Draw Matrix, Render View, materials, visibility, basis) and GPU written; `Tests/metaball_smoke.gd` — pending engine build & run
+- [x] Layer 7: Unity runtime: CPU metaball renderer and GPU surface written; `LiberaMetaballVerification` (`LIBERAFX_METABALL_FIXTURE_DIR`) — pending engine build & run
 - [ ] Layer 8: Full verification & user docs (EN/JA)

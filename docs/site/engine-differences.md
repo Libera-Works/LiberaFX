@@ -19,6 +19,9 @@ checked in all three engines.
 | [Fluid 2D](fluid-2d.md) surface and [Fluid 3D](fluid-3d.md) volume: tone mapping and sorting | △ | ✓ | ✓ |
 | [Metaball Renderer](render-graph.md#metaball-contract) (CPU, Direct and GPU) | ? | ? | ? |
 | GPU particles, fluids and Scene Depth on Godot's Compatibility renderer | — | — | ✗ |
+| Metaball Renderer (CPU and GPU) | ? | ? | ? |
+| Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
+| GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -41,6 +44,22 @@ checked in all three engines.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. Compatibility and
   headless runs reject GPU particles and fluids, and cannot capture Scene
   Depth.
+* **Metaball Renderer:** implemented in all three engines, with engine tests
+  written, but not run in an engine yet.
+* **Metaball built-in surface** (no material connected): Unreal draws unlit
+  vertex colour, and its metaball surfaces never cast shadows. Unity's
+  `Libera/Metaball` is lit (the main directional light and an ambient term in
+  URP and the built-in pipeline, a headlight in HDRP) but has no shadow caster
+  or depth-only pass. Godot's is lit vertex colour. Connect an Engine Material
+  for your own lighting.
+* **Metaball surface space:** Unreal and Unity write the surface in world
+  space with an identity object transform, so an Engine Material that reads
+  object-space position or normal sees world space. Godot keeps it in effect
+  space under the draw transform.
+* **GPU Metaball with an Engine Material, Godot:** the surface is built on the
+  GPU and fetched by its own vertex shader, which an Engine Material does not
+  have, so Godot draws the built-in surface and logs a warning. Procedural
+  Materials and the CPU Metaball Renderer take materials as usual.
 
 ## Same feature, different call
 

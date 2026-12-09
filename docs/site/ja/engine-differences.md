@@ -18,6 +18,9 @@ title: エンジンごとの違い
 | [Fluid 2D](fluid-2d.md) の面と [Fluid 3D](fluid-3d.md) のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
 | [Metaball Renderer](render-graph.md#metaball-contract)（CPU・Direct・GPU） | ? | ? | ? |
 | Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth | — | — | ✗ |
+| Metaball Renderer（CPU と GPU） | ? | ? | ? |
+| Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
+| Engine Material を付けた GPU Metaball Renderer | ? | ? | ✗ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -30,6 +33,10 @@ title: エンジンごとの違い
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **Metaball Renderer（全エンジン）：** C++ Core（`LbMetaballMesher`）および Shader SDK（`GpuMetaball`）の DXC コンパイルは確認済みですが、Unreal・Unity・Godot 実機でのビルドと描画確認はまだ実行していません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。
+* **Metaball Renderer：** 3 つのエンジンすべてに実装し、エンジンのテストも書きましたが、まだエンジンで実行していません。
+* **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
+* **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置きます。
+* **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
 
 ## 同じ機能で、呼び方が違うもの
 
