@@ -296,6 +296,15 @@ Native ABI, coordinate systems, resource bindings, and runtime architecture.
 </div>
 <div class="doc-card" markdown="1">
 
+[Quality & Platform Limits](scalability.md)
+{: .doc-card-title}
+
+Scale effects per quality tier and set per-platform limits with profiles.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Engine Differences](engine-differences.md)
 {: .doc-card-title}
 

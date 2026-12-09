@@ -76,3 +76,9 @@ The world keeps the list of live effects, computes importance per effect and vie
 1. **Stage 1:** profile parser in Core + C ABI; engines load the file; Scalability node (CPU, GPU, Render Graph) with live tier; Godot tier fix; counted drops on CPU; editor tier preview; docs and tests.
 2. **Stage 2:** registry and importance, LOD roles and strategies (`effect-lod.md`), eviction oldest first, profile preview, cost estimate.
 3. **Stage 3:** profiler data and GPU timing from the engines.
+
+## Stage 1 progress
+
+- Done: profile parser (`LbRuntimeProfile`, C ABI `LbInteropProfile.h`); engines load a profile (Unreal `Config/LiberaFx.lfxprofile` or `SetLiberaRuntimeProfileText`, Unity Runtime Profile TextAsset or `LiberaFxRuntimeProfile.SetText`, Godot `runtime_profile`) and apply max active / memory per template; Scalability and Quality Tier nodes as built-in custom nodes (`CustomNodeInvocation::quality`, late-pure so they follow the live tier) usable wherever the VFX program runs (effect graph, CPU particle stages); editor Quality selector (`preview_quality` control; Unreal/Unity override, Godot `quality_tier`); Godot tier from `quality_tier`; counted drops on CPU (spawns, events, signals) with a once-per-kind engine warning.
+- Not yet: Scalability in GPU programs and Render Graph inputs; per-profile overrides on the node; the remaining profile keys (preparedHostPool, particle counts, fluid/field memory, constraint iterations) are parsed but not applied.
+
