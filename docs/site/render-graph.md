@@ -156,7 +156,9 @@ Differences from the CPU Render Graph:
 axes. Projection is x = 0 perspective or 1 orthographic, y = vertical field of
 view in radians or orthographic height in metres, z = aspect, w = near. Cut is 1
 on the frame the camera jumped (a camera cut or a teleport), so a weather emitter
-can reset instead of filling the whole jump.
+can reset instead of filling the whole jump: wire **Cut** to the **Reset** of the
+**Previous Value** that measures how far the emitter moved. Resetting history
+does not remove particles already spawned.
 
 Its **View** setting picks which camera it reads:
 
