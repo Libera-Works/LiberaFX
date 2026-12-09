@@ -1,4 +1,5 @@
 #include "LiberaEditorConnectionComponent.h"
+#include "Transport/LiberaQualityContext.h"
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
@@ -88,6 +89,18 @@ bool ApplyControl(FLiberaEditorConnectionState& state, const liberafx::liveprevi
                 }
             }
         }
+        return true;
+    }
+    if (type == TEXT("preview_quality"))
+    {
+        // #109 editor tier preview: -1 returns to Effects Quality.
+        double tier = -1;
+        if (object->Values.Num() != 2 || !object->TryGetNumberField(TEXT("tier"), tier) || tier != FMath::FloorToDouble(tier) ||
+            tier < -1 || tier > 4)
+        {
+            return false;
+        }
+        SetLiberaQualityOverride(static_cast<int32>(tier));
         return true;
     }
     if (type != TEXT("watch_values"))

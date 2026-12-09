@@ -42,5 +42,13 @@
   "Timeline.InvalidSignalTime": "Signalキーの時刻は0～1,000,000秒の有限値にしてください。",
   "Timeline.CurveAdd": "キーを追加",
   "Timeline.CurveSplit": "キーを分割",
-  "Timeline.CurveDelete": "キーを削除"
+  "Timeline.CurveDelete": "キーを削除",
+  "Timeline.Quality": "品質",
+  "Timeline.QualityHelp": "接続中のエンジンで品質ティアを試します。「エンジン」はエンジン側の品質設定を使います。スケーラビリティノードはこのティアに従います。",
+  "Timeline.QualityEngine": "エンジン",
+  "Timeline.QualityLow": "Low",
+  "Timeline.QualityMedium": "Medium",
+  "Timeline.QualityHigh": "High",
+  "Timeline.QualityUltra": "Ultra",
+  "Timeline.QualityCinematic": "Cinematic"
 }

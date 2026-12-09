@@ -205,6 +205,10 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_path"), &LiberaEffectPlayer::get_camera_path);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "camera_path"),
         "set_camera_path", "get_camera_path");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_quality_tier", "tier"), &LiberaEffectPlayer::set_quality_tier);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_quality_tier"), &LiberaEffectPlayer::get_quality_tier);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "quality_tier", godot::PROPERTY_HINT_RANGE, "-1,4,1"),
+        "set_quality_tier", "get_quality_tier");
     ADD_SIGNAL(godot::MethodInfo("game_io_event",
         godot::PropertyInfo(godot::Variant::DICTIONARY, "event")));
     ADD_SIGNAL(godot::MethodInfo("cpu_particle_events_ready"));

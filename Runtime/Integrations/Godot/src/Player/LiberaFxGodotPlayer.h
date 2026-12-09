@@ -273,6 +273,9 @@ public:
     }
 
     NodePath get_camera_path() const { return cameraPath_; }
+    // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
+    void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
+    int64_t get_quality_tier() const { return qualityTier_; }
 
     godot::Dictionary get_render_stats() const;
 
@@ -346,6 +349,7 @@ private:
     MaterialBindings materialBindings_;
     String gpuError_;
     uint64_t hostQualitySerial_ = 0;
+    int qualityTier_ = -1;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;

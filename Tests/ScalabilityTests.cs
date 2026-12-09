@@ -66,6 +66,13 @@ internal static class ScalabilityTests
         if (parse(bad, (uint)bad.Length, out _, message, (uint)message.Length) != 1 ||
             !Encoding.UTF8.GetString(message).StartsWith("line 2:", StringComparison.Ordinal))
             throw new Exception("A bad profile must fail with its line number.");
+        // Editor tier preview: index 0 = engine (-1), 1..5 = Low..Cinematic.
+        var playback = new EditorPlayback();
+        if (playback.Snapshot.QualityTier != -1 || playback.QualityOptions.Count != 6) throw new Exception("Tier preview must start at Engine.");
+        playback.Quality = 4;
+        if (playback.Snapshot.QualityTier != 3) throw new Exception("Tier preview Ultra must send tier 3.");
+        playback.Quality = 9;
+        if (playback.Quality != 4) throw new Exception("An out-of-range tier preview must be ignored.");
         Console.WriteLine("Scalability: tier values compiled; profile parsed, limits per tier, errors with line numbers.");
     }
 

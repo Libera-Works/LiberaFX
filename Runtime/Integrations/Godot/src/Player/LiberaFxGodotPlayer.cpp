@@ -151,10 +151,10 @@ int LiberaEffectPlayer::advance(double delta)
         if (result != Result::Ok) {
             return code(result);
         }
-        // Godot has no single built-in Effects Quality tier; publish Unprovided explicitly rather than guessing.
+        // Godot has no single built-in Effects Quality tier: the game sets quality_tier; until then it is Unprovided.
         result = playback_->packageHost->setHostQuality(liberafx::HostQualitySnapshot{
-            liberafx::HostQualityAvailability::Unprovided,
-            liberafx::HostQualityTier::Low,
+            qualityTier_ < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
+            qualityTier_ < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(qualityTier_),
             liberafx::HostQualitySource::HostPolicy,
             ++hostQualitySerial_
         });

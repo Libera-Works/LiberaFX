@@ -349,6 +349,7 @@ public sealed class PreviewHost : IDisposable
         var resourceFailed = false;
         string? displayedDocument = null;
         double[]? lastMotion = null;
+        var lastQuality = -1;
         var unsupportedReported = false;
         string? lastLoggedError = null;
         await foreach (var publication in client.Channel.Reader.ReadAllAsync(cancellation))
@@ -447,6 +448,13 @@ public sealed class PreviewHost : IDisposable
                 {
                     godotPackage.Sent(message);
                 }
+            }
+            if (publication.Playback is { } tierPlayback && (tierPlayback.QualityTier != lastQuality ||
+                    message?.Kind == CompiledPreviewKind.Program && tierPlayback.QualityTier >= 0))
+            {
+                var quality = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_quality", tier = tierPlayback.QualityTier }));
+                await SendSerializedAsync(socket, client, quality, WebSocketMessageType.Binary, cancellation);
+                lastQuality = tierPlayback.QualityTier;
             }
             if (publication.Playback is { } playback && (playback.Motion != 0 || lastMotion is not null))
             {

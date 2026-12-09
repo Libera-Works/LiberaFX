@@ -54,6 +54,13 @@ namespace LiberaFx.Unity
                     }
                     return true;
                 }
+                if (control?.type == "preview_quality")
+                {
+                    // #109 editor tier preview: -1 returns to the project's quality mapping.
+                    if (control.tier < -1 || control.tier > 4) return false;
+                    UnityHostQuality.Override = control.tier;
+                    return true;
+                }
                 if (control?.type == "unity_preview_signals")
                 {
                     if (effect && control.requests != null)
@@ -224,7 +231,7 @@ namespace LiberaFx.Unity
             viewport.Cleanup();
         }
         [Serializable] private sealed class SignalRequest { public string nodeId; }
-        [Serializable] private sealed class PreviewControl { public string type; public double[] offset; public SignalRequest[] requests; }
+        [Serializable] private sealed class PreviewControl { public string type; public double[] offset; public SignalRequest[] requests; public int tier = -1; }
         [Serializable] private sealed class ParameterDeltaHeader { public string type; public long sequence; }
     }
 }

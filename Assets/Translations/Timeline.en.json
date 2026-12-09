@@ -42,5 +42,13 @@
   "Timeline.InvalidSignalTime": "Signal keys require finite seconds between 0 and 1,000,000.",
   "Timeline.CurveAdd": "Add key",
   "Timeline.CurveSplit": "Split key",
-  "Timeline.CurveDelete": "Delete key"
+  "Timeline.CurveDelete": "Delete key",
+  "Timeline.Quality": "Quality",
+  "Timeline.QualityHelp": "Preview a quality tier in the connected engines. Engine uses the engine's own quality setting. Scalability nodes follow the tier.",
+  "Timeline.QualityEngine": "Engine",
+  "Timeline.QualityLow": "Low",
+  "Timeline.QualityMedium": "Medium",
+  "Timeline.QualityHigh": "High",
+  "Timeline.QualityUltra": "Ultra",
+  "Timeline.QualityCinematic": "Cinematic"
 }

@@ -22,6 +22,8 @@ public sealed record PreviewPlaybackState(bool Playing, double Frame, double Fra
     public int Motion { get; init; }
     public double MotionRadius { get; init; } = 2;
     public double MotionSpeed { get; init; } = 1;
+    /// <summary>#109 tier preview sent to engines: -1 = the engine's own quality, 0 Low … 4 Cinematic.</summary>
+    public int QualityTier { get; init; } = -1;
 }
 
 public sealed class EditorPlayback : ObservableObject, IDisposable
@@ -53,6 +55,15 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     {
         get => _motion;
         set { if (value is >= 0 and <= 2 && SetProperty(ref _motion, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
+    }
+    // #109 tier preview: 0 = the engine's own setting, 1..5 = Low..Cinematic (sent as tier index, -1 for engine).
+    private int _quality;
+    public IReadOnlyList<string> QualityOptions => new[] { "Engine", "Low", "Medium", "High", "Ultra", "Cinematic" }
+        .Select(name => LocalizationService.Shared.Get("Timeline.Quality" + name)).ToArray();
+    public int Quality
+    {
+        get => _quality;
+        set { if (value is >= 0 and <= 5 && SetProperty(ref _quality, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
     }
     public string MotionRadiusText
     {
@@ -160,7 +171,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
         SeekTimeSeconds = _seekTime, SignalStartSeconds = _signalStart, LoopCount = _loopCount,
         IncludeSignalStart = _includeSignalStart, DebugDrawStopped = _debugDrawStopped, TimeScale = _timeScale,
-        Motion = _motion, MotionRadius = _motionRadius, MotionSpeed = _motionSpeed
+        Motion = _motion, MotionRadius = _motionRadius, MotionSpeed = _motionSpeed, QualityTier = _quality - 1
     };
 
     public double DisplayUnits(double timeSeconds) => _showSeconds ? timeSeconds : timeSeconds * _fps;
