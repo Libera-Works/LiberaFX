@@ -19,7 +19,7 @@ TestResults/
 !/README.md
 !/docs/**/*.md
 !/Skills/**/*.md
-.agents/
+!/.agents/**/*.md
 .mcp.json
 .vscode/mcp.json
 Assets/Inspectors/

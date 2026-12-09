@@ -1,0 +1,59 @@
+---
+name: liberafx-cross-engine-feature
+description: Deliver a LIBERA FX node or runtime feature from node definition through editor, compiler, package, C++ Core and the Unreal, Godot and Unity glue, with fixtures, docs and a clean commit.
+---
+
+# LIBERA FX cross-engine feature delivery
+
+Agree on the design with the user first, and record the decisions in the relevant `docs/design/*.md`. Then work through the layers in this order and keep each layer's tests green before moving on.
+
+## 1. Definition and editor
+
+- **Node data.** Nodes are data: `Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`) plus the built-in id list.
+  - Renderer card names and eligibility come from the JSON `rendererCards` (`cpuParticle` / `gpuParticle` / `directDraw`).
+  - Never use a C# switch on type names: projects must be able to add renderers without changing the tool.
+- **Rendering rules.**
+  - Every renderer has a Render Graph contract; engines only write glue.
+  - Textures reach renderers only through materials.
+  - Per-instance colour goes to materials as custom data: Unreal PerInstanceCustomData 0-3, Godot `INSTANCE_CUSTOM`, Unity `_LiberaCustomData`.
+- **Lowering.** Compound nodes lower into existing primitives in `Models/Graph/*Schema.cs` before compilation. For example, Direct Draw becomes a one-particle CPU particle. Lowering keeps engines unchanged where possible.
+- **Editor rules.** Editor view-model rules (what can be added where) read the same definition data. Add a small VM test for any rule a user can hit from the UI.
+
+## 2. Compiler and package
+
+- **Prerelease policy.** The tool version is the runtime version: no `_vN` names and no readers for old formats. Change the format and regenerate samples (`Assets/Samples/*.lfxproj`) instead.
+- **Fixtures.** Add or extend a `Tests/` fixture writer (`--<feature>-fixture(s) <dir>`) that compiles a small graph and asserts the package shape. For example, every procedural model has its procedural resources, and generated textures carry the draw node id. Engine tests consume only these fixtures.
+- **Package fields.** When a package gains a field the engines read, check every consumer path in the same change: CPU particle renders, GPU programs and live-restart validation.
+
+## 3. C++ Core
+
+- **Shared code.** Runtime logic shared by engines lives in `Runtime/Core` and `Runtime/include/liberafx`.
+- **Unreal wrapper.** Every new Core `.cpp` needs an Unreal wrapper `LiberaRuntimeCore/Private/LbUnreal<Name>.cpp` that does `#include "<Name>.cpp"`. The packaging gate (`Verify-UnrealPluginPackaging.ps1`) fails without it.
+- **Native tests.** Add or extend a ctest under `Runtime/tests`. Header-only host helpers (for example `host/LbLivePackage.h`) are covered there too.
+- **Shaders.** Go through `liberafx-shader-sdk`.
+
+## 4. Engine glue (Unreal first)
+
+- **Order.** Unreal, then Godot, then Unity. Each engine needs a test that uses the shared fixtures:
+  - Unreal: `Libera.*` automation.
+  - Godot: `Runtime/Integrations/Godot/Tests/*_smoke.gd`.
+  - Unity: `LiberaFx.Unity.Editor.*Verification.Run`.
+- **Geometry checks.**
+  - Watch the coordinate conventions: Draw Matrix rows are column-vector with the translation in w.
+  - Fixtures authored in host units with Z up need `EffectAxes = (1,2,3)` and `HostUnitsPerMetre = 1`.
+  - Fixed-up ribbons lie in the XZ plane, so test cameras must look down.
+- **Generated Unreal assets.** For shipped materials and functions created by code, generate stable expression ids and verify a saved and reloaded copy (see `liberafx-local-test-suites`).
+- **Parity.** Record each engine's state in `docs/ENGINE_PARITY_MATRIX.md`. In the user docs, an engine that is missing, unverified or limited goes only in `docs/site/engine-differences.md` (EN + JA) per `.agents/skills/liberafx-engine-differences/SKILL.md`; when all three engines work, write nothing. Do not claim an engine you did not run.
+
+## 5. Finish
+
+- **Tests.**
+  - Run the affected .NET suites, then the full set (`liberafx-local-test-suites`).
+  - Rebuild the engines and run their full automation.
+  - Report anything still failing.
+- **Docs.** Update the user docs (EN and JA) and the design doc's progress section.
+- **Commit.**
+  - Stage explicitly, by pathspec.
+  - Never stage the drag-validation captures under `Tests/build/gpu-drag-validation/`, and do not add new `*.meta` files.
+  - Use `git rm` for deletions, and check `git diff --cached --name-only` before committing.
+- **Message and push.** End the commit message with the session's attribution lines. Push to `main` only when the user has allowed it.

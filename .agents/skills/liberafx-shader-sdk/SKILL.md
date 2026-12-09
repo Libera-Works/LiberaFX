@@ -1,0 +1,33 @@
+---
+name: liberafx-shader-sdk
+description: Add or change a LIBERA FX runtime shader through the Libera Shader SDK (.lsl modules generated for Unreal, Unity and Godot), regenerate and verify the outputs, and avoid the dialect pitfalls each backend hits.
+---
+
+# LIBERA FX shader SDK
+
+The contract is `docs/design/shader-sdk.md`; read it before changing a module. This skill is the working checklist.
+
+- **Never hand-write an engine shader.**
+  - Every runtime shader is a module under `Runtime/Shared/Shaders/<Module>/` (`<Module>.shader.json` plus `<Module>.lsl`). Shared code goes in `GpuShared/*.lsl`, listed in `imports`.
+  - The only exceptions are engine glue that has no portable meaning (for example the Unreal GPU Scene writer `.usf`). Keep that glue thin.
+- **Declaring a module.**
+  - Declare resources, constants (with `arrayLength` where needed) and kernels with their thread counts.
+  - Declare one output path per backend (`unreal`, `unity`, `godot`; Godot needs `cppNamespace`/`cppSymbol`).
+  - Bump the module `version` when its binding layout changes.
+  - Document the data layout in the `.shader.json` comments, because every engine reads it.
+- **Generate and verify.**
+  - Generate with `dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders`. Commit the generated files together with the module.
+  - Check with `-- shaders --verify` (fails on stale outputs) and the .NET suite `--shader-sdk` (DXC compiles every HLSL kernel).
+  - `--shader-sdk-godot <godot.exe>` compiles the GLSL and gdshader outputs in a real Godot. It launches an engine, so ask first.
+- **Portable-code pitfalls.**
+  - **GLSL:** has no vector `<`/`>` or vector conditions. Use scalar compares or `select`-style helpers.
+  - **HLSL 2021** (Unreal SM6): rejects a vector condition in `?:`.
+  - **D3D11:** fails to compile dynamic vector-component writes inside `[loop]` ("can't unroll loops marked with loop attribute"). Write with selects.
+  - **Unreal D3D12 (DXC):** a dynamic index into a constant-buffer or root-constant array (`EmitterRows[aux - 3u]`) reads garbage. Select the element with constant indices.
+  - **Unreal RDG:** rounds buffers up to 64 KiB pages, so never validate exact sizes with `GetDimensions`.
+  - **Godot RD:** push-constant blocks must equal the reflected size exactly (12 bytes is not 16).
+  - **Unity:** the dialect uses inline `_linear_clamp` samplers and its own resource names. Check the generated `.compute` before assuming the Unreal names.
+- **Engine binding.**
+  - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
+  - Unreal also needs any new opcode in `LiberaGpuEffectAssetValidation.cpp`, and `builtin:*` resource tokens are skipped in resource keys.
+- **Verification.** Prove each engine with its automation (see `liberafx-local-test-suites`), not just compilation. Compare numeric results across engines at a fixed timestep.
