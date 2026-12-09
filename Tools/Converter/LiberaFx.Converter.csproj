@@ -74,6 +74,7 @@
     <Compile Include="..\..\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />
     <Compile Include="..\..\Models\Graph\RenderNodeSchema.cs" Link="Models\RenderNodeSchema.cs" />
     <Compile Include="..\..\Models\Graph\GraphSnapshot.cs" Link="Models\GraphSnapshot.cs" />
+    <Compile Include="..\..\Models\Graph\EngineTargets.cs" Link="Models\EngineTargets.cs" />
     <Compile Include="..\..\Models\Graph\GraphValidator.cs" Link="Models\GraphValidator.cs" />
     <Compile Include="..\..\Models\Graph\NodeParameter.cs" Link="Models\NodeParameter.cs" />
     <Compile Include="..\..\Models\Graph\ParticleTopology.cs" Link="Models\ParticleTopology.cs" />
@@ -112,10 +113,14 @@
     <Compile Include="..\..\Services\Assets\ResourceIdentityResolver.cs" Link="Services\ResourceIdentityResolver.cs" />
     <Compile Include="..\..\Services\Assets\ResourceIdentitySnapshot.cs" Link="Services\ResourceIdentitySnapshot.cs" />
     <Compile Include="..\..\Services\Assets\ResourceIdentityExport.cs" Link="Services\ResourceIdentityExport.cs" />
+    <Compile Include="..\..\Services\Assets\EnginePackageExport.cs" Link="Services\EnginePackageExport.cs" />
+    <Compile Include="..\..\Services\Compilation\EngineTextureWiring.cs" Link="Services\EngineTextureWiring.cs" />
+    <Compile Include="..\..\Services\Compilation\PointSetMeshResolution.cs" Link="Services\PointSetMeshResolution.cs" />
     <Compile Include="..\..\Services\Assets\EngineAsset.cs" Link="Services\EngineAsset.cs" />
     <Compile Include="..\..\Services\Assets\EngineAssetPath.cs" Link="Services\EngineAssetPath.cs" />
     <EmbeddedResource Include="..\..\Assets\Nodes\*.json" LogicalName="LiberaFx.Assets.Nodes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Enums\*.json" LogicalName="LiberaFx.Assets.Enums.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
     <None Include="..\..\Assets\Nodes\*.json" Link="Assets\Nodes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -112,7 +112,10 @@ public sealed partial class GraphWorkspaceViewModel
                     // No canvas shows the hidden containers; keep them (as CreateSnapshot does).
                     current = GraphLayers.KeepHidden(current, GraphAt(before, _graphPath));
                     after = ReplaceGraph(after, _graphPath, 0, current);
+                    // Root-only document state (a root edit replaces the whole snapshot).
+                    after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines };
                 }
+                updatedResourceIdentities ??= _document.TakePendingResourceIdentities();
                 if (updatedResourceIdentities is not null)
                 {
                     after = after with { ResourceIdentities = updatedResourceIdentities };

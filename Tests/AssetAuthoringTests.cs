@@ -127,13 +127,16 @@ internal static class AssetAuthoringTests
         var effective = RenderNodeSchema.Effective(definition, [
             new("materialSchema", "string", JsonSerializer.SerializeToElement(schema))
         ]);
-        var numeric = effective.InputPorts!.Where(port => port.Id.StartsWith("material_", StringComparison.Ordinal)).ToArray();
+        // #97: texture parameters are Texture pins (for an Engine Texture); the rest are numeric pins.
+        var numeric = effective.InputPorts!.Where(port => port.Id.StartsWith("material_", StringComparison.Ordinal) &&
+            port.PortType != "Texture").ToArray();
         var numericDescriptors = described.Where(parameter => parameter.Kind is "scalar" or "vector").ToArray();
         if (numeric.Length != numericDescriptors.Length ||
             numeric.Single(port => port.Name == "Opacity").PortType != "Float" ||
             numeric.Single(port => port.Name == "GlowTint").PortType != "FloatX4" ||
             numeric.Single(port => port.Name == "Pulse").PortType != "Float" ||
             !effective.Parameters.Any(parameter => parameter.Name == "Noise" && parameter.Type == "string") ||
+            effective.InputPorts!.SingleOrDefault(port => port.Name == "Noise")?.PortType != "Texture" ||
             RenderNodeSchema.DescribePin(schema, described.Single(item => item.Kind == "texture").Id) is not null)
             throw new InvalidOperationException("Scalar/vector pins or texture property descriptors were not generated correctly.");
 

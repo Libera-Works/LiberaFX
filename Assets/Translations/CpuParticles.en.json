@@ -252,5 +252,7 @@
   "Particle.MaterialLinks.ClearStale": "Clear unused links",
   "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time.",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
-  "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData)."
+  "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).",
+  "Editor.Node.EngineTexture": "Engine Texture",
+  "EngineTexture.Description": "An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material."
 }

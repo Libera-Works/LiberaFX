@@ -216,13 +216,7 @@ public sealed partial class ResourceIdentityPaneViewModel
 
     private void RefreshBindingFormat()
     {
-        BindingFormat = Engine switch
-        {
-            "Unity" => "unity.asset-guid-local-id.v1",
-            "Unreal" => "unreal.object-path",
-            "Godot" => "godot.res-path.v1",
-            _ => ""
-        };
+        BindingFormat = EngineTargets.Find(Engine)?.BindingFormat ?? "";
         if (BindingFormat == "unreal.object-path" && string.IsNullOrEmpty(BindingValue)) BindingValue = "/Game/";
         if (BindingFormat == "godot.res-path.v1" && string.IsNullOrEmpty(BindingValue)) BindingValue = "res://";
     }

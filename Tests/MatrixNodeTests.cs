@@ -574,8 +574,10 @@ internal static class MatrixNodeTests
 
         var procedural = ProceduralSamples.Create("Slash");
         var draw = procedural.Nodes.Single(item => DirectDrawSchema.IsNode(item.Kind));
+        // The sample already feeds its Draw Matrix from Owner Matrix (#92): the parented Transform replaces that wire.
         procedural = procedural with { Nodes = [.. procedural.Nodes, parent, child],
-            Connections = [.. procedural.Connections, new(parent.Id, child.Id, "parent", "value"),
+            Connections = [.. procedural.Connections.Where(edge => !(edge.TargetNodeId == draw.Id && edge.TargetPortId == "drawMatrix")),
+                new(parent.Id, child.Id, "parent", "value"),
                 new(child.Id, draw.Id, "drawMatrix", "value")] };
         _ = SpawnableGroupPackage.Compile(procedural);
         var expected = new[] { 0d, -3, 0, 7, 2, 0, 0, 26, 0, 0, 4, 22, 0, 0, 0, 1 };

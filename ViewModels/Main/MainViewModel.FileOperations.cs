@@ -8,6 +8,8 @@ using Dock.Model.Mvvm.Controls;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Models.Resources;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
@@ -132,46 +134,43 @@ public sealed partial class MainViewModel
                 SetFileStatus(warningKey, warningArgs);
                 return;
             }
-            byte[] bytes;
-            if (PreviewResourceBindings.HasMappings(snapshot))
-            {
-                var identityPeers = PreviewTelemetry.Clients()
-                    .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity"))
-                    .ToArray();
-                if (identityPeers.Length == 1)
-                {
-                    var context = await PreviewResourceBindings.ResolveAsync(
-                        snapshot, PreviewAssets, identityPeers[0].ClientId, CancellationToken.None);
-                    bytes = EffectBinary.Compile(snapshot, context);
-                }
-                else if (identityPeers.Length > 1)
-                {
-                    throw new InvalidOperationException("Multiple Resource Identity editors are connected; keep one connected before exporting.");
-                }
-                else
-                {
-                    bytes = EffectBinary.Compile(snapshot);
-                }
-            }
-            else
-            {
-                bytes = EffectBinary.Compile(snapshot);
-            }
+            // #97: one package per target engine, Name.<engine>.lfxp, from the assets recorded for each engine.
+            var baseName = EnginePackageExport.BaseName(document.FileName);
+            var packages = EnginePackageExport.Compile(snapshot, baseName, ConnectedEngineProject);
             file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = LocalizationService.Shared.Get("Messages.ExportBinaryTitle"),
                 DefaultExtension = EffectBinary.FileExtension.TrimStart('.'),
-                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) + EffectBinary.FileExtension,
+                SuggestedFileName = packages[0].FileName,
                 FileTypeChoices = [VfxBinaryFileType]
             });
             if (file is null) return;
-            if (!file.Name.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-                Documents.Any(open => open.FileKey is not null &&
-                    string.Equals(open.FileKey, GetFileKey(file), StringComparison.OrdinalIgnoreCase)))
+            if (!file.Name.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
-
-            await WriteStorageFileAtomicallyAsync(file, bytes);
-            SetFileStatus("Messages.BinaryExported", file.Name);
+            var chosenBase = EnginePackageExport.BaseName(file.Name);
+            if (chosenBase != baseName)
+                packages = EnginePackageExport.Compile(snapshot, chosenBase, ConnectedEngineProject);
+            var localPath = file.TryGetLocalPath();
+            var folder = string.IsNullOrWhiteSpace(localPath) ? null : Path.GetDirectoryName(localPath);
+            if (folder is null && packages.Count > 1)
+                throw new IOException(LocalizationService.Shared.Get("Messages.Error.ExportNeedsFolder"));
+            var written = new List<string>();
+            foreach (var package in packages)
+            {
+                if (folder is null)
+                {
+                    await WriteStorageFileAtomicallyAsync(file, package.Bytes);
+                    written.Add(file.Name);
+                    continue;
+                }
+                var target = Path.Combine(folder, package.FileName);
+                if (Documents.Any(open => open.FileKey is not null &&
+                        string.Equals(open.FileKey, Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)))
+                    throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
+                await WriteLocalFileAtomicallyAsync(target, package.Bytes);
+                written.Add(package.FileName);
+            }
+            SetFileStatus("Messages.BinaryExported", string.Join(", ", written));
         }
         catch (Exception ex) when (IsFileOperationException(ex) ||
                                    ex is InvalidDataException or InvalidOperationException or ArgumentException)
@@ -181,6 +180,10 @@ public sealed partial class MainViewModel
         catch (OperationCanceledException) { }
         finally { file?.Dispose(); }
     }
+
+    // #97: the project a connected engine reports, used when assets are recorded for several of its projects.
+    internal EngineProjectIdentity? ConnectedEngineProject(string engine) =>
+        AssetBrowser.ConnectedEngines().FirstOrDefault(item => item.Engine == engine)?.ReadyProject;
 
     internal static bool TryGetTopologyExportWarning(GraphSnapshot snapshot, out string key, out object?[] args)
     {

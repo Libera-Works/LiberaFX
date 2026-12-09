@@ -212,7 +212,10 @@ public sealed partial class EngineAssetsWindowViewModel
             }
             else if (SelectedAsset is { } asset && SelectedAssignmentTarget is { } target &&
                      _observedGraph?.SelectedNode is { } node)
-                ResourceAssignment.Assign(_observedGraph, node, asset, target);
+            {
+                if (_coordinator is not null) _coordinator.AssignPick(_observedGraph, node, asset, target, SelectedPeer?.ClientId);
+                else ResourceAssignment.Assign(_observedGraph, node, asset, target);
+            }
             else return;
             Status = LocalizationService.Shared.Get("Asset.Assigned");
         }

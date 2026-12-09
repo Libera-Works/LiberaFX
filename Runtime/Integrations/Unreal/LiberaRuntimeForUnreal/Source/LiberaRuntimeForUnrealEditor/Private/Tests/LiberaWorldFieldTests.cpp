@@ -59,7 +59,7 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
             return false;
         }
         // Root GPU particles (the Crystal's, W6-1) need a manually ended root, as in the GPU fixture test.
-        bytes[24] = 0;
+        bytes[28] = 0;
         fixtures[i].Package = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(TEXT("Accept package"), fixtures[i].Package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
         {

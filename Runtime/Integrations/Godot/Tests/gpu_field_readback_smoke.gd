@@ -32,7 +32,7 @@ func run() -> void:
 		if i == 0:
 			crystal_system = parts[2]
 		# Root GPU particles need a manually ended root, as on Unreal.
-		bytes[24] = 0
+		bytes[28] = 0
 		var holder := Node3D.new()
 		# The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
 		holder.position = Vector3(2.0 * i, 0, 0)

@@ -1,3 +1,4 @@
+using LiberaFx.Models.Graph;
 using System.Text.Json;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
@@ -168,8 +169,21 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
         }
         var detail = response.TryGetProperty("detail", out var detailValue) &&
             detailValue.ValueKind == JsonValueKind.String ? detailValue.GetString() : null;
-        return new(project, projectState ?? status, status, detail);
+        var state = new EngineProjectConnectionState(project, projectState ?? status, status, detail);
+        _projects[clientId] = state;
+        ProjectsChanged?.Invoke(this, EventArgs.Empty);
+        return state;
     }
+
+    // #97: the last project state each connected engine reported (resource_identity_project), so a pick can record
+    // the asset for that engine project at once. Engines are asked when they connect (ConnectedEngines).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, EngineProjectConnectionState> _projects = new();
+    public event EventHandler? ProjectsChanged;
+    public EngineProjectConnectionState? CachedProject(Guid clientId) => _projects.GetValueOrDefault(clientId);
+
+    // Connected editors of one engine that can report a project identity.
+    public IReadOnlyList<Guid> EnginePeers(string engine) => telemetry.Clients()
+        .Where(peer => peer.Engine == engine && Supports(peer.ClientId, "resourceIdentity")).Select(peer => peer.ClientId).ToArray();
 
     public async Task<ResourceProbeResult> ProbeResourceAsync(Guid clientId, EngineProjectIdentity project,
         OpaqueBinding binding, CancellationToken cancellation = default)
@@ -403,7 +417,7 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
     private void ValidateProjectRequest(Guid clientId, EngineProjectIdentity project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (project.ProjectId == Guid.Empty || project.Engine is not ("Unity" or "Unreal" or "Godot"))
+        if (project.ProjectId == Guid.Empty || EngineTargets.Find(project.Engine) is null)
             throw new ArgumentException("A verified Unity, Unreal, or Godot project identity is required.", nameof(project));
         var peer = telemetry.Clients(clientId).SingleOrDefault();
         if (peer is null || !Supports(clientId, "resourceIdentity") ||
@@ -469,12 +483,18 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
     private static EngineAsset ParseAsset(JsonElement value)
     {
         var asset = value.Deserialize<EngineAsset>(JsonOptions) ?? throw new InvalidDataException("Invalid asset.");
+        // Engines whose JSON writer always emits the field (Unity's JsonUtility) send it empty in catalogs.
+        if (asset.ResourceBinding is { } empty && string.IsNullOrEmpty(empty.Format) && string.IsNullOrEmpty(empty.Value))
+            asset = asset with { ResourceBinding = null };
         ValidateAssetPath(asset.Path);
         if (string.IsNullOrWhiteSpace(asset.Name) || asset.Name.Length > 256 ||
-            asset.Engine is not ("Unreal" or "Unity" or "Godot") ||
+            EngineTargets.Find(asset.Engine) is null ||
             asset.AssetClass is not ("model" or "texture" or "material") ||
             asset.Width < 0 || asset.Height < 0 || asset.Materials?.Count > 128)
             throw new InvalidDataException("Invalid engine asset metadata.");
+        if (asset.ResourceBinding is { } binding && (binding.Format != EngineTargets.Find(asset.Engine)!.BindingFormat ||
+            string.IsNullOrWhiteSpace(binding.Value) || binding.Value.Length > 4096 || binding.Value.Any(char.IsControl)))
+            throw new InvalidDataException("Invalid engine asset reference.");
         foreach (var material in asset.Materials ?? [])
         {
             ValidateAssetPath(material.Path);

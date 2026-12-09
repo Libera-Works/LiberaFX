@@ -42,7 +42,7 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-skeletal-mesh-unreal.lfxp")))))
         return false;
-    bytes[24] = 0;
+    bytes[28] = 0;
     auto *package = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     auto *skeletal = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));

@@ -31,7 +31,7 @@ auto main(int argc, char** argv) -> int
         auto package = liberafx::SpawnablePackage{};
         require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok,
             "Could not decode compiler-produced LFXP.");
-        require(package.packageVersion == 13 && package.parentBytecode.size() > 0 &&
+        require(package.packageVersion == 14 && package.parentBytecode.size() > 0 &&
             package.templates.size() == 2 && package.destroyRoutes.size() == 1 &&
             package.onStartNodeId.has_value() && package.autoDestroyWhenIdle &&
             !package.rootRenderConfiguration.empty() &&

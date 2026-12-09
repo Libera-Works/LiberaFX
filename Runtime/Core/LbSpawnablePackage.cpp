@@ -291,13 +291,14 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || reserved != 0)
         return Result::InvalidBinary;
-    if ((formatVersion != 5 && formatVersion != 6) || packageVersion != 13)
+    if ((formatVersion != 5 && formatVersion != 6) || packageVersion != 14)
         return Result::UnsupportedBinary;
 
     try {
         auto package = SpawnablePackage{};
         package.packageVersion = packageVersion;
-        if (!reader.readBoolean(package.autoDestroyWhenIdle) ||
+        if (!reader.readString(package.targetEngine) || package.targetEngine.size() > 64 ||
+            !reader.readBoolean(package.autoDestroyWhenIdle) ||
             !reader.readBoolean(package.hasDeferredSignals) ||
             !reader.readBoolean(package.hasChildDeferredSignals) ||
             !reader.readOptionalGuid(package.onStartNodeId) ||

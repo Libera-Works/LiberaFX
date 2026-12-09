@@ -122,19 +122,58 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_render_assign_asset", Destructive = false, OpenWorld = false)]
-    [Description("Assign an asset to a draw node, updating dynamic material pins undoably. Compatible pose/material connections and existing values are kept; only invalidated material links are removed.")]
+    [Description("Assign an asset to a draw node, updating dynamic material pins undoably. Compatible pose/material connections and existing values are kept; only invalidated material links are removed. Engine assets are set per target engine (#97): the asset is also recorded as that engine's asset for the node's slot (registering the engine project on first use), so each connected engine sets its own asset and Export VFX writes one package per engine. recordedFor names the engine project it was recorded for (null when the engine has no project identity).")]
     public static async Task<string> Assign(ActiveGraphProvider graph, PreviewAssetStore assets,
         [Description("Draw node GUID in the current graph.")] string nodeId,
         [Description("Replacement engine object path from libera_assets_search.")] string path,
         [Description("Optional editor peer GUID from libera_preview_clients.")] string? clientId = null)
     {
         var asset = await assets.DetailsAsync(path, Peer(clientId));
+        var project = await EngineProjectFor(assets, asset.Engine, Peer(clientId));
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (!Guid.TryParseExact(nodeId, "D", out var id)) throw new McpException("Invalid nodeId.");
             var node = graph.Graph.Nodes.SingleOrDefault(node => node.Id == id) ?? throw new McpException("Node not found.");
             RenderNodeAuthoring.AssignAsset(graph.Graph, node, asset);
-            return Json(new { node.Id, pins = node.Definition.InputPorts });
+            var target = ResourceAssignment.TargetForParameter(node, "assetPath");
+            var recorded = project is not null && target is not null && ResourceAssignment.Location(target) is not null;
+            if (recorded) ResourceAssignment.Record(graph.Graph, node, asset, target!, project!);
+            return Json(new { node.Id, pins = node.Definition.InputPorts, recordedFor = recorded ? project : null });
+        });
+    }
+
+    // The engine project of the connected editor for an engine (registered on first use), or null.
+    private static async Task<LiberaFx.Models.Resources.EngineProjectIdentity?> EngineProjectFor(PreviewAssetStore assets,
+        string engine, Guid? peer)
+    {
+        var candidates = assets.EnginePeers(engine);
+        var id = peer is { } chosen && candidates.Contains(chosen) ? chosen : candidates.Count == 1 ? candidates[0] : (Guid?)null;
+        if (id is null) return null;
+        var state = await assets.EngineProjectAsync(id.Value);
+        if (state.ProjectState == "Unregistered") state = await assets.EngineProjectAsync(id.Value, "initialize");
+        return state is { ProjectState: "Ready", Project: { } project } ? project : null;
+    }
+
+    [McpServerTool(Name = "libera_target_engines", Destructive = false, OpenWorld = false)]
+    [Description("Read or set the active effect's target engines (#97): the engines it is made for. Each engine asset slot holds one asset per target engine, and Export VFX writes Name.<engine>.lfxp for each. Engines come from definition files (built-in Unreal, Unity, Godot plus <data root>/LiberaFx/Engines/*.json). Omit engines to read; pass the full list to set it (undoable, at least one). Returns targets and every known engine with its file suffix.")]
+    public static async Task<string> TargetEngines(ActiveGraphProvider graph,
+        [Description("Engine ids to target, e.g. [\"Unreal\", \"Godot\"]; omit to only read.")] string[]? engines = null)
+    {
+        return await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var workspace = graph.Graph;
+            if (engines is not null)
+            {
+                if (engines.Length == 0 || engines.Any(name => EngineTargets.Find(name) is null))
+                    throw new McpException($"Target engines must be a non-empty subset of {string.Join(", ", EngineTargets.All)}.");
+                foreach (var engine in EngineTargets.All.Where(engines.Contains)) workspace.SetTargetEngine(engine, true);
+                foreach (var engine in EngineTargets.All.Where(name => !engines.Contains(name))) workspace.SetTargetEngine(engine, false);
+            }
+            return Json(new
+            {
+                targets = workspace.TargetEngines,
+                known = EngineTargets.Definitions.Select(engine => new { engine.Id, engine.DisplayName, engine.FileSuffix })
+            });
         });
     }
 

@@ -22,7 +22,7 @@ func run() -> void:
 	var bytes := FileAccess.get_file_as_bytes("res://gpu-scene-depth.lfxp")
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return
-	bytes[24] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var capture := OS.get_cmdline_user_args().has("--capture")

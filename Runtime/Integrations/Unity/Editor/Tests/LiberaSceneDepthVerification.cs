@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"));
-                bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                 var node = File.ReadAllText(Path.Combine(directory, "gpu-scene-depth.node.txt")).Trim();
                 capture = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE") == "1";
                 var camera = new GameObject("Scene Depth camera").AddComponent<Camera>();

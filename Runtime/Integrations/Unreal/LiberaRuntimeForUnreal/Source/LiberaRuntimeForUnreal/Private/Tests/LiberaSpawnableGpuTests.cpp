@@ -50,7 +50,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     auto metadata = liberafx::SpawnablePackage{};
     if (!TestTrue(TEXT("GPU package loads"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), metadata) ==
         liberafx::Result::Ok && metadata.onStartNodeId.has_value())) return false;
-    bytes[24] = 0;
+    bytes[28] = 0;
     auto package = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("GPU package validates"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)

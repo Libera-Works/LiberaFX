@@ -16,12 +16,15 @@ public sealed record GraphSnapshot(
     // Resource identities are document state, not editor preferences. Keeping them on the
     // root snapshot makes edits participate in the same undo tree as graph/material edits.
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
+    // #97 target engines (root only): a subset of EngineTargets.All; null means all of them.
+    public IReadOnlyList<string>? TargetEngines { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
         left.WarmupTime.Equals(right.WarmupTime) &&
         left.WarmupFps == right.WarmupFps &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
+        EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
         GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems) &&
         left.Nodes.Count == right.Nodes.Count &&
         left.Nodes.Zip(right.Nodes).All(pair =>

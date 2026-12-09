@@ -41,7 +41,7 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
         return false;
     }
     // Root GPU particles need a manually ended root, as in the GPU fixture test.
-    bytes[24] = 0;
+    bytes[28] = 0;
     auto *package = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
     {

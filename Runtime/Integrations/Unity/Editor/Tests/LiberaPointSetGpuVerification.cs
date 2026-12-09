@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxSpawnableComponent Spawn(string file)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
-                    bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                    bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                     var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject("Sphere surface " + file);

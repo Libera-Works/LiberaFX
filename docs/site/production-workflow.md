@@ -41,19 +41,46 @@ The [installation reference](engine-integration.md) and
 | Desktop live preview | **LIBERA FX Preview** window | **LIBERA FX Preview** window (**Paste Connection**; rendering on by default) | **LIBERA FX** bottom-panel dock, or a script connection in a running scene |
 | Create a playable effect for the game | Import `.lfxp` as `ULiberaSpawnableAsset`; place a **Libera Effect** actor or component | Import `.lfxp` as `LiberaFxSpawnableAsset`; add `LiberaFxSpawnableComponent` | Import `.lfxp` as `LiberaFxPackage`; add a `LiberaFxEffect` node |
 
-Engine resources reach the package in one of two ways:
+<span id="engine-resources"></span>
 
-- **Assets picked in Content** (**Add model**, **Add sprite**, **Assign to selected
-  target**) write the engine's own asset reference into the graph: a `/Game/` or
-  `/Engine/` object path, a Unity `Assets/` or `Packages/` path, or a Godot
-  `res://` path. The package keeps it, and the engine loads it when the effect plays.
-  Unity and Godot resolve these references when they import the `.lfxp`.
-- **Resource identity mappings** name resources by a registered ID. **Export
-  VFX...** resolves them while exactly one engine editor with Resource identity
-  support is connected and writes that engine project's references into the
-  `.lfxp`. With no such editor connected, or with several, the export stops
-  instead of dropping the mappings. The [batch converter](batch-conversion.md)
-  cannot export such a project.
+### Engine resources per engine
+
+A project names its **target engines** (inspector, root effect settings, **Target engines**; all engines by
+default). Every engine asset slot (a model, a material slot, a texture parameter, an **Engine Texture**, a Point
+Set mesh) holds one asset per target engine:
+
+- **Pick from the connected engine.** Under each asset parameter the inspector lists the target engines with the
+  asset each one has, and a pick button (open icon), enabled while that engine is connected. It opens **View → Content** on that
+  engine; choosing an asset there (or with **Assign to selected target**) sets it for that engine in one undo
+  step. With three engines connected you set three assets, with one connected only that one, and with none an
+  asset cannot be set. What is already set stays.
+- The editor stores each engine's own reference: an Unreal object path, a Unity GUID and local file ID, a Godot
+  `res://` path. The engine project is registered on the first pick.
+- An **Engine Texture** node wired into a texture parameter pin of an **Engine Material** (or a renderer's
+  material) gives that parameter its texture, per engine.
+
+**File → Export VFX...** writes **one package per target engine**: choosing `Fire.lfxp` writes
+`Fire.unreal.lfxp`, `Fire.unity.lfxp` and `Fire.godot.lfxp` (only the target engines). The packages are the same
+apart from the asset references, which come from the assets set for that engine; no engine needs to be connected.
+The save stops, naming the engine and the node, when an asset used by the effect is not set for a target engine:
+pick it, or turn that engine off. Import the file for your engine; an engine refuses a package made for another
+one. Live preview and Live Game use the assets set for the connected engine; a slot with nothing set for it yet
+shows the asset last picked. The [batch converter](batch-conversion.md) writes the same files.
+
+#### Adding an engine
+
+Engines are defined by small JSON files. Besides the built-in Unreal, Unity and Godot, the editor reads
+`%LOCALAPPDATA%\LiberaFx\Engines\*.json` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`):
+
+```json
+{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+```
+
+`id` is the engine name the engine's LIBERA FX plugin reports when it connects. `fileSuffix` names its packages
+(`Fire.myengine.lfxp`). `binding` is `path` when the asset path is the reference, or `engine` when the plugin
+sends its own reference with the asset details. The plugin provides browsing and asset details over the editor
+connection and checks the engine name in the packages it loads; the editor and the runtime core need no change.
 
 <span id="unreal"></span>
 
@@ -118,7 +145,7 @@ requested time. A compilation failure is not a successful preview update.
 ### 5. Create the engine asset and verify gameplay
 
 Save the project and use **File → Export VFX...** to
-write `.lfxp`. Import the package in Unreal's **Content Browser** as a
+write the packages, and import `Name.unreal.lfxp` in Unreal's **Content Browser** as a
 `ULiberaSpawnableAsset`. Drag it into the level to place a **Libera Effect**
 actor, or add the **Libera Effect** component to your own actor and assign the
 asset to **Package**; it plays automatically by default. Blueprint/C++ can
@@ -197,11 +224,11 @@ identity** live authoring (`unity.asset-guid-local-id.v1`):
 4. On success, use **Register and assign selected location**. For materials,
    read the exact schema and explicitly bind properties; names are not guessed.
 
-While this Unity editor is the only connected Resource identity editor,
-**Export VFX...** resolves the mappings and writes their Unity GUID references
-into the `.lfxp`; the importer resolves them in this project. Without the
-connection the export stops. The other way is to keep ordinary lookup keys
-and assign Unity objects explicitly in step 5.
+Assets picked from this Unity editor are recorded with their Unity GUID
+references, and **Export VFX...** writes them into `Name.unity.lfxp`; the
+importer resolves them in this project (see
+[Engine resources per engine](#engine-resources)). The other way is to keep
+ordinary lookup keys and assign Unity objects explicitly in step 5.
 
 ### 4. Author and transfer the preview
 
@@ -220,7 +247,7 @@ Send or GPU resource mappings. It is separate from the Live Game connection.
 
 ### 5. Create the engine asset and verify gameplay
 
-**File → Export VFX...** writes `.lfxp`. Copy it under Unity's `Assets` and let
+**File → Export VFX...** writes the packages. Copy `Name.unity.lfxp` under Unity's `Assets` and let
 the importer create a `LiberaFxSpawnableAsset`. Do not rename a new package to
 `.bytes`. The importer resolves references that are `Assets/` or `Packages/`
 paths or Unity GUIDs; its **Resource Overrides** and **Material Overrides**
@@ -333,7 +360,7 @@ frame-exact GPU reconstruction. See the
 
 ### 5. Play the effect in the game
 
-Export the `.lfxp` with **File → Export VFX...** and place it in the Godot
+Export with **File → Export VFX...** and place `Name.godot.lfxp` in the Godot
 project. Add a `LiberaFxEffect` node where the effect belongs, assign the
 imported package to **Package** and leave **Autoplay** on, or call its `play()`.
 To control playback from script instead, use a `LiberaEffectPlayer` in the

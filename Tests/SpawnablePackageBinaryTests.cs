@@ -131,7 +131,7 @@ internal static class SpawnablePackageBinaryTests
         Reject(() => SpawnableGroupPackageBinary.Deserialize(futureVersion),
             "future package version must not be interpreted as the current payload");
         var invalidBoolean = binary.ToArray();
-        invalidBoolean[24] = 2;
+        invalidBoolean[28] = 2; // autoDestroyWhenIdle, after the header and the empty target engine
         Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidBoolean), "invalid portable package boolean");
         var invalidRootPrograms = binary.ToArray();
         invalidRootPrograms[RootGpuProgramsOffset(package) + sizeof(int)] = 0xff;

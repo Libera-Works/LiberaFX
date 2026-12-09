@@ -60,7 +60,8 @@ public sealed class ProjectFileService
             WarmupTime = snapshot.WarmupTime,
             WarmupFps = snapshot.WarmupFps,
             History = history,
-            ResourceIdentities = snapshot.ResourceIdentities
+            ResourceIdentities = snapshot.ResourceIdentities,
+            TargetEngines = snapshot.TargetEngines?.ToList()
         };
 
         await JsonSerializer.SerializeAsync(stream, document, SerializerOptions);

@@ -53,7 +53,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     var bytes = File.ReadAllBytes(Path.Combine(directory, parts[1]));
-                    bytes[24] = 0; // Root GPU particles (the Crystal's) need a manually ended root, as on Unreal.
+                    bytes[28] = 0; // Root GPU particles (the Crystal's) need a manually ended root, as on Unreal.
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     if (gpuNodes.TryGetValue(parts[0], out var gpuNode))
                     {

@@ -1005,7 +1005,7 @@ void compiledFixture(const char* path)
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
     assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    assert(package.packageVersion == 13 && package.cpuPrograms.size() > 24);
+    assert(package.packageVersion == 14 && package.cpuPrograms.size() > 24);
     auto id = std::array<std::uint8_t, 16>{};
     std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
     auto systemMetadata = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};

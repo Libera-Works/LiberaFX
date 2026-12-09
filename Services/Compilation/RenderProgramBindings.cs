@@ -109,6 +109,7 @@ public static class RenderProgramBindings
             throw new NotSupportedException(
                 "Desktop render_scene evaluation cannot resolve SOURCE skeletal poses; use Unity or Unreal Spawnable package playback.");
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);
+        graph = EngineTextureWiring.Apply(graph);
         var generatedTextures = GpuProgramDeliveryService.GeneratedDrawBindings(graph);
         if (!allowSourceMetadata && generatedTextures.Count != 0)
             throw new NotSupportedException("Generated draw textures require whole-effect package playback.");

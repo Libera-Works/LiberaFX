@@ -89,6 +89,23 @@
                 <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Resources.TargetEngines}" />
+                <TextBlock Text="{DynamicResource Text.Resources.TargetEnginesHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <ItemsControl ItemsSource="{Binding TargetEngineOptions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vmPanels:TargetEngineOption">
+                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" Margin="0,0,12,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
         <StackPanel IsVisible="{Binding HasInspectorTarget}" Spacing="6">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" />

@@ -13,7 +13,7 @@ namespace LiberaFx.ViewModels.Panels;
 public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
 {
     private readonly Func<LiveGameGraphSource> captureActiveGraph;
-    private readonly Func<GraphSnapshot, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources;
+    private readonly Func<GraphSnapshot, string, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources;
     private readonly TimeSpan timeout;
     private LiveGameSpoolClient? client;
     private CancellationTokenSource? operation;
@@ -60,7 +60,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
     public IRelayCommand CancelCommand { get; }
 
     public LiveGameWindowViewModel(Func<LiveGameGraphSource> captureActiveGraph, TimeSpan? timeout = null,
-        Func<GraphSnapshot, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources = null)
+        Func<GraphSnapshot, string, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources = null)
     {
         this.captureActiveGraph = captureActiveGraph;
         this.timeout = timeout ?? TimeSpan.FromSeconds(10);
@@ -134,7 +134,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         var source = captureActiveGraph();
         var destination = client ?? throw new InvalidOperationException(Text("Offline"));
         var options = IncludeDebugDraw && destination.SupportsDebugDisconnect ? VfxCompileOptions.LiveTransfer : null;
-        var resourceContext = resolveResources is null ? null : await resolveResources(source.Graph, token);
+        var resourceContext = resolveResources is null ? null : await resolveResources(source.Graph, destination.Endpoint.Engine, token);
         SetStatus("Compiling", source.Name);
         var package = await Task.Run(() => LiveGameGraphCompiler.Compile(source, options, resourceContext), token).WaitAsync(token);
         token.ThrowIfCancellationRequested();

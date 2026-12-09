@@ -40,8 +40,11 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
-    public const int FormatVersion = 13;
+    public const int FormatVersion = 14;
     public int Version => FormatVersion;
+    // #97: the engine id (EngineTargets) an exported package was made for; its asset references are that engine's.
+    // Empty: not engine-specific (live preview, packages without engine assets). Runtimes refuse another engine's.
+    public string TargetEngine { get; init; } = "";
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
@@ -97,6 +100,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
+        // #97: Engine Textures fill the texture parameters they are wired into; Point Set meshes take this engine's asset.
+        graph = EngineTextureWiring.Apply(graph);
+        if (resourceContext is not null) graph = PointSetMeshResolution.Apply(graph, resourceContext);
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)

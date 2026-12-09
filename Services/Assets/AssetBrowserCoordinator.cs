@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Models.Resources;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Assets;
@@ -56,7 +57,80 @@ public sealed class AssetBrowserCoordinator : IDisposable
         _main = main ?? throw new ArgumentNullException(nameof(main));
         ViewModel = new EngineAssetsWindowViewModel(main, this);
         _main.PropertyChanged += OnMainPropertyChanged;
+        _main.PreviewAssets.ProjectsChanged += OnProjectsChanged;
+        RefreshEngineProjects();
     }
+
+    // #97 (docs/design/engine-resources.md): the engines connected for resources (an editor peer with
+    // resourceIdentity) and the project each reported. A pick is recorded for that project.
+    public sealed record EngineConnection(Guid ClientId, string Engine, EngineProjectConnectionState? Project)
+    {
+        public EngineProjectIdentity? ReadyProject => Project is { ProjectState: "Ready", Project: { } project } ? project : null;
+    }
+
+    public event EventHandler? EnginesChanged;
+
+    public IReadOnlyList<EngineConnection> ConnectedEngines() => _main.PreviewTelemetry.Clients()
+        .Where(peer => peer.Engine is not null && _main.PreviewAssets.Supports(peer.ClientId, "resourceIdentity"))
+        .Select(peer => new EngineConnection(peer.ClientId, peer.Engine!, _main.PreviewAssets.CachedProject(peer.ClientId)))
+        .ToArray();
+
+    // Opens the Content window on one engine's peer for a resource parameter (the inspector's per-engine Pick).
+    public void SelectPeer(Guid clientId) => ViewModel.SelectPeer(clientId);
+
+    // A pick from an engine's content: the slot's legacy value as before and, when the engine's project is known,
+    // the asset recorded for that project in the same undo step. An unknown or unregistered project is asked for
+    // (and registered) first, and the asset is recorded when it answers.
+    public void AssignPick(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,
+        ResourceAssignmentTarget target, Guid? peer)
+    {
+        var connection = peer is { } id ? ConnectedEngines().FirstOrDefault(item => item.ClientId == id) : null;
+        var project = connection?.ReadyProject;
+        ResourceAssignment.Assign(graph, node, asset, target, project);
+        if (project is null && connection is not null && ResourceAssignment.Location(target) is not null)
+            _ = RecordWhenReadyAsync(graph, node, asset, target, connection.ClientId);
+    }
+
+    private async Task RecordWhenReadyAsync(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,
+        ResourceAssignmentTarget target, Guid peer)
+    {
+        try
+        {
+            var state = await _main.PreviewAssets.EngineProjectAsync(peer);
+            if (state.ProjectState == "Unregistered") state = await _main.PreviewAssets.EngineProjectAsync(peer, "initialize");
+            if (state is not { ProjectState: "Ready", Project: { } project })
+            {
+                Report(graph, LocalizationService.Shared.Get("Resources.EngineProjectNotReady", asset.Engine, state.ProjectState));
+                return;
+            }
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ResourceAssignment.Record(graph, node, asset, target, project));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or TimeoutException or
+                                           IOException or ArgumentException or OperationCanceledException)
+        {
+            Report(graph, LocalizationService.Shared.Get("Resources.EngineProjectNotReady", asset.Engine, exception.Message));
+        }
+    }
+
+    private static void Report(GraphWorkspaceViewModel graph, string message) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => graph.ReportStatus(message));
+
+    private void RefreshEngineProjects()
+    {
+        foreach (var engine in ConnectedEngines().Where(item => item.Project is null))
+            _ = AskProjectAsync(engine.ClientId);
+        EnginesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task AskProjectAsync(Guid clientId)
+    {
+        try { await _main.PreviewAssets.EngineProjectAsync(clientId); }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or TimeoutException or
+                                           IOException or OperationCanceledException) { }
+    }
+
+    private void OnProjectsChanged(object? sender, EventArgs e) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_disposed) EnginesChanged?.Invoke(this, EventArgs.Empty); });
 
     public AssetSelectionRequest? BeginForParameter(GraphDocumentViewModel document,
         GraphWorkspaceViewModel graph, GraphNodeViewModel node, string parameterId,
@@ -289,7 +363,7 @@ public sealed class AssetBrowserCoordinator : IDisposable
         }
         try
         {
-            ResourceAssignment.Assign(request.Graph, request.Node, asset, assignmentTarget);
+            AssignPick(request.Graph, request.Node, asset, assignmentTarget, selectedPeer);
             Request = null;
             ViewModel.OnCallerCompleted();
             return true;
@@ -332,6 +406,7 @@ public sealed class AssetBrowserCoordinator : IDisposable
 
     private void OnMainPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.PreviewConnectionSummary)) RefreshEngineProjects();
         if (e.PropertyName is not (nameof(MainViewModel.ActiveDocument) or nameof(MainViewModel.Graph))) return;
         if (Request is { } request && (!ReferenceEquals(_main.ActiveDocument, request.Document) ||
             !IsActiveGraph(request.Document, request.Graph)))
@@ -360,6 +435,7 @@ public sealed class AssetBrowserCoordinator : IDisposable
         if (_disposed) return;
         _disposed = true;
         _main.PropertyChanged -= OnMainPropertyChanged;
+        _main.PreviewAssets.ProjectsChanged -= OnProjectsChanged;
         DetachGraph();
         ViewModel.Dispose();
     }

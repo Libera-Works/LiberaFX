@@ -1,3 +1,5 @@
+using LiberaFx.Models.Resources;
+using LiberaFx.Services.Compilation;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
@@ -8,7 +10,7 @@ using LiberaGpu.Core;
 
 namespace LiberaFx.Services.Assets;
 
-public enum ResourceTargetKind { RenderAsset, MaterialTexture, GpuTexture, RenderMaterial }
+public enum ResourceTargetKind { RenderAsset, MaterialTexture, GpuTexture, RenderMaterial, PointSetMesh, EngineTexture }
 public sealed record ResourceAssignmentTarget(Guid NodeId, ResourceTargetKind Kind, string Id, string Label)
 {
     public override string ToString() => Label;
@@ -20,6 +22,12 @@ public static class ResourceAssignment
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrWhiteSpace(parameterId);
+        if (PointSetMeshResolution.IsMeshNode(node.Definition.Kind))
+            return parameterId == PointSetMeshResolution.Location ? new(node.Id, ResourceTargetKind.PointSetMesh, parameterId,
+                LocalizationService.Shared.Get("Resources.PointSetMeshTarget", node.Name)) : null;
+        if (EngineTextureWiring.IsEngineTexture(node.Definition.Kind))
+            return parameterId == "assetPath" ? new(node.Id, ResourceTargetKind.EngineTexture, parameterId,
+                LocalizationService.Shared.Get("Resources.EngineTextureTarget", node.Name)) : null;
         if (!RenderNodeSchema.IsRenderNode(node.Definition))
         {
             return null;
@@ -45,13 +53,30 @@ public static class ResourceAssignment
         {
             ResourceTargetKind.RenderAsset => RenderNodeSchema.IsModelDraw(node.Definition) ? "model" : "texture",
             ResourceTargetKind.RenderMaterial => "material",
+            ResourceTargetKind.PointSetMesh => "model",
             _ => "texture"
         };
     }
 
+    // #97: the Resource Identity location of a slot (null: not recorded per engine).
+    public static string? Location(ResourceAssignmentTarget target) => target.Kind switch
+    {
+        ResourceTargetKind.RenderAsset or ResourceTargetKind.EngineTexture => "assetPath",
+        ResourceTargetKind.RenderMaterial when RenderNodeSchema.TryGetMaterialSlot(target.Id, out var slot) => $"material:{slot}",
+        ResourceTargetKind.MaterialTexture => "texture:" + target.Id,
+        ResourceTargetKind.PointSetMesh => PointSetMeshResolution.Location,
+        _ => null
+    };
+
     public static IReadOnlyList<ResourceAssignmentTarget> Targets(GraphNodeViewModel node, EngineAsset asset)
     {
         var targets = new List<ResourceAssignmentTarget>();
+        if (PointSetMeshResolution.IsMeshNode(node.Definition.Kind) || EngineTextureWiring.IsEngineTexture(node.Definition.Kind))
+        {
+            var only = TargetForParameter(node, PointSetMeshResolution.IsMeshNode(node.Definition.Kind) ? PointSetMeshResolution.Location : "assetPath");
+            if (only is not null && asset.AssetClass == AssetClassForParameter(node, only.Id)) targets.Add(only);
+            return targets;
+        }
         if (node.IsGpuParticle && asset.AssetClass == "texture")
             targets.AddRange(GpuParticleEditorService.TextureResources(GpuParticleEditorService.ReadState(node))
                 .Select(resource => new ResourceAssignmentTarget(node.Id, ResourceTargetKind.GpuTexture,
@@ -90,6 +115,43 @@ public static class ResourceAssignment
         return targets;
     }
 
+    // #97: with the engine's project, the pick is also recorded as that project's asset for the slot (one undo step).
+    public static void Assign(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,
+        ResourceAssignmentTarget target, EngineProjectIdentity? project)
+    {
+        if (project is null || Location(target) is not { } location || project.Engine != asset.Engine)
+        {
+            Assign(graph, node, asset, target);
+            return;
+        }
+        graph.EditWithResourceIdentities(RecordEdit(graph, node, asset, target, project, location),
+            () => Assign(graph, node, asset, target),
+            LocalizationService.Shared.Get("Resources.EngineAssetRecorded", asset.Engine));
+    }
+
+    // Records an already assigned pick for the engine's project only (the project became ready after the pick).
+    public static void Record(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,
+        ResourceAssignmentTarget target, EngineProjectIdentity project)
+    {
+        if (Location(target) is not { } location || project.Engine != asset.Engine || !graph.Nodes.Contains(node)) return;
+        graph.EditResourceIdentityDocument(RecordEdit(graph, node, asset, target, project, location),
+            LocalizationService.Shared.Get("Resources.EngineAssetRecorded", asset.Engine));
+    }
+
+    private static Func<ResourceIdentityDocument?, ResourceIdentityDocument> RecordEdit(GraphWorkspaceViewModel graph,
+        GraphNodeViewModel node, EngineAsset asset, ResourceAssignmentTarget target, EngineProjectIdentity project, string location)
+    {
+        var binding = EngineResourceBindings.BindingFor(asset);
+        var kind = target.Kind switch
+        {
+            ResourceTargetKind.RenderMaterial => "material",
+            ResourceTargetKind.MaterialTexture or ResourceTargetKind.EngineTexture => "texture",
+            _ => AssetClassForParameter(node, target.Id) ?? asset.AssetClass
+        };
+        var scope = graph.CurrentGraphPath;
+        return document => EngineResourceBindings.Record(document, node.Id, scope, location, kind, asset.Name, project, binding);
+    }
+
     public static void Assign(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,
         ResourceAssignmentTarget target)
     {
@@ -112,6 +174,10 @@ public static class ResourceAssignment
                 break;
             case ResourceTargetKind.GpuTexture:
                 GpuParticleEditorService.AssignTextureResource(graph, node, asset, target.Id);
+                break;
+            case ResourceTargetKind.PointSetMesh:
+            case ResourceTargetKind.EngineTexture:
+                graph.SetParameter(node, target.Id, System.Text.Json.JsonSerializer.SerializeToElement(asset.Path));
                 break;
         }
     }

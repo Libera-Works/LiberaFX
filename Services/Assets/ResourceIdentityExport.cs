@@ -95,7 +95,7 @@ public static class ResourceIdentityExport
         EngineProjectIdentity project, ResourceIdentitySnapshotProbe probe)
     {
         var (_, _, cleanedGraph, context) = PrepareContext(graph, document, project, probe);
-        return EffectBinary.Compile(cleanedGraph, context);
+        return EffectBinary.Compile(cleanedGraph, context, project.Engine);
     }
 
     public static byte[] CreateManifest(GraphSnapshot graph, ResourceIdentityDocument document,
@@ -150,6 +150,22 @@ public static class ResourceIdentityExport
         return JsonSerializer.SerializeToUtf8Bytes(manifest, Options);
     }
 
+    internal static void ValidateScopedResourceNodes(GraphSnapshot graph, ResourceIdentityDocument document,
+        bool allowEffectResourceNodes)
+    {
+        var nodes = ResourceIdentityExport.ScopedNodes(graph);
+        foreach (var binding in document.Uses.Select(use => (use.InstancePath, use.NodeId))
+                     .Concat(document.ParameterUses.Select(use => (use.InstancePath, use.NodeId))))
+        {
+            if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
+                !RenderProgramBindings.IsRenderNode(node.Kind) && !PointSetMeshResolution.IsMeshNode(node.Kind) &&
+                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel" ||
+                    GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")))
+                throw new InvalidDataException($"Resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
+        }
+    }
+
+
     internal static Dictionary<(string Scope, Guid NodeId), GraphNodeSnapshot> ScopedNodes(GraphSnapshot graph)
     {
         var result = new Dictionary<(string Scope, Guid NodeId), GraphNodeSnapshot>();
@@ -172,12 +188,14 @@ public static class ResourceIdentityExport
         GraphSnapshot graph, ResourceIdentityDocument document,
         EngineProjectIdentity project, ResourceIdentitySnapshotProbe probe)
     {
-        if (project.Engine is not ("Unreal" or "Unity" or "Godot"))
-            throw new InvalidDataException("This render export supports Unreal, Unity, and Godot only.");
+        if (EngineTargets.Find(project.Engine) is null)
+            throw new InvalidDataException($"This render export supports {string.Join(", ", EngineTargets.All)} only.");
         if (probe.Project != project)
             throw new InvalidDataException("Binding snapshot belongs to a different engine project.");
         GraphValidator.ValidateDocument(graph);
         var merged = MergeEmbedded(graph, document);
+        (graph, var wired) = EngineTextureWiring.Apply(graph, merged);
+        merged = wired ?? merged;
         var debugKeys = ScopedNodes(graph).Where(item => PreviewDebugDraw.IsDebugNode(item.Value.Kind))
             .Select(item => item.Key).ToHashSet();
         if (merged.Uses.Count == 0 && debugKeys.Count == 0)
@@ -194,7 +212,7 @@ public static class ResourceIdentityExport
             RenderProgramBindings.IsRenderNode(kind) ||
             GraphNodeDefinition.Find(kind)?.TypeName is "EngineModel" or "EngineMaterial" ||
             CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw" ||
-            GpuParticleEditorService.IsGpu(kind);
+            GpuParticleEditorService.IsGpu(kind) || PointSetMeshResolution.IsMeshNode(kind);
         var nodes = ScopedNodes(graph);
         foreach (var use in merged.Uses)
             if (!nodes.TryGetValue((ResourceIdentityScope.Key(use.InstancePath), use.NodeId), out var node) ||

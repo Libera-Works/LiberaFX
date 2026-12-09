@@ -62,6 +62,15 @@ namespace LiberaFx.UnityIntegration.Editor
             public int width;
             public int height;
             public MaterialSlotEntry[] materials;
+            // #97: asset_details only; the stable reference the editor records for this asset (<guid>:<localId>).
+            public ResourceBindingEntry resourceBinding;
+        }
+
+        [Serializable]
+        private sealed class ResourceBindingEntry
+        {
+            public string format;
+            public string value;
         }
 
         [Serializable]
@@ -250,7 +259,12 @@ namespace LiberaFx.UnityIntegration.Editor
                 path = path,
                 assetClass = kind,
                 engine = "Unity",
-                materials = Array.Empty<MaterialSlotEntry>()
+                materials = Array.Empty<MaterialSlotEntry>(),
+                resourceBinding = new ResourceBindingEntry
+                {
+                    format = "unity.asset-guid-local-id.v1",
+                    value = global::LiberaFx.Unity.LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(obj)
+                }
             };
             if (obj is Texture2D tex)
             {

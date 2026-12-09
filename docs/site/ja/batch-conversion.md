@@ -12,7 +12,8 @@ title: 一括コンバーターとビルド自動化
 エディターで書き出せるものはすべて変換できます。Spawnable Group とネストしたスコープ、
 CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジーのグラフ、
 プロシージャルリソース、レンダラーが対象です。コンバーターとエンジン SDK は同じビルドを使ってください。
-例外は、リソース ID の対応付けを登録した文書です（[後述](#resource-identity-の診断用マニフェスト)）。
+エディターと同じく、対象エンジンごとにパッケージを書き出します（`Spark.unreal.lfxp`・`Spark.unity.lfxp`・
+`Spark.godot.lfxp`）。各エンジン用に設定したエンジンアセットが入ります（[エンジンごとのリソース](production-workflow.md#engine-resources)）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -33,12 +34,14 @@ CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジ
 .\LiberaFxConverter.exe batch "C:\FX\Source" "C:\FX\Build"
 ```
 
-`batch` は入力以下の `.lfxproj` を再帰的に探し（ジャンクションやシンボリックリンクはたどりません）、
-相対階層を維持して `.lfxp` へ変換します。
+出力名はベース名として扱います。`Spark.lfxp` を指定すると、文書の対象エンジンごとに `Spark.<エンジン>.lfxp` を
+同じ場所へ書き出します。`batch` は入力以下の `.lfxproj` を再帰的に探し（ジャンクションやシンボリックリンクはたどりません）、
+相対階層を維持します。たとえば Unreal と Godot が対象の文書なら次のとおりです。
 
 ```text
 C:\FX\Source\Combat\Hit.lfxproj
-    → C:\FX\Build\Combat\Hit.lfxp
+    → C:\FX\Build\Combat\Hit.unreal.lfxp
+    → C:\FX\Build\Combat\Hit.godot.lfxp
 ```
 
 ソース文書・ライブラリは書き換えません。出力が既にある場合は失敗し、
@@ -126,11 +129,8 @@ if ($LASTEXITCODE -ne 0) {
 
 ## Resource Identity の診断用マニフェスト
 
-エディターの **コンテンツ → リソースID** でリソース ID の対応付けを登録した文書は、
-リソースをエンジンプロジェクトの ID で指します。これを再生できる `.lfxp` にできるのはエディターだけで、
-リソース ID に対応するエンジンのエディターが 1 つだけ接続しているときに、**VFX を書き出す...** が解決します。
-コンバーターはエンジンに接続しないため、ID を黙って落とさず、この文書の変換を拒否します。
-診断用に対応表のマニフェスト（`.lfxrm`）は出力でき、これは**単体の `convert` のみ**です。
+エンジンごとに設定したアセットは、上の通常の `convert`・`batch` で書き出されます。
+診断用に、1 つのエンジンプロジェクト向けの対応表マニフェスト（`.lfxrm`）も出力でき、これは**単体の `convert` のみ**です。
 
 ```powershell
 .\LiberaFxConverter.exe convert "C:\FX\Mapped.lfxproj" "C:\FX\Build\Mapped.lfxrm" `

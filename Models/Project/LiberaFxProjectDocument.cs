@@ -24,6 +24,9 @@ public sealed record LiberaFxProjectDocument
     // The top-level copy mirrors the current graph state. History entries carry their own
     // resource identity documents inside GraphSnapshot so undo/redo restores mappings too.
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
+
+    // #97: the engines this project targets (Unreal, Unity, Godot); missing means all of them.
+    public List<string>? TargetEngines { get; init; }
 }
 
 public sealed record LiberaFxProjectNode(

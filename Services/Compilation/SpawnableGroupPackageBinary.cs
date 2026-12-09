@@ -38,6 +38,9 @@ public static class SpawnableGroupPackageBinary
         writer.Write(0L);
         writer.Write(package.Version);
         writer.Write(0u);
+        if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
+            throw new InvalidDataException("Invalid package target engine.");
+        WriteString(writer, package.TargetEngine);
 
         writer.Write(package.AutoDestroyWhenIdle);
         writer.Write(package.HasDeferredSignals);
@@ -119,6 +122,8 @@ public static class SpawnableGroupPackageBinary
         if (packageVersion != SpawnableGroupPackage.FormatVersion || reader.ReadUInt32() != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
+        var targetEngine = ReadString(reader);
+        if (targetEngine.Length > 64) throw new InvalidDataException("Invalid package target engine.");
         var autoDestroyWhenIdle = ReadBoolean(reader);
         var hasDeferredSignals = ReadBoolean(reader);
         var hasChildDeferredSignals = ReadBoolean(reader);
@@ -175,6 +180,7 @@ public static class SpawnableGroupPackageBinary
         RejectUnsupportedTopology(rootGpuContainers, rootGpuPrograms, templates);
         return new(parentBytecode, Array.AsReadOnly(templates))
         {
+            TargetEngine = targetEngine,
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
             HasDeferredSignals = hasDeferredSignals,
             HasChildDeferredSignals = hasChildDeferredSignals,

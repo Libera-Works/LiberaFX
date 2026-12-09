@@ -29,6 +29,56 @@ public sealed partial class GraphWorkspaceViewModel
         root._history.Execute(new ReplaceGraphSnapshotCommand(root, before, after, description));
     }
 
+    private ResourceIdentityDocument? _pendingResourceIdentities;
+
+    /// <summary>#97: the engines the project targets (docs/design/engine-resources.md).</summary>
+    public IReadOnlyList<string> TargetEngines => EngineTargets.Effective(_document._rootSnapshot);
+
+    /// <summary>Turns one target engine on or off, as one history state. At least one engine stays.</summary>
+    public bool SetTargetEngine(string engine, bool enabled)
+    {
+        var root = _document;
+        var before = root.CreateSnapshot();
+        var current = EngineTargets.Effective(before);
+        var next = enabled ? current.Append(engine) : current.Where(name => name != engine);
+        var normalized = EngineTargets.Normalize(next);
+        if ((normalized ?? EngineTargets.All).Count == 0) return false;
+        var after = before with { TargetEngines = normalized };
+        if (GraphSnapshot.ContentEquals(before, after)) return false;
+        root._history.Execute(new ReplaceGraphSnapshotCommand(root, before, after,
+            Services.Settings.LocalizationService.Shared.Get("Messages.History.TargetEngines")));
+        OnPropertyChanged(nameof(TargetEngines));
+        return true;
+    }
+
+    internal ResourceIdentityDocument? TakePendingResourceIdentities()
+    {
+        var pending = _pendingResourceIdentities;
+        _pendingResourceIdentities = null;
+        return pending;
+    }
+
+    /// <summary>
+    /// #97: runs a graph edit (such as an asset assignment) and an identity-document edit as one undo step. When the
+    /// action records no graph edit (the value was already set), the identity edit is recorded on its own.
+    /// </summary>
+    public void EditWithResourceIdentities(Func<ResourceIdentityDocument?, ResourceIdentityDocument> edit, Action action,
+        string description)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(action);
+        var root = _document;
+        var updated = edit(ResourceIdentities);
+        ResourceIdentityStore.Validate(updated);
+        root._pendingResourceIdentities = updated;
+        try { action(); }
+        finally
+        {
+            var unused = root.TakePendingResourceIdentities();
+            if (unused is not null) SetResourceIdentityDocument(unused, description);
+        }
+    }
+
     /// <summary>
     /// Applies a deliberate identity-document edit atomically to the current registry.
     /// The mutation is validated before it enters undo history.

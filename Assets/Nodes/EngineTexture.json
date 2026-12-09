@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000076",
+  "namespace": "LiberaFx",
+  "kind": "EngineTexture",
+  "name": "Engine Texture",
+  "displayNameKey": "Editor.Node.EngineTexture",
+  "descriptionKey": "EngineTexture.Description",
+  "groupNameKey": "Assets.Rendering",
+  "group": "Rendering",
+  "portType": "Texture",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "value", "name": "Texture", "portType": "Texture", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "assetPath", "name": "Texture", "type": "string", "defaultValue": "" }
+  ]
+}

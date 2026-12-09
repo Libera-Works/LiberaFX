@@ -137,6 +137,9 @@ public static class RenderNodeSchema
                 _ => throw new InvalidDataException("The material schema has an unsupported parameter type.")
             };
             parameters.Add(new NodeParameterDefinition(item.Id, item.Name, valueType, item.Value.Clone()));
+            // #97: a texture parameter takes an Engine Texture through its pin.
+            if (item.Kind == "texture" && existingPortIds.Add(item.Id))
+                ports.Add(new GraphInputPortDefinition(item.Id, item.Name, "Texture", GraphPortCategory.Parameter, item.Value.Clone()));
             if (item.Kind is "scalar" or "vector")
             {
                 if (!existingPortIds.Add(item.Id))

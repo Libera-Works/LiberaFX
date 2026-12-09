@@ -29,7 +29,7 @@ ULiberaSpawnableComponent *SpawnEngineMeshEffect(FAutomationTestBase &test, UWor
 {
     TArray<uint8> bytes;
     if (!test.TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *path))) return nullptr;
-    if (gpu) bytes[24] = 0; // root GPU particles need a manually ended root
+    if (gpu) bytes[28] = 0; // root GPU particles need a manually ended root
     auto *package = NewObject<ULiberaSpawnableAsset>();
     if (!test.TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return nullptr;
     auto *actor = world.SpawnActor<AActor>();

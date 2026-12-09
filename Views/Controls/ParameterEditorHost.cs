@@ -135,12 +135,24 @@ public sealed class ParameterEditorHost : ContentControl
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("124,*,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
             ColumnSpacing = 14,
             RowSpacing = 2,
             MinHeight = 28,
             Children = { label, editor, actions, status, missing }
         };
+        // #97: the asset each target engine has for a resource parameter, with Pick per engine.
+        var engineAssets = new ItemsControl
+        {
+            Name = "EngineAssetRows",
+            ItemsSource = parameter.EngineAssets,
+            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<EngineAssetRow>((item, _) => CreateEngineAssetRow(item), true)
+        };
+        engineAssets.Bind(IsVisibleProperty, new Binding(nameof(parameter.HasEngineAssets)));
+        Grid.SetColumn(engineAssets, 1);
+        Grid.SetColumnSpan(engineAssets, 2);
+        Grid.SetRow(engineAssets, 3);
+        row.Children.Add(engineAssets);
         row.ColumnDefinitions[0].Bind(ColumnDefinition.WidthProperty, this.GetObservable(LabelColumnWidthProperty));
         Grid.SetColumn(editor, 1);
         Grid.SetColumn(actions, 2);
@@ -150,6 +162,31 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetRow(missing, 2);
         Content = row;
         RefreshLocalizedLabels(editorKind);
+    }
+
+    private static Control CreateEngineAssetRow(EngineAssetRow? item)
+    {
+        if (item is null) return new Panel();
+        var engine = new TextBlock { Text = item.Engine, Width = 64, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var value = new TextBlock
+        {
+            Text = item.ValueText, TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        ToolTip.SetTip(value, item.ValueText);
+        if (item.Value is null) value.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
+        var state = new TextBlock { Text = item.StateText, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, FontSize = 11 };
+        state.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
+        var pick = CreateActionButton("PickEngineAssetButton", EditorIcon.Open);
+        pick.Command = item.PickCommand;
+        pick.IsEnabled = item.CanPick;
+        ToolTip.SetTip(pick, item.PickHint);
+        AutomationProperties.SetName(pick, item.PickHint);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 8, Children = { engine, value, state, pick } };
+        Grid.SetColumn(value, 1);
+        Grid.SetColumn(state, 2);
+        Grid.SetColumn(pick, 3);
+        return grid;
     }
 
     private static IconButton CreateActionButton(string name, EditorIcon icon)

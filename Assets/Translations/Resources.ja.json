@@ -121,5 +121,17 @@
   "Resources.IdentityHistoryParameter": "マテリアルパラメーターIDを登録",
   "Resources.IdentityParameterRegistered": "マテリアルパラメーター{0}を登録して割り当てました。",
   "Resources.IdentitySchemaLoaded": "選択したエンジンリソースから{0}個のマテリアルパラメーター定義を読み込みました。",
-  "Resources.IdentityUnityDelivered": "Unity runtime bindingを{0}へ配信しました。"
+  "Resources.IdentityUnityDelivered": "Unity runtime bindingを{0}へ配信しました。",
+  "Resources.TargetEngines": "対象エンジン",
+  "Resources.TargetEnginesHelp": "このプロジェクトを使うエンジンです。リソース枠は対象エンジンごとに 1 つずつアセットを持ち、保存時はエンジンごとにパッケージを書き出します (Name.unreal.lfxp、Name.unity.lfxp …)。エンジンは JSON ファイルで定義されます。ドキュメントの「エンジンを追加する」を参照してください。",
+  "Resources.TargetEngineRequired": "対象エンジンは 1 つ以上必要です。",
+  "Resources.PointSetMeshTarget": "{0} のメッシュ",
+  "Resources.EngineTextureTarget": "{0} のテクスチャ",
+  "Resources.EngineAssetRecorded": "{0} のアセットを設定",
+  "Resources.EngineProjectNotReady": "{0} のプロジェクトを読めませんでした ({1})。アセットは設定しましたが {0} 用には記録していません。Resource Identity で仕上げてください。",
+  "Resources.EngineAssetNotSet": "未設定",
+  "Resources.EngineConnected": "接続中",
+  "Resources.EngineNotConnected": "未接続",
+  "Resources.EnginePickHint": "{0} のコンテンツから選ぶ",
+  "Resources.EnginePickOffline": "{0} を接続するとアセットを選べます"
 }

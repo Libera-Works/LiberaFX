@@ -4,8 +4,11 @@ public sealed record EngineMaterialParameter(string Name, string Kind,
     System.Text.Json.JsonElement Value, int Association = 2, int Index = -1);
 public sealed record EngineMaterial(int Slot, string Path, string Name,
     IReadOnlyList<EngineMaterialParameter> Parameters);
+// ResourceBinding (#97): the engine's own reference to the asset, sent with asset_details by an engine whose
+// definition says binding "engine" (Unity: <guid>:<localId>); other engines' references are their paths.
 public sealed record EngineAsset(string Path, string Name, string AssetClass, string Engine,
-    int Width = 0, int Height = 0, IReadOnlyList<EngineMaterial>? Materials = null);
+    int Width = 0, int Height = 0, IReadOnlyList<EngineMaterial>? Materials = null,
+    LiberaFx.Models.Resources.OpaqueBinding? ResourceBinding = null);
 public sealed record EngineAssetPage(IReadOnlyList<EngineAsset> Assets, int Total, int Offset);
 public sealed record EngineFolderEntry(string Path, string Name);
 public sealed record EngineFolderPage(IReadOnlyList<EngineFolderEntry> Folders, int Total, int Offset);

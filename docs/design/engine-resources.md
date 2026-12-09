@@ -1,0 +1,76 @@
+# Engine resources (#97)
+
+Engine assets (models, materials, textures, Point Set meshes) are set **per engine**, and only from an engine that
+is connected to the editor. A project names its **target engines**; a resource slot holds one asset per target
+engine. With three engines connected the inspector offers three pickers, with one connected just that one, and with
+none connected an asset cannot be set (what is already set stays and keeps working).
+
+This builds on Resource Identity (#61, `docs/resource-identity.txt`): a `ResourceDefinition` is engine-neutral and
+holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a node slot (`assetPath`,
+`material:<slot>`, `texture:<parameter>`, `mesh`) to it. #97 makes that the normal path instead of an expert pane.
+
+## Target engines
+
+- `GraphSnapshot.TargetEngines` (root only, saved in the `.lfxproj`): a subset of the known engines; missing
+  means all of them. Edited in the inspector's root effect settings (**Target engines**), undoable; at least one
+  stays on.
+- **Engines are definition files** (`EngineTargets`). The built-ins are `Assets/Engines/{unreal,unity,godot}.json`;
+  more are read from `<data root>/LiberaFx/Engines/*.json` (`LIBERAFX_DATA_ROOT`, else LocalApplicationData).
+  A definition gives `id` (the name the engine's plugin reports when it connects), `displayName`, `fileSuffix`
+  (package file names), `bindingFormat` (how its asset references are stored), `binding` (`path`: the asset path
+  is the reference; `engine`: the engine sends its own reference with `asset_details`) and an optional
+  `pathPrefix` checked on picked paths. Duplicate ids or suffixes are refused. Browsing and reading assets are the
+  engine plugin's side (the `assets` / `resourceIdentity` peer protocol), so adding an engine to the editor needs
+  only its file; Core takes the engine id as a string.
+- The inspector shows a row for every target engine, connected or not, so a missing asset is visible.
+
+## Picking an asset
+
+- **Pick = record.** Choosing an engine asset in the Content window (or with the per-engine **Pick** button) does
+  two things in one undo step: it writes the slot's legacy value as before (previews and old packages read it),
+  and it records the asset as that engine project's binding of the slot's resource.
+  - The slot's resource is created on the first pick (`ResourceDefinition` named after the asset, kind from the
+    slot: model, material or texture; a Point Set mesh is a model) and reused afterwards, so later picks from
+    other engines add bindings to the same resource.
+  - The engine project must be registered (`resource_identity_project` status Ready). An unregistered project is
+    registered on the first pick (`initialize`); a clone decision still goes through the Resource Identity pane.
+  - The binding value comes from the engine: `asset_details` returns `resourceBinding` (`format`, `value`).
+    Unity gives `unity.asset-guid-local-id.v1` (`<guid>:<localId>` of the picked asset); Unreal and Godot give
+    their path (`unreal.object-path`, `godot.res-path.v1`).
+- **Inspector.** Every resource parameter (the rows that already have a browse button) lists the target
+  engines under it: engine, the bound asset (or "not set"), and **Pick**. Pick is enabled only while that engine
+  is connected; it opens the Content window on that engine with the slot's asset class. A row whose engine is not
+  connected says so.
+
+## Engine Texture
+
+- **Engine Texture** node (Rendering): one texture, picked per engine like any slot (`assetPath`, kind texture).
+- An Engine Material's texture parameters become input pins (port type `Texture`). Wiring an Engine Texture into
+  one makes that texture parameter take the node's texture: before compiling, the parameter's value becomes the
+  Engine Texture's value and the slot `texture:<parameter>` uses the Engine Texture's resource
+  (`EngineTextureWiring`). Unwired parameters keep their own value. Engine Texture nodes compile to nothing.
+- Runtimes need no change: they already receive texture parameters per slot.
+
+## Point Set meshes
+
+- `PointSetEngineMesh` / `PointSetSkeletalMesh` `mesh` is a resource slot (location `mesh`, kind model): pickable
+  per engine, and resolved like render slots when a package is made for an engine project.
+
+## Export
+
+- **One package per target engine.** Saving writes `Name.<fileSuffix>.lfxp` for every target engine
+  (`Name.unreal.lfxp`, `Name.unity.lfxp`, `Name.godot.lfxp`), even for a project with one engine, so a package
+  always says which engine it is for (`EnginePackageExport`). The converter does the same for each output.
+- **Same format, different references.** The binary is identical apart from the asset references, which come from
+  the assets recorded for that engine's project. No engine connection is needed: the references were checked when
+  they were picked. If the document holds assets for several projects of one engine, the connected one is used.
+- **Errors name the engine.** An engine with nothing recorded while the project uses engine assets, or a slot with
+  no asset for that engine, stops the save with the engine and the node named. A project without engine assets
+  writes the same graph for each engine.
+- **The package records its engine.** Package format 14 adds the target engine id (a string; empty for live
+  preview packages) after the header. Importers refuse a package for another engine with a clear message:
+  Unreal (`ULiberaSpawnableAsset::ValidatePackageBuffer`), Unity (`LiberaFxSpawnableImporter`), Godot
+  (`liberafx_import_plugin.gd`).
+- **Live preview and Live Game** use the assets recorded for the peer's engine (`EnginePackageExport.PreviewContext`,
+  no live probe); a slot with nothing recorded for that engine keeps its graph value, so a preview keeps working
+  while assets are still being set for each engine. The Godot package preview takes them too.

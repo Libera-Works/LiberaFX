@@ -45,7 +45,8 @@ public static class ProjectDocumentReader
             AutoDestroyWhenIdle = document.AutoDestroyWhenIdle,
             WarmupTime = document.WarmupTime,
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
-            ResourceIdentities = document.ResourceIdentities
+            ResourceIdentities = document.ResourceIdentities,
+            TargetEngines = EngineTargets.Normalize(document.TargetEngines)
         };
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)

@@ -88,6 +88,10 @@ struct SpawnablePackageSignalRoute final {
 
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
+    // #97: the engine id the package was exported for ("Unreal", "Unity", "Godot", or an engine added by a
+    // definition file); empty when the package is not engine-specific. Hosts refuse a package for another engine.
+    // It follows the 24-byte header (u32 length, UTF-8), so with no engine autoDestroyWhenIdle is byte 28.
+    std::string targetEngine;
     bool autoDestroyWhenIdle = true;
     bool hasDeferredSignals = false;
     bool hasChildDeferredSignals = false;

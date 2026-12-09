@@ -39,7 +39,7 @@ func run() -> void:
 		if not check(not bytes.is_empty(), "Fixture " + name + " exists"):
 			return
 		# Root GPU particles need a manually ended root, as on Unreal.
-		bytes[24] = 0
+		bytes[28] = 0
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
 		player.set_texture_binding("/Game/T_Ribbon", white)

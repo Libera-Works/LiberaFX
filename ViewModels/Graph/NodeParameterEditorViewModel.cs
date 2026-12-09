@@ -11,7 +11,7 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
+public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDisposable
 {
     private readonly GraphWorkspaceViewModel _graph;
     private readonly GraphNodeViewModel _node;
@@ -239,6 +239,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
         }, () => ShowPublish);
         MessageLocalization.Observe(this, static editor => editor.Refresh());
         if (_exposed is null) _graph.Connections.CollectionChanged += OnGraphConnectionsChanged;
+        AttachEngineAssets();
     }
 
     public string ValueText
@@ -376,6 +377,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ResetHint));
         OnPropertyChanged(nameof(PublishHint));
         OnPropertyChanged(nameof(ShowPublish));
+        RefreshEngineAssets();
         DisconnectCommand.NotifyCanExecuteChanged();
         ToggleLockCommand.NotifyCanExecuteChanged();
         ResetCommand.NotifyCanExecuteChanged();
@@ -462,6 +464,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         if (_exposed is null) _graph.Connections.CollectionChanged -= OnGraphConnectionsChanged;
+        DetachEngineAssets();
         ClearStatus();
     }
 }

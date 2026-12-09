@@ -389,15 +389,20 @@ public sealed class PreviewHost : IDisposable
                     var hasRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                         .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
                                       draft.Settings.Version != ParticleTopology.CurrentVersion);
-                    if (hasRibbon || PreviewResourceBindings.HasMappings(publication.Graph))
+                    if (hasRibbon)
                     {
                         if (godotPreview)
-                        {
                             throw new InvalidDataException("This package preview backend does not resolve project-scoped resources.");
-                        }
-                        resourceContext = hasRibbon
-                            ? await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(publication.Graph, _assets!, id, cancellation)
-                            : await PreviewResourceBindings.ResolveAsync(publication.Graph, _assets!, id, cancellation);
+                        resourceContext = await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(publication.Graph, _assets!, id, cancellation);
+                    }
+                    else if (PreviewResourceBindings.HasMappings(publication.Graph))
+                    {
+                        // #97: the assets recorded for this peer's engine; slots without one keep their value.
+                        var engine = (godotPreview ? "Godot" : unityPreview ? "Unity" : unrealPreview ? "Unreal" : null) ??
+                            _telemetry?.Clients().FirstOrDefault(peer => peer.ClientId == id)?.Engine ??
+                            throw new InvalidDataException("The preview peer did not report its engine.");
+                        resourceContext = EnginePackageExport.PreviewContext(publication.Graph, engine,
+                            _assets?.CachedProject(id)?.Project);
                     }
                 }
                 if (resourceFailed)

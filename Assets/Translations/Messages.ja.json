@@ -154,6 +154,7 @@
   "Messages.History.PublishGroupParameter": "Group パラメーターを公開",
   "Messages.History.ConfigureGroupParameter": "Group パラメーターを設定",
   "Messages.History.AutoDestroyWhenIdle": "アイドル時の自動終了を変更",
+  "Messages.History.TargetEngines": "対象エンジンを変更",
   "Messages.History.DeleteNodes": "ノードを削除",
   "Messages.History.GroupNodes": "ノードを Group 化",
   "Messages.History.MoveNodes": "ノードを移動",
@@ -164,5 +165,6 @@
   "Messages.History.MoveCurveKey": "F-Curve キーを移動",
   "Messages.History.DeleteCurveKeys": "複数の F-Curve キーを削除",
   "Messages.History.DeleteCurveKey": "F-Curve キーを削除",
-  "Messages.History.EditCurveKey": "F-Curve キーを編集"
+  "Messages.History.EditCurveKey": "F-Curve キーを編集",
+  "Messages.Error.ExportNeedsFolder": "複数エンジン分のパッケージを保存するには、このコンピューター上のフォルダーを選んでください。"
 }

@@ -408,6 +408,13 @@ auto ULiberaSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) 
     auto package = liberafx::SpawnablePackage{};
     auto result = liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package);
     if (result != liberafx::Result::Ok) return ToLiberaResult(result);
+    // #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp).
+    if (!package.targetEngine.empty() && package.targetEngine != "Unreal")
+    {
+        UE_LOG(LogTemp, Error, TEXT("LIBERA FX: this package was exported for '%s', not Unreal. Import the .unreal.lfxp file the editor wrote."),
+            *FString(UTF8_TO_TCHAR(package.targetEngine.c_str())));
+        return ELiberaRuntimeResult::UnsupportedBinary;
+    }
     auto failure = FString{};
     if (!LiberaValidateFluidScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, failure))
     {

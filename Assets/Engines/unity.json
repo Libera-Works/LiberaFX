@@ -1,0 +1,7 @@
+{
+  "id": "Unity",
+  "displayName": "Unity",
+  "fileSuffix": "unity",
+  "bindingFormat": "unity.asset-guid-local-id.v1",
+  "binding": "engine"
+}

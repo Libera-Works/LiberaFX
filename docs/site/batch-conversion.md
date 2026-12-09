@@ -13,8 +13,10 @@ The standalone converter uses the same package compiler as the editor's
 **Export VFX...**, so it writes everything the editor exports: Spawnable Groups
 and nested scopes, CPU/GPU particles, Fluid 2D and Fluid 3D, World Field and
 topology graphs, procedural resources and renderers.
-Use matching converter and engine SDK builds. The one exception is a project
-with Resource identity mappings: see [below](#resource-identity-manifest-not-a-playable-asset).
+Use matching converter and engine SDK builds. Like the editor, it writes one
+package per target engine (`Spark.unreal.lfxp`, `Spark.unity.lfxp`,
+`Spark.godot.lfxp`), with the engine assets set for each engine (see
+[Engine resources per engine](production-workflow.md#engine-resources)).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -35,13 +37,15 @@ Use the same build of converter and engine SDK:
 .\LiberaFxConverter.exe batch "C:\FX\Source" "C:\FX\Build"
 ```
 
-`batch` recursively finds `.lfxproj` (it does not follow junctions or
-symbolic links), preserves relative subdirectories and changes the extension
-to `.lfxp`. For example:
+The output name is the base name: `Spark.lfxp` writes `Spark.<engine>.lfxp`
+for each of the project's target engines next to it. `batch` recursively finds
+`.lfxproj` (it does not follow junctions or symbolic links) and preserves
+relative subdirectories. For example, for a project targeting Unreal and Godot:
 
 ```text
 C:\FX\Source\Combat\Hit.lfxproj
-    → C:\FX\Build\Combat\Hit.lfxp
+    → C:\FX\Build\Combat\Hit.unreal.lfxp
+    → C:\FX\Build\Combat\Hit.godot.lfxp
 ```
 
 Input projects and libraries are not rewritten. Existing outputs cause failure;
@@ -136,14 +140,9 @@ the native runtime of the same release.
 
 ## Resource Identity manifest: not a playable asset
 
-A project with Resource identity mappings (registered in the editor's
-**Content → Resource identity**) names resources by their engine-project
-identity. Only the editor can turn those into a playable `.lfxp`: **Export
-VFX...** resolves them while exactly one engine editor with Resource identity
-support is connected. The converter has no engine connection, so it rejects
-such a project rather than discarding the identities.
-For diagnostics it can write a mapping manifest instead, with
-**single-file `convert` only**:
+Engine assets set per engine are exported by the normal `convert` and `batch`
+above. For diagnostics the converter can also write a mapping manifest for one
+engine project, with **single-file `convert` only**:
 
 ```powershell
 .\LiberaFxConverter.exe convert "C:\FX\Mapped.lfxproj" "C:\FX\Build\Mapped.lfxrm" `

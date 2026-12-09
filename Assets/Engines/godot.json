@@ -1,0 +1,8 @@
+{
+  "id": "Godot",
+  "displayName": "Godot",
+  "fileSuffix": "godot",
+  "bindingFormat": "godot.res-path.v1",
+  "binding": "path",
+  "pathPrefix": "res://"
+}

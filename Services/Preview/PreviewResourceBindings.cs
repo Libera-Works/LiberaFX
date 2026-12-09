@@ -39,8 +39,10 @@ internal static class PreviewResourceBindings
         PreviewAssetStore assets, Guid peer, CancellationToken cancellation, bool allowEffectResourceNodes = false,
         bool autoInitializeUnregistered = false)
     {
-        var document = ResourceIdentityExport.MergeEmbedded(graph, graph.ResourceIdentities ??
-            new ResourceIdentityDocument(1, [], [], [], [], []));
+        var (wiredGraph, wiredDocument) = EngineTextureWiring.Apply(graph, ResourceIdentityExport.MergeEmbedded(graph,
+            graph.ResourceIdentities ?? new ResourceIdentityDocument(1, [], [], [], [], [])));
+        graph = wiredGraph;
+        var document = wiredDocument!;
         if (!assets.Supports(peer, "resourceIdentity"))
             throw new InvalidDataException("This preview peer cannot resolve project-scoped resource bindings.");
         ValidateScopedResourceNodes(graph, document, allowEffectResourceNodes);
@@ -93,19 +95,8 @@ internal static class PreviewResourceBindings
     }
 
     internal static void ValidateScopedResourceNodes(GraphSnapshot graph, ResourceIdentityDocument document,
-        bool allowEffectResourceNodes)
-    {
-        var nodes = ResourceIdentityExport.ScopedNodes(graph);
-        foreach (var binding in document.Uses.Select(use => (use.InstancePath, use.NodeId))
-                     .Concat(document.ParameterUses.Select(use => (use.InstancePath, use.NodeId))))
-        {
-            if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
-                !RenderProgramBindings.IsRenderNode(node.Kind) &&
-                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel" ||
-                    GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")))
-                throw new InvalidDataException($"Live resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
-        }
-    }
+        bool allowEffectResourceNodes) =>
+        ResourceIdentityExport.ValidateScopedResourceNodes(graph, document, allowEffectResourceNodes);
 
     private static void RequireResolved(ResourceResolution result, string location)
     {

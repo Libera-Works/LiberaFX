@@ -26,7 +26,8 @@ public sealed partial class GraphWorkspaceViewModel
         var replaced = ReplaceGraph(_rootSnapshot, _graphPath, 0, current);
         _rootSnapshot = replaced with
         {
-            ResourceIdentities = _rootSnapshot.ResourceIdentities
+            ResourceIdentities = _rootSnapshot.ResourceIdentities,
+            TargetEngines = _rootSnapshot.TargetEngines
         };
         return _rootSnapshot;
     }
@@ -304,6 +305,7 @@ public sealed partial class GraphWorkspaceViewModel
         RestoreCurrentGraph(snapshot);
         RefreshBreadcrumbs();
         OnPropertyChanged(nameof(AutoDestroyWhenIdle));
+        OnPropertyChanged(nameof(TargetEngines));
         OnPropertyChanged(nameof(WarmupTime));
         OnPropertyChanged(nameof(WarmupFps));
         _history.Clear();
@@ -336,6 +338,7 @@ public sealed partial class GraphWorkspaceViewModel
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
         OnPropertyChanged(nameof(AutoDestroyWhenIdle));
+        OnPropertyChanged(nameof(TargetEngines));
         OnPropertyChanged(nameof(WarmupTime));
         OnPropertyChanged(nameof(WarmupFps));
         var graph = snapshot;

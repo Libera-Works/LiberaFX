@@ -39,7 +39,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_POINT_SET_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_POINT_SET_FIXTURES.");
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-engine-mesh.lfxp"));
-                bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                 var node = File.ReadAllText(Path.Combine(directory, "gpu-point-set.node.txt")).Trim();
                 var camera = new GameObject("Point Set camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);

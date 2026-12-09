@@ -674,3 +674,9 @@ Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
 work-memory and device resource limits still apply. Update compiler, native Core
 and engine adapters together, and re-export packages.
 See docs/particle-material.md in the source repository for contracts and evidence.
+
+Engine-specific packages (#97)
+------------------------------
+LIBERA FX writes one package per target engine: Name.unreal.lfxp, Name.unity.lfxp,
+Name.godot.lfxp. They differ only in their asset references. Use Name.unreal.lfxp; a package
+exported for another engine is refused on import with a message naming that engine.

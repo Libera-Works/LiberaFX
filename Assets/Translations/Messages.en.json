@@ -154,6 +154,7 @@
   "Messages.History.PublishGroupParameter": "Expose group parameter",
   "Messages.History.ConfigureGroupParameter": "Configure group parameter",
   "Messages.History.AutoDestroyWhenIdle": "Change idle-end behavior",
+  "Messages.History.TargetEngines": "Change target engines",
   "Messages.History.DeleteNodes": "Delete nodes",
   "Messages.History.GroupNodes": "Group nodes",
   "Messages.History.MoveNodes": "Move nodes",
@@ -164,5 +165,6 @@
   "Messages.History.MoveCurveKey": "Move F-Curve key",
   "Messages.History.DeleteCurveKeys": "Delete F-Curve keys",
   "Messages.History.DeleteCurveKey": "Delete F-Curve key",
-  "Messages.History.EditCurveKey": "Edit F-Curve key"
+  "Messages.History.EditCurveKey": "Edit F-Curve key",
+  "Messages.Error.ExportNeedsFolder": "Saving packages for several engines needs a folder on this computer."
 }

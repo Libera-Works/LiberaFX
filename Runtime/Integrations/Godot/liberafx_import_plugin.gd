@@ -50,6 +50,15 @@ func _import(source_file: String, save_path: String, _options: Dictionary,
 	var magic := bytes.slice(0, 4).get_string_from_ascii()
 	if magic != "LFXP":
 		return ERR_INVALID_DATA
+	# #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp);
+	# the string follows the 24-byte header (u32 length, UTF-8).
+	if bytes.size() >= 28:
+		var length := bytes.decode_u32(24)
+		if length > 0 and length <= 64 and 28 + length <= bytes.size():
+			var target := bytes.slice(28, 28 + length).get_string_from_utf8()
+			if target != "Godot":
+				push_error("LIBERA FX: %s was exported for '%s', not Godot. Import the .godot.lfxp file the editor wrote." % [source_file, target])
+				return ERR_INVALID_DATA
 	var pkg: Resource = PackageScript.new()
 	pkg.set("package_bytes", bytes)
 	pkg.set("source_file", source_file)

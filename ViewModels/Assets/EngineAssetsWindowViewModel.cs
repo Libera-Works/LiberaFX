@@ -446,6 +446,14 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
 
     private void OnGraphHistoryChanged(object? sender, EventArgs e) => RefreshAssignmentState();
 
+    // #97: the inspector's per-engine Pick opens the Content window on that engine.
+    public void SelectPeer(Guid clientId)
+    {
+        RefreshPeers();
+        if (Peers.FirstOrDefault(peer => peer.ClientId == clientId) is { } option)
+            SetSelectedPeer(option, userChanged: true);
+    }
+
     public void RefreshPeers()
     {
         var clients = _main.PreviewTelemetry.Clients()

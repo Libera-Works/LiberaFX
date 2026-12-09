@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using LiberaFx.Models.Appearance;
@@ -91,6 +92,19 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         }
     }
     public string RootWarmupSummary => WarmupSettings.FormatSummary(_graph.WarmupTime, _graph.WarmupFps);
+
+    // #97 target engines (docs/design/engine-resources.md): every resource slot holds one asset per target engine.
+    // One check box per known engine (Assets/Engines plus the data root's Engines folder).
+    public IReadOnlyList<TargetEngineOption> TargetEngineOptions => _targetEngineOptions ??=
+        EngineTargets.Definitions.Select(engine => new TargetEngineOption(this, engine)).ToArray();
+    private IReadOnlyList<TargetEngineOption>? _targetEngineOptions;
+    internal bool IsTargetEngine(string engine) => _graph.TargetEngines.Contains(engine);
+    internal void SetTargetEngine(string engine, bool value)
+    {
+        if (CanEditRootWarmup && !_graph.SetTargetEngine(engine, value) && !value && IsTargetEngine(engine))
+            _graph.ReportStatus(LocalizationService.Shared.Get("Resources.TargetEngineRequired"));
+        foreach (var option in TargetEngineOptions) option.Refresh();
+    }
     public IRelayCommand<string> SetRootWarmupFpsCommand { get; }
 
     public bool ShowSpawnableWarmupSettings => _node is not null && _node.Definition.Kind == GraphNodeKind.SpawnableGroup;
@@ -342,6 +356,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.InspectorNode) && !IsPinned) RefreshNode();
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.TargetEngines))
+            foreach (var option in TargetEngineOptions) option.Refresh();
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.WarmupTime) or nameof(GraphWorkspaceViewModel.WarmupFps))
         {
             OnPropertyChanged(nameof(RootWarmupTime));
@@ -605,5 +621,21 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         foreach (var parameter in Parameters) parameter.Dispose();
         Parameters.Clear();
         _selectionGeneration++;
+    }
+}
+
+public sealed class TargetEngineOption(NodePropertiesPaneViewModel owner, EngineDefinition engine) : ObservableObject
+{
+    public string Name => engine.DisplayName;
+    public bool IsChecked
+    {
+        get => owner.IsTargetEngine(engine.Id);
+        set => owner.SetTargetEngine(engine.Id, value);
+    }
+    public bool CanEdit => owner.CanEditRootWarmup;
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(IsChecked));
+        OnPropertyChanged(nameof(CanEdit));
     }
 }

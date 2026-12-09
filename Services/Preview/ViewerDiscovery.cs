@@ -54,7 +54,7 @@ public sealed class ViewerDiscovery
                 throw new InvalidDataException("Invalid viewer identity.");
             var engine = reply.GetProperty("engine").GetString()!;
             var name = reply.GetProperty("name").GetString()!;
-            if (engine is not ("Unreal" or "Unity" or "Godot") ||
+            if (LiberaFx.Models.Graph.EngineTargets.Find(engine) is null ||
                 string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl))
                 throw new InvalidDataException("Invalid viewer metadata.");
             return new(pipeName, processId, instanceId, engine, name, reply.GetProperty("connected").GetBoolean());

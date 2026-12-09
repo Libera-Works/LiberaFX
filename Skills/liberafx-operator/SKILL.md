@@ -431,7 +431,17 @@ offers asset search.
 - Dynamic material pins come from the material's actual parameters. After an
   assignment, re-read the graph for current pin IDs. Scalar and vector values
   can be driven by wires; texture properties are resources, not numeric pins.
-  Do not write internal material-schema JSON by hand.
+  Do not write internal material-schema JSON by hand. To give a texture
+  property a texture, wire an **Engine Texture** node into its pin.
+- **Engine assets are per engine.** An effect has target engines
+  (`libera_target_engines`; all engines by default). Each asset slot holds one
+  asset per target engine, set from that engine while it is connected:
+  `libera_render_assign_asset` records the asset for the engine it came from.
+  With Unreal and Godot both connected, assign once from each. An asset can't
+  be set for an engine that isn't connected. Export VFX writes
+  `Name.<engine>.lfxp` per target engine and stops, naming the engine and node,
+  when a used asset is missing for one; set it or remove that engine from the
+  targets. Engines are JSON definition files (built-in Unreal, Unity, Godot).
 
 ## Preview and evidence
 

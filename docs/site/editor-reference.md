@@ -166,8 +166,10 @@ Topology, Point Attributes) has an **Edit Graph** button.
 
 Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
 returns to the root. Saved documents open on the same cards. Click empty space
-on the root to show the effect's **Effect tags** and **Effect Warmup** settings in
-the Inspector.
+on the root to show the effect's **Effect tags**, **Effect Warmup** and **Target engines** settings in
+the Inspector. **Target engines** chooses the engines the effect is made for; each engine asset is set once per
+target engine and **Export VFX...** writes one package per engine (see
+[Engine resources per engine](production-workflow.md#engine-resources)).
 
 Placement is explicit in every graph: an unconnected **Emitter Matrix** or
 **Draw Matrix** is the world origin. Wire an **Owner Matrix** node to follow the
@@ -295,6 +297,10 @@ to review the sources that are available. When replacing an asset, inspect
 **Resource identity** for its binding and **Asset usage and references** for
 use sites. A filename match alone is not evidence that two engine bindings
 refer to the same asset.
+
+In the Inspector, every engine asset parameter lists the target engines under it with the asset set for each
+engine and a pick button, enabled while that engine is connected. The button opens Content on that engine;
+the asset you assign there is recorded for that engine only.
 
 ## Engine connection and diagnostics
 

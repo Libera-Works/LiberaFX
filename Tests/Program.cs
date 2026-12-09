@@ -250,6 +250,12 @@ internal static class Program
             LiberaFx.Tests.PointSetGpuTests.WriteFixtures(pointSetDirectory);
             return;
         }
+        if (args is ["--engine-resources"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EngineResourceTests.Run();
+            return;
+        }
         if (args is ["--point-set-gpu"])
         {
             InitializeIsolatedUi();

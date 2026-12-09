@@ -18,6 +18,22 @@ public static class EffectBinary
         return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
     }
 
+    // #97: a package for one engine (EnginePackageExport); the target engine is written into the package.
+    public static byte[] Compile(GraphSnapshot graph, string targetEngine)
+    {
+        if (graph.ResourceIdentities is not null || ResourceIdentityExport.HasEmbeddedMetadata(graph))
+            throw new InvalidDataException(
+                "Portable resource identities require explicit resource mapping export; unresolved identities cannot be discarded.");
+        return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph) with { TargetEngine = targetEngine });
+    }
+
+    public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context, string targetEngine)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(graph, resourceContext: context) with { TargetEngine = targetEngine });
+    }
+
     public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

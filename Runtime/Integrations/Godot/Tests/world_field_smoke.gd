@@ -27,7 +27,7 @@ func run() -> void:
 		if not check(parts.size() == 3 and not bytes.is_empty(), "Fixture " + parts[0] + " exists"):
 			return
 		# Root GPU particles (the Crystal's) need a manually ended root, as on Unreal.
-		bytes[24] = 0
+		bytes[28] = 0
 		var holder := Node3D.new()
 		# The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
 		holder.position = Vector3(3.0 * i, 0, 0)

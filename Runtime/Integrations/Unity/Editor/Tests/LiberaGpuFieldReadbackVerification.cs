@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     Require(parts.Length == 3, "Fixture line has name, file and node.");
                     var bytes = File.ReadAllBytes(Path.Combine(directory, parts[1]));
-                    bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                    bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     if (i == 0) crystalSystem = parts[2];
                     else

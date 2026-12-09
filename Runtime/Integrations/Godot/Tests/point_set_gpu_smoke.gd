@@ -37,7 +37,7 @@ func run_fixture(file: String, mode: Mode) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return false
-	bytes[24] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var camera := Camera3D.new()

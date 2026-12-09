@@ -150,7 +150,7 @@ auto topologyChildPackage(bool delayedRoute = false) -> liberafx::SpawnablePacka
     // Construct the current package model directly; this is a synthetic
     // fixture and does not exercise the compiler or binary package reader.
     auto result = package(delayedRoute);
-    result.packageVersion = 13;
+    result.packageVersion = 14;
     result.templates[0].cpuPrograms = cpuParticlePayload();
     return result;
 }

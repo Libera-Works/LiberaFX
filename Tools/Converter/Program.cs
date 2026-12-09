@@ -231,37 +231,46 @@ internal static class Converter
                 throw new IOException("Output must not overwrite the resource map or binding snapshot.");
             await using var stream = File.OpenRead(input);
             var project = await ProjectDocumentReader.LoadAsync(stream);
-            if (export is null && (project.Graph.ResourceIdentities is not null ||
-                                   ResourceIdentityExport.HasEmbeddedMetadata(project.Graph)))
-                throw new InvalidDataException("This project contains portable resource identities; use explicit .lfxrm mapping export. Mapped .lfxp export is not implemented.");
-            var graph = resolver.Resolve(project.Graph);
-            if (export is null && (graph.ResourceIdentities is not null ||
-                                   ResourceIdentityExport.HasEmbeddedMetadata(graph)))
-                throw new InvalidDataException("This project contains portable resource identities; use explicit .lfxrm mapping export. Mapped .lfxp export is not implemented.");
-            byte[] bytes;
-            if (export is not null)
+            var graph = resolver.Resolve(project.Graph) with
             {
-                var map = project.Graph.ResourceIdentities;
-                if (export.ResourceMap is { } resourceMapPath)
+                ResourceIdentities = project.Graph.ResourceIdentities,
+                TargetEngines = project.Graph.TargetEngines
+            };
+            // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
+            if (export is null)
+            {
+                var outputs = EnginePackageExport.Compile(graph, EnginePackageExport.BaseName(output));
+                var folder = Path.GetDirectoryName(output)!;
+                Directory.CreateDirectory(folder);
+                foreach (var package in outputs)
                 {
-                    using var mapStream = File.OpenRead(resourceMapPath);
-                    var supplied = ResourceIdentityStore.Read(mapStream);
-                    if (map is not null && !ResourceIdentityStore.ContentEquals(map, supplied))
-                        throw new InvalidDataException("The external resource map conflicts with the identity document saved in the project.");
-                    map = supplied;
+                    var path = Path.Combine(folder, package.FileName);
+                    if (!force && File.Exists(path)) throw new IOException($"Output already exists: {path}");
+                    temporary = Path.Combine(folder, $".liberafx-{Guid.NewGuid():N}.tmp");
+                    await File.WriteAllBytesAsync(temporary, package.Bytes);
+                    File.Move(temporary, path, force);
+                    temporary = null;
+                    Console.WriteLine($"{input} -> {path}");
                 }
-                if (map is null)
-                    throw new InvalidDataException("The project has no registered resource identity document; register explicit IDs and project bindings in the editor or supply --resource-map.");
-                using var snapshotStream = File.OpenRead(export.Snapshot);
-                var probe = ResourceIdentitySnapshotProbe.Read(snapshotStream);
-                bytes = output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase)
-                    ? ResourceIdentityExport.CompileMappedBinary(graph, map, export.Project, probe)
-                    : ResourceIdentityExport.CreateManifest(graph, map, export.Project, probe);
+                return true;
             }
-            else
+            byte[] bytes;
+            var map = project.Graph.ResourceIdentities;
+            if (export.ResourceMap is { } resourceMapPath)
             {
-                bytes = EffectBinary.Compile(graph);
+                using var mapStream = File.OpenRead(resourceMapPath);
+                var supplied = ResourceIdentityStore.Read(mapStream);
+                if (map is not null && !ResourceIdentityStore.ContentEquals(map, supplied))
+                    throw new InvalidDataException("The external resource map conflicts with the identity document saved in the project.");
+                map = supplied;
             }
+            if (map is null)
+                throw new InvalidDataException("The project has no registered resource identity document; register explicit IDs and project bindings in the editor or supply --resource-map.");
+            using var snapshotStream = File.OpenRead(export.Snapshot);
+            var probe = ResourceIdentitySnapshotProbe.Read(snapshotStream);
+            bytes = output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase)
+                ? ResourceIdentityExport.CompileMappedBinary(graph, map, export.Project, probe)
+                : ResourceIdentityExport.CreateManifest(graph, map, export.Project, probe);
             var directory = Path.GetDirectoryName(output)!;
             Directory.CreateDirectory(directory);
             if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");

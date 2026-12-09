@@ -25,15 +25,27 @@ void put(std::uint8_t* destination, std::uint64_t value, int size)
 
 int main()
 {
-    auto bytes = std::vector<std::uint8_t>(65, 0);
+    // Header (24) + target engine string (u32 length 0) + the empty package body.
+    auto bytes = std::vector<std::uint8_t>(69, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
     put(bytes.data() + 4, 5, 2);
     put(bytes.data() + 6, 24, 2);
     put(bytes.data() + 8, bytes.size(), 8);
-    put(bytes.data() + 16, 13, 4);
+    put(bytes.data() + 16, 14, 4);
     auto package = liberafx::SpawnablePackage{};
     require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
-    require(package.packageVersion == 13 && package.templates.empty());
+    require(package.packageVersion == 14 && package.templates.empty() && package.targetEngine.empty());
+    // #97: the engine a package was exported for follows the header.
+    auto engine = bytes;
+    const char unity[] = "Unity";
+    put(engine.data() + 24, 5, 4);
+    engine.insert(engine.begin() + 28, unity, unity + 5);
+    put(engine.data() + 8, engine.size(), 8);
+    require(liberafx::loadSpawnablePackage(engine.data(), engine.size(), package) == liberafx::Result::Ok);
+    require(package.targetEngine == "Unity");
+    auto older = bytes;
+    put(older.data() + 16, 13, 4);
+    require(liberafx::loadSpawnablePackage(older.data(), older.size(), package) == liberafx::Result::UnsupportedBinary);
     auto future = bytes;
     put(future.data() + 4, 7, 2);
     package.parentBytecode = {42};

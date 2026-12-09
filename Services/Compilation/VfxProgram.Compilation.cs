@@ -73,6 +73,7 @@ public sealed partial class VfxProgram
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
         bool lowerGpuEmission = true)
     {
+        graph = EngineTextureWiring.Apply(graph);
         graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);

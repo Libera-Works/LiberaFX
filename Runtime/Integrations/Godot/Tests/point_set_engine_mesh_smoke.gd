@@ -18,7 +18,7 @@ func spawn(path: String, gpu: bool) -> Variant:
 	if not check(not bytes.is_empty(), "Fixture exists: " + path):
 		return null
 	if gpu:
-		bytes[24] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+		bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
 	var box := BoxMesh.new()

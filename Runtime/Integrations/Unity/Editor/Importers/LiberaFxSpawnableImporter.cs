@@ -179,8 +179,22 @@ namespace LiberaFx.Unity.Editor
         {
             if (!HasSignature(bytes, "LFXP"))
                 throw new InvalidDataException("Expected a compiled .lfxp package (LFXP signature).");
+            // #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp).
+            var target = TargetEngine(bytes);
+            if (target.Length > 0 && target != "Unity")
+                throw new InvalidDataException("This package was exported for '" + target +
+                    "', not Unity. Import the .unity.lfxp file the editor wrote.");
             // Use the native package loader, not a second envelope parser.
             using (var validation = new NativeSpawnableHost(bytes)) { }
+        }
+
+        // The target engine string follows the 24-byte header: u32 length, UTF-8 bytes.
+        internal static string TargetEngine(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 28) return "";
+            var length = BitConverter.ToUInt32(bytes, 24);
+            if (length == 0 || length > 64 || 28 + length > bytes.Length) return "";
+            return System.Text.Encoding.UTF8.GetString(bytes, 28, (int)length);
         }
 
         private static bool HasSignature(byte[] bytes, string signature)

@@ -121,5 +121,17 @@
   "Resources.IdentityHistoryParameter": "Register material parameter identity",
   "Resources.IdentityParameterRegistered": "Registered and assigned material parameter {0}.",
   "Resources.IdentitySchemaLoaded": "Read {0} material parameter definitions from the selected engine resource.",
-  "Resources.IdentityUnityDelivered": "Unity runtime bindings delivered to {0}."
+  "Resources.IdentityUnityDelivered": "Unity runtime bindings delivered to {0}.",
+  "Resources.TargetEngines": "Target engines",
+  "Resources.TargetEnginesHelp": "The engines this project is made for. Each resource slot holds one asset per target engine, and saving writes one package per engine (Name.unreal.lfxp, Name.unity.lfxp, ...). Engines are defined by JSON files; see Adding an engine in the docs.",
+  "Resources.TargetEngineRequired": "A project needs at least one target engine.",
+  "Resources.PointSetMeshTarget": "{0} mesh",
+  "Resources.EngineTextureTarget": "{0} texture",
+  "Resources.EngineAssetRecorded": "Set {0} asset",
+  "Resources.EngineProjectNotReady": "The {0} project could not be read ({1}); the asset was set but not recorded for {0}. Open Resource Identity to finish.",
+  "Resources.EngineAssetNotSet": "Not set",
+  "Resources.EngineConnected": "Connected",
+  "Resources.EngineNotConnected": "Not connected",
+  "Resources.EnginePickHint": "Pick from {0} content",
+  "Resources.EnginePickOffline": "Connect {0} to pick its asset"
 }

@@ -1,0 +1,8 @@
+{
+  "id": "Unreal",
+  "displayName": "Unreal Engine",
+  "fileSuffix": "unreal",
+  "bindingFormat": "unreal.object-path",
+  "binding": "path",
+  "pathPrefix": "/"
+}
