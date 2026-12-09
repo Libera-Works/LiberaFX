@@ -50,5 +50,7 @@
   "Timeline.QualityMedium": "Medium",
   "Timeline.QualityHigh": "High",
   "Timeline.QualityUltra": "Ultra",
-  "Timeline.QualityCinematic": "Cinematic"
+  "Timeline.QualityCinematic": "Cinematic",
+  "Timeline.LoopCount": "Loop count (0 = forever). After this many passes playback stops on the last frame.",
+  "Timeline.LoopProgress": "Current pass / loop count. Effect time keeps running across passes."
 }

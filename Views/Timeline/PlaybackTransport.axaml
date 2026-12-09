@@ -93,6 +93,14 @@
                               AutomationProperties.Name="{DynamicResource Text.Timeline.Loop}">
                     <viewsControls:EditorIconView Icon="Refresh" />
                 </ToggleButton>
+                <TextBox Classes="editor-field" Width="40" TextAlignment="Right"
+                         Text="{Binding LoopLimitText, UpdateSourceTrigger=LostFocus}"
+                         IsEnabled="{Binding Loop}"
+                         ToolTip.Tip="{DynamicResource Text.Timeline.LoopCount}"
+                         AutomationProperties.Name="{DynamicResource Text.Timeline.LoopCount}" />
+                <TextBlock VerticalAlignment="Center" Margin="4,0" MinWidth="36"
+                           Text="{Binding LoopProgressText}"
+                           ToolTip.Tip="{DynamicResource Text.Timeline.LoopProgress}" />
             </StackPanel>
         </Border>
     </WrapPanel>

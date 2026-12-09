@@ -283,13 +283,21 @@ public sealed class AssetMcpTools
     public static async Task<string> Playback(EditorPlayback playback,
         [Description("True plays, false pauses, and omission preserves the current state.")] bool? playing = null,
         [Description("Optional frame number to seek to, not seconds.")] double? frame = null,
-        [Description("Playback speed multiplier: 0 pauses effect time, 0.25 is quarter speed, 1 is normal.")] double? timeScale = null) =>
+        [Description("Playback speed multiplier: 0 pauses effect time, 0.25 is quarter speed, 1 is normal.")] double? timeScale = null,
+        [Description("Loop on or off; omission preserves it.")] bool? loop = null,
+        [Description("Loop count: 0 loops forever, N stops on the last frame after N passes. Effect time never rewinds when the timeline wraps.")] int? loopCount = null) =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (timeScale is { } ratio)
             {
                 if (!double.IsFinite(ratio) || ratio < 0 || ratio > 100) throw new McpException("Invalid Time Scale.");
                 playback.TimeScale = ratio;
+            }
+            if (loop is { } looping) playback.Loop = looping;
+            if (loopCount is { } passes)
+            {
+                if (passes < 0) throw new McpException("Invalid loop count.");
+                playback.LoopLimit = passes;
             }
             if (frame is { } value)
             {

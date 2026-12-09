@@ -532,6 +532,10 @@ that anything is visible in the engine viewport.
    argument is in frames, not seconds, and is clamped to the existing range.
    Read the returned FPS and range. Do not silently change the user's playback
    settings or leave playback paused without saying so.
+   `loop` / `loopCount` set Loop and the pass count (0 = forever, N = stop on
+   the last frame after N passes). A wrap only rewinds the displayed time;
+   effect time (ForwardSeconds) keeps running. The first engine to connect
+   starts playback by itself.
 4. Read `libera_render_status` (and `gpu_runtime_status` for GPU work): the
    expected node and asset, program sequence, evaluation time, `rendered`
    state, material values and errors. Allow shaders to compile, but do not

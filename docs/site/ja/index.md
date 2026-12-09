@@ -323,6 +323,15 @@ Unreal Engine・Unity・Godot 間の機能対応表と制約一覧。
 </div>
 <div class="doc-card" markdown="1">
 
+[時間と決定性](time-and-determinism.md)
+{: .doc-card-title}
+
+ビット単位で再現すること・しないことと、エフェクトへの時間の渡り方。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [一括変換・ビルド連携](batch-conversion.md)
 {: .doc-card-title}
 
