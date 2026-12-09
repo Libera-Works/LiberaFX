@@ -74,6 +74,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_context(LiberaRenderGra
     return toLiberaResult(graph->evaluator->setContext(drawMatrix, drawScale));
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_quality(LiberaRenderGraphHandle graph, uint8_t availability,
+    uint8_t tier, uint8_t source, uint64_t frameSerial)
+{
+    if (!graph) return LIBERA_INVALID_ARGUMENT;
+    const auto snapshot = liberafx::HostQualitySnapshot{static_cast<liberafx::HostQualityAvailability>(availability),
+        static_cast<liberafx::HostQualityTier>(tier), static_cast<liberafx::HostQualitySource>(source), frameSerial};
+    return toLiberaResult(graph->evaluator->setQuality(snapshot));
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles,
     uint64_t count, const double* custom, uint64_t customStride, double* out)
 {

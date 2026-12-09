@@ -244,6 +244,10 @@ public sealed partial class VfxProgram
                 : definition.GetInputPortType(portId);
             return PortType(type, "input");
         }).ToArray();
+        // #109: Scalability's tier values travel as two constant inputs (VfxProgram.CustomNodeCompilation); the
+        // value-type record must list the same inputs as the instruction, or the native loader rejects the program.
+        if ((byte)opcode == 40 && definition.Kind.Value == "Scalability")
+            inputTypes = [GraphValueType.Vector4, GraphValueType.Float];
         if (inputTypes.Length > 4)
             throw new InvalidDataException($"Node '{node.Name}' has too many numeric inputs.");
         return new(outputType, inputTypes);

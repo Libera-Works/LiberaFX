@@ -174,6 +174,9 @@ public:
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);
     Result setHostQuality(const HostQualitySnapshot& snapshot);
+    // The last snapshot setHostQuality accepted (Unprovided before the first). Owner thread, between
+    // advances: engines pass it to Render Graph evaluators so Scalability follows the same tier (#109).
+    HostQualitySnapshot hostQuality() const noexcept;
     Result setNodeParameter(const std::uint8_t containerId[16], const std::uint8_t nodeId[16],
                             std::uint32_t inputSlot, std::uint32_t component,
                             bool isInt32, std::int32_t intValue, double floatValue);

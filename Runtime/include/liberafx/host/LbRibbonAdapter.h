@@ -349,6 +349,7 @@ class Geometry final {
     std::vector<LiberaCpuParticleSnapshot> particles_;
     LiberaResult created_ = LIBERA_OK;
     std::unique_ptr<RenderGraphEvaluator> evaluator_;
+    HostQualitySnapshot quality_{};
     std::vector<RenderParticle> renderParticles_;
     std::vector<double> renderOutputs_;
 
@@ -377,7 +378,8 @@ class Geometry final {
             }
         }
         const double view[16] = {1, 0, 0, cameraX, 0, 1, 0, cameraY, 0, 0, 1, cameraZ, 0, 0, 0, 1};
-        if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view) != Result::Ok)
+        if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view) != Result::Ok ||
+            evaluator_->setQuality(quality_) != Result::Ok)
             return LIBERA_INVALID_ARGUMENT;
         renderParticles_.resize(count);
         for (auto index = 0u; index < count; ++index)
@@ -518,6 +520,9 @@ public:
         vertices_.resize(capacity * 2);
         indices_.resize((capacity - 1) * 6);
     }
+    // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
+    // update on (High until set, or when the tier is not Known).
+    void setQuality(const HostQualitySnapshot& quality) noexcept { quality_ = quality; }
     // Seek, reuse or a restarted system.
     void reset()
     {

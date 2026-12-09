@@ -121,6 +121,36 @@ void verifyRotated(const std::filesystem::path& folder)
     requireVector(out.data() + 6, {0, 0, 1}, "Authored up = -view right");
 }
 
+// #109: size = Scalability(0.5, 1, 2, 4, 8). Without a snapshot (or when the tier is not Known) the graph reads High.
+void verifyScalability(const std::filesystem::path& folder)
+{
+    auto program = load(read(folder / "SpriteScalability.lfrg"));
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+    const auto size = program->output(static_cast<std::size_t>(program->find("size")))->offset;
+    const auto value = particle();
+    auto out = std::vector<double>(program->stride());
+    auto evaluated = [&] {
+        require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+        return out[size];
+    };
+    constexpr double expected[5]{0.5, 1, 2, 4, 8};
+    require(near(evaluated(), 2), "No quality snapshot reads High.");
+    auto quality = HostQualitySnapshot{};
+    quality.availability = HostQualityAvailability::Known;
+    for (auto tier = 0u; tier < 5; ++tier) {
+        quality.tier = static_cast<HostQualityTier>(tier);
+        quality.frameSerial = tier;
+        require(evaluator->setQuality(quality) == Result::Ok, "setQuality failed.");
+        require(near(evaluated(), expected[tier]), "Scalability follows tier " + std::to_string(tier));
+        require(near(out[size + 1], expected[tier]), "Both size lanes follow the tier");
+    }
+    quality.availability = HostQualityAvailability::Unknown;
+    require(evaluator->setQuality(quality) == Result::Ok && near(evaluated(), 2), "An unknown tier reads High.");
+    quality.availability = static_cast<HostQualityAvailability>(9);
+    require(evaluator->setQuality(quality) != Result::Ok, "An invalid snapshot is rejected.");
+}
+
 void verifyHostView()
 {
     // Unreal camera at (100,200,300) cm looking down +X: local X forward, Y right, Z up.
@@ -167,6 +197,7 @@ auto main(int argc, char** argv) -> int
         }
         verifyBillboard(folder);
         verifyRotated(folder);
+        verifyScalability(folder);
         verifyRejects(folder);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
