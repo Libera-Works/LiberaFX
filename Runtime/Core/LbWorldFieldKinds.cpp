@@ -239,6 +239,34 @@ struct Grid final
 
 void stepSimulation(const Definition &definition, Binding &binding, Memory *memory, const View &world, double time)
 {
+    if (definition.solver == Solver::Baked && definition.baked)
+    {
+        // A baked Field Sequence: the frame for this time (linear between frames) fills the same grid the live
+        // solver fills, so CPU sampling and the GPU grid block are unchanged.
+        const auto &baked = *definition.baked;
+        const auto &header = baked.header;
+        binding.lingerCell = header.boxSize[0] / header.dims[0];
+        for (auto k = 0; k < 3; ++k)
+        {
+            binding.lingerDims[k] = header.dims[k];
+            binding.lingerOrigin[k] = binding.origin[k] + header.boxMin[k];
+        }
+        std::uint32_t first = 0, second = 0;
+        auto blend = 0.0;
+        bake::frameAt(header, time, first, second, blend);
+        const auto cells = static_cast<std::size_t>(header.cellsPerFrame());
+        const auto *a = baked.frame(first);
+        const auto *b = baked.frame(second);
+        binding.linger.resize(cells * 3);
+        for (std::size_t cell = 0; cell < cells; ++cell)
+            for (auto k = 0; k < 3; ++k)
+            {
+                const auto at = cell * header.channels + static_cast<std::size_t>(k);
+                binding.linger[cell * 3 + static_cast<std::size_t>(k)] =
+                    static_cast<float>(a[at] + (static_cast<double>(b[at]) - a[at]) * blend);
+            }
+        return;
+    }
     auto grid = Grid{};
     grid.cell = definition.cell;
     for (auto k = 0; k < 3; ++k)

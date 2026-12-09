@@ -188,6 +188,12 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public IRelayCommand UnlinkGroupCommand { get; }
     public IRelayCommand PublishCurvesCommand { get; }
     public bool CanPublishCurves => !IsPinned && _graph.CanPublishGroupCurves();
+    // #110 Bake (Simulation Field).
+    public IAsyncRelayCommand BakeFieldCommand { get; }
+    public IRelayCommand ClearFieldBakeCommand { get; }
+    public bool CanBakeField => _graph.CanBakeField(_node);
+    public string FieldBakeStatus => _node is { } node ? _graph.FieldBakeStatus(node) : string.Empty;
+    public bool HasFieldBake => FieldBakeStatus.Length != 0;
     public bool CanEditGroupCurves => HasExposedCurves && !IsPinned;
     public bool CanEditColorCurves => CanEditGroupCurves &&
         _node?.ChildGraph?.ExposedItems?.Any(item => item.Editor == "colorCurve") == true;
@@ -257,6 +263,18 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             () => CanCloneGroup);
         UnlinkGroupCommand = new RelayCommand(() => RunGroupAction(_graph.UnlinkSelectedGroupAsset),
             () => CanManageGroup && IsLinkedGroup);
+        BakeFieldCommand = new AsyncRelayCommand(async () =>
+        {
+            try { if (_node is { } node) await _graph.BakeFieldAsync(node); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or
+                                       DllNotFoundException or EntryPointNotFoundException)
+            {
+                _graph.ReportStatus(ex.Message);
+            }
+            RefreshGroupState();
+        }, () => CanBakeField);
+        ClearFieldBakeCommand = new RelayCommand(() => RunGroupAction(() => { if (_node is { } node) _graph.ClearFieldBake(node); }),
+            () => CanBakeField && HasFieldBake);
         PublishCurvesCommand = new RelayCommand(() => RunGroupAction(() => _graph.PublishGroupCurves()),
             () => CanPublishCurves);
         RemoveUnsupportedParticleTopologyCommand = new RelayCommand(() =>
@@ -470,6 +488,11 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanEditVectorCurves));
         OnPropertyChanged(nameof(HasExposedItems));
         OnPropertyChanged(nameof(CanPublishCurves));
+        OnPropertyChanged(nameof(CanBakeField));
+        OnPropertyChanged(nameof(FieldBakeStatus));
+        OnPropertyChanged(nameof(HasFieldBake));
+        BakeFieldCommand.NotifyCanExecuteChanged();
+        ClearFieldBakeCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsLinkedGroup));
         OnPropertyChanged(nameof(IsGroupLocked));
         OnPropertyChanged(nameof(GroupLockIcon));

@@ -100,7 +100,9 @@ Typical uses:
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 
-The Simulation Field is stepped on the CPU; GPU particles read the same grid, and the other kinds run the same formulas on the GPU. See the design notes in [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md).
+The Simulation Field is stepped on the CPU; GPU particles read the same grid, and the other kinds run the same formulas on the GPU.
+
+**Baking a Simulation Field.** Select the node and press **Bake** in Node Properties. The editor runs the effect from 0 s at 1/60 s steps for **Bake Seconds**, records the grid **Bake Frames per Second** times a second (1–60, a divisor of 60), stores it in the node and turns **Play Baked** on. While Play Baked is on the field plays the recording (blending between frames; after the last frame it holds it, or starts over with **Bake Loops**) instead of simulating: no simulation cost, and the same result on every engine. Something in the effect must read the field while baking. Node Properties says when the bake is out of date (the graph or the bake settings changed since); press Bake again. **Clear Bake** removes the data and plays live again. Turning Play Baked off keeps the data but plays live. The command line does the same with `LiberaFxConverter bake <project> <out.lfxbake> --field <name>`, and the assistant with `libera_field_bake`. See [bake.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/bake.md). See the design notes in [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md).
 
 ## Read a field in particles
 

@@ -25,7 +25,7 @@ public sealed class ChatMcpClient : IDisposable
         "libera_graph_create_node", "libera_graph_connect_nodes", "libera_graph_rename_node",
         "libera_graph_move_node", "libera_graph_set_parameter", "libera_graph_delete_node",
         "libera_graph_apply_plan", "libera_graph_enter", "libera_graph_up",
-        "libera_graph_preview_layout", "libera_graph_apply_layout",
+        "libera_graph_preview_layout", "libera_graph_apply_layout", "libera_field_bake",
         "libera_docs_list", "libera_docs_search", "libera_docs_read"
     };
 

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 347 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 354 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,11 +50,11 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (6)](#family-14)
+  - [Rendering (8)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (10)](#family-group-emitters)
-  - [CPU Particles (58)](#family-group-cpu-particles)
-  - [GPU (6)](#family-2)
+  - [Emitters (11)](#family-group-emitters)
+  - [CPU Particles (61)](#family-group-cpu-particles)
+  - [GPU (7)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -2300,6 +2300,18 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 <span id="family-14"></span>
 ### Rendering
 
+<span id="node-cpuparticlemetaballrenderer"></span>
+#### CPU Metaball Renderer
+
+`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for the default material. Particle colors blend smoothly across the surface as vertex colors.
+
+- **Inputs:** Material `material`: `Material`
+- **Outputs:** None
+- **Settings and defaults:**
+  - Iso Level `isoLevel` (`float`): `0.5`
+  - Voxel Size `voxelSize` (`float`): `0.1`
+  - Max Grid Resolution `maxGridResolution` (`int`): `48`
+
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
@@ -2350,6 +2362,16 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
+
+<span id="node-enginetexture"></span>
+#### Engine Texture
+
+`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material.
+
+- **Inputs:** None
+- **Outputs:** Texture `value`: `Texture`
+- **Settings and defaults:**
+  - Texture `assetPath` (`string`): `""`
 
 <span id="node-ribbondraw"></span>
 #### Ribbon Draw
@@ -2506,6 +2528,17 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`
 
+<span id="node-pointsetreadattribute"></span>
+#### Read Point Attribute
+
+`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0.
+
+- **Inputs:** Location `location`: `Location`
+- **Outputs:** Value `value`: `FloatX4`
+- **Settings and defaults:**
+  - Attribute `attribute` (`string`): `""`
+  - Type `type` (`string`): `"Float"`
+
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
@@ -2545,20 +2578,32 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Age `value`: `Float`
 
+<span id="node-cpuparticlearrive"></span>
+#### Arrive
+
+`CpuParticleArrive` — Moves the particle from Start to Target so it arrives exactly at Arrival Time, shaped by Easing. Time is the particle's Age in seconds, or its normalized age (Age / Life) when Time is Normalized Age; connect Time to drive it yourself. Unconnected Start is the particle's Home and unconnected Target its Target. Write Position to Particle Stage Output: while it is written, Arrive overrides forces. Progress (0 to 1, eased) is for blending colour, for example toward Target Color.
+
+- **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
+- **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **Settings and defaults:**
+  - Arrival Time `arrivalTime` (`float`): `1`
+  - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - Time `timeMode` (`ArriveTimeMode`): Age (seconds) (0) — Options: Age (seconds) / Normalized Age
+
 <span id="node-cpuparticleattributesinput"></span>
 #### Particle Stage Input
 
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### Particle Stage Output
 
 `CpuParticleAttributesOutput` — On Signal arrival, writes the current particle attribute and continues through Then. Valid only in CPU Spawn/Update graphs.
 
-- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
 
 <span id="node-cpuparticleburst"></span>
@@ -2578,6 +2623,25 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Color `value`: `Color`
+
+<span id="node-cpuparticleconstraintsolver"></span>
+#### Constraint Solver
+
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. Links come from the spawn order: Chain links each particle to the one before and after it within a strand of Strand particles; Grid links neighbours in rows of Width particles and the particles one row above and below. Bend adds weaker links two particles away so the shape resists folding. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 pins it, so it only follows its own Update. Iterations and Substeps trade cost for stiffness; Compliance 0 is rigid, larger values stretch. Damping slows the motion each step. Break Stretch above 1 breaks a link for good when it stretches past that ratio; 0 never breaks. One per particle system; Update only.
+
+- **Inputs:** Solve `signal`: `Signal`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Pattern `pattern` (`ConstraintPattern`): Chain (0) — Options: Chain / Grid
+  - Strand `strand` (`int`): `16`
+  - Width `width` (`int`): `8`
+  - Bend `bend` (`bool`): `false`
+  - Iterations `iterations` (`int`): `8`
+  - Substeps `substeps` (`int`): `1`
+  - Compliance `compliance` (`float`): `0`
+  - Bend Compliance `bendCompliance` (`float`): `0.001`
+  - Damping `damping` (`float`): `0.01`
+  - Break Stretch `breakStretch` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### Particle Custom Attribute
@@ -3004,6 +3068,18 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** None
 
+<span id="node-cpuparticlespring"></span>
+#### Spring
+
+`CpuParticleSpring` — Pulls the particle toward a goal like a damped spring. Connect Target, or leave it unconnected to pull toward the particle's own Target or Home (Goal). Stiffness sets how hard it pulls; Damping Ratio 1 arrives without overshooting, below 1 wobbles, above 1 creeps in. Add Acceleration to the particle's other forces (World Field, Local Field), or write Velocity directly. Position, Velocity and Delta default to the particle's own.
+
+- **Inputs:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
+- **Outputs:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **Settings and defaults:**
+  - Goal `goal` (`ParticleGoalSource`): Home (1) — Options: Target / Home
+  - Stiffness `stiffness` (`float`): `20`
+  - Damping Ratio `dampingRatio` (`float`): `1`
+
 <span id="node-cpuparticlestageevent"></span>
 #### CPU Stage Event
 
@@ -3131,6 +3207,19 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlemetaballrenderer"></span>
+#### GPU Metaball Renderer
+
+`GpuParticleMetaballRenderer` — Surfaces live GPU particles as a smooth fused 3D metaball mesh on the GPU (no readback) via Marching Cubes. Its Render Graph sets position, radius, weight and color, and particle colors blend onto the surface as vertex colors.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Settings and defaults:**
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Iso Level `isoLevel` (`float`): `0.5`
+  - Voxel Size `voxelSize` (`float`): `0.1`
+  - Max Grid Resolution `maxGridResolution` (`int`): `48`
 
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
@@ -3393,7 +3482,7 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field
 
-`WorldFieldSimulation` — Wind that moves on its own: a grid of cells (Half size around Offset, Cell size) whose velocity the Field wired to Source pushes every frame. The wind is carried along by itself, spreads by Diffusion and fades over Decay seconds (0 keeps it). Fluid also keeps it from piling up, so pushes roll up into swirls and vortex rings. Readers get Velocity, and Force = Velocity × Strength. At most 64 cells along an axis and 32768 in all; it runs on the CPU and GPU particles read the same grid.
+`WorldFieldSimulation` — Wind that moves on its own: a grid of cells (Half size around Offset, Cell size) whose velocity the Field wired to Source pushes every frame. The wind is carried along by itself, spreads by Diffusion and fades over Decay seconds (0 keeps it). Fluid also keeps it from piling up, so pushes roll up into swirls and vortex rings. Readers get Velocity, and Force = Velocity × Strength. At most 64 cells along an axis and 32768 in all; it runs on the CPU and GPU particles read the same grid. Bake (Node Properties) stores the grid for Bake Seconds in the node; Play Baked then plays it instead of simulating, the same on every engine.
 
 - **Inputs:** Source `source`: `Field`
 - **Outputs:** Field `field`: `Field`
@@ -3406,6 +3495,10 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
   - Decay (seconds; 0 keeps) `decay` (`float`): `1`
   - Diffusion (0–1) `diffusion` (`float`): `0.1`
   - Strength `strength` (`float`): `1`
+  - Play Baked `playBaked` (`bool`): `false`
+  - Bake Seconds `bakeSeconds` (`float`): `4`
+  - Bake Frames per Second `bakeFps` (`float`): `30`
+  - Bake Loops `bakeLoop` (`bool`): `false`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3614,6 +3707,8 @@ This reference covers 347 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Settings and defaults:**
+  - Point attributes (Name:Type, …) `pointAttributes` (`string`): `""`
 
 <span id="node-renderparticle"></span>
 #### Render Particle

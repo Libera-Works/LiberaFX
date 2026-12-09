@@ -24,6 +24,10 @@ public sealed record NodeParameterSnapshot(string Id, string Type, JsonElement V
 
 public static class NodeParameter
 {
+    public const string BakedDataType = "bakedData";
+    // A baked Field Sequence of up to 48 MiB (base64).
+    public const int MaximumBakedDataCharacters = 64 * 1024 * 1024;
+
     public static bool IsValidValue(string type, JsonElement value)
     {
         if (type == CpuSpriteTopology.ParameterType)
@@ -46,6 +50,13 @@ public static class NodeParameter
         if (type == "gpuState") return Services.Gpu.GpuParticleEditorService.IsStateValue(value);
         if (type == "proceduralState") return value.ValueKind == JsonValueKind.String &&
             value.GetString()!.Length <= ProceduralResourceSchema.MaximumRecipeCharacters;
+        if (type == BakedDataType)
+        {
+            // #110: a base64 LFBK (validated in full at compile); empty means not baked yet.
+            if (value.ValueKind != JsonValueKind.String) return false;
+            var text = value.GetString()!;
+            return text.Length == 0 || (text.Length <= MaximumBakedDataCharacters && text.Length % 4 == 0);
+        }
         if (type == "commentImage")
         {
             if (value.ValueKind != JsonValueKind.String) return false;

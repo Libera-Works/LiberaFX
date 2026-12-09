@@ -292,6 +292,16 @@
                 </Thumb>
             </Grid>
             <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
+                <Button Classes="editor-action" Content="{DynamicResource Text.Panels.BakeField}"
+                        IsVisible="{Binding CanBakeField}"
+                        Command="{Binding BakeFieldCommand}"
+                        ToolTip.Tip="{DynamicResource Text.Panels.BakeFieldHelp}" />
+                <Button Classes="editor-action" Content="{DynamicResource Text.Panels.ClearFieldBake}"
+                        IsVisible="{Binding HasFieldBake}"
+                        Command="{Binding ClearFieldBakeCommand}"
+                        ToolTip.Tip="{DynamicResource Text.Panels.ClearFieldBakeHelp}" />
+                <TextBlock Text="{Binding FieldBakeStatus}" IsVisible="{Binding HasFieldBake}" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Opacity="0.8" />
                 <Button Classes="editor-action" Content="{DynamicResource Text.Panels.PublishGroupCurves}"
                         IsVisible="{Binding CanPublishCurves}"
                         Command="{Binding PublishCurvesCommand}"

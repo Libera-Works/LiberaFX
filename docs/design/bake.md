@@ -1,0 +1,72 @@
+# Bake — pre-computed data (#110)
+
+Status: format decided 2026-12-10 (pillar batch, before RC). Related: #111 (SDF), #109 (Scalability),
+[time-determinism.md](time-determinism.md), [field-kinds.md](field-kinds.md).
+
+## 1. Decisions
+
+1. **One container for every baked result: LFBK** (`.lfxbake` on disk, embedded unchanged in packages).
+   A bake is deterministic: source (graph hash + bake settings) → bytes. It rides on the time and determinism
+   contract (fixed 1/60 s steps from time 0).
+2. **Kinds:** 1 Field Sequence (velocity grid frames: Simulation Field, Fluid 2D/3D readback), 2 Flow Map
+   (2D velocity in a plane), 3 Point Set (frozen points), 4 SDF (3D distance, #111). One header for all.
+3. **Baked data travels inside the package**, not as engine assets: every engine plays it the same way without an
+   import step. (An optional export of a Flow Map as an engine texture can come later through #97 resources.)
+4. **Runtime substitution by output name:** a baked Field is read through the same Field outputs as the live one
+   (Velocity, Force, Influence, Inside, Distance). Stage 1: the **Simulation Field** gets solver **Baked**: it
+   plays an LFBK Field Sequence instead of stepping, through the same velocity grid the live solver fills, so the
+   CPU sampler and the GPU grid block (WorldField.lsl `LiberaWorldFieldGrid`) are unchanged.
+5. **Staleness:** the header keeps the SHA-256 of the canonical source; the editor compares it with the current
+   source and marks a stale bake.
+6. **Scalability:** live vs baked is chosen per node (stage 2: a tier threshold on the live node).
+
+## 2. LFBK layout (little endian, version 1)
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `LFBK` |
+| 4 | 4 | u32 version = 1 |
+| 8 | 4 | u32 kind (1 Field Sequence, 2 Flow Map, 3 Point Set, 4 SDF) |
+| 12 | 4 | u32 channel count (1..4) |
+| 16 | 4 | u32 value format (0 f32, 1 f16) |
+| 20 | 12 | u32 dims x, y, z (Point Set: point count, 1, 1; Flow Map: z = 1) |
+| 32 | 4 | u32 frame count (≥ 1) |
+| 36 | 4 | f32 frame rate (frames per second; 0 for a single frame) |
+| 40 | 4 | u32 flags (bit 0 loop) |
+| 44 | 4 | u32 channel semantics, one byte per channel (`field::Semantic`; 0 Custom) |
+| 48 | 24 | f64 ×3 box minimum (metres, the baked node's local space) |
+| 72 | 24 | f64 ×3 box size (metres) |
+| 96 | 8 | f64 maximum distance (SDF; 0 otherwise) |
+| 104 | 32 | SHA-256 of the canonical source |
+| 136 | 8 | u64 payload bytes |
+| 144 | … | payload: frames in order; per frame cells x fastest, then y, then z; channels interleaved |
+
+- Limits: dims ≤ 256 per axis and ≤ 2²⁴ cells per frame; frames ≤ 4096; payload ≤ 256 MiB. A reader refuses
+  anything else (`InvalidBinary`).
+- Grids use cubic cells (`size / dims` equal on the used axes); cell centres at `min + (i + 0.5) · cell`.
+- Field Sequence: channels 3 (Velocity m/s) or 4 (Velocity + Density). Flow Map: 2 channels (Velocity in the
+  plane's u, v axes). Point Set: 3 (position) or more (position + normal / colour later, by semantics).
+  SDF: 1 channel (Distance, metres), `maximum distance` clamps the stored range.
+
+## 3. Stage 1 — done
+
+- LFBK reader/writer in C# (`Services/Bake/BakeFile.cs`) and C++ (`liberafx/LbBake.h`, `liberafx_bake_tests`).
+- Simulation Field **Play Baked** (`playBaked`, with the LFBK in the hidden `bakedData` parameter, type `bakedData`,
+  base64, at most 64 Mi characters). The compiler writes solver 2 (Baked) followed by u32 length + LFBK into the
+  package's Simulation entry; the live solver choice stays on the node so turning Play Baked off goes back to it.
+  Playback picks the frame by effect time (hold the last, or loop) and blends linearly; it fills the same grid the
+  live solver fills, so CPU sampling and the GPU grid block are unchanged (every engine plays it without new glue).
+  Limits as the live grid: velocity (3) or velocity + density (4) channels, cubic cells, ≤ 64 a side, ≤ 32768 cells.
+- Baker (`Services/Bake/FieldBaker.cs`): runs the graph headless (Play Baked ignored) at 1/60 s from 0 s and reads
+  the grid after each recorded frame through `libera_spawnable_host_world_field_grid`. Settings on the node:
+  `bakeSeconds` (≤ 120), `bakeFps` (a divisor of 60), `bakeLoop`. The source hash covers the graph without the
+  bake's own parameters plus the settings; a mismatch shows "out of date". Same steps → same bytes (tested).
+- Front ends: Node Properties **Bake** / **Clear Bake** (undoable), MCP `libera_field_bake`, CLI
+  `LiberaFxConverter bake <project> <out.lfxbake> --field <name> [--seconds] [--fps] [--loop] [--native]`.
+- Known: a recorded frame is the grid after the step at that time, which starts one 1/60 s step after the first
+  bind (the same lag the live field has).
+
+## 4. Later stages
+
+- Fluid 2D/3D sequences from the engines' Fluid Field readback (64³ coarse grid) — engine work.
+- Flow Map from any Field, Point Set freeze, SDF from meshes (#111).

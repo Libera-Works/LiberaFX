@@ -1,6 +1,11 @@
 {
   "Editor.NavigateBack": "戻る",
   "Editor.NavigateForward": "進む",
+  "Editor.Bake.Ready": "焼き込み済み: {1} グリッド × {0} フレーム",
+  "Editor.Bake.Stale": "焼き込み済み: {1} グリッド × {0} フレーム（古い: グラフか焼き込み設定が変わりました）",
+  "Editor.Bake.Damaged": "焼き込みデータが壊れています。焼き直してください。",
+  "Editor.Bake.History": "Field を焼き込み",
+  "Editor.Bake.ClearHistory": "Field の焼き込みを消去",
   "Editor.Time.Real": "実時間",
   "Editor.Time.Scaled": "倍率適用後の時間",
   "Editor.Favorites": "お気に入り",

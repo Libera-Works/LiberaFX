@@ -6,7 +6,7 @@ namespace LiberaFx.Services.Compilation;
 // Field kinds (docs/design/field-kinds.md): Composite, Procedural, Derived and Simulation Fields.
 public enum WorldFieldCompositeOperation : byte { Add = 0, Multiply = 1, Blend = 2, Max = 3, Min = 4 }
 public enum WorldFieldPattern : byte { Noise = 0, Gradient = 1, Radial = 2 }
-public enum WorldFieldSolver : byte { Velocity = 0, Fluid = 1 }
+public enum WorldFieldSolver : byte { Velocity = 0, Fluid = 1, Baked = 2 }
 
 // One fold: result = Operation(result, Field B), Blend at Weight's influence (or Blend when Weight is -1).
 public readonly record struct WorldFieldCompositeStep(WorldFieldCompositeOperation Operation, int B, int Weight, double Blend);
@@ -18,7 +18,11 @@ public sealed record WorldFieldProcedural(WorldFieldPattern Pattern, double Freq
     (double X, double Y, double Z) End, double Falloff);
 
 // Source: the Field whose force drives the grid, or -1.
-public sealed record WorldFieldSimulation(WorldFieldSolver Solver, double Cell, double Decay, double Diffusion, int Source);
+public sealed record WorldFieldSimulation(WorldFieldSolver Solver, double Cell, double Decay, double Diffusion, int Source)
+{
+    /// <summary>Baked solver: the LFBK Field Sequence it plays (docs/design/bake.md).</summary>
+    public byte[]? Baked { get; init; }
+}
 
 public sealed partial record WorldFieldTable
 {
@@ -141,6 +145,18 @@ public sealed partial record WorldFieldTable
             default:
             {
                 var solver = Choice(node, "solver", 1, name, "Solver must be 0 (velocity) or 1 (fluid)");
+                if (Bool(node, "playBaked", false))
+                {
+                    var baked = BakedFieldSequence(node, name);
+                    return Row(name, WorldFieldKind.Simulation, 1, strength, offset) with
+                    {
+                        Extent = (baked.Header.BoxSize[0] / 2, baked.Header.BoxSize[1] / 2, baked.Header.BoxSize[2] / 2),
+                        Simulation = new WorldFieldSimulation(WorldFieldSolver.Baked, baked.Header.BoxSize[0] / baked.Header.Dims[0], 0, 0, -1)
+                        {
+                            Baked = baked.Bytes
+                        }
+                    };
+                }
                 var extent = Vector(node, "extent", (4, 4, 4));
                 if (!(extent.Item1 > 0 && extent.Item2 > 0 && extent.Item3 > 0) || Math.Max(extent.Item1, Math.Max(extent.Item2, extent.Item3)) > 1e6)
                     throw new InvalidDataException($"Field '{name}' Half size must be more than 0 and at most 1000000.");
@@ -160,6 +176,26 @@ public sealed partial record WorldFieldTable
                 };
             }
         }
+    }
+
+    // The node's hidden bakedData (base64 LFBK): a Field Sequence of velocity (+ density), cubic cells, <= 64 a side.
+    private static (Bake.BakeFile.Header Header, byte[] Bytes) BakedFieldSequence(GraphNodeSnapshot node, string name)
+    {
+        var text = node.Parameters?.FirstOrDefault(item => item.Id == "bakedData")?.Value is { ValueKind: JsonValueKind.String } value
+            ? value.GetString() : null;
+        if (string.IsNullOrEmpty(text))
+            throw new InvalidDataException($"Simulation Field '{name}' plays baked data but has none. Bake it first, or turn Play Baked off.");
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(text); }
+        catch (FormatException) { throw new InvalidDataException($"Simulation Field '{name}' has damaged baked data."); }
+        var data = Bake.BakeFile.Read(bytes);
+        var h = data.Header;
+        var cell = h.BoxSize[0] / h.Dims[0];
+        if (h.Kind != Bake.BakeFile.BakeKind.FieldSequence || h.Channels < 3 || h.CellsPerFrame > MaxSimulationCells ||
+            h.Dims.Any(axis => axis > 64) || !(cell > 0) ||
+            Enumerable.Range(0, 3).Any(k => Math.Abs(h.BoxSize[k] / h.Dims[k] - cell) > cell * 1e-6))
+            throw new InvalidDataException($"Simulation Field '{name}': the baked data must be a velocity Field Sequence with cubic cells, at most 64 a side and {MaxSimulationCells} cells.");
+        return (h, bytes);
     }
 
     private static WorldFieldDefinition Row(string name, WorldFieldKind kind, double radius, double strength, (double, double, double) offset) =>
@@ -213,6 +249,8 @@ public sealed partial record WorldFieldTable
             {
                 var node = rows.First(pair => pair.Value == row).Key;
                 var source = Input(node, "source") ?? -1;
+                // A field playing baked data keeps its Source wire for going back to live, but reads only the bake.
+                if (fields[row].Simulation!.Solver == WorldFieldSolver.Baked) continue;
                 if (source >= 0 && (source == row || fields[source].Kind == WorldFieldKind.Simulation))
                     throw new InvalidDataException($"Simulation Field '{fields[row].Name}': its Source is another Simulation Field. Wire a Field that pushes (Primitive, Procedural, Composite…).");
                 fields[row] = fields[row] with { Simulation = fields[row].Simulation! with { Source = source } };
@@ -260,6 +298,11 @@ public sealed partial record WorldFieldTable
             writer.Write(simulation.Decay);
             writer.Write(simulation.Diffusion);
             writer.Write(simulation.Source < 0 ? uint.MaxValue : (uint)simulation.Source);
+            if (simulation.Solver == WorldFieldSolver.Baked)
+            {
+                writer.Write((uint)simulation.Baked!.Length);
+                writer.Write(simulation.Baked);
+            }
         }
     }
 }

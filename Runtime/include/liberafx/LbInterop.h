@@ -316,6 +316,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleEvent {
     uint32_t kind;
     uint32_t width;
 } LiberaCpuParticleEvent;
+/* #110 Bake: the root effect's Simulation Field `field` (World Field table row) velocity grid: dims, cubic cell
+   size (m) and xyz floats per cell, x fastest. Call with values = NULL to get the count. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
+    LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
+    float* values, uint64_t capacity, uint64_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_count(
     LiberaSpawnableHostHandle host, const uint8_t systemId[16], uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(

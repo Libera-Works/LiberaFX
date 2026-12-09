@@ -127,11 +127,27 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
     else if (field.kind == world_field::Kind::Simulation)
     {
         auto solver = std::uint8_t{};
-        if (!reader.u8(solver) || solver > 1 || !finite(field.cell, 1e-3, 1e3) || !finite(field.decay, 0, 1e6) ||
+        if (!reader.u8(solver) || solver > 2 || !finite(field.cell, 1e-3, 1e3) || !finite(field.decay, 0, 1e6) ||
             !finite(field.diffusion, 0, 1) || !reader.u32(field.source) ||
             (field.source != world_field::kNoField && field.source >= fieldCount))
             return false;
         field.solver = static_cast<world_field::Solver>(solver);
+        if (field.solver == world_field::Solver::Baked)
+        {
+            // u32 length + an LFBK Field Sequence: velocity (3) or velocity + density (4), cubic cells, <= 64 a side.
+            auto bytes = std::vector<std::uint8_t>{};
+            auto data = std::make_shared<bake::Data>();
+            if (field.source != world_field::kNoField || !reader.blob(bytes) ||
+                bake::read(bytes.data(), bytes.size(), *data) != Result::Ok) return false;
+            const auto& header = data->header;
+            if (header.kind != bake::Kind::FieldSequence || header.channels < 3 || header.cellsPerFrame() > 32768) return false;
+            const auto cell = header.boxSize[0] / header.dims[0];
+            for (auto axis = 0; axis < 3; ++axis)
+                if (header.dims[axis] > 64 || !(cell > 0) || std::abs(header.boxSize[axis] / header.dims[axis] - cell) > cell * 1e-6)
+                    return false;
+            field.baked = std::move(data);
+            return true;
+        }
         auto cells = 1.0;
         for (auto axis = 0; axis < 3; ++axis) cells *= std::max(1.0, std::ceil(2 * field.extent[axis] / field.cell));
         if (cells > 32768) return false;

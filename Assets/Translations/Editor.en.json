@@ -1,6 +1,11 @@
 {
   "Editor.NavigateBack": "Back",
   "Editor.NavigateForward": "Forward",
+  "Editor.Bake.Ready": "Baked: {0} frames of a {1} grid",
+  "Editor.Bake.Stale": "Baked: {0} frames of a {1} grid (out of date: the graph or bake settings changed)",
+  "Editor.Bake.Damaged": "The baked data is damaged. Bake again.",
+  "Editor.Bake.History": "Bake Field",
+  "Editor.Bake.ClearHistory": "Clear Field Bake",
   "Editor.Time.Real": "Real Time",
   "Editor.Time.Scaled": "Scaled Time",
   "Editor.Favorites": "Favorites",

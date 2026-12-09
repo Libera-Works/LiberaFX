@@ -24,6 +24,16 @@ internal static class Converter
                 return 1;
             }
         }
+        if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
+        {
+            try { return await BakeAsync(Path.GetFullPath(bakeInput), Path.GetFullPath(bakeOutput), bakeOptions); }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
+                System.Text.Json.JsonException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
+        }
         if (args is ["batch", "--list", var listFile, var listOutput, .. var listOptions])
             args = ["batch-list", listFile, listOutput, .. listOptions];
         if (args.Length < 3 || args[0] is not ("convert" or "batch" or "batch-list" or "optimize"))
@@ -125,11 +135,53 @@ internal static class Converter
         }
     }
 
+    // #110: bakes one Simulation Field of a project into an LFBK file (docs/design/bake.md). The settings default
+    // to the ones saved on the node (Bake Seconds, Bake Frames per Second, Bake Loops).
+    private static async Task<int> BakeAsync(string input, string output, string[] options)
+    {
+        string? field = null, native = null;
+        double? seconds = null;
+        int? fps = null;
+        bool? loop = null;
+        var force = false;
+        for (var index = 0; index < options.Length; index++)
+        {
+            string Next() => index + 1 < options.Length ? options[++index] : throw new InvalidDataException($"{options[index]} needs a value.");
+            switch (options[index])
+            {
+                case "--field": field = Next(); break;
+                case "--seconds": seconds = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--fps": fps = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--loop": loop = true; break;
+                case "--native": native = Path.GetFullPath(Next()); break;
+                case "--force": force = true; break;
+                default: Usage(Console.Error); return 2;
+            }
+        }
+        if (field is null) throw new InvalidDataException("bake needs --field <Simulation Field name>.");
+        if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");
+        native ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
+            : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so");
+        await using var stream = File.OpenRead(input);
+        var project = await ProjectDocumentReader.LoadAsync(stream);
+        var node = LiberaFx.Services.Bake.FieldBaker.FindFieldNode(project.Graph, field)
+            ?? throw new InvalidDataException($"'{field}' is not a Simulation Field of this project.");
+        var saved = LiberaFx.Services.Bake.FieldBaker.SettingsFrom(node);
+        var settings = saved with { Seconds = seconds ?? saved.Seconds, FramesPerSecond = fps ?? saved.FramesPerSecond, Loop = loop ?? saved.Loop };
+        var bytes = LiberaFx.Services.Bake.FieldBaker.Bake(project.Graph, settings, native);
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        await File.WriteAllBytesAsync(output, bytes);
+        Console.WriteLine($"{input} [{field}] -> {output} ({bytes.Length} bytes)");
+        return 0;
+    }
+
     private static void Usage(TextWriter writer)
     {
         writer.WriteLine("Usage: LiberaFxConverter convert <input.lfxproj> <output.lfxp|output.lfxrm> [options]");
         writer.WriteLine("       LiberaFxConverter batch <input-directory> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter optimize <input.lfxp> <output.lfxp> [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
+        writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("Optimize: precompile supported CPU kernels from an existing package; use the matching updated native runtime.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");

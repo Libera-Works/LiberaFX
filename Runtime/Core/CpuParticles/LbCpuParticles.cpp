@@ -193,6 +193,18 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     return Result::Ok;
 }
 
+Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const
+{
+    if (!dims || field >= impl_->worldFields.size() || impl_->worldFields[field].kind != world_field::Kind::Simulation)
+        return Result::InvalidArgument;
+    if (field >= impl_->fieldMemory.size() || impl_->fieldMemory[field].velocity.empty()) return Result::NotReady;
+    const auto& memory = impl_->fieldMemory[field];
+    for (auto k = 0; k < 3; ++k) dims[k] = static_cast<std::uint32_t>(memory.velocityDims[k]);
+    cell = impl_->worldFields[field].cell;
+    xyz = memory.velocity;
+    return Result::Ok;
+}
+
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
 void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept { impl_->pointSets.meshes = slot; }

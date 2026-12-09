@@ -71,6 +71,10 @@ graph or assuming hidden behavior.
     per point.
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
+  - A Simulation Field can be baked: `libera_field_bake` (node id) runs the
+    effect for the node's `bakeSeconds`, stores the grid (`bakedData`) and sets
+    `playBaked`; `clear=true` removes it. Something must read the field while
+    baking; re-bake after editing the source (the status says "out of date").
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.

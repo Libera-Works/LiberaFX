@@ -1,5 +1,7 @@
 #include "../LbInteropInternal.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
+#include <algorithm>
+#include <vector>
 
 using namespace liberafx::interop_detail;
 
@@ -317,6 +319,28 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_topology_snapshot(
             *written = static_cast<std::uint32_t>(count);
         }
         return toLiberaResult(result);
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
+    LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
+    float* values, uint64_t capacity, uint64_t* outCount)
+{
+    if (!outDims || !outCell || !outCount) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto xyz = std::vector<float>{};
+        auto cell = 0.0;
+        std::uint32_t dims[3]{};
+        const auto result = findSpawnableHost(host)->cpuWorldFieldGrid(field, dims, cell, xyz);
+        if (result != liberafx::Result::Ok) return toLiberaResult(result);
+        *outCount = xyz.size();
+        for (auto k = 0; k < 3; ++k) outDims[k] = dims[k];
+        *outCell = cell;
+        if (!values) return LIBERA_OK;
+        if (capacity < xyz.size()) return LIBERA_INVALID_ARGUMENT;
+        std::copy(xyz.begin(), xyz.end(), values);
+        return LIBERA_OK;
     });
 }
 

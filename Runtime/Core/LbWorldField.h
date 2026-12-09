@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LbField.h"
+#include "liberafx/LbBake.h"
 
 #include <array>
 #include <cstddef>
@@ -70,6 +71,7 @@ enum class Solver : std::uint8_t
 {
     Velocity = 0, // advected and diffused wind that decays
     Fluid = 1,    // also made divergence-free each step (swirls instead of piling up)
+    Baked = 2,    // plays a baked Field Sequence (LFBK, docs/design/bake.md) instead of stepping
 };
 
 // Published Fields (world-layers.md §4.6): the core of the Field and how it pushes.
@@ -184,6 +186,8 @@ struct Definition final
     Solver solver = Solver::Velocity;
     double cell = 0.5, decay = 1, diffusion = 0.1;
     std::uint32_t source = kNoField;
+    // Baked solver: the Field Sequence it plays (velocity xyz [+ density] per cell, cubic cells, box in local space).
+    std::shared_ptr<const bake::Data> baked;
 };
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).

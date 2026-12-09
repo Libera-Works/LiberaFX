@@ -231,6 +231,8 @@ public:
     bool hasCpuParticleEvents() const noexcept;
     const SpawnablePackage& package() const noexcept;
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
+    // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
+    Result cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
     Result cpuParticleAt(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out) const noexcept;
     Result cpuParticleTiming(const SpawnableScope& scope, const std::uint8_t systemId[16],
         std::size_t index, CpuParticleTiming& out) const noexcept;

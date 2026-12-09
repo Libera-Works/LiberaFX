@@ -105,7 +105,9 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 - **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **FieldWebLines**。
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
 
-Simulation Field の計算は CPU で行い、GPU パーティクルも同じ格子を読みます。ほかの種類は GPU でも同じ式で計算します。設計メモは [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md) にあります。
+Simulation Field の計算は CPU で行い、GPU パーティクルも同じ格子を読みます。ほかの種類は GPU でも同じ式で計算します。
+
+**Simulation Field の焼き込み。** ノードを選び、ノードプロパティの **焼き込み** を押します。エディタはエフェクトを 0 秒から 1/60 秒刻みで **焼き込み秒数** だけ実行し、1 秒に **焼き込みフレームレート** 回（1〜60、60 の約数）格子を記録してノードに保存し、**焼き込みを再生** をオンにします。オンの間、Field はシミュレーションせずに記録を再生します（フレーム間は補間し、最後のフレームのあとはそれを保ちます。**焼き込みをループ** なら最初に戻ります）。シミュレーションのコストがかからず、どのエンジンでも同じ結果になります。焼き込み中は、エフェクトの何かがこの Field を読んでいる必要があります。焼き込み後にグラフや焼き込み設定が変わると、ノードプロパティに「古い」と表示されるので焼き直してください。**焼き込みを消去** はデータを消してライブに戻します。「焼き込みを再生」をオフにすると、データは残したままライブで動きます。コマンドラインでは `LiberaFxConverter bake <project> <out.lfxbake> --field <name>`、アシスタントでは `libera_field_bake` で同じことができます。[bake.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/bake.md) も参照してください。設計メモは [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md) にあります。
 
 ## パーティクルでフィールドを読む
 
