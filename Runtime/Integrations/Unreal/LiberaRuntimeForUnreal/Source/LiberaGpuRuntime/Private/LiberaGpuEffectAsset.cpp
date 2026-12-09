@@ -275,7 +275,7 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         TEXT("customFloatStride"),TEXT("hasSpawnRate"),TEXT("dynamicSpawnRate"),TEXT("customAttributes"),
         TEXT("emitterMatrix"),TEXT("emitterDeltaMatrix"),TEXT("spawnRate"),TEXT("version"),TEXT("purpose"),
         TEXT("runtimeExecuted"),TEXT("programId"),TEXT("contentHash"),
-        TEXT("capacity"),TEXT("particleStride"),TEXT("kernels"),TEXT("flow"),TEXT("resources")};
+        TEXT("capacity"),TEXT("particleStride"),TEXT("kernels"),TEXT("flow"),TEXT("resources"),TEXT("constraints")};
     if (!KnownGpuFields(*metadata,metadataFields,TEXT("metadata"),error))
     {
         return false;
@@ -783,9 +783,17 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     if (!ReadGpuTopologyDraws(root, newCapacity, newTopologyDraws, error)) return false;
     FLiberaGpuFieldSource newFieldSource;
     if (!LiberaReadGpuFieldSource(root, newFieldSource, error)) return false;
+    FLiberaGpuConstraints newConstraints;
+    {
+        auto stride = double{};
+        (*metadata)->TryGetNumberField(TEXT("customFloatStride"), stride);
+        if (!LiberaReadGpuConstraints(*metadata, FMath::IsFinite(stride) && stride > 0 && stride < MAX_uint32 ? uint32(stride) : 0u,
+            newConstraints, error)) return false;
+    }
     Capacity = newCapacity;
     TopologyDraws = MoveTemp(newTopologyDraws);
     FieldSource = MoveTemp(newFieldSource);
+    Constraints = newConstraints;
     AuthoredSpawnRate = static_cast<float>(newSpawnRate);
     bDynamicSpawnRate = dynamicSpawnRate;
     CanonicalJson = MoveTemp(canonical);

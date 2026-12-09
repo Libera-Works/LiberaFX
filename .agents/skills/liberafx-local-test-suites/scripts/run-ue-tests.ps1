@@ -26,7 +26,7 @@ $a = @(
  "-LiberaParticleMaterialFixtures=$S\pm", "-LiberaParticleMaterialOutput=$O\pm",
  "-LiberaInstanceGameIoFixture=$S\gameio\InstanceGameIo.lfxp",
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
- "-LiberaMetaballFixtures=$S\metaball",
+ "-LiberaMetaballFixtures=$S\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
  "-LiberaWorldFieldFixtures=$S\wf", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo",
  "-LiberaResourceProject=`"$Project`"", "-LiberaModelDrawVerificationProject=`"$Project`"")

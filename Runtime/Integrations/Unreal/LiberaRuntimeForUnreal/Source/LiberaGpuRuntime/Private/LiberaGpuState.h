@@ -313,6 +313,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FString ProfileName;
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
+    // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
+    FLiberaGpuConstraints Constraints;
+    uint32 ConstraintSpawnTotal = 0;
     // Constructed once, never reassigned. GT cancellation must not read the
     // render-thread-selected ParticleResources (future adoption can replace it).
     const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch =

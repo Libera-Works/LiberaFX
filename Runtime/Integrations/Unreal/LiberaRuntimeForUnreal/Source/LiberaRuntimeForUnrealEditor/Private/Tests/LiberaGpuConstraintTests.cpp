@@ -1,0 +1,192 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "LiberaGpuEffectRuntime.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "UObject/UObjectHash.h"
+
+// Constraint System on GPU particles (#108 stage 1, docs/design/constraints.md) on a real RHI. The fixtures
+// (`CommentImageSmokeTests --gpu-constraint-fixtures <new dir>`, GpuConstraintSamples in LiberaGpu.Core) spawn
+// every particle in one burst (slot = spawn id) and step at 1/60 s through LiberaGpuConstraint.usf:
+//   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
+//                         gravity; after 120 steps the pins are where they spawned, every link is within 8% of
+//                         0.1 and the free ends hang below -0.3.
+//   gpu-constraint-cloth: 8 x 8 Grid with bend in the XY plane, top row pinned; links within 12% after 120 steps.
+//   gpu-constraint-break: 4 pairs, the second of each pushed +X at 6 m/s from step 2; the link breaks in step 2
+//                         and after 10 steps the pushed particle is at x = 1.0.
+// The managed twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs computes the same numbers.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuConstraintTest, "Libera.Runtime.GpuConstraints",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuConstraintTest::RunTest(const FString &)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuConstraintFixtures="), directory))
+    {
+        AddWarning(TEXT("GPU constraint fixtures not supplied; pass -LiberaGpuConstraintFixtures=<dir> to execute this test."));
+        return true;
+    }
+    if (GUsingNullRHI)
+    {
+        AddWarning(TEXT("GPU particles need a real RHI."));
+        return true;
+    }
+    // Plays a fixture for `steps` frames and reads back the first `count` particles (80 bytes each).
+    auto play = [&](const TCHAR *file, int32 steps, int32 count, TArray<uint8> &particles) -> bool
+    {
+        TArray<uint8> bytes;
+        if (!TestTrue(FString::Printf(TEXT("Read %s"), file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
+        {
+            return false;
+        }
+        // Root GPU particles need a manually ended root, as in the GPU fixture test.
+        bytes[28] = 0;
+        auto *package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        auto init = UWorld::InitializationValues()
+                        .AllowAudioPlayback(false)
+                        .CreatePhysicsScene(false)
+                        .RequiresHitProxies(false)
+                        .CreateNavigation(false)
+                        .CreateAISystem(false)
+                        .ShouldSimulatePhysics(false);
+        auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated game world"), world))
+        {
+            return false;
+        }
+        ON_SCOPE_EXIT
+        {
+            world->DestroyWorld(false);
+        };
+        auto *actor = world->SpawnActor<AActor>();
+        auto *root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        // Effect axes = host axes, 1 host unit per metre: effect space is world space.
+        effect->EffectAxes = FIntVector(1, 2, 3);
+        effect->HostUnitsPerMetre = 1;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        const auto prepared = effect->PrewarmEffect();
+        const auto played = effect->Play();
+        if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
+        {
+            AddInfo(effect->LastError);
+            return false;
+        }
+        for (auto step = 0; step < steps; ++step)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        }
+        FlushRenderingCommands();
+        TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
+        ULiberaGpuEffectRuntime *gpu = nullptr;
+        TArray<UObject *> objects;
+        GetObjectsWithOuter(actor, objects, false);
+        for (auto *object : objects)
+        {
+            if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
+            {
+                gpu = runtime;
+            }
+        }
+        FString report;
+        if (!TestNotNull(TEXT("GPU runtime"), gpu) || !TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(count, particles, report)))
+        {
+            AddInfo(report);
+            return false;
+        }
+        return true;
+    };
+    auto position = [](const TArray<uint8> &particles, int32 index)
+    {
+        const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
+        return FVector3f(particle[0], particle[1], particle[2]);
+    };
+    auto alive = [](const TArray<uint8> &particles, int32 index)
+    {
+        uint32 flag = 0;
+        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
+        return flag != 0;
+    };
+    auto success = true;
+    TArray<uint8> particles;
+    if (play(TEXT("gpu-constraint-rope.lfxp"), 120, 32, particles))
+    {
+        auto worst = 0.0f;
+        for (auto strand = 0; strand < 4; ++strand)
+        {
+            TestTrue(FString::Printf(TEXT("Rope strand %d alive"), strand), alive(particles, strand * 8) && alive(particles, strand * 8 + 7));
+            TestTrue(FString::Printf(TEXT("Rope pin %d stays at its spawn position"), strand),
+                     FVector3f::Distance(position(particles, strand * 8), FVector3f(0, 0, strand * 0.5f)) < 1e-4f);
+            TestTrue(FString::Printf(TEXT("Rope end %d hangs (y %f)"), strand, position(particles, strand * 8 + 7).Y),
+                     position(particles, strand * 8 + 7).Y < -0.3f);
+            for (auto link = 0; link < 7; ++link)
+            {
+                const auto length = FVector3f::Distance(position(particles, strand * 8 + link), position(particles, strand * 8 + link + 1));
+                worst = FMath::Max(worst, FMath::Abs(length - 0.1f) / 0.1f);
+            }
+        }
+        TestTrue(FString::Printf(TEXT("Rope links stay within 8%% of rest (worst %.2f%%)"), worst * 100), worst < 0.08f);
+        TestTrue(TEXT("Strands do not join"), FMath::Abs(position(particles, 7).Z - position(particles, 8).Z) > 0.4f);
+    }
+    else
+    {
+        success = false;
+    }
+    if (play(TEXT("gpu-constraint-cloth.lfxp"), 120, 64, particles))
+    {
+        auto worst = 0.0f;
+        for (auto index = 0; index < 64; ++index)
+        {
+            const auto column = index % 8;
+            if (index < 8)
+            {
+                TestTrue(FString::Printf(TEXT("Cloth top row %d stays pinned"), index),
+                         FVector3f::Distance(position(particles, index), FVector3f(column * 0.1f, 0, 0)) < 1e-4f);
+            }
+            if (column < 7)
+                worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index), position(particles, index + 1)) - 0.1f) / 0.1f);
+            if (index + 8 < 64)
+                worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index), position(particles, index + 8)) - 0.1f) / 0.1f);
+        }
+        TestTrue(FString::Printf(TEXT("Cloth links stay within 12%% of rest (worst %.2f%%)"), worst * 100), worst < 0.12f);
+    }
+    else
+    {
+        success = false;
+    }
+    if (play(TEXT("gpu-constraint-break.lfxp"), 10, 8, particles))
+    {
+        for (auto pair = 0; pair < 4; ++pair)
+        {
+            TestTrue(FString::Printf(TEXT("Break pin %d stays put"), pair),
+                     FVector3f::Distance(position(particles, pair * 2), FVector3f(0, 0, pair * 0.5f)) < 1e-4f);
+            TestTrue(FString::Printf(TEXT("Pair %d broke and moved freely (x %f)"), pair, position(particles, pair * 2 + 1).X),
+                     FMath::Abs(position(particles, pair * 2 + 1).X - 1.0f) < 1e-3f);
+        }
+    }
+    else
+    {
+        success = false;
+    }
+    return success;
+}
+#endif

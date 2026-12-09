@@ -653,6 +653,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
+        state->Constraints = Effect->GetConstraints();
         state->DrawTransform = DrawTransform;
         if (bHasRenderBasis)
         {

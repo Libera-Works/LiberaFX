@@ -1,5 +1,6 @@
 // FLiberaGpuState::DispatchParticles: one simulation step of the shared interpreter, its Topology and Field passes.
 #include "LiberaGpuState.h"
+#include "LiberaGpuConstraints.h"
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
     const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
@@ -209,9 +210,17 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         volumeFields = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 2), TEXT("LiberaGpu.NoVolumeFields"));
         AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u);
     }
+    // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step).
+    const auto constraintScratch = Constraints.bEnabled ? CreateLiberaGpuConstraintScratch(graph, uint32(Capacity)) : FRDGBufferRef{};
+    const auto spawnTotal = Constraints.bEnabled
+        ? LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity)) : 0u;
+    if (Constraints.bEnabled) ConstraintSpawnTotal = spawnTotal;
     for (const auto& step : Flow)
     {
         if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
+        if (step.Kind == TEXT("Update"))
+            AddLiberaGpuConstraintBeginPass(graph, Constraints, particles, customData, constraintScratch, uint32(Capacity),
+                CustomFloatStride, spawnTotal, *ProfileName);
         const auto& kernel = Kernels[step.Index];
         auto program = graph.RegisterExternalBuffer(Programs[step.Index]);
         auto dispatch = [&](uint32 start, uint32 count)
@@ -298,7 +307,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             if (first) dispatch(frame.SpawnStart, first);
             if (frame.SpawnCount > first) dispatch(0, frame.SpawnCount - first);
         }
-        else dispatch(0, 0);
+        else
+        {
+            dispatch(0, 0);
+            AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintScratch, uint32(Capacity),
+                CustomFloatStride, spawnTotal, frame.Delta, *ProfileName);
+        }
     }
     if (copySource)
     {

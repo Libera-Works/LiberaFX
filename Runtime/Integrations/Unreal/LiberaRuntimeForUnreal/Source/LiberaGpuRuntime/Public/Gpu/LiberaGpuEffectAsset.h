@@ -182,6 +182,34 @@ class FJsonObject;
 // programs and Fluid 3D programs so both accept the same bounds.
 LIBERAGPURUNTIME_API bool LiberaReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLiberaGpuFieldSource& output, FString& error);
 
+// #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
+// dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
+// Update. Offsets count custom words (CustomData, the custom float stride per particle).
+USTRUCT()
+struct FLiberaGpuConstraints
+{
+    GENERATED_BODY()
+    UPROPERTY() bool bEnabled = false;
+    UPROPERTY() uint32 Pattern = 0; // 0 Chain, 1 Grid
+    UPROPERTY() uint32 Strand = 16;
+    UPROPERTY() uint32 Width = 16;
+    UPROPERTY() bool bBend = false;
+    UPROPERTY() uint32 Iterations = 8;
+    UPROPERTY() uint32 Substeps = 1;
+    UPROPERTY() float Compliance = 0;
+    UPROPERTY() float BendCompliance = 0.001f;
+    UPROPERTY() float Damping = 0.01f;
+    UPROPERTY() float BreakStretch = 0;
+    UPROPERTY() uint32 IdOffset = 0;
+    UPROPERTY() uint32 PrevOffset = 0;
+    UPROPERTY() uint32 RestOffset = 0;
+    UPROPERTY() uint32 InvMassOffset = 0;
+    uint32 Passes() const { return bEnabled ? Iterations * Substeps : 0u; }
+};
+// Reads `metadata.constraints` when present; offsets must fit the custom float stride.
+LIBERAGPURUNTIME_API bool LiberaReadGpuConstraints(const TSharedPtr<FJsonObject>& metadata, uint32 customFloatStride,
+    FLiberaGpuConstraints& output, FString& error);
+
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera
 // Fluids (GpuFluidField). While a Field takes the tags, the FieldGrid kernel reduces the simulation into
 // its Divergence scratch and the grid is read back asynchronously.
@@ -305,6 +333,7 @@ public:
     const TArray<FLiberaGpuTextureBinding>& GetTextures() const { return Textures; }
     const TArray<FLiberaGpuTopologyDraw>& GetTopologyDraws() const { return TopologyDraws; }
     const FLiberaGpuFieldSource& GetFieldSource() const { return FieldSource; }
+    const FLiberaGpuConstraints& GetConstraints() const { return Constraints; }
     const FString& GetContentHash() const { return ContentHash; }
 
 #if WITH_EDITORONLY_DATA
@@ -342,4 +371,7 @@ private:
 
     UPROPERTY()
     FLiberaGpuFieldSource FieldSource;
+
+    UPROPERTY()
+    FLiberaGpuConstraints Constraints;
 };
