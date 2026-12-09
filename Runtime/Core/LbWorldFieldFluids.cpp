@@ -1,0 +1,170 @@
+#include "LbWorldFieldFluids.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+// Fluid Field (docs/design/field-kinds.md §7.1): Collect Libera Fluids reads the coarse velocity and
+// density grids that engines reduce from tagged Fluid 2D / 3D simulations and read back asynchronously.
+namespace liberafx::world_field::detail
+{
+namespace
+{
+std::uint32_t floatBits(double value) noexcept
+{
+    const auto f = static_cast<float>(value);
+    auto word = std::uint32_t{};
+    std::memcpy(&word, &f, sizeof word);
+    return word;
+}
+
+Matrix multiply(const Matrix &a, const Matrix &b) noexcept
+{
+    auto out = Matrix{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column)
+        {
+            auto sum = 0.0;
+            for (auto k = 0; k < 4; ++k) sum += a[row * 4 + k] * b[k * 4 + column];
+            out[row * 4 + column] = sum;
+        }
+    return out;
+}
+
+// Trilinear lookup of one fluid at grid coordinates g (cell centers at i + 0.5): velocity and density.
+void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &density) noexcept
+{
+    double u[3];
+    std::int64_t i0[3];
+    for (auto k = 0; k < 3; ++k)
+    {
+        u[k] = std::clamp(g[k] - 0.5, 0.0, static_cast<double>(fluid.dims[k] - 1));
+        i0[k] = std::min<std::int64_t>(static_cast<std::int64_t>(std::floor(u[k])), fluid.dims[k] - 1);
+        u[k] -= static_cast<double>(i0[k]);
+    }
+    velocity[0] = velocity[1] = velocity[2] = 0;
+    density = 0;
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        std::int64_t c[3];
+        auto weight = 1.0;
+        for (auto k = 0; k < 3; ++k)
+        {
+            const auto high = (corner >> k) & 1;
+            c[k] = std::min<std::int64_t>(i0[k] + high, fluid.dims[k] - 1);
+            weight *= high ? u[k] : 1.0 - u[k];
+        }
+        if (weight == 0) continue;
+        const auto index = static_cast<std::size_t>((c[2] * fluid.dims[1] + c[1]) * fluid.dims[0] + c[0]) * 4;
+        for (auto k = 0; k < 3; ++k) velocity[k] += weight * fluid.cells[index + static_cast<std::size_t>(k)];
+        density += weight * fluid.cells[index + 3];
+    }
+}
+} // namespace
+
+bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double boxSize[3], const std::uint32_t dims[3],
+               const float *cells, Fluid &out)
+{
+    auto total = std::int64_t{1};
+    for (auto k = 0; k < 3; ++k)
+    {
+        if (dims[k] < 1 || dims[k] > kMaxFluidAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
+            boxSize[k] <= 0)
+            return false;
+        total *= dims[k];
+    }
+    if (total > kMaxFluidCells || (total > 0 && !cells)) return false;
+    for (const auto value : domainToWorld)
+        if (!std::isfinite(value)) return false;
+    // Grid coordinates -> domain metres -> world.
+    auto gridToDomain = kIdentity;
+    for (auto k = 0; k < 3; ++k)
+    {
+        gridToDomain[k * 4 + k] = boxSize[k] / dims[k];
+        gridToDomain[k * 4 + 3] = boxMin[k];
+    }
+    if (!invert(multiply(domainToWorld, gridToDomain), out.worldToGrid)) return false;
+    for (auto k = 0; k < 3; ++k) out.dims[k] = dims[k];
+    out.cells.resize(static_cast<std::size_t>(total) * 4);
+    for (std::size_t cell = 0; cell < static_cast<std::size_t>(total); ++cell)
+    {
+        const auto *in = cells + cell * 4;
+        for (auto lane = 0; lane < 4; ++lane)
+            if (!std::isfinite(in[lane])) return false;
+        // Velocity along the domain axes, turned into world axes by the matrix's linear part.
+        const double local[3] = {in[0], in[1], in[2]};
+        double world[3];
+        transformVector(domainToWorld, local, world);
+        auto *target = out.cells.data() + cell * 4;
+        for (auto k = 0; k < 3; ++k) target[k] = static_cast<float>(world[k]);
+        target[3] = std::max(0.0f, in[3]);
+    }
+    return true;
+}
+
+void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, std::uintptr_t instance,
+                Binding &binding)
+{
+    const auto limit = std::min<std::uint32_t>(definition.maxSources, kMaxFluidsPerField);
+    for (const auto &fluid : fluids)
+    {
+        if (definition.excludeSelf && fluid->instance == instance) continue;
+        if (!queryMatches(definition.mode, definition.queryTags, fluid->tags)) continue;
+        if (binding.fluids.size() >= limit)
+        {
+            binding.truncated = true;
+            break;
+        }
+        if (fluid->collected) *fluid->collected = true;
+        binding.fluids.push_back(fluid);
+    }
+}
+
+void sampleFluids(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
+                  double velocity[3]) noexcept
+{
+    auto inside = 0.0, density = 0.0;
+    for (const auto &fluid : binding.fluids)
+    {
+        double g[3];
+        transformPoint(fluid->worldToGrid, p, g);
+        auto contained = true;
+        for (auto k = 0; k < 3 && contained; ++k) contained = g[k] >= 0 && g[k] <= static_cast<double>(fluid->dims[k]);
+        if (!contained) continue;
+        double v[3], d = 0;
+        lookup(*fluid, g, v, d);
+        for (auto k = 0; k < 3; ++k) velocity[k] += v[k];
+        density = std::max(density, d);
+        inside += 1;
+    }
+    const auto speed = std::sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);
+    for (auto k = 0; k < 3; ++k)
+    {
+        force[k] = velocity[k] * binding.strength;
+        direction[k] = speed > 0 ? velocity[k] / speed : 0.0;
+    }
+    result.inside = inside > 0 ? 1 : 0;
+    result.count = inside;
+    result.distance = inside > 0 ? 0 : binding.radius;
+    result.influence = std::min(1.0, density);
+}
+
+void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base)
+{
+    out[base + 4] = static_cast<std::uint32_t>(binding.fluids.size());
+    if (binding.fluids.empty()) return;
+    const auto headers = out.size();
+    out[base + 5] = static_cast<std::uint32_t>(headers);
+    out.resize(headers + binding.fluids.size() * 16, 0u);
+    for (std::size_t index = 0; index < binding.fluids.size(); ++index)
+    {
+        const auto &fluid = *binding.fluids[index];
+        const auto header = headers + index * 16;
+        for (auto word = 0; word < 12; ++word) out[header + static_cast<std::size_t>(word)] = floatBits(fluid.worldToGrid[static_cast<std::size_t>(word)]);
+        for (auto k = 0; k < 3; ++k) out[header + 12 + static_cast<std::size_t>(k)] = static_cast<std::uint32_t>(fluid.dims[k]);
+        out[header + 15] = static_cast<std::uint32_t>(out.size());
+        out.reserve(out.size() + fluid.cells.size());
+        for (const auto value : fluid.cells) out.push_back(floatBits(value));
+    }
+}
+} // namespace liberafx::world_field::detail

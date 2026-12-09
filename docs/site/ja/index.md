@@ -102,7 +102,7 @@ World Field グラフの中で Field そのものを作れるようになりま�
 [最初に開くサンプル](fields.md)
 {: .doc-card-title}
 
-FieldNoiseSphere（球の中の乱流）、FieldVortexPuff（渦輪になる空気のひと吹き）、FieldWebLines（線にまとわりつくパーティクル）。
+FieldNoiseSphere（球の中の乱流）、FieldVortexPuff（渦輪になる空気のひと吹き）、FieldWebLines（線にまとわりつくパーティクル）、FieldFluidCarry（ほかのシステムの砂ぼこりを運ぶ煙）。
 {: .doc-card-desc}
 
 </div>

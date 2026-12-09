@@ -201,6 +201,7 @@ namespace LiberaFx.Unity
         public LiberaFluid2DSettings settings;
         public LiberaFxFluidRenderer renderer;
         public bool automaticPlane = true;
+        [NonSerialized] internal LiberaFluidFieldGrid fluidField; // from the strict manifest read; null: not a Fluid Field source
     }
 
     [Serializable] internal sealed class LiberaFxFluidRenderer
@@ -323,6 +324,7 @@ namespace LiberaFx.Unity
         public bool additiveBlend;
         public byte[][] drawMatrixRowNodeBytes;
         internal bool automaticPlane = true;
+        internal LiberaFluidFieldGrid fluidField;
     }
 
     internal sealed class LiberaFxPreparedScope

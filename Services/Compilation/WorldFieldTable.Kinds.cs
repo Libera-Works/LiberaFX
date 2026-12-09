@@ -28,9 +28,10 @@ public sealed partial record WorldFieldTable
     public const string SimulationKind = "WorldFieldSimulation";
     public const int MaxCompositeSteps = 8;
     public const int MaxSimulationCells = 32768;
+    public const int MaxFluids = 8; // world_field::kMaxFluidsPerField
 
     public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
-        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or CompositeKind or ProceduralKind or
+        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or ProceduralKind or
         DerivedKind or SimulationKind;
 
     // A Derived Field's internal tag: the k-th Derived Field node of the Field graph. Under LiberaTag.InternalRoot,

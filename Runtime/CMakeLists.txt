@@ -20,6 +20,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldField.cpp
     Core/LbWorldFieldLinger.cpp
     Core/LbWorldFieldKinds.cpp
+    Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
@@ -205,6 +206,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_world_field_kinds_tests tests/WorldFieldKindsTests.cpp)
     target_link_libraries(liberafx_world_field_kinds_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_kinds_tests COMMAND liberafx_world_field_kinds_tests)
+    add_executable(liberafx_world_field_fluids_tests tests/WorldFieldFluidsTests.cpp)
+    target_link_libraries(liberafx_world_field_fluids_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_world_field_fluids_tests COMMAND liberafx_world_field_fluids_tests)
     add_executable(liberafx_world_field_draw_matrix_tests tests/WorldFieldDrawMatrixTests.cpp)
     target_link_libraries(liberafx_world_field_draw_matrix_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_draw_matrix_tests COMMAND liberafx_world_field_draw_matrix_tests)

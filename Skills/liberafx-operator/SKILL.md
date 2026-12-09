@@ -58,8 +58,8 @@ graph or assuming hidden behavior.
   graph:
   - **Effect Graph** (the root graph): particles, Fluid 2D / 3D, Direct Draw,
     Signals, groups and the effect's look.
-  - **World Field**: collects tagged particles, Fields and game shapes from the
-    world and publishes named Fields. Field kinds (Primitive, Composite,
+  - **World Field**: collects tagged particles, Fields, fluids and game shapes
+    from the world and publishes named Fields. Field kinds (Primitive, Composite,
     Procedural, Derived, Simulation) are nodes here when the installed editor
     has them; check `libera_graph_list_node_types`.
   - **World Topology**: builds points and lines (◆ names) from World Fields or
@@ -231,6 +231,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   with a Field name, then read that name with a **World Field** node in the
   receiving particle's Spawn or Update. An effect played alone sees only itself
   unless **Exclude this effect** is turned off.
+- To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to
+  World Field, collect it with **Collect Libera Fluids** (`WorldFieldCollectFluids`)
+  and add that Field's Force to the particles' Velocity. The engine reads the
+  fluid back from the GPU 2 to 3 frames late; the editor preview shows no
+  fluid flow in the Field, so verify it in a connected engine (sample
+  `FieldFluidCarry`).
 - To draw lines: each CPU/GPU Particle's child graph holds its **Topology
   Graph** (a `ParticleTopologyLayer` container). Enter it with
   `libera_graph_enter`, then create ordinary nodes (`TopologySource`, rules

@@ -1,0 +1,120 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
+using LiberaGpu.Core;
+
+namespace LiberaFx.Tests;
+
+// Fluid Field (docs/design/field-kinds.md §7.1): Collect Libera Fluids, the coarse grid each tagged
+// Fluid 2D / 3D delivers, and what particles read from a grid the engine hands to the native host.
+internal static partial class WorldFieldTests
+{
+    private static void FluidFields()
+    {
+        var definition = Definition("WorldFieldCollectFluids");
+        Require(definition.Layers.SequenceEqual(["field"]) && definition.OutputPorts!.Single().PortType == "Field" &&
+            definition.Parameters.All(item => item.DisplayNameKey is not null) && WorldFieldTable.IsFieldKind(definition.Kind.Value),
+            "Collect Libera Fluids lives in the Field Graph with a Field output.");
+        Require(Definition("Fluid2D").Parameters.Any(item => item.Id == WorldFieldTable.WriteParameter) &&
+            Definition("Fluid3D").Parameters.Any(item => item.Id == WorldFieldTable.WriteParameter), "Fluid 2D and 3D can write to World Fields.");
+        var row = WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectFluids", "Wind", ["Libera.Smoke"]))).Fields.Single();
+        Require(row.Kind == WorldFieldKind.CollectFluids && row.MaxSources == 4 && row.ExcludeSelf, "Collect Libera Fluids takes up to 4 fluids, not its own.");
+        Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectFluids", "Wind", ["Libera.Smoke"], ("maxSources", 9d)))),
+            "Max fluids must be 1 to 8");
+        Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectFluids", "Wind", []))), "choose at least one tag");
+
+        // The coarse grid: every axis at most 64 cells and at most 32768 cells (LbFluidField.h).
+        Require(GpuFluidField.FactorFor(64, 64, 64) == 2 && GpuFluidField.FactorFor(128, 128, 1) == 2 && GpuFluidField.FactorFor(32, 32, 32) == 1 &&
+            GpuFluidField.FactorFor(1024, 1024, 1) == 16 && GpuFluidField.FactorFor(256, 256, 256) == 8 && GpuFluidField.FactorFor(100, 30, 1) == 2,
+            "The coarse factor keeps the grid within 64 cells an axis and 32768 cells.");
+        var carry = SpawnableGroupPackage.Compile(ParticleSamples.Create("FieldFluidCarry"));
+        using (var gpu = JsonDocument.Parse(carry.RootGpuPrograms))
+        {
+            var grid = gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid");
+            Require(grid.GetProperty("tags")[0].GetString() == "Libera.Smoke" && grid.GetProperty("factor").GetInt32() == 2 &&
+                grid.GetProperty("dims").EnumerateArray().Select(item => item.GetInt32()).SequenceEqual([32, 32, 32]),
+                "A tagged Fluid 3D delivers its 32³ coarse grid.");
+        }
+        Require(WorldFieldTable.Extract(ParticleSamples.Create("FieldFluidCarry")).Fields.Single().Kind == WorldFieldKind.CollectFluids,
+            "FieldFluidCarry reads its smoke through Collect Libera Fluids.");
+        using (var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(TaggedFluid2D()).RootGpuPrograms))
+        {
+            var grid = gpu.RootElement.GetProperty("fluidPrograms")[0].GetProperty("fieldGrid");
+            Require(grid.GetProperty("tags")[0].GetString() == "Libera.Ink" &&
+                grid.GetProperty("dims").EnumerateArray().Select(item => item.GetInt32()).SequenceEqual([64, 64, 1]),
+                "A tagged Fluid 2D delivers its 64 × 64 coarse grid.");
+        }
+
+        using (var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(FluidFieldFixture()).RootGpuPrograms))
+            Require(gpu.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _) &&
+                gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid").GetProperty("factor").GetInt32() == 1,
+                "The engine fixture delivers both fluids' grids.");
+        // The editor badge of Collect Libera Fluids: this effect's matching fluids and their bytes a frame.
+        {
+            var fixture = FluidFieldFixture();
+            var flow = fixture.Nodes.Single(node => GraphLayers.IsLayer(node.Kind)).ChildGraph!.Nodes.Single(node => node.Kind.Value == "WorldFieldCollectFluids");
+            var sources = GpuFieldReadback.Sources(fixture, flow);
+            var bytes = sources.Sum(GpuFluidField.TransferBytesOf);
+            Require(sources.Count == 2 && bytes == 32 * 32 * 32 * 16 + 64 * 64 * 16,
+                $"The Collect Libera Fluids badge counts both fluids and their grids ({sources.Count}, {bytes} bytes).");
+        }
+
+        // Native: a 4 m × 1 m × 1 m grid of two cells (velocity x 1 then 3, density 0.5 then 2) whose cell centres
+        // are at x = 1 and 3. The Leaf at x = 1 reads the first cell, the one at x = 2 halfway between the two.
+        static bool Close(double value, double expected) => Math.Abs(value - expected) <= 1e-4;
+        var wind = Field("WorldFieldCollectFluids", "Wind", ["Libera.Smoke"], ("strength", 2d));
+        wind = wind with { Parameters = [.. wind.Parameters!, Parameter("excludeSelf", "bool", false)] };
+        var reader = Reader("Leaf", WithField(new GraphSnapshot([], []), wind), "Wind", ("velocity", "x"), ("force", "x"), ("influence", null), ("count", null));
+        var (one, two) = Leaves(reader, 3, prepare: (library, host) =>
+        {
+            var set = Marshal.GetDelegateForFunctionPointer<SetFluidSource>(NativeLibrary.GetExport(library, "libera_spawnable_host_set_fluid_field_source"));
+            double[] identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+            Check(set(host, 7, ["Libera.Smoke"], 1, identity, [0, -.5, -.5], [4, 1, 1], [2, 1, 1], [1, 0, 0, .5f, 3, 0, 0, 2]));
+        });
+        Require(Close(one[0], 1) && Close(one[1], 2) && Close(one[2], .5) && one[3] == 1 && Close(two[0], 2) && Close(two[2], 1),
+            $"Particles read a fluid's grid: {string.Join(", ", one)} / {string.Join(", ", two)}");
+        var (none, _) = Leaves(reader, 3);
+        Require(none[0] == 0 && none[3] == 0, "Without a fluid the Field is empty.");
+    }
+
+    // The engine fixture: Leaf reads Flow, which collects a Fluid 2D (Libera.Ink) and a Fluid 3D (Libera.Smoke).
+    internal static GraphSnapshot FluidFieldFixture()
+    {
+        var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink", "Libera.Smoke"]);
+        flow = flow with { Parameters = [.. flow.Parameters!, Parameter("excludeSelf", "bool", false)] };
+        var graph = Reader("Leaf", WithField(new GraphSnapshot([], []), flow), "Flow", ("velocity", "x"), ("velocity", "y"), ("influence", null), ("count", null));
+        Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
+        var smoke = Node("Fluid3D") with
+        {
+            Name = "Smoke",
+            Parameters = GraphLayers.WithTags([
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(
+                    new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) with { Width = 32, Height = 32, Depth = 32 } },
+                    GpuParticleEditorService.Json)),
+                Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Libera.Smoke"])
+        };
+        return OwnerPlaced(graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false });
+    }
+
+    private static void Fluid(GraphSnapshot graph, string kind, out GraphNodeSnapshot node) =>
+        node = graph.Nodes.Single(item => item.Kind.Value == kind);
+
+    private static GraphSnapshot TaggedFluid2D()
+    {
+        var fluid = Node("Fluid2D") with
+        {
+            Parameters = GraphLayers.WithTags([
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(
+                    new GpuEditorState { Fluid2D = new Fluid2DSettings() }, GpuParticleEditorService.Json)),
+                Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Libera.Ink"])
+        };
+        return GraphLayers.Ensure(new GraphSnapshot([fluid], []), GraphLayer.Field, out _);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetFluidSource(ulong host, uint source,
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags, uint tagCount, double[] domainToEffect,
+        double[] boxMin, double[] boxSize, uint[] dims, float[] cells);
+}

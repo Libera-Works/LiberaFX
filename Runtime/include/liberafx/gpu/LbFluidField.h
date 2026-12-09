@@ -1,0 +1,75 @@
+#pragma once
+
+#include "LbFluid2D.h"
+#include "LbFluid3D.h"
+
+#include <cstdint>
+
+// Fluid Field (docs/design/field-kinds.md §7.1): the coarse grid a Fluid 2D / 3D simulation reduces
+// for World Fields (its FieldGrid kernel, written into the Divergence scratch after a frame's steps)
+// and how engines hand it to libera_spawnable_host_set_fluid_field_source.
+namespace liberafx::gpu {
+
+struct FluidFieldGrid {
+    std::uint32_t factor = 1;          // fine cells per coarse cell along each axis
+    std::uint32_t dims[3] = {1, 1, 1}; // coarse cells
+    double boxMin[3] = {0, 0, 0};      // domain metres
+    double boxSize[3] = {1, 1, 1};
+    [[nodiscard]] std::uint32_t cellCount() const noexcept { return dims[0] * dims[1] * dims[2]; }
+};
+
+// The smallest factor f that keeps every axis at most 64 coarse cells and the grid at most 32768
+// (the shaders' LiberaFluid3DFieldFactor / LiberaFluidFieldFactor). depth 1 for Fluid 2D.
+inline auto fluidFieldFactor(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept -> std::uint32_t
+{
+    for (auto f = 1u; f < 1024u; ++f)
+    {
+        const auto x = (width + f - 1) / f, y = (height + f - 1) / f, z = (depth + f - 1) / f;
+        if (x <= 64 && y <= 64 && z <= 64 && x * y * z <= 32768) return f;
+    }
+    return 1024u;
+}
+
+// Fluid 3D: the domain spans [0, size] (cell centres at (i + 0.5) * cell); the coarse box covers
+// whole coarse cells, so it reaches past the domain when an axis is not a multiple of f.
+inline auto fluid3DFieldGrid(const Fluid3DSettings& settings) noexcept -> FluidFieldGrid
+{
+    auto grid = FluidFieldGrid{};
+    const std::uint32_t n[3] = {settings.width, settings.height, settings.depth};
+    const double size[3] = {settings.domainWidth, settings.domainHeight, settings.domainDepth};
+    grid.factor = fluidFieldFactor(n[0], n[1], n[2]);
+    for (auto k = 0; k < 3; ++k)
+    {
+        grid.dims[k] = (n[k] + grid.factor - 1) / grid.factor;
+        grid.boxMin[k] = 0;
+        grid.boxSize[k] = size[k] / n[k] * grid.factor * grid.dims[k];
+    }
+    return grid;
+}
+
+// Fluid 2D: the domain is centred on its origin in its xy plane; the grid is one coarse cell thick
+// (the mean of its x / y size), centred on that plane.
+inline auto fluid2DFieldGrid(const Fluid2DSettings& settings) noexcept -> FluidFieldGrid
+{
+    auto grid = FluidFieldGrid{};
+    const std::uint32_t n[2] = {settings.width, settings.height};
+    const double size[2] = {settings.domainWidth, settings.domainHeight};
+    grid.factor = fluidFieldFactor(n[0], n[1], 1);
+    for (auto k = 0; k < 2; ++k)
+    {
+        grid.dims[k] = (n[k] + grid.factor - 1) / grid.factor;
+        grid.boxMin[k] = -size[k] / 2;
+        grid.boxSize[k] = size[k] / n[k] * grid.factor * grid.dims[k];
+    }
+    grid.boxSize[2] = (grid.boxSize[0] / grid.dims[0] + grid.boxSize[1] / grid.dims[1]) / 2;
+    grid.boxMin[2] = -grid.boxSize[2] / 2;
+    return grid;
+}
+
+// The FieldGrid passes: velocity and state (dye) in, the coarse grid out into the Divergence scratch.
+inline constexpr Fluid3DDispatch fluid3DFieldGridDispatch = {Fluid3DPass::FieldGrid, Fluid3DField::Velocity, Fluid3DField::State,
+    Fluid3DField::Divergence, Fluid3DField::None};
+inline constexpr Fluid2DDispatch fluid2DFieldGridDispatch = {Fluid2DPass::FieldGrid, Fluid2DField::Velocity, Fluid2DField::Dye,
+    Fluid2DField::Divergence, Fluid2DField::None};
+
+} // namespace liberafx::gpu

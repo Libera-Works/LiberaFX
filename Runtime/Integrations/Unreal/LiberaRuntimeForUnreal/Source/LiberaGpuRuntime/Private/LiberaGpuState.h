@@ -89,6 +89,7 @@ struct FLiberaGpuFluid2DConfiguration
     bool bAutomaticPlane = true;
     bool bRequiresInvertibleMapping = false;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
+    FLiberaGpuFluidField FluidField;
 };
 
 template<typename Shader>
@@ -325,6 +326,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<FLiberaGpuTopology> Topologies;
     // W6-3: World Field source through GPU readback; null when the program is not one.
     TUniquePtr<FLiberaGpuFieldReadback> FieldReadback;
+    // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid readback; null otherwise.
+    TUniquePtr<FLiberaGpuFluidFieldReadback> FluidField;
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;

@@ -35,6 +35,7 @@ translation_url: /fields/
 | **Primitive Field** | 近くのものを押す形（球・箱・カプセル）の Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
 | **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**合成**で複数の Field の混ぜ方を選びます。**足す**は力を足し合わせ（Influence は最も強いもの）、**最も強いもの**・**最も弱いもの**はそれだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
 | **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグと速度つき）を集めます。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
+| **Collect Libera Fluids** | タグが合うすべてのエフェクトの Fluid 2D・Fluid 3D のシミュレーションを集めます。流れでほかのシステムのパーティクルを運べます。[流体を Field として読む](#fluids-as-fields)を参照してください。 |
 
 **Match** では、タグのどれかが合えばよいか、すべて合う必要があるか、どれも合わないものを集めるかを選びます。**Exclude this effect**（自分を除く）は最初からオンです。プレビューのようにエフェクトを単体で再生すると自分しか見えないので、自分のパーティクルで試すときはオフにします。
 
@@ -64,6 +65,23 @@ translation_url: /fields/
 今の選択では効かない設定は灰色になります。半分の大きさは形が箱かカプセルのとき、Direction は押し方が「引き寄せ」以外のとき、Duration は時間が「ずっと」以外のときだけ使えます。
 
 **残る風。** **Linger** を使うと、Field が吹いている間、押す力が世界で共有する風のグリッドにもたまります。Field が移動したり終わったりした後も、力は各セルに残り、Linger 秒かけて弱まりながら隣のセルへ広がります。Collect Libera Fields は、タグが合う残った力を **Force** に足します（CPU と GPU のどちらのパーティクルでも）。Libera Field Receiver もこの力を受けます。セルは 1 m なので、通り過ぎた車の後に残る風のような、大きくてゆるやかな動きに向いています。32,768 セルより広い Field は残りません。読む側が見られるのは、各軸 64 セル（64 m）までです。
+
+<span id="fluids-as-fields"></span>
+
+## 流体を Field として読む
+
+Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると World Field に加わります。タグは流体ノードの **Tags** ボタンで選びます。タグが合う **Collect Libera Fluids** の Field は、その流体の流れを読みます。
+
+| 出力 | Collect Libera Fluids のとき |
+|---|---|
+| **Velocity** | その場所の流体の速度（m/s、エフェクトの軸）。 |
+| **Force** | Velocity × **強さ**。パーティクルの Velocity に足すと、流体に運ばれます。 |
+| **Influence** | その場所の流体の密度（最大 1）。 |
+| **Inside**・**Count** | 流体の箱の内側で 1。その点を含む流体の数。 |
+
+重なった流体は速度を足し合わせます。**流体の上限**（1〜8、既定 4）は 1 つの Field が読む流体の数です。Fluid 2D は、平面のまわりに粗いセル 1 つ分の厚みを持ちます。
+
+エンジンは集められた流体を GPU 上で粗いグリッド（各軸 64 セル、合計 32,768 セルまで）に縮め、待たずに読み戻します。そのため Field は流体より 2〜3 フレーム遅れます。64³ の煙は 32³ のグリッドになり、1 フレームあたり約 512 KB です。どの Field も集めていない流体は、縮めも読み戻しもしません。同じエフェクトの流体を読むときは **自分を除く**（既定でオン）をオフにします。エディターのプレビューは流体を World Field に渡さないので、そこでは Field が空になります。エンジンで再生してください。サンプルは **FieldFluidCarry** です。
 
 ## Field の種類: 合成・式・線・動く空気
 
@@ -97,7 +115,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Distance**・**Direction**・**Nearest Point** | 一番近い元の場所。 |
 | **Count** | Radius 以内にある元の数。 |
 | **Force** | 集めた Field（と残る風）の押す力を合わせたもの。Velocity に足すとパーティクルが押されます。 |
-| **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。Simulation Field では、その場所の空気の速度。 |
+| **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。Simulation Field では、その場所の空気の速度。Collect Libera Fluids では、その場所の流体の速度。 |
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
@@ -150,6 +168,7 @@ GPU Particle のカーネルで次のように使います。
 ## サンプル
 
 - `CpuRibbonGlow.lfxproj`：`Libera.Trail` タグの付いた青い流れをリボンとして集め、火花はその近くにいる間だけ光ります。
+- `FieldFluidCarry.lfxproj`：Fluid 3D の煙が `Libera.Smoke` として World Field に書き込みます。**Wind**（Collect Libera Fluids、自分も含む）がその流れを読み、CPU の砂ぼこりは Wind を力として受けるので、煙と一緒に昇って渦を巻きます。エンジンで再生してください。
 - `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
 - `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。

@@ -7,7 +7,9 @@
 #pragma once
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/gpu/LbFluid3D.h"
+#include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -35,6 +37,8 @@ struct Fluid3DProgram final {
     // W6-3: dense cells become World Field points while a Field collects these tags.
     std::vector<std::string> fieldTags;
     float fieldCell = 0.5f;
+    // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
+    gpu_detail::FluidFieldConfig fluidField;
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
 };
@@ -70,11 +74,15 @@ public:
     // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).
     auto published(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance) const -> godot::RID;
     auto fieldSources() const -> std::vector<Fluid3DFieldSource>;
+    // Fluid Field sources: each tagged volume's coarse grid downloads.
+    auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
     auto fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
         const godot::Transform3D& consumerToWorld, std::array<godot::Vector4, 4>& mapping, godot::String& error) const -> Result;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // The first root volume: grid size, simulation time and its Published grid (two vectors per cell).
     auto testReadPublished(godot::Dictionary& out, godot::String& error) -> Result;
+    // Each Fluid Field source: kind, first tag, grids received and the newest grid's fastest cell.
+    void testFluidFields(godot::Array& out) const;
 #endif
 
 private:

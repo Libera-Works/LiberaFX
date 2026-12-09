@@ -56,7 +56,9 @@ enum class Fluid3DField : std::int32_t {
 inline constexpr std::int32_t fluid3DFieldCount = 8;
 
 enum class Fluid3DPass {
-    Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output
+    Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
+    // The kernel index: 10 is Collect (dispatched by the engines, never in a plan). See LbFluidField.h.
+    FieldGrid = 11
 };
 
 struct Fluid3DDispatch {

@@ -1,4 +1,6 @@
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
 
@@ -9,6 +11,7 @@ public static partial class ParticleSamples
     public const string NoiseSphereSwirl = "Swirl";
     public const string VortexAir = "Air";
     public const string WebPull = "Pull";
+    public const string FluidCarryWind = "Wind";
 
     private const string PatternEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21";
     private const string OperationEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e20";
@@ -100,5 +103,41 @@ public static partial class ParticleSamples
         fields.Add("WorldFieldDerived", WebPull, ("fieldName", "string", WebPull), ("source", DerivedEnum, 1),
             ("topology", "string", PointSetTopologyName), ("radius", "float", 1.5), ("strength", "float", 8d));
         return WithChild(graph, fieldLayer.Id, fields.Graph);
+    }
+
+    // Fluid Field (field-kinds.md §7.1): rising Fluid 3D smoke tagged Libera.Smoke; Wind (Collect Libera Fluids,
+    // this effect included) reads its velocity back from the GPU, and CPU dust in the box rides it.
+    private static GraphSnapshot FieldFluidCarry()
+    {
+        var root = new Builder();
+        var smoke = root.Add("Fluid3D", "Fluid 3D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
+            System.Text.Json.JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) },
+                GpuParticleEditorService.Json)));
+        var dust = root.AddChild("CpuParticle", "Dust", Drifting(FluidCarryWind, "In a 0.35 m ball", [.35, .35, .35], [.5, .3, .5],
+                [1, .8, .5, .9], 6, .015, .9, glowFromCapture: false),
+            ("capacity", "int", 1024), ("burst", "int", 600), ("rate", "float", 0d));
+        Material(root, dust);
+        root.Comment("FieldFluidCarry · Fluid Field: a fluid's flow carries another system\n" +
+            "The Fluid 3D smoke writes to World Fields with the tag Libera.Smoke. Wind (Collect Libera Fluids, this effect included) " +
+            "reads the smoke's velocity on a coarse grid read back from the GPU (2 to 3 frames late), and the CPU dust reads Wind as a force, " +
+            "so it rises and swirls with the smoke.\nPreview: 60 FPS, frames 0–600. Plays the same in Unreal, Unity and Godot.\n" +
+            "Fluid 3D の煙が Libera.Smoke タグで World Field に書き込みます。Wind（Collect Libera Fluids、自分も含む）が GPU から読み戻した煙の速度を読み、" +
+            "CPU の砂ぼこりはそれを力として受けて、煙と一緒に昇って渦を巻きます。");
+        var graph = root.Graph with { AutoDestroyWhenIdle = false };
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == smoke
+                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Smoke"]) } : node).ToArray()
+        };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldCollectFluids", FluidCarryWind, ("fieldName", "string", FluidCarryWind), ("strength", "float", 6d),
+            ("excludeSelf", "bool", false));
+        var fieldGraph = fields.Graph;
+        fieldGraph = fieldGraph with
+        {
+            Nodes = fieldGraph.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Smoke"]) }).ToArray()
+        };
+        return WithChild(graph, fieldLayer.Id, fieldGraph);
     }
 }

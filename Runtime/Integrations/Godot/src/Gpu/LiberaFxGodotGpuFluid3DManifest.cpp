@@ -153,6 +153,8 @@ auto readFluid3DPrograms(const Array& entries, std::vector<NodeId>& ids,
         if (read != Result::Ok) return read;
         program.fieldTags = source.tags;
         program.fieldCell = source.cell;
+        const auto grid = readFluidFieldConfig(entry, liberafx::gpu::fluid3DFieldGrid(program.settings), program.fluidField, error);
+        if (grid != Result::Ok) return grid;
         program.nodeId = node;
         const auto binding = std::find_if(bindings.begin(), bindings.end(), [&](const auto& item) { return item.first == node; });
         if (binding != bindings.end())

@@ -27,7 +27,7 @@ namespace LiberaFx.Unity
                 var entry = Object(item, "Fluid 3D program");
                 ValidateId(entry, ids);
                 foreach (var key in entry.Keys)
-                    if (key != "nodeId" && key != "settings" && key != "worldFieldIndices" && key != "fieldSource")
+                    if (key != "nodeId" && key != "settings" && key != "worldFieldIndices" && key != "fieldSource" && key != "fieldGrid")
                         throw new InvalidOperationException("Unknown Fluid 3D program property: " + key);
                 var indices = new List<int>();
                 foreach (var index in OptionalArray(entry, "worldFieldIndices"))
@@ -52,6 +52,12 @@ namespace LiberaFx.Unity
                     var payload = new LiberaGpuFieldSourcePayload { tags = tags.ToArray(), cell = cell, slots = slots };
                     payload.Validate();
                     if (payload.IsSource) program.fieldSource = payload;
+                }
+                if (entry.TryGetValue("fieldGrid", out var gridValue))
+                {
+                    var s = program.settings;
+                    program.fluidField = LiberaFluidFieldGrid.Read(Object(gridValue, "Fluid Field grid"),
+                        LiberaFluidFieldGrid.For3D(s.width, s.height, s.depth, s.domainWidth, s.domainHeight, s.domainDepth));
                 }
                 programs.Add(program);
             }

@@ -243,6 +243,8 @@ auto readFluid2DPrograms(const Array& entries, std::vector<NodeId>& ids,
         if (!readFluid2DSettings(settingsValue, program.settings, settingsError, &indices)) {
             return fail(error, settingsError, Result::UnsupportedBinary);
         }
+        const auto grid = readFluidFieldConfig(entry, liberafx::gpu::fluid2DFieldGrid(program.settings), program.fluidField, error);
+        if (grid != Result::Ok) return grid;
         const auto expectedMaterial = program.settings.model == 3 ? "builtin:fluid-fire"
             : program.settings.model == 1 || program.settings.model == 2 ? "builtin:fluid-water"
             : "builtin:fluid-alpha";

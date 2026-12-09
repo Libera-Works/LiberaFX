@@ -519,11 +519,9 @@ void ShallowWaterMain(uint3 id)
     LIBERA_STORE(Write0, index, float4(q, guarded));
 }
 
-void RenderFieldsMain(uint3 id)
+// Read0 velocity, Read1 dye: a cell's centred velocity, density and temperature.
+float4 LiberaFluidFieldValue(int2 cell)
 {
-    if (id.x >= uint(LIBERA_CONST(Grid).x) || id.y >= uint(LIBERA_CONST(Grid).y)) return;
-    int2 cell = int2(id.xy);
-    uint index = LiberaFluidIndex(cell);
     float2 velocity = LiberaFluidLoad0(cell).xy;
     if (LiberaFluidModelId() == 1)
         velocity = 0.5 * float2(LiberaFluidMacRead0(cell, 0) + LiberaFluidMacRead0(cell + int2(-1, 0), 0),
@@ -532,8 +530,53 @@ void RenderFieldsMain(uint3 id)
     float density = max(state.w, 0.0), temperature = 0.0;
     if (LiberaFluidModelId() == 2) density = max(state.x, 0.0);
     else if (LiberaFluidModelId() == 3) { density = max(state.z, 0.0); temperature = max(state.y, 0.0); }
-    float4 outputColor = float4(velocity, density, temperature);
+    return float4(velocity, density, temperature);
+}
+
+void RenderFieldsMain(uint3 id)
+{
+    if (id.x >= uint(LIBERA_CONST(Grid).x) || id.y >= uint(LIBERA_CONST(Grid).y)) return;
+    int2 cell = int2(id.xy);
+    float4 outputColor = LiberaFluidFieldValue(cell);
     LIBERA_STORE(Output, cell, outputColor);
+}
+
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis at most
+// 64 cells and the grid at most 32768 (liberafx::gpu::fluidFieldFactor).
+int LiberaFluidFieldFactor()
+{
+    int2 n = int2(LIBERA_CONST(Grid).xy);
+    LIBERA_LOOP for (int f = 1; f < 1024; ++f)
+    {
+        int2 c = (n + int2(f - 1, f - 1)) / f;
+        if (c.x <= 64 && c.y <= 64 && c.x * c.y <= 32768) return f;
+    }
+    return 1024;
+}
+
+// Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
+// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+void FieldGridMain(uint3 id)
+{
+    int f = LiberaFluidFieldFactor();
+    int2 n = int2(LIBERA_CONST(Grid).xy);
+    int2 coarse = (n + int2(f - 1, f - 1)) / f;
+    int2 c = int2(id.xy);
+    if (c.x >= coarse.x || c.y >= coarse.y) return;
+    float3 sum = float3(0.0, 0.0, 0.0);
+    float count = 0.0;
+    LIBERA_LOOP for (int y = 0; y < f; ++y)
+        LIBERA_LOOP for (int x = 0; x < f; ++x)
+        {
+            int2 cell = c * f + int2(x, y);
+            if (cell.x >= n.x || cell.y >= n.y) continue;
+            float4 value = LiberaFluidFieldValue(cell);
+            sum += value.xyz;
+            count += 1.0;
+        }
+    float3 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
+    LIBERA_STORE(Write0, uint(c.x + coarse.x * c.y), finite ? float4(mean.xy, 0.0, mean.z) : float4(0, 0, 0, 0));
 }
 
 void RenderColorMain(uint3 id)

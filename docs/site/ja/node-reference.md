@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 338 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 339 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -60,7 +60,7 @@ title: 標準ノード図鑑
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (9)](#family-group-field)
+  - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Set (6)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
@@ -3075,6 +3075,7 @@ title: 標準ノード図鑑
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
+  - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-fluid3d"></span>
@@ -3242,6 +3243,20 @@ title: 標準ノード図鑑
   - 自分を除く `excludeSelf` (`bool`): `true`
   - 合成 `combine` (`WorldFieldCombine`): 足す (0) — 選択肢: 足す / 最も強いもの / 最も弱いもの
   - Field の上限 `maxSources` (`int`): `64`
+
+<span id="node-worldfieldcollectfluids"></span>
+#### Collect Libera Fluids
+
+`WorldFieldCollectFluids` — ワールド内のすべての Libera エフェクトから、タグが一致する Fluid 2D / Fluid 3D のシミュレーションを毎フレーム集めます。流体は「World Field に書き込む」をオンにすると参加し、タグは Tags ボタンで選びます。エンジンが各流体を GPU 上で粗いグリッド（各軸 64 セルまで）に縮め、非同期に読み戻すので、Field は 2〜3 フレーム遅れます。どの Field もその流体を集めていない間は読み戻しません。World Field ノードでは、Velocity が流体の速度（m/s）、Force が Velocity × 強さ、Influence が密度（最大 1）、Inside が流体の箱の内側で 1、Count がその点を含む流体の数です。重なった流体は速度を足し合わせます。Fluid 2D は平面のまわりに粗いセル 1 つ分の厚みを持ちます。例: Smoke タグの煙が、別のエフェクトの CPU パーティクルを運びます。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Fluid"`
+  - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
+  - 強さ `strength` (`float`): `1`
+  - 自分を除く `excludeSelf` (`bool`): `true`
+  - 流体の上限 `maxSources` (`int`): `4`
 
 <span id="node-worldfieldcollectparticles"></span>
 #### Collect Libera Particles

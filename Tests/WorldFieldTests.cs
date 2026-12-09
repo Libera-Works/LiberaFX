@@ -174,8 +174,9 @@ internal static partial class WorldFieldTests
         Akira();
         Writes();
         Kinds();
+        FluidFields();
         FieldSamples();
-        Console.WriteLine("World Field: Field table, lowering, v11 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff and web lines samples passed.");
+        Console.WriteLine("World Field: Field table, lowering, v11 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff, web lines and fluid carry samples passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -316,6 +317,12 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(pebble)));
         File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
             [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
+        // Fluid Field (Libera.Runtime.FluidField): a Fluid 2D tagged Libera.Ink and a Fluid 3D tagged Libera.Smoke,
+        // both read by this effect's Flow (Collect Libera Fluids); each fluid's grid must come back from the GPU.
+        var fluids = FluidFieldFixture();
+        File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fluids)));
+        File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
+            [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.

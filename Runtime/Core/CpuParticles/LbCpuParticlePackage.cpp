@@ -254,7 +254,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 7 : 4) || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 8 : 4) || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||

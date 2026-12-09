@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c54",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldCollectFluids",
+  "name": "Collect Libera Fluids",
+  "displayNameKey": "Editor.Node.WorldFieldCollectFluids",
+  "descriptionKey": "Field.Help.CollectFluids",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Fluid",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "queryMode",
+      "name": "Match",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e10",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Match"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    },
+    {
+      "id": "excludeSelf",
+      "name": "Exclude this effect",
+      "type": "bool",
+      "defaultValue": true,
+      "displayNameKey": "Field.Param.ExcludeSelf"
+    },
+    {
+      "id": "maxSources",
+      "name": "Max fluids",
+      "type": "int",
+      "defaultValue": 4,
+      "displayNameKey": "Field.Param.MaxFluids"
+    }
+  ]
+}

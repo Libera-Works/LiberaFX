@@ -225,7 +225,11 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
         fieldSourcesWithPoints.erase(*item);
         item = fieldSources.erase(item);
     }
-    return Result::Ok;
+    // Fluid Field (field-kinds.md §7.1): each tagged fluid's newest coarse grid.
+    auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};
+    if (volumes)
+        for (auto& item : volumes->fluidFieldSources()) fluidItems.push_back(std::move(item));
+    return fluidFieldHandOff.handOff(host, fluidItems, error);
 }
 
 void PackageGpuRenderer::Impl::stop()

@@ -322,6 +322,13 @@ struct SpawnableHost::Impl final {
     bool collected = false; // a Collect Libera Particles definition took it in the last bind
   };
   std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;
+  // Fluid Field (field-kinds.md §7.1): a tagged engine fluid's coarse grid, already in effect world.
+  struct FluidFieldSource {
+    std::uint32_t source = 0;
+    std::shared_ptr<world_field::Fluid> fluid;
+    bool collected = false; // a Collect Libera Fluids definition took it in the last bind
+  };
+  std::vector<std::unique_ptr<FluidFieldSource>> fluidFieldSources;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   auto realTimeAt(double effectAt) const noexcept -> double {

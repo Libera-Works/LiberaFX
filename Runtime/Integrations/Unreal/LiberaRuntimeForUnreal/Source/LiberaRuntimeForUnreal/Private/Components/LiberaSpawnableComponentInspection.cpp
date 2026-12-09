@@ -154,6 +154,26 @@ bool ULiberaSpawnableComponent::IsGpuFieldSourceCollected(uint32 source) const
     return NativeHost && NativeHost->gpuFieldSourceCollected(source);
 }
 
+auto ULiberaSpawnableComponent::SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
+    const double* boxMin, const double* boxSize, const uint32* dims, const float* cells) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    TArray<std::string> utf8;
+    TArray<const char*> names;
+    for (const auto& tag : tags) utf8.Add(std::string(TCHAR_TO_UTF8(*tag)));
+    for (const auto& tag : utf8) names.Add(tag.c_str());
+    return ToLiberaResult(NativeHost->setFluidFieldSource(source, names.GetData(), static_cast<std::size_t>(names.Num()),
+        domainToEffect, boxMin, boxSize, dims, cells));
+}
+
+bool ULiberaSpawnableComponent::IsFluidFieldSourceCollected(uint32 source) const
+{
+    check(IsInGameThread());
+    return NativeHost && NativeHost->fluidFieldSourceCollected(source);
+}
+
 auto ULiberaSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
     SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const -> ELiberaRuntimeResult
 {

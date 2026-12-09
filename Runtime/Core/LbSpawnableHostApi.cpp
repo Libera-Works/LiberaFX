@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "LbWorldFieldFluids.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>
@@ -33,6 +34,55 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     frame.addSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, std::move(points), std::move(ids),
                     &gpu->collected);
   }
+  for (const auto &item : host.fluidFieldSources) {
+    item->collected = false;
+    item->fluid->instance = instance;
+    item->fluid->collected = &item->collected;
+    frame.addFluid(item->fluid);
+  }
+}
+
+auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
+                                        const double *domainToEffect, const double *boxMin, const double *boxSize,
+                                        const std::uint32_t *dims, const float *cells) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) return Result::Busy;
+  auto &host = *impl_;
+  if (host.operationActive) return Result::Busy;
+  auto found = std::find_if(host.fluidFieldSources.begin(), host.fluidFieldSources.end(),
+                            [&](const auto &item) { return item->source == source; });
+  if (tagCount == 0) {
+    if (found != host.fluidFieldSources.end()) host.fluidFieldSources.erase(found);
+    return Result::Ok;
+  }
+  if (!tags || tagCount > 64 || !domainToEffect || !boxMin || !boxSize || !dims) return Result::InvalidArgument;
+  try {
+    auto fluid = std::make_shared<world_field::Fluid>();
+    for (std::size_t i = 0; i < tagCount; ++i) {
+      if (!tags[i]) return Result::InvalidArgument;
+      fluid->tags.emplace_back(tags[i]);
+    }
+    std::sort(fluid->tags.begin(), fluid->tags.end());
+    auto matrix = world_field::Matrix{};
+    std::copy(domainToEffect, domainToEffect + 16, matrix.begin());
+    if (!world_field::detail::makeFluid(matrix, boxMin, boxSize, dims, cells, *fluid)) return Result::InvalidArgument;
+    if (found == host.fluidFieldSources.end()) {
+      host.fluidFieldSources.push_back(std::make_unique<Impl::FluidFieldSource>());
+      found = std::prev(host.fluidFieldSources.end());
+      (*found)->source = source;
+    }
+    // A binding of the last frame may still hold the previous grid: replace the pointer, never the data.
+    (*found)->fluid = std::move(fluid);
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+  return Result::Ok;
+}
+
+bool SpawnableHost::fluidFieldSourceCollected(std::uint32_t source) const noexcept {
+  for (const auto &item : impl_->fluidFieldSources)
+    if (item->source == source) return item->collected;
+  return false;
 }
 
 auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
@@ -99,7 +149,7 @@ bool SpawnableHost::gpuFieldSourceCollected(std::uint32_t source) const noexcept
 auto SpawnableHost::usesWorldFields() const noexcept -> bool {
   const auto &host = *impl_;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields()) return true;
-  if (!host.gpuFieldSources.empty()) return true;
+  if (!host.gpuFieldSources.empty() || !host.fluidFieldSources.empty()) return true;
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields()) return true;

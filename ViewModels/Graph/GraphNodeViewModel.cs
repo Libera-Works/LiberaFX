@@ -95,7 +95,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string PreviewDebugDrawStatus => !IsPreviewDebugDraw ? string.Empty :
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
-    public bool IsFieldCollect => BaseDefinition.Kind.Value == "WorldFieldCollectParticles";
+    public bool IsFieldCollect => BaseDefinition.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldCollectFluids";
     public string FieldReadbackSummary => IsFieldCollect ? _workspace.FieldReadbackSummary(this) : string.Empty;
     public bool IsPreviewSignal => SignalTimeline.Supports(BaseDefinition.Kind);
     public bool CanSendPreviewSignal => _workspace.CanSendPreviewSignal(this);

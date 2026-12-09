@@ -258,11 +258,17 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             !LiberaReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, parsed))
             return reject(TEXT("Fluid3D program has an invalid ID, settings, or World force lowering"));
         if (volume->Values.Num() != 2 + (volume->HasField(TEXT("worldFieldIndices")) ? 1 : 0) +
-            (volume->HasField(TEXT("fieldSource")) ? 1 : 0))
+            (volume->HasField(TEXT("fieldSource")) ? 1 : 0) + (volume->HasField(TEXT("fieldGrid")) ? 1 : 0))
             return reject(TEXT("Fluid3D program has an unknown field"));
         auto source = FLiberaGpuFieldSource{};
         auto sourceError = FString{};
         if (!LiberaReadGpuFieldSource(volume, source, sourceError))
+        {
+            failure = TEXT("Fluid3D ") + sourceError;
+            return false;
+        }
+        auto grid = FLiberaGpuFluidField{};
+        if (!LiberaReadGpuFluidField(volume, parsed.width, parsed.height, parsed.depth, grid, sourceError))
         {
             failure = TEXT("Fluid3D ") + sourceError;
             return false;
@@ -302,6 +308,15 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             bool automaticPlane;
             if (!fluid->TryGetBoolField(TEXT("automaticPlane"), automaticPlane))
                 return reject(TEXT("Fluid automaticPlane must be a boolean when present"));
+        }
+        if (fluid->HasField(TEXT("fieldGrid")))
+        {
+            auto width = 0.0, height = 0.0;
+            auto grid = FLiberaGpuFluidField{};
+            auto gridError = FString{};
+            if (!(*settings)->TryGetNumberField(TEXT("width"), width) || !(*settings)->TryGetNumberField(TEXT("height"), height) ||
+                width < 1 || height < 1 || !LiberaReadGpuFluidField(fluid, uint32(width), uint32(height), 1, grid, gridError))
+                return reject(*(TEXT("Fluid2D ") + gridError));
         }
     }
     // Local Field: fluids of ancestor scopes this scope reads (resolved through the parent instance at spawn).

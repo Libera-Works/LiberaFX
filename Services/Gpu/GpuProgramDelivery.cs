@@ -97,6 +97,9 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuF
     /// <summary>The Field table indices of Settings.WorldForces, in order.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? WorldFieldIndices { get; init; }
+    /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuFluidField? FieldGrid { get; init; }
 }
 /// <summary>
 /// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
@@ -108,6 +111,9 @@ public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
     public IReadOnlyList<int>? WorldFieldIndices { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFieldSource? FieldSource { get; init; }
+    /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuFluidField? FieldGrid { get; init; }
 }
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
@@ -408,7 +414,8 @@ public static class GpuProgramDeliveryService
             return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!, new GpuFluidRenderer(renderer.Material, renderer.SizeScale))
             {
                 AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null),
-                WorldFieldIndices = item.State.Fluid2D!.WorldForces is { Count: > 0 } ? indices : null
+                WorldFieldIndices = item.State.Fluid2D!.WorldForces is { Count: > 0 } ? indices : null,
+                FieldGrid = GpuFluidField.For(GpuFieldReadback.Tags(item.Node), item.State.Fluid2D!)
             };
         }).ToArray();
         var volumes = states.Where(item => item.State.Fluid3D is not null).Select(item =>
@@ -422,7 +429,8 @@ public static class GpuProgramDeliveryService
             return new GpuFluid3DProgram(item.Node.Id, settings)
             {
                 WorldFieldIndices = settings.WorldForces is { Count: > 0 } ? indices : null,
-                FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots)
+                FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots),
+                FieldGrid = GpuFluidField.For(tags, settings)
             };
         }).ToArray();
         var programs = states.Where(item => !item.State.IsFluid).Select(item =>

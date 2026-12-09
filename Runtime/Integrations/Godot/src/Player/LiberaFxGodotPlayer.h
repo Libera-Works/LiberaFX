@@ -177,6 +177,7 @@ public:
 
     Dictionary _test_read_fluid_fields();
     Dictionary _test_read_fluid_3d();
+    Array _test_fluid_fields();
 
     int _test_disable_fluid_source_and_zero_forces();
 

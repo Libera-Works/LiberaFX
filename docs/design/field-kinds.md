@@ -67,13 +67,27 @@
 - 1 ステップ: (1) 各セル中心で Source の Force × dt を足す (2) セミラグランジュ移流 (3) 6 近傍の平均へ Diffusion だけ寄せる（壁の外は静止） (4) Fluid ならヤコビ法 20 回で圧力を解き、発散を取り除く (5) Decay。Simulation の Source に Simulation はつなげない。
 - 読み: 三線形補間で Velocity、Force = Velocity × Strength、Influence = min(1, |Velocity|)、Inside = 箱の中。
 - GPU: CPU が進めた格子を Linger と同じブロック（20 語目）で詰め、シェーダーは同じ補間（`LiberaWorldFieldGrid`）で読む。
-- **Fluid 2D / 3D の速度を World Field として出すこと**（エンジンの GPU 格子の読み戻し）は、この Simulation Field（CPU の小さな流体）で代わりにした。エンジンの流体を公開するのは別の課題として残す（§8）。
+- **Fluid 2D / 3D の速度を World Field として出すこと**（エンジンの GPU 格子の読み戻し）は、この Simulation Field（CPU の小さな流体）で代わりにした。エンジンの流体の公開は §7.1 の Fluid Field で行う。
+
+## 7.1 Fluid Field（エンジンの Fluid 2D / 3D の速度、2026-12-09 決定）
+
+- 決定: Fluid 2D / 3D の速度を、GPU で粗い格子に縮めて非同期で読み戻し、World Field の格子として読む（点に速度を足す案と両方案は採らない）。格子に密度も 1 チャンネル入れる。今の Fluid 3D の「密度の高いセルの点」（Collect Libera Particles 向け）はそのまま残す。
+- 出す側: Fluid 2D / 3D ノードの **Write to World Field** とタグ（エフェクトのタグ ∪ ノードのタグ）。Fluid 2D にも Write to World Field を足す。
+- 集める側: World Field グラフの新しいノード **Collect Libera Fluids**（`WorldFieldCollectFluids`、Kind 8）。タグの一致（Any / All / None）、Exclude this effect、Strength、流体の上限（Max fluids、1〜8、既定 4）。
+- 読み: 各流体の箱の中で、セル中心のトリリニア補間。Velocity = 速度（m/s、ワールド）、Force = Velocity × Strength、Influence = min(1, 密度)、Inside = 箱の中、Direction = 速度の向き、Count = 中にいる流体の数。複数の流体が重なるときは速度を足し、Influence は最大（順序に依存しない）。
+- 格子: コンパイラが整数の縮小率 f を決める（f×f×f の平均。2D は f×f）。1 軸 64 セル、合計 32768 セル以下になる最小の f。2D は平面に 1 セルの厚み（粗いセルの x / y の平均の大きさ）を持つ箱。
+- 配信: `GpuFluidProgram` / `GpuFluid3DProgram` の `fieldGrid`（tags、factor、dims の 3 つ）。エンジンは設定から同じ f と dims を計算して照合する（`liberafx/gpu/LbFluidField.h`）。箱（ドメイン内の最小と大きさ、2D の厚み）もエンジンが設定から求める。
+- シェーダー: Fluid 2D / 3D に カーネル `FieldGrid`（粗いセルごとに速度（ドメインの軸）と密度を平均）を足す。出力は新しいバッファではなく Divergence の作業領域（フレームのステップの後に書き、次のステップの Divergence パスが上書きする）に、x + cx·(y + cy·z) の順で float4 / セルとして書く。f はシェーダーが Grid から求める。
+- エンジン: Collect されている間だけ（`libera_spawnable_host_fluid_field_source_collected`）、フレームのステップの後に 1 回 FieldGrid を回して非同期で読み戻す（3 本のリング、空きが無ければ飛ばす。2〜3 フレーム遅れ）。届いた格子を C ABI `libera_spawnable_host_set_fluid_field_source`（ドメイン→エフェクト（世界）の行列、ドメイン内の箱の最小と大きさ、dims、セルごとの float4）でホストへ渡す。
+- Core: ホストが流体ソースを持ち、Frame がタグで照合して Collect Libera Fluids に結ぶ。速度はキャプチャのときにワールドの軸へ回す。GPU の読み手には、流体ごとに（ワールド→格子の行列 12 語、dims、セル 4 語）のブロックを詰める（WorldField.lsl の同じ補間）。
+- 費用: 使われていなければゼロ。集めている間、1 流体あたり 1 フレーム最大 32768 × 16 バイト ≈ 512 KB（float）の読み戻し。エディターの収集ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」を表示する（このエフェクトの一致する流体から計算）。
+- 実装（2026-12-09）: Core `LbWorldFieldFluids.cpp`、C ABI、各エンジンの読み戻し（UE `FLiberaGpuFluidFieldReadback`、Godot `LiberaFxGodotFluidFieldReadback`、Unity `LiberaFluidFieldReadback`）。登録は最初に静止した格子（速度 0）で行い、次の進行で集められたかを知る。集められている間は新しい格子を渡し、集められなくなったら静止した格子に戻す。
+- テスト: ネイティブ `liberafx_world_field_fluids_tests`、`--world-fields`（`WorldFieldTests.Fluids.cs`）、Unreal `Libera.Runtime.FluidField`（と `Fluid3DSamples` の FieldFluidCarry）、Godot `fluid_field_smoke.gd`、Unity `LiberaFluidFieldVerification`（フィクスチャは `--world-field-fixtures` の `fluid-field.txt`）。
 
 ## 8. 未決事項
 
 - Composite に B 側の連鎖（木の形）を許すか。今は A を通す鎖だけ（最大 8 段）。
 - Composite / Procedural / Simulation に公開タグを付けて世界へ出すか。今はエフェクトの中だけ（Primitive だけが公開する）。
-- エンジンの Fluid 2D / 3D の速度を World Field として公開する（GPU 格子の読み戻し、world-layers.md §11）。
 - Procedural Noise は CPU と GPU で同じ式（float）だが、ビット単位の一致は保証しない（テストは許容誤差で比べる）。
 - エンジン（UE / Unity / Godot）での確認は、すべての種類がそろってから一度に行う（2026-12-09 の方針）。
 

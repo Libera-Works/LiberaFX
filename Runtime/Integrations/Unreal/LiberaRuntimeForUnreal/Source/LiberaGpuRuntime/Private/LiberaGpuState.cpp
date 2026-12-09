@@ -331,6 +331,23 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
             }
         }
     }
+    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, then its async copy.
+    if (FluidField)
+    {
+        const auto free = FluidField->BeginStep();
+        if (free >= 0)
+        {
+            auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
+            placeWorldForces(uniforms);
+            TShaderMapRef<FLiberaFluidFieldGridCS> fieldGridShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+            AddLiberaFluidComputePass(graph, fieldGridShader, fluid2DFieldGridDispatch, uniforms, fields, output,
+                FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
+            auto matrix = std::array<double, 16>{};
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];
+            FluidField->Enqueue(graph, free, fields[int32(Fluid2DField::Divergence)], matrix);
+        }
+    }
     for (auto index = 0; index < FluidFields.Num(); ++index)
         FluidFields[index] = graph.ConvertToExternalBuffer(fields[index]);
     FluidOutput = graph.ConvertToExternalTexture(output);
@@ -351,7 +368,7 @@ void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLib
     }
     if (Volume)
     {
-        Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), FieldReadback.Get(), *ProfileName);
+        Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), FieldReadback.Get(), *ProfileName, FluidField.Get());
         return;
     }
     DispatchParticles(commandList, frame, ParticleResources);

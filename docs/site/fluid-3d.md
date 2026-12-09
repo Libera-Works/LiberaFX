@@ -57,6 +57,10 @@ Velocity is in effect axes, so particles use it directly. Out-of-bounds policy a
 
 Turn on the Fluid 3D node's **Write to World Field** and give it tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell** (0.5 m by default), and the density cut-off is **World Field publish threshold (density)**. To collect the fluid in the same effect, turn off the collector's **Exclude this effect** (on by default). Points arrive a few frames late, without slowing the game down. While Write to World Field is off, or no Field collects the fluid, this costs nothing.
 
+### The fluid carries other effects (Collect Libera Fluids)
+
+With the same tags, a **Collect Libera Fluids** Field reads the fluid's velocity and density instead of points: particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back as a coarse grid of up to 64 cells along an axis, 2 to 3 frames late, and only while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
+
 ## Samples
 
 These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.md) to create one (`libera_create_particle_sample`) in the open document.

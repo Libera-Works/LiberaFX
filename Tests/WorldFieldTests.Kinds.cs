@@ -99,7 +99,9 @@ internal static partial class WorldFieldTests
     }
 
     // Runs one Leaf reader (particles at x = 1 and 2) in an EffectWorld for the given frames and returns what each recorded.
-    private static (double[] One, double[] Two) Leaves(GraphSnapshot effect, int frames, double delta = .05)
+    // prepare runs once the host exists (the native library, the host), before the first frame.
+    private static (double[] One, double[] Two) Leaves(GraphSnapshot effect, int frames, double delta = .05,
+        Action<nint, ulong>? prepare = null)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var memory = Marshal.AllocHGlobal(80);
@@ -116,6 +118,7 @@ internal static partial class WorldFieldTests
             GraphValidator.ValidateDocument(effect);
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect));
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            prepare?.Invoke(library, host);
             Check(createWorld(4, 1, out var world));
             try
             {

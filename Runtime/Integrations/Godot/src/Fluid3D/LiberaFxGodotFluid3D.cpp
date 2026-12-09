@@ -93,6 +93,7 @@ struct PackageFluid3DRenderer::Impl {
         collect.cell = program.fieldCell;
         const auto result = bridge->allocate(program.settings, state->plan, collect, state->resources, detail);
         if (result != Result::Ok) return result;
+        state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
         state->draw = std::make_shared<fluid3d::VolumeDraw>();
         state->draw->published = state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
         state->draw->settings = program.settings;
@@ -290,6 +291,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             columns[12 + row] = static_cast<float>(domainToEffect.origin[row]);
         }
         columns[15] = 1;
+        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
         if (!state->started)
         {
             // Start: allocation is zeroed; water fills its level and Published holds the first state.
@@ -325,6 +327,16 @@ auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSou
     return sources;
 }
 
+auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>
+{
+    auto sources = std::vector<gpu_detail::FluidFieldSource>{};
+    for (const auto& state : impl_->active)
+        if (state->resources.fluidField)
+            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
+                state->resources.fluidField});
+    return sources;
+}
+
 auto PackageFluid3DRenderer::fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
     const Transform3D& consumerToWorld, std::array<Vector4, 4>& mapping, String& detail) const -> Result
 {
@@ -347,6 +359,22 @@ auto PackageFluid3DRenderer::fieldMapping(const Fluid3DNodeId& node, const Fluid
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+void PackageFluid3DRenderer::testFluidFields(Array& out) const
+{
+    for (const auto& state : impl_->active)
+    {
+        const auto& field = state->resources.fluidField;
+        if (!field) continue;
+        auto item = Dictionary{};
+        std::lock_guard<std::mutex> guard(field->lock);
+        item["kind"] = "Fluid 3D";
+        item["tag"] = String::utf8(field->config.tags.front().c_str());
+        item["deliveries"] = field->deliveries;
+        item["max_speed"] = field->lastMaxSpeed;
+        out.append(item);
+    }
+}
+
 auto PackageFluid3DRenderer::testReadPublished(Dictionary& out, String& detail) -> Result
 {
     if (!Thread::is_main_thread() || impl_->active.empty()) return fail(detail, "No active Fluid 3D volume", Result::NotReady);

@@ -107,6 +107,10 @@ Under **World Field forces** in the Inspector, add up to four Fields from this e
 
 Export the whole effect, not the fluid alone, when it uses World forces. The `FluidWind` sample shows a breeze bending rising smoke. It plays the same in Unreal, Unity and Godot.
 
+## Let the fluid carry other effects
+
+Turn on the Fluid 2D node's **Write to World Field** and give it tags with **Tags**. A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back as a coarse grid (at most 64 cells along an axis), one coarse cell thick around its plane, 2 to 3 frames late and only while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields).
+
 
 ## Engine notes
 

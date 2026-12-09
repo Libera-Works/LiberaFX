@@ -175,6 +175,36 @@ float3 LiberaWorldFieldGrid(uint block, float3 p LIBERA_CONTEXT_PARAMS)
     return sum;
 }
 
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
+// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
+{
+    float4 r0 = float4(LiberaWorldFieldFloat3(header LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 3u LIBERA_CONTEXT_ARGS));
+    float4 r1 = float4(LiberaWorldFieldFloat3(header + 4u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 7u LIBERA_CONTEXT_ARGS));
+    float4 r2 = float4(LiberaWorldFieldFloat3(header + 8u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 11u LIBERA_CONTEXT_ARGS));
+    int3 dims = int3(int(LiberaWorldFieldWord(header + 12u LIBERA_CONTEXT_ARGS)), int(LiberaWorldFieldWord(header + 13u LIBERA_CONTEXT_ARGS)),
+        int(LiberaWorldFieldWord(header + 14u LIBERA_CONTEXT_ARGS)));
+    uint cells = LiberaWorldFieldWord(header + 15u LIBERA_CONTEXT_ARGS);
+    float4 h = float4(p, 1.0);
+    float3 g = float3(dot(r0, h), dot(r1, h), dot(r2, h));
+    float3 size = float3(dims);
+    float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return float4(0.0, 0.0, 0.0, -1.0);
+    float3 u = clamp(g - 0.5, float3(0.0, 0.0, 0.0), size - 1.0);
+    int3 i0 = min(int3(floor(u)), dims - 1);
+    float3 f = u - float3(i0);
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        int3 c = min(i0 + int3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        float3 w3 = float3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        sum += float4(LiberaWorldFieldFloat3(at LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(at + 3u LIBERA_CONTEXT_ARGS)) * (w3.x * w3.y * w3.z);
+    }
+    return sum;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
 LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONTEXT_PARAMS)
 {
@@ -539,6 +569,25 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS);
         worldDirection = speed > 0.0 ? worldVelocity / speed : float3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
+    }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
+        float density = 0.0;
+        for (uint i = 0u; i < count; ++i)
+        {
+            float4 v = LiberaWorldFieldFluid(data + i * 16u, p LIBERA_CONTEXT_ARGS);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            density = max(density, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : float3(0.0, 0.0, 0.0);
+        influence = min(1.0, density);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line.

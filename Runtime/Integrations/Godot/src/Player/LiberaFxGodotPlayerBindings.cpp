@@ -177,6 +177,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_fields"),
         &LiberaEffectPlayer::_test_read_fluid_fields);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_3d"), &LiberaEffectPlayer::_test_read_fluid_3d);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_fluid_fields"), &LiberaEffectPlayer::_test_fluid_fields);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_disable_fluid_source_and_zero_forces"),
         &LiberaEffectPlayer::_test_disable_fluid_source_and_zero_forces);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_fluid_pressure_iterations", "iterations"),

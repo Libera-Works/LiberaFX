@@ -740,7 +740,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {
-        return Result::Ok;
+        return impl_->handOffFieldSources(host, error); // fluids alone can be World Field sources
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     for (auto& emitter : impl_->emitters)

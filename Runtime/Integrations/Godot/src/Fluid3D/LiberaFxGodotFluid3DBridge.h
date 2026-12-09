@@ -2,6 +2,7 @@
 // thread), from the shader SDK module fluid-3d (LiberaFluid3DShaderSource.h) and the shared plan of
 // liberafx/gpu/LbFluid3D.h (docs/design/fluid-3d.md). Methods are in LiberaFxGodotFluid3DBridge.cpp.
 #pragma once
+#include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include "liberafx/LbSpawnableHost.h"
@@ -20,8 +21,9 @@
 
 namespace liberafx::godot_adapter::fluid3d {
 
-inline constexpr auto kernelCount = 11u; // Fluid3DPass order, then Collect.
+inline constexpr auto kernelCount = 12u; // Fluid3DPass order: ..., Output, Collect, FieldGrid.
 inline constexpr auto collectKernel = 10u;
+inline constexpr auto fieldGridKernel = 11u;
 // Module constants (LbFluid3D.h Fluid3DConstants), then SlotCount, Cell, Threshold, WorldFieldWordCount (std140).
 inline constexpr auto uniformBytes = sizeof(liberafx::gpu::Fluid3DConstants) + 16u;
 
@@ -36,6 +38,8 @@ struct Resources final {
     std::shared_ptr<double> time = std::make_shared<double>(0);
     // W6-3: the Collect table and its downloads while the volume is a World Field source.
     std::shared_ptr<gpu_detail::GpuFieldReadbackState> readback;
+    // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
+    std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
     std::uint64_t cells = 0;
     bool started = false;
 };

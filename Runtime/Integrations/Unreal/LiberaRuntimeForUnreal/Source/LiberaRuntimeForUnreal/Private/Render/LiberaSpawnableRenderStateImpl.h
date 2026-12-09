@@ -249,6 +249,7 @@ struct FFluidProgram
     liberafx::gpu::Fluid2DSettings Settings;
     float SizeScale = 100;
     bool bAutomaticPlane = true;
+    FLiberaGpuFluidField FluidField;
 };
 
 // Fluid 3D (docs/design/fluid-3d.md): one fluid3DPrograms entry.
@@ -257,6 +258,7 @@ struct FFluid3DProgram
     FGuid NodeId;
     liberafx::gpu::Fluid3DSettings Settings;
     FLiberaGpuFieldSource FieldSource;
+    FLiberaGpuFluidField FluidField;
 };
 
 inline bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DProgram& program, FString& error)
@@ -272,13 +274,14 @@ inline bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DPr
         error = TEXT("Invalid Fluid3D program settings or World force lowering.");
         return false;
     }
-    return LiberaReadGpuFieldSource(object, program.FieldSource, error);
+    return LiberaReadGpuFieldSource(object, program.FieldSource, error) &&
+        LiberaReadGpuFluidField(object, program.Settings.width, program.Settings.height, program.Settings.depth, program.FluidField, error);
 }
 
 inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgram& program)
 {
     if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0) +
-        (object->HasField(TEXT("worldFieldIndices")) ? 1 : 0)) return false;
+        (object->HasField(TEXT("worldFieldIndices")) ? 1 : 0) + (object->HasField(TEXT("fieldGrid")) ? 1 : 0)) return false;
     TArray<int32> indices;
     if (!LiberaReadFluidWorldFieldIndices(object, indices)) return false;
     if (object->HasField(TEXT("automaticPlane")) && !object->TryGetBoolField(TEXT("automaticPlane"), program.bAutomaticPlane)) return false;
@@ -299,7 +302,8 @@ inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgra
         return false;
     program.NodeId = parsedNodeId;
     program.SizeScale = static_cast<float>(sizeScale);
-    return true;
+    auto error = FString{};
+    return LiberaReadGpuFluidField(object, program.Settings.width, program.Settings.height, 1, program.FluidField, error);
 }
 
 inline bool Finite(const FVector4& value)
@@ -553,6 +557,9 @@ struct FLiberaSpawnableRenderState::FImpl
     TArray<FLiberaScopedGpuDispatch> PendingGpuDispatches;
     // W6-3: GPU Field sources registered on the native host, and those seen this frame.
     TSet<uint32> GpuFieldSources, GpuFieldSourcesSeen, GpuFieldSourcesWithPoints;
+    // Fluid Field sources (field-kinds.md §7.1): registered, seen this frame, holding a read-back grid.
+    TSet<uint32> FluidFieldSources, FluidFieldSourcesSeen, FluidFieldSourcesWithFlow;
+    bool PublishFluidField(ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw);
     bool bGpuAdmissionClosed = false;
     bool bGpuFrameStaged = false;
     bool bGpuBoundaryOnlyStaged = false;

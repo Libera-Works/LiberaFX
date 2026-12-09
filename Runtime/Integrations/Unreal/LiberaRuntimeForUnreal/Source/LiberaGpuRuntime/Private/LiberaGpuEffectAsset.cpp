@@ -1,5 +1,6 @@
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectAssetDetail.h"
+#include "liberafx/gpu/LbFluidField.h"
 
 ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, const FString& bundleJson, FString& error)
 {
@@ -44,6 +45,48 @@ bool LiberaReadGpuFieldSource(const TSharedPtr<FJsonObject>& root, FLiberaGpuFie
     }
     output.Cell = float(cell);
     output.Slots = int32(slots);
+    return true;
+}
+
+bool LiberaReadGpuFluidField(const TSharedPtr<FJsonObject>& root, uint32 width, uint32 height, uint32 depth,
+    FLiberaGpuFluidField& output, FString& error)
+{
+    output = FLiberaGpuFluidField{};
+    if (!root->HasField(TEXT("fieldGrid"))) return true;
+    const TSharedPtr<FJsonObject>* object = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* tags = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* dims = nullptr;
+    auto factor = 0.0;
+    const auto expected = liberafx::gpu::fluidFieldFactor(width, height, depth);
+    const uint32 sizes[3] = {width, height, depth};
+    auto valid = root->TryGetObjectField(TEXT("fieldGrid"), object) && (*object)->Values.Num() == 3 &&
+        (*object)->TryGetArrayField(TEXT("tags"), tags) && !tags->IsEmpty() && tags->Num() <= 64 &&
+        (*object)->TryGetNumberField(TEXT("factor"), factor) && factor == double(expected) &&
+        (*object)->TryGetArrayField(TEXT("dims"), dims) && dims->Num() == 3;
+    for (auto axis = 0; valid && axis < 3; ++axis)
+    {
+        auto value = 0.0;
+        valid = (*dims)[axis].IsValid() && (*dims)[axis]->TryGetNumber(value) && value == double((sizes[axis] + expected - 1) / expected);
+        if (valid) output.Dims[axis] = int32(value);
+    }
+    if (!valid)
+    {
+        error = TEXT("Invalid Fluid Field grid: 1 to 64 tags and the fluid's coarse factor and cells.");
+        output = FLiberaGpuFluidField{};
+        return false;
+    }
+    for (const auto& tag : *tags)
+    {
+        auto text = FString{};
+        if (!tag.IsValid() || !tag->TryGetString(text) || text.IsEmpty() || text.Len() > 256)
+        {
+            error = TEXT("Invalid Fluid Field tag.");
+            output = FLiberaGpuFluidField{};
+            return false;
+        }
+        output.Tags.Add(MoveTemp(text));
+    }
+    output.Factor = int32(factor);
     return true;
 }
 

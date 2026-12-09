@@ -61,7 +61,10 @@
     { "name": "AdvectState", "threads": [4, 4, 4] },
     { "name": "Publish", "threads": [4, 4, 4] },
     { "name": "Output", "threads": [4, 4, 4] },
-    { "name": "Collect", "threads": [4, 4, 4] }
+    { "name": "Collect", "threads": [4, 4, 4] },
+    // Fluid Field (field-kinds.md §7.1): Read0 velocity, Read1 state; Write0 (the Divergence
+    // scratch) the coarse grid, one float4 per coarse cell (domain-axis velocity, density).
+    { "name": "FieldGrid", "threads": [4, 4, 4] }
   ],
   "profiles": {
     "compute": {

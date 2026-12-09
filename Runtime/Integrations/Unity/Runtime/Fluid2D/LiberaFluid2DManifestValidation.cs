@@ -14,6 +14,8 @@ namespace LiberaFx.Unity
     {
         internal readonly Dictionary<string, LiberaFxGeneratedGpuResource[]> generated = new Dictionary<string, LiberaFxGeneratedGpuResource[]>(StringComparer.Ordinal);
         internal readonly Dictionary<string, bool> automaticPlanes = new Dictionary<string, bool>(StringComparer.Ordinal);
+        // Fluid Field (field-kinds.md §7.1): each tagged Fluid 2D's coarse grid.
+        internal readonly Dictionary<string, LiberaFluidFieldGrid> fluidFields = new Dictionary<string, LiberaFluidFieldGrid>(StringComparer.Ordinal);
         internal readonly Dictionary<string, LiberaFluid2DModelParameters> models = new Dictionary<string, LiberaFluid2DModelParameters>(StringComparer.Ordinal);
         internal LiberaFxGeneratedRenderTexturePayload[] drawBindings = System.Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
         // Local Field: Fluid 2D producers of ancestor scopes, and the scopes above this one (nearest first, null = root).
@@ -246,6 +248,10 @@ namespace LiberaFx.Unity
                         value < -float.MaxValue || value > float.MaxValue)
                         throw new InvalidOperationException("Invalid fluid number: " + name);
                 ValidateSettingsBounds(settings, parameters);
+                if (fluid.TryGetValue("fieldGrid", out var gridValue))
+                    result.fluidFields.Add(fluidId, LiberaFluidFieldGrid.Read(Object(gridValue, "Fluid Field grid"), LiberaFluidFieldGrid.For2D(
+                        (int)(double)Required(settings, "width"), (int)(double)Required(settings, "height"),
+                        (double)Required(settings, "domainWidth"), (double)Required(settings, "domainHeight"))));
                 if (!(Required(settings, "sourceEnabled") is bool))
                     throw new InvalidOperationException("Invalid fluid sourceEnabled.");
                 var renderer = Object(Required(fluid, "renderer"), "fluid renderer");

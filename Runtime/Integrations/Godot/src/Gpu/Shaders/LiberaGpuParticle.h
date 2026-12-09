@@ -786,6 +786,36 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
+// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+{
+    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+    vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
+    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+        int(LiberaWorldFieldWord(header + 14u)));
+    uint cells = LiberaWorldFieldWord(header + 15u);
+    vec4 h = vec4(p, 1.0);
+    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    vec3 f = u - vec3(i0);
+   for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+    }
+    return sum;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
 LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
 {
@@ -961,7 +991,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            vec3 r = p - at;
+)LFX"
+R"LFX(            vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
@@ -995,8 +1026,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 worldForce = push;
             }
         }
-)LFX"
-R"LFX(        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -1152,6 +1182,25 @@ R"LFX(        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNea
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
+        float density = 0.0;
+       for (uint i = 0u; i < count; ++i)
+        {
+            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            density = max(density, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, density);
+    }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line.
     if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -1209,7 +1258,8 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
     }
-    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
@@ -1255,8 +1305,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
     if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-)LFX"
-R"LFX(        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
     if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
@@ -1476,7 +1525,8 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
-    else if (slot == 5u) p.positionAge.w = v.x;
+)LFX"
+R"LFX(    else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
     else if (slot == 9u) p.sizeRotation.w = v.x;
@@ -1521,8 +1571,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 29u: return textureLod(_FlowMap29,uv,float(0.0));
         case 30u: return textureLod(_FlowMap30,uv,float(0.0));
         case 31u: return textureLod(_FlowMap31,uv,float(0.0));
-)LFX"
-R"LFX(        case 32u: return textureLod(_FlowMap32,uv,float(0.0));
+        case 32u: return textureLod(_FlowMap32,uv,float(0.0));
         case 33u: return textureLod(_FlowMap33,uv,float(0.0));
         case 34u: return textureLod(_FlowMap34,uv,float(0.0));
         case 35u: return textureLod(_FlowMap35,uv,float(0.0));
@@ -1693,7 +1742,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
-    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
+)LFX"
+R"LFX(    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
@@ -1735,8 +1785,7 @@ uvec4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, vec3 posit
 // The recorded-frame trace (Trace: per slot passes, births; [2 * capacity] failure flags).
 bool LiberaGpuTraceAdmission(uint capacity)
 {
-)LFX"
-R"LFX(    return capacity != 0u && pc.TraceCount == capacity + 1u;
+    return capacity != 0u && pc.TraceCount == capacity + 1u;
 }
 void LiberaGpuTraceFail(uint capacity)
 {

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 338 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 339 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -60,7 +60,7 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (9)](#family-group-field)
+  - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Sets (6)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
@@ -3075,6 +3075,7 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
 - **Settings and defaults:**
+  - Write to World Field `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-fluid3d"></span>
@@ -3242,6 +3243,20 @@ This reference covers 338 built-in authoring definitions. Some typed variants ar
   - Exclude this effect `excludeSelf` (`bool`): `true`
   - Combine `combine` (`WorldFieldCombine`): Add (0) — Options: Add / Strongest / Weakest
   - Max fields `maxSources` (`int`): `64`
+
+<span id="node-worldfieldcollectfluids"></span>
+#### Collect Libera Fluids
+
+`WorldFieldCollectFluids` — Collects the Fluid 2D and Fluid 3D simulations of every Libera effect in the world whose tags match, each frame. A fluid joins when its Write to World Field is on; choose its tags with the Tags button. The engine reduces each fluid to a coarse grid (at most 64 cells an axis) on the GPU and reads it back asynchronously, so the Field is 2 to 3 frames late, and nothing is read back while no Field collects the fluid. In a World Field node, Velocity is the fluid's velocity (m/s), Force is Velocity x Strength, Influence is its density (up to 1), Inside is 1 inside a fluid's box and Count is how many fluids contain the point. Overlapping fluids add their velocities. A Fluid 2D is one coarse cell thick around its plane. Example: smoke tagged Smoke carries the CPU particles of another effect along.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Fluid"`
+  - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
+  - Strength `strength` (`float`): `1`
+  - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Max fluids `maxSources` (`int`): `4`
 
 <span id="node-worldfieldcollectparticles"></span>
 #### Collect Libera Particles

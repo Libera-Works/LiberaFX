@@ -34,6 +34,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 | **Primitive Field** | Puts a shape Field (sphere, box or capsule) into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
 | **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
 | **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags and velocity). See [Fields from the game](#fields-from-the-game). |
+| **Collect Libera Fluids** | Collects the Fluid 2D and Fluid 3D simulations of every effect whose tags match, so their flow can carry particles of other systems. See [Fluids as Fields](#fluids-as-fields). |
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
 
@@ -61,6 +62,21 @@ Example: an explosion is a Point with a negative Strength, Time **Burst** and en
 Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
 **Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that covers more than 32,768 cells does not linger, and a reader sees at most 64 cells (64 m) along each axis.
+
+## Fluids as Fields
+
+A Fluid 2D or Fluid 3D joins the World Field when its **Write to World Field** is on; choose its tags with the **Tags** button on the fluid node. A **Collect Libera Fluids** Field with matching tags then reads the fluid's flow:
+
+| Output | With Collect Libera Fluids |
+|---|---|
+| **Velocity** | The fluid's velocity there (m/s), in effect axes. |
+| **Force** | Velocity × **Strength**. Add it to a particle's Velocity to let the fluid carry it. |
+| **Influence** | The fluid's density there, up to 1. |
+| **Inside**, **Count** | 1 inside a fluid's box; how many fluids contain the point. |
+
+Overlapping fluids add their velocities. **Max fluids** (1 to 8, default 4) limits how many fluids one Field reads. A Fluid 2D is one coarse cell thick around its plane.
+
+The engine reduces each collected fluid to a coarse grid on the GPU (at most 64 cells along an axis and 32,768 in all) and reads it back without waiting, so the Field is 2 to 3 frames behind the fluid. A 64³ smoke becomes a 32³ grid, about 512 KB a frame. While no Field collects a fluid, nothing is reduced or read back. To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
 
 ## Field kinds: combine, formulas, lines and moving air
 
@@ -94,7 +110,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Distance**, **Direction**, **Nearest Point** | Where the nearest source is. |
 | **Count** | How many sources are within Radius. |
 | **Force** | The combined push of the collected Fields (and the lingering wind). Add it to Velocity to push particles. |
-| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. |
+| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. With Collect Libera Fluids: the fluid's velocity there. |
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
@@ -143,6 +159,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 ## Samples
 
 - `CpuRibbonGlow.lfxproj`: a blue stream tagged `Libera.Trail` is collected as a ribbon; sparks glow while they are near it.
+- `FieldFluidCarry.lfxproj`: a Fluid 3D smoke writes to the World Field as `Libera.Smoke`. **Wind** (Collect Libera Fluids, this effect included) reads its flow, and the CPU dust reads Wind as a force, so it rises and swirls with the smoke. Play it in an engine.
 - `FieldExplosion.lfxproj`: **Blast** pushes out for 0.15 s (Time **Burst**), pushes the game's rigid bodies once and lingers for 1.5 s. The dust reads every `Libera.Wind` Field through **Air**, so it keeps drifting after the blast.
 - `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.

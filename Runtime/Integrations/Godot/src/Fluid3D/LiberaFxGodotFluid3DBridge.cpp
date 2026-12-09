@@ -16,14 +16,14 @@ using liberafx::gpu::Fluid3DDispatch;
 using liberafx::gpu::Fluid3DField;
 using liberafx::gpu::Fluid3DPass;
 
-// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order, then Collect.
+// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order (Collect, then FieldGrid last).
 auto source(std::uint32_t kernel) noexcept -> const char*
 {
     namespace shaders = liberafx::gpu::shaders;
     static const char* const sources[kernelCount] = {
         shaders::fluid3DClear, shaders::fluid3DInitializeWater, shaders::fluid3DAdvectVelocity, shaders::fluid3DApplyForces,
         shaders::fluid3DDivergence, shaders::fluid3DJacobi, shaders::fluid3DProjectVelocity, shaders::fluid3DAdvectState,
-        shaders::fluid3DPublish, shaders::fluid3DOutput, shaders::fluid3DCollect};
+        shaders::fluid3DPublish, shaders::fluid3DOutput, shaders::fluid3DCollect, shaders::fluid3DFieldGrid};
     return kernel < kernelCount ? sources[kernel] : "";
 }
 
@@ -197,7 +197,8 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     }
     // Every set is made here: dispatches run on copies of Resources and only look sets up.
     const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
-    if (!uniformSet(resources, start).is_valid() || (resources.readback && !uniformSet(resources, collectDispatch).is_valid()))
+    if (!uniformSet(resources, start).is_valid() || (resources.readback && !uniformSet(resources, collectDispatch).is_valid()) ||
+        !uniformSet(resources, liberafx::gpu::fluid3DFieldGridDispatch).is_valid())
     {
         releaseOnRenderThread(resources);
         return fail(detail, "Godot could not create a Fluid 3D uniform set");
@@ -323,6 +324,30 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         if (!upload(frame.stepDelta)) { recordError("Could not upload the Fluid 3D constants"); return; }
         *resources.time += frame.stepDelta;
         if (!run(plan.passes.data(), plan.count)) return;
+    }
+    // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
+    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download.
+    if (resources.fluidField)
+    {
+        const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, gpu_detail::rowMajor(domainToEffect));
+        if (slot >= 0)
+        {
+            const auto& pass = liberafx::gpu::fluid3DFieldGridDispatch;
+            const auto& grid = resources.fluidField->config.grid;
+            const auto found = resources.sets.find(std::make_tuple(static_cast<int>(pass.read0), static_cast<int>(pass.read1),
+                static_cast<int>(pass.write0), static_cast<int>(pass.write1)));
+            const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
+            if (list >= 0)
+            {
+                device_->compute_list_bind_compute_pipeline(list, pipelines_[fieldGridKernel]);
+                device_->compute_list_bind_uniform_set(list, found->second, 0);
+                device_->compute_list_dispatch(list, groups(grid.dims[0]), groups(grid.dims[1]), groups(grid.dims[2]));
+                device_->compute_list_end();
+                gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField,
+                    resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)], slot);
+            }
+            else gpu_detail::abandonFluidFieldReadback(*resources.fluidField, slot);
+        }
     }
     // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
     if (!resources.readback) return;

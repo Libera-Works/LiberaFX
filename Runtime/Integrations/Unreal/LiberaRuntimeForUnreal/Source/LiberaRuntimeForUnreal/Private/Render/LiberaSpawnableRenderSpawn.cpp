@@ -90,7 +90,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         }
         const auto localToWorld = connected ? drawTransform : ownerMatrix;
         if (!gpu->SetFluid2D(fluid.Settings, fluid.SizeScale, localToWorld, visible, fluid.bAutomaticPlane, ownerMatrix) ||
-            !gpu->Play())
+            (fluid.FluidField.IsSource() && !gpu->SetFluidField(fluid.FluidField)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
     }
     for (const auto& volume : instance->Definition->Fluid3DPrograms)
@@ -108,7 +108,8 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             !ReadGpuDrawTransform(*instance->Definition, volume.NodeId, container, id, drawTransform, connected))
             return Fail(TEXT("GPU Fluid 3D Matrix binding is invalid."));
         if (!gpu->SetFluid3D(volume.Settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
-                volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) || !gpu->Play())
+                volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) ||
+            (volume.FluidField.IsSource() && !gpu->SetFluidField(volume.FluidField)) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
     }
     const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*

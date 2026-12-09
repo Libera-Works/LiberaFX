@@ -21,6 +21,7 @@ auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const cha
     case Fluid2DPass::ShallowWater: return shaders::fluid2DShallowWater;
     case Fluid2DPass::RenderFields: return shaders::fluid2DRenderFields;
     case Fluid2DPass::RenderColor: return shaders::fluid2DRenderColor;
+    case Fluid2DPass::FieldGrid: return shaders::fluid2DFieldGrid;
     }
     return "";
 }
@@ -472,6 +473,23 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         }
         resources.uniformSets.push_back(set);
     }
+    {
+        // Fluid Field: velocity and dye in, the coarse grid out into the Divergence scratch.
+        const auto& dispatch = liberafx::gpu::fluid2DFieldGridDispatch;
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, fieldRid(resources.fields, dispatch.read0, dummy_)));
+        bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
+        bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
+        bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
+        bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
+        bindings.append(bufferUniform(6, resources.uniforms));
+        bindings.append(imageUniform(4, resources.output));
+        resources.fieldGridSet = device_->uniform_set_create(bindings, shaders_[passIndex(Fluid2DPass::FieldGrid)], 0);
+        if (!resources.fieldGridSet.is_valid()) {
+            releaseOnRenderThread(resources);
+            return error(detail, "Could not bind the Fluid2D Field grid pass", Result::NotReady);
+        }
+    }
     if (settings.model == 1 || settings.model == 2)
     {
         const auto initialize = passIndex(Fluid2DPass::InitializeWater);
@@ -562,6 +580,23 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
         }
         device_->compute_list_end();
     }
+    // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
+    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download.
+    if (!resources.fluidField) return;
+    const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, gpu_detail::rowMajor(domainToEffect));
+    if (slot < 0) return;
+    const auto& grid = resources.fluidField->config.grid;
+    const auto list = resources.fieldGridSet.is_valid() ? device_->compute_list_begin() : -1;
+    if (list < 0) {
+        gpu_detail::abandonFluidFieldReadback(*resources.fluidField, slot);
+        return;
+    }
+    device_->compute_list_bind_compute_pipeline(list, pipelines_[passIndex(Fluid2DPass::FieldGrid)]);
+    device_->compute_list_bind_uniform_set(list, resources.fieldGridSet, 0);
+    device_->compute_list_dispatch(list, (grid.dims[0] + 7) / 8, (grid.dims[1] + 7) / 8, 1);
+    device_->compute_list_end();
+    gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField,
+        resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)], slot);
 }
 
 void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
@@ -576,6 +611,10 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
         }
     }
     resources.uniformSets.clear();
+    if (resources.fieldGridSet.is_valid() && device_->uniform_set_is_valid(resources.fieldGridSet)) {
+        device_->free_rid(resources.fieldGridSet);
+    }
+    resources.fieldGridSet = RID{};
     if (resources.colorOutput.is_valid())
     {
         device_->free_rid(resources.colorOutput); resources.colorOutput = RID{};

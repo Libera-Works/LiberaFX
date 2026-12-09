@@ -68,11 +68,11 @@ namespace LiberaFx.Unity
         // Fluid3DField order; Published holds two float4 per cell.
         internal const int Velocity = 0, VelocityScratch = 1, State = 2, StateScratch = 3, Divergence = 4, Pressure = 5,
             PressureScratch = 6, Published = 7, FieldCount = 8;
-        // Fluid3DPass order, then Collect (kernel names of the SDK module).
+        // Fluid3DPass order: ..., Output, Collect, FieldGrid (kernel names of the SDK module).
         internal const int Clear = 0, InitializeWater = 1, AdvectVelocity = 2, ApplyForces = 3, DivergencePass = 4, Jacobi = 5,
-            ProjectVelocity = 6, AdvectState = 7, Publish = 8, Output = 9, Collect = 10;
+            ProjectVelocity = 6, AdvectState = 7, Publish = 8, Output = 9, Collect = 10, FieldGrid = 11;
         internal static readonly string[] Kernels =
-            { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect" };
+            { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid" };
 
         /// <summary>The passes of one substep as (pass, read0, read1, write0, write1), -1 = none.</summary>
         internal int[][] Plan()
@@ -161,6 +161,7 @@ namespace LiberaFx.Unity
         internal string nodeId;
         internal LiberaFluid3DSettings settings;
         internal LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
+        internal LiberaFluidFieldGrid fluidField; // null: not a Fluid Field source
     }
 
     internal sealed class LiberaFxPreparedFluid3DProgram
@@ -169,5 +170,6 @@ namespace LiberaFx.Unity
         internal LiberaFluid3DSettings settings;
         internal byte[][] drawMatrixRowNodeBytes;
         internal LiberaGpuFieldSourcePayload fieldSource;
+        internal LiberaFluidFieldGrid fluidField;
     }
 }

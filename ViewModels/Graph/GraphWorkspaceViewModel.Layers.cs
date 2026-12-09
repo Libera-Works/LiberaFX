@@ -327,12 +327,23 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(EffectTags));
     }
 
-    // W6-3: the "GPU 読み戻し" badge of a Collect Libera Particles node (world-layers.md §11).
+    // W6-3: the "GPU 読み戻し" badge of a Collect Libera Particles node (world-layers.md §11), and of a
+    // Collect Libera Fluids node (field-kinds.md §7.1).
     public string FieldReadbackSummary(GraphNodeViewModel node)
     {
         var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
             node.BaseDefinition.PortCategory, Parameters: node.Parameters);
-        var systems = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector).Count;
+        var sources = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector);
+        if (collector.Kind.Value == "WorldFieldCollectFluids")
+        {
+            const int low = LiberaFx.Services.Gpu.GpuFluidField.MinimumLatencyFrames, high = LiberaFx.Services.Gpu.GpuFluidField.MaximumLatencyFrames;
+            var fluidKilobytes = Math.Round(sources.Sum(LiberaFx.Services.Gpu.GpuFluidField.TransferBytesOf) / 1024.0, 1);
+            return sources.Count == 0
+                ? LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.FluidReadback.Hint", low, high,
+                    LiberaFx.Services.Gpu.GpuFluidField.MaxCells * LiberaFx.Services.Gpu.GpuFluidField.CellBytes / 1024)
+                : LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.FluidReadback.Badge", low, high, fluidKilobytes, sources.Count);
+        }
+        var systems = sources.Count;
         var kilobytes = Math.Round(LiberaFx.Services.Gpu.GpuFieldReadback.TransferBytes / 1024.0 * Math.Max(systems, 1), 1);
         return systems == 0
             ? LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.Readback.Hint", LiberaFx.Services.Gpu.GpuFieldReadback.MinimumLatencyFrames,

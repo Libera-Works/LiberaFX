@@ -3,7 +3,7 @@
 #include "LiberaGpuState.h"
 
 void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double delta, const TArray<uint32>* worldFieldWords,
-    FLiberaGpuFieldReadback* readback, const TCHAR* profileName)
+    FLiberaGpuFieldReadback* readback, const TCHAR* profileName, FLiberaGpuFluidFieldReadback* fluidField)
 {
     using namespace liberafx::gpu;
     auto frame = Fluid3DFrame{};
@@ -11,12 +11,12 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
     if (!makeFluid3DFrame(Settings, delta, frame) || !makeFluid3DPlan(Settings, plan)) return;
     DiscardedDelta += frame.discardedDelta;
     FRDGBuilder graph(commandList);
-    AddPasses(graph, frame, plan, worldFieldWords, readback);
+    AddPasses(graph, frame, plan, worldFieldWords, readback, fluidField);
     graph.Execute();
 }
 
 void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, const liberafx::gpu::Fluid3DPlan& plan,
-    const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback)
+    const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, FLiberaGpuFluidFieldReadback* fluidField)
 {
     using namespace liberafx::gpu;
     RDG_EVENT_SCOPE(graph, "LiberaFluid3D");
@@ -131,6 +131,20 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
             parameters->LiberaFluid3DCells = graph.CreateUAV(table);
             AddLiberaFluid3DKernel<FLiberaFluid3DCollectCS>(graph, parameters, groups, TEXT("Collect"));
             readback->Enqueue(graph, free, table);
+        }
+    }
+    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, then its async copy.
+    if (fluidField)
+    {
+        const auto free = fluidField->BeginStep();
+        if (free >= 0)
+        {
+            auto* parameters = parametersFor(fluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
+            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parameters, groups, TEXT("FieldGrid"));
+            auto matrix = std::array<double, 16>{};
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
+            fluidField->Enqueue(graph, free, fields[int32(Fluid3DField::Divergence)], matrix);
         }
     }
     for (auto index = 0; index < fluid3DFieldCount; ++index)

@@ -68,6 +68,8 @@ public:
     auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluidFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result;
+    // Fluid Field sources (field-kinds.md §7.1): kind, tag, grids received, newest fastest cell.
+    void testFluidFields(godot::Array& out) const;
     auto testDisableFluidSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetFluidPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;
     auto testSetFluidDrawMatrix(const godot::PackedFloat64Array& values,

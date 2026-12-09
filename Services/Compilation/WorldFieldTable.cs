@@ -10,7 +10,9 @@ namespace LiberaFx.Services.Compilation;
 // by name and lower to its index.
 // Field kinds (docs/design/field-kinds.md): Composite, Procedural and Simulation are rows of their own;
 // a Derived Field lowers to a self-only Collect Libera Particles ribbon.
-public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4, Composite = 5, Procedural = 6, Simulation = 7 }
+public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4, Composite = 5, Procedural = 6, Simulation = 7,
+    // Fluid Field (field-kinds.md §7.1): tagged Fluid 2D / 3D velocity and density grids, read back from the GPU.
+    CollectFluids = 8 }
 
 // Published Fields (world-layers.md §4.6) and how readers combine them (package v8).
 // Primitive Field (docs/design/field-kinds.md): a point (sphere), box or capsule core (a segment along the
@@ -127,6 +129,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 "WorldFieldPublishAttractor" => WorldFieldKind.PublishAttractor,
                 "WorldFieldCollectFields" => WorldFieldKind.CollectFields,
                 "WorldFieldCollectExternal" => WorldFieldKind.CollectExternal,
+                "WorldFieldCollectFluids" => WorldFieldKind.CollectFluids,
                 _ => (WorldFieldKind)0
             };
             if (kind == 0) continue;
@@ -142,9 +145,16 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
             var strength = Number(node, "strength", 1);
             if (!double.IsFinite(strength)) throw new InvalidDataException($"Field '{name}' Strength must be finite.");
-            var max = Number(node, "maxSources", kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal ? 64 : 4096);
+            var max = Number(node, "maxSources", kind switch
+            {
+                WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal => 64,
+                WorldFieldKind.CollectFluids => 4,
+                _ => 4096
+            });
             if (max is < 1 or > 1_000_000 || Math.Truncate(max) != max)
                 throw new InvalidDataException($"Field '{name}' maximum must be a whole number from 1 to 1000000.");
+            if (kind == WorldFieldKind.CollectFluids && max > MaxFluids)
+                throw new InvalidDataException($"Field '{name}' Max fluids must be 1 to {MaxFluids}.");
             var offset = Vector(node, "offset");
             var shape = (int)Number(node, "shape", 0);
             if (shape is < 0 or > 1 || (shape == 1 && kind != WorldFieldKind.CollectParticles))

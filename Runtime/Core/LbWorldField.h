@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -30,6 +31,9 @@ enum class Kind : std::uint8_t
     Composite = 5,  // other Fields of the table combined: first, then each step folds one more in
     Procedural = 6, // a formula of the position: noise, a gradient between two points, or radial
     Simulation = 7, // a velocity grid the consumer steps every bind (advected, diffused; Fluid also projects)
+    // Fluid Field (field-kinds.md §7.1): the coarse velocity and density grids the engines read back from
+    // tagged Fluid 2D / 3D simulations, matched by tags like Collect Libera Particles.
+    CollectFluids = 8,
 };
 
 enum class CompositeOp : std::uint8_t
@@ -224,6 +228,20 @@ struct Attractor final
     const Definition *definition = nullptr;
 };
 
+// A tagged engine fluid this frame (§7.1): a coarse grid, cell centers at grid coordinates i + 0.5.
+// cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest.
+struct Fluid final
+{
+    std::uintptr_t instance = 0;
+    std::vector<std::string> tags;
+    Matrix worldToGrid = kIdentity; // world position -> continuous grid coordinates (0..dims)
+    std::array<std::int64_t, 3> dims{};
+    std::vector<float> cells;
+    bool *collected = nullptr; // set when a Collect Libera Fluids definition took it in a bind
+};
+inline constexpr std::uint32_t kMaxFluidsPerField = 8;
+inline constexpr std::int64_t kMaxFluidCells = 32768, kMaxFluidAxisCells = 64;
+
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
 struct External final
 {
@@ -293,6 +311,8 @@ struct Binding final
     double frequency = 0.5, speed = 0.2, falloff = 1;
     std::uint32_t octaves = 2, seed = 0;
     // Simulation: the velocity grid as the linger block above (lingerOrigin / lingerCell / lingerDims / linger).
+    // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive).
+    std::vector<std::shared_ptr<const Fluid>> fluids;
 };
 
 inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;
@@ -387,6 +407,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
+//   CollectFluids: 4 fluid count, 5 fluid headers (16 words each: world-to-grid rows 0..2 as 12 floats,
+//     dims.xyz, cells offset), 19 strength; cells 4 floats each (world velocity xyz, density).
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0
@@ -468,6 +490,8 @@ class Frame final
                       bool firstBurst = false);
     // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
     void addExternal(const std::vector<std::string> &tags, const External &shape);
+    // A tagged engine fluid (§7.1), already in world space.
+    void addFluid(std::shared_ptr<const Fluid> fluid);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
     // definitions that remember.
@@ -491,6 +515,7 @@ class Frame final
     std::vector<SourceSet> sources_;
     std::vector<Attractor> attractors_;
     std::vector<External> externals_;
+    std::vector<std::shared_ptr<const Fluid>> fluids_;
     std::vector<PhysicsEvent> physics_;
     // Published tags are copied: the engine may query after an instance is gone.
     std::deque<std::vector<std::string>> tagStore_;

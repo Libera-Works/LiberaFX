@@ -173,7 +173,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
         TestTrue(FString::Printf(TEXT("%s velocity moves"), name), after.MaxSpeed > 1.e-3);
 
         const auto is = [name](const TCHAR* sample) { return FCString::Strcmp(name, sample) == 0; };
-        if (is(TEXT("Fluid3DSmoke")) || is(TEXT("Fluid3DParticles")) || is(TEXT("Fluid3DWorldField")))
+        if (is(TEXT("Fluid3DSmoke")) || is(TEXT("Fluid3DParticles")) || is(TEXT("Fluid3DWorldField")) || is(TEXT("FieldFluidCarry")))
         {
             TestTrue(FString::Printf(TEXT("%s source injects density"), name), after.Density > 1.e-3);
             if (is(TEXT("Fluid3DSmoke")))
@@ -233,8 +233,19 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
         }
         else
         {
-            TestEqual(FString::Printf(TEXT("%s without tags never reads back"), name), volumes[0]->GetFieldPointDeliveries(), 0);
+            TestEqual(FString::Printf(TEXT("%s without a Collect Libera Particles never reads points back"), name),
+                volumes[0]->GetFieldPointDeliveries(), 0);
         }
+        // Fluid Field (field-kinds.md §7.1): Wind collects the smoke, so its coarse grid is read back.
+        if (is(TEXT("FieldFluidCarry")))
+        {
+            AddInfo(FString::Printf(TEXT("Fluid Field readback: %d deliveries, newest max speed %.3f m/s"),
+                volumes[0]->GetFluidFieldDeliveries(), volumes[0]->GetLastFluidFieldSpeed()));
+            TestTrue(TEXT("The tagged smoke's grid arrives for Collect Libera Fluids"), volumes[0]->GetFluidFieldDeliveries() > 0);
+            TestTrue(TEXT("The read-back grid carries the smoke's flow"), volumes[0]->GetLastFluidFieldSpeed() > 1.e-3f);
+        }
+        else TestEqual(FString::Printf(TEXT("%s without a Collect Libera Fluids never reads its grid back"), name),
+            volumes[0]->GetFluidFieldDeliveries(), 0);
         auto covered = 0;
         if (TestTrue(FString::Printf(TEXT("%s volume draws"), name), volumes[0]->VerifyFluid3DFramebuffer(covered, report)))
             TestTrue(FString::Printf(TEXT("%s volume covers pixels"), name), covered > 0);
@@ -261,6 +272,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
     success &= runSample(TEXT("Fluid3DWater"));
     success &= runSample(TEXT("Fluid3DParticles"));
     success &= runSample(TEXT("Fluid3DWorldField"));
+    success &= runSample(TEXT("FieldFluidCarry"));
     world->DestroyWorld(false);
     return success && !HasAnyErrors();
 }

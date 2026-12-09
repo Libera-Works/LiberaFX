@@ -28,6 +28,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuFieldReducePipeline fieldReducePipeline; // Created only when a program is a World Field source.
     // Main thread: GPU Field sources handed to the host, and those that currently have points.
     std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;
+    FluidFieldHandOff fluidFieldHandOff; // Fluid Field sources (field-kinds.md §7.1)
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;

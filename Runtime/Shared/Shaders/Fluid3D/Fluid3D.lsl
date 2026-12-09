@@ -492,6 +492,45 @@ void OutputMain(uint3 id)
         model == 2u ? state.w : 0.0, 0.0));
 }
 
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis at most
+// 64 cells and the grid at most 32768 (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor()
+{
+    int3 n = LiberaFluid3DSize();
+    LIBERA_LOOP for (int f = 1; f < 1024; ++f)
+    {
+        int3 c = (n + int3(f - 1, f - 1, f - 1)) / f;
+        if (c.x <= 64 && c.y <= 64 && c.z <= 64 && c.x * c.y * c.z <= 32768) return uint(f);
+    }
+    return 1024u;
+}
+
+// Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
+// cells (domain-axis velocity, density), at index x + cx * (y + cy * z).
+void FieldGridMain(uint3 id)
+{
+    int f = int(LiberaFluid3DFieldFactor());
+    int3 n = LiberaFluid3DSize();
+    int3 coarse = (n + int3(f - 1, f - 1, f - 1)) / f;
+    int3 c = int3(id);
+    if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
+    float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    float count = 0.0;
+    LIBERA_LOOP for (int z = 0; z < f; ++z)
+        LIBERA_LOOP for (int y = 0; y < f; ++y)
+            LIBERA_LOOP for (int x = 0; x < f; ++x)
+            {
+                int3 cell = c * f + int3(x, y, z);
+                if (!LiberaFluid3DInside(cell)) continue;
+                uint index = LiberaFluid3DIndex(cell);
+                sum += float4(LIBERA_LOAD(Read0, index).xyz, LiberaFluid3DDensity(LIBERA_LOAD(Read1, index)));
+                count += 1.0;
+            }
+    float4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    LIBERA_STORE(Write0, uint(c.x + coarse.x * (c.y + coarse.y * c.z)), finite ? mean : float4(0.0, 0.0, 0.0, 0.0));
+}
+
 // Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 // effect-space centre (Cell units, ±512 cells around the effect origin).
 void CollectMain(uint3 id)

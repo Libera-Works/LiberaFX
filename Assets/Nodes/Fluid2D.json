@@ -19,6 +19,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     {
       "id": "gpuState",
       "name": "Fluid workspace",

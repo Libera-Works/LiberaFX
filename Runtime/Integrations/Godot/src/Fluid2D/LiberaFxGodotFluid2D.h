@@ -2,6 +2,8 @@
 
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/gpu/LbFluid2D.h"
+#include "LiberaFxGodotFluidFieldReadback.h"
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
@@ -49,6 +51,8 @@ struct Fluid2DProgram final {
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
     bool automaticPlane = true;
+    // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
+    gpu_detail::FluidFieldConfig fluidField;
 };
 
 struct Fluid2DTemplate final {
@@ -72,7 +76,11 @@ public:
         GeneratorInstanceId instance, bool fields = false, bool straight = false) const -> godot::Ref<godot::Texture2D>;
     auto fieldMapping(const FluidNodeId& node, const FluidNodeId& container, GeneratorInstanceId instance,
         const godot::Transform3D& consumerToWorld, std::array<godot::Vector4, 4>& mapping, godot::String& error) const -> Result;
+    // Fluid Field sources: each tagged fluid's coarse grid downloads.
+    auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+    // Each Fluid Field source: kind, first tag, grids received and the newest grid's fastest cell.
+    void testFluidFields(godot::Array& out) const;
     auto testReadFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testDisableSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;

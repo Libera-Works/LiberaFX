@@ -44,7 +44,8 @@ public static class GpuFieldReadback
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
         {
-            if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Fluid2D is null)
+            // GPU particles, Fluid 2D and Fluid 3D (their coarse grids, field-kinds.md §7.1).
+            if (node.KindDomain == "GpuParticle")
             {
                 var tags = table.SystemTags(node);
                 if (tags.Count == 0) return node;
@@ -68,11 +69,13 @@ public static class GpuFieldReadback
 
     /// <summary>
     /// Editor badge of a Collect Libera Particles node: the GPU particle systems of this document it would
-    /// read back (other effects' GPU systems also count at run time).
+    /// read back (other effects' GPU systems also count at run time). For a Collect Libera Fluids node: the
+    /// Fluid 2D / 3D nodes of this document whose coarse grids it would read back (field-kinds.md §7.1).
     /// </summary>
     public static IReadOnlyList<GraphNodeSnapshot> Sources(GraphSnapshot root, GraphNodeSnapshot collector)
     {
-        if (collector.Kind.Value != "WorldFieldCollectParticles") return [];
+        var fluids = collector.Kind.Value == "WorldFieldCollectFluids";
+        if (!fluids && collector.Kind.Value != "WorldFieldCollectParticles") return [];
         var table = WorldFieldTable.Empty;
         try { table = WorldFieldTable.Extract(root) with { Fields = [] }; } catch (InvalidDataException) { }
         var mode = collector.Parameters?.FirstOrDefault(parameter => parameter.Id == "queryMode")?.Value is { ValueKind: JsonValueKind.Number } m
@@ -87,7 +90,7 @@ public static class GpuFieldReadback
             foreach (var node in graph.Nodes)
             {
                 if (GraphLayers.IsLayer(node.Kind)) continue;
-                if (node.KindDomain == "GpuParticle")
+                if (node.KindDomain == "GpuParticle" && (!fluids || node.Kind.Value is "Fluid2D" or "Fluid3D"))
                 {
                     IReadOnlyList<string> tags;
                     try { tags = table.SystemTags(node); } catch (InvalidDataException) { continue; }

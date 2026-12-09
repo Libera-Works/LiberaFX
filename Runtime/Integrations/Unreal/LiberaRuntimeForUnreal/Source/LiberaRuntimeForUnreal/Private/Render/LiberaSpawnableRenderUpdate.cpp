@@ -477,6 +477,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (Owner.SetGpuFieldSourceDrawMatrix(source, fieldDraw) != ELiberaRuntimeResult::Ok)
                     return Fail(TEXT("Cannot place GPU particles in the World Field."));
             }
+            if (gpu->GetFluidField())
+            {
+                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
+                uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
+                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
+                if (!PublishFluidField(*gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw)) return false;
+            }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
@@ -552,6 +559,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     GpuFieldSources = GpuFieldSources.Intersect(GpuFieldSourcesSeen);
     GpuFieldSourcesWithPoints = GpuFieldSourcesWithPoints.Intersect(GpuFieldSourcesSeen);
     GpuFieldSourcesSeen.Reset();
+    for (const auto source : FluidFieldSources)
+        if (!FluidFieldSourcesSeen.Contains(source))
+            Owner.SetFluidFieldSource(source, {}, nullptr, nullptr, nullptr, nullptr, nullptr); // the fluid's instance is gone
+    FluidFieldSources = FluidFieldSources.Intersect(FluidFieldSourcesSeen);
+    FluidFieldSourcesWithFlow = FluidFieldSourcesWithFlow.Intersect(FluidFieldSourcesSeen);
+    FluidFieldSourcesSeen.Reset();
     bGpuBoundaryOnlyStaged = boundaryOnly;
     if (!ValidatePendingGpuDispatches())
     {

@@ -159,6 +159,17 @@ public:
     // at 3, 7, 11, effect space; null = identity). Kept until the source is removed. Effect world is
     // the World Field's space: nothing places an effect implicitly.
     Result setGpuFieldSourceDrawMatrix(std::uint32_t source, const double* values);
+    // Fluid Field (field-kinds.md §7.1): engine fluid `source`'s coarse grid, read back from the GPU.
+    // domainToEffect maps the fluid's domain metres to effect world (row-major, column vectors); the
+    // grid fills [boxMin, boxMin + boxSize] in domain metres with dims cells (each axis 1..64, at most
+    // 32768); cells are 4 floats a cell (velocity along the domain axes in m/s, density), x fastest.
+    // Owner thread, between advances; replaces the previous grid. tagCount == 0 removes the source.
+    Result setFluidFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
+        const double* domainToEffect, const double* boxMin, const double* boxSize, const std::uint32_t* dims,
+        const float* cells);
+    // Whether a Collect Libera Fluids Field took fluid source `source` in the last advance. Engines
+    // reduce and read back only while this is true (and once to find out).
+    [[nodiscard]] bool fluidFieldSourceCollected(std::uint32_t source) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

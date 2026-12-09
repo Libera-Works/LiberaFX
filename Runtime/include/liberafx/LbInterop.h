@@ -377,6 +377,20 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gp
    advance (engines reduce and read back only then). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_field_source_collected(
     LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+/* Fluid Field (docs/design/field-kinds.md 7.1): engine fluid `source` (engine-chosen id) as a World
+   Field source with tagCount UTF-8 tags. domainToEffect: 16 doubles, row-major with column vectors,
+   the fluid's domain metres to effect world. The grid fills [boxMin, boxMin + boxSize] (3 doubles
+   each, domain metres) with dims[3] cells (each 1..64, at most 32768 in all); cells holds 4 floats a
+   cell (velocity along the domain axes in m/s, density), x fastest. tagCount 0 removes the source.
+   Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
+    LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
+    const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
+    const float* cells);
+/* *collected = 1 when a Collect Libera Fluids Field took fluid source `source` in the last advance
+   (engines reduce and read back only then). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collected(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_timing(

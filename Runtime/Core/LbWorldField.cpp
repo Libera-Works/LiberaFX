@@ -1,4 +1,5 @@
 #include "LbWorldField.h"
+#include "LbWorldFieldFluids.h"
 #include "LbWorldFieldKinds.h"
 #include "LbWorldFieldInternal.h"
 #include "liberafx/math/LbMatrixMath.h"
@@ -55,6 +56,7 @@ void Frame::clear() noexcept
     sources_.clear();
     attractors_.clear();
     externals_.clear();
+    fluids_.clear();
     physics_.clear();
     tagStore_.clear();
     linger_ = nullptr;
@@ -160,6 +162,11 @@ void Frame::addExternal(const std::vector<std::string> &tags, const External &sh
 {
     externals_.push_back(shape);
     externals_.back().tags = &tags;
+}
+
+void Frame::addFluid(std::shared_ptr<const Fluid> fluid)
+{
+    if (fluid) fluids_.push_back(std::move(fluid));
 }
 
 double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept
@@ -460,6 +467,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             binding.steps = definition.steps;
         }
         else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, world, binding);
+        else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, binding);
         else if (definition.kind == Kind::Simulation)
         {
             double offset[3] = {definition.offset[0], definition.offset[1], definition.offset[2]}, center[3];
@@ -633,6 +641,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 14] = bits(binding.speed);
             out[base + 15] = bits(binding.falloff);
         }
+        else if (binding.kind == Kind::CollectFluids) detail::packFluids(binding, out, base);
         else if (binding.kind == Kind::CollectExternal)
         {
             auto shapes = std::vector<float>{};
@@ -961,6 +970,12 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     {
         double worldVelocity[3]{};
         detail::sampleSimulation(binding, p, result, worldDirection, worldForce, worldVelocity);
+        transformVector(view.inverse, worldVelocity, result.velocity);
+    }
+    else if (binding.kind == Kind::CollectFluids)
+    {
+        double worldVelocity[3]{};
+        detail::sampleFluids(binding, p, result, worldDirection, worldForce, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
     else if (binding.kind == Kind::CollectExternal)

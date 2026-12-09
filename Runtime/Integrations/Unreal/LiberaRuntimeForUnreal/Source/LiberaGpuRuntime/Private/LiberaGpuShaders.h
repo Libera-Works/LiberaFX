@@ -54,6 +54,7 @@
 #include "ShaderCompilerCore.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/gpu/LbFluidField.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 #include "liberafx/gpu/LbGpuVerificationHost.h"
@@ -249,6 +250,7 @@ LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidInitializeWaterCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidShallowWaterCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderFieldsCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderColorCS)
+LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFieldGridCS)
 
 #undef LIBERA_DECLARE_FLUID_SHADER
 #undef LIBERA_FLUID_PARAMETERS

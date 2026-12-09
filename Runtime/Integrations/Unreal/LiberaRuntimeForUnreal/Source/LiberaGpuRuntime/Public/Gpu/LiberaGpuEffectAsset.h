@@ -168,6 +168,22 @@ class FJsonObject;
 // programs and Fluid 3D programs so both accept the same bounds.
 LIBERAGPURUNTIME_API bool LiberaReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLiberaGpuFieldSource& output, FString& error);
 
+// Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera
+// Fluids (GpuFluidField). While a Field takes the tags, the FieldGrid kernel reduces the simulation into
+// its Divergence scratch and the grid is read back asynchronously.
+struct FLiberaGpuFluidField
+{
+    TArray<FString> Tags;
+    int32 Factor = 0; // 0: not a source
+    FIntVector Dims = FIntVector(1, 1, 1);
+    bool IsSource() const { return Factor > 0 && !Tags.IsEmpty(); }
+    int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
+};
+// Reads `owner.fieldGrid` when present; the factor and dims must be those of the fluid's grid
+// (liberafx::gpu::fluidFieldFactor over width x height x depth, depth 1 for Fluid 2D).
+LIBERAGPURUNTIME_API bool LiberaReadGpuFluidField(const TSharedPtr<FJsonObject>& owner, uint32 width, uint32 height, uint32 depth,
+    FLiberaGpuFluidField& output, FString& error);
+
 // GPU container snapshot kinds: GPU Particle, and the Fluid 2D / Fluid 3D node kinds (#82). Older
 // packages carry Fluid 2D as a GpuParticle with a fluid2D marker.
 inline bool LiberaIsGpuSnapshotKind(const FString& kind)

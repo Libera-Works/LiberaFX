@@ -102,7 +102,7 @@ What each kind does, how to chain Composites, and the limits of the Simulation g
 [Samples to start from](fields.md#field-kinds-combine-formulas-lines-and-moving-air)
 {: .doc-card-title}
 
-FieldNoiseSphere (turbulence inside a ball), FieldVortexPuff (a puff of air that becomes a vortex ring) and FieldWebLines (particles that cling to lines).
+FieldNoiseSphere (turbulence inside a ball), FieldVortexPuff (a puff of air that becomes a vortex ring), FieldWebLines (particles that cling to lines) and FieldFluidCarry (smoke that carries another system's dust).
 {: .doc-card-desc}
 
 </div>

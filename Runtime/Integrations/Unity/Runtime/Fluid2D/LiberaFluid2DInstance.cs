@@ -13,19 +13,20 @@ namespace LiberaFx.Unity
             "Clear", "AdvectVelocity", "ApplyForces",
             "Divergence", "Jacobi", "ProjectVelocity",
             "AdvectDye", "Publish", "RenderDye",
-            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor"
+            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid"
         };
+        private const int FieldGridPass = 13, DivergenceField = 4;
         private readonly LiberaFluid2DSettings settings;
         private readonly float sizeScale;
         private readonly Transform owner;
         private readonly byte[][] drawRows;
-        private readonly int[] kernels = new int[13];
+        private readonly int[] kernels = new int[14];
         private readonly Vector4[] forceUniforms = new Vector4[25];
         // World forces: [0..3] entries, [4..6] domain metres to effect rows, [7..8] effect to domain rows.
         private readonly Vector4[] worldForceUniforms = new Vector4[9];
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
-        private Matrix4x4 effectToWorld = Matrix4x4.identity;
+        private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         private double simulationTime;
         private readonly LiberaFxRenderStatisticsCounter memoryCounter;
         private long reservedBytes;
@@ -45,6 +46,8 @@ namespace LiberaFx.Unity
         internal RenderTexture ColorOutput => colorOutput;
         internal double DiscardedDelta { get; private set; }
         internal int LastSubsteps { get; private set; }
+        // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
+        internal LiberaFluidFieldReadback FluidField { get; private set; }
 
         internal static ComputeShader ValidateAssets()
         {
@@ -80,6 +83,7 @@ namespace LiberaFx.Unity
             sizeScale = prepared.sizeScale;
             drawRows = prepared.drawMatrixRowNodeBytes;
             settings.Validate();
+            if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
             forceUniforms[0].x = settings.forces?.Length ?? 0;
             for (var index = 0; index < (settings.forces?.Length ?? 0); index++)
             {
@@ -227,6 +231,14 @@ namespace LiberaFx.Unity
                 Dispatch(11, 0, 2, -1, -1);
                 Dispatch(12, 2, -1, -1, -1);
             }
+            // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
+            // scratch (rewritten by the next step's Divergence pass), then its download.
+            if (FluidField != null && FluidField.Begin())
+            {
+                var grid = FluidField.Grid;
+                Dispatch(FieldGridPass, 0, 2, DivergenceField, -1, (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
+                FluidField.Finish(buffers[DivergenceField], domainToEffect);
+            }
         }
 
         private void Uniforms(float delta)
@@ -271,7 +283,8 @@ namespace LiberaFx.Unity
             domain.SetColumn(0, new Vector4(sizeScale, 0, 0, 0));
             domain.SetColumn(1, settings.ModelId == 2 ? new Vector4(0, 0, sizeScale, 0) : new Vector4(0, sizeScale, 0, 0));
             domain.SetColumn(2, settings.ModelId == 2 ? new Vector4(0, sizeScale, 0, 0) : new Vector4(0, 0, sizeScale, 0));
-            var domainToEffect = effectToWorld.inverse * sourceToWorld * domain;
+            domainToEffect = effectToWorld.inverse * sourceToWorld * domain;
+            FluidField?.Place(domainToEffect);
             for (var row = 0; row < 3; row++) worldForceUniforms[4 + row] = domainToEffect.GetRow(row);
             var determinant = domainToEffect.determinant;
             if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12f)
@@ -284,7 +297,7 @@ namespace LiberaFx.Unity
             worldForceUniforms[8] = inverse.GetRow(1); worldForceUniforms[8].w = 0;
         }
 
-        private void Dispatch(int pass, int read0, int read1, int write0, int write1)
+        private void Dispatch(int pass, int read0, int read1, int write0, int write1, int groupsX = 0, int groupsY = 0)
         {
             var kernel = kernels[pass];
             if (read0 >= 0) compute.SetBuffer(kernel, "_Read0", buffers[read0]);
@@ -295,7 +308,7 @@ namespace LiberaFx.Unity
             if (pass == 8) compute.SetTexture(kernel, "_Output", output);
             if (pass == 11) compute.SetTexture(kernel, "_Output", fieldOutput);
             if (pass == 12) compute.SetTexture(kernel, "_Output", colorOutput);
-            compute.Dispatch(kernel, (settings.width + 7) / 8, (settings.height + 7) / 8, 1);
+            compute.Dispatch(kernel, groupsX > 0 ? groupsX : (settings.width + 7) / 8, groupsY > 0 ? groupsY : (settings.height + 7) / 8, 1);
         }
 
         // placement: the fluid domain to Unity world (the coordinate basis times the Draw Matrix, identity when
@@ -366,6 +379,8 @@ namespace LiberaFx.Unity
         {
             if (disposed) return;
             disposed = true;
+            FluidField?.Dispose();
+            FluidField = null;
             submission?.Dispose();
             submission = null;
             var oldBuffers = buffers; var oldOutput = output; var oldFieldOutput = fieldOutput; var oldColorOutput = colorOutput; var oldMesh = mesh;

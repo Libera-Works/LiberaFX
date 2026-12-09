@@ -163,7 +163,7 @@ namespace LiberaFx.Unity
                     {
                         nodeId = program.nodeId, settings = program.settings,
                         sizeScale = program.renderer.sizeScale, automaticPlane = program.automaticPlane,
-                        drawMatrixRowNodeBytes = transform?.rowNodeBytes
+                        drawMatrixRowNodeBytes = transform?.rowNodeBytes, fluidField = program.fluidField
                     };
                 }).ToArray(),
                 fluid3DPrograms = volumePrograms.Select(program =>
@@ -171,7 +171,7 @@ namespace LiberaFx.Unity
                     transforms.TryGetValue(program.nodeId, out var transform);
                     return new LiberaFxPreparedFluid3DProgram
                     {
-                        nodeId = program.nodeId, settings = program.settings, fieldSource = program.fieldSource,
+                        nodeId = program.nodeId, settings = program.settings, fieldSource = program.fieldSource, fluidField = program.fluidField,
                         drawMatrixRowNodeBytes = transform?.rowNodeBytes
                     };
                 }).ToArray()

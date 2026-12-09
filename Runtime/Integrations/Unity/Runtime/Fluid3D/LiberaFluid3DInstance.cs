@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
         int worldFieldWords;
         Material material;
         LiberaGpuBillboardSubmission submission;
-        Matrix4x4 domainToWorld = Matrix4x4.identity;
+        Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         double simulationTime;
         bool started, visible, disposed;
 
@@ -42,6 +42,8 @@ namespace LiberaFx.Unity
         internal byte[][] DrawRows { get; }
         internal LiberaGpuFieldSourcePayload FieldSource { get; }
         internal LiberaGpuFieldReadback FieldReadback { get; private set; }
+        // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
+        internal LiberaFluidFieldReadback FluidField { get; private set; }
         internal bool UsesWorldFields => settings.worldForces.Length != 0;
         internal int LastSubsteps { get; private set; }
         internal double SimulationTime => simulationTime;
@@ -95,6 +97,7 @@ namespace LiberaFx.Unity
                 worldFieldStandIn = new ComputeBuffer(1, 4);
                 worldFieldStandIn.SetData(new uint[1]);
                 if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
+                if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
                 material = new Material(Resources.Load<Shader>("LiberaFluid3DVolume")) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
                 submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
             }
@@ -128,6 +131,16 @@ namespace LiberaFx.Unity
                 simulationTime += stepDelta;
                 foreach (var pass in plan) Dispatch(pass);
             }
+            // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
+            // scratch (rewritten by the next step's Divergence pass), then its download.
+            if (FluidField != null && FluidField.Begin())
+            {
+                var grid = FluidField.Grid;
+                Dispatch(new[] { LiberaFluid3DSettings.FieldGrid, LiberaFluid3DSettings.Velocity, LiberaFluid3DSettings.State,
+                    LiberaFluid3DSettings.Divergence, -1 }, groups: new Vector3Int((int)(grid.dims[0] + 3) / 4, (int)(grid.dims[1] + 3) / 4,
+                    (int)(grid.dims[2] + 3) / 4));
+                FluidField.Finish(fields[LiberaFluid3DSettings.Divergence], domainToEffect);
+            }
             // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
             if (FieldReadback != null && FieldReadback.Begin(out var table))
             {
@@ -146,7 +159,7 @@ namespace LiberaFx.Unity
             compute.SetInt("_WorldFieldWordCount", worldFieldWords);
         }
 
-        void Dispatch(int[] pass, GraphicsBuffer cells = null)
+        void Dispatch(int[] pass, GraphicsBuffer cells = null, Vector3Int? groups = null)
         {
             var kernel = kernels[pass[0]];
             compute.SetBuffer(kernel, Read0Id, pass[1] >= 0 ? fields[pass[1]] : readStandIn);
@@ -157,7 +170,8 @@ namespace LiberaFx.Unity
             if (cells != null) compute.SetBuffer(kernel, CellsId, cells);
             else compute.SetBuffer(kernel, CellsId, cellStandIn);
             compute.SetBuffer(kernel, WorldFieldDataId, worldFieldWords > 0 ? worldFieldData : worldFieldStandIn);
-            compute.Dispatch(kernel, (settings.width + 3) / 4, (settings.height + 3) / 4, (settings.depth + 3) / 4);
+            var count = groups ?? new Vector3Int((settings.width + 3) / 4, (settings.height + 3) / 4, (settings.depth + 3) / 4);
+            compute.Dispatch(kernel, count.x, count.y, count.z);
         }
 
         /// <summary>The World Fields (W6-1) of this frame for World forces (world_field::pack words of this scope).</summary>
@@ -180,7 +194,8 @@ namespace LiberaFx.Unity
             if (disposed) return;
             domainToWorld = placement;
             visible = shown;
-            var domainToEffect = effectToWorld.inverse * placement;
+            domainToEffect = effectToWorld.inverse * placement;
+            FluidField?.Place(domainToEffect);
             var determinant = domainToEffect.determinant;
             compute.SetMatrix("_DomainToEffect", domainToEffect);
             compute.SetMatrix("_EffectToDomain", float.IsNaN(determinant) || Math.Abs(determinant) < 1e-12f ? Matrix4x4.identity : domainToEffect.inverse);
@@ -235,6 +250,8 @@ namespace LiberaFx.Unity
             submission = null;
             FieldReadback?.Dispose();
             FieldReadback = null;
+            FluidField?.Dispose();
+            FluidField = null;
             var buffers = new System.Collections.Generic.List<ComputeBuffer>
                 { nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData };
             if (fields != null) buffers.AddRange(fields);

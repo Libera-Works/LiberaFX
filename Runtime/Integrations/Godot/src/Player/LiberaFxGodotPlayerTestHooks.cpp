@@ -143,6 +143,14 @@ Dictionary LiberaEffectPlayer::_test_read_fluid_3d()
     return fields;
 }
 
+// Fluid Field sources (field-kinds.md §7.1): one {kind, tag, deliveries, max_speed} per tagged fluid.
+Array LiberaEffectPlayer::_test_fluid_fields()
+{
+    auto out = Array{};
+    if (Thread::is_main_thread() && playback_ && playback_->gpu) playback_->gpu->testFluidFields(out);
+    return out;
+}
+
 int LiberaEffectPlayer::_test_disable_fluid_source_and_zero_forces()
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {

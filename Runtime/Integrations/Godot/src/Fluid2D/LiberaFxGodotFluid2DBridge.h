@@ -56,7 +56,7 @@ using liberafx::gpu::Fluid2DPlan;
 using liberafx::gpu::Fluid2DSettings;
 using liberafx::gpu::Fluid2DUniforms;
 
-constexpr auto passCount = 13u;
+constexpr auto passCount = 14u; // Fluid2DPass order, FieldGrid last
 constexpr auto fieldCount = 7u;
 constexpr auto uniformBytes = sizeof(Fluid2DUniforms);
 constexpr auto maximumActiveFluids = 16u;
@@ -86,6 +86,9 @@ struct FluidResources final {
     RID worldFields;
     std::uint32_t worldFieldCapacity = 0;
     std::vector<RID> uniformSets;
+    // Fluid Field (field-kinds.md §7.1): the FieldGrid pass's set and the coarse grid's downloads.
+    RID fieldGridSet;
+    std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
     std::shared_ptr<double> simulationTime = std::make_shared<double>(0);
 };
 

@@ -222,6 +222,7 @@ namespace LiberaFx.Unity
             {
                 fluid.automaticPlane = resources.automaticPlanes.TryGetValue(CanonicalGuid(fluid.nodeId), out var automaticPlane)
                     ? automaticPlane : true;
+                fluid.fluidField = resources.fluidFields.TryGetValue(CanonicalGuid(fluid.nodeId), out var fluidField) ? fluidField : null;
                 if (fluid.settings == null) throw new InvalidOperationException("Missing fluid settings.");
                 if (resources.models.TryGetValue(CanonicalGuid(fluid.nodeId), out var model))
                     fluid.settings.ApplyModel(model);

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include <array>
 #include <memory>
 #include "liberafx/LbCoordinateBasis.h"
 #include "LiberaGpuEffectRuntime.generated.h"
@@ -12,6 +13,7 @@ class ULiberaFluidOutputTexture;
 class ULiberaGpuEffectAsset;
 struct FLiberaGpuState;
 struct FLiberaGpuFieldSource;
+struct FLiberaGpuFluidField;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
 struct FStreamableHandle;
@@ -105,6 +107,17 @@ public:
     const FLiberaGpuFieldSource* GetFieldSource() const;
     void SetFieldReduceEnabled(bool enabled);
     bool ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps);
+    // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid, set after
+    // SetFluid2D / SetFluid3D and before Play. While enabled (a Collect Libera Fluids Field took the tags
+    // in the last advance) the fluid reduces its grid once a frame and queues an async readback;
+    // ConsumeFluidField returns the newest grid once (CellCount float4: domain-axis velocity, density),
+    // the domain-to-effect matrix of its frame (row-major, translation at 3, 7, 11) and its lateness.
+    bool SetFluidField(const FLiberaGpuFluidField& field);
+    const FLiberaGpuFluidField* GetFluidField() const;
+    // The coarse grid's box in domain metres (liberafx::gpu::fluid2DFieldGrid / fluid3DFieldGrid).
+    bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
+    void SetFluidFieldEnabled(bool enabled);
+    bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
@@ -162,6 +175,8 @@ public:
     // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.
     int32 GetLastFieldPointCount() const { return LastFieldPointCount; }
     int32 GetFieldPointDeliveries() const { return FieldPointDeliveries; }
+    int32 GetFluidFieldDeliveries() const { return FluidFieldDeliveries; }
+    float GetLastFluidFieldSpeed() const { return LastFluidFieldSpeed; }
     const TArray<double>& GetLastFieldPoints() const { return LastFieldPoints; }
 #endif
 
@@ -200,6 +215,8 @@ private:
     uint32 PendingBurst = 0;
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;
+    int32 FluidFieldDeliveries = 0;
+    float LastFluidFieldSpeed = 0;
     TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;

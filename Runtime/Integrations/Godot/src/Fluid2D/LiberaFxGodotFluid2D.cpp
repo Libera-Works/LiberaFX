@@ -1,6 +1,7 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "../Render/LiberaFxGodotWorld.h"
+#include "LiberaFxGodotGpuFieldReadback.h"
 #include <cstring>
 
 namespace liberafx::godot_adapter {
@@ -170,6 +171,7 @@ struct PackageFluid2DRenderer::Impl {
         state->fieldTexture.instantiate();
         state->fieldTexture->set_texture_rd_rid(state->resources.fieldOutput);
         state->colorTexture.instantiate(); state->colorTexture->set_texture_rd_rid(state->resources.colorOutput);
+        state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
         reservedBytes += bytes;
         output = std::move(state);
         return Result::Ok;
@@ -537,7 +539,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (frame.substeps == 0) {
             continue;
         }
-        if (state->program.settings.worldForceCount == 0) {
+        if (state->program.settings.worldForceCount == 0 && !state->resources.fluidField) {
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
             continue;
         }
@@ -553,7 +555,8 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         const std::uint32_t* words = nullptr;
         auto wordCount = std::size_t{};
         auto bytes = PackedByteArray{};
-        const auto fields = host.worldFieldGpuData(scope, words, wordCount);
+        const auto fields = state->program.settings.worldForceCount != 0 ? host.worldFieldGpuData(scope, words, wordCount)
+            : Result::InvalidHandle;
         if (fields == Result::Ok && wordCount != 0 && wordCount <= (1u << 20)) {
             if (bytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK) {
                 return error(detail, "Could not stage the Fluid2D World Fields", Result::InsufficientWork);
@@ -578,6 +581,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             columns[12 + row] = domainToEffect.origin[row];
         }
         columns[15] = 1;
+        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
         impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, bytes, columns);
     }
     synchronizePresentation();
@@ -681,7 +685,33 @@ auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNo
     return error(detail, "Field producer is outside this scope", Result::InvalidArgument);
 }
 
+auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>
+{
+    auto sources = std::vector<gpu_detail::FluidFieldSource>{};
+    for (const auto& state : impl_->active)
+        if (state->resources.fluidField)
+            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
+                state->resources.fluidField});
+    return sources;
+}
+
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+void PackageFluid2DRenderer::testFluidFields(Array& out) const
+{
+    for (const auto& state : impl_->active)
+    {
+        const auto& field = state->resources.fluidField;
+        if (!field) continue;
+        auto item = Dictionary{};
+        std::lock_guard<std::mutex> guard(field->lock);
+        item["kind"] = "Fluid 2D";
+        item["tag"] = String::utf8(field->config.tags.front().c_str());
+        item["deliveries"] = field->deliveries;
+        item["max_speed"] = field->lastMaxSpeed;
+        out.append(item);
+    }
+}
+
 auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) -> Result
 {
     detail = String{};

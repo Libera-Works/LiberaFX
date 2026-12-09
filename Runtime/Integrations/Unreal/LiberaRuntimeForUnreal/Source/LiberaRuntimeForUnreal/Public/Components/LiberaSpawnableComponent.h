@@ -364,6 +364,11 @@ public:
     // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
     ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
     bool IsGpuFieldSourceCollected(uint32 source) const;
+    // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid (see SpawnableHost::setFluidFieldSource);
+    // empty tags remove the source.
+    ELiberaRuntimeResult SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
+        const double* boxMin, const double* boxSize, const uint32* dims, const float* cells);
+    bool IsFluidFieldSourceCollected(uint32 source) const;
     // #92: the registered source's Draw Matrix (16 doubles, row-major, translation at 3/7/11, effect space;
     // null = identity): its points are captured into effect world through it.
     ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);

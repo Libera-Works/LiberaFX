@@ -555,6 +555,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     {
         auto isParticle = definition.GpuNodeIds.Contains(transform.Key);
         auto isFluid = definition.FluidPrograms.ContainsByPredicate(
+            [&transform](const auto& program) { return program.NodeId == transform.Key; }) ||
+            definition.Fluid3DPrograms.ContainsByPredicate(
             [&transform](const auto& program) { return program.NodeId == transform.Key; });
         if (!isParticle && !isFluid)
             return Fail(TEXT("GPU draw Matrix binding does not match an executable GPU container."));

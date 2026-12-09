@@ -328,6 +328,7 @@ namespace LiberaFx.Unity
             }
             ApplyVolumes(host);
             if (gpuPrograms.Count != 0 || volumePrograms.Count != 0) HandOffFieldSources(host);
+            HandOffFluidFieldSources(host);
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
@@ -620,6 +621,7 @@ namespace LiberaFx.Unity
                 fieldSources.Clear();
                 fieldSourceHost = null;
             }
+            ReleaseFluidFieldSources();
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {
