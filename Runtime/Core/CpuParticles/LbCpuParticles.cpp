@@ -1160,6 +1160,8 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.nextId=1; system.current=UINT32_MAX; system.failure=Result::Ok;
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         system.pathIndex.resetLineage();
+        // Constraint links name spawn ids, which restart too; rest lengths live on the particles.
+        system.constraints.requested=false;
         system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);
         system.updateBatch.enabled=static_cast<bool>(system.sharedUpdate);
     }

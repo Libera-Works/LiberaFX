@@ -253,6 +253,11 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             return captured;
         }
     }
+    // Constraint Solver: the start-of-step positions, for the velocity it rewrites after the solve.
+    if (constraints.used)
+    {
+        constraints.begin(particleData, capacity);
+    }
     // Plans contain only isolated numeric work and a linear local mutation chain.
     if (updateBatch.enabled && incomingCount == 0)
     {
@@ -385,6 +390,12 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         --remaining;
     }
     current = UINT32_MAX;
+    // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
+    if (constraints.used && constraints.requested)
+    {
+        const auto solved = constraints.solve(particleData, capacity, stepDelta, nextId, spawnFirstId);
+        if (solved != Result::Ok) return solved;
+    }
     incomingCount = 0;
     auto activeIndex = std::size_t{};
     for (auto index = 0u; index < capacity; ++index)

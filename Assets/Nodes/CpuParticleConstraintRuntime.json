@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000c1",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleConstraintRuntime",
+  "name": "CpuParticleConstraintRuntime",
+  "group": "CPU Particles",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [
+    { "id": "signal", "name": "Solve", "portType": "Signal", "category": "Signal" },
+    { "id": "layout", "name": "Layout", "portType": "FloatX4", "category": "Parameter" },
+    { "id": "solve", "name": "Solve", "portType": "FloatX4", "category": "Parameter" },
+    { "id": "response", "name": "Response", "portType": "FloatX4", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
+  ],
+  "parameters": [
+    { "id": "layout", "name": "layout", "type": "vector4", "defaultValue": [0, 2, 0, 0] },
+    { "id": "solve", "name": "solve", "type": "vector4", "defaultValue": [8, 1, 0, 0.001] },
+    { "id": "response", "name": "response", "type": "vector4", "defaultValue": [0.01, 0, 0, 0] }
+  ],
+  "runtime": { "kind": "custom", "abiVersion": 1, "execution": "signal" }
+}

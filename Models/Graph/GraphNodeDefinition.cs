@@ -420,6 +420,7 @@ public sealed record GraphNodeDefinition(
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
+         TypeName is "CpuParticleConstraintRuntime" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }

@@ -1,0 +1,37 @@
+{
+  "descriptionKey": "Constraint.Help.Solver",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000c0",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleConstraintSolver",
+  "name": "Constraint Solver",
+  "displayNameKey": "Constraint.Node.Solver",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [
+    { "id": "signal", "name": "Solve", "displayNameKey": "Constraint.Port.Solve", "portType": "Signal", "category": "Signal" }
+  ],
+  "outputPorts": [
+    { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
+  ],
+  "parameters": [
+    { "id": "pattern", "name": "Pattern", "displayNameKey": "Constraint.Parameter.Pattern", "type": "enum:f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4", "defaultValue": 0 },
+    { "id": "strand", "name": "Strand", "displayNameKey": "Constraint.Parameter.Strand", "type": "int", "defaultValue": 16,
+      "enabledWhen": { "parameter": "pattern", "equals": 0 } },
+    { "id": "width", "name": "Width", "displayNameKey": "Constraint.Parameter.Width", "type": "int", "defaultValue": 8,
+      "enabledWhen": { "parameter": "pattern", "equals": 1 } },
+    { "id": "bend", "name": "Bend", "displayNameKey": "Constraint.Parameter.Bend", "type": "bool", "defaultValue": false },
+    { "id": "iterations", "name": "Iterations", "displayNameKey": "Constraint.Parameter.Iterations", "type": "int", "defaultValue": 8,
+      "editor": { "kind": "slider", "minimum": 1, "maximum": 32, "step": 1 } },
+    { "id": "substeps", "name": "Substeps", "displayNameKey": "Constraint.Parameter.Substeps", "type": "int", "defaultValue": 1,
+      "editor": { "kind": "slider", "minimum": 1, "maximum": 8, "step": 1 } },
+    { "id": "compliance", "name": "Compliance", "displayNameKey": "Constraint.Parameter.Compliance", "type": "float", "defaultValue": 0 },
+    { "id": "bendCompliance", "name": "Bend Compliance", "displayNameKey": "Constraint.Parameter.BendCompliance", "type": "float", "defaultValue": 0.001,
+      "enabledWhen": { "parameter": "bend", "equals": true } },
+    { "id": "damping", "name": "Damping", "displayNameKey": "Constraint.Parameter.Damping", "type": "float", "defaultValue": 0.01,
+      "editor": { "kind": "slider", "minimum": 0, "maximum": 1, "step": 0.01 } },
+    { "id": "breakStretch", "name": "Break Stretch", "displayNameKey": "Constraint.Parameter.BreakStretch", "type": "float", "defaultValue": 0 }
+  ]
+}

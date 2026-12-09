@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4",
+  "namespace": "LiberaFx",
+  "name": "ConstraintPattern",
+  "values": [
+    { "value": 0, "name": "Chain", "displayNameKey": "Constraint.Pattern.Chain" },
+    { "value": 1, "name": "Grid", "displayNameKey": "Constraint.Pattern.Grid" }
+  ]
+}

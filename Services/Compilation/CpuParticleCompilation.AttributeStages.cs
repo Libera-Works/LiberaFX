@@ -303,6 +303,13 @@ public static partial class CpuParticleCompilation
                     readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageInput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
                     portMap[portId] = readerId;
                     // Particle Goal: Target, Target Color and Home read custom channels placed after the Location (AssignGoalSlots).
+                    // Constraint Solver: InvMass reads a custom channel placed after the goals (AssignConstraintSlots).
+                    if (portId == "invMass")
+                    {
+                        nodes.Add(InvMassPlaceholder(false, readerId, inputNode));
+                        connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
+                        continue;
+                    }
                     if (GoalIndex(portId) is var goal and >= 0)
                     {
                         nodes.Add(GoalPlaceholder(false, readerId, inputNode, goal));
@@ -350,7 +357,8 @@ public static partial class CpuParticleCompilation
             ("location", "CpuParticleLocationRuntimeWrite", LocationSlotPending),
             ("target", GoalWriteKind, GoalTarget),
             ("targetColor", GoalWriteKind, GoalTargetColor),
-            ("home", GoalWriteKind, GoalHome)
+            ("home", GoalWriteKind, GoalHome),
+            ("invMass", InvMassWriteKind, -1)
         };
 
         foreach (var (nodeId, outputNode) in outputStageNodes)
@@ -385,6 +393,13 @@ public static partial class CpuParticleCompilation
                     edge.TargetNodeId == nodeId && edge.TargetPortId == portId);
                 if (paramEdge is null) continue;
                 var setterId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageOutput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
+                if (kindName == InvMassWriteKind)
+                {
+                    nodes.Add(InvMassPlaceholder(true, setterId, outputNode));
+                    connections[connections.IndexOf(paramEdge)] = paramEdge with { TargetNodeId = setterId, TargetPortId = "value" };
+                    chainIds.Add(setterId);
+                    continue;
+                }
                 if (kindName == GoalWriteKind)
                 {
                     // customSlot carries the goal; the channels are placed later (AssignGoalSlots).

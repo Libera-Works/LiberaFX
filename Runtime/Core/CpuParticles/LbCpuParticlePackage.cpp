@@ -350,7 +350,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
-    constexpr std::size_t kBuiltinCallbackReserve = 56;
+    constexpr std::size_t kBuiltinCallbackReserve = 64;
     callbacks.reserve(kBuiltinCallbackReserve + inputSignalCount);
     descriptors.reserve(kBuiltinCallbackReserve + inputSignalCount + registryCount);
     auto add = [&](std::uint8_t operation, std::uint8_t width, bool signal,
@@ -424,6 +424,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     add(0x75, 4, false, {1, 1}, true);
+    // #108 Constraint Solver {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance}, {damping, breakStretch}.
+    add(0xC1, 0, true, {4, 4, 4}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -446,6 +448,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     usesReadById = false;
     usesNeighbors = false;
     usesPath = false;
+    constraints.used = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -499,6 +502,12 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                         }
                         usesPath = true;
                     }
+                    if (callback->operation == 0xC1)
+                    {
+                        // The solve runs after every particle's Update: never from Spawn.
+                        if (stageIndex == 0) return Result::UnsupportedBinary;
+                        constraints.used = true;
+                    }
                     if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                     {
                         usesWorldField = true;
@@ -544,6 +553,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += pathBytesPerSlot * capacity;
     }
+    // Constraint Solver per slot: order, id/order pair, eight partners, two position buffers and a weight.
+    constexpr std::size_t constraintBytesPerSlot = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
+        ConstraintSolver::links * sizeof(std::int32_t) + 7 * sizeof(double);
+    if (constraints.used)
+    {
+        if (totalMemory > 512 * 1024 * 1024 || constraintBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        {
+            return Result::InsufficientWork;
+        }
+        totalMemory += constraintBytesPerSlot * capacity;
+    }
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
     if (enableBatching) buildBatches();
@@ -554,6 +574,11 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         stage.defaults.allocate(stage.defaultStride * sizeof(double) * capacity,stage.program.defaultsAlignment());
     }
     particleData.initialize(capacity, customCount);
+    if (constraints.used)
+    {
+        if (const auto bound = constraints.bind(particleData, customCount); bound != Result::Ok) return bound;
+        constraints.reserve(capacity);
+    }
     if (usesNeighbors)
     {
         neighborIndex.reserve(capacity);

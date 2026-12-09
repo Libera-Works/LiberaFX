@@ -181,6 +181,8 @@ public static partial class CpuParticleCompilation
                 }
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: flattened);
             }).ToArray();
+            // Constraint Solver (#108): Update only, one per system, wired into the chain; InvMass needs it.
+            ValidateConstraints(stageGraphs[0].Flattened, stageGraphs[1].Flattened);
             // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
             var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
             var stageEntries = stageGraphs.Select((item, index) =>
@@ -212,6 +214,9 @@ public static partial class CpuParticleCompilation
             // Particle Goal channels follow the Location's (Target 3, Target Color 4, Home 3; only those used).
             var goalGraphs = AssignGoalSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = goalGraphs[index] }).ToArray();
+            // Constraint Solver channels come last (PrevPosition 3, InvMass 1, eight rest lengths); the runtime finds them there.
+            var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
+            stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = constraintGraphs[index] }).ToArray();
             writer.Write((uint)customCount);
             if (dynamicRate || hostEmission)
             {

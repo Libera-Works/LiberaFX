@@ -101,6 +101,8 @@ struct ParticleStorage final {
     std::array<std::vector<double>, 4> color;
     std::array<std::vector<double>, 2> size;
     std::vector<std::vector<double>> custom;
+    // The value each custom channel starts at (0 unless a feature reserves the channel, e.g. InvMass 1).
+    std::vector<double> customDefaults;
     std::vector<double> age, life, realStart;
     std::vector<std::uint64_t> id;
     std::vector<std::uint8_t> active;
@@ -112,6 +114,7 @@ struct ParticleStorage final {
         for (auto& channel : size) { channel.resize(capacity, 1); }
         custom.resize(customCount);
         for (auto& channel : custom) { channel.resize(capacity); }
+        customDefaults.assign(customCount, 0.0);
         age.resize(capacity); life.resize(capacity, 2); realStart.resize(capacity);
         id.resize(capacity); active.resize(capacity);
     }
@@ -121,7 +124,7 @@ struct ParticleStorage final {
         for (auto& channel : velocity) { channel[slot] = 0; }
         for (auto& channel : color) { channel[slot] = 1; }
         for (auto& channel : size) { channel[slot] = 1; }
-        for (auto& channel : custom) { channel[slot] = 0; }
+        for (auto channel = std::size_t{}; channel < custom.size(); ++channel) { custom[channel][slot] = customDefaults[channel]; }
         id[slot] = identity; age[slot] = 0; life[slot] = 2;
         realStart[slot] = realTime; active[slot] = 0;
     }
@@ -324,7 +327,43 @@ struct PathIndex final {
     // the same ID. Otherwise found=false, index/normalized/distance are -1,
     // count/length are 0 and the IDs are 0.
     auto query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult;
-};struct System;
+};
+// Constraint Solver (#108, docs/design/constraints.md; LbCpuParticleConstraints.cpp). XPBD distance links
+// named by the partner's spawn id, solved Jacobi-style on the owner, after Update. Its state lives in the
+// last twelve custom channels: PrevPosition 3, InvMass 1 (default 1, 0 = pinned), then one rest length per
+// link (default kUncaptured; kBroken once the link broke or its partner died). Link l of spawn index k:
+// 0 k-1, 1 k+1, 2 k-width, 3 k+width (Grid), 4 k-2, 5 k+2, 6 k-2 width, 7 k+2 width (Bend). Storage is
+// reserved at system creation; a step does not allocate.
+struct ConstraintSolver final {
+    static constexpr std::uint32_t channels = 12, links = 8;
+    static constexpr double kUncaptured = -1, kBroken = -2;
+    bool used = false;      // the Update program holds the solver op
+    bool requested = false; // a particle reached it in this step
+    std::uint32_t base = 0; // first reserved channel (customCount - 12)
+    std::uint32_t pattern = 0, size = 2, iterations = 8, substeps = 1;
+    bool bend = false;
+    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
+    std::vector<std::uint32_t> order;                          // active slots, slot order
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> ids;  // (spawn id, order index), sorted by id
+    std::vector<std::int32_t> partners;                        // links per order index: partner order index or -1
+    std::array<std::vector<double>, 3> read, write;
+    std::vector<double> weight;
+
+    // May throw std::bad_alloc; called only while creating the system.
+    void reserve(std::size_t capacity);
+    // Reserves the channels and their start values. InvalidBinary when the package has too few channels.
+    auto bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result;
+    // Op 0xC1: {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance},
+    // {damping, breakStretch, 0, 0}. Records the settings for this step's solve.
+    auto configure(const double* inputs) noexcept -> Result;
+    // Start of a step, before Update: PrevPosition = Position of every active particle.
+    void begin(ParticleStorage& storage, std::size_t capacity) noexcept;
+    // After Update and Spawn: binds links, captures rest lengths, projects, then rewrites velocities.
+    // Particles with id >= firstNew were born in this step (PrevPosition = their spawn position).
+    auto solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t nextId,
+        std::uint64_t firstNew) noexcept -> Result;
+};
+struct System;
 struct Callback final {
     System* system = nullptr;
     Id node{};
@@ -448,6 +487,8 @@ struct System final {
     NeighborIndex neighborIndex;
     bool usesPath = false;
     PathIndex pathIndex;
+    // Constraint Solver (#108): used when the Update program holds op 0xC1.
+    ConstraintSolver constraints;
     // Ribbon Field (#82): another system's particles, joined in birth order,
     // form a polyline this system samples. Every system's polyline is rebuilt
     // at frame start (before any system ticks) when any system samples one.

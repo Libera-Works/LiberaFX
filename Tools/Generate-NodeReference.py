@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
-                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime")
+                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime",
+                     # What the Constraint Solver lowers to.
+                     "CpuParticleConstraintRuntime")
 INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",

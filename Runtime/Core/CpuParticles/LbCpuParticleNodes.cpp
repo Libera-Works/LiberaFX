@@ -756,6 +756,12 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.selectedBranch = 0;
         return Result::Ok;
     }
+    if (operation == 0xC1)
+    {
+        if (const auto status = system.constraints.configure(call.inputs); status != Result::Ok) return status;
+        call.selectedBranch = 0;
+        return Result::Ok;
+    }
     if (operation == 0x27)
     {
         if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4])) return Result::InvalidArgument;
