@@ -260,7 +260,8 @@ internal static class PointSetGpuTests
         Expect(() => GpuDsl.Compile("let a = pointSetSample(\"Sphere:uniform:3\", 0); @Position = pointSetRead(\"Position\", a);", "spawn", KernelStage.Spawn), "Set:uniform");
     }
 
-    // Engine fixture: 64 GPU particles on the unit Sphere, Color = (normal, triangle count).
+    // Engine fixture: 64 GPU particles on the unit Sphere, Color = (normal, triangle count); variants weighted, on a
+    // curve and with Point Attributes (#106).
     // Libera.Runtime.PointSetGpu (UE), point_set_gpu_smoke.gd (Godot) and LiberaPointSetGpuVerification (Unity) read them back.
     public static void WriteFixtures(string directory)
     {
@@ -277,6 +278,10 @@ internal static class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-curve.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Spline(Graph(CurveSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id), CircleKnots, closed: true))));
+        // #106 Point Attributes: the same particles with the CpuPointAttributes rule on the Sphere, copying each point's colour.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
         // Unity binds the GPU Particle node by id.
         File.WriteAllText(Path.Combine(directory, "gpu-point-set.node.txt"),
             graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
@@ -360,6 +365,37 @@ internal static class PointSetGpuTests
         @Size = float2(1, 1);
         @Color = float4(tangent.x, tangent.z, pointSetRead("UV0", where).x, pointSetRead("UV1", where).x);
         """;
+
+    // #106 engine fixture: the particles copy the point's Color, which the CpuPointAttributes rule sets to
+    // (noise, noise, 1, 1) with Point Noise in 0..1. Every engine checks red = green, blue = alpha = 1 and that
+    // red varies over the Sphere (the Sphere's own white would give 1 everywhere).
+    public const string ColorSpawn = """
+        let where = pointSetSample("Sphere:surface", -1);
+        @Position = pointSetRead("Position", where);
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 100;
+        @Size = float2(1, 1);
+        @Color = pointSetRead("Color", where);
+        """;
+
+    // The CpuPointAttributes sample's Point Attributes card put between the Attribute Graph's source and its output.
+    public static GraphSnapshot Attributes(GraphSnapshot root)
+    {
+        var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
+        var graph = layer.ChildGraph!;
+        var rule = GraphLayers.Find(ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute)!.ChildGraph!.Nodes
+            .Single(node => node.Kind.Value == PointSetTable.AttributesKind) with { Id = Guid.NewGuid() };
+        var output = graph.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind);
+        var edge = graph.Connections.Single(item => item.TargetNodeId == output.Id && item.TargetPortId == "model");
+        var child = graph with
+        {
+            Nodes = [.. graph.Nodes, rule],
+            Connections = [.. graph.Connections.Where(item => item != edge),
+                edge with { TargetNodeId = rule.Id, TargetPortId = "value" },
+                new GraphConnectionSnapshot(rule.Id, output.Id, "model", "points")]
+        };
+        return root with { Nodes = root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
 
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.
     private static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null)

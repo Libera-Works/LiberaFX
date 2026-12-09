@@ -10,7 +10,8 @@ namespace LiberaFx.Unity.Editor
     /// Point Sets on GPU particles (#103), same expectations as Unreal's Libera.Runtime.PointSetGpu: 64 GPU
     /// particles spawn on the procedural unit Sphere of the Attribute Graph and write Color = (Normal, triangle count).
     /// gpu-point-set-curve.lfxp (#105) spawns on a closed Procedural Spline (radius 2, XZ plane) and writes Color =
-    /// (Tangent.x, Tangent.z, global u, length).
+    /// (Tangent.x, Tangent.z, global u, length). gpu-point-set-attributes.lfxp (#106) colours the Sphere with Point
+    /// Attributes (noise, noise, 1, 1) and writes Color = the point's Color.
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -19,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetGpuVerification.Active";
         // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
-        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect;
+        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect, attributesEffect;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
 
@@ -64,6 +65,7 @@ namespace LiberaFx.Unity.Editor
                 effect = Spawn("gpu-point-set.lfxp");
                 weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
                 curveEffect = Spawn("gpu-point-set-curve.lfxp");
+                attributesEffect = Spawn("gpu-point-set-attributes.lfxp");
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -76,7 +78,7 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect);
+                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect) + VerifyAttributes(attributesEffect);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Sets match Unreal\n");
                 Finish(null);
             }
@@ -151,6 +153,28 @@ namespace LiberaFx.Unity.Editor
             Require(curveLength == 64, "Length = global u x curve length: " + report);
             Require(quadrants.Min() >= 4, "Particles go round the circle: " + report);
             Require(spread.Count(n => n == 1) == 64, "The uniform pick puts one particle at every k / 64: " + report);
+            return report;
+        }
+
+        static string VerifyAttributes(LiberaFxSpawnableComponent effect)
+        {
+            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            Require(gpu.Length == 1, "The Point Attributes effect runs one GPU Particle.");
+            var particles = new LiberaGpuParticle[gpu[0].Capacity];
+            gpu[0].ReadbackForDiagnostics(particles);
+            var alive = particles.Where(p => p.alive != 0).ToArray();
+            var onSphere = alive.Count(p => new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z).magnitude is > 0.95f and < 1.001f);
+            var coloured = alive.Count(p => p.color.x >= -1e-4f && p.color.x <= 1.0001f && Mathf.Abs(p.color.x - p.color.y) < 1e-4f &&
+                Mathf.Abs(p.color.z - 1) < 1e-4f && Mathf.Abs(p.color.w - 1) < 1e-4f);
+            var palest = alive.Length > 0 ? alive.Min(p => p.color.x) : 0;
+            var reddest = alive.Length > 0 ? alive.Max(p => p.color.x) : 0;
+            var report = $"attributes: alive {alive.Length}, on sphere {onSphere}, coloured {coloured}, red {palest} .. {reddest}";
+            if (alive.Length > 0) report += $", particle 0 color {alive[0].color}";
+            report += "\n";
+            Require(alive.Length == 64, "Every particle is alive: " + report);
+            Require(onSphere == 64, "Every particle lies on the unit Sphere: " + report);
+            Require(coloured == 64, "Every particle has the Point Attributes colour (noise, noise, 1, 1): " + report);
+            Require(reddest - palest > 0.1f, "The noise colour varies over the Sphere: " + report);
             return report;
         }
 

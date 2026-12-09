@@ -601,6 +601,8 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
 
                 NativeInstance.Check(PublishCurrentCamera(current));
+                // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
+                NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(current.SetHostQuality(
                     UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount)));
                 var result = NativeResult.QueueRejected;

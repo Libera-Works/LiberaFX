@@ -4,10 +4,11 @@ extends SceneTree
 # 64 GPU particles spawn on the procedural unit Sphere of the Attribute Graph and write
 # Color = (Normal, triangle count). Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>;
 # copy gpu-point-set.lfxp, gpu-point-set-weighted.lfxp (Point Set Weight: upper half only) and gpu-point-set-curve.lfxp
-# (#105: a closed Procedural Spline of radius 2 in the XZ plane, Color = (Tangent.x, Tangent.z, global u, length))
+# (#105: a closed Procedural Spline of radius 2 in the XZ plane, Color = (Tangent.x, Tangent.z, global u, length)) and
+# gpu-point-set-attributes.lfxp (#106: Point Attributes colour the Sphere (noise, noise, 1, 1); Color = the point's colour)
 # next to this script. Needs a real RenderingDevice (not headless).
 
-enum Mode { SPHERE, WEIGHTED, CURVE }
+enum Mode { SPHERE, WEIGHTED, CURVE, ATTRIBUTES }
 
 
 func _initialize() -> void:
@@ -25,6 +26,8 @@ func run() -> void:
 	if not await run_fixture("gpu-point-set-weighted.lfxp", Mode.WEIGHTED):
 		return
 	if not await run_fixture("gpu-point-set-curve.lfxp", Mode.CURVE):
+		return
+	if not await run_fixture("gpu-point-set-attributes.lfxp", Mode.ATTRIBUTES):
 		return
 	print("PASS: Godot GPU Point Sets match Unreal")
 	quit(0)
@@ -59,6 +62,9 @@ func run_fixture(file: String, mode: Mode) -> bool:
 	var triangles := 0
 	var lowest := 1e9
 	var highest := -1e9
+	var coloured := 0
+	var reddest := -1e9
+	var palest := 1e9
 	var on_curve := 0
 	var round_tangent := 0
 	var curve_u := 0
@@ -95,6 +101,17 @@ func run_fixture(file: String, mode: Mode) -> bool:
 			if alive == 1:
 				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
 			continue
+		if mode == Mode.ATTRIBUTES:
+			var red: float = state[base + 8]
+			if red >= -1e-4 and red <= 1.0001 and absf(red - state[base + 9]) < 1e-4 					and absf(state[base + 10] - 1.0) < 1e-4 and absf(state[base + 11] - 1.0) < 1e-4:
+				coloured += 1
+			reddest = maxf(reddest, red)
+			palest = minf(palest, red)
+			if position.length() > 0.95 and position.length() < 1.001:
+				on_sphere += 1
+			if alive == 1:
+				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
+			continue
 		var radius := position.length()
 		if radius > 0.95 and radius < 1.001:
 			on_sphere += 1
@@ -121,6 +138,14 @@ func run_fixture(file: String, mode: Mode) -> bool:
 		if not check(quadrants.min() >= 4, "Particles go round the circle"):
 			return false
 		if not check(spread.count(1) == 64, "The uniform pick puts one particle at every k / 64"):
+			return false
+	elif mode == Mode.ATTRIBUTES:
+		print("OBS: on sphere ", on_sphere, ", coloured ", coloured, ", red ", palest, " .. ", reddest)
+		if not check(on_sphere == 64, "Every particle lies on the unit Sphere"):
+			return false
+		if not check(coloured == 64, "Every particle has the Point Attributes colour (noise, noise, 1, 1)"):
+			return false
+		if not check(reddest - palest > 0.1, "The noise colour varies over the Sphere"):
 			return false
 	else:
 		print("OBS: alive ", alive, ", on sphere ", on_sphere, ", outward ", outward, ", y ", lowest, " .. ", highest)

@@ -31,7 +31,6 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, float[]> sentSplineKnots = new Dictionary<string, float[]>();
         private readonly Dictionary<string, float[]> pointSetPoints = new Dictionary<string, float[]>();
         private readonly HashSet<string> dirtyPointSetPoints = new HashSet<string>();
-        private NativeInstance.NativeSpawnableHostBase curveSlotHost;
         private string[] curveSlots = Array.Empty<string>();
         private uint[] curveSlotMaxima = Array.Empty<uint>();
 
@@ -59,18 +58,14 @@ namespace LiberaFx.Unity
         private void ResetPointSetCurves()
         {
             sentSplineKnots.Clear();
-            curveSlotHost = null;
             foreach (var slot in pointSetPoints.Keys) dirtyPointSetPoints.Add(slot);
         }
 
         private NativeResult PublishPointSetCurves(NativeInstance.NativeSpawnableHostBase current)
         {
-            if (!ReferenceEquals(curveSlotHost, current))
-            {
-                var listed = current.GetPointSetCurveSlots(out curveSlots, out curveSlotMaxima);
-                if (listed != NativeResult.Ok) return listed;
-                curveSlotHost = current;
-            }
+            // Listed every step, as on Unreal: a template's CPU world (and its slots) exists only once it has spawned.
+            var listed = current.GetPointSetCurveSlots(out curveSlots, out curveSlotMaxima);
+            if (listed != NativeResult.Ok) return listed;
             for (var slot = 0; slot < curveSlots.Length; ++slot)
             {
                 var splines = SlotSplines(curveSlots[slot]);

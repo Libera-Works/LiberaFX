@@ -21,6 +21,8 @@
 // gpu-point-set-weighted.lfxp puts a Point Set Weight (Position.y masked at 0.01) in between: only the upper half emits.
 // gpu-point-set-curve.lfxp (#105) spawns on a closed Procedural Spline (radius 2, XZ plane) and writes Color =
 // (Tangent.x, Tangent.z, global u, length): the curve module of PointSet.lsl (header words 21-23).
+// gpu-point-set-attributes.lfxp (#106) colours the Sphere with Point Attributes (noise, noise, 1, 1) and writes Color =
+// the point's Color: the colour Core packs after running the rule.
 // Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetGpuTest, "Libera.Runtime.PointSetGpu",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -38,7 +40,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         AddWarning(TEXT("GPU particles need a real RHI."));
         return true;
     }
-    enum class Mode { Sphere, Weighted, Curve };
+    enum class Mode { Sphere, Weighted, Curve, Attributes };
     auto run = [&](const TCHAR *file, Mode mode) -> bool
     {
         TArray<uint8> bytes;
@@ -125,6 +127,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         auto alive = 0, onSphere = 0, outward = 0, triangles = 0;
         auto lowestY = 1e9f, highestY = -1e9f;
         auto onCurve = 0, roundTangent = 0, curveU = 0, curveLength = 0;
+        auto coloured = 0;
+        auto palest = 1e9f, reddest = -1e9f;
         int quadrants[4] = {};
         // The uniform pick spreads the 64 of the burst at global u = k / 64, one particle a slot.
         int spread[64] = {};
@@ -166,6 +170,23 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 }
                 continue;
             }
+            if (mode == Mode::Attributes)
+            {
+                const auto red = particle[8];
+                coloured += red >= -1e-4f && red <= 1.0001f && FMath::Abs(red - particle[9]) < 1e-4f && FMath::Abs(particle[10] - 1) < 1e-4f &&
+                                    FMath::Abs(particle[11] - 1) < 1e-4f
+                                ? 1
+                                : 0;
+                palest = FMath::Min(palest, red);
+                reddest = FMath::Max(reddest, red);
+                onSphere += position.Size() > 0.95f && position.Size() < 1.001f ? 1 : 0;
+                if (index < 2)
+                {
+                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle[8],
+                                            particle[9], particle[10], particle[11]));
+                }
+                continue;
+            }
             const auto radius = position.Size();
             onSphere += radius > 0.95f && radius < 1.001f ? 1 : 0;
             outward += FMath::Abs(normal.Size() - 1) < 1e-3f && FVector3f::DotProduct(position, normal) > 0.9f * radius ? 1 : 0;
@@ -197,6 +218,15 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
             effect->Stop();
             return true;
         }
+        if (mode == Mode::Attributes)
+        {
+            AddInfo(FString::Printf(TEXT("on sphere %d, coloured %d, red %f .. %f"), onSphere, coloured, palest, reddest));
+            TestEqual(TEXT("Every particle lies on the unit Sphere"), onSphere, count);
+            TestEqual(TEXT("Every particle has the Point Attributes colour (noise, noise, 1, 1)"), coloured, count);
+            TestTrue(TEXT("The noise colour varies over the Sphere"), reddest - palest > 0.1f);
+            effect->Stop();
+            return true;
+        }
         AddInfo(FString::Printf(TEXT("alive %d, on sphere %d, outward %d, y %f .. %f"), alive, onSphere, outward, lowestY, highestY));
         TestEqual(TEXT("Every particle lies on the unit Sphere"), onSphere, count);
         TestEqual(TEXT("Every normal is unit length and points outward"), outward, count);
@@ -215,6 +245,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
     };
     const auto plain = run(TEXT("gpu-point-set.lfxp"), Mode::Sphere);
     const auto weighted = run(TEXT("gpu-point-set-weighted.lfxp"), Mode::Weighted);
-    return run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve) && plain && weighted;
+    const auto curve = run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve);
+    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve;
 }
 #endif
