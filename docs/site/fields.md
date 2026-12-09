@@ -136,8 +136,8 @@ Each engine captures the depth for you:
 | Engine | Depth |
 |---|---|
 | Unreal Engine | After the base pass (deferred rendering). |
-| Unity | The main camera's depth texture, after the camera renders (built-in render pipeline). For another camera, call `LiberaFxSceneDepth.Capture(camera)`. In URP, turn on the Depth Texture (not yet tested). |
-| Godot | A `LiberaSceneDepthEffect` is added to the current camera's Compositor (Forward+ and Mobile; not Compatibility). |
+| Unity | The main camera's depth texture, after the camera renders (built-in render pipeline). For another camera, call `LiberaFxSceneDepth.Capture(camera)`. In URP, turn on the Depth Texture. |
+| Godot | A `LiberaSceneDepthEffect` is added to the current camera's Compositor (Forward+ and Mobile). |
 
 ## Fields from the game
 

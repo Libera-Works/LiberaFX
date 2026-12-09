@@ -118,7 +118,7 @@ Outside the fluid area these fields read zero. See
 
 Add **Scene Depth** to the effect's World Field graph, then use **Collide** in Update: it takes the
 next position, the velocity and (radius, bounce, friction), and gives back the position and velocity after a hit.
-Only what is on screen collides. It works in Unreal Engine, Unity and Godot. See
+Only what is on screen collides. See
 [Fields: Collide with the scene](fields.md#collide-with-the-scene-scene-depth).
 
 ### Spawn on a procedural mesh (Point Sets)

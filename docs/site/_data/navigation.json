@@ -138,6 +138,11 @@
           "ja": "SDK・ランタイムの詳細"
         },
         {
+          "path": "engine-differences.html",
+          "en": "Engine differences",
+          "ja": "エンジンごとの違い"
+        },
+        {
           "path": "batch-conversion.html",
           "en": "Batch conversion",
           "ja": "一括変換・ビルド連携"

@@ -86,8 +86,8 @@ asset takes priority. Thumbnails also load for rows currently visible in the
 engine list, and follow the viewport when you scroll. Offscreen rows wait;
 one list thumbnail is fetched at a time and up to 64 images are cached per browser.
 
-To limit an Unreal connection to a content folder, expand **Engine content scope**,
-click **Load folders**, select `/Game` and choose **Open selected folder**.
+To limit an engine connection to a content folder, expand **Engine content scope**,
+click **Load folders**, select the top folder (for example `/Game` in Unreal) and choose **Open selected folder**.
 Continue to the folder you want, then choose **Use this folder**. Its descendants
 are included; **All folders** clears the restriction. You can also use the folder
 button beside an asset search to select the current asset's parent folder.
@@ -95,7 +95,6 @@ The engine applies this scope before counting and paging results; tags are optio
 Registered engine projects remember the choice locally under their project ID.
 Unregistered connections keep it for the current session. This browses engine
 metadata and thumbnails; it does not copy content files into the effect project.
-Folder browsing requires the matching updated Unreal adapter.
 
 ## 7. Play and inspect the result
 

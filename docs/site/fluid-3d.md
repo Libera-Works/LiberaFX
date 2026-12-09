@@ -6,8 +6,6 @@ title: 3D fluids: smoke, fire and water
 
 Create volumetric smoke, fire and water on a 3D simulation grid, and connect them to Fields: GPU particles ride the fluid, World Fields push it, and the fluid can itself become a World Field source.
 
-Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result in all three engines.
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -23,7 +21,7 @@ Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result
 3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Each cell owns 144 bytes of GPU memory, and one Fluid 3D may own at most 256 MiB, so a grid can have about 1.86 million cells: 64³ owns about 36 MiB and 120³ about 237 MiB, while 128³ (288 MiB) is rejected. All GPU programs of a scope share the same 256 MiB budget, so start small.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
 5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
-6. Export the whole effect as `.lfxp` and play it in Unreal, Unity or Godot.
+6. Export the whole effect as `.lfxp` and play it in your engine.
 
 | Model | Simulation | Volume renderer |
 | --- | --- | --- |
@@ -75,7 +73,7 @@ These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.m
 
 ## Limits
 
-- The volume is drawn over the scene after opaque objects and is not hidden behind them. In Unreal it is drawn after tone mapping; in Unity it is a transparent draw for each camera; in Godot it is a compositor effect after the transparent pass.
+- The volume is drawn over the scene after opaque objects and is not hidden behind them.
 - Up to 16 GPU programs per scope, Fluid 3D included, within the 256 MiB budget.
 - A fluid never goes idle. When the Fluid 3D is in the root graph, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. The samples already do this.
 - No scene-depth occlusion, obstacles or droplets yet.

@@ -105,8 +105,6 @@ The shorter routes have their own samples:
 * **Skeletal Mesh** names a skinned mesh. The effect follows the pose of a skinned mesh showing that asset: in Unreal a Skeletal or Poseable Mesh component on the effect's actor; in Unity a Skinned Mesh Renderer on the effect's object or its children; in Godot a MeshInstance3D with a skeleton (looked for under the player's parent first, then in the whole scene). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unreal morph targets, Unity and Godot blend shapes) are followed too: their weights move the points before skinning. Sampling by area and weights use the reference pose.
 * Meshes without CPU access in a built game: Unreal and Unity bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset) so the built game does not need to read it.
 
-These were verified by automated tests in Unreal Engine 5, Unity 6 and Godot 4.7 on Windows.
-
 ## Troubleshooting
 
 * **"Connect a Procedural Model or an Engine Mesh…" in the status bar when you double-click:** the Point Set Output has no Procedural Model, Engine Mesh or Skeletal Mesh wired into **Source** (Particle Points and Topology Points have no viewer).

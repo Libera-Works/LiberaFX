@@ -108,7 +108,7 @@ Root Game I/O nodes cannot go inside a Spawnable Group. Use Spawn Inputs and Gro
 * A **Source** (bone) node is not supported inside a Spawnable Group yet.
 * The editor's Signal **Send** button does not work inside a Spawnable Group; use Preview Signal keys there.
 * Graph hierarchy is limited to 12 levels.
-* Spawnable Groups play in Unity, Unreal Engine and Godot through `.lfxp` packages; see [CPU particles inside Spawnables](cpu-particles.md#spawnable-ownership) and [Prepare playback](engine-integration.md#prepared-playback) for engine-side capacity settings.
+* Spawnable Groups play in the engine through `.lfxp` packages; see [CPU particles inside Spawnables](cpu-particles.md#spawnable-ownership) and [Prepare playback](engine-integration.md#prepared-playback) for engine-side capacity settings.
 
 ## Next steps
 

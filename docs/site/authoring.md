@@ -71,7 +71,7 @@ To follow the actor, node or GameObject that plays the effect, wire
 
 You can place Owner Matrix anywhere (the effect graph, Graph Groups, Spawnable
 Groups at any depth) and as many times as you like; they all read the same
-owner. Unreal, Unity and Godot update it from the owner every frame, and inside
+owner. The engine updates it from the owner every frame, and inside
 a Spawnable Group it always reads the current value. World Field reads and
 writes and particle topologies use each system's own Draw Matrix. The bundled
 samples are wired this way.

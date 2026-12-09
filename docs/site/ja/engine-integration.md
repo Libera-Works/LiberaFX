@@ -50,6 +50,11 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 ヘッドレス実行では拒否されます。リリースごとの確認内容は[リリースノート](release-notes.md)を参照してください。
 コンパイル・インポート成功だけを画面表示の証拠にしないでください。
 
+### エンジンごとの違い
+
+[エンジンごとの違い](engine-differences.md)に載っている少数の項目を除き、
+どの機能も Unreal Engine・Unity・Godot で同じように動きます。
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

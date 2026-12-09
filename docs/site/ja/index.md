@@ -224,7 +224,7 @@ Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きま�
 [Fluid 3D（煙・炎・水）](fluid-3d.md)
 {: .doc-card-title}
 
-Field とつながる立体の煙・炎・格子の水（Unreal）。
+Field とつながる立体の煙・炎・格子の水。
 {: .doc-card-desc}
 
 </div>

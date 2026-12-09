@@ -56,7 +56,7 @@ Each part is drawn as its own quad, so more parts mean more drawing work but no 
 
 ## How the material plays it
 
-Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material, in Unreal Engine, Unity and Godot with the matching release SDK. For each quad the renderer sends the current cell, the next cell, the blend between them and time values (frame position, frame count, phase, age), together with the Render Graph color, as per-instance custom data.
+Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material (use the SDK from the same release). For each quad the renderer sends the current cell, the next cell, the blend between them and time values (frame position, frame count, phase, age), together with the Render Graph color, as per-instance custom data.
 
 * The built-in **Sprite material** plays the animation by itself.
 * Your own material plays it when it samples its texture through the flipbook values: `LiberaFlipbookSample` in Unity (`LiberaSprite.hlsl`) and Godot (`libera_sprite.gdshaderinc`), the `MF_LiberaFlipbook` material function in Unreal, or the **Flipbook UV** node in a Procedural Material. A material that ignores them shows its whole texture.

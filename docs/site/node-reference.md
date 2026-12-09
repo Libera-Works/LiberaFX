@@ -3765,7 +3765,7 @@ Exposes a scalar F-Curve sampled by the runtime's effect-time clock. Curve key t
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
-- **Backend:** Portable C++ Core and converter curve bytecode; Unity / Unreal rendering integration is not certified by this module.
+- **Backend:** Portable C++ Core and converter curve bytecode.
 - **Effect-Time Curve:** Authored in seconds and sampled against effect time, not particle normalized age.
 
 ### F-Curve Vec2
@@ -3777,7 +3777,7 @@ Animate each vector component independently over effect time.
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
-- **Backend:** Portable C++ Core and converter curve bytecode; Unity / Unreal rendering integration is not certified by this module.
+- **Backend:** Portable C++ Core and converter curve bytecode.
 
 ### F-Curve Vec3
 
@@ -3788,7 +3788,7 @@ Animate each vector component independently over effect time.
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
-- **Backend:** Portable C++ Core and converter curve bytecode; Unity / Unreal rendering integration is not certified by this module.
+- **Backend:** Portable C++ Core and converter curve bytecode.
 
 ### F-Curve Vec4
 
@@ -3799,7 +3799,7 @@ Animate each vector component independently over effect time.
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
-- **Backend:** Portable C++ Core and converter curve bytecode; Unity / Unreal rendering integration is not certified by this module.
+- **Backend:** Portable C++ Core and converter curve bytecode.
 
 ### F-Curve Color
 
@@ -3810,7 +3810,7 @@ Animate red, green, blue and alpha independently over effect time.
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
-- **Backend:** Portable C++ Core and converter curve bytecode; Unity / Unreal rendering integration is not certified by this module.
+- **Backend:** Portable C++ Core and converter curve bytecode.
 
 ### Billboard
 

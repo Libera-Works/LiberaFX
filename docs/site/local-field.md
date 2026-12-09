@@ -35,7 +35,7 @@ The scopes are the root of the effect and every **Spawnable Group** inside it.
 
 For example, with *Root › A › B* and *Root › C*: particles in B can read fields of B, A and Root; particles in C can read fields of C and Root, but never A's or B's. The column header of a nested scope lists what it also sees ("Also sees: A, Root").
 
-At run time each spawned instance remembers the instance that spawned it, so a child always reads the field of **its own** parent instance, even when the parent template has several live instances. This works the same in Unreal, Unity and Godot.
+At run time each spawned instance remembers the instance that spawned it, so a child always reads the field of **its own** parent instance, even when the parent template has several live instances.
 
 ## Add a field
 

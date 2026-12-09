@@ -110,7 +110,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 ### シーンに当てて跳ね返らせる
 
 エフェクトの World Field グラフに **Scene Depth** を置き、Update で **Collide** を使います。次の位置、速度、
-（半径, 反発, 摩擦）を受け取り、当たった後の位置と速度を返します。当たるのは画面に映っているものだけです。Unreal Engine、Unity、Godot で動きます。
+（半径, 反発, 摩擦）を受け取り、当たった後の位置と速度を返します。当たるのは画面に映っているものだけです。
 [Field: シーンに当てる](fields.md#collide-with-the-scene-scene-depth)を参照してください。
 
 ### プロシージャルメッシュの上に生成する（Point Set）

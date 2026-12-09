@@ -133,6 +133,7 @@ CPU の Render Graph との違い:
 Current Camera はシミュレーション用にゲームが渡す 1 台のカメラです。描画には
 Render Graph 内の **Render View** を使ってください。
 
+<span id="engine-support"></span>
 ## エンジン対応
 
 3 つのエンジンすべてが、CPU・GPU の Sprite と Model のレンダラーで Render Graph を評価します。
@@ -143,8 +144,7 @@ Render Graph 内の **Render View** を使ってください。
 | Unity | CPU レンダラー：レンダラーのビルボード用カメラ、なければ `Camera.main`。GPU レンダラー：エフェクトを描く各カメラ（カメラを指定した場合はそのカメラだけ）。 |
 | Godot | ビューポートのアクティブな `Camera3D`。 |
 
-複数のカメラが同時に描く場合（分割画面・シーンキャプチャ）、カメラごとに向きが変わるのは
-Unreal と Unity の GPU レンダラーだけです。CPU レンダラーと Godot のレンダラーは、上の 1 台のカメラを向きます。
+エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
 Sprite のマテリアルは、Render Graph の色とフリップブックの値をインスタンスごとのカスタムデータとして受け取ります。
 [パーティクルのテクスチャをアニメーションさせる](sprite-animation.md)と、エンジンアダプターの

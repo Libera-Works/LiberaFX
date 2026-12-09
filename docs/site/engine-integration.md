@@ -51,6 +51,11 @@ Compatibility renderer and headless runs reject them. See the
 [release notes](release-notes.md) for each release's exact checks; engine
 compilation or import tests alone are not visual acceptance.
 
+### Engine differences
+
+Every feature works the same in Unreal Engine, Unity and Godot except the few
+listed in [Engine differences](engine-differences.md).
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

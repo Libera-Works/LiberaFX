@@ -108,7 +108,7 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 * **SOURCE**（ボーン）ノードは、まだ Spawnable Group の中では使えません。
 * エディターの Signal の **送信** ボタンは Spawnable Group の中では使えません。代わりにプレビューSignalキーを使います。
 * グラフの入れ子は 12 段までです。
-* Spawnable Group は `.lfxp` パッケージとして Unity・Unreal Engine・Godot で再生できます。エンジン側の容量の設定は [Spawnable 内のパーティクル](cpu-particles.md#spawnable-ownership) と [再生領域の事前確保](engine-integration.md#prepared-playback) を参照してください。
+* Spawnable Group は `.lfxp` パッケージとしてエンジンで再生できます。エンジン側の容量の設定は [Spawnable 内のパーティクル](cpu-particles.md#spawnable-ownership) と [再生領域の事前確保](engine-integration.md#prepared-playback) を参照してください。
 
 ## 次のステップ
 

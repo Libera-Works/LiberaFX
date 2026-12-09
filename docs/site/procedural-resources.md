@@ -70,16 +70,6 @@ The bundled `ProceduralSlash.lfxproj`, `ProceduralShockwave.lfxproj` and
 `ProceduralBeam.lfxproj` samples require no external mesh or image assets. Use
 the target engine preview to inspect their final appearance.
 
-## Verification boundaries
-
-Local engine checks on Windows cover Unity 7000.0.0a16 / D3D11, Godot 4.7.2 /
-Vulkan and Unreal 5.7 / D3D11. They exercised generated models, animated frames and
-resource cleanup after Stop. Unity also checked shared static output,
-suppressed redispatch for unchanged output, independent animation and
-dependency lifetime. These editor-host checks do not certify exported players
-or Unreal cooking. UE 5.8 / 5.9 and other graphics backends need separate
-acceptance.
-
 ## Next steps
 
 - [Draw a resource without particles (Direct Draw)](direct-draw.md).

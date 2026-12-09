@@ -103,7 +103,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 * Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time or other lifecycle nodes, and a Render Graph cannot hold Signals at all.
 * On Start, Life Time, Owner Destroy, Spawn Input/Output and Instance Game I/O must be directly in their scope, not inside an ordinary Graph Group.
 * An effect cannot run backwards. When you seek backwards in the editor, the preview replays from the start; signals you sent by hand or that came from an engine are not replayed.
-* **Quality Branch** needs a quality level from the game. Unreal supplies its effects quality; Unity uses the component's quality tier mapping (Unity quality levels that are not mapped stay unknown, which is an error, not a fallback). The Godot adapter does not supply one yet, so Quality Branch cannot decide there (not verified in Godot).
+* **Quality Branch** needs a quality level from the game. Unreal supplies its effects quality; Unity uses the component's quality tier mapping (Unity quality levels that are not mapped stay unknown, which is an error, not a fallback). See [Engine differences](engine-differences.md) for what differs between engines.
 
 ## Next steps
 

@@ -109,12 +109,11 @@ The **Instance Game I/O** group has the same four nodes for a single spawned ins
 * Once the instance has ended, calls for it return *InvalidHandle*.
 * Instance Game I/O needs an `.lfxp` package.
 
-## Limits and verification
+## Limits
 
-* Root Game I/O is covered by automated tests in Unity, Unreal Engine 5 and Godot 4 on Windows.
-* Instance Game I/O is covered by runtime and Unreal component tests. Godot has the calls but no dedicated test yet, so treat it as not verified there.
-* Script actions exist in Unity and Godot only.
 * The editor cannot set Input Properties or target a spawned instance while previewing.
+
+See [Engine differences](engine-differences.md) for what differs between engines.
 
 ## Next steps
 

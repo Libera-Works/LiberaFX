@@ -106,8 +106,6 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 * **Skeletal Mesh** はスキンメッシュを指定します。そのアセットを表示しているスキンメッシュのポーズに追従します。Unreal ではエフェクトのアクターにある Skeletal / Poseable Mesh コンポーネント、Unity ではエフェクトのオブジェクトかその子にある Skinned Mesh Renderer、Godot ではスケルトン付きの MeshInstance3D（プレイヤーの親の下を先に、次にシーン全体を探します）です。点は読むときにスキニングされるので、CPU パーティクルでも GPU パーティクルでも使えます。モーフターゲット（Unreal のモーフターゲット、Unity / Godot のブレンドシェイプ）にも追従し、その重みでスキニングの前に点が動きます。面積による選び方と重みは基本ポーズで決まります。
 * ビルド後のゲームで CPU アクセスできないメッシュ：Unreal と Unity はエディターでメッシュをベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。ビルドしたゲームはメッシュを読まずに済みます。
 
-Windows 上の Unreal Engine 5・Unity 6・Godot 4.7 で自動テストにより確認しています。
-
 ## うまくいかないとき
 
 * **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。

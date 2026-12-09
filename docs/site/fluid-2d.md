@@ -91,7 +91,7 @@ A **field** is spatial data with a meaning and a unit, such as fluid velocity or
 
 Velocity is a Vector3 along the fluid plane; density and temperature are single values. Renaming a field renames its Sample Field nodes, and a field that a kernel still reads cannot be removed.
 
-Fluid 2D and Fluid 3D fields work in Unreal, Unity and Godot. For a fixed flow texture, use a [Flow Map Field](local-field.md).
+For a fixed flow texture, use a [Flow Map Field](local-field.md).
 
 To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. The fluid and the particles must be in the same scope, and neither may have a flattened (non-invertible) transform.
 
@@ -105,7 +105,7 @@ Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density �
 
 Under **World Field forces** in the Inspector, add up to four Fields from this effect's World Field graph by name. Each one pushes every cell: **Force** reads the Field's force, **Pull** reads direction × influence, and **Strength** scales it. A **Collect Libera Fields** Field includes the wind that other effects leave in the air (**Linger** on a Primitive Field), so an explosion nearby keeps blowing the smoke after it ends. The fluid samples the Fields at each cell's centre, in effect space, every step.
 
-Export the whole effect, not the fluid alone, when it uses World forces. The `FluidWind` sample shows a breeze bending rising smoke. It plays the same in Unreal, Unity and Godot.
+Export the whole effect, not the fluid alone, when it uses World forces. The `FluidWind` sample shows a breeze bending rising smoke.
 
 ## Let the fluid carry other effects
 
@@ -114,9 +114,7 @@ Turn on the Fluid 2D node's **Write to World Field** and give it tags with **Tag
 
 ## Engine notes
 
-* In Unreal, the fluid's own surface is drawn after tone mapping: it is not hidden behind scene objects and is not sorted with other transparent objects. Unity and Godot draw it as a scene mesh.
 * Lighting and refraction for production water are not available yet.
-* Godot needs the Mobile or Forward+ renderer; the Compatibility renderer cannot run fluids.
 
 ## Next steps
 

@@ -150,9 +150,7 @@ renderers.
 | Unity | CPU renderers: the renderer's billboard camera, else `Camera.main`. GPU renderers: each camera that renders the effect (only the assigned camera when one is set). |
 | Godot | The viewport's active `Camera3D`. |
 
-When several cameras draw at the same time (split screen, scene captures),
-only GPU renderers in Unreal and Unity give each camera its own orientation.
-CPU renderers, and all renderers in Godot, face the one camera listed above.
+See [Engine differences](engine-differences.md) for what differs between engines.
 
 Sprite materials receive the Render Graph color and the flipbook values as
 per-instance custom data. See [Animate particle textures](sprite-animation.md)

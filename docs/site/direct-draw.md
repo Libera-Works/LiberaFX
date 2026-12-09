@@ -73,7 +73,7 @@ A Render Graph has no inputs from the Effect Graph. To drive the item from graph
 * A Direct Draw holds only renderer cards, their Material/Model inputs and comments. It has no Emission, Spawn or Update; use a [CPU](cpu-particles.md) or [GPU Particle](gpu-particles.md) for many items.
 * The item has no lifetime of its own; it is drawn while its scope runs and follows that scope's end. A Spawnable instance ends at its **Lifetime** and takes its Direct Draws with it. At the root, Direct Draws never keep the effect alive: with **End automatically when idle** the effect ends once its particles and Spawnables are done, and a natural end or Stop removes the items at once ([How an effect ends](signals-and-lifecycle.md#how-an-effect-ends)). An effect made only of Direct Draws has nothing that ends by itself, so it stays until the game stops it. To make an item vanish earlier, fade it out in its Render Graph or put it in a Spawnable Group with a Lifetime.
 * It can sit at the root, in Graph Groups and in Spawnable Groups, but not inside a particle stage.
-* Model and Ribbon cards are covered by automated tests in Unity, Unreal Engine 5 and Godot 4 on Windows; the Sprite card uses the CPU Sprite Renderer of CPU particles. In Godot, engine meshes and textures are bound explicitly with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
+* The Sprite card uses the CPU Sprite Renderer of CPU particles. In Godot, engine meshes and textures are bound explicitly with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
 
 ## Next steps
 

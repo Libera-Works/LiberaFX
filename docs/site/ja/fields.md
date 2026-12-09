@@ -143,8 +143,8 @@ GPU Particle のカーネルで次のように使います。
 | エンジン | 深度 |
 |---|---|
 | Unreal Engine | ベースパスの後（ディファード描画）。 |
-| Unity | メインカメラの深度テクスチャを、カメラの描画後に取り込みます（ビルトインのレンダーパイプライン）。別のカメラを使うときは `LiberaFxSceneDepth.Capture(camera)` を呼びます。URP では Depth Texture をオンにします（まだ確かめていません）。 |
-| Godot | 現在のカメラの Compositor に `LiberaSceneDepthEffect` を足します（Forward+ と Mobile。Compatibility は非対応）。 |
+| Unity | メインカメラの深度テクスチャを、カメラの描画後に取り込みます（ビルトインのレンダーパイプライン）。別のカメラを使うときは `LiberaFxSceneDepth.Capture(camera)` を呼びます。URP では Depth Texture をオンにします。 |
+| Godot | 現在のカメラの Compositor に `LiberaSceneDepthEffect` を足します（Forward+ と Mobile）。 |
 
 <span id="fields-from-the-game"></span>
 
