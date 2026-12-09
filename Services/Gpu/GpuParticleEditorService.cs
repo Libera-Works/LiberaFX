@@ -634,7 +634,12 @@ public static class GpuParticleEditorService
             return state;
         }
         if (edit.Action == "constraints")
+        {
+            // InvMass is declared so Spawn can write it (pins); Spawn writes 1 when it does not.
+            if (!p.Attributes.Any(a => a.Id == GpuConstraints.InvMassAttribute))
+                p.Attributes.Add(new AttributeDeclaration(GpuConstraints.InvMassAttribute, GpuType.Float));
             return state with { Program = p with { Constraints = edit.Constraints ?? throw new ArgumentException("Constraint settings required.") } };
+        }
         if (edit.Action == "constraints-remove")
             return state with { Program = p with { Constraints = null } };
         if (edit.Action == "capacity")

@@ -53,6 +53,8 @@ public partial class GpuWorkspaceView : UserControl
             var flow = step.Flow;
             if (!topologyShown && flow.Kind == FlowKind.RenderSprite)
             {
+                // #108: the constraint solver runs after Update, before rendering.
+                if (!vm.State.IsFluid) AddConstraintsCard(vm);
                 topologyShown = true;
                 var topology = new StackPanel { Spacing = 6 };
                 // The particle's own Topology Graph (Trail / Chain / Radial from this particle).

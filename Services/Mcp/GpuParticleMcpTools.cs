@@ -22,7 +22,7 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
-    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) conventions and source-export capability. No CPU Signal/host nodes.")]
+    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) and Constraints (XPBD ropes/cloth) conventions and source-export capability. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
@@ -53,7 +53,8 @@ public sealed class GpuParticleMcpTools
             "text", "draft", "discard-draft", "capacity", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
             "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
-            "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove" },
+            "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove",
+            "constraints", "constraints-remove" },
         billboardMaterials = new[] { "builtin:default-sprite-alpha", "builtin:default-sprite-additive" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
@@ -73,7 +74,23 @@ public sealed class GpuParticleMcpTools
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
-            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
+            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs",
+            constraints = "Full GpuConstraintSettings for the constraints action (see constraints.settings); constraints-remove takes nothing"
+        },
+        constraints = new
+        {
+            summary = "Constraints (#108 stage 1): an XPBD distance solver that runs after Update and before rendering. Particles are linked by spawn order " +
+                "(Chain: k-1/k+1 inside strands of `strand`; Grid: k-1/k+1 inside rows of `width` and k-width/k+width), so spawn them in order (e.g. one burst). " +
+                "Each link takes its rest length in the first step both ends are alive (after that step's Update).",
+            settings = new GpuConstraintSettings(),
+            patterns = Enum.GetNames<GpuConstraintPattern>(),
+            pins = $"Declare and write {GpuConstraints.InvMassAttribute} (Float) in Spawn: 0 = pinned, 1 = free (default; the constraints action declares it). Scale forces by it to keep pins still.",
+            bend = "bend links particles two apart (k±2, and k±2·width on Grid) with bendCompliance.",
+            breaking = "breakStretch 0 never breaks; > 1 breaks a link for good when its length exceeds rest × breakStretch.",
+            velocity = "After the solve every bound particle gets velocity = (position - position before Update) / dt × (1 - damping).",
+            limits = "iterations 1-32, substeps 1-8, strand/width 2-1000000, compliance and bendCompliance >= 0, damping 0-1. Attributes starting with __Constraint are reserved.",
+            cost = "particles × links (2-4, up to 8 with bend) × iterations × substeps per step; gpu_compile metadata.constraints carries the lowered offsets.",
+            engines = "Unreal, Godot and Unity run it with the GpuConstraint shader module (Godot and Unity unverified on hardware)."
         },
         fields = new
         {

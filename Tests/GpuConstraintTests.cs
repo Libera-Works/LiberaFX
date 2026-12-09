@@ -1,9 +1,15 @@
 using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Gpu;
 using LiberaGpu.Core;
 
 namespace LiberaFx.Tests;
@@ -41,6 +47,8 @@ public static class GpuConstraintTests
         Require(GpuParticleEditorService.Apply(graph, node.Id, [new GpuEdit { Action = "constraints-remove" }]).Program.Constraints is null,
             "constraints-remove clears the section.");
 
+        VerifyCard();
+
         // The package delivers the solver metadata with the custom word offsets.
         foreach (var (name, program) in Samples())
         {
@@ -54,6 +62,44 @@ public static class GpuConstraintTests
                 $"The {name} package carries the constraint metadata inside the custom stride.");
         }
         Console.WriteLine("GPU constraint checks passed.");
+    }
+
+    // The Flow shows the Constraints card: Add declares InvMass and the section, the fields edit it, Remove clears it.
+    private static void VerifyCard()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.Create(graph);
+        var window = new Window { Width = 1200, Height = 900 };
+        var view = new GpuWorkspaceView();
+        window.Content = view;
+        window.Show();
+        try
+        {
+            view.Open(graph, node.Id);
+            Dispatcher.UIThread.RunJobs();
+            Button Find(string name) => view.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == name)
+                ?? throw new InvalidOperationException($"The Constraints card shows {name}.");
+            Find("ConstraintsAddButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
+            Require(state.Program.Constraints is not null && state.Program.Attributes.Any(a => a.Id == GpuConstraints.InvMassAttribute),
+                "Add Constraints sets the section and declares InvMass.");
+            Require(view.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Name == "ConstraintsCost") &&
+                view.GetLogicalDescendants().OfType<TextBox>().Any(t => t.Name == "ConstraintsIterations"), "The card shows the settings and the cost.");
+            var iterations = view.GetLogicalDescendants().OfType<TextBox>().First(t => t.Name == "ConstraintsIterations");
+            iterations.Text = "12";
+            iterations.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+            Dispatcher.UIThread.RunJobs();
+            Require(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Constraints!.Iterations == 12, "The Iterations field edits the section.");
+            Find("ConstraintsRemoveButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Constraints is null, "Remove Constraints clears the section.");
+        }
+        finally
+        {
+            view.CloseWorkspace();
+            window.Close();
+        }
     }
 
     private static IEnumerable<(string Name, GpuProgram Program)> Samples() =>
