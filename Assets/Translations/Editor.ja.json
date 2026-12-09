@@ -421,5 +421,6 @@
   "Outliner.RenderOnly": "描画 / パーティクルのみ",
   "Outliner.ClearVisibility": "S/M リセット",
   "Preview.Solo": "プレビューでソロ表示（チェックした要素のみ描画）",
-  "Preview.Mute": "プレビューでミュート（この描画を非表示）"
+  "Preview.Mute": "プレビューでミュート（この描画を非表示）",
+  "Editor.Documentation": "ドキュメント（Web）(_D)..."
 }

@@ -45,6 +45,9 @@ internal static class AppUpdateServiceTests
             Require(parsed is { IsUpdateAvailable: true, IsSkipped: true, Version: "2026.12.0" } &&
                     parsed.ReleaseNotes.Contains("Added Reroute", StringComparison.Ordinal),
                 "Release parsing/skip flag mismatch.");
+            Require(AppUpdateService.ParseReleasesJson(json, "0.0.0-dev", null) is { IsUpdateAvailable: false } &&
+                    AppUpdateService.IsDevelopmentBuild("0.0.0-dev") && !AppUpdateService.IsDevelopmentBuild("2026.12.376"),
+                "A development build must not be offered a release as an update.");
 
             var script = AppUpdateService.CreateApplyScript(tempDir, Path.Combine(tempDir, "src"),
                 Path.Combine(tempDir, "dst"), 12345, "LiberaFx.exe");

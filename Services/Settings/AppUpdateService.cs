@@ -69,6 +69,22 @@ public sealed class AppUpdateService
         return raw.Split('+')[0];
     }
 
+    /// <summary>A local build (not stamped by CI) reports 0.0.0-dev.</summary>
+    public static bool IsDevelopmentBuild(string version) => version.EndsWith("-dev", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The version as people should read it: the release number, or "development build".</summary>
+    public static string GetDisplayVersion()
+    {
+        var current = GetCurrentVersion();
+        return IsDevelopmentBuild(current) ? LocalizationService.Shared.Get("Panels.DevelopmentBuild") : current;
+    }
+
+    public const string DocumentationUrl = "https://libera-works.github.io/LiberaFX/";
+
+    /// <summary>The published documentation in the editor's language.</summary>
+    public static void OpenDocumentation() =>
+        OpenReleasePage(DocumentationUrl + (LocalizationService.Shared.SelectedLanguage.Id.StartsWith("ja", StringComparison.OrdinalIgnoreCase) ? "ja/" : ""));
+
     public async Task<AppUpdateInfo?> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
@@ -104,7 +120,8 @@ public sealed class AppUpdateService
             var notes = release.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? "" : "";
             var htmlUrl = release.TryGetProperty("html_url", out var urlProp) ? urlProp.GetString() ?? "" : "";
             var (assetName, assetUrl) = SelectPlatformAsset(release);
-            var available = CompareVersions(currentVersion, version) > 0;
+            // A development build is never offered a release as an "update".
+            var available = !IsDevelopmentBuild(currentVersion) && CompareVersions(currentVersion, version) > 0;
             var skipped = !string.IsNullOrWhiteSpace(skippedVersion) &&
                           string.Equals(NormalizeVersion(skippedVersion), version, StringComparison.OrdinalIgnoreCase);
 

@@ -133,5 +133,6 @@
   "Panels.MissingInspector": "Inspector '{0}' を利用できないため、標準エディターを使用します。",
   "Panels.True": "はい",
   "Panels.False": "いいえ",
-  "Panels.ScrubValueHelp": "左右にドラッグして値を調整します。"
+  "Panels.ScrubValueHelp": "左右にドラッグして値を調整します。",
+  "Panels.DevelopmentBuild": "開発ビルド（リリース版ではありません）"
 }

@@ -133,5 +133,6 @@
   "Panels.MissingInspector": "Inspector '{0}' is unavailable; using the standard editor.",
   "Panels.True": "True",
   "Panels.False": "False",
-  "Panels.ScrubValueHelp": "Drag left or right to adjust the value."
+  "Panels.ScrubValueHelp": "Drag left or right to adjust the value.",
+  "Panels.DevelopmentBuild": "development build (not a release)"
 }

@@ -130,7 +130,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Window layouts | **Window → Window layouts** | Save, select, or manage docking presets, or restore the default layout from the layout menu. Layout changes do not edit the effect graph. |
 | Startup setup | During initial setup | Choose the initial editor settings when prompted. These can be reviewed later in Settings. The splash screen only indicates startup. |
 | Unsaved changes | Closing a modified document or workspace | Choose whether to save changes, discard them, or cancel the close. File open/save/export dialogs select the destination or source; the editor's VFX export creates an `.lfxp` package. |
-| Getting started / About | **Help** menu | Open built-in help or check application details. See [Engine integration](engine-integration.md) for installing the current release SDK. |
+| Getting started / Documentation / Check for updates / About | **Help** menu | Open built-in help, open this documentation on the web (in the editor's language), check for a newer release, or see the version. A build you made yourself shows "development build" instead of a version and is not offered updates. See [Engine integration](engine-integration.md) for installing the current release SDK. |
 
 Specialized confirmation dialogs appear inside these workflows, for example when
 trusting an inspector provider, managing resource or sprite data, reviewing a

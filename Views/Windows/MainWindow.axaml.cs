@@ -182,6 +182,9 @@ public partial class MainWindow : Window
     private async void OnHelpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await new HelpWindow().ShowDialog(this);
 
+    private void OnDocumentationClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        AppUpdateService.OpenDocumentation();
+
     private async void OnAboutClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await new AboutWindow().ShowDialog(this);
 

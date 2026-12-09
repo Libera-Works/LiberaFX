@@ -421,5 +421,6 @@
   "Outliner.RenderOnly": "Draw / Particle Only",
   "Outliner.ClearVisibility": "Reset S/M",
   "Preview.Solo": "Solo in preview (show only soloed nodes)",
-  "Preview.Mute": "Mute in preview (hide this node)"
+  "Preview.Mute": "Mute in preview (hide this node)",
+  "Editor.Documentation": "_Documentation (web)..."
 }

@@ -38,7 +38,7 @@ public partial class UpdateWindow : Window
         UpdateButton.IsEnabled = false;
         SkipButton.IsEnabled = false;
         var text = LocalizationService.Shared;
-        VersionSummaryText.Text = text.Get("Panels.Version", AppUpdateService.GetCurrentVersion());
+        VersionSummaryText.Text = text.Get("Panels.Version", AppUpdateService.GetDisplayVersion());
         StatusText.Text = text.Get("Editor.UpdateChecking");
         try
         {
@@ -71,7 +71,7 @@ public partial class UpdateWindow : Window
         var current = AppUpdateService.GetCurrentVersion();
         VersionSummaryText.Text = info.IsUpdateAvailable
             ? text.Get("Editor.UpdateAvailableSummary", current, info.Version)
-            : text.Get("Panels.Version", current);
+            : text.Get("Panels.Version", AppUpdateService.GetDisplayVersion());
 
         if (info.IsUpdateAvailable)
         {

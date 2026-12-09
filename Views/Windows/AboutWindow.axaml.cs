@@ -15,7 +15,7 @@ public partial class AboutWindow : Window
         var assembly = typeof(App).Assembly;
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? assembly.GetName().Version?.ToString();
-        _version = version?.Split('+')[0];
+        _version = version?.Split('+')[0] is { } plain && AppUpdateService.IsDevelopmentBuild(plain) ? null : version?.Split('+')[0];
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
         Closed += OnClosed;
         UpdateVersion();
@@ -24,7 +24,7 @@ public partial class AboutWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs e) => UpdateVersion();
 
     private void UpdateVersion() => VersionText.Text = LocalizationService.Shared.Get(
-        "Panels.Version", _version ?? LocalizationService.Shared.Get("Panels.Unknown"));
+        "Panels.Version", _version ?? AppUpdateService.GetDisplayVersion());
 
     private void OnClosed(object? sender, EventArgs e) =>
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
