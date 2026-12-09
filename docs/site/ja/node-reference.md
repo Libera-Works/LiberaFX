@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 347 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 354 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,11 +50,11 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (6)](#family-14)
+  - [描画 (8)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (10)](#family-group-emitters)
-  - [CPU パーティクル (58)](#family-group-cpu-particles)
-  - [GPU (6)](#family-2)
+  - [Emitter (11)](#family-group-emitters)
+  - [CPU パーティクル (61)](#family-group-cpu-particles)
+  - [GPU (7)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
@@ -2300,6 +2300,18 @@ title: 標準ノード図鑑
 <span id="family-14"></span>
 ### 描画
 
+<span id="node-cpuparticlemetaballrenderer"></span>
+#### CPU Metaball Renderer
+
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに Engine Material または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。
+
+- **入力:** Material `material`: `Material`
+- **出力:** なし
+- **設定と既定値:**
+  - Iso Level `isoLevel` (`float`): `0.5`
+  - Voxel Size `voxelSize` (`float`): `0.1`
+  - Max Grid Resolution `maxGridResolution` (`int`): `48`
+
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
@@ -2350,6 +2362,16 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"[]"`
+
+<span id="node-enginetexture"></span>
+#### エンジンテクスチャ (Engine Texture)
+
+`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。
+
+- **入力:** なし
+- **出力:** Texture `value`: `Texture`
+- **設定と既定値:**
+  - Texture `assetPath` (`string`): `""`
 
 <span id="node-ribbondraw"></span>
 #### リボン描画
@@ -2506,6 +2528,17 @@ title: 標準ノード図鑑
 - **入力:** Location `location`: `Location`
 - **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`
 
+<span id="node-pointsetreadattribute"></span>
+#### Read Point Attribute
+
+`PointSetReadAttribute` — Location にある Point Set の、自分で作ったアトリビュートを名前で読みます。Point Attributes カードでアトリビュートを宣言し（描画出力の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。そのアトリビュートを宣言していない Point Set では 0 になります。
+
+- **入力:** Location `location`: `Location`
+- **出力:** 値 `value`: `FloatX4`
+- **設定と既定値:**
+  - アトリビュート `attribute` (`string`): `""`
+  - 型 `type` (`string`): `"Float"`
+
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
@@ -2545,20 +2578,32 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Age `value`: `Float`
 
+<span id="node-cpuparticlearrive"></span>
+#### Arrive
+
+`CpuParticleArrive` — パーティクルを Start から Target へ動かし、Arrival Time ちょうどに着かせます。動き方は Easing で決めます。時間は粒の Age（秒）か、Time を Normalized Age にしたときは正規化した年齢（Age / Life）です。Time をつなげば自分で進め方を決められます。Start をつながなければ粒の Home、Target をつながなければ粒の Target を使います。Position を Particle Stage Output に書き込んで使います。書き込んでいる間は、力による動きより Arrive が優先されます。Progress（0〜1、イージング後）は、Target Color へ色を近づけるなどの補間に使えます。
+
+- **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
+- **出力:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **設定と既定値:**
+  - Arrival Time `arrivalTime` (`float`): `1`
+  - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - 時間 `timeMode` (`ArriveTimeMode`): Age（秒） (0) — 選択肢: Age（秒） / 正規化した年齢
+
 <span id="node-cpuparticleattributesinput"></span>
 #### パーティクルステージ入力
 
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### パーティクルステージ出力
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 
 <span id="node-cpuparticleburst"></span>
@@ -2578,6 +2623,25 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Color `value`: `Color`
+
+<span id="node-cpuparticleconstraintsolver"></span>
+#### Constraint Solver
+
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0 にすると固定され、自分の Update にだけ従います。Iterations と Substeps を増やすと硬くなり、その分重くなります。Compliance は 0 で伸びず、大きいほど伸びます。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
+
+- **入力:** Solve `signal`: `Signal`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - パターン `pattern` (`ConstraintPattern`): Chain（紐） (0) — 選択肢: Chain（紐） / Grid（格子）
+  - Strand（紐の粒数） `strand` (`int`): `16`
+  - Width（行の粒数） `width` (`int`): `8`
+  - Bend（曲げ） `bend` (`bool`): `false`
+  - Iterations（反復回数） `iterations` (`int`): `8`
+  - Substeps（サブステップ） `substeps` (`int`): `1`
+  - Compliance（伸びやすさ） `compliance` (`float`): `0`
+  - Bend Compliance（曲げの柔らかさ） `bendCompliance` (`float`): `0.001`
+  - Damping（減衰） `damping` (`float`): `0.01`
+  - Break Stretch（破断の伸び率） `breakStretch` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### パーティクルカスタム属性
@@ -3004,6 +3068,18 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** なし
 
+<span id="node-cpuparticlespring"></span>
+#### Spring
+
+`CpuParticleSpring` — 減衰付きのばねのように、パーティクルを目標へ引き寄せます。Target をつなぐか、つながずに粒自身の Target か Home（Goal で選択）へ引き寄せます。Stiffness は引く強さです。Damping Ratio が 1 なら行き過ぎずに止まり、1 より小さいと揺れ、1 より大きいとゆっくり近づきます。Acceleration は World Field や Local Field の力と足し合わせて使えます。Velocity をそのまま書き込むこともできます。Position・Velocity・Delta は、つながなければ粒自身の値を使います。
+
+- **入力:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
+- **出力:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **設定と既定値:**
+  - 目標 `goal` (`ParticleGoalSource`): Home（生まれた位置） (1) — 選択肢: Target（目標） / Home（生まれた位置）
+  - Stiffness `stiffness` (`float`): `20`
+  - Damping Ratio `dampingRatio` (`float`): `1`
+
 <span id="node-cpuparticlestageevent"></span>
 #### CPU ステージイベント
 
@@ -3131,6 +3207,19 @@ title: 標準ノード図鑑
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlemetaballrenderer"></span>
+#### GPU Metaball Renderer
+
+`GpuParticleMetaballRenderer` — 生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。
+
+- **入力:** なし
+- **出力:** なし
+- **設定と既定値:**
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Iso Level `isoLevel` (`float`): `0.5`
+  - Voxel Size `voxelSize` (`float`): `0.1`
+  - Max Grid Resolution `maxGridResolution` (`int`): `48`
 
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
@@ -3393,7 +3482,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field
 
-`WorldFieldSimulation` — 自分で動く風です。Offset のまわりの箱（半分の大きさ）をセルに分けた格子で、Source につないだ Field が毎フレーム速度を押します。風は自分の流れに乗って運ばれ、拡散で広がり、減衰の秒数で弱まります（0 で残り続けます）。Fluid はさらに風がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は Velocity と、力 = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32768 セルまで。計算は CPU で、GPU パーティクルも同じ格子を読みます。
+`WorldFieldSimulation` — 自分で動く風です。Offset のまわりの箱（半分の大きさ）をセルに分けた格子で、Source につないだ Field が毎フレーム速度を押します。風は自分の流れに乗って運ばれ、拡散で広がり、減衰の秒数で弱まります（0 で残り続けます）。Fluid はさらに風がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は Velocity と、力 = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32768 セルまで。計算は CPU で、GPU パーティクルも同じ格子を読みます。ノードプロパティの「焼き込み」で焼き込み秒数ぶんの格子をノードに保存すると、「焼き込みを再生」でシミュレーションの代わりにそれを再生します（どのエンジンでも同じ結果）。
 
 - **入力:** Source `source`: `Field`
 - **出力:** Field `field`: `Field`
@@ -3406,6 +3495,10 @@ title: 標準ノード図鑑
   - 減衰（秒、0 で残る） `decay` (`float`): `1`
   - 拡散（0〜1） `diffusion` (`float`): `0.1`
   - 強さ `strength` (`float`): `1`
+  - 焼き込みを再生 `playBaked` (`bool`): `false`
+  - 焼き込み秒数 `bakeSeconds` (`float`): `4`
+  - 焼き込みフレームレート `bakeFps` (`float`): `30`
+  - 焼き込みをループ `bakeLoop` (`bool`): `false`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3614,6 +3707,8 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **設定と既定値:**
+  - Point attributes（名前:型, …） `pointAttributes` (`string`): `""`
 
 <span id="node-renderparticle"></span>
 #### 描画パーティクル

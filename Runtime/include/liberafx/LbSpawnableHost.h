@@ -233,6 +233,8 @@ public:
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
     /// #109 counted drops of CPU particles (spawns beyond capacity, full event and signal queues) since the host started.
     CpuParticleWorld::Drops cpuParticleDrops() const noexcept;
+    // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
+    Result cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
     Result cpuParticleAt(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out) const noexcept;
     Result cpuParticleTiming(const SpawnableScope& scope, const std::uint8_t systemId[16],
         std::size_t index, CpuParticleTiming& out) const noexcept;

@@ -17,6 +17,7 @@ add_library(liberafx_runtime STATIC
     Core/LbMatrixMath.cpp
     Core/LbCoordinateBasis.cpp
     Core/LbField.cpp
+    Core/LbBake.cpp
     Core/LbWorldField.cpp
     Core/LbWorldFieldLinger.cpp
     Core/LbWorldFieldKinds.cpp
@@ -170,6 +171,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_fluid3d_contract_tests tests/Fluid3DContractTests.cpp)
     target_link_libraries(liberafx_fluid3d_contract_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_fluid3d_contract_tests COMMAND liberafx_fluid3d_contract_tests)
+    add_executable(liberafx_bake_tests tests/BakeTests.cpp)
+    target_link_libraries(liberafx_bake_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_bake_tests COMMAND liberafx_bake_tests)
     add_executable(liberafx_field_tests tests/FieldTests.cpp)
     target_link_libraries(liberafx_field_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_field_tests COMMAND liberafx_field_tests)

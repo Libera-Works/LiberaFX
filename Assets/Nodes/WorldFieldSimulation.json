@@ -95,6 +95,42 @@
       "type": "float",
       "defaultValue": 1,
       "displayNameKey": "Field.Param.Strength"
+    },
+    {
+      "id": "playBaked",
+      "name": "Play Baked",
+      "type": "bool",
+      "defaultValue": false,
+      "displayNameKey": "Field.Param.PlayBaked"
+    },
+    {
+      "id": "bakeSeconds",
+      "name": "Bake Seconds",
+      "type": "float",
+      "defaultValue": 4,
+      "displayNameKey": "Field.Param.BakeSeconds"
+    },
+    {
+      "id": "bakeFps",
+      "name": "Bake Frames per Second",
+      "type": "float",
+      "defaultValue": 30,
+      "displayNameKey": "Field.Param.BakeFps"
+    },
+    {
+      "id": "bakeLoop",
+      "name": "Bake Loops",
+      "type": "bool",
+      "defaultValue": false,
+      "displayNameKey": "Field.Param.BakeLoop"
+    },
+    {
+      "id": "bakedData",
+      "name": "Baked Data",
+      "type": "bakedData",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.BakedData",
+      "hidden": true
     }
   ]
 }

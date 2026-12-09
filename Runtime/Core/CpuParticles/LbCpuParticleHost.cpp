@@ -9,6 +9,12 @@ auto SpawnableHost::cpuParticleCount(const std::uint8_t id[16], std::size_t& out
 {
     return cpuParticleCount(SpawnableScope{}, id, out);
 }
+auto SpawnableHost::cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const -> Result
+{
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    return impl_->cpuParticles ? impl_->cpuParticles->fieldGrid(field, dims, cell, xyz) : Result::InvalidHandle;
+}
 auto SpawnableHost::cpuParticleAt(const std::uint8_t id[16], std::size_t index, CpuParticleSnapshot& out) const noexcept -> Result
 {
     return cpuParticleAt(SpawnableScope{}, id, index, out);

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
 
@@ -179,6 +180,72 @@ internal static partial class WorldFieldTests
 
     internal static double KindsExpected() =>
         Leaves(Reader("Leaf", WithKindFields(new GraphSnapshot([], []), 1), "Kinds", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3).One[0];
+
+    // #110 Bake: the LFBK container, then a Simulation Field baked headless and played back with solver Baked.
+    public static void Bake()
+    {
+        static bool Close(double value, double expected, double tolerance = 1e-6) => Math.Abs(value - expected) <= tolerance;
+        var header = new BakeFile.Header(BakeFile.BakeKind.FieldSequence, 3, [2, 1, 1], 2, 10, true, [1, 0, 0, 0],
+            [-1, -.5, -.5], [2, 1, 1], 0, BakeFile.SourceHash("x"));
+        var bytes = BakeFile.Write(header, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        var read = BakeFile.Read(bytes);
+        Require(bytes.Length == BakeFile.HeaderBytes + 48 && read.Header.Loop && read.Frame(1)[0] == 7 && read.Header.Dims.SequenceEqual([2, 1, 1]),
+            "LFBK round-trips its header and frames.");
+        bytes[BakeFile.HeaderBytes - 8]++;
+        Expect(() => BakeFile.Read(bytes), "payload size");
+
+        var wind = Kind("WorldFieldProcedural", "Push", ("mode", 1d), ("offset", new[] { -100d, 0, 0 }), ("end", new[] { .001, 0, 0 }), ("strength", 4d));
+        var air = Kind("WorldFieldSimulation", "Air", ("extent", new[] { 4d, 2, 2 }), ("decay", 0d), ("diffusion", 0d));
+        var lanes = new (string, string?)[] { ("velocity", "x"), ("velocity", "y"), ("inside", null), ("influence", null) };
+        var live = Reader("Leaf", Fields([wind, air], Wire(wind, air, "source")), "Air", lanes);
+        var native = PreviewNativeLibrary.ResolveLibraryPath();
+        var baked = FieldBaker.Bake(live, new FieldBaker.Settings("Air", 1, 20), native);
+        var data = BakeFile.Read(baked);
+        Require(data.Header.Frames == 20 && data.Header.Dims.SequenceEqual([16, 8, 8]) && Close(data.Header.BoxSize[0], 8) &&
+            Close(data.Header.BoxMin[0], -4) && data.Header.FrameRate == 20,
+            $"The bake holds 20 frames of the 16×8×8 grid: {data.Header.Frames}, {string.Join("×", data.Header.Dims)}");
+        var last = data.Frame(19);
+        // The grid starts at the first step, so a recorded frame is one 60 Hz step (0.067 m/s) behind 4t.
+        Require(Close(last[0], 3.8 - 4.0 / 60, .01) && Close(data.Frame(10)[0], 2 - 4.0 / 60, .01) && Math.Abs(last[1]) < 1e-4,
+            $"Baked frames follow the live push (4 m/s² along x): frame 10 {data.Frame(10)[0]}, frame 19 {last[0]}");
+        Require(FieldBaker.SourceDescription(live, new("Air", 1, 20)) != FieldBaker.SourceDescription(live, new("Air", 2, 20)),
+            "The source hash covers the bake settings.");
+
+        var node = FieldBaker.FindFieldNode(live, "Air")!;
+        var playback = ReplaceNode(live, node with { Parameters = FieldBaker.BakedParameters(node, baked) });
+        Require(WorldFieldTable.Extract(playback).Fields.Single(field => field.Name == "Air").Simulation!.Solver == WorldFieldSolver.Baked,
+            "Bake turns Play Baked on (its Source wire stays for going back to live).");
+        // Deterministic: baking again while it plays the bake gives the same bytes; the bake goes stale on an edit.
+        var settings = new FieldBaker.Settings("Air", 1, 20);
+        var stored = FieldBaker.FindFieldNode(playback, "Air")! with { };
+        var sameSettings = ReplaceNode(playback, stored with
+        {
+            Parameters = stored.Parameters!.Concat([Parameter("bakeSeconds", "float", 1d), Parameter("bakeFps", "float", 20d)]).ToArray()
+        });
+        Require(FieldBaker.Bake(playback, settings, native).AsSpan().SequenceEqual(baked) &&
+                !FieldBaker.IsStale(sameSettings, FieldBaker.FindFieldNode(sameSettings, "Air")!),
+            "Baking is deterministic and a fresh bake is not stale.");
+        var edited = ReplaceNode(sameSettings, wind with { Parameters = wind.Parameters!.Select(item => item.Id == "strength" ? Parameter("strength", "float", 5d) : item).ToArray() });
+        Require(FieldBaker.IsStale(edited, FieldBaker.FindFieldNode(edited, "Air")!), "Editing the source marks the bake stale.");
+        var (liveOne, _) = Leaves(live, 12);
+        var (bakedOne, _) = Leaves(playback, 12);
+        Require(Math.Abs(bakedOne[0] - liveOne[0]) <= .21 && bakedOne[2] == 1 && Close(bakedOne[3], 1),
+            $"Particles read the baked field like the live one: live {string.Join(", ", liveOne)} / baked {string.Join(", ", bakedOne)}");
+        var empty = ReplaceNode(live, node with
+        {
+            Parameters = FieldBaker.BakedParameters(node, baked).Select(item => item.Id == "bakedData" ? item with { Value = global::System.Text.Json.JsonSerializer.SerializeToElement("") } : item).ToArray()
+        });
+        Expect(() => WorldFieldTable.Extract(empty), "plays baked data but has none");
+        var cleared = ReplaceNode(playback, node with { Parameters = FieldBaker.BakedParameters(node, null) });
+        Require(WorldFieldTable.Extract(cleared).Fields.Single(field => field.Name == "Air").Simulation!.Solver == WorldFieldSolver.Velocity,
+            "Clearing the bake plays the live solver again.");
+    }
+
+    private static GraphSnapshot ReplaceNode(GraphSnapshot graph, GraphNodeSnapshot replacement) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node.Id == replacement.Id ? replacement
+            : node.ChildGraph is { } child ? node with { ChildGraph = ReplaceNode(child, replacement) } : node).ToArray()
+    };
 
     private static GraphNodeSnapshot Kind(string kind, string name, params (string Id, object Value)[] values)
     {

@@ -95,6 +95,9 @@ public:
     // the scope's Point Set points instead (id = index + 1, the set's own space).
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
         CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // #110 Bake: the velocity grid Simulation Field `field` holds now (xyz per cell, x fastest; cubic cells of
+    // `cell` metres, box centred on the field's offset). InvalidArgument for another kind, NotReady before a step.
+    Result fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
     // #103: the host's Engine Mesh slot, read at each step (the slot must outlive this world).
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.
