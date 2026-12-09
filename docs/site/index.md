@@ -314,6 +314,15 @@ Feature parity table and known limits across Unreal Engine, Unity, and Godot.
 </div>
 <div class="doc-card" markdown="1">
 
+[Time and Determinism](time-and-determinism.md)
+{: .doc-card-title}
+
+What repeats bit for bit, what does not, and how time reaches an effect.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Batch Conversion](batch-conversion.md)
 {: .doc-card-title}
 

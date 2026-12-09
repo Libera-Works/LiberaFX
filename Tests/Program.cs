@@ -801,6 +801,13 @@ internal static class Program
             Console.WriteLine("Custom node compilation regression passed (no windows).");
             return;
         }
+        if (args is ["--time-contract"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the time contract regression.");
+            TimeContractTests.Run();
+            return;
+        }
         if (args is ["--game-io"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

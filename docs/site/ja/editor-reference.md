@@ -212,6 +212,7 @@ Git 管理下のプロジェクトでは、一覧を更新して保存済みの�
 
 ## アニメーション
 
+<span id="timeline-and-transport"></span>
 ### タイムラインと再生バー
 
 ![再生位置がフレーム 0 にあるタイムラインと、その下の再生バー](../images/editor/timeline-ja.png)
