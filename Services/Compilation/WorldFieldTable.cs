@@ -12,7 +12,9 @@ namespace LiberaFx.Services.Compilation;
 // a Derived Field lowers to a self-only Collect Libera Particles ribbon.
 public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4, Composite = 5, Procedural = 6, Simulation = 7,
     // Fluid Field (field-kinds.md §7.1): tagged Fluid 2D / 3D velocity and density grids, read back from the GPU.
-    CollectFluids = 8 }
+    CollectFluids = 8,
+    // SDF Field (#111, docs/design/sdf.md): a signed distance to analytic shapes or a baked grid.
+    Sdf = 9 }
 
 // Published Fields (world-layers.md §4.6) and how readers combine them (package v8).
 // Primitive Field (docs/design/field-kinds.md): a point (sphere), box or capsule core (a segment along the
@@ -47,6 +49,7 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public WorldFieldComposite? Composite { get; init; }
     public WorldFieldProcedural? Procedural { get; init; }
     public WorldFieldSimulation? Simulation { get; init; }
+    public WorldFieldSdf? Sdf { get; init; }
     // Derived Field: the CPU particle system its ribbon follows, or the topology whose lines it reads
     // (through a hidden Point Set, PointSetTable.Extract).
     public string? DerivedSystem { get; init; }
@@ -105,7 +108,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         var derived = 0;
         foreach (var node in container.ChildGraph?.Nodes ?? [])
         {
-            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind)
+            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind or SdfKind)
             {
                 var kindName = Text(node, "fieldName").Trim();
                 if (kindName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");

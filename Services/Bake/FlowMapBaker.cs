@@ -67,8 +67,8 @@ public static class FlowMapBaker
         var peak = 0.0;
         for (var index = 0; index < n * n; index++)
         {
-            values[index * 2] = (float)samples[index * 4 + u];
-            values[index * 2 + 1] = (float)samples[index * 4 + v];
+            values[index * 2] = (float)samples[index * BakeHost.SampleStride + u];
+            values[index * 2 + 1] = (float)samples[index * BakeHost.SampleStride + v];
             peak = Math.Max(peak, Math.Max(Math.Abs(values[index * 2]), Math.Abs(values[index * 2 + 1])));
         }
         var scale = peak > 1e-9 ? peak : 1;

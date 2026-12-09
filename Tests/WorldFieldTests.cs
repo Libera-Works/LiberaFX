@@ -175,6 +175,7 @@ internal static partial class WorldFieldTests
         Writes();
         Kinds();
         Bake();
+        Sdf();
         FluidFields();
         FieldSamples();
         Console.WriteLine("World Field: Field table, lowering, v11 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");

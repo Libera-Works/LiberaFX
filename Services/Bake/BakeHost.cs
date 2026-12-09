@@ -2,6 +2,27 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Services.Bake;
 
+/// <summary>Samples a World Field of an effect run headless to a time (bakes, tools and tests).</summary>
+public static class FieldSampler
+{
+    /// <summary>8 doubles per effect-space position (BakeHost.SampleStride): force xyz, influence, distance, direction xyz.</summary>
+    public static double[] Sample(LiberaFx.Models.Graph.GraphSnapshot graph, string fieldName, double seconds, double[] positions, string nativeLibrary)
+    {
+        var table = LiberaFx.Services.Compilation.WorldFieldTable.Extract(graph);
+        var field = table.Find(fieldName);
+        if (field < 0) throw new InvalidDataException($"'{fieldName}' is not a World Field of this effect.");
+        var package = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(graph));
+        using var native = new BakeHost(nativeLibrary);
+        var host = native.Create(package);
+        try
+        {
+            native.RunTo(host, seconds);
+            return native.Sample(host, (uint)field, positions);
+        }
+        finally { native.Release(host); }
+    }
+}
+
 /// <summary>#110: a headless native host for baking (the effect runs at fixed steps from time 0).</summary>
 internal sealed class BakeHost : IDisposable
 {
@@ -36,10 +57,12 @@ internal sealed class BakeHost : IDisposable
         Check(read(host, field, dims, out cell, values, count, out count), "grid");
         return (dims.Select(axis => (int)axis).ToArray(), cell, values);
     }
-    /// <summary>Force xyz + influence of World Field `field` at effect-space positions, after the last advance.</summary>
+    /// <summary>World Field `field` at effect-space positions after the last advance: 8 doubles each — force xyz,
+    /// influence, distance, direction xyz (an SDF Field's signed distance and outward normal).</summary>
+    public const int SampleStride = 8;
     public double[] Sample(ulong host, uint field, double[] positions)
     {
-        var output = new double[positions.Length / 3 * 4];
+        var output = new double[positions.Length / 3 * SampleStride];
         var status = Export<SampleField>("libera_spawnable_host_world_field_sample")(host, field, positions, (ulong)(positions.Length / 3), output);
         if (status == 7 /* NotReady */)
             throw new InvalidDataException("The World Fields were never evaluated: nothing in the effect reads a Field. Let a particle system read it while baking.");

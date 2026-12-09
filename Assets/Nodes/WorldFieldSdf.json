@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c61",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldSdf",
+  "name": "SDF Field",
+  "displayNameKey": "Editor.Node.WorldFieldSdf",
+  "descriptionKey": "Field.Help.Sdf",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "shapes",
+      "name": "Shapes",
+      "portType": "SdfShape",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.SdfShapes"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Surface",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "source",
+      "name": "Source",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e31",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.SdfSource"
+    },
+    {
+      "id": "forceMode",
+      "name": "Force mode",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e32",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.SdfForce"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Radius"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.Offset"
+    },
+    {
+      "id": "hover",
+      "name": "Hover (m)",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Hover",
+      "enabledWhen": {
+        "parameter": "forceMode",
+        "equals": 1
+      }
+    },
+    {
+      "id": "direction",
+      "name": "Flow direction",
+      "type": "vector3",
+      "defaultValue": [
+        1,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.FlowDirection",
+      "enabledWhen": {
+        "parameter": "forceMode",
+        "equals": 2
+      }
+    },
+    {
+      "id": "bakeResolution",
+      "name": "Bake resolution",
+      "type": "int",
+      "defaultValue": 32,
+      "displayNameKey": "Field.Param.SdfBakeResolution"
+    },
+    {
+      "id": "bakeMesh",
+      "name": "Bake from mesh file",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.SdfBakeMesh"
+    },
+    {
+      "id": "bakedData",
+      "name": "Baked data",
+      "type": "bakedData",
+      "defaultValue": "",
+      "hidden": true,
+      "displayNameKey": "Field.Param.BakedData"
+    }
+  ]
+}

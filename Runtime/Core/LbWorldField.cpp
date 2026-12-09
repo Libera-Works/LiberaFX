@@ -1,5 +1,6 @@
 #include "LbWorldField.h"
 #include "LbWorldFieldFluids.h"
+#include "LbWorldFieldSdf.h"
 #include "LbWorldFieldKinds.h"
 #include "LbWorldFieldInternal.h"
 #include "liberafx/math/LbMatrixMath.h"
@@ -469,6 +470,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             binding.steps = definition.steps;
         }
         else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, world, binding);
+        else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, world, binding);
         else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, binding);
         else if (definition.kind == Kind::Simulation)
         {
@@ -646,6 +648,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 15] = bits(binding.falloff);
         }
         else if (binding.kind == Kind::CollectFluids) detail::packFluids(binding, out, base);
+        else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
         else if (binding.kind == Kind::CollectExternal)
         {
             auto shapes = std::vector<float>{};
@@ -977,6 +980,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         detail::sampleSimulation(binding, p, result, worldDirection, worldForce, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
+    else if (binding.kind == Kind::Sdf) detail::sampleSdf(binding, p, result, worldDirection, worldForce, worldNearest);
     else if (binding.kind == Kind::CollectFluids)
     {
         double worldVelocity[3]{};

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e33",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldSdfPrimitive",
+  "values": [
+    {
+      "value": 0,
+      "name": "Sphere",
+      "displayNameKey": "Field.SdfPrimitive.Sphere"
+    },
+    {
+      "value": 1,
+      "name": "Box",
+      "displayNameKey": "Field.SdfPrimitive.Box"
+    },
+    {
+      "value": 2,
+      "name": "Capsule",
+      "displayNameKey": "Field.SdfPrimitive.Capsule"
+    },
+    {
+      "value": 3,
+      "name": "Torus",
+      "displayNameKey": "Field.SdfPrimitive.Torus"
+    },
+    {
+      "value": 4,
+      "name": "Plane",
+      "displayNameKey": "Field.SdfPrimitive.Plane"
+    }
+  ]
+}

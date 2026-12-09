@@ -26,7 +26,7 @@
   "Panels.GroupExposedUnavailable": "公開項目「{0}」を編集できません。参照先または編集形式を確認してください。",
   "Panels.PublishGroupCurves": "選択したカーブを公開",
   "Panels.BakeField": "焼き込み",
-  "Panels.BakeFieldHelp": "エフェクトを 0 秒から焼き込み秒数だけ実行し、この Simulation Field のグリッドをノードに保存して「焼き込みを再生」をオンにします。焼き込み再生はどのエンジンでも同じ結果で、シミュレーションのコストがかかりません。",
+  "Panels.BakeFieldHelp": "エフェクトを 0 秒から焼き込み秒数だけ実行し、この Simulation Field のグリッドをノードに保存して「焼き込みを再生」をオンにします。焼き込み再生はどのエンジンでも同じ結果で、シミュレーションのコストがかかりません。SDF Field では、形状（または「焼き込むメッシュファイル」の OBJ）を距離の格子に焼き込み、ソースを「焼き込み」にします。",
   "Panels.BakeFlowMap": "テクスチャを焼き込み",
   "Panels.BakeFlowMapHelp": "「焼き込み元の World Field」を「焼き込む時刻」に、この Flow Map のワールド範囲でサンプルし、プロジェクトの隣の Baked/<ノード名>.png（RG = U・V の押す力、0.5 がゼロ）に書き出してスケールを設定します。PNG はリニア（sRGB でない）でエンジンにインポートし、テクスチャにその資産を指定してください。",
   "Panels.ClearFieldBake": "焼き込みを消去",

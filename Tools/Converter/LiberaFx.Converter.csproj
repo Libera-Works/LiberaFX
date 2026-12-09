@@ -19,6 +19,8 @@
     <Compile Include="..\..\Services\Bake\BakeHost.cs" Link="Services\Bake\BakeHost.cs" />
     <Compile Include="..\..\Services\Bake\FlowMapBaker.cs" Link="Services\Bake\FlowMapBaker.cs" />
     <Compile Include="..\..\Services\Bake\PngWriter.cs" Link="Services\Bake\PngWriter.cs" />
+    <Compile Include="..\..\Services\Bake\SdfBaker.cs" Link="Services\Bake\SdfBaker.cs" />
+    <Compile Include="..\..\Services\Bake\MeshDistance.cs" Link="Services\Bake\MeshDistance.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
@@ -76,6 +78,7 @@
     <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
+    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Services\Compilation\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />

@@ -26,7 +26,7 @@
   "Panels.GroupExposedUnavailable": "Exposed item '{0}' cannot be edited here; check its target or editor type.",
   "Panels.PublishGroupCurves": "Expose selected curve(s)",
   "Panels.BakeField": "Bake",
-  "Panels.BakeFieldHelp": "Runs the effect from 0 s for Bake Seconds and stores this Simulation Field's grid in the node, then turns Play Baked on. Baked playback is the same on every engine and costs no simulation.",
+  "Panels.BakeFieldHelp": "Runs the effect from 0 s for Bake Seconds and stores this Simulation Field's grid in the node, then turns Play Baked on. Baked playback is the same on every engine and costs no simulation. On an SDF Field: bakes its shapes (or its Bake from mesh file, an OBJ) into a distance grid and sets Source to Baked.",
   "Panels.BakeFlowMap": "Bake Texture",
   "Panels.BakeFlowMapHelp": "Samples the World Field named in Bake from World Field at Bake at time over this Flow Map's world rectangle and writes Baked/<node>.png next to the project (RG = U, V push, 0.5 = zero) and sets Scale. Import the PNG into the engine as linear (not sRGB) and point Texture at it.",
   "Panels.ClearFieldBake": "Clear Bake",

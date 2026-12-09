@@ -203,8 +203,14 @@ Result CpuParticleWorld::sampleWorldField(world_field::Frame& frame, std::uintpt
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto sample = world_field::sample(*view, field, positions + index * 3);
-        for (auto k = 0; k < 3; ++k) out[index * 4 + k] = sample.force[k];
-        out[index * 4 + 3] = sample.influence;
+        auto* row = out + index * 8;
+        for (auto k = 0; k < 3; ++k)
+        {
+            row[k] = sample.force[k];
+            row[5 + k] = sample.direction[k];
+        }
+        row[3] = sample.influence;
+        row[4] = sample.distance;
     }
     return Result::Ok;
 }

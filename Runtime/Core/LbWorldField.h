@@ -35,7 +35,56 @@ enum class Kind : std::uint8_t
     // Fluid Field (field-kinds.md §7.1): the coarse velocity and density grids the engines read back from
     // tagged Fluid 2D / 3D simulations, matched by tags like Collect Libera Particles.
     CollectFluids = 8,
+    // SDF Field (#111, docs/design/sdf.md): a signed distance to analytic shapes or a baked grid, sampled like
+    // the External shapes (distance, outward normal, nearest surface point).
+    Sdf = 9,
 };
+
+enum class SdfSource : std::uint8_t
+{
+    Shapes = 0,
+    Baked = 1,
+};
+
+enum class SdfForce : std::uint8_t
+{
+    Repel = 0,   // out along the normal
+    Attract = 1, // toward the surface, holding at hover metres outside it
+    Flow = 2,    // along the surface: direction projected onto the tangent plane
+    None = 3,
+};
+
+enum class SdfOp : std::uint8_t
+{
+    Union = 0,
+    Subtract = 1,
+    Intersect = 2,
+    SmoothUnion = 3,
+    SmoothSubtract = 4,
+    SmoothIntersect = 5,
+};
+
+enum class SdfPrimitive : std::uint8_t
+{
+    Sphere = 0,  // size.x = radius
+    Box = 1,     // size = half size
+    Capsule = 2, // size.x = radius, size.y = half length along local Y
+    Torus = 3,   // size.x = major radius, size.y = minor radius, in the local XZ plane
+    Plane = 4,   // the local XZ plane, normal +Y
+};
+
+// One analytic shape of an SDF Field, in the Field's local space (offset = its origin in the effect).
+struct SdfShape final
+{
+    SdfOp op = SdfOp::Union;
+    SdfPrimitive primitive = SdfPrimitive::Sphere;
+    double smooth = 0;
+    std::array<double, 3> center{};
+    std::array<double, 4> rotation{0, 0, 0, 1}; // unit quaternion xyzw, local shape -> field
+    std::array<double, 3> size{0.5, 0.5, 0.5};
+};
+inline constexpr std::size_t kMaxSdfShapes = 32;
+inline constexpr std::int64_t kMaxSdfAxisCells = 64;
 
 enum class CompositeOp : std::uint8_t
 {
@@ -188,6 +237,12 @@ struct Definition final
     std::uint32_t source = kNoField;
     // Baked solver: the Field Sequence it plays (velocity xyz [+ density] per cell, cubic cells, box in local space).
     std::shared_ptr<const bake::Data> baked;
+    // SDF (offset, radius = reach and strength above; direction = Flow's direction): shapes or baked (a one-channel
+    // LFBK Sdf grid in `baked`), the force mode and the hover distance of Attract.
+    SdfSource sdfSource = SdfSource::Shapes;
+    SdfForce sdfForce = SdfForce::Repel;
+    double hover = 0;
+    std::vector<SdfShape> sdfShapes;
 };
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
@@ -321,6 +376,14 @@ struct Binding final
     // Simulation: the velocity grid as the linger block above (lingerOrigin / lingerCell / lingerDims / linger).
     // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive).
     std::vector<std::shared_ptr<const Fluid>> fluids;
+    // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
+    std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    double sdfScale = 1, hover = 0;
+    std::array<double, 3> sdfDirection{1, 0, 0};
+    SdfSource sdfSource = SdfSource::Shapes;
+    SdfForce sdfForce = SdfForce::Repel;
+    std::vector<SdfShape> sdfShapes;
+    std::shared_ptr<const bake::Data> sdfGrid;
 };
 
 inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;

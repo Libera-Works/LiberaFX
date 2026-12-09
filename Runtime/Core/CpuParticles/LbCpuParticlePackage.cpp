@@ -152,6 +152,50 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         for (auto axis = 0; axis < 3; ++axis) cells *= std::max(1.0, std::ceil(2 * field.extent[axis] / field.cell));
         if (cells > 32768) return false;
     }
+    else if (field.kind == world_field::Kind::Sdf)
+    {
+        // SDF (#111, docs/design/sdf.md §3): u8 source, u8 force mode, f64 hover, then shapes or an LFBK Sdf grid.
+        auto source = std::uint8_t{}, force = std::uint8_t{};
+        if (!reader.u8(source) || source > 1 || !reader.u8(force) || force > 3 || !finite(field.hover, -1e6, 1e6)) return false;
+        field.sdfSource = static_cast<world_field::SdfSource>(source);
+        field.sdfForce = static_cast<world_field::SdfForce>(force);
+        if (field.sdfSource == world_field::SdfSource::Shapes)
+        {
+            auto count = std::uint32_t{};
+            if (!reader.u32(count) || count < 1 || count > world_field::kMaxSdfShapes) return false;
+            field.sdfShapes.resize(count);
+            for (auto& shape : field.sdfShapes)
+            {
+                auto op = std::uint8_t{}, primitive = std::uint8_t{};
+                if (!reader.u8(op) || op > 5 || !reader.u8(primitive) || primitive > 4 || !finite(shape.smooth, 0, 1e6)) return false;
+                shape.op = static_cast<world_field::SdfOp>(op);
+                shape.primitive = static_cast<world_field::SdfPrimitive>(primitive);
+                for (auto& value : shape.center)
+                    if (!finite(value, -1e6, 1e6)) return false;
+                auto norm = 0.0;
+                for (auto& value : shape.rotation)
+                {
+                    if (!finite(value, -1, 1)) return false;
+                    norm += value * value;
+                }
+                if (std::abs(norm - 1) > 1e-3) return false;
+                for (auto& value : shape.size)
+                    if (!finite(value, 0, 1e6)) return false;
+            }
+            return true;
+        }
+        auto bytes = std::vector<std::uint8_t>{};
+        auto data = std::make_shared<bake::Data>();
+        if (!reader.blob(bytes) || bake::read(bytes.data(), bytes.size(), *data) != Result::Ok) return false;
+        const auto& header = data->header;
+        if (header.kind != bake::Kind::Sdf || header.channels != 1 || header.frames != 1) return false;
+        const auto cell = header.boxSize[0] / header.dims[0];
+        for (auto axis = 0; axis < 3; ++axis)
+            if (header.dims[axis] > world_field::kMaxSdfAxisCells || !(cell > 0) ||
+                std::abs(header.boxSize[axis] / header.dims[axis] - cell) > cell * 1e-6)
+                return false;
+        field.baked = std::move(data);
+    }
     return true;
 }
 
@@ -271,7 +315,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 8 : 4) || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 9 : 4) || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||

@@ -83,7 +83,61 @@ internal static class SceneDepthTests
                 "Collide starts on the corrected position of the first Scene Depth Field.");
             Require(vm.Palette.All(d => d.Op != GpuOp.SceneDepth), "Scene Depth reads are World Field nodes, not a palette entry.");
         }
+        SdfCollide();
         Console.WriteLine("Scene Depth tests passed.");
+    }
+
+    // #111: Collide on an SDF Field lowers to World Field reads and the Scene Collide math (no Scene Depth slot).
+    private static void SdfCollide()
+    {
+        var graph = WithUpdate(Falling(), Fall.Replace("Scene:", "Ground:", StringComparison.Ordinal));
+        var container = GraphLayers.Find(graph, GraphLayer.Field)!;
+        var shape = Node("WorldFieldSdfShape") with { Parameters = [Parameter("primitive", "float", 4d)] }; // the plane z... y = 0
+        var ground = Node("WorldFieldSdf") with { Parameters = [Parameter("fieldName", "string", "Ground"), Parameter("forceMode", "float", 3d)] };
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with
+            {
+                ChildGraph = new GraphSnapshot([shape, ground], [new(shape.Id, ground.Id, "shapes", "shape")])
+            } : node).ToArray()
+        };
+        var table = WorldFieldTable.Extract(graph);
+        var program = GpuParticleEditorService.ReadState(GpuWorldFieldBinding.Bind(graph, table).Graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
+        var nodes = program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Nodes;
+        Require(!nodes.Any(node => node.Op is GpuOp.SceneCollide or GpuOp.SceneDepth) && nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == "Ground") &&
+            !GpuSceneDepth.Uses(program), "Collide on an SDF Field lowers to World Field reads, without the Scene Depth slot.");
+        _ = GpuCompiler.Compile(program);
+
+        // The lowered math, evaluated with the SDF's distance and normal: a particle 0.02 above the plane moving down.
+        var collide = new GpuNode { Id = "c", Op = GpuOp.SceneCollide, Type = GpuType.Float3, Inputs = ["p", "v", "s"], Resource = "Ground" };
+        double[] Evaluate(int output)
+        {
+            var values = new Dictionary<string, double[]> { ["p"] = [1, .02, 0], ["v"] = [2, -3, 0], ["s"] = [.05, .5, .1] };
+            foreach (var node in LiberaFx.Services.Gpu.GpuSdfCollide.Expand(collide with { ComponentIndex = output }))
+            {
+                double[] In(int i) => values[node.Inputs[i]];
+                double[] Map(Func<double, double, double> f) { var a = In(0); var b = In(1); return Enumerable.Range(0, Math.Max(a.Length, b.Length)).Select(k => f(a[a.Length == 1 ? 0 : k], b[b.Length == 1 ? 0 : k])).ToArray(); }
+                values[node.Id] = node.Op switch
+                {
+                    GpuOp.Constant => [node.Value[0]],
+                    GpuOp.WorldField => node.ComponentIndex == 2 ? [values["p"][1]] : [0, 1, 0],
+                    GpuOp.Component => [In(0)[node.ComponentIndex!.Value]],
+                    GpuOp.Max => Map(Math.Max),
+                    GpuOp.Add => Map((a, b) => a + b),
+                    GpuOp.Sub => Map((a, b) => a - b),
+                    GpuOp.Mul => Map((a, b) => a * b),
+                    GpuOp.LessThan => [In(0)[0] < In(1)[0] ? 1 : 0],
+                    GpuOp.Saturate => [Math.Clamp(In(0)[0], 0, 1)],
+                    GpuOp.Dot => [In(0).Zip(In(1), (a, b) => a * b).Sum()],
+                    GpuOp.Select => In(0)[0] > .5 ? In(1) : In(2),
+                    _ => throw new InvalidOperationException($"Unexpected op {node.Op}")
+                };
+            }
+            return values["c"];
+        }
+        static bool Near(double[] a, double[] b) => a.Length == b.Length && a.Zip(b).All(pair => Math.Abs(pair.First - pair.Second) < 1e-9);
+        Require(Near(Evaluate(0), [1, .05, 0]) && Near(Evaluate(1), [1.8, 1.5, 0]) && Near(Evaluate(2), [1]),
+            $"SDF Collide pushes out to the radius and bounces: {string.Join(",", Evaluate(0))} / {string.Join(",", Evaluate(1))} / {Evaluate(2)[0]}.");
     }
 
     // Unreal acceptance (Libera.Runtime.SceneDepth): sixteen GPU particles fall from z = 2 onto the

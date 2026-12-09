@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e34",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldSdfOperation",
+  "values": [
+    {
+      "value": 0,
+      "name": "Union",
+      "displayNameKey": "Field.SdfOperation.Union"
+    },
+    {
+      "value": 1,
+      "name": "Subtract",
+      "displayNameKey": "Field.SdfOperation.Subtract"
+    },
+    {
+      "value": 2,
+      "name": "Intersect",
+      "displayNameKey": "Field.SdfOperation.Intersect"
+    },
+    {
+      "value": 3,
+      "name": "SmoothUnion",
+      "displayNameKey": "Field.SdfOperation.SmoothUnion"
+    },
+    {
+      "value": 4,
+      "name": "SmoothSubtract",
+      "displayNameKey": "Field.SdfOperation.SmoothSubtract"
+    },
+    {
+      "value": 5,
+      "name": "SmoothIntersect",
+      "displayNameKey": "Field.SdfOperation.SmoothIntersect"
+    }
+  ]
+}

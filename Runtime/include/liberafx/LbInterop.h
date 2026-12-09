@@ -323,7 +323,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleEvent {
 /* #110 Bake: the root effect's Simulation Field `field` (World Field table row) velocity grid: dims, cubic cell
    size (m) and xyz floats per cell, x fastest. Call with values = NULL to get the count. */
 /* #110 Bake (Flow Map): samples the root effect's World Field `field` at `count` effect-space positions (xyz
-   doubles each) after the last advance; out receives force xyz + influence (4 doubles per position). */
+   doubles each) after the last advance; out receives force xyz, influence, distance and direction xyz (8 doubles
+   per position; for an SDF Field the signed distance and the outward normal, #111). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
     LiberaSpawnableHostHandle host, uint32_t field, const double* positions, uint64_t count, double* out);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(

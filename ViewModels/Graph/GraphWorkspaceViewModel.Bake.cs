@@ -50,7 +50,12 @@ public sealed partial class GraphWorkspaceViewModel
         Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey) is { } project ? Path.Combine(project, "Baked") : null;
 
     public bool CanBakeField(GraphNodeViewModel? node) =>
-        node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value == WorldFieldTable.SimulationKind;
+        node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value is WorldFieldTable.SimulationKind or WorldFieldTable.SdfKind;
+
+    private static bool IsSdf(GraphNodeViewModel node) => node.Definition.Kind.Value == WorldFieldTable.SdfKind;
+
+    // The saved project's folder: an SDF Field's Bake from mesh file is relative to it.
+    private string? ProjectFolder() => Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey);
 
     /// <summary>"" when the node holds no bake, otherwise its frame count and whether the source changed since.</summary>
     public string FieldBakeStatus(GraphNodeViewModel node)
@@ -61,6 +66,9 @@ public sealed partial class GraphWorkspaceViewModel
         try
         {
             var header = BakeFile.Read(Convert.FromBase64String(text)).Header;
+            if (IsSdf(node))
+                return LocalizationService.Shared.Get(SdfBaker.IsStale(CreateSnapshot(), snapshot, ProjectFolder()) ? "Editor.Bake.SdfStale" : "Editor.Bake.SdfReady",
+                    $"{string.Join("×", header.Dims)}");
             var key = FieldBaker.IsStale(CreateSnapshot(), snapshot) ? "Editor.Bake.Stale" : "Editor.Bake.Ready";
             return LocalizationService.Shared.Get(key, header.Frames, $"{string.Join("×", header.Dims)}");
         }
@@ -73,9 +81,16 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Bakes the field with the settings on its node and turns Play Baked on, as one undoable edit.</summary>
     public async Task BakeFieldAsync(GraphNodeViewModel node)
     {
-        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field to bake.");
+        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field or an SDF Field to bake.");
         var snapshot = CreateCurrentSnapshot().Nodes.Single(item => item.Id == node.Id);
         var root = CreateSnapshot();
+        if (IsSdf(node))
+        {
+            var folder = ProjectFolder();
+            var grid = await Task.Run(() => SdfBaker.Bake(root, snapshot, folder));
+            ApplyFieldBake(node.Id, grid, "Editor.Bake.SdfHistory");
+            return;
+        }
         var settings = FieldBaker.SettingsFrom(snapshot);
         var native = PreviewNativeLibrary.ResolveLibraryPath();
         var bytes = await Task.Run(() => FieldBaker.Bake(root, settings, native));
@@ -85,7 +100,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Removes the baked data and plays the live solver again.</summary>
     public void ClearFieldBake(GraphNodeViewModel node)
     {
-        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field.");
+        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field or an SDF Field.");
         ApplyFieldBake(node.Id, null, "Editor.Bake.ClearHistory");
     }
 
@@ -95,7 +110,10 @@ public sealed partial class GraphWorkspaceViewModel
         var before = CreateSnapshot();
         var updated = current with
         {
-            Nodes = current.Nodes.Select(item => item.Id == id ? item with { Parameters = FieldBaker.BakedParameters(item, bytes) } : item).ToArray()
+            Nodes = current.Nodes.Select(item => item.Id != id ? item : item with
+            {
+                Parameters = item.Kind.Value == WorldFieldTable.SdfKind ? SdfBaker.BakedParameters(item, bytes) : FieldBaker.BakedParameters(item, bytes)
+            }).ToArray()
         };
         var after = ReplaceGraph(before, _graphPath, 0, updated);
         ValidateSnapshot(after);

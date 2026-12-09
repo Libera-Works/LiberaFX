@@ -139,7 +139,7 @@ internal static class Converter
     // to the ones saved on the node (Bake Seconds, Bake Frames per Second, Bake Loops).
     private static async Task<int> BakeAsync(string input, string output, string[] options)
     {
-        string? field = null, native = null, flowMap = null;
+        string? field = null, native = null, flowMap = null, sdf = null;
         double? seconds = null;
         int? fps = null;
         bool? loop = null;
@@ -151,6 +151,7 @@ internal static class Converter
             {
                 case "--field": field = Next(); break;
                 case "--flow-map": flowMap = Next(); break;
+                case "--sdf": sdf = Next(); break;
                 case "--seconds": seconds = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--fps": fps = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--loop": loop = true; break;
@@ -159,12 +160,25 @@ internal static class Converter
                 default: Usage(Console.Error); return 2;
             }
         }
-        if ((field is null) == (flowMap is null)) throw new InvalidDataException("bake needs --field <Simulation Field name> or --flow-map <Flow Map Field node name>.");
+        if (new[] { field, flowMap, sdf }.Count(item => item is not null) != 1)
+            throw new InvalidDataException("bake needs one of --field <Simulation Field name>, --flow-map <Flow Map Field node name> or --sdf <SDF Field name>.");
         if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");
         native ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
             : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so");
         await using var stream = File.OpenRead(input);
         var project = await ProjectDocumentReader.LoadAsync(stream);
+        if (sdf is not null)
+        {
+            var fieldGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Field)?.ChildGraph;
+            var sdfNode = fieldGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Services.Compilation.WorldFieldTable.SdfKind &&
+                node.Parameters?.FirstOrDefault(item => item.Id == "fieldName")?.Value.GetString()?.Trim() == sdf)
+                ?? throw new InvalidDataException($"No SDF Field named '{sdf}'.");
+            var grid = LiberaFx.Services.Bake.SdfBaker.Bake(project.Graph, sdfNode, Path.GetDirectoryName(Path.GetFullPath(input)));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+            await File.WriteAllBytesAsync(output, grid);
+            Console.WriteLine($"{input} [{sdf}] -> {output} ({grid.Length} bytes)");
+            return 0;
+        }
         if (flowMap is not null)
         {
             static IEnumerable<LiberaFx.Models.Graph.GraphNodeSnapshot> All(LiberaFx.Models.Graph.GraphSnapshot graph) =>
@@ -196,6 +210,7 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter optimize <input.lfxp> <output.lfxp> [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("Optimize: precompile supported CPU kernels from an existing package; use the matching updated native runtime.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c62",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldSdfShape",
+  "name": "SDF Shape",
+  "displayNameKey": "Editor.Node.WorldFieldSdfShape",
+  "descriptionKey": "Field.Help.SdfShape",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "SdfShape",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "previous",
+      "name": "Previous",
+      "portType": "SdfShape",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.SdfPrevious"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "shape",
+      "name": "Shape",
+      "portType": "SdfShape",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.SdfShape"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "primitive",
+      "name": "Shape",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e33",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.SdfPrimitive"
+    },
+    {
+      "id": "operation",
+      "name": "Operation",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e34",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.SdfOperation"
+    },
+    {
+      "id": "smooth",
+      "name": "Smooth (m)",
+      "type": "float",
+      "defaultValue": 0.25,
+      "displayNameKey": "Field.Param.SdfSmooth"
+    },
+    {
+      "id": "center",
+      "name": "Centre",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.SdfCenter"
+    },
+    {
+      "id": "rotation",
+      "name": "Rotation (degrees)",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.SdfRotation"
+    },
+    {
+      "id": "size",
+      "name": "Size",
+      "type": "vector3",
+      "defaultValue": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "displayNameKey": "Field.Param.SdfSize"
+    }
+  ]
+}

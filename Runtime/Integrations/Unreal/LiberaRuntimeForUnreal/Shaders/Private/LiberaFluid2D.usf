@@ -227,6 +227,88 @@ float4 LiberaWorldFieldFluid(uint header, float3 p)
     return sum;
 }
 
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, float3 p, float3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        float3 q = abs(p) - size;
+        return length(max(q, float3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(float3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(float2(p.x, p.z)) - size.x;
+        return length(float2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        [loop] for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            float4 rotation = float4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            float3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            float3 axis = -rotation.xyz;
+            float3 t = 2.0 * cross(axis, v);
+            float3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    float3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    float3 size = LiberaWorldFieldFloat3(at + 4u);
+    int3 dims = int3(size);
+    float3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    float3 u = clamp((clamped - low) / cell - 0.5, float3(0.0, 0.0, 0.0), size - 1.0);
+    int3 i0 = min(int3(floor(u)), dims - 1);
+    u -= float3(i0);
+    float value = 0.0;
+    [loop] for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        int3 high = int3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        int3 c = min(i0 + high, dims - 1);
+        float3 w3 = lerp(1.0 - u, u, float3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
 LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
 {
@@ -591,6 +673,44 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : float3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        float3 q = LiberaWorldFieldPoint(data, p);
+        float local = LiberaWorldFieldSdfLocal(shape, count, data, q);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float3 gradient = float3(
+            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(step, 0.0, 0.0)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(step, 0.0, 0.0)),
+            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(0.0, step, 0.0)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(0.0, step, 0.0)),
+            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(0.0, 0.0, step)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(0.0, 0.0, step)));
+        // To world by the transpose of the world-to-local rows.
+        float3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : float3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        float3 push = float3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            float3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            float3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : float3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
     else if (kind == 8u)
     {

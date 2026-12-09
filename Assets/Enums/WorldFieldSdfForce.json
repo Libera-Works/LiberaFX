@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e32",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldSdfForce",
+  "values": [
+    {
+      "value": 0,
+      "name": "Repel",
+      "displayNameKey": "Field.SdfForce.Repel"
+    },
+    {
+      "value": 1,
+      "name": "Attract",
+      "displayNameKey": "Field.SdfForce.Attract"
+    },
+    {
+      "value": 2,
+      "name": "Flow",
+      "displayNameKey": "Field.SdfForce.Flow"
+    },
+    {
+      "value": 3,
+      "name": "None",
+      "displayNameKey": "Field.SdfForce.None"
+    }
+  ]
+}

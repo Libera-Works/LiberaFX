@@ -36,7 +36,7 @@ public sealed partial record WorldFieldTable
 
     public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
         "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or ProceduralKind or
-        DerivedKind or SimulationKind;
+        DerivedKind or SimulationKind or SdfKind;
 
     // A Derived Field's internal tag: the k-th Derived Field node of the Field graph. Under LiberaTag.InternalRoot,
     // which authors cannot type, so only the Field itself (self-only) collects it.
@@ -142,6 +142,8 @@ public sealed partial record WorldFieldTable
                     DerivedPointSet = source == 2 ? target : null, Flow = flow, Swirl = swirl
                 };
             }
+            case SdfKind:
+                return ReadSdf(node, name, strength, offset);
             default:
             {
                 var solver = Choice(node, "solver", 1, name, "Solver must be 0 (velocity) or 1 (fluid)");
@@ -244,7 +246,8 @@ public sealed partial record WorldFieldTable
         }
         for (var row = 0; row < fields.Count; row++)
         {
-            if (fields[row].Kind == WorldFieldKind.Composite) fields[row] = fields[row] with { Composite = Resolve(row) };
+            if (fields[row].Kind == WorldFieldKind.Sdf) fields[row] = ResolveSdfShapes(graph, fields[row], rows.First(pair => pair.Value == row).Key);
+            else if (fields[row].Kind == WorldFieldKind.Composite) fields[row] = fields[row] with { Composite = Resolve(row) };
             else if (fields[row].Kind == WorldFieldKind.Simulation)
             {
                 var node = rows.First(pair => pair.Value == row).Key;
@@ -291,6 +294,7 @@ public sealed partial record WorldFieldTable
             writer.Write(procedural.End.Z);
             writer.Write(procedural.Falloff);
         }
+        else if (field.Sdf is { } sdf) WriteSdf(writer, sdf);
         else if (field.Simulation is { } simulation)
         {
             writer.Write((byte)simulation.Solver);

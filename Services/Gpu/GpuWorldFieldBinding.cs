@@ -32,7 +32,7 @@ public static class GpuWorldFieldBinding
         var touched = false;
         var kernels = program.Kernels.Select(kernel => kernel with
         {
-            Nodes = kernel.Nodes.Select(node =>
+            Nodes = kernel.Nodes.SelectMany(node => GpuSdfCollide.Applies(node, table) ? Touch(GpuSdfCollide.Expand(node)) : [node]).Select(node =>
             {
                 if (node.Op == GpuOp.WorldField && node.Resource is { } name && table.SceneDepth(name) is { } depth)
                 {
@@ -45,7 +45,7 @@ public static class GpuWorldFieldBinding
                 if (node.Op == GpuOp.SceneCollide)
                 {
                     var collided = table.SceneDepth(node.Resource ?? "") ?? throw new InvalidDataException(
-                        $"Collide in '{owner}' needs a Scene Depth Field; add Scene Depth to the World Field graph and choose it ('{node.Resource}').");
+                        $"Collide in '{owner}' needs a Scene Depth Field or an SDF Field; add one to the World Field graph and choose it ('{node.Resource}').");
                     touched = true;
                     return node with { Value = [collided.Thickness] };
                 }
@@ -53,6 +53,13 @@ public static class GpuWorldFieldBinding
             }).ToList()
         }).ToList();
         return touched ? program with { Kernels = kernels } : null;
+
+        // An SDF Collide changes the program even when no Scene Depth is read.
+        IReadOnlyList<GpuNode> Touch(IReadOnlyList<GpuNode> nodes)
+        {
+            touched = true;
+            return nodes;
+        }
     }
 
     private static GraphSnapshot Rewrite(GraphSnapshot graph, WorldFieldTable table, HashSet<string> used)

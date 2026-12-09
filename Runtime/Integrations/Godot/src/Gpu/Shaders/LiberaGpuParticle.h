@@ -818,6 +818,88 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            vec3 axis = -rotation.xyz;
+            vec3 t = 2.0 * cross(axis, v);
+            vec3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    vec3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    vec3 size = LiberaWorldFieldFloat3(at + 4u);
+    ivec3 dims = ivec3(size);
+    vec3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    vec3 u = clamp((clamped - low) / cell - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    u -= vec3(i0);
+    float value = 0.0;
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 high = ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        ivec3 c = min(i0 + high, dims - 1);
+        vec3 w3 = mix(1.0 - u, u, vec3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
 LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
 {
@@ -919,7 +1001,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         float best = radius * radius;
         bool hit = false;
         uint nearestIndex = 0u;
-        bool overlaps = true;
+)LFX"
+R"LFX(        bool overlaps = true;
         uvec3 lo = uvec3(0u, 0u, 0u);
         uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
@@ -993,8 +1076,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-)LFX"
-R"LFX(            vec3 r = p - at;
+            vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
@@ -1175,7 +1257,8 @@ R"LFX(            vec3 r = p - at;
             vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+)LFX"
+R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -1183,6 +1266,44 @@ R"LFX(            vec3 r = p - at;
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        vec3 q = LiberaWorldFieldPoint(data, p);
+        float local = LiberaWorldFieldSdfLocal(shape, count, data, q);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        vec3 gradient = vec3(
+            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(step, 0.0, 0.0)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(step, 0.0, 0.0)),
+            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, step, 0.0)),
+            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, 0.0, step)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, 0.0, step)));
+        // To world by the transpose of the world-to-local rows.
+        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        vec3 push = vec3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
     else if (kind == 8u)
     {
@@ -1260,8 +1381,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         if (t >= 0.5) result = b;
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
-)LFX"
-R"LFX(        result.influence = mix(a.influence, b.influence, t);
+        result.influence = mix(a.influence, b.influence, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -1388,7 +1508,8 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     float v = 0.0;
     // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
     if (domain == 1u && (LiberaPointSetWord(header + 11u) & 1u) != 0u) u = r1;
-    else if (domain == 1u)
+)LFX"
+R"LFX(    else if (domain == 1u)
     {
         float root = sqrt(r1);
         u = root * (1.0 - r2);
@@ -1513,8 +1634,7 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     // An if, not ?:, so segment 0 never loads below its table.
     float begin = 0.0;
     if (segment > 0u) begin = LiberaPointSetFloat(table - 145u);
-)LFX"
-R"LFX(    float along = begin + (LiberaPointSetFloat(table) - begin) * at;
+    float along = begin + (LiberaPointSetFloat(table) - begin) * at;
     float total = LiberaPointSetFloat(knots + 1u);
     if (column == 0u) return vec4(LiberaPointSetCurvePoint(table + 1u, t), 0.0);
     if (column == 3u) return vec4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
@@ -1640,7 +1760,8 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
     return value;
 }
 
-// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+)LFX"
+R"LFX(// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
 // Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
@@ -1774,8 +1895,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 10u: return textureLod(_FlowMap10,uv,float(0.0));
         case 11u: return textureLod(_FlowMap11,uv,float(0.0));
         case 12u: return textureLod(_FlowMap12,uv,float(0.0));
-)LFX"
-R"LFX(        case 13u: return textureLod(_FlowMap13,uv,float(0.0));
+        case 13u: return textureLod(_FlowMap13,uv,float(0.0));
         case 14u: return textureLod(_FlowMap14,uv,float(0.0));
         case 15u: return textureLod(_FlowMap15,uv,float(0.0));
         case 16u: return textureLod(_FlowMap16,uv,float(0.0));
@@ -1875,7 +1995,8 @@ uvec4 LiberaGpuField(uint op, uint type, uint aux, uvec4 immediate, uvec4 intege
     if (!inside && policy == 2u) return immediate;
     if (volume) return asuint(LiberaGpuSampleVolumeField(_FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
     vec2 uv = saturate(raw);
-    if (nearest)
+)LFX"
+R"LFX(    if (nearest)
     {
         vec2 size = max(vec2(_FieldMappings[row + 2u].w, _FieldMappings[row + 3u].w), vec2(1.0, 1.0));
         uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
@@ -1986,8 +2107,7 @@ uvec4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, vec3 eff
     LiberaSceneHit hit = LiberaGpuSceneDepth(aux, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
-)LFX"
-R"LFX(    if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
+    if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
     return asuint(vec4(hit.surface, 0.0));
 }
 
@@ -2101,7 +2221,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
         else if (op == 57u && integer.x >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, pc.Time,
+)LFX"
+R"LFX(            result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, pc.Time,
                 (i + capacity - pc.SpawnStart) % capacity, pc.SpawnCount));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
