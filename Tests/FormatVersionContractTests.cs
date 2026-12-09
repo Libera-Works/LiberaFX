@@ -12,8 +12,16 @@ internal static class FormatVersionContractTests
 {
     public static void Run()
     {
-        var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 } data && File.Exists(Path.Combine(data, "SDK", "compatibility.json"))
-            ? data : throw new InvalidOperationException("Set LIBERAFX_DATA_ROOT to the repository.");
+        // The repository: LIBERAFX_DATA_ROOT when it is one (suites often point it at an isolated folder), else the
+        // working directory or the test output, or one of their parents.
+        static string? Repository(string? start)
+        {
+            for (var directory = string.IsNullOrEmpty(start) ? null : new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+                if (File.Exists(Path.Combine(directory.FullName, "SDK", "compatibility.json"))) return directory.FullName;
+            return null;
+        }
+        var root = Repository(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")) ?? Repository(Environment.CurrentDirectory) ??
+            Repository(AppContext.BaseDirectory) ?? throw new InvalidOperationException("Run from the repository or set LIBERAFX_DATA_ROOT to it.");
         var csharp = typeof(FormatVersions).GetFields(BindingFlags.Public | BindingFlags.Static)
             .ToDictionary(field => field.Name, field => Convert.ToInt64(field.GetValue(null)), StringComparer.Ordinal);
         Require(csharp.Count >= 14 && csharp.Values.All(value => value == 1), $"Every editor format is version 1 before RC: {Describe(csharp)}.");
