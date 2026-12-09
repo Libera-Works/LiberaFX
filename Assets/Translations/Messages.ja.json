@@ -166,5 +166,11 @@
   "Messages.History.DeleteCurveKeys": "複数の F-Curve キーを削除",
   "Messages.History.DeleteCurveKey": "F-Curve キーを削除",
   "Messages.History.EditCurveKey": "F-Curve キーを編集",
-  "Messages.Error.ExportNeedsFolder": "複数エンジン分のパッケージを保存するには、このコンピューター上のフォルダーを選んでください。"
+  "Messages.Error.ExportNeedsFolder": "複数エンジン分のパッケージを保存するには、このコンピューター上のフォルダーを選んでください。",
+  "Messages.ProjectDependencyIssue": "{0}：{1}",
+  "Messages.ProjectUnknownNodes": "{0}：定義が見つからない不明なノードが {1} 個あります。ノードは残ります。定義を入れるか差し替えるまで書き出せません。",
+  "Messages.ExportArchiveTitle": "アーカイブ用の空のフォルダーを選んでください",
+  "Messages.ArchiveExported": "{0} にアーカイブを書き出しました：ファイル {1} 個。集められなかったもの {2} 件（ログを見てください）。",
+  "Messages.ArchiveNotCollected": "アーカイブに入っていないもの：{0}",
+  "Messages.ArchiveExportFailed": "アーカイブを書き出せませんでした：{0}"
 }

@@ -219,6 +219,7 @@ public partial class MainViewModel : ViewModelBase
     public IAsyncRelayCommand SaveProjectAsCommand { get; }
 
     public IAsyncRelayCommand ExportVfxCommand { get; }
+    public IAsyncRelayCommand ExportArchiveCommand { get; }
 
     public IReadOnlyList<string> ColorSchemes => _themeSettings.ColorSchemes;
     public string AppearanceWarnings => _themeSettings.LoadWarnings;
@@ -331,6 +332,7 @@ public partial class MainViewModel : ViewModelBase
             () => SaveActiveProjectAsync(saveAs: true),
             () => ActiveDocument is not null);
         ExportVfxCommand = new AsyncRelayCommand(ExportVfxAsync, () => ActiveDocument is not null);
+        ExportArchiveCommand = new AsyncRelayCommand(ExportArchiveAsync, () => ActiveDocument is not null);
         _themeSettings.SettingsChanged += OnThemeSettingsChanged;
         MessageLocalization.Observe(this, static main => main.RefreshLocalizedStatuses());
     }
@@ -381,6 +383,7 @@ public partial class MainViewModel : ViewModelBase
         SaveProjectCommand?.NotifyCanExecuteChanged();
         SaveProjectAsCommand?.NotifyCanExecuteChanged();
         ExportVfxCommand?.NotifyCanExecuteChanged();
+        ExportArchiveCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
     }
 

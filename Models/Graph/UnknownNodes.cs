@@ -1,0 +1,176 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// #117: a node whose definition is missing (a custom node that is not installed, a removed type) is kept as an
+/// "unknown node" instead of refusing the project. Its kind, name, parameters (JSON as saved), wiring and child graph
+/// stay untouched, so saving loses nothing. Its ports are rebuilt from the wiring, typed from the known node on the other
+/// end. It can be inspected and replaced, but an effect that still contains one cannot be compiled.
+/// </summary>
+public static class UnknownNodes
+{
+    public const string Namespace = "Unknown";
+
+    public static bool IsUnknown(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Namespace == Namespace;
+    public static bool IsUnknown(GraphNodeDefinition definition) => definition.Namespace == Namespace;
+
+    /// <summary>The unknown nodes anywhere in a graph (depth first), for diagnostics and the replace dialog.</summary>
+    public static IEnumerable<GraphNodeSnapshot> Find(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (IsUnknown(node.Kind)) yield return node;
+            if (node.ChildGraph is { } child)
+                foreach (var inner in Find(child)) yield return inner;
+        }
+    }
+
+    /// <summary>Throws the compile error that names every unknown node (#117: open, edit and save; only export is refused).</summary>
+    public static void RequireNone(GraphSnapshot graph)
+    {
+        var unknown = Find(graph).ToArray();
+        if (unknown.Length == 0) return;
+        var names = string.Join(", ", unknown.Take(8).Select(node => $"'{node.Name}' ({node.Kind.Value})"));
+        throw new InvalidDataException(
+            $"The effect contains {unknown.Length} unknown node(s) whose definition is missing: {names}" +
+            (unknown.Length > 8 ? ", ..." : "") +
+            ". Install the custom node definition, or replace these nodes, before exporting.");
+    }
+
+    /// <summary>
+    /// Registers a placeholder definition for every node kind in <paramref name="graphs"/> (and the loose root
+    /// <paramref name="rootNodes"/>) that no definition knows. Ports come from the wiring of every scope.
+    /// </summary>
+    public static void Register(IEnumerable<(Guid Id, string Kind)> rootNodes,
+        IEnumerable<GraphConnectionSnapshot> rootConnections, IEnumerable<GraphSnapshot?> graphs)
+    {
+        var kinds = new Dictionary<Guid, string>();
+        var connections = new List<GraphConnectionSnapshot>();
+        foreach (var (id, kind) in rootNodes) kinds[id] = kind;
+        connections.AddRange(rootConnections);
+        void Collect(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (node is null) continue;
+                kinds[node.Id] = node.Kind.Value;
+                if (node.ChildGraph is { } child) Collect(child);
+            }
+            connections.AddRange(graph.Connections.Where(edge => edge is not null));
+        }
+        foreach (var graph in graphs)
+            if (graph is not null) Collect(graph);
+
+        var missing = kinds.Values.Where(kind => !string.IsNullOrWhiteSpace(kind) && !GraphNodeDefinition.TryFind(kind, out _))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (missing.Length == 0) return;
+        foreach (var kind in missing)
+        {
+            var inputs = new Dictionary<string, string>(StringComparer.Ordinal);
+            var outputs = new Dictionary<string, string>(StringComparer.Ordinal);
+            string? defaultInput = null, defaultOutput = null;
+            foreach (var edge in connections)
+            {
+                if (kinds.GetValueOrDefault(edge.TargetNodeId) == kind)
+                {
+                    var type = PeerType(kinds.GetValueOrDefault(edge.SourceNodeId), edge.SourcePortId, output: true);
+                    if (edge.TargetPortId is null) defaultInput ??= type;
+                    else inputs.TryAdd(edge.TargetPortId, type);
+                }
+                if (kinds.GetValueOrDefault(edge.SourceNodeId) == kind)
+                {
+                    var type = PeerType(kinds.GetValueOrDefault(edge.TargetNodeId), edge.TargetPortId, output: false);
+                    if (edge.SourcePortId is null) defaultOutput ??= type;
+                    else outputs.TryAdd(edge.SourcePortId, type);
+                }
+            }
+            var portType = defaultOutput ?? defaultInput ?? "Float";
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes("LiberaFx.unknown:" + kind));
+            var definition = new GraphNodeDefinition(new GraphNodeKind(kind),
+                Guid.TryParse(kind, out var typeId) ? typeId : new Guid(hash.AsSpan(0, 16)),
+                Namespace, kind, portType, GraphPortCategory.Parameter, "Unknown")
+            {
+                TypeName = kind,
+                Layers = GraphLayers.All,
+                InputPorts = inputs.Count == 0 && defaultInput is not null ? null :
+                    inputs.Select(port => new GraphInputPortDefinition(port.Key, port.Key, port.Value, Category(port.Value))).ToArray(),
+                OutputPorts = outputs.Count == 0 && defaultOutput is not null ? null :
+                    outputs.Select(port => new GraphOutputPortDefinition(port.Key, port.Key, port.Value, Category(port.Value))).ToArray()
+            };
+            GraphNodeDefinition.RegisterUnknown(definition);
+        }
+    }
+
+    /// <summary>
+    /// Replaces node <paramref name="nodeId"/> of <paramref name="scope"/> with a node of <paramref name="replacement"/>,
+    /// keeping its id, name, position and the parameters whose id and type the new definition shares. Wires follow ports
+    /// with the same id, else the same name (case ignored); the wires that find no port are returned and removed.
+    /// </summary>
+    public static GraphSnapshot Replace(GraphSnapshot scope, Guid nodeId, GraphNodeDefinition replacement,
+        out IReadOnlyList<GraphConnectionSnapshot> dropped)
+    {
+        var node = scope.Nodes.SingleOrDefault(item => item.Id == nodeId)
+            ?? throw new InvalidDataException("The node is not in this graph.");
+        if (IsUnknown(replacement)) throw new InvalidDataException("Replace with a node whose definition is installed.");
+        if (replacement.Kind == GraphNodeKind.GraphGroup || replacement.Kind == GraphNodeKind.SpawnableGroup)
+            throw new InvalidDataException("A node cannot be replaced by a group.");
+        var defaults = replacement.Parameters.Select(parameter =>
+            node.Parameters?.FirstOrDefault(item => item.Id == parameter.Id && item.Type == parameter.Type) is { } kept
+                ? kept : new NodeParameterSnapshot(parameter.Id, parameter.Type, parameter.DefaultValue.Clone())).ToArray();
+        var updated = node with
+        {
+            Kind = replacement.Kind, PortType = replacement.PortType, PortCategory = replacement.PortCategory,
+            Parameters = defaults, ChildGraph = null, IsPolymorphic = false, GroupAsset = null, GroupOverrides = null
+        };
+        string? MapInput(string? port) => MapPort(port, replacement.InputPorts?.Select(item => (item.Id, item.Name)), replacement.InputPorts is null);
+        string? MapOutput(string? port) => MapPort(port, replacement.OutputPorts?.Select(item => (item.Id, item.Name)), replacement.OutputPorts is null);
+        var kept = new List<GraphConnectionSnapshot>();
+        var lost = new List<GraphConnectionSnapshot>();
+        foreach (var edge in scope.Connections)
+        {
+            var result = edge;
+            var ok = true;
+            if (edge.TargetNodeId == nodeId)
+            {
+                var port = MapInput(edge.TargetPortId);
+                ok = port != "\0";
+                result = result with { TargetPortId = port };
+            }
+            if (ok && edge.SourceNodeId == nodeId)
+            {
+                var port = MapOutput(edge.SourcePortId);
+                ok = port != "\0";
+                result = result with { SourcePortId = port };
+            }
+            (ok ? kept : lost).Add(ok ? result : edge);
+        }
+        dropped = lost.AsReadOnly();
+        return scope with
+        {
+            Nodes = scope.Nodes.Select(item => item.Id == nodeId ? updated : item).ToArray(),
+            Connections = kept.ToArray()
+        };
+    }
+
+    // "\0" marks "no matching port". A definition without explicit ports has one default (null) port.
+    private static string? MapPort(string? port, IEnumerable<(string Id, string Name)>? ports, bool single)
+    {
+        if (single) return null;
+        var list = ports!.ToArray();
+        if (port is null) return list.Length == 1 ? list[0].Id : "\0";
+        return list.FirstOrDefault(item => item.Id == port).Id ??
+               list.FirstOrDefault(item => string.Equals(item.Name, port, StringComparison.OrdinalIgnoreCase) ||
+                                           string.Equals(item.Id, port, StringComparison.OrdinalIgnoreCase)).Id ?? "\0";
+    }
+
+    private static GraphPortCategory Category(string portType) =>
+        portType == "Signal" ? GraphPortCategory.Signal : GraphPortCategory.Parameter;
+
+    private static string PeerType(string? kind, string? portId, bool output)
+    {
+        if (kind is null || !GraphNodeDefinition.TryFind(kind, out var definition) || IsUnknown(definition!)) return "Float";
+        return (output ? definition!.GetOutputPortType(portId) : definition!.GetInputPortType(portId)) ?? definition!.PortType;
+    }
+}

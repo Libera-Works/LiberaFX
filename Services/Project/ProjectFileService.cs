@@ -61,7 +61,9 @@ public sealed class ProjectFileService
             WarmupFps = snapshot.WarmupFps,
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities,
-            TargetEngines = snapshot.TargetEngines?.ToList()
+            TargetEngines = snapshot.TargetEngines?.ToList(),
+            Dependencies = ProjectDependencyCollector.Collect(snapshot, history.Entries.Select(e => e.State),
+                workspace.SavedDependencies)
         };
 
         await JsonSerializer.SerializeAsync(stream, document, SerializerOptions);

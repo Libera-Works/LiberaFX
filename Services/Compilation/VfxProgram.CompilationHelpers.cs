@@ -101,6 +101,7 @@ public sealed partial class VfxProgram
             }
         }
         Shape(graph, 0);
+        UnknownNodes.RequireNone(graph);
         TemporalValueSchema.ValidateContext(graph);
         GraphValidator.Validate(graph);
         ParticleTopology.RejectUnsupported(graph);

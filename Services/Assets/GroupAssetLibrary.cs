@@ -159,6 +159,8 @@ public sealed class GroupAssetLibrary
         if (asset.FormatVersion is < 1 or > CurrentFormatVersion || asset.Id == Guid.Empty || asset.Revision < 1 ||
             string.IsNullOrWhiteSpace(asset.Name) || asset.Name.Length > 200 || asset.Graph is null)
             throw new InvalidDataException("Invalid group asset metadata.");
+        // #117: a group that uses a node whose definition is missing still opens; its unknown nodes are kept whole.
+        UnknownNodes.Register([], [], [asset.Graph]);
         try { GraphValidator.Validate(asset.Graph); }
         catch (ArgumentNullException ex) { throw new InvalidDataException("Incomplete group graph.", ex); }
         if (asset.FormatVersion < 4 && GroupExposedItems.ContainsMetadata(asset.Graph))

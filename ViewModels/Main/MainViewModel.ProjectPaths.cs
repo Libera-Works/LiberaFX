@@ -1,6 +1,9 @@
 using Avalonia.Threading;
 using LiberaFx.Models.Project;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Main;
 
@@ -105,6 +108,16 @@ public partial class MainViewModel
         var workspace = CreateWorkspace();
         workspace.InitializeFromSnapshot(project.Graph);
         if (project.History is not null) workspace.History.LoadSnapshot(project.History);
+        // #117: say what the project needs that is not installed here (it still opens).
+        workspace.SavedDependencies = project.Dependencies;
+        foreach (var issue in ProjectDependencyCollector.Check(project.Dependencies, id =>
+                 {
+                     try { return GroupAssets.Load(id).Revision; }
+                     catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+                 }))
+            Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectDependencyIssue", name, issue));
+        var unknown = UnknownNodes.Find(project.Graph).Count();
+        if (unknown > 0) Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectUnknownNodes", name, unknown));
         var document = new GraphDocumentViewModel(workspace)
         {
             Id = Guid.NewGuid().ToString("N"),

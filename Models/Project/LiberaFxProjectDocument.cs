@@ -27,6 +27,9 @@ public sealed record LiberaFxProjectDocument
 
     // #97: the engines this project targets (Unreal, Unity, Godot); missing means all of them.
     public List<string>? TargetEngines { get; init; }
+
+    // #117: what the project needs besides itself (custom nodes, groups, engine assets, tool and format versions).
+    public ProjectDependencies? Dependencies { get; init; }
 }
 
 public sealed record LiberaFxProjectNode(
@@ -50,7 +53,11 @@ public sealed record LiberaFxProjectConnection(
 
 public sealed record LoadedLiberaFxProject(
     GraphSnapshot Graph,
-    UndoRedoHistorySnapshot? History);
+    UndoRedoHistorySnapshot? History)
+{
+    /// <summary>#117: the dependency list the project was saved with (null for a project saved before it existed).</summary>
+    public ProjectDependencies? Dependencies { get; init; }
+}
 
 public sealed record SavedLiberaFxProject(
     GraphSnapshot Graph,

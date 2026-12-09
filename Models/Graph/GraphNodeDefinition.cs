@@ -425,6 +425,9 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleConstraintRuntime" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
+    /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SourceFile { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
     public string? RendererTarget { get; init; }
@@ -508,7 +511,7 @@ public sealed record GraphNodeDefinition(
                 var parsed = new List<GraphNodeDefinition>();
                 using var stream = File.OpenRead(path);
                 AddDefinition(stream, parsed, ids, names);
-                var definition = parsed.Single();
+                var definition = parsed.Single() with { SourceFile = path };
                 lock (RegistryLock)
                 {
                     if (Core.Any(item => item.TypeId == definition.TypeId ||
@@ -538,6 +541,16 @@ public sealed record GraphNodeDefinition(
         }
         warnings = errors.AsReadOnly();
         return loaded.AsReadOnly();
+    }
+
+    /// <summary>#117: adds an unknown-node placeholder (UnknownNodes); a kind that is already known is left alone.</summary>
+    internal static void RegisterUnknown(GraphNodeDefinition definition)
+    {
+        lock (RegistryLock)
+        {
+            if (_all.Any(item => item.Kind == definition.Kind)) return;
+            Volatile.Write(ref _all, Array.AsReadOnly<GraphNodeDefinition>([.. _all, definition]));
+        }
     }
 
     public static string DisplayPortType(string portType) => portType switch
