@@ -65,7 +65,7 @@ void EnsureProfile()
 
 bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error)
 {
-    check(IsInGameThread());
+    // Call at startup, before effects play (the profile is read without a lock afterwards).
     GProfileLoaded = true;
     const FTCHARToUTF8 Utf8(*Text);
     liberafx::profile::RuntimeProfile Parsed;
@@ -79,6 +79,25 @@ bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error)
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX profile: %s"), UTF8_TO_TCHAR(Warning.c_str()));
     GProfile = MoveTemp(Parsed);
     return true;
+}
+
+namespace
+{
+liberafx::HostQualityTier ProfileTier()
+{
+    liberafx::HostQualitySnapshot Snapshot;
+    return ReadLiberaQualitySnapshot(GFrameCounter, Snapshot) == liberafx::Result::Ok &&
+            Snapshot.availability == liberafx::HostQualityAvailability::Known
+        ? Snapshot.tier : GProfile->defaultTier.value_or(liberafx::HostQualityTier::High);
+}
+}
+
+uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback)
+{
+    EnsureProfile();
+    if (!GProfile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLimitCount)) return Fallback;
+    const auto Value = GProfile->limit(static_cast<liberafx::profile::Limit>(Key), ProfileTier());
+    return Value ? *Value : Fallback;
 }
 
 void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options)

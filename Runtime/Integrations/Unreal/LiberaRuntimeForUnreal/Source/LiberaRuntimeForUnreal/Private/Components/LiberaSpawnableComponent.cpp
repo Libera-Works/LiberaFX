@@ -1,5 +1,6 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "liberafx/LbRuntimeProfile.h"
 #include "LiberaSpriteMaterials.h"
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
@@ -705,7 +706,8 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     const auto registry=LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};
-    options.capacity=static_cast<std::size_t>(FMath::Clamp(PreparedHostCapacity,1,1024));
+    options.capacity=static_cast<std::size_t>(FMath::Clamp<uint64>(LiberaRuntimeProfileLimit(
+        static_cast<int32>(liberafx::profile::Limit::PreparedHostPool), static_cast<uint64>(FMath::Clamp(PreparedHostCapacity,1,1024))),1,1024));
     options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(PreparationWorkers,1,16));
     options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,EventCapacity));
     options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,InstructionBudget));

@@ -60,7 +60,7 @@ maxCpuParticles = 8000
 - Lines starting with `;` or `#` are comments, and so is text after ` ;` or ` #`.
 - A key the profile leaves out keeps the engine's or component's own value.
 - Unknown sections and keys are warnings, so newer profiles still load in older runtimes. A malformed value is an error that names its line.
-- In this release a profile replaces **max active per template** and the **memory budget per template** when a host is created. The other keys are read and validated now; later stages use them.
+- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** size, **max active per template** and the **memory budget per template**. The other keys are read and validated now; later stages use them.
 
 ### Load a profile
 

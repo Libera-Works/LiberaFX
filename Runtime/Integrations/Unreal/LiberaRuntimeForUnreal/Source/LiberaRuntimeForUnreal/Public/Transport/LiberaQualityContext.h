@@ -18,3 +18,5 @@ namespace liberafx { struct SpawnableHostOptions; }
 LIBERARUNTIMEFORUNREAL_API bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error);
 // Writes the profile's limits for the current tier into host options; keys the profile leaves out keep their value.
 LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options);
+// The profile's value for a limit key (liberafx::profile::Limit) at the current tier, or Fallback when it is not set.
+LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback);

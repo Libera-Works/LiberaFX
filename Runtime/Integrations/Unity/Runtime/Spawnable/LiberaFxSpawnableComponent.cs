@@ -280,7 +280,8 @@ namespace LiberaFx.Unity
         }
 
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
-            capacity = (uint)Math.Max(1, preparedHostCapacity), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
+            capacity = (uint)Math.Min(1024UL, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool,
+                LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount)), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget };
 
         // Call while loading, before actors start casting. Awake also prepares
