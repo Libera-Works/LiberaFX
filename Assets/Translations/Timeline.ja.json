@@ -42,5 +42,7 @@
   "Timeline.InvalidSignalTime": "Signalキーの時刻は0～1,000,000秒の有限値にしてください。",
   "Timeline.CurveAdd": "キーを追加",
   "Timeline.CurveSplit": "キーを分割",
-  "Timeline.CurveDelete": "キーを削除"
+  "Timeline.CurveDelete": "キーを削除",
+  "Timeline.LoopCount": "ループ回数（0 で無限）。この回数を回ると最後のフレームで止まります。",
+  "Timeline.LoopProgress": "今の回数 / ループ回数。回をまたいでもエフェクトの内部時間は進み続けます。"
 }

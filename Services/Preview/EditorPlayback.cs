@@ -41,6 +41,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     private double _seekTime;
     private double? _signalStart;
     private long _loopCount;
+    private int _loopLimit;
     private bool _includeSignalStart = true;
     private bool _hasStarted;
     private bool _debugDrawStopped;
@@ -153,8 +154,39 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     public bool Loop
     {
         get => _loop;
-        set { if (SetProperty(ref _loop, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
+        set
+        {
+            if (!SetProperty(ref _loop, value)) return;
+            OnPropertyChanged(nameof(LoopProgressText));
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+    /// <summary>How many passes Loop plays before stopping on the last frame; 0 loops forever (#113).</summary>
+    public int LoopLimit
+    {
+        get => _loopLimit;
+        set
+        {
+            if (value < 0 || !SetProperty(ref _loopLimit, value)) return;
+            OnPropertyChanged(nameof(LoopLimitText));
+            OnPropertyChanged(nameof(LoopProgressText));
+        }
+    }
+    public string LoopLimitText
+    {
+        get => _loopLimit.ToString(CultureInfo.CurrentCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var limit) && limit >= 0) LoopLimit = limit;
+            else OnPropertyChanged(nameof(LoopLimitText));
+        }
+    }
+    /// <summary>The current pass, e.g. "2 / 5" or "2 / ∞"; empty when Loop is off.</summary>
+    public string LoopProgressText => !_loop ? "" :
+        $"{(_loopLimit > 0 ? Math.Min(_loopCount + 1, _loopLimit) : _loopCount + 1)} / {(_loopLimit > 0 ? _loopLimit.ToString(CultureInfo.CurrentCulture) : "∞")}";
+    /// <summary>Passes completed since the last seek; effect time (ForwardSeconds) never rewinds on a wrap.</summary>
+    public long LoopCount => _loopCount;
+    public double ForwardSeconds => _forwardSeconds;
     public PreviewPlaybackState Snapshot => new(IsPlaying, Frame, _fps, _start, _end, Loop)
     {
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
@@ -235,6 +267,18 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         if (!double.IsFinite(_forwardSeconds + progress)) return;
         var wraps = Loop && next >= _end ? Math.Floor((next - _start) / (_end - _start)) : 0;
         if (wraps >= long.MaxValue - _loopCount) return;
+        if (Loop && _loopLimit > 0 && wraps > 0 && _loopCount + (long)wraps >= _loopLimit)
+        {
+            // The last pass ends on the final frame: effect time advances only to the end of that pass.
+            var remaining = (_loopLimit - _loopCount - 1) * (_end - _start) + (_end - Frame);
+            _forwardSeconds += remaining / _fps;
+            _loopCount = _loopLimit;
+            SetFrame(_end);
+            OnPropertyChanged(nameof(LoopProgressText));
+            Pause();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         _forwardSeconds += progress;
         if (next >= _end)
         {
@@ -242,6 +286,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
             {
                 _loopCount += (long)wraps;
                 next = _start + (next - _start) % (_end - _start);
+                OnPropertyChanged(nameof(LoopProgressText));
             }
             else { SetFrame(_end); Pause(); return; }
         }
@@ -272,6 +317,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         _seekTime = TimeSeconds;
         _signalStart = null;
         _loopCount = 0;
+        OnPropertyChanged(nameof(LoopProgressText));
         _includeSignalStart = restart || !_hasStarted;
     }
 

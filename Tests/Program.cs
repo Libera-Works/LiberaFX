@@ -750,6 +750,7 @@ internal static class Program
                 throw new ArgumentException("Use isolated absolute data/fixture paths for Signal timeline verification.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             TimelineTests.Run();
+            PlaybackLoopTests.Run();
             SignalTimelineTests.Run(args.Length == 2 ? args[1] : null);
             PreviewSignalSendTests.Run();
             return;
@@ -1202,6 +1203,7 @@ internal static class Program
         ProjectFileMcpTests.Run();
         Console.WriteLine("Compiled preview protocol, playback baselines and TLS transport checks passed.");
         TimelineTests.Run();
+        PlaybackLoopTests.Run();
         if (Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY") is { Length: > 0 })
             SignalTimelineTests.Run();
         Console.WriteLine("Timeline retiming, shared playhead and graph persistence checks passed.");

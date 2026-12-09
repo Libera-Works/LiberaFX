@@ -42,5 +42,7 @@
   "Timeline.InvalidSignalTime": "Signal keys require finite seconds between 0 and 1,000,000.",
   "Timeline.CurveAdd": "Add key",
   "Timeline.CurveSplit": "Split key",
-  "Timeline.CurveDelete": "Delete key"
+  "Timeline.CurveDelete": "Delete key",
+  "Timeline.LoopCount": "Loop count (0 = forever). After this many passes playback stops on the last frame.",
+  "Timeline.LoopProgress": "Current pass / loop count. Effect time keeps running across passes."
 }

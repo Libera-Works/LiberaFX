@@ -252,6 +252,15 @@ a supported engine viewer to see the rendered result. Use the timeline toolbar's
 **Zoom Out** / **Zoom In** buttons to adjust the visible time span and the clock
 toggle to switch ruler labels between frames and seconds.
 
+**Loop** replays the range. The box beside it sets how many passes to play:
+**0** loops forever, **N** stops on the last frame after N passes; the label next
+to it shows the current pass (for example `2 / 5`). When the timeline wraps, only
+the displayed time goes back: the effect's own time keeps running, so particle
+lifetimes, Fields and Signals never rewind. A seek, **Stop** or a new range
+starts the effect again from the beginning. The timeline starts playing by
+itself when the first engine connects (connection count 0 → 1); later engines
+do not change a paused timeline.
+
 To author a timed Signal, select a compatible Signal input node and use one of
 the two add-key actions in the Timeline. **Preview Signal** is for editor preview;
 **Runtime Signal** is authored for supported runtime package export. Drag a key
