@@ -137,7 +137,7 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Working builtin asset survives rejection"), asset->ValidateProgram(error));
         TestEqual(TEXT("Working draw configuration survives rejection"), asset->GetFlow().Last().SizeScale, 100.f);
     };
-    reject(RendererBundle().Replace(TEXT("builtin:default-sprite-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("Unsupported GPU sprite material"));
+    reject(RendererBundle().Replace(TEXT("builtin:default-sprite-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("Unsupported GPU renderer material"));
     reject(RendererBundle().Replace(TEXT("\"kind\":\"RenderSprite\""), TEXT("\"kind\":\"RenderSprite\",\"resourceId\":\"billboardTexture\"")),
         TEXT("must not reference a texture"));
     reject(RendererBundle().Replace(TEXT("builtin:sprite"), TEXT("builtin:billboard")), TEXT("Unsupported GPU renderer"));
