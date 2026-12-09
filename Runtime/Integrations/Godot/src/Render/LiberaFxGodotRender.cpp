@@ -324,6 +324,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto scopeNodes = static_cast<std::uint64_t>(root_ ? 1 : 0) + children_.size();
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
+    stats["cpu_metaballs"] = metaballStats();
     stats["allocated_render_server_instances"] = static_cast<std::int64_t>(allocatedInstances);
     stats["allocated_draw_instances"] = static_cast<std::int64_t>(allocatedDrawInstances);
     stats["allocated_ribbon_instances"] = static_cast<std::int64_t>(allocatedRibbonInstances);

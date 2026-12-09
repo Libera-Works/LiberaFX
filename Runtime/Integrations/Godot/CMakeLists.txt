@@ -28,6 +28,8 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp
     src/Render/LiberaFxGodotCpuParticles.cpp
+    src/Render/LiberaFxGodotCpuMetaball.cpp
+    src/Render/LiberaFxGodotMetaballShaders.cpp
     src/Render/LiberaFxGodotSprites.cpp
     src/Render/LiberaFxGodotRenderScopes.cpp
     src/Render/LiberaFxGodotRenderConfig.cpp
@@ -49,6 +51,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuFluid3DManifest.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
+    src/Gpu/LiberaFxGodotGpuMetaball.cpp
     src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
     src/Gpu/LiberaFxGodotFluidFieldReadback.cpp
     src/Fluid2D/LiberaFxGodotFluid2D.cpp

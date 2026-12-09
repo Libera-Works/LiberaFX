@@ -534,6 +534,18 @@ The script reports direct-instance, MultiMesh batch, bulk-upload and
 transferred-record counts, checks that no CPU render Nodes were added, and
 checks Stop cleanup.
 
+Metaball Renderer smoke (CPU and GPU, needs LIBERAFX_GODOT_TEST_HOOKS and a
+Vulkan device): write the fixtures with
+`dotnet run --project Tests -- --metaball-fixture <dir>`, copy
+`cpu-metaball.lfxp`, `gpu-metaball.lfxp` and `Tests\metaball_smoke.gd` to the
+scratch project, and run:
+
+  --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://metaball_smoke.gd --quit-after 120
+
+It checks the CPU mesh (triangles, outward Godot winding, effect-space mesh
+drawn under the coordinate basis once) and the GPU surface (non-zero clamped
+vertex count equal to the published count, finite outward triangles).
+
 Godot RID migration verification
 --------------------------------
 The migration was built against the pinned Godot 4.7 godot-cpp API and run

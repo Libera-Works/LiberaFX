@@ -129,11 +129,14 @@ private:
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
-        // A metaball renderer surfaces particles as a fused Marching Cubes ArrayMesh.
+        // A metaball renderer surfaces particles as a fused Marching Cubes ArrayMesh, drawn with
+        // material (Default = lit vertex colour, an Engine Material or a Procedural Material) and the
+        // Fluid 2D outputs bound to its Engine Material (generatedTextures, by this renderer's node id).
         bool metaball = false;
         float metaballIsoLevel = 0.5f;
         float metaballVoxelSize = 0.1f;
         std::int32_t metaballMaxGridResolution = 48;
+        std::vector<GeneratedGpuDrawTexture> generatedTextures;
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -229,7 +232,9 @@ public:
 private:
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
     static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
-    static auto readCpuMetaball(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
+    static auto readCpuMetaball(const godot::Dictionary& item, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
+        CpuParticleDraw& draw) -> Result;
     static auto readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
@@ -243,7 +248,14 @@ private:
                                 CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
                                 std::uint64_t instance) -> Result;
     auto makeCpuMetaballRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
-                                   CpuParticleRenderInstance& out) -> Result;
+                                   CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
+                                   std::uint64_t instance) -> Result;
+    // One frame of a CPU metaball: Draw Matrix (else the scope), Render View, Render Graph, then the
+    // Marching Cubes mesh in that draw space; visibility stays with synchronizeCpuScope.
+    auto updateCpuMetaball(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+                           CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    // renderStats' "cpu_metaballs": one entry per CPU metaball surface of the root and child scopes.
+    auto metaballStats() const -> godot::Array;
     // The multimesh and its instance for a CPU batch of the given mesh (colors off, custom data on).
     auto makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh, CpuParticleRenderInstance& out) -> Result;
 public:

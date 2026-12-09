@@ -1,0 +1,122 @@
+// Metaball Renderer materials in Godot. See LiberaFxGodotMetaballShaders.h.
+#include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaProceduralMaterialShader.h"
+#include <godot_cpp/classes/base_material3d.hpp>
+#include <godot_cpp/classes/standard_material3d.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <array>
+
+namespace liberafx::godot_adapter::metaball_shaders {
+namespace {
+// Built once per process; released when the extension unloads, while the RenderingServer still exists.
+std::array<godot::Ref<godot::Shader>, 4> proceduralCpuShaders;
+std::array<godot::Ref<godot::Shader>, 4> proceduralGpuShaders;
+godot::Ref<godot::Shader> defaultGpu;
+
+auto make(const godot::String& code) -> godot::Ref<godot::Shader>
+{
+    auto shader = godot::Ref<godot::Shader>{};
+    shader.instantiate();
+    shader->set_code(code);
+    return shader;
+}
+
+// A Procedural Material's surface: unshaded with its blend and sidedness, as procedural models.
+auto proceduralHeader(bool additive, bool doubleSided) -> godot::String
+{
+    return godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
+        (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
+}
+
+// The GPU surface's vertex fetch: the mesh is a chunk of vertices whose VERTEX.x is the index inside
+// the chunk; the MultiMesh instance (identity transform) picks the chunk. Vertices at or past the
+// published count collapse to the origin (degenerate triangles draw nothing). Positions and normals
+// are already in the host scene (the kernels map effect world through the coordinate basis).
+constexpr auto gpuVertexSource = R"(
+uniform sampler2D metaball_vertices : filter_nearest, repeat_disable;
+uniform int metaball_count_row = 0;
+uniform int metaball_chunk_vertices = 6144;
+vec4 metaball_texel(int index, int lane) {
+    return texelFetch(metaball_vertices, ivec2((index % 1024) * 4 + lane, index / 1024), 0);
+}
+void vertex() {
+    int index = INSTANCE_ID * metaball_chunk_vertices + int(VERTEX.x + 0.5);
+    int count = int(texelFetch(metaball_vertices, ivec2(0, metaball_count_row), 0).x + 0.5);
+    VERTEX = vec3(0.0);
+    NORMAL = vec3(0.0, 1.0, 0.0);
+    COLOR = vec4(0.0);
+    UV = vec2(0.0);
+    if (index < count) {
+        VERTEX = metaball_texel(index, 0).xyz;
+        NORMAL = metaball_texel(index, 1).xyz;
+        COLOR = metaball_texel(index, 2);
+        UV = metaball_texel(index, 3).xy;
+    }
+}
+)";
+
+// The Procedural Material's pixel program times the surface colour (the Render Graph's Color blended
+// across the fused particles); a metaball has no single particle, so the other values are zero.
+constexpr auto proceduralFragmentSource = R"(
+void fragment() {
+    ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), COLOR, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
+        vec4(0), vec4(0), vec4(0));
+    vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * COLOR;
+    ALBEDO = value.rgb;
+    ALPHA = clamp(value.a, 0.0, 1.0);
+}
+)";
+} // namespace
+
+void releaseShaders()
+{
+    for (auto& shader : proceduralCpuShaders) shader.unref();
+    for (auto& shader : proceduralGpuShaders) shader.unref();
+    defaultGpu.unref();
+}
+
+auto defaultCpuMaterial() -> godot::Ref<godot::Material>
+{
+    auto material = godot::Ref<godot::StandardMaterial3D>{};
+    material.instantiate();
+    material->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+    material->set_cull_mode(godot::BaseMaterial3D::CULL_BACK);
+    return material;
+}
+
+auto proceduralCpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>
+{
+    auto& shader = proceduralCpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    if (shader.is_null())
+    {
+        shader = make(proceduralHeader(additive, doubleSided) + godot::String(procedural_shader::material) +
+            proceduralFragmentSource);
+    }
+    return shader;
+}
+
+auto defaultGpuShader() -> godot::Ref<godot::Shader>
+{
+    if (defaultGpu.is_null())
+    {
+        defaultGpu = make(godot::String("shader_type spatial;\nrender_mode cull_back;\n") + gpuVertexSource + R"(
+void fragment() {
+    ALBEDO = COLOR.rgb;
+    ROUGHNESS = 1.0;
+}
+)");
+    }
+    return defaultGpu;
+}
+
+auto proceduralGpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>
+{
+    auto& shader = proceduralGpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    if (shader.is_null())
+    {
+        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource + godot::String(procedural_shader::material) +
+            proceduralFragmentSource);
+    }
+    return shader;
+}
+} // namespace liberafx::godot_adapter::metaball_shaders

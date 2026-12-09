@@ -703,7 +703,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             item = cpuNodes[index];
             if (item.get("kind", godot::Variant{}) == godot::Variant("metaball")) {
                 auto draw = CpuParticleDraw{};
-                auto result = readCpuMetaball(item, draw);
+                auto result = readCpuMetaball(item, textureBindings, materialBindings, generated, draw);
                 if (result != Result::Ok) return result;
                 draw.metaball = true;
                 if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
@@ -737,51 +737,6 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     out = std::move(draws);
     if (cpuParticles != nullptr) {
         *cpuParticles = std::move(particleDraws);
-    }
-    return Result::Ok;
-}
-
-// A CPU metaball renderer: its Render Graph (position, radius, weight, color) and Marching Cubes settings.
-auto PackageRenderRenderer::readCpuMetaball(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result
-{
-    auto idText = godot::String{};
-    auto renderGraphText = godot::String{};
-    if (!readString(item, "nodeId", idText) || !parseId(idText, draw.nodeId) ||
-        !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty()) {
-        return Result::InvalidBinary;
-    }
-    draw.nodeName = idText.utf8().get_data();
-    const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
-    if (graphBytes.is_empty() ||
-        RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok) {
-        return Result::InvalidBinary;
-    }
-    const char* ids[] = {"position", "radius", "weight", "color"};
-    const std::uint8_t widths[] = {3, 1, 1, 4};
-    for (auto slot = 0u; slot < 4; ++slot) {
-        const auto found = draw.renderGraph->find(ids[slot]);
-        if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot]) {
-            return Result::InvalidBinary;
-        }
-        draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
-    }
-    double iso = 0.5, voxel = 0.1, maxRes = 48.0;
-    if (item.has("isoLevel") && !readNumber(item, "isoLevel", iso)) return Result::InvalidBinary;
-    if (item.has("voxelSize") && !readNumber(item, "voxelSize", voxel)) return Result::InvalidBinary;
-    if (item.has("maxGridResolution") && !readNumber(item, "maxGridResolution", maxRes)) return Result::InvalidBinary;
-    draw.metaballIsoLevel = static_cast<float>(std::clamp(iso, 0.01, 100.0));
-    draw.metaballVoxelSize = static_cast<float>(std::clamp(voxel, 0.005, 100.0));
-    draw.metaballMaxGridResolution = static_cast<std::int32_t>(std::clamp(maxRes, 8.0, 96.0));
-    const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
-    if (rowValues.get_type() != godot::Variant::NIL) {
-        if (rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-        const auto rows = godot::Array(rowValues);
-        if (rows.size() != 4) return Result::InvalidBinary;
-        for (auto row = 0; row < 4; ++row) {
-            auto id = std::array<std::uint8_t, 16>{};
-            if (rows[row].get_type() != godot::Variant::STRING || !parseId(rows[row], id)) return Result::InvalidBinary;
-            draw.drawRows.push_back(id);
-        }
     }
     return Result::Ok;
 }

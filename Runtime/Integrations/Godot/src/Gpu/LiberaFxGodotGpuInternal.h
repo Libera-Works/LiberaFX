@@ -2,6 +2,7 @@
 
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotGpuTopology.h"
+#include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
@@ -234,6 +235,7 @@ struct EmitterResources {
         swap(selectedPresentation, other.selectedPresentation);
         swap(verificationHost, other.verificationHost);
         swap(topologies, other.topologies);
+        swap(metaballSurface, other.metaballSurface);
         swap(fieldReadback, other.fieldReadback);
     }
     std::function<void(EmitterResources&)> cleanup;
@@ -276,6 +278,8 @@ struct EmitterResources {
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
+    // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
+    GpuMetaballResources metaballSurface;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;

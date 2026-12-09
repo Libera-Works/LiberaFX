@@ -5,6 +5,7 @@
 #include "LiberaFxGodotFluid3D.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
+#include "LiberaFxGodotMetaballShaders.h"
 
 namespace liberafx::godot_adapter {
 
@@ -73,6 +74,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         sprites::releaseShaders();
         gpu_runtime_detail::releaseSpriteShaders();
+        metaball_shaders::releaseShaders();
     }
 }
 

@@ -168,6 +168,9 @@ public:
     // at most 64 points), published (the image's counter texels) and topologies (the emitter's count).
     Dictionary _test_read_gpu_topology(std::int64_t emitter, std::int64_t topology);
 
+    // GPU metaball surface of emitter: draw_vertices, published, max_vertices, bounds, vertices.
+    Dictionary _test_read_gpu_metaball(std::int64_t emitter);
+
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
 

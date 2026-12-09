@@ -1,5 +1,6 @@
 // PackageGpuRenderer: creation from a package, attachment, events and the per-frame advance.
 #include "LiberaFxGodotGpuSpatial.h"
+#include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/LbWorldFieldPack.h"
 #include <array>
 
@@ -72,6 +73,24 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     {
         for (auto& config : configs)
         {
+            if (config.metaball)
+            {
+                // A metaball surface: the built-in default (lit vertex colour), a Procedural Material, or an
+                // Engine Material, which the Godot GPU surface cannot run (it draws the default; see attachEmitter).
+                if (config.spritePayload.get("material", godot::String{}) == godot::Variant("builtin:default-metaball"))
+                {
+                    config.spriteMaterial = sprites::MaterialChoice{};
+                    continue;
+                }
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spritePayload, config.spriteMaterial)
+                    : sprites::readMaterial(config.spritePayload, {}, {}, config.spriteMaterial);
+                if (read != Result::Ok)
+                    return fail(error, "The GPU metaball renderer's material or its textures are unbound", read);
+                if (config.spriteMaterial.kind == sprites::MaterialKind::Procedural &&
+                    config.spriteMaterial.procedural != config.proceduralMaterial)
+                    return fail(error, "The GPU metaball renderer's procedural material disagrees with its binding");
+                continue;
+            }
             if (!config.model)
             {
                 // The sprite's material (sprite-materials.md): built-in, procedural or a bound Engine Material.
@@ -300,6 +319,15 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 result = impl->topologyPipelines.create(*impl->device, error);
                 if (result != Result::Ok) return result;
             }
+            const auto hasMetaballs = [](const std::vector<EmitterConfig>& configs) {
+                return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return config.metaball; });
+            };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), [](const auto& emitter) { return emitter.metaball; }) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) { return hasMetaballs(definition.emitters); }))
+            {
+                result = impl->metaballPipelines.create(*impl->device, error);
+                if (result != Result::Ok) return result;
+            }
             const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
                 return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
             };
@@ -334,6 +362,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
+                }
+                if (result == Result::Ok && emitter.metaball) {
+                    result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.particles, emitter.renderOutputs,
+                        emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
                 if (result == Result::Ok) {
                     result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,
@@ -374,6 +406,30 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 Result::NotReady);
         }
         auto& resourceOwner = emitter.particleResources();
+        if (emitter.metaball)
+        {
+            // A GPU Metaball Renderer: the surface the metaball kernels write, drawn by index from the
+            // published image with the built-in default (lit vertex colour) or a Procedural Material (its
+            // program bound by bindProceduralMaterials). An Engine Material cannot fetch the GPU vertices
+            // in Godot: the surface draws with the built-in default (docs: engine-differences.md).
+            auto material = godot::Ref<godot::ShaderMaterial>{};
+            material.instantiate();
+            if (emitter.spriteMaterial.kind == sprites::MaterialKind::Procedural)
+            {
+                material->set_shader(metaball_shaders::proceduralGpuShader(false, true));
+            }
+            else
+            {
+                if (emitter.spriteMaterial.kind == sprites::MaterialKind::Engine && emitter.spriteMaterial.engine.is_valid())
+                    godot::UtilityFunctions::push_warning("LiberaFX: a GPU Metaball Renderer's Engine Material is not supported in Godot; "
+                        "the surface draws with the built-in default metaball material.");
+                material->set_shader(metaball_shaders::defaultGpuShader());
+            }
+            resourceOwner.material = material;
+            resourceOwner.visualId = attachMetaball(root, material, resourceOwner.metaballSurface);
+            attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+            return Result::Ok;
+        }
         if (emitter.model)
         {
             // A GPU Model Renderer: the model's MultiMesh (with its own materials), whose GPU buffer the
@@ -569,8 +625,11 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
                         impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
-                    const auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
+                    auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
                         emitter.particles, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                    if (topologies == Result::Ok && emitter.metaball)
+                        topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.particles, emitter.renderOutputs,
+                            emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     return topologies != Result::Ok ? topologies : setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
                         emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
                 }, error);
@@ -630,7 +689,8 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided))
         {
-            const auto shader = makeSpriteProceduralShader(blend == 1);
+            const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided)
+                : makeSpriteProceduralShader(blend == 1);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
@@ -791,6 +851,22 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
+            }
+            if (emitter.metaball)
+            {
+                auto frame = GpuMetaballFrame{};
+                frame.capacity = emitter.capacity;
+                frame.outputStride = emitter.renderStride;
+                for (auto slot = 0u; slot < 4u; ++slot) frame.slots[slot] = emitter.renderSlots[slot];
+                frame.isoLevel = emitter.metaballIsoLevel;
+                frame.voxelSize = emitter.metaballVoxelSize;
+                frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
+                // Render Graph positions are in effect world (the Draw Matrix applied); the basis maps them to the host.
+                frame.rows = emitter.effectToHost;
+                if (!recordMetaball(device, impl_->metaballPipelines, frame, emitter.particleResources().metaballSurface))
+                {
+                    return fail(error, "Could not build the GPU metaball surface", Result::NotReady);
+                }
             }
             if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
             {

@@ -172,6 +172,8 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::_test_read_gpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_topology", "emitter", "topology"),
         &LiberaEffectPlayer::_test_read_gpu_topology);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_metaball", "emitter"),
+        &LiberaEffectPlayer::_test_read_gpu_metaball);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaEffectPlayer::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_scene_depth", "depth", "width", "height", "rows", "p00", "p11"),

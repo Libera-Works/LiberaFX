@@ -10,6 +10,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     }
     emitter.visualId = 0;
     detachTopologies(emitter.topologies);
+    detachMetaball(emitter.metaballSurface);
     if (emitter.outputTexture.is_valid())
     {
         emitter.outputTexture->set_texture_rd_rid(RID{});
@@ -56,6 +57,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         }
         emitter.receiptUniforms = RID{};
         releaseTopologies(*device, emitter.topologies);
+        releaseMetaball(*device, emitter.metaballSurface);
         releaseFieldReadback(*device, emitter.fieldReadback);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
@@ -279,6 +281,7 @@ PackageGpuRenderer::Impl::~Impl()
             release(buffer);
         }
         topologyPipelines.release(*device);
+        metaballPipelines.release(*device);
         fieldReducePipeline.release(*device);
         release(renderPipeline);
         release(renderShader);

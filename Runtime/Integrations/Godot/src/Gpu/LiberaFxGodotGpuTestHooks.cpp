@@ -44,6 +44,49 @@ auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t 
     return Result::Ok;
 }
 
+auto PackageGpuRenderer::testReadMetaball(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!Thread::is_main_thread() || !impl_ || emitterIndex >= impl_->emitters.size())
+        return fail(error, "Metaball readback requires an active emitter", Result::InvalidArgument);
+    const auto& emitter = impl_->emitters[emitterIndex];
+    const auto& surface = emitter.particleResources().metaballSurface;
+    if (!emitter.metaball || !surface.drawArgs.is_valid()) return fail(error, "Not a GPU metaball emitter", Result::InvalidArgument);
+    auto args = PackedByteArray{}, bounds = PackedByteArray{}, image = PackedByteArray{};
+    const auto result = impl_->runOnRenderThread([&]() {
+        args = impl_->device->buffer_get_data(surface.drawArgs, 0, 16);
+        bounds = impl_->device->buffer_get_data(surface.bounds, 0, 64);
+        image = impl_->device->texture_get_data(surface.output, 0);
+        return args.size() == 16 && bounds.size() == 64 &&
+            image.size() >= static_cast<std::int64_t>(surface.rows + 1u) * 4096 * 16 ? Result::Ok : Result::NotReady;
+    }, error);
+    if (result != Result::Ok) return error.is_empty() ? fail(error, "GPU metaball readback failed", result) : result;
+    auto drawn = std::uint32_t{};
+    std::memcpy(&drawn, args.ptr(), 4);
+    auto published = 0.0f;
+    std::memcpy(&published, image.ptr() + static_cast<std::size_t>(surface.rows) * 4096 * 16, 4);
+    auto boundWords = PackedInt64Array{};
+    for (auto index = 0; index < 16; ++index)
+    {
+        auto value = std::uint32_t{};
+        std::memcpy(&value, bounds.ptr() + index * 4, 4);
+        boundWords.push_back(value);
+    }
+    // The first 64 published vertices: position xyz, normal xyz (texels 0 and 1 of each).
+    auto vertices = PackedFloat32Array{};
+    const auto shown = std::min(static_cast<std::uint32_t>(published), 64u);
+    for (auto vertex = 0u; vertex < shown; ++vertex)
+    {
+        const auto* texels = reinterpret_cast<const float*>(image.ptr()) + static_cast<std::size_t>(vertex) * 16;
+        for (const auto lane : {0, 1, 2, 4, 5, 6}) vertices.push_back(texels[lane]);
+    }
+    fields["draw_vertices"] = static_cast<std::int64_t>(drawn);
+    fields["published"] = static_cast<std::int64_t>(published);
+    fields["max_vertices"] = static_cast<std::int64_t>(surface.maxVertices);
+    fields["bounds"] = boundWords;
+    fields["vertices"] = vertices;
+    return Result::Ok;
+}
+
 auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     godot::Dictionary& fields, godot::String& error) -> Result
 {
