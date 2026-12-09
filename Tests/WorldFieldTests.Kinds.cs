@@ -89,8 +89,8 @@ internal static partial class WorldFieldTests
         Require(double.IsFinite(expected) && Math.Abs(expected - 1) > 1e-3, $"The fixture's Kinds reads noise plus the slope: {expected}");
         var fixture = WithGpuReader(WithKindFields(Crystal(), 0), kinds: true);
         var fixtureTable = WorldFieldTable.Extract(fixture);
-        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 2 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
-            "The engine fixture's Crystal carries Kinds for its GPU particle.");
+        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 3 && fixtureTable.Find("Ball") >= 0 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
+            $"The engine fixture's Crystal carries Kinds (with the SDF Ball) for its GPU particle: {fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count} steps.");
 
         // Derived Ribbon: the Leaf's own particles as a ribbon from x = 1 to 2 (Along 0 and 1).
         var (trailOne, trailTwo) = Leaves(Reader("Leaf", Fields([Kind("WorldFieldDerived", "Trail", ("system", "Leaf"), ("radius", .5))]), "Trail",
@@ -154,7 +154,7 @@ internal static partial class WorldFieldTests
         }
     }
 
-    // Field kinds on the GPU (engine fixture): Kinds = (Noise × Bounds) + Slope, around the effect origin shifted by
+    // Field kinds on the GPU (engine fixture): Kinds = ((Noise × Bounds) + Slope) + SDF Ball, around the effect origin shifted by
     // shift along x. The fixture Crystal's GPU particle (at the origin) reads Kinds' Force x into Size y; the expected
     // value comes from a CPU Leaf at x = 1 reading the same Fields shifted by 1 (KindsExpected). Noise does not flow.
     internal static GraphSnapshot WithKindFields(GraphSnapshot graph, double shift)
@@ -164,6 +164,10 @@ internal static partial class WorldFieldTests
         var bounds = Kind("WorldFieldPublishAttractor", "Bounds", ("radius", 3d), ("strength", 1d), ("offset", new[] { shift, 0, 0 }));
         var slope = Kind("WorldFieldProcedural", "Slope", ("mode", 1d), ("strength", 2d), ("offset", new[] { shift - 2, 0, 0 }), ("end", new[] { 4d, 0, 0 }));
         var masked = Kind("WorldFieldComposite", "Masked", ("operation", 1d));
+        var mixed = Kind("WorldFieldComposite", "Mixed", ("operation", 0d));
+        // #111: an SDF ball joins, so the engines' GPU-against-CPU check also covers the SDF shader.
+        var ball = SdfShape(("primitive", 0d), ("size", new[] { 1d, 0, 0 }), ("center", new[] { shift + .5, 0, 0 }));
+        var sdf = Kind(WorldFieldTable.SdfKind, "Ball", ("radius", 3d), ("strength", 1.5), ("forceMode", 0d));
         var kinds = Kind("WorldFieldComposite", "Kinds", ("operation", 0d));
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
         var child = container.ChildGraph ?? new GraphSnapshot([], []);
@@ -171,8 +175,9 @@ internal static partial class WorldFieldTests
         {
             ChildGraph = child with
             {
-                Nodes = [.. child.Nodes, noise, bounds, slope, masked, kinds],
-                Connections = [.. child.Connections, Wire(noise, masked, "a"), Wire(bounds, masked, "b"), Wire(masked, kinds, "a"), Wire(slope, kinds, "b")]
+                Nodes = [.. child.Nodes, noise, bounds, slope, masked, mixed, ball, sdf, kinds],
+                Connections = [.. child.Connections, Wire(noise, masked, "a"), Wire(bounds, masked, "b"), Wire(masked, mixed, "a"), Wire(slope, mixed, "b"),
+                    new(ball.Id, sdf.Id, "shapes", "shape"), Wire(mixed, kinds, "a"), Wire(sdf, kinds, "b")]
             }
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
