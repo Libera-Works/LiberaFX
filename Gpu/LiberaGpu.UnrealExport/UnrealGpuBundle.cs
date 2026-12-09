@@ -17,7 +17,7 @@ public sealed record UnrealGpuBundle
     public required GpuExportMetadata Metadata { get; init; }
     public required IReadOnlyList<UnrealGpuKernelPacket> Kernels { get; init; }
     public required IReadOnlyList<UnrealGpuTextureBinding> Textures { get; init; }
-    public int RendererBindingsVersion { get; init; } = 6;
+    public int RendererBindingsVersion { get; init; } = 1;
     public IReadOnlyList<UnrealGpuRendererBinding> RendererBindings { get; init; } = [];
 }
 

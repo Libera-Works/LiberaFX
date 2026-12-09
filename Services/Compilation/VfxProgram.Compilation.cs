@@ -155,15 +155,12 @@ public sealed partial class VfxProgram
         var indices = order.Select((node, index) => (node.Id, index)).ToDictionary(item => item.Id, item => item.index);
         var typedCode = new VfxTypedInstruction[order.Count];
         var curveCode = new List<VfxCurveInstruction>();
-        var needsTyped = false;
         for (var index = 0; index < order.Count; index++)
         {
             var node = order[index];
             TryOpcode(node.Kind.Value, out var opcode);
             var definition = definitions[node.Kind];
             var typeWidth = Width(node.PortType);
-            needsTyped |= typeWidth != 1 || node.PortType == "Color" ||
-                          (byte)opcode > (byte)VfxOpcode.Divide;
             if (node.PortCategory != GraphPortCategory.Parameter ||
                 (opcode == VfxOpcode.Time && incoming[node.Id].Any()) ||
                 (opcode == VfxOpcode.Scalar && definition.InputPorts is null && incoming[node.Id].Any(connection => connection.TargetPortId is not null)) ||
@@ -323,13 +320,9 @@ public sealed partial class VfxProgram
         ValidateCurveBudget(curveCode);
         var valueTypes = order.Select((node, index) =>
             CreateValueTypes(typedCode[index].Opcode, node, definitions[node.Kind])).ToArray();
-        var hasInt32 = valueTypes.Any(item => item.OutputType == GraphValueType.Int32 ||
-            item.InputTypes.Contains(GraphValueType.Int32));
-        var version = hasInt32 ? (ushort)10 : gameIoPorts.Count != 0 ? (ushort)7 :
-            curveCode.Count != 0 ? (ushort)4 : needsTyped ? (ushort)2 : (ushort)1;
         var legacy = typedCode.Select(item => new VfxInstruction(item.NodeId, item.Opcode, item.InputA, item.InputB,
             item.DefaultA[0], item.DefaultB[0])).ToArray();
-        return new VfxProgram(legacy, typedCode, [], curveCode.ToArray(), version, gameIoPorts,
+        return new VfxProgram(legacy, typedCode, [], curveCode.ToArray(), false, gameIoPorts,
             valueTypes: valueTypes);
     }
 }

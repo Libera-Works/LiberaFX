@@ -1,4 +1,5 @@
 using LiberaGpu.Core;
+using LiberaFx.Models;
 using LiberaFx.Models.Graph;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -484,13 +485,12 @@ public static class GpuProgramDeliveryService
                 {
                     Metadata = delivery.Metadata with
                     {
-                        Version = 5, DynamicSpawnRate = true, HasSpawnRate = state.Program.SpawnRate is not null,
-                        CustomFloatStride = compiled.CustomFloatStride
+                        DynamicSpawnRate = true
                     }
                 };
             return new GpuExecutableProgram(node.Id, delivery);
         }).ToArray();
-        return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(4, programs)
+        return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(FormatVersions.GpuExecutablePayload, programs)
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
             Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
@@ -717,9 +717,9 @@ public static class GpuProgramDeliveryService
                 binding.SizeScale > 10000 ||
                 binding.Renderer == "builtin:sprite" && !SpriteMaterial.IsValid(binding.Material)))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // Version 6: a sprite binding is a quad drawn with its material (default-sprite-alpha/additive,
+        // A sprite binding is a quad drawn with its material (default-sprite-alpha/additive,
         // procedural-material or engine-material) and no texture resource; "builtin:model" carries its model.
-        const int bindingsVersion = 6;
+        const int bindingsVersion = FormatVersions.GpuRendererBindings;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,

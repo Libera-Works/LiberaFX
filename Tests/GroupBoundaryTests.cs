@@ -106,9 +106,9 @@ internal static class GroupBoundaryTests
         graph.CreateNode(GraphNodeKind.FloatFCurve);
         var snapshot = graph.CreateSnapshot();
         var package = SpawnableGroupPackage.Compile(snapshot);
-        if (package.ParentBytecode[4] != 11 ||
+        if (package.ParentBytecode[4] != LiberaFx.Models.FormatVersions.VfxProgram ||
             !package.ParentBytecode.SequenceEqual(SpawnableGroupPackage.Compile(snapshot).ParentBytecode))
-            throw new InvalidOperationException("Signal fan-out and FCurve must compile deterministically to v11.");
+            throw new InvalidOperationException("Signal fan-out and FCurve must compile deterministically.");
         VerifyNativeFanout(package, source.Id, first.Id, second.Id);
         var plain = new GraphWorkspaceViewModel(new UndoRedoManager());
         var plainSource = plain.CreateNode(GraphNodeKind.Sequence);
@@ -299,7 +299,7 @@ internal static class GroupBoundaryTests
             throw new InvalidOperationException("Cannot connect group signal to Spawnable Group.");
         graph.CreateNode(GraphNodeKind.FloatFCurve);
         var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
-        if (package.ParentBytecode[4] != 11)
+        if (package.ParentBytecode[4] != LiberaFx.Models.FormatVersions.VfxProgram)
             throw new InvalidOperationException("Group signals and FCurves were not compiled together.");
         VerifyNativeSignal(package, source.Id);
     }

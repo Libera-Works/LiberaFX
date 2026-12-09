@@ -225,7 +225,7 @@ namespace LiberaFx.Unity.Tests
             VerifyTemplatePayloads(bytes);
             VerifyTemplatePayloadBuffers(bytes);
             VerifyRootPayloads(bytes);
-            foreach (var suffix in new[] { ".legacy.lfxp", ".legacy-v2.lfxp", ".root.lfxp",
+            foreach (var suffix in new[] { ".root.lfxp",
                          ".gpu-programs.lfxp", ".adapter.lfxp", ".adapter-gpu.lfxp" })
             {
                 var additional = Path.ChangeExtension(fixture, suffix);
@@ -283,7 +283,7 @@ namespace LiberaFx.Unity.Tests
                         out var gpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(gpu) == "[]");
                     Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuPrograms,
                         out var programs) == NativeResult.Ok &&
-                        System.Text.Encoding.UTF8.GetString(programs).StartsWith("{\"version\":4,\"programs\":[]}", StringComparison.Ordinal));
+                        System.Text.Encoding.UTF8.GetString(programs).StartsWith("{\"version\":1,\"programs\":[]}", StringComparison.Ordinal));
                     Assert(host.GetTemplatePayload(id, (SpawnableTemplatePayloadKind)99, out _) ==
                         NativeResult.InvalidArgument);
                 }
@@ -340,7 +340,7 @@ namespace LiberaFx.Unity.Tests
         private static void VerifyPackagePayloadFixtures(string fixture)
         {
             VerifyPackagePayloads(File.ReadAllBytes(fixture));
-            foreach (var suffix in new[] { ".legacy.lfxp", ".legacy-v2.lfxp", ".gpu-programs.lfxp",
+            foreach (var suffix in new[] { ".gpu-programs.lfxp",
                          ".adapter.lfxp", ".adapter-gpu.lfxp", ".gpu.lfxp" })
             {
                 var additional = Path.ChangeExtension(fixture, suffix);
@@ -358,23 +358,15 @@ namespace LiberaFx.Unity.Tests
                     Assert(host.GetTemplateId(index, out var id) == NativeResult.Ok);
                     Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuPrograms,
                         out var programs) == NativeResult.Ok);
-                    if (bytes[4] < 3) Assert(programs.Length == 0);
-                    else
-                    {
-                        var json = System.Text.Encoding.UTF8.GetString(programs);
-                        Assert(json.Contains("\"version\":4", StringComparison.Ordinal) &&
-                            json.Contains("\"programs\":[", StringComparison.Ordinal));
-                    }
+                    var json = System.Text.Encoding.UTF8.GetString(programs);
+                    Assert(json.Contains("\"version\":1", StringComparison.Ordinal) &&
+                        json.Contains("\"programs\":[", StringComparison.Ordinal));
                 }
                 Assert(host.GetRootPayload(SpawnableTemplatePayloadKind.GpuPrograms, out var rootPrograms) ==
                     NativeResult.Ok);
-                if (bytes[4] < 3) Assert(rootPrograms.Length == 0);
-                else
-                {
-                    var json = System.Text.Encoding.UTF8.GetString(rootPrograms);
-                    Assert(json.Contains("\"version\":4", StringComparison.Ordinal) &&
-                        json.Contains("\"programs\":[", StringComparison.Ordinal));
-                }
+                var rootJson = System.Text.Encoding.UTF8.GetString(rootPrograms);
+                Assert(rootJson.Contains("\"version\":1", StringComparison.Ordinal) &&
+                    rootJson.Contains("\"programs\":[", StringComparison.Ordinal));
             }
 
             ulong handle;
@@ -414,16 +406,13 @@ namespace LiberaFx.Unity.Tests
 
         private static unsafe void VerifyRootPayloads(byte[] bytes)
         {
-            var legacy = bytes[4] == 1;
             using (var host = new NativeSpawnableHost(bytes))
             {
                 foreach (var kind in new[] { SpawnableTemplatePayloadKind.RenderConfiguration,
                     SpawnableTemplatePayloadKind.GpuContainers, SpawnableTemplatePayloadKind.GpuPrograms })
                 {
                     Assert(host.GetRootPayload(kind, out var owned) == NativeResult.Ok);
-                    Assert((bytes[4] == 1 ||
-                            (bytes[4] == 2 && kind == SpawnableTemplatePayloadKind.GpuPrograms))
-                        ? owned.Length == 0 : owned.Length > 0);
+                    Assert(owned.Length > 0);
                     if (owned.Length == 0) continue;
                     var expectedStart = kind == SpawnableTemplatePayloadKind.GpuContainers ? '[' : '{';
                     Assert(owned[0] == expectedStart);
@@ -436,7 +425,7 @@ namespace LiberaFx.Unity.Tests
                 Assert(host.GetRootPayload((SpawnableTemplatePayloadKind)99, out _) == NativeResult.InvalidArgument);
                 Assert(host.Stop() == NativeResult.Ok &&
                     host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var stopped) ==
-                    NativeResult.Ok && (legacy ? stopped.Length == 0 : stopped[0] == '{'));
+                    NativeResult.Ok && stopped[0] == '{');
             }
             ulong handle;
             fixed (byte* source = bytes)
@@ -470,7 +459,7 @@ namespace LiberaFx.Unity.Tests
             Assert(Native.libera_spawnable_host_copy_root_payload(handle,
                 SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var stale) ==
                 NativeResult.InvalidHandle && stale == 0);
-            Assert(buffer.Length > 0 && (legacy || buffer[0] == '{'));
+            Assert(buffer.Length > 0 && buffer[0] == '{');
         }
     }
 }

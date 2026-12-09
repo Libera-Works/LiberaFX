@@ -116,7 +116,7 @@ public sealed class GpuParticleMcpTools
                 model, settings = Fluid2DPresets.Create(model), material = Fluid2DPresets.RendererMaterial(model)
             }),
             resources = Fluid2DCompiler.Resources(new()), passes = Fluid2DCompiler.Step(new()),
-            packageVersion = 2, generatedPackageVersion = 3, material = "builtin:fluid-alpha",
+            packageVersion = LiberaFx.Models.FormatVersions.GpuExecutablePayload, material = "builtin:fluid-alpha",
             limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8, World forces0-4. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
         },
         fluid3D = new
@@ -231,7 +231,7 @@ public sealed class GpuParticleMcpTools
                 purpose = "SourceExport", runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle source-delivery bundle, or a version2 executable fluid scope for a Fluid2D container. Particle mode includes canonical IR/metadata/LGPK; fluid mode includes validated settings and renderer. Does not execute GPU.")]
+    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle source-delivery bundle, or an executable fluid scope for a Fluid2D container. Particle mode includes canonical IR/metadata/LGPK; fluid mode includes validated settings and renderer. Does not execute GPU.")]
     public static async Task<string> ExportBundle(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
         [Description("Caller-provided sequence number for delivery metadata.")] long programSequence = 0) =>

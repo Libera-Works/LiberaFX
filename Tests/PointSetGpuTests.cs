@@ -47,7 +47,7 @@ internal static class PointSetGpuTests
 
         var graph = Graph();
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "A GPU-only scope reading Point Sets carries CPU package v11.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "A GPU-only scope reading Point Sets carries a CPU package.");
         var bound = GpuPointSetBinding.Bind(graph, PointSetTable.Extract(graph));
         var program = GpuParticleEditorService.ReadState(bound.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         Require(program.PointSets?.SequenceEqual([ParticleSamples.MeshSurfacePointSet]) == true, "The GPU program gets the scope's Point Set table.");
@@ -142,7 +142,7 @@ internal static class PointSetGpuTests
                 Export<GpuData>("libera_spawnable_host_world_field_gpu_data"), Export<Release>("libera_spawnable_host_release"));
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("Point Sets on GPU: DSL, op validation, scope table binding, v10 package, the packed block and curves passed.");
+        Console.WriteLine("Point Sets on GPU: DSL, op validation, scope table binding, package, the packed block and curves passed.");
     }
 
     // #105 curve sets: the shader's curve reads (C# twin) against the circle they describe, and against the knot

@@ -5,7 +5,6 @@ namespace LiberaFx.Models.Graph;
 /// <summary>Typed, instance-owned snapshots of the previous completed simulation update.</summary>
 public static class TemporalValueSchema
 {
-    public const int ProjectFormatVersion = 29;
     public const string TypeParameter = "enum:6de117f0-f386-4cc6-a43d-920000000005";
     public static readonly string[] Types = ["Float", "FloatX2", "FloatX3", "FloatX4", "Matrix"];
     public static bool IsPrevious(GraphNodeKind kind) => kind.Value == "PreviousValue";

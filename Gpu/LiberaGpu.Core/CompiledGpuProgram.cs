@@ -19,11 +19,11 @@ public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, st
 public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int FloatOffset);
 public sealed record GpuExportMetadata
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? CustomFloatStride { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    /// <summary>The one metadata version (docs/design/format-versions.md; mirrors FormatVersions.GpuMetadata and
+    /// liberafx::formatVersions::gpuMetadata). Every field below is always present in it.</summary>
+    public const int CurrentVersion = 1;
+    public int CustomFloatStride { get; init; }
     public bool HasSpawnRate { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicSpawnRate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuCustomAttributeMetadata>? CustomAttributes { get; init; }
@@ -37,7 +37,7 @@ public sealed record GpuExportMetadata
     /// Solve substeps x iterations times and Finish after it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuConstraintMetadata? Constraints { get; init; }
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = CurrentVersion;
     public CompilationPurpose Purpose { get; init; } = CompilationPurpose.SourceExport;
     public bool RuntimeExecuted { get; init; }
     public string ProgramId { get; init; } = "";
@@ -102,9 +102,9 @@ public sealed class CompiledGpuProgram
             EmitterMatrix = snapshot.TransformEmitterShape ||
                 snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)),
             EmitterDeltaMatrix = snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)),
-            Version = snapshot.Version == 3 ? 7 : snapshot.Version == 2 ? 6 : CustomFloatStride > 0 ? 4 : snapshot.SpawnRate is not null ? 3 : snapshot.TransformEmitterShape ? 2 : 1,
-            CustomFloatStride = snapshot.Version is 2 or 3 || CustomFloatStride > 0 ? CustomFloatStride : null,
-            HasSpawnRate = (snapshot.Version is 2 or 3 || CustomFloatStride > 0) && snapshot.SpawnRate is not null,
+            Version = GpuExportMetadata.CurrentVersion,
+            CustomFloatStride = CustomFloatStride,
+            HasSpawnRate = snapshot.SpawnRate is not null,
             CustomAttributes = CustomFloatStride > 0 ? snapshot.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id))
                 .OrderBy(a => a.Id, StringComparer.Ordinal).Select(a => new GpuCustomAttributeMetadata(a.Id, ParticleAbi.AttributeKey(a), a.Type,
                     ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).Offsets[a.Id].FloatOffset)).ToArray() : null,

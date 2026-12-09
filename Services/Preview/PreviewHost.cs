@@ -389,7 +389,7 @@ public sealed class PreviewHost : IDisposable
                     resourceFailed = false;
                     var hasRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                         .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
-                                      draft.Settings.Version != ParticleTopology.CurrentVersion);
+                                      draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
                     if (hasRibbon)
                     {
                         if (godotPreview)

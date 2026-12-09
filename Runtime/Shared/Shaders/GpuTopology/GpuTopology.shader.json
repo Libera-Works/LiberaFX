@@ -4,7 +4,7 @@
   // buffer; GpuTopologyDraw draws them with one indirect draw. The CPU reads nothing.
   "schemaVersion": 1,
   "id": "gpu-topology",
-  "version": 3,
+  "version": 1,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
   "imports": [ "../GpuShared/GpuRibbonUv.lsl" ],

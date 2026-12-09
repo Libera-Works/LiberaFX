@@ -118,9 +118,9 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     auto fail = [&error](const TCHAR* message) { error = message; return false; };
     const auto& bytes = packet.Bytes;
     if (bytes.Num() < 64 || FMemory::Memcmp(bytes.GetData(), "LGPK", 4) != 0 ||
-        (Word(bytes, 4) != 1 && Word(bytes, 4) != 2) || Word(bytes, 8) != 64 || Word(bytes, 24) != 80 ||
+        Word(bytes, 4) != 1 || Word(bytes, 8) != 64 || Word(bytes, 24) != 80 ||
         Word(bytes, 28) != 48 || Word(bytes, 20) != uint32(packet.bUpdate) ||
-        Word(bytes, 48) > 1 || (Word(bytes, 4) == 1 && Word(bytes, 52)) || Word(bytes, 56) || Word(bytes, 60))
+        Word(bytes, 48) > 1 || Word(bytes, 56) || Word(bytes, 60))
         return fail(TEXT("Invalid GPU packet header."));
     auto count = Word(bytes, 12);
     auto registers = Word(bytes, 16);

@@ -30,7 +30,7 @@
       "id": "materialSchema",
       "name": "Material schema",
       "type": "string",
-      "defaultValue": "[]"
+      "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}"
     }
   ]
 }

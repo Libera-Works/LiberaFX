@@ -36,7 +36,6 @@ public static class TopologyLayer
     public const string OutputParameter = "name";
     public const string ProducerParameter = "sourceName";
     public const string DrawPort = "points";
-    public const int ProjectFormatVersion = 31;
 
     public static bool IsProducer(GraphNodeKind kind) => kind.Value is "RibbonPointList" or "RibbonPointHistory";
     public static bool IsParticleProducer(GraphNodeKind kind) => kind.Value == "CpuParticle";

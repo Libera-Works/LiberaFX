@@ -85,7 +85,7 @@ internal static class InspectorPluginTests
             var preferencesPath = Path.Combine(root, "LiberaFx", "inspector-plugins.json");
             using (var preferences = JsonDocument.Parse(File.ReadAllText(preferencesPath)))
             {
-                if (preferences.RootElement.GetProperty("SchemaVersion").GetInt32() != 2 ||
+                if (preferences.RootElement.GetProperty("SchemaVersion").GetInt32() != 1 ||
                     !preferences.RootElement.GetProperty("Enabled").GetProperty(PluginId).GetBoolean() ||
                     !preferences.RootElement.GetProperty("Trusted").GetProperty(PluginId).GetBoolean() ||
                     preferences.RootElement.GetProperty("Defaults").GetProperty("color").GetString() !=

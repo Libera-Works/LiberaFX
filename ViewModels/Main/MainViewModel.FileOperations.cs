@@ -204,7 +204,7 @@ public sealed partial class MainViewModel
             scope = container.ChildGraph!;
         }
         var particle = scope.Nodes.First(node => node.Id == draft.NodeId);
-        key = draft.Settings.Version is ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion
+        key = draft.Settings.Kind is ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail
             ? path.Count == 0 ? "Cpu.Diagnostic.ExportBlockedRoot" : "Cpu.Diagnostic.ExportBlockedNested"
             : path.Count == 0 ? "Particle.TopologyExportRoot" : "Particle.TopologyExportNested";
         args = path.Count == 0 ? [new TopologyNodeLabel(particle)] :

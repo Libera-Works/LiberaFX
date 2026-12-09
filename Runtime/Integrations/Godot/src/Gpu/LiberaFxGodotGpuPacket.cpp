@@ -24,14 +24,14 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
     if (packet.size() < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0) {
         return fail(error, "Missing LGPK packet header");
     }
-    if (word(bytes + 4) != 1 && word(bytes + 4) != 2) {
-        return fail(error, "Godot GPU requires LGPK version 1 or 2", Result::UnsupportedBinary);
+    if (word(bytes + 4) != liberafx::gpu::kGpuPacketVersion) {
+        return fail(error, "Godot GPU requires LGPK version 1", Result::UnsupportedBinary);
     }
     const auto count = word(bytes + 12);
     const auto registers = word(bytes + 16);
     if (word(bytes + 8) != blockBytes || word(bytes + 20) != stage ||
         word(bytes + 24) != particleStride || word(bytes + 28) != 48 ||
-        word(bytes + 48) > 1 || word(bytes + 52) != customStride || (word(bytes + 4) == 1 && customStride) || word(bytes + 56) || word(bytes + 60) ||
+        word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) || word(bytes + 60) ||
         count < registers || count - registers > std::uint64_t{customStride} + liberafx::gpu::kGpuAttributeTypes.size() ||
         (std::uint64_t(count) + 1) * blockBytes != static_cast<std::uint64_t>(packet.size())) {
         return fail(error, "Invalid LGPK layout or stage");

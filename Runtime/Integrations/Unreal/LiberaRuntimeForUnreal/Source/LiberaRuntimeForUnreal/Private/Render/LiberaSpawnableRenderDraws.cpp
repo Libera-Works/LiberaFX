@@ -212,8 +212,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto cpuVersion = double{};
     if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
         (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-         // 8: sprites are quads drawn with a material; prerelease, so older versions are not read.
-         cpuVersion != 8))
+         // Sprites are quads drawn with a material; only version 1 is read (docs/design/format-versions.md).
+         cpuVersion != 1))
     {
         return Fail(TEXT("Unsupported CPU particle scene metadata version."));
     }

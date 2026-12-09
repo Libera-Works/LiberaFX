@@ -29,8 +29,6 @@ public static class Int32CompilationTests
             ]));
             var bytes = program.ToBinary();
             VerifyInt32TypeTable(bytes, GraphValueType.Int32, GraphValueType.Int32, GraphValueType.Int32);
-            Require(program.BinaryVersion == 10,
-                $"{kind} must use the explicitly typed bytecode version.");
             if (!string.IsNullOrWhiteSpace(fixtureDirectory))
                 WriteNativeFixture(fixtureDirectory, $"{kind}.lfxp", program);
         }
@@ -116,7 +114,7 @@ public static class Int32CompilationTests
         var tableSize = 8 + instructionCount * 8;
         var offset = bytes.Length - tableSize;
         Require(offset >= 16 && bytes.AsSpan(offset, 4).SequenceEqual("LFTY"u8),
-            "The compiler must append the v10 value-type table.");
+            "The compiler must append the value-type table.");
         Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 4)) == 1 &&
                 BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 6)) == 8,
             "The value-type table schema must be explicit.");

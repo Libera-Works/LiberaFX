@@ -230,7 +230,7 @@ namespace LiberaFx.Unity
                 System.Text.RegularExpressions.RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
             try { manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json); }
             catch (Exception error) { throw new InvalidOperationException("GPU executable payload JSON is malformed.", error); }
-            if (manifest == null || manifest.version != 4 ||
+            if (manifest == null || manifest.version != 1 ||
                 manifest.programs == null || manifest.programs.Length > 16)
                 throw new InvalidOperationException("GPU executable payload must use the current manifest schema.");
             var resources = LiberaFluid2DManifestValidation.Read(json);

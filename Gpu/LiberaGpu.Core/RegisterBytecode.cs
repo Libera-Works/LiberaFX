@@ -229,10 +229,12 @@ public sealed class CompiledRegisterKernel
         (uint)GpuFieldSlots.Channel(field) | (uint)field.OutOfBounds << 4 | (field.Sampling == Fields.FieldSampling.Nearest ? 1u : 0u) << 8 |
         (GpuFieldSlots.Volume(field) ? 1u : 0u) << 9;
 
+    /// <summary>The one LGPK packet version (docs/design/format-versions.md).</summary>
+    public const uint PacketVersion = 1;
     /// <summary>
     /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,
     /// register count@16, stage@20, particle stride80@24, uniform bytes48@28,
-    /// canonical big-endian GUID@32, default-age flag@48, reserved zeros@52..63.
+    /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, reserved zeros@56..63.
     /// Instruction data starts at64; int/bool immediates never pass through float conversion.
     /// This is a bounded evaluate-only packet, not a shipped interpreter or runtime-execution claim.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
@@ -245,7 +247,7 @@ public sealed class CompiledRegisterKernel
         var s = bytes.AsSpan();
         s[0] = (byte)'L'; s[1] = (byte)'G'; s[2] = (byte)'P'; s[3] = (byte)'K';
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
-        UInt(4, CustomFloatStride > 0 || Instructions.Any(i => i.Opcode == GpuInstructionOpcode.ReadUniform && i.Aux == 12) ? 2u : 1u); UInt(8, 64); UInt(12, (uint)Instructions.Count); UInt(16, RegisterCount);
+        UInt(4, PacketVersion); UInt(8, 64); UInt(12, (uint)Instructions.Count); UInt(16, RegisterCount);
         UInt(20, (uint)Stage); UInt(24, 80); UInt(28, 48);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);

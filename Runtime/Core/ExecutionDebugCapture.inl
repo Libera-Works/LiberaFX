@@ -14,7 +14,6 @@ auto Instance::debugResolvedInputs(std::uint32_t index, double time, const doubl
         value.slot = static_cast<std::uint8_t>(slot);
         value.width = widths[slot];
         value.kind = colorFlags && colorFlags[slot] ? DebugValueKind::Color : DebugValueKind::Numeric;
-        if (program_->version_ >= 10)
         {
             auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[2 + slot];
             if (type == valueTypeInt32 || type == valueTypeEnum) value.kind = DebugValueKind::Int32;
@@ -44,7 +43,6 @@ auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector,
     values[1].slot = 1; // Only the selected case; no inactive branch is read.
     values[1].width = current[17];
     values[1].kind = current[20] & 1 ? DebugValueKind::Color : DebugValueKind::Numeric;
-    if (program_->version_ >= 10)
     {
         auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[0];
         if (type == valueTypeInt32 || type == valueTypeEnum) values[1].kind = DebugValueKind::Int32;

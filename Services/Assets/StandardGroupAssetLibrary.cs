@@ -95,7 +95,7 @@ public sealed class StandardGroupAssetLibrary
         if (id == BillboardGraphLibrary.AssetId)
         {
             var graph = BillboardGraphLibrary.Create("Billboard");
-            var generated = new GroupAsset(5, id, "Billboard", 1, true, graph) { Origin = GroupAssetOrigin.Standard };
+            var generated = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Billboard", 1, true, graph) { Origin = GroupAssetOrigin.Standard };
             ValidateDefinition(new(generated, metadata));
             return generated;
         }
@@ -223,7 +223,7 @@ public sealed class StandardGroupAssetLibrary
         ValidateMetadata(definition.Metadata);
         var asset = definition.Asset;
         if (asset.Id != definition.Metadata.Id || asset.Id == Guid.Empty || asset.Revision < 1 ||
-            asset.FormatVersion is < 1 or > 5 || !asset.Locked || string.IsNullOrWhiteSpace(asset.Name))
+            asset.FormatVersion != GroupAssetLibrary.CurrentFormatVersion || !asset.Locked || string.IsNullOrWhiteSpace(asset.Name))
             throw new InvalidDataException("A registered standard group must have matching metadata, a stable ID/revision, and a locked asset.");
         GraphValidator.Validate(asset.Graph);
         var exposed = (asset.Graph.ExposedItems ?? []).Select(item => item.Id).ToHashSet();

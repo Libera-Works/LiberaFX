@@ -1,4 +1,5 @@
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbCpuTopologyEvents.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/host/LbPreparedPlayback.h"
@@ -98,7 +99,7 @@ auto createHost(const std::string &path, host::PlaybackHost &host) -> SpawnableP
     auto package = SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(), bytes.size(), package) ==
                 Result::Ok &&
-                package.packageVersion == 14,
+                package.packageVersion == formatVersions::spawnablePackage,
             "Native reader rejected a compiler-produced nested package.");
     const auto descriptors = registry();
     auto result = Result::Ok;

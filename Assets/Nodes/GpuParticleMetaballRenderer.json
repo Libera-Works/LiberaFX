@@ -18,7 +18,7 @@
   "outputPorts": [],
   "parameters": [
     { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" },
     { "id": "isoLevel", "name": "Iso Level", "type": "float", "defaultValue": 0.5 },
     { "id": "voxelSize", "name": "Voxel Size", "type": "float", "defaultValue": 0.1 },
     { "id": "maxGridResolution", "name": "Max Grid Resolution", "type": "int", "defaultValue": 48 }

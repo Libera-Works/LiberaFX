@@ -89,7 +89,7 @@ internal static class SpawnableGroupTests
         var template = package.Templates.Single();
         if (template.ContainerId != group.Id || template.Inputs[0].TemplateNodeId != input.Id ||
             template.Inputs[0].Width != 3 || template.Inputs[1].TemplateNodeId != color.Id ||
-            !template.Inputs[1].IsColor || template.Inputs[2].TemplateNodeId != capturedTime.Id || package.ParentBytecode[4] != 11 ||
+            !template.Inputs[1].IsColor || template.Inputs[2].TemplateNodeId != capturedTime.Id || package.ParentBytecode[4] != LiberaFx.Models.FormatVersions.VfxProgram ||
             template.GpuContainers.Single().Id != gpu.Id ||
             template.Bytecode.AsSpan().IndexOf(gpu.Id.ToByteArray(bigEndian: true)) >= 0 ||
             template.Bytecode.AsSpan().IndexOf(input.Id.ToByteArray(bigEndian: true)) < 0 ||

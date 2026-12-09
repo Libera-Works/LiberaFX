@@ -126,14 +126,15 @@ internal static class MaterialAuthoringTests
         var legacy = JsonSerializer.Serialize(entries, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         NodeParameterSnapshot[] Values(string schema) => [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema))];
-        Require(RenderNodeSchema.ReadMaterials(definition, Values(legacy)).Single().Path == asset.Materials![0].Path &&
-            RenderNodeSchema.Read(definition, Values(legacy)).Single().Id == entries.Single().Id,
-            "Legacy array schemas must preserve material paths and pin identity.");
+        Require(RenderNodeSchema.ReadMaterials(definition, Values(current)).Single().Path == asset.Materials![0].Path &&
+            RenderNodeSchema.Read(definition, Values(current)).Single().Id == entries.Single().Id,
+            "Material schemas must preserve material paths and pin identity.");
         foreach (var invalid in new[]
         {
-            current.Replace("\"version\":2", "\"version\":3", StringComparison.Ordinal),
-            current.Replace("\"version\":2", "\"version\":\"2\"", StringComparison.Ordinal),
-            "{\"version\":2,\"materials\":[],\"parameters\":" + legacy + "}"
+            legacy,
+            current.Replace("\"version\":1", "\"version\":2", StringComparison.Ordinal),
+            current.Replace("\"version\":1", "\"version\":\"1\"", StringComparison.Ordinal),
+            "{\"version\":1,\"materials\":[],\"parameters\":" + legacy + "}"
         })
         {
             try

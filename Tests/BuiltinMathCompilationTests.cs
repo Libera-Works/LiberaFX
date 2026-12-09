@@ -17,9 +17,9 @@ public static class BuiltinMathCompilationTests
         {
             var program = VfxProgram.Compile(new GraphSnapshot([Node(definition)], []));
             var instruction = program.CustomInstructions.Single();
-            Require(program.BinaryVersion == 3 && instruction.TypeId == definition.TypeId &&
+            Require(instruction.TypeId == definition.TypeId &&
                     instruction.Inputs.Length == definition.Parameters.Count,
-                $"{definition.Kind} must compile to a matching v3 instruction (one input per parameter, enum selectors included).");
+                $"{definition.Kind} must compile to a matching instruction (one input per parameter, enum selectors included).");
             var bytes = program.ToBinary();
             definition.TypeId.TryWriteBytes(typeId, bigEndian: true, out _);
             Require(bytes.AsSpan(16 + 24, 16).SequenceEqual(typeId),

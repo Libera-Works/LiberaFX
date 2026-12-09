@@ -104,7 +104,7 @@ internal static class ParticleMaterialBindingTests
         using var highRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(highSnapshot).RootRenderConfiguration);
         var highDescriptor = highRender.RootElement.GetProperty("cpuParticles")[0];
         var highSlots = highDescriptor.GetProperty("materialCustomSlots");
-        Require(highRender.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 8 && highSlots[0].GetInt32() == 63 && highSlots[1].GetInt32() == 60,
+        Require(highRender.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 1 && highSlots[0].GetInt32() == 63 && highSlots[1].GetInt32() == 60,
             "High source slots must be packed into renderer-local lanes.");
         Require(!highRender.RootElement.GetProperty("cpuParticles")[1].TryGetProperty("materialCustomSlots", out _), "One renderer's packing must not change another renderer.");
         VerifyUi(highSnapshot, highSystem.Id, highDraw.Id, read.Id, "WX");
@@ -241,8 +241,9 @@ internal static class ParticleMaterialBindingTests
         state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] },
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var compiled = GpuParticleEditorService.Compile(state);
-        Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == 2),
-            "GPU custom vectors need a deterministic variable sidecar and LGPK v2.");
+        Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == LiberaFx.Models.FormatVersions.GpuPacket &&
+                BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == compiled.CustomFloatStride),
+            "GPU custom vectors need a deterministic variable sidecar recorded in the LGPK header.");
         var fields = ParticleMaterialBindings.GpuSources(attributes);
         var recipe = ParticleMaterialTests.ManyParameterRecipe();
         if (typed)

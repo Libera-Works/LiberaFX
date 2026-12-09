@@ -34,7 +34,7 @@
     { "id": "topology", "name": "Topology", "displayNameKey": "Ribbon.Topology", "type": "string", "defaultValue": "", "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "Ribbon.TopologyNone" }] } },
     { "id": "particleTopology", "name": "Particle topology (compiled)", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "assetPath", "name": "Texture", "displayNameKey": "Ribbon.Texture", "type": "string", "defaultValue": "" },
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" },
     { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "type": "float", "defaultValue": 1 },
     { "id": "tint", "name": "Tint", "displayNameKey": "Ribbon.Tint", "type": "vector4", "defaultValue": [1, 1, 1, 1] },
     { "id": "cameraFacing", "name": "Camera facing", "displayNameKey": "Ribbon.CameraFacing", "type": "bool", "defaultValue": true },

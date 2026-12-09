@@ -15,6 +15,6 @@
     { "id": "value", "name": "Material", "portType": "Material", "category": "Parameter" }
   ],
   "parameters": [
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" }
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" }
   ]
 }

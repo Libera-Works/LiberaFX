@@ -1,5 +1,5 @@
 {
-  "FormatVersion": 14,
+  "FormatVersion": 1,
   "AutoDestroyWhenIdle": true,
   "WarmupTime": 0,
   "WarmupFps": 60,
@@ -317,7 +317,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -704,7 +704,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -1091,7 +1091,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -1478,7 +1478,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -1865,7 +1865,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -2252,7 +2252,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -2639,7 +2639,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -3026,7 +3026,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -3413,7 +3413,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -3800,7 +3800,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -4187,7 +4187,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -4574,7 +4574,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -4961,7 +4961,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -5348,7 +5348,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -5735,7 +5735,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -6122,7 +6122,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -6509,7 +6509,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -6896,7 +6896,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -8150,7 +8150,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -8537,7 +8537,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -8924,7 +8924,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -9311,7 +9311,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -9698,7 +9698,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -10085,7 +10085,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -10472,7 +10472,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -10859,7 +10859,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -11246,7 +11246,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -11633,7 +11633,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -12020,7 +12020,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -12407,7 +12407,7 @@
               {
                 "Id": "materialSchema",
                 "Type": "string",
-                "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
               },
               {
                 "Id": "material_9d43bfbbceae0703fb401eed",
@@ -13576,7 +13576,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -13963,7 +13963,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -14350,7 +14350,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -14737,7 +14737,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -15124,7 +15124,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -15511,7 +15511,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -15898,7 +15898,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -16285,7 +16285,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -16672,7 +16672,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -17059,7 +17059,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -17446,7 +17446,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -17833,7 +17833,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -18220,7 +18220,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -18607,7 +18607,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -18994,7 +18994,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -19381,7 +19381,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.88,0.16,1.75,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -19768,7 +19768,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -20155,7 +20155,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.35,0.06,1.1,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -21412,7 +21412,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -21799,7 +21799,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -22186,7 +22186,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -22573,7 +22573,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -22960,7 +22960,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -23347,7 +23347,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -23734,7 +23734,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -24121,7 +24121,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -24508,7 +24508,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -24895,7 +24895,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.06,1.1,1.55,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -25282,7 +25282,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",
@@ -25669,7 +25669,7 @@
                       {
                         "Id": "materialSchema",
                         "Type": "string",
-                        "Value": "[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]"
+                        "Value": "{\u0022version\u0022:1,\u0022materials\u0022:[{\u0022slot\u0022:0,\u0022path\u0022:\u0022builtin:unlit-color\u0022,\u0022name\u0022:\u0022Unlit color\u0022}],\u0022parameters\u0022:[{\u0022id\u0022:\u0022material_9d43bfbbceae0703fb401eed\u0022,\u0022name\u0022:\u0022Color\u0022,\u0022kind\u0022:\u0022vector\u0022,\u0022slot\u0022:0,\u0022materialPath\u0022:\u0022builtin:unlit-color\u0022,\u0022materialName\u0022:\u0022Unlit color\u0022,\u0022association\u0022:2,\u0022index\u0022:-1,\u0022value\u0022:[0.02,0.52,1.05,1]}]}"
                       },
                       {
                         "Id": "material_9d43bfbbceae0703fb401eed",

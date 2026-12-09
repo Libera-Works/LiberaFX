@@ -3,9 +3,10 @@
   "sdkVersion": "0.1.0",
   "nativeAbi": 1,
   "shaderAbi": 1,
-  "maximumBytecodeVersion": 11,
-  "spawnablePackageVersion": 13,
-  "maximumGpuExecutablePayloadVersion": 4,
+  "formatVersionPolicy": "docs/design/format-versions.md: every format is version 1 until RC; only version 1 is read",
+  "bytecodeVersion": 1,
+  "spawnablePackageVersion": 1,
+  "gpuExecutablePayloadVersion": 1,
   "unity": {
     "package": "works.libera.liberafx",
     "minimumDeclaredEditor": "6000.0",
@@ -27,7 +28,6 @@
     "apiVersion": "4.7",
     "ltsPolicy": "track active Godot 4.x LTS when targeted",
     "platforms": ["Windows x86-64", "Linux x86-64", "macOS arm64"],
-    "maximumBytecodeVersion": 2,
     "spawnablePackages": true,
     "previouslyExercised": "Godot 4.7.2 Windows x86-64 headless playback and Vulkan GPU execution",
     "exportedPlayerAcceptance": "not yet verified"

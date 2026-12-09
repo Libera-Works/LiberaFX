@@ -50,15 +50,12 @@ auto Instance::initialize(const Program &program, double *work,
   if (defaults != nullptr) {
     for (auto index = std::uint32_t{0}; index < program.nodeCount_; ++index) {
       auto current = instruction(program.bytes_, program.version_, index);
-      if (program.version_ == 1) {
-        defaults[index * 2] = readDouble(current + 28);
-        defaults[index * 2 + 1] = readDouble(current + 36);
-      } else if (program.version_ == 2 || current[16] <= 39 ||
+      if (current[16] <= 39 ||
                  current[16] == curveOpcode ||
                  (current[16] >= int32Opcode &&
                   current[16] <= int32ToFloatOpcode)) {
         for (auto lane = 0u; lane < 8; ++lane) {
-          defaults[index * (program.version_ >= 3 ? 16 : 8) + lane] =
+          defaults[index * 16 + lane] =
               readDouble(current +
                          (lane < 4 ? 32 + lane * 8 : 64 + (lane - 4) * 8));
         }
@@ -86,17 +83,15 @@ auto Instance::initialize(const Program &program, double *work,
                    ? nullptr
                    : reinterpret_cast<double *>(
                          reinterpret_cast<std::uint8_t *>(work) +
-                         std::size_t{program.nodeCount_} *
-                             (program.version_ == 1 ? sizeof(double)
-                                                    : 4 * sizeof(double)));
-  if (program.version_ >= 3 && program.stateBytes_ != 0) {
+                         std::size_t{program.nodeCount_} * 4 * sizeof(double));
+  if (program.stateBytes_ != 0) {
     std::memset(stateWork_, 0, program.stateBytes_);
   }
   initializedStateCount_ = 0;
   updateSerial_ = 0;
   evaluationSerial_ = 0;
   pendingEvaluationSerial_ = 0;
-  if (program.version_ >= 3 && program.bindings_ != nullptr) {
+  if (program.bindings_ != nullptr) {
     for (auto index = std::size_t{0}; index < program.nodeCount_; ++index) {
       auto descriptor = program.bindings_[index].descriptor;
       if (descriptor == nullptr) {
@@ -277,20 +272,6 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
     auto &value = values[slot];
     value.slot = static_cast<std::uint8_t>(slot);
     value.kind = DebugValueKind::Numeric;
-    if (program_->version_ == 1) {
-      auto source = read32(current + 20 + slot * 4);
-      value.width = 1;
-      value.connected = source != noInput;
-      if (value.connected) {
-        std::memcpy(value.sourceNodeId,
-                    instruction(program_->bytes_, 1, source), 16);
-      }
-      value.components[0] = value.connected ? work_[source]
-                            : defaults_ != nullptr
-                                ? defaults_[index * 2 + slot]
-                                : readDouble(current + 28 + slot * 8);
-      continue;
-    }
     auto source = read32(current + 24 + slot * 4);
     value.connected = source != noInput;
     if (value.connected) {
@@ -315,7 +296,7 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
         (opcode == 10 || opcode == 38 || (current[20] & (2u << slot)) != 0)) {
       value.kind = DebugValueKind::Color;
     }
-    if (program_->version_ >= 10) {
+    {
       auto type =
           valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                           index)[2 + slot];
@@ -329,7 +310,7 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
       value.components[lane] =
           value.connected ? work_[source * 4 + current[21 + slot] + lane]
           : defaults_ != nullptr
-              ? defaults_[index * (program_->version_ >= 3 ? 16 : 8) +
+              ? defaults_[index * 16 +
                           slot * 4 + lane]
               : readDouble(current + 32 + slot * 32 + lane * 8);
     }
@@ -341,7 +322,7 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
 #include "ExecutionDebugCapture.inl"
 
 void Instance::cleanupStates() noexcept {
-  if (program_ == nullptr || program_->version_ < 3 || work_ == nullptr) {
+  if (program_ == nullptr || work_ == nullptr) {
     return;
   }
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Cleanup);
@@ -413,7 +394,6 @@ auto Instance::refreshTimeContext() noexcept -> Result {
   evaluatedTimeContext_ = true; pendingTimeContext_ = false;
   // Refresh only Core-owned pure values. Pausing must not execute stateful
   // parameter callbacks, integrate particles, or dispatch Signals again.
-  if (program_->version_ == 1) return evaluate(false);
   auto dirty = std::array<bool, maxNodes>{};
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     const auto current = instruction(program_->bytes_, program_->version_, index);
@@ -444,7 +424,7 @@ auto Instance::updateAsync(double time, Enqueue enqueue,
   if (program_ == nullptr || enqueue == nullptr || !std::isfinite(time)) {
     return Result::InvalidArgument;
   }
-  if (program_->version_ >= 9 && generatedSignalsPending_) {
+  if (generatedSignalsPending_) {
     return Result::Busy;
   }
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Schedule);

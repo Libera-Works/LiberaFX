@@ -1,0 +1,38 @@
+namespace LiberaFx.Models;
+
+/// <summary>
+/// Every file, package and binary format written by the tool. Prerelease rule (docs/design/format-versions.md):
+/// all formats stay at version 1 until RC and the tool and runtimes only read version 1; there are no
+/// old-format readers. The C++ runtime mirrors these values in Runtime/include/liberafx/LbFormatVersions.h.
+/// </summary>
+public static class FormatVersions
+{
+    /// <summary>.lfxproj project JSON.</summary>
+    public const int Project = 1;
+    /// <summary>.lfxgroup group asset JSON.</summary>
+    public const int GroupAsset = 1;
+    /// <summary>Particle topology settings JSON stored on nodes (every feature is allowed in version 1).</summary>
+    public const int ParticleTopology = 1;
+    /// <summary>Material slot schema JSON stored on render nodes.</summary>
+    public const int MaterialSchema = 1;
+    /// <summary>Inspector plugin preference JSON.</summary>
+    public const int InspectorPreferences = 1;
+    /// <summary>Spawnable group package (the "packageVersion" inside LFXP and the JSON package).</summary>
+    public const int SpawnablePackage = 1;
+    /// <summary>LFXP binary container layout.</summary>
+    public const ushort SpawnablePackageBinary = 1;
+    /// <summary>VFX program bytecode (LBVM header version).</summary>
+    public const ushort VfxProgram = 1;
+    /// <summary>CPU particle package payload.</summary>
+    public const int CpuParticlePackage = 1;
+    /// <summary>CPU particle render configuration JSON ("cpuParticleVersion").</summary>
+    public const int CpuParticleRenderConfiguration = 1;
+    /// <summary>GPU particle program metadata JSON (mirrors LiberaGpu.Core GpuExportMetadata.CurrentVersion).</summary>
+    public const int GpuMetadata = 1;
+    /// <summary>LGPK GPU register packet header (mirrors LiberaGpu.Core CompiledRegisterKernel.PacketVersion).</summary>
+    public const int GpuPacket = 1;
+    /// <summary>GPU renderer bindings JSON.</summary>
+    public const int GpuRendererBindings = 1;
+    /// <summary>GPU executable payload JSON ({"version":…,"programs":[…]}).</summary>
+    public const int GpuExecutablePayload = 1;
+}

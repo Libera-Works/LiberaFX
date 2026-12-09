@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
@@ -19,7 +20,7 @@ namespace liberafx::spawnable_host_detail {
 auto bytecodeInstructionBytes(const std::vector<std::uint8_t> &bytes,
                               std::size_t &size) noexcept -> Result {
   if (bytes.size() < bytecodeHeaderBytes ||
-      std::memcmp(bytes.data(), "LFXB", 4) != 0 || bytes[4] != 11 ||
+      std::memcmp(bytes.data(), "LFXB", 4) != 0 || bytes[4] != formatVersions::vfxProgram ||
       bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
       bytes[12] != 0 || bytes[13] != 1 || bytes[14] != 0 || bytes[15] != 0)
   {

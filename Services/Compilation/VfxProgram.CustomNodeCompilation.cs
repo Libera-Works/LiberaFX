@@ -751,17 +751,12 @@ public sealed partial class VfxProgram
         var hasInt32 = valueTypes.Any(item => item.OutputType == GraphValueType.Int32 ||
             item.InputTypes.Contains(GraphValueType.Int32));
         var hasEnumBranches = enumValueCode.Count != 0 || enumSelectCode.Count != 0 || branchGuards.Count != 0;
-        var version = nodes.Any(node => node.Kind.Value is "CurrentPhase" or "PhaseTime" or
-            "EnterStart" or "EnterLoop" or "EnterEnd" or "LoopClock" or "QualityBranch" or "SignalCaptureVector4") ? (ushort)11 :
-            hasInt32 ? (ushort)10 : logicalCode.Count != 0 ? (ushort)9 :
-            hasEnumBranches ? (ushort)8 : gameIoPorts.Count != 0 ? (ushort)7 :
-            extraRoutes != 0 ? (ushort)5 : curveCode.Count != 0 ? (ushort)4 : (ushort)3;
-        if (customCode.Count != 0 && version is >= 8 and < 11)
-        {
-            version = 11;
-        }
+        var plainCustomKernel = !nodes.Any(node => node.Kind.Value is "CurrentPhase" or "PhaseTime" or
+            "EnterStart" or "EnterLoop" or "EnterEnd" or "LoopClock" or "QualityBranch" or "SignalCaptureVector4") &&
+            !hasInt32 && logicalCode.Count == 0 && !hasEnumBranches && gameIoPorts.Count == 0 &&
+            extraRoutes == 0 && curveCode.Count == 0;
         return new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
-            version, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
+            plainCustomKernel, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
             logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes);
     }
 }

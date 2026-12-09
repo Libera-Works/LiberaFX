@@ -123,10 +123,6 @@ auto parameterValueType(const NativeInstance &native, const liberafx::ParameterH
                         LiberaValueType &outType) noexcept -> LiberaResult {
   outType = LIBERA_VALUE_TYPE_UNKNOWN;
   const auto &program = native.owner->program;
-  if (program.version() < 10)
-  {
-    return LIBERA_OK;
-  }
   const auto &bytes = native.owner->bytes;
   auto instructionCount = program.nodeCount();
   auto tableSize = std::size_t{8} + instructionCount * 8;

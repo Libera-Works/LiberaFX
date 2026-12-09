@@ -17,7 +17,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     {
         return Result::InvalidArgument;
     }
-    if (bytes == nullptr || size < legacyHeaderSize)
+    if (bytes == nullptr || size < typedHeaderSize)
     {
         return Result::InvalidArgument;
     }
@@ -27,7 +27,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         return Result::InvalidBinary;
     }
     auto version = read16(data + 4);
-    if (version != 11)
+    if (version != formatVersions::vfxProgram)
     {
         return Result::UnsupportedBinary;
     }
@@ -921,7 +921,7 @@ auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexce
 
 auto Program::isPureRestartable() const noexcept -> bool
 {
-    if (!bytes_ || version_ != 11 || gameIoPortCount_ || enumValueCount_ ||
+    if (!bytes_ || version_ != formatVersions::vfxProgram || gameIoPortCount_ || enumValueCount_ ||
         enumSelectCount_ || branchGuardCount_ || logicalInstructionCount_ || logicalSignalRouteCount_)
     {
         return false;

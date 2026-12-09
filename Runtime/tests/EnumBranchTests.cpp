@@ -1,4 +1,5 @@
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/LbFormatVersions.h"
 
 #include <array>
 #include <cassert>
@@ -230,7 +231,7 @@ void appendEnumMetadata(std::vector<std::uint8_t>& bytes, std::uint32_t nodeCoun
 
 void appendCurrentMetadata(std::vector<std::uint8_t>& bytes, std::size_t count)
 {
-    bytes[4] = 11;
+    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
     auto logical = bytes.size();
     bytes.resize(logical + 16, 0);
     std::memcpy(bytes.data() + logical, "LFLE", 4);
@@ -610,7 +611,7 @@ void verifyCurrentEnumParameter()
     auto bytes = std::vector<std::uint8_t>(16 + instructionSize);
     makeEnumValue(bytes, 0, 0);
     appendEnumMetadata(bytes, 1, 0, noInput, {}, {}, {}, false);
-    bytes[4] = 11;
+    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
     auto offset = bytes.size();
     bytes.resize(offset + 16, 0);
     std::memcpy(bytes.data() + offset, "LFLE", 4);

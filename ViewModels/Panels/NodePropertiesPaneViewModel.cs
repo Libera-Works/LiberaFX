@@ -40,7 +40,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasInspectorTarget => _node is not null;
     public bool HasUnsupportedParticleTopology => !ParticleAuthoringCapabilities.TrailChainAvailable && _node is not null &&
         ParticleTopology.IsContainer(_node.Definition.Kind) &&
-        ParticleTopology.Read(_node.Parameters) is { Version: ParticleTopology.CurrentVersion };
+        ParticleTopology.Read(_node.Parameters) is { Kind: ParticleTopologySettingsKind.Draft };
     public bool CanRemoveUnsupportedParticleTopology => HasUnsupportedParticleTopology &&
         _node is not null && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly &&
         !_node.IsLocked && !_node.IsParameterLocked(ParticleTopology.ParameterId);

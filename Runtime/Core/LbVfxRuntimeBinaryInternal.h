@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/math/LbVectorMath.h"
 
@@ -14,9 +15,8 @@
 
 namespace liberafx::vfx_runtime_detail {
 
-constexpr auto legacyHeaderSize = std::size_t{12};
-constexpr auto legacyInstructionSize = std::size_t{44};
 constexpr auto typedHeaderSize = std::size_t{16};
+// Every record is customInstructionSize bytes; the fields of a non-custom record end at typedInstructionSize.
 constexpr auto typedInstructionSize = std::size_t{96};
 constexpr auto customInstructionSize = std::size_t{256};
 constexpr auto curveKeySize = std::size_t{40};

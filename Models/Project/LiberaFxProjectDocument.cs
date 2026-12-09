@@ -7,7 +7,7 @@ namespace LiberaFx.Models.Project;
 
 public sealed record LiberaFxProjectDocument
 {
-    public int FormatVersion { get; init; } = 14;
+    public int FormatVersion { get; init; } = FormatVersions.Project;
 
     public bool AutoDestroyWhenIdle { get; init; } = true;
 

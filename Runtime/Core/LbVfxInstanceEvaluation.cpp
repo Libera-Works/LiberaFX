@@ -3,7 +3,7 @@
 namespace liberafx {
 using namespace vfx_runtime_detail;
 auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool {
-  if (program_ == nullptr || program_->version_ < 8 || guardId == noInput) {
+  if (program_ == nullptr || guardId == noInput) {
     return true;
   }
   auto chain = std::array<std::uint32_t, 64>{};
@@ -61,7 +61,7 @@ auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool {
 auto Instance::updateBranchClocks(std::uint32_t guardId, bool &active) noexcept
     -> Result {
   active = true;
-  if (program_ == nullptr || program_->version_ < 8 || guardId == noInput) {
+  if (program_ == nullptr || guardId == noInput) {
     return Result::Ok;
   }
   auto chain = std::array<std::uint32_t, 64>{};
@@ -145,61 +145,6 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
   if (pureRefresh && dirty == nullptr) {
     return Result::InvalidArgument;
   }
-  if (program_->version_ == 1) {
-    if (pureRefresh) {
-      return Result::InvalidArgument;
-    }
-    for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-      auto current = instruction(program_->bytes_, 1, index);
-      auto debugStatus = beforeDebugNode(index);
-      if (debugStatus != Result::Ok) {
-        return debugStatus;
-      }
-      auto nodeScope =
-          ProfileScope(profiling_, ProfileEvent::Node, index, profiling_.nodes);
-      auto aIndex = read32(current + 20);
-      auto bIndex = read32(current + 24);
-      auto a = aIndex == noInput
-                   ? (defaults_ == nullptr ? readDouble(current + 28)
-                                           : defaults_[index * 2])
-                   : work_[aIndex];
-      auto b = bIndex == noInput
-                   ? (defaults_ == nullptr ? readDouble(current + 36)
-                                           : defaults_[index * 2 + 1])
-                   : work_[bIndex];
-      auto value = double{};
-      switch (current[16]) {
-      case 1:
-        value = a;
-        break;
-      case 2:
-        value = time_;
-        break;
-      case 3:
-        value = a + b;
-        break;
-      case 4:
-        value = a - b;
-        break;
-      case 5:
-        value = a * b;
-        break;
-      case 6:
-        if (b == 0) {
-          return Result::DivideByZero;
-        }
-        value = a / b;
-        break;
-      default:
-        return Result::UnsupportedBinary;
-      }
-      if (!std::isfinite(value)) {
-        return Result::NonFinite;
-      }
-      work_[index] = value;
-    }
-    return Result::Ok;
-  }
   if (!pureRefresh && ++updateSerial_ == 0) {
     updateSerial_ = 1;
     for (auto index = 0u; index < program_->branchGuardCount_; ++index) {
@@ -208,7 +153,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       write64(clock + 16, 0);
     }
   }
-  if (!pureRefresh && program_->version_ >= 9) {
+  if (!pureRefresh) {
     pendingEvaluationSerial_ = evaluationSerial_ + 1;
     auto eventMasks = reinterpret_cast<std::uint8_t *>(work_) +
                       program_->logicalEventMaskOffset_;
@@ -224,9 +169,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
         continue;
       }
     }
-    auto guardId = program_->version_ >= 8
-                       ? branchGuard(current, program_->version_)
-                       : noInput;
+    auto guardId = branchGuard(current, program_->version_);
     if (guardId != noInput) {
       if (pureRefresh) {
         if (!isBranchActive(guardId)) {
@@ -253,8 +196,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
     auto nodeScope =
         ProfileScope(profiling_, ProfileEvent::Node, index,
                      profiling_.nodes && opcode != customSignalOpcode);
-    if (program_->version_ >= 3 &&
-        (opcode == customParameterOpcode || opcode == customSignalOpcode)) {
+    if ((opcode == customParameterOpcode || opcode == customSignalOpcode)) {
       if (opcode == customSignalOpcode) {
         continue;
       }
@@ -529,7 +471,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       return aIndex == noInput
                  ? (defaults_ == nullptr
                         ? readDouble(current + 32 + lane * 8)
-                        : defaults_[index * (program_->version_ >= 3 ? 16 : 8) +
+                        : defaults_[index * 16 +
                                     lane])
                  : work_[aIndex * 4 + current[21] + lane];
     };
@@ -537,7 +479,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       return bIndex == noInput
                  ? (defaults_ == nullptr
                         ? readDouble(current + 64 + lane * 8)
-                        : defaults_[index * (program_->version_ >= 3 ? 16 : 8) +
+                        : defaults_[index * 16 +
                                     4 + lane])
                  : work_[bIndex * 4 + current[22] + lane];
     };
@@ -612,7 +554,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       if (outputWidth > 1) {
         auto aValues = std::array<double, 4>{};
         auto bValues = std::array<double, 4>{};
-        auto parameterStride = program_->version_ >= 3 ? 16u : 8u;
+        auto parameterStride = 16u;
         auto a = aIndex != noInput      ? work_ + aIndex * 4 + current[21]
                  : defaults_ != nullptr ? defaults_ + index * parameterStride
                                         : nullptr;
@@ -691,14 +633,14 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
                 ? valueA(lane)
                 : (defaults_ == nullptr
                        ? readDouble(current + 32)
-                       : defaults_[index * (program_->version_ >= 3 ? 16 : 8)]);
+                       : defaults_[index * 16]);
       }
     } else if (opcode >= 35 && opcode <= 37) {
       for (auto lane = 0u; lane < outputWidth; ++lane) {
         work_[base + lane] = valueA(static_cast<std::uint32_t>(
             defaults_ == nullptr
                 ? readDouble(current + 32 + lane * 8)
-                : defaults_[index * (program_->version_ >= 3 ? 16 : 8) +
+                : defaults_[index * 16 +
                             lane]));
       }
     } else if (opcode == 38 || opcode == 39) {

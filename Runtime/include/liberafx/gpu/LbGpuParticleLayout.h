@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "liberafx/LbFormatVersions.h"
+
 namespace liberafx::gpu {
 
 inline constexpr std::uint32_t kGpuParticleStrideBytes = 80u;
@@ -17,8 +19,8 @@ inline constexpr std::uint32_t kGpuMaxFlowSteps = 64u;
 inline constexpr std::uint32_t kGpuMaxFlowResources = 64u;
 inline constexpr std::uint32_t kGpuMaxFlowBytes = 32u * 1024u * 1024u;
 inline constexpr std::uint32_t kGpuFlowHeaderBytes = kGpuMaxFlowResources * 16u;
-inline constexpr std::uint32_t kGpuPacketVersion = 1u;
-inline constexpr std::uint32_t kGpuMaxMetadataVersion = 4u;
+inline constexpr std::uint32_t kGpuPacketVersion = formatVersions::gpuPacket;
+inline constexpr std::uint32_t kGpuMetadataVersion = formatVersions::gpuMetadata;
 inline constexpr double kGpuMaxSpawnRate = 1'000'000.0;
 inline constexpr std::string_view kGpuPacketMagic = "LGPK";
 // LGPK slots: position, velocity, color, size, rotation, age, lifetime,

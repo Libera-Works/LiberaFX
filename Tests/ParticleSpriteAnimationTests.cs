@@ -254,7 +254,7 @@ internal static class ParticleSpriteAnimationTests
                 var root = json.RootElement;
                 var animation = gpu ? root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")
                     : root.GetProperty("cpuParticles")[0].GetProperty("spriteAnimation");
-                Require((gpu ? root.GetProperty("version").GetInt32() == 4 : root.GetProperty("cpuParticleVersion").GetInt32() == 8) &&
+                Require((gpu ? root.GetProperty("version").GetInt32() == 1 : root.GetProperty("cpuParticleVersion").GetInt32() == 1) &&
                     animation.GetProperty("partCount").GetInt32() == compiled.PartCount &&
                     animation.GetProperty("values").EnumerateArray().Select(x => x.GetDouble()).SequenceEqual(compiled.Values),
                     "CPU/GPU sprite package does not contain the same authored playback data.");

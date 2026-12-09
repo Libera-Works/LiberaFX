@@ -76,7 +76,7 @@ public static class RenderNodeSchema
             }
         }
 
-        var encoded = JsonSerializer.Serialize(new { version = 2, materials = slots, parameters }, JsonOptions);
+        var encoded = JsonSerializer.Serialize(new { version = FormatVersions.MaterialSchema, materials = slots, parameters }, JsonOptions);
         if (encoded.Length > MaximumSchemaCharacters)
             throw new InvalidDataException("The material schema is too large.");
         _ = Decode(encoded);
@@ -158,7 +158,7 @@ public static class RenderNodeSchema
     }
 
     public static IReadOnlyList<RenderMaterialParameter> Describe(string? schemaJson) =>
-        Decode(schemaJson ?? "[]");
+        Decode(schemaJson ?? EmptySchemaJson);
 
     public static string MaterialSlotId(int slot) => $"materialSlot_{slot}";
 
@@ -201,19 +201,19 @@ public static class RenderNodeSchema
         if (stored is not null && (schemaParameter is null || stored.Type != schemaParameter.Type))
             throw new InvalidDataException("The render node material schema parameter has an invalid type.");
         var json = stored?.Value ?? schemaParameter?.DefaultValue;
-        if (json is null) return "[]";
+        if (json is null) return EmptySchemaJson;
         if (json.Value.ValueKind != JsonValueKind.String)
             throw new InvalidDataException("The render node material schema must be a JSON string.");
         return json.Value.GetString() ?? string.Empty;
     }
 
     public static RenderMaterialParameter? DescribePin(string? schemaJson, string pinId) =>
-        Decode(schemaJson ?? "[]").FirstOrDefault(item =>
+        Decode(schemaJson ?? EmptySchemaJson).FirstOrDefault(item =>
             item.Id == pinId && item.Kind is "scalar" or "vector");
 
     public static bool TryDescribePin(string? schemaJson, string? pinId, out RenderMaterialParameter? parameter)
     {
-        parameter = Decode(schemaJson ?? "[]").FirstOrDefault(item =>
+        parameter = Decode(schemaJson ?? EmptySchemaJson).FirstOrDefault(item =>
             item.Id == pinId && item.Kind is "scalar" or "vector");
         return parameter is not null;
     }
@@ -340,6 +340,9 @@ public static class RenderNodeSchema
         return $"material_{hash}";
     }
 
+    /// <summary>The schema with no material slots and no parameters (node definition default).</summary>
+    public const string EmptySchemaJson = "{\"version\":1,\"materials\":[],\"parameters\":[]}";
+
     private sealed record MaterialSchema(
         IReadOnlyList<RenderMaterialSlot> Materials, IReadOnlyList<RenderMaterialParameter> Parameters);
 
@@ -353,13 +356,11 @@ public static class RenderNodeSchema
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            List<RenderMaterialSlot>? slots = null;
+            List<RenderMaterialSlot> slots;
             List<RenderMaterialParameter>? parameters;
-            if (root.ValueKind == JsonValueKind.Array)
-                parameters = root.Deserialize<List<RenderMaterialParameter>>(JsonOptions);
-            else if (root.ValueKind == JsonValueKind.Object &&
+            if (root.ValueKind == JsonValueKind.Object &&
                 root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.Number &&
-                version.TryGetInt32(out var number) && number == 2 &&
+                version.TryGetInt32(out var number) && number == FormatVersions.MaterialSchema &&
                 root.TryGetProperty("materials", out var materialArray) && materialArray.ValueKind == JsonValueKind.Array &&
                 root.TryGetProperty("parameters", out var parameterArray) && parameterArray.ValueKind == JsonValueKind.Array)
             {
@@ -395,16 +396,6 @@ public static class RenderNodeSchema
                 if (!NodeParameter.IsValidValue(expectedType, parameter.Value))
                     throw new InvalidDataException("The material schema contains an invalid default value.");
                 if (kind == "texture") ValidateOptionalAssetPath(parameter.Value.GetString());
-            }
-            if (slots is null)
-            {
-                slots = [];
-                foreach (var group in parameters.GroupBy(parameter => parameter.Slot))
-                {
-                    if (group.Select(parameter => parameter.MaterialPath).Distinct(StringComparer.Ordinal).Count() != 1)
-                        throw new InvalidDataException("A material slot has conflicting overrides.");
-                    slots.Add(new(group.Key, group.First().MaterialPath ?? "", group.First().MaterialName));
-                }
             }
             if (slots.Count > 256 || slots.Any(slot => slot is null || slot.Slot is < 0 or > 4096 ||
                 slot.Path is null || slot.Name is null || slot.Name.Length > 256) ||

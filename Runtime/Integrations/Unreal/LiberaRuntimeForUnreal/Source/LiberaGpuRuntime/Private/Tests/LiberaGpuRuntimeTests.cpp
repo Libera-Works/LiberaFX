@@ -123,7 +123,7 @@ FString FlowMapTestBundle(const FString& texturePath)
     return FString::Printf(
         TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
         TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"metadata\":{\"version\":1,")
-        TEXT("\"capacity\":1,\"particleStride\":80,")
+        TEXT("\"capacity\":1,\"particleStride\":80,\"customFloatStride\":0,\"hasSpawnRate\":false,\"dynamicSpawnRate\":false,")
         TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
         TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
         TEXT("\"resources\":[{\"id\":\"wind\",\"kind\":\"FlowMap2D\",\"register\":0,")

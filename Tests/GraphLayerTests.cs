@@ -64,9 +64,8 @@ internal static class GraphLayerTests
         Reject(new GraphSnapshot([Node(output)], []), "cannot be placed in the effect graph");
         Require(GraphLayers.PlacementError(output.Kind, GraphLayer.Effect) is { } where && where.Contains("Attribute", StringComparison.Ordinal),
             "Placing a Point Set Output in the Effect Graph explains where it belongs.");
-        Require(GraphLayers.ContainsPointSets(attributed) && !GraphLayers.ContainsPointSets(layered) &&
-            ProjectFileService.FormatVersionFor(attributed, []) == GraphLayers.PointSetFormatVersion,
-            "A document with an Attribute Graph saves as format 32.");
+        Require(GraphLayers.ContainsPointSets(attributed) && !GraphLayers.ContainsPointSets(layered),
+            "Point Set nodes are found in the Attribute Graph only.");
 
         // Tags are format-checked parameters; unknown-but-well-formed tags are kept.
         var tagged = GraphLayers.WithTags(null, ["Ki.Goku", "Ki.Goku", "Team.Ally"])!;

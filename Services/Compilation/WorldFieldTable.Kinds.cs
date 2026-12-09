@@ -258,7 +258,7 @@ public sealed partial record WorldFieldTable
         }
     }
 
-    // v11 per-Field tail (LbCpuParticlePackage.cpp readFieldKind).
+    // Per-Field tail (LbCpuParticlePackage.cpp readFieldKind).
     private static void WriteKind(BinaryWriter writer, WorldFieldDefinition field)
     {
         writer.Write(field.SelfOnly ? (byte)1 : (byte)0);

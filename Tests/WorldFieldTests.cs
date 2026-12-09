@@ -30,14 +30,14 @@ internal static partial class WorldFieldTests
         var crystalPackage = SpawnableGroupPackage.Compile(crystal);
         var auraPackage = SpawnableGroupPackage.Compile(aura);
         Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
-        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 11 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 11,
-            "Effects with Fields or tags carry CPU package v11.");
+        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
+            "Effects with Fields or tags carry the CPU package.");
 
-        // Zero cost when unused: no Field Graph and no tags keep the old payload.
+        // No Field Graph and no tags: the same package version with an empty Field table.
         var plain = GraphLayers.StripLayers(crystal);
         plain = plain with { Nodes = plain.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, []) }).ToArray() };
         plain = ReplaceFieldRead(plain, null);
-        Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(0, 4)) < 5, "Effects without Fields keep the earlier CPU payload.");
+        Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Effects without Fields use the same CPU package version.");
 
         Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's World Field graph");
         Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "World Field graph is empty");
@@ -177,7 +177,7 @@ internal static partial class WorldFieldTests
         Bake();
         FluidFields();
         FieldSamples();
-        Console.WriteLine("World Field: Field table, lowering, v11 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
+        Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -190,7 +190,7 @@ internal static partial class WorldFieldTests
         var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "Field memory travels in CPU package v11.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Field memory travels in the CPU package.");
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
         {
             var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
@@ -386,7 +386,7 @@ internal static partial class WorldFieldTests
 
         var graph = WithGpuReader(Crystal());
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "GPU Field reads carry CPU package v11 (Field flags).");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "GPU Field reads carry the CPU package (Field flags).");
         var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
         var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
@@ -415,7 +415,7 @@ internal static partial class WorldFieldTests
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
-        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 11 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
+        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
     }
 

@@ -19,7 +19,7 @@ internal static class SolarSystemSampleTests
         var bundledGraph = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
         Require(DrawJson.Program(bundledGraph).TypedInstructions.Count == program.TypedInstructions.Count,
             "The delivered sample must load and compile, not only the in-memory factory.");
-        Require(loaded.History is not null && program.BinaryVersion >= 3,
+        Require(loaded.History is not null,
             "The saved sample must load with its history and compile with portable math.");
         // Each body is an Engine Model drawn by a Direct Draw placed by its world matrix (rows computed by the program).
         var draws = DrawJson.Draws(graph);

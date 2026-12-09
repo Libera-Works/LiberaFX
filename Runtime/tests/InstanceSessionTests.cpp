@@ -1,4 +1,5 @@
 #include "ProgramFixture.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbInstanceSession.h"
 #ifdef NDEBUG
 #undef NDEBUG
@@ -297,7 +298,7 @@ void existingPackageHost()
     std::memcpy(bytes.data() + 16 + 32, scalarBytes.data() + 16 + 32, 8);
     auto makeHost = [&]() {
         auto package = SpawnablePackage{};
-        package.packageVersion = 1;
+        package.packageVersion = liberafx::formatVersions::spawnablePackage;
         package.autoDestroyWhenIdle = false;
         package.parentBytecode = runtime_test_fixture::promoteSimpleProgram(
             std::vector<std::uint8_t>(bytes.begin(), bytes.end()));

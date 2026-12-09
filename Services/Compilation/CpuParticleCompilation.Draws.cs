@@ -388,9 +388,8 @@ public static partial class CpuParticleCompilation
             if (bindings.Length != 0)
                 draws![index]!["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
-        // 8: sprites are quads drawn with a material ("material" replaces the texture "assetPath");
-        // prerelease, so older versions are not read (version-policy).
-        root["cpuParticleVersion"] = 8;
+        // Sprites are quads drawn with a material; only version 1 is read (docs/design/format-versions.md).
+        root["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
         root["cpuParticles"] = draws;
         var result=JsonSerializer.SerializeToUtf8Bytes(root);
         if (result.Length>4*1024*1024) throw new InvalidDataException("CPU particle render configuration exceeds 4 MiB.");

@@ -86,37 +86,37 @@ public sealed record ParticleTopologyGraph(int Version, IReadOnlyList<ParticleTo
     };
 
     public static ParticleTopologySettings ToAuthoredSettings(ParticleTopologyGraphNode node) =>
-        node.Settings is { Version: not ParticleTopology.CurrentVersion } existing
+        node.Settings is { Kind: not ParticleTopologySettingsKind.Draft } existing
             ? existing with { TopologyId = node.TopologyId, TopologyName = node.Name }
             : node.Kind switch
             {
                 ParticleTopologyGraphNodeKind.Trail => new ParticleTopologySettings(
-                    ParticleTopology.TrailVersion, ParticleTopologyMode.Trail, ParticleRibbonMode.Single, 1.0)
+                    ParticleTopologySettingsKind.Trail, ParticleTopologyMode.Trail, ParticleRibbonMode.Single, 1.0)
                 {
                     TopologyId = node.TopologyId,
                     TopologyName = node.Name,
                     TrailSettings = CpuRibbonTrailSettings.Default
                 },
                 ParticleTopologyGraphNodeKind.Spatial => new ParticleTopologySettings(
-                    ParticleTopology.SpatialVersion, ParticleTopologyMode.Spatial, ParticleRibbonMode.Single, 1.0)
+                    ParticleTopologySettingsKind.Spatial, ParticleTopologyMode.Spatial, ParticleRibbonMode.Single, 1.0)
                 {
                     TopologyId = node.TopologyId,
                     TopologyName = node.Name
                 },
                 ParticleTopologyGraphNodeKind.ShortestPath => new ParticleTopologySettings(
-                    ParticleTopology.ShortestPathVersion, ParticleTopologyMode.ShortestPath, ParticleRibbonMode.Single, 1.0)
+                    ParticleTopologySettingsKind.ShortestPath, ParticleTopologyMode.ShortestPath, ParticleRibbonMode.Single, 1.0)
                 {
                     TopologyId = node.TopologyId,
                     TopologyName = node.Name
                 },
                 ParticleTopologyGraphNodeKind.NeighborPropagation => new ParticleTopologySettings(
-                    ParticleTopology.NeighborPropagationVersion, ParticleTopologyMode.NeighborPropagation, ParticleRibbonMode.Single, 1.0)
+                    ParticleTopologySettingsKind.NeighborPropagation, ParticleTopologyMode.NeighborPropagation, ParticleRibbonMode.Single, 1.0)
                 {
                     TopologyId = node.TopologyId,
                     TopologyName = node.Name
                 },
                 _ => new ParticleTopologySettings(
-                    ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic, ParticleRibbonMode.Single, 1.0)
+                    ParticleTopologySettingsKind.Diagnostic, ParticleTopologyMode.SequentialDiagnostic, ParticleRibbonMode.Single, 1.0)
                 {
                     TopologyId = node.TopologyId,
                     TopologyName = node.Name

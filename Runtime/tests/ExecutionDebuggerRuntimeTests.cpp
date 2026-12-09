@@ -41,9 +41,8 @@ auto fixtureProgram(const char* root, const char* name) -> std::vector<std::uint
 
 auto find(const std::vector<std::uint8_t>& bytes, std::uint8_t opcode) -> const std::uint8_t*
 {
-    auto scalar = bytes[4] == 1;
-    auto stride = scalar ? std::size_t{44} : std::size_t{256};
-    auto header = scalar ? std::size_t{12} : std::size_t{16};
+    constexpr auto stride = std::size_t{256};
+    constexpr auto header = std::size_t{16};
     auto count = std::uint32_t{};
     for (auto index = 0u; index < 4; ++index) count |= std::uint32_t{bytes[8 + index]} << (index * 8);
     for (auto index = 0u; index < count; ++index)

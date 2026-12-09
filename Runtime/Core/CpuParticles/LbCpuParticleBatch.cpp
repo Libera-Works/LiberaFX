@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/LbFormatVersions.h"
 #include "../LbVfxRuntimeBinaryInternal.h"
 #include "liberafx/math/LbRandomMath.h"
 
@@ -16,7 +17,7 @@ void System::buildBatch(std::uint32_t stageIndex)
 {
     const auto& stage = stages[stageIndex];
     // Only the validated linear subset can run without the general VM.
-    if (stage.program.version() != 11 || stage.program.nodeCount() > ParticleBatchPlan::maximumNodes ||
+    if (stage.program.version() != formatVersions::vfxProgram || stage.program.nodeCount() > ParticleBatchPlan::maximumNodes ||
         !stage.io.empty() || !nonzero(stage.entry)) return;
     auto plan = ParticleBatchPlan{};
     const auto count = stage.program.nodeCount();

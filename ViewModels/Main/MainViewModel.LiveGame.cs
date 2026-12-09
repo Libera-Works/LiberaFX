@@ -25,7 +25,7 @@ public partial class MainViewModel
         }, resolveResources: async (snapshot, engine, token) =>
         {
             var hasRibbon = ParticleTopology.DescribeDrafts(snapshot)
-                .Any(draft => draft.Settings.Version != ParticleTopology.CurrentVersion);
+                .Any(draft => draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
             if (!hasRibbon && !PreviewResourceBindings.HasMappings(snapshot)) return null;
             // #97: the assets recorded for the game's engine; slots without one keep their value.
             if (!hasRibbon) return EnginePackageExport.PreviewContext(snapshot, engine, ConnectedEngineProject(engine));

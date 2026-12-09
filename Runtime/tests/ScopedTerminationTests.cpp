@@ -1,4 +1,5 @@
 #include "ProgramFixture.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbCpuTopologyEvents.h"
@@ -75,7 +76,7 @@ auto childBinary() -> std::vector<std::uint8_t>
 auto package(bool delayedRoute = false) -> liberafx::SpawnablePackage
 {
     auto result = liberafx::SpawnablePackage{};
-    result.packageVersion = 11;
+    result.packageVersion = liberafx::formatVersions::spawnablePackage;
     result.autoDestroyWhenIdle = false;
     result.parentBytecode = binary(delayedRoute ? 2 : 1);
     signal(result.parentBytecode, 0, id(42), id(77));
@@ -121,7 +122,7 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
             bytes.push_back(static_cast<std::uint8_t>(bits >> (index * 8)));
         }
     };
-    append32(2);
+    append32(liberafx::formatVersions::cpuParticlePackage);
     append32(1);
     bytes.resize(24, 0);
     bytes[8] = 1;
@@ -134,6 +135,9 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
     bytes.resize(bytes.size() + 16, 0);
     append32(0);
     append32(0);
+    bytes.resize(bytes.size() + 16, 0); // No rate source.
+    append32(0);
+    bytes.push_back(1); // Emission can continue.
     for (auto stage = 0u; stage < 2; ++stage)
     {
         bytes.resize(bytes.size() + 16, 0);
@@ -142,6 +146,10 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
         bytes.insert(bytes.end(), program.begin(), program.end());
         append32(0);
     }
+    append32(0); // No tags.
+    bytes.push_back(0); // No Draw Matrix rows.
+    append32(0); // No Fields.
+    append32(0); // No Point Set table.
     return bytes;
 }
 
@@ -150,7 +158,7 @@ auto topologyChildPackage(bool delayedRoute = false) -> liberafx::SpawnablePacka
     // Construct the current package model directly; this is a synthetic
     // fixture and does not exercise the compiler or binary package reader.
     auto result = package(delayedRoute);
-    result.packageVersion = 14;
+    result.packageVersion = liberafx::formatVersions::spawnablePackage;
     result.templates[0].cpuPrograms = cpuParticlePayload();
     return result;
 }

@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
         public LiberaGpuConstraintMetadata constraints;
 
         public const int MaxParticles = 1000000;
-        public bool AuthoredSpawnRate => version == 3 || version >= 4 && hasSpawnRate;
+        public bool AuthoredSpawnRate => hasSpawnRate;
 
         public static LiberaGpuMetadata Parse(string json)
         {
@@ -117,10 +117,10 @@ namespace LiberaFx.Unity
         // One Spawn, one Update and one RenderSprite, like every engine's shared-interpreter backend.
         public void Validate()
         {
-            if (version < 1 || version > 7 || purpose != "SourceExport" || runtimeExecuted || particleStride != 80 ||
-                version <= 5 && (version == 5) != dynamicSpawnRate ||
+            // The one metadata version (docs/design/format-versions.md): every field is always present.
+            if (version != 1 || purpose != "SourceExport" || runtimeExecuted || particleStride != 80 ||
                 AuthoredSpawnRate && (float.IsNaN(spawnRate) || float.IsInfinity(spawnRate) || spawnRate < 0 || spawnRate > 1000000) ||
-                customFloatStride < 0 || customFloatStride > 0 && version < 4)
+                customFloatStride < 0)
                 throw new ArgumentException("Unsupported GPU SourceExport metadata.");
             if (capacity <= 0 || capacity > MaxParticles)
                 throw new ArgumentException("GPU capacity is invalid.");
@@ -285,7 +285,7 @@ namespace LiberaFx.Unity
             renderWords = Words(render);
         }
 
-        /// <summary>A packaged delivery: {canonicalJson, metadata, registerKernels, rendererBindingsVersion 6, rendererBindings}.</summary>
+        /// <summary>A packaged delivery: {canonicalJson, metadata, registerKernels, rendererBindingsVersion 1, rendererBindings}.</summary>
         public static LiberaGpuProgram Parse(string deliveryJson)
         {
             LiberaGpuDeliveryDocument document;
@@ -316,10 +316,10 @@ namespace LiberaFx.Unity
             metadata.Validate();
             if (string.IsNullOrEmpty(canonicalJson) || Sha256(canonicalJson) != metadata.contentHash)
                 throw new ArgumentException("GPU canonical IR does not match its content hash.");
-            // 6: sprites are quads drawn with a material (sprite-materials.md). Prerelease: older versions are
-            // not read (version-policy).
-            if (rendererBindingsVersion != 6)
-                throw new NotSupportedException("The Unity GPU backend requires renderer bindings version 6 (sprites drawn with a material).");
+            // Sprites are quads drawn with a material (sprite-materials.md). Only version 1 is read
+            // (docs/design/format-versions.md).
+            if (rendererBindingsVersion != 1)
+                throw new NotSupportedException("The Unity GPU backend requires renderer bindings version 1 (sprites drawn with a material).");
             if (rendererFlowId != metadata.flow[2].id)
                 throw new ArgumentException("The GPU renderer binding does not match the sprite flow.");
             if (graph == null || string.IsNullOrEmpty(graph.base64))
@@ -366,9 +366,9 @@ namespace LiberaFx.Unity
             var count = Word(bytes, 12);
             var registers = Word(bytes, 16);
             var customStride = (uint)metadata.customFloatStride;
-            if (version != 1 && version != 2 || Word(bytes, 8) != BlockBytes || Word(bytes, 20) != stage ||
+            if (version != 1 || Word(bytes, 8) != BlockBytes || Word(bytes, 20) != stage ||
                 Word(bytes, 24) != 80 || Word(bytes, 28) != 48 || Word(bytes, 48) > 1 || Word(bytes, 52) != customStride ||
-                version == 1 && customStride != 0 || Word(bytes, 56) != 0 || Word(bytes, 60) != 0 ||
+                Word(bytes, 56) != 0 || Word(bytes, 60) != 0 ||
                 count < registers || (ulong)(count + 1) * BlockBytes != (ulong)bytes.Length)
                 throw new ArgumentException("Kernel " + id + ": invalid LGPK layout or stage.");
             if (registers > MaxRegisters)

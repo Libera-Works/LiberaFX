@@ -40,11 +40,6 @@ public static class GroupExposedItems
         (parameter.Type is "float" or "int" or "bool" or "string" or "vector2" or "vector3" or "vector4" or "color" ||
          GraphEnumDefinition.TryGetTypeId(parameter.Type, out _));
 
-    public static bool ContainsMetadata(GraphSnapshot graph) =>
-        graph.ExposedItems is { Count: > 0 } ||
-        graph.Nodes.Any(node => node.GroupOverrides is { Count: > 0 } ||
-            node.ChildGraph is { } child && ContainsMetadata(child));
-
     public static void ValidateOverrides(IReadOnlyList<GroupInstanceValue>? values)
     {
         if (values is null) return;

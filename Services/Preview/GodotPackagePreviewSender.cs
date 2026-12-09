@@ -81,7 +81,7 @@ internal sealed class GodotPackagePreviewSender
                 throw new NotSupportedException("Godot package preview does not support SOURCE skeletal poses.");
             var hasCpuRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                 .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
-                              draft.Settings.Version != ParticleTopology.CurrentVersion);
+                              draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
             if (!force && !hasCpuRibbon && supportsParameterDelta && _good is { } prev &&
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&

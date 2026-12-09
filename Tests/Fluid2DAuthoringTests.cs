@@ -36,7 +36,7 @@ internal static class Fluid2DAuthoringTests
         var before = graph.CreateSnapshot();
         using (var json = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(before)))
         {
-            Require(json.RootElement.GetProperty("version").GetInt32() == 4 &&
+            Require(json.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                 !json.RootElement.TryGetProperty("fluidPrograms", out _), "Particle-only payloads use the current manifest and omit absent fluid programs.");
         }
         graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -101,7 +101,7 @@ internal static class Fluid2DAuthoringTests
             using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(authored)))
             {
                 var root = payload.RootElement;
-                Require(root.GetProperty("version").GetInt32() == 4 &&
+                Require(root.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                     root.GetProperty("programs").GetArrayLength() == 0 &&
                     root.GetProperty("fluidPrograms")[0].GetProperty("nodeId").GetGuid() == node.Id &&
                     root.GetProperty("fluidPrograms")[0].GetProperty("settings").GetProperty("vorticity").GetSingle() == 12.5f &&
@@ -130,7 +130,7 @@ internal static class Fluid2DAuthoringTests
             }
             using (var bundle = JsonDocument.Parse(Complete(GpuParticleMcpTools.ExportBundle(provider, node.Id.ToString()))))
             {
-                Require(bundle.RootElement.GetProperty("version").GetInt32() == 4 &&
+                Require(bundle.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                     bundle.RootElement.GetProperty("fluidPrograms").GetArrayLength() == 1,
                     "MCP must use the current fluid execution manifest.");
             }
@@ -397,7 +397,7 @@ internal static class Fluid2DAuthoringTests
             var package = SpawnableGroupPackage.Compile(snapshot);
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-            Require(payload.RootElement.GetProperty("version").GetInt32() == 4 &&
+            Require(payload.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                 payload.RootElement.GetProperty("generatedDrawBindings")[0].GetProperty("outputId").GetString() == "ColorOutput" &&
                 !payload.RootElement.GetProperty("fluidPrograms")[0].GetProperty("automaticPlane").GetBoolean() &&
                 render.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("nodeId").GetGuid() == draw.Id)
@@ -560,7 +560,7 @@ internal static class Fluid2DAuthoringTests
             var root = payload.RootElement;
             // Sprites take textures only through materials (sprite-materials.md), so a generated texture
             // resource no longer consumes the fluid's output; its binding itself is still preserved.
-            Require(root.GetProperty("version").GetInt32() == 4 &&
+            Require(root.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                 root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources")
                     .GetProperty("billboardTexture").GetProperty("producerNodeId").GetGuid() == producer.Id,
                 "Generated outputs must preserve producer identity and suppress the automatic plane through current manifest fields.");

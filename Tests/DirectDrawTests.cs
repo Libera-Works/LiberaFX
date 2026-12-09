@@ -114,7 +114,7 @@ public static class DirectDrawTests
         var modelGraph = Sample(out var modelDraw, "model");
         var modelRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(modelGraph).RootRenderConfiguration)!;
         var cpu = modelRender["cpuParticles"]!.AsArray().Single()!;
-        Require((int)modelRender["cpuParticleVersion"]! == 8 && (string)cpu["kind"]! == "model" &&
+        Require((int)modelRender["cpuParticleVersion"]! == 1 && (string)cpu["kind"]! == "model" &&
             (string)cpu["model"]!["assetPath"]! == Cube && (string)cpu["model"]!["kind"]! == "model" &&
             cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
             "The model card packages its model and Render Graph: " + modelRender.ToJsonString());

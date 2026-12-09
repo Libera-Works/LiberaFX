@@ -175,8 +175,6 @@ internal static class AuthoredLifecycleTests
                 ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph))
                 throw new Exception("Authored phases did not survive project persistence.");
             var program = VfxProgram.Compile(snapshot);
-            if (program.BinaryVersion != 11)
-                throw new Exception("Phase state must use explicitly typed bytecode.");
             File.WriteAllBytes(Path.Combine(directory, "AuthoredPhases.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(program.ToPackageBinary(), [])));
             File.WriteAllBytes(Path.Combine(directory, "AuthoredPhases.ids"),

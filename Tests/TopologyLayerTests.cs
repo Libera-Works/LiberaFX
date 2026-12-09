@@ -113,7 +113,7 @@ public static partial class TopologyLayerTests
 
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
-        Require(Format(stream) == TopologyLayer.ProjectFormatVersion, "Named topologies save as format 31.");
+        Require(Format(stream) == LiberaFx.Models.FormatVersions.Project, "Named topologies save as format 1.");
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
         Require(GraphSnapshot.ContentEquals(loaded.Graph, workspace.CreateSnapshot()), "Save and load keep the topology names.");
@@ -488,7 +488,7 @@ public static partial class TopologyLayerTests
         var fountain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
         var system = fountain.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
         var topologyId = Guid.Parse("8f0c1a52-2a8e-4b0e-9f5c-7d4f3a1b2c3d");
-        var draft = new ParticleTopologySettings(ParticleTopology.TrailVersion, ParticleTopologyMode.Trail, ParticleRibbonMode.Cross, 2)
+        var draft = new ParticleTopologySettings(ParticleTopologySettingsKind.Trail, ParticleTopologyMode.Trail, ParticleRibbonMode.Cross, 2)
         {
             TopologyId = topologyId,
             TrailSettings = CpuRibbonTrailSettings.Default with { MaxPoints = 20, MinDistance = 0.25 },

@@ -1,5 +1,5 @@
 {
-  "FormatVersion": 5,
+  "FormatVersion": 1,
   "Id": "29000000-0000-4000-8000-000000000003",
   "Name": "Initial Velocity from Direction and Speed",
   "Revision": 1,

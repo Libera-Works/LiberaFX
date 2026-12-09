@@ -91,8 +91,15 @@ public sealed record ParticleRibbonCurveSettings(bool Enabled = false, int Subdi
 [JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologyBackend>))]
 public enum ParticleTopologyBackend { CPU, GPU }
 
-public sealed record ParticleTopologySettings(int Version, ParticleTopologyMode Topology, ParticleRibbonMode Ribbon, double Width)
+/// <summary>What a topology settings object describes. Draft is the unsupported Trail/Chain authoring draft.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologySettingsKind>))]
+public enum ParticleTopologySettingsKind { Draft, Diagnostic, CrossDiagnostic, WidthProfile, WidthWave, Trail, Spatial, ShortestPath, NeighborPropagation }
+
+public sealed record ParticleTopologySettings(ParticleTopologySettingsKind Kind, ParticleTopologyMode Topology, ParticleRibbonMode Ribbon, double Width)
 {
+    /// <summary>The settings JSON format version (always <see cref="FormatVersions.ParticleTopology"/>).</summary>
+    [JsonPropertyOrder(-1)]
+    public int Version => FormatVersions.ParticleTopology;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Guid TopologyId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -128,8 +135,6 @@ public static class ParticleTopology
     public const string ParameterId = "liberafxParticleTopologyDraft";
     public const string ParameterType = "particleTopology";
     public const string RendererTopologyParameterId = "topologyId";
-    public const int CurrentVersion = 1;
-
     public static Guid? ReadRendererTopologyId(IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
         var raw = parameters?.FirstOrDefault(p => p.Id == RendererTopologyParameterId)?.Value;
@@ -138,33 +143,12 @@ public static class ParticleTopology
             return id;
         return null;
     }
-    public const int DiagnosticVersion = 2;
-    public const int CrossDiagnosticVersion = 3;
-    public const int WidthProfileVersion = 4;
-    public const int WidthWaveVersion = 5;
-    public const int TrailVersion = 6;
-    public const int SpatialVersion = 7;
-    public const int ShortestPathVersion = 8;
-    public const int NeighborPropagationVersion = 9;
     public const double MaxWidth = 10000;
     public const string UnsupportedMessage = "A Trail/Chain topology draft cannot be compiled or exported. Attach a supported renderer or explicitly delete the draft.";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static bool IsContainer(GraphNodeKind kind) =>
         CpuParticleSchema.IsContainer(kind) || Services.Gpu.GpuParticleEditorService.IsGpu(kind);
-
-    public static bool ContainsIdentifiedTopology(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        CpuParticleSchema.IsContainer(node.Kind) && Read(node.Parameters) is { TopologyId: var id } && id != Guid.Empty ||
-        node.ChildGraph is { } child && ContainsIdentifiedTopology(child));
-
-    public static bool ContainsIdentifiedGpuDraft(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) &&
-            Read(node.Parameters) is { TopologyId: var id } && id != Guid.Empty ||
-        node.ChildGraph is { } child && ContainsIdentifiedGpuDraft(child));
-
-    public static bool ContainsSuspendedRibbon(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        CpuParticleSchema.IsContainer(node.Kind) && Read(node.Parameters)?.SuspendedRibbon is not null ||
-        node.ChildGraph is { } child && ContainsSuspendedRibbon(child));
 
     public static ParticleTopologySettings? Parse(JsonElement value)
     {
@@ -183,11 +167,14 @@ public static class ParticleTopology
             (value.TryGetProperty("uvSettings", out _) ? 1 : 0) +
             (value.TryGetProperty("curveSettings", out _) ? 1 : 0);
         if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length ||
-            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "spatialSettings" or "shortestPathSettings" or "neighborPropagationSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId" or "uvSettings" or "curveSettings")) ||
+            properties.Any(p => p.Name is not ("version" or "kind" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "spatialSettings" or "shortestPathSettings" or "neighborPropagationSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId" or "uvSettings" or "curveSettings")) ||
             !value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
-            !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion or SpatialVersion or ShortestPathVersion or NeighborPropagationVersion) ||
-            (v == TrailVersion ? properties.Length - optionalCount is < 5 or > 7 :
-                properties.Length - optionalCount != (v == WidthWaveVersion ? 6 : v == WidthProfileVersion ? 5 : 4)) ||
+            !version.TryGetInt32(out var formatVersion) || formatVersion != FormatVersions.ParticleTopology ||
+            !value.TryGetProperty("kind", out var kindValue) || kindValue.ValueKind != JsonValueKind.String ||
+            !Enum.TryParse<ParticleTopologySettingsKind>(kindValue.GetString(), false, out var v) || !Enum.IsDefined(v) ||
+            int.TryParse(kindValue.GetString(), out _) ||
+            (v == ParticleTopologySettingsKind.Trail ? properties.Length - optionalCount is < 6 or > 8 :
+                properties.Length - optionalCount != (v == ParticleTopologySettingsKind.WidthWave ? 7 : v == ParticleTopologySettingsKind.WidthProfile ? 6 : 5)) ||
             !value.TryGetProperty("topology", out var topology) || topology.ValueKind != JsonValueKind.String ||
             topology.GetString() is not ("Trail" or "Chain" or "SequentialDiagnostic" or "Spatial" or "ShortestPath" or "NeighborPropagation") ||
             !value.TryGetProperty("ribbon", out var ribbon) || ribbon.ValueKind != JsonValueKind.String ||
@@ -228,12 +215,12 @@ public static class ParticleTopology
         ParticleTopologySettings? suspended = null;
         if (value.TryGetProperty("suspendedRibbon", out var suspendedValue))
         {
-            if (v != CurrentVersion || suspendedValue.ValueKind != JsonValueKind.Object ||
+            if (v != ParticleTopologySettingsKind.Draft || suspendedValue.ValueKind != JsonValueKind.Object ||
                 suspendedValue.TryGetProperty("suspendedRibbon", out _))
                 throw new InvalidDataException("A suspended CPU Ribbon must be a non-nested topology draft.");
             suspended = Parse(suspendedValue) ?? throw new InvalidDataException("A suspended CPU Ribbon is required.");
         }
-        if (v is WidthProfileVersion or WidthWaveVersion || v == TrailVersion && value.TryGetProperty("widthCurve", out _))
+        if (v is ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave || v == ParticleTopologySettingsKind.Trail && value.TryGetProperty("widthCurve", out _))
         {
             if (!value.TryGetProperty("widthCurve", out var curveValue) || curveValue.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("A CPU Ribbon width profile requires a curve.");
@@ -260,7 +247,7 @@ public static class ParticleTopology
             catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon width curve.", ex); }
             if (curve is null) throw new InvalidDataException("A CPU Ribbon width profile requires a curve.");
         }
-        if (v == WidthWaveVersion || v == TrailVersion && value.TryGetProperty("widthWave", out _))
+        if (v == ParticleTopologySettingsKind.WidthWave || v == ParticleTopologySettingsKind.Trail && value.TryGetProperty("widthWave", out _))
         {
             if (!value.TryGetProperty("widthWave", out var waveValue) || waveValue.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("An enabled CPU Ribbon width wave is required.");
@@ -273,7 +260,7 @@ public static class ParticleTopology
             catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon wave.", ex); }
             if (wave is null) throw new InvalidDataException("An enabled CPU Ribbon width wave is required.");
         }
-        if (v == TrailVersion)
+        if (v == ParticleTopologySettingsKind.Trail)
         {
             if (!value.TryGetProperty("trailSettings", out var trailValue) || trailValue.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("An explicit CPU Ribbon Trail configuration is required.");
@@ -358,11 +345,12 @@ public static class ParticleTopology
             encoded["suspendedRibbon"] = System.Text.Json.Nodes.JsonNode.Parse(Encode(suspended).GetRawText());
             return JsonSerializer.SerializeToElement(encoded);
         }
-        if (settings is { Version: WidthProfileVersion or WidthWaveVersion or TrailVersion or SpatialVersion or ShortestPathVersion or NeighborPropagationVersion })
+        if (settings is { Kind: ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail or ParticleTopologySettingsKind.Spatial or ParticleTopologySettingsKind.ShortestPath or ParticleTopologySettingsKind.NeighborPropagation })
         {
             var encoded = JsonSerializer.SerializeToNode(new
             {
                 version = settings.Version,
+                kind = settings.Kind.ToString(),
                 topology = settings.Topology.ToString(),
                 ribbon = settings.Ribbon.ToString(),
                 width = settings.Width
@@ -410,27 +398,27 @@ public static class ParticleTopology
 
     private static ParticleTopologySettings Validate(ParticleTopologySettings settings)
     {
-        if (!(settings.Version == CurrentVersion &&
+        if (!(settings.Kind == ParticleTopologySettingsKind.Draft &&
                 (settings.Topology is ParticleTopologyMode.Trail or ParticleTopologyMode.Chain or ParticleTopologyMode.Spatial or ParticleTopologyMode.ShortestPath or ParticleTopologyMode.NeighborPropagation) ||
-              settings.Version == SpatialVersion && settings.Topology == ParticleTopologyMode.Spatial ||
-              settings.Version == ShortestPathVersion && settings.Topology == ParticleTopologyMode.ShortestPath ||
-              settings.Version == NeighborPropagationVersion && settings.Topology == ParticleTopologyMode.NeighborPropagation ||
-              settings.Version == DiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+              settings.Kind == ParticleTopologySettingsKind.Spatial && settings.Topology == ParticleTopologyMode.Spatial ||
+              settings.Kind == ParticleTopologySettingsKind.ShortestPath && settings.Topology == ParticleTopologyMode.ShortestPath ||
+              settings.Kind == ParticleTopologySettingsKind.NeighborPropagation && settings.Topology == ParticleTopologyMode.NeighborPropagation ||
+              settings.Kind == ParticleTopologySettingsKind.Diagnostic && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
                 settings.Ribbon == ParticleRibbonMode.Single && settings.Width == 1 ||
-              settings.Version == CrossDiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+              settings.Kind == ParticleTopologySettingsKind.CrossDiagnostic && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
                 settings.Ribbon == ParticleRibbonMode.Cross && settings.Width == 1 ||
-              settings.Version == WidthProfileVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+              settings.Kind == ParticleTopologySettingsKind.WidthProfile && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
                 settings.WidthCurve is not null && settings.WidthWave is null ||
-              settings.Version == WidthWaveVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+              settings.Kind == ParticleTopologySettingsKind.WidthWave && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
                 settings.WidthCurve is not null && settings.WidthWave is not null ||
-              settings.Version == TrailVersion && settings.Topology == ParticleTopologyMode.Trail &&
+              settings.Kind == ParticleTopologySettingsKind.Trail && settings.Topology == ParticleTopologyMode.Trail &&
                 settings.TrailSettings is not null && (settings.WidthWave is null || settings.WidthCurve is not null)) ||
             settings.TopologyName is { } name && (settings.TopologyId == Guid.Empty ||
                 string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)) ||
             settings.Ribbon is not (ParticleRibbonMode.Single or ParticleRibbonMode.Cross) ||
             !double.IsFinite(settings.Width) || settings.Width < 0 || settings.Width > MaxWidth ||
-            settings.Version is not (WidthProfileVersion or WidthWaveVersion or TrailVersion) && (settings.WidthCurve is not null || settings.WidthWave is not null) ||
-            settings.Version != TrailVersion && settings.TrailSettings is not null ||
+            settings.Kind is not (ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail) && (settings.WidthCurve is not null || settings.WidthWave is not null) ||
+            settings.Kind != ParticleTopologySettingsKind.Trail && settings.TrailSettings is not null ||
             (settings.RibbonRendererId is { } rr && rr == Guid.Empty) ||
             (settings.SpriteRendererId is { } sr && sr == Guid.Empty) ||
             (settings.RibbonRendererId is { } rr2 && settings.SpriteRendererId is { } sr2 && rr2 == sr2))
@@ -446,10 +434,10 @@ public static class ParticleTopology
         if (settings.CurveSettings is { } curve) ParticleRibbonCurveSettings.Validate(curve);
         if (settings.SuspendedRibbon is { } suspended)
         {
-            if (settings.Version != CurrentVersion || settings.TopologyId == Guid.Empty ||
-                suspended.Version is not (DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion) ||
+            if (settings.Kind != ParticleTopologySettingsKind.Draft || settings.TopologyId == Guid.Empty ||
+                suspended.Kind is not (ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail) ||
                 suspended.TopologyId != Guid.Empty || suspended.TopologyName is not null || suspended.SuspendedRibbon is not null ||
-                settings.Topology != (suspended.Version == TrailVersion ? ParticleTopologyMode.Trail : ParticleTopologyMode.Chain) ||
+                settings.Topology != (suspended.Kind == ParticleTopologySettingsKind.Trail ? ParticleTopologyMode.Trail : ParticleTopologyMode.Chain) ||
                 settings.Ribbon != suspended.Ribbon || settings.Width != suspended.Width)
                 throw new InvalidDataException("The suspended CPU Ribbon does not match its topology draft.");
             Validate(suspended);
@@ -478,7 +466,7 @@ public static class ParticleTopology
         if (CpuSpriteTopology.Read(parameters) is not null)
             throw new InvalidDataException(CpuSpriteTopology.UnsupportedMessage);
         var settings = Read(parameters);
-        if (settings is { Version: CurrentVersion })
+        if (settings is { Kind: ParticleTopologySettingsKind.Draft })
             throw new InvalidDataException(UnsupportedMessage);
     }
 
@@ -486,7 +474,7 @@ public static class ParticleTopology
     {
         CpuSpriteTopology.RejectUnsupported(graph);
         var draft = EnumerateDrafts(graph).FirstOrDefault(d =>
-            d.Backend == ParticleTopologyBackend.GPU || d.Settings.Version == CurrentVersion);
+            d.Backend == ParticleTopologyBackend.GPU || d.Settings.Kind == ParticleTopologySettingsKind.Draft);
         if (draft is not null)
             throw new InvalidDataException($"{UnsupportedMessage} Particle node: {draft.NodeId:D}.");
     }
@@ -529,27 +517,6 @@ public static class ParticleTopology
         }
     }
 
-    public static bool ContainsDraft(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is not null ||
-        node.ChildGraph is { } child && ContainsDraft(child));
-
-    public static bool ContainsDiagnostic(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is { Version: DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion } ||
-        node.ChildGraph is { } child && ContainsDiagnostic(child));
-
-    public static bool ContainsCrossDiagnostic(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is { Version: CrossDiagnosticVersion } ||
-        node.ChildGraph is { } child && ContainsCrossDiagnostic(child));
-
-    public static bool ContainsWidthProfile(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is { Version: WidthProfileVersion or WidthWaveVersion } ||
-        node.ChildGraph is { } child && ContainsWidthProfile(child));
-    public static bool ContainsWidthWave(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is { WidthWave: not null } ||
-        node.ChildGraph is { } child && ContainsWidthWave(child));
-    public static bool ContainsCpuTrail(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsContainer(node.Kind) && Read(node.Parameters) is { Version: TrailVersion } ||
-        node.ChildGraph is { } child && ContainsCpuTrail(child));
 }
 
 public sealed record TopologyOutputDescriptor(

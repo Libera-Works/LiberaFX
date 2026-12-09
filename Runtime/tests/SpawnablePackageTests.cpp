@@ -1,4 +1,5 @@
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <algorithm>
 #include <fstream>
@@ -26,12 +27,12 @@ auto read(const std::string& path) -> std::vector<std::uint8_t>
 auto main(int argc, char** argv) -> int
 {
     try {
-        require(argc == 7, "Usage: liberafx_spawnable_package_tests <compiler-produced .lfxp> <metadata .lfxp> <legacy-v1 .lfxp> <legacy-v2 .lfxp> <gpu-programs .lfxp> <template-gameio .lfxp>");
+        require(argc == 7, "Usage: liberafx_spawnable_package_tests <compiler-produced .lfxp> <metadata .lfxp> <legacy .lfxp> <legacy-tail .lfxp> <gpu-programs .lfxp> <template-gameio .lfxp>");
         const auto bytes = read(argv[1]);
         auto package = liberafx::SpawnablePackage{};
         require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok,
             "Could not decode compiler-produced LFXP.");
-        require(package.packageVersion == 14 && package.parentBytecode.size() > 0 &&
+        require(package.packageVersion == liberafx::formatVersions::spawnablePackage && package.parentBytecode.size() > 0 &&
             package.templates.size() == 2 && package.destroyRoutes.size() == 1 &&
             package.onStartNodeId.has_value() && package.autoDestroyWhenIdle &&
             !package.rootRenderConfiguration.empty() &&
@@ -80,7 +81,7 @@ auto main(int argc, char** argv) -> int
         const auto gpuBytes = read(argv[5]);
         auto gpu = liberafx::SpawnablePackage{};
         require(liberafx::loadSpawnablePackage(gpuBytes.data(), gpuBytes.size(), gpu) ==
-            liberafx::Result::Ok && gpu.packageVersion == 13 && gpu.templates.size() == 1 &&
+            liberafx::Result::Ok && gpu.packageVersion == liberafx::formatVersions::spawnablePackage && gpu.templates.size() == 1 &&
             gpu.rootGpuProgramsJson.size() > 0 && gpu.templates[0].gpuProgramsJson.size() > 0,
             "Could not decode the executable GPU package fixture.");
         const auto gpuContainersText = std::string(

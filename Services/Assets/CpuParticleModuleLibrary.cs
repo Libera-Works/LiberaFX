@@ -26,72 +26,72 @@ public static class CpuParticleModuleLibrary
     {
         if (id == NormalizeAgeId)
         {
-            asset = new GroupAsset(5, id, "Normalize Age", 1, true, CreateNormalizeAge()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Normalize Age", 1, true, CreateNormalizeAge()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == DragId)
         {
-            asset = new GroupAsset(5, id, "Drag", 1, true, CreateDrag()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Drag", 1, true, CreateDrag()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == GravityForceId)
         {
-            asset = new GroupAsset(5, id, "Gravity Force", 1, true, CreateGravityForce()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Gravity Force", 1, true, CreateGravityForce()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == VortexForceId)
         {
-            asset = new GroupAsset(5, id, "Vortex Force", 1, true, CreateVortexForce()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Vortex Force", 1, true, CreateVortexForce()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == RadialVelocityId)
         {
-            asset = new GroupAsset(5, id, "Radial Velocity", 1, true, CreateRadialVelocity()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Radial Velocity", 1, true, CreateRadialVelocity()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == TransformSpawnId)
         {
-            asset = new GroupAsset(5, id, "Transform Spawn", 1, true, CreateTransformSpawn()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Transform Spawn", 1, true, CreateTransformSpawn()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == FollowEmitterId)
         {
-            asset = new GroupAsset(5, id, "Follow Emitter", 1, true, CreateFollowEmitter()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Follow Emitter", 1, true, CreateFollowEmitter()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == SphereLocationId)
         {
-            asset = new GroupAsset(5, id, "Sphere Location", 1, true, CreateSphereLocation()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Sphere Location", 1, true, CreateSphereLocation()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == BoxLocationId)
         {
-            asset = new GroupAsset(5, id, "Box Location", 1, true, CreateBoxLocation()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Box Location", 1, true, CreateBoxLocation()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == TorusLocationId)
         {
-            asset = new GroupAsset(5, id, "Torus Location", 1, true, CreateTorusLocation()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Torus Location", 1, true, CreateTorusLocation()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == ConeLocationId)
         {
-            asset = new GroupAsset(5, id, "Cone Location", 1, true, CreateConeLocation()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Cone Location", 1, true, CreateConeLocation()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == MeshShellId)
         {
-            asset = new GroupAsset(5, id, "Mesh Shell", 1, true, CreateMeshShell()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Mesh Shell", 1, true, CreateMeshShell()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == WorldCpuParticleId)
         {
-            asset = new GroupAsset(5, id, "World CPU Particle", 1, true, CreateWorldCpuParticle()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "World CPU Particle", 1, true, CreateWorldCpuParticle()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == WorldGpuParticleId)
         {
-            asset = new GroupAsset(5, id, "World GPU Particle", 1, true, CreateWorldGpuParticle()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "World GPU Particle", 1, true, CreateWorldGpuParticle()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         asset = null!;

@@ -549,7 +549,7 @@ public static partial class ParticleSamples
         var state = Guid.NewGuid();
         var document = new LiberaFxProjectDocument
         {
-            FormatVersion = Project.ProjectFileService.FormatVersionFor(graph, [graph]),
+            FormatVersion = LiberaFx.Models.FormatVersions.Project,
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.Value,
                 node.X, node.Y, node.Curve, node.ChildGraph, node.Parameters)).ToList(),

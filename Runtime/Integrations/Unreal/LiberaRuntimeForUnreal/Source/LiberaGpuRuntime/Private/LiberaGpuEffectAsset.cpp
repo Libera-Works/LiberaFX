@@ -351,7 +351,7 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     FString hash, metadataPurpose;
     bool metadataExecuted = true;
     if (!(*metadata)->TryGetNumberField(TEXT("version"), version) ||
-        (version != 1 && version != 2 && version != 3 && version != 4 && version != 5) ||
+        version != 1 ||
         !(*metadata)->TryGetNumberField(TEXT("capacity"), capacityNumber) ||
         capacityNumber < 1 || capacityNumber > double(MAX_int32) || FMath::FloorToDouble(capacityNumber) != capacityNumber ||
         !(*metadata)->TryGetNumberField(TEXT("particleStride"), stride) || stride != 80 ||
@@ -404,14 +404,14 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     auto newSpawnRate = -1.0;
     bool hasSpawnRate = false;
     bool dynamicSpawnRate = false;
-    (*metadata)->TryGetBoolField(TEXT("dynamicSpawnRate"), dynamicSpawnRate);
-    if (version <= 5 && (version == 5) != dynamicSpawnRate)
+    // Metadata version 1 always carries dynamicSpawnRate, hasSpawnRate and customFloatStride.
+    if (!(*metadata)->TryGetBoolField(TEXT("dynamicSpawnRate"), dynamicSpawnRate) ||
+        !(*metadata)->TryGetBoolField(TEXT("hasSpawnRate"), hasSpawnRate))
     {
         error = TEXT("Invalid dynamic GPU spawn rate metadata.");
         return false;
     }
-    (*metadata)->TryGetBoolField(TEXT("hasSpawnRate"), hasSpawnRate);
-    if ((version == 3 || version >= 4 && hasSpawnRate) && (!(*metadata)->TryGetNumberField(TEXT("spawnRate"), newSpawnRate) ||
+    if (hasSpawnRate && (!(*metadata)->TryGetNumberField(TEXT("spawnRate"), newSpawnRate) ||
         !FMath::IsFinite(newSpawnRate) || newSpawnRate < 0 || newSpawnRate > 1000000))
     {
         error = TEXT("Invalid authored GPU spawn rate.");
@@ -432,10 +432,10 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         const TArray<TSharedPtr<FJsonValue>>* renderers = nullptr;
         double rendererVersion = 0;
         if (!root->TryGetNumberField(TEXT("rendererBindingsVersion"), rendererVersion) ||
-            rendererVersion != 6 ||
+            rendererVersion != 1 ||
             !root->TryGetArrayField(TEXT("rendererBindings"), renderers) || renderers->Num() > 128)
         {
-            error = TEXT("Invalid GPU renderer bindings: rendererBindingsVersion 6 (sprites drawn with a material) is required.");
+            error = TEXT("Invalid GPU renderer bindings: rendererBindingsVersion 1 (sprites drawn with a material) is required.");
             return false;
         }
         for (const auto& value : *renderers)
@@ -510,7 +510,7 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
             auto present = false;
             if (!LiberaParticleSpriteData::Read(object, present, sprite))
             {
-                error = TEXT("Invalid GPU Sprite editor animation; renderer bindings version 2 is required.");
+                error = TEXT("Invalid GPU Sprite editor animation.");
                 return false;
             }
             if (present && !sprite.gpuCompatible())
@@ -682,10 +682,9 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     {
         if (!ValidatePacket(packet, newCapacity, resourceKinds, error)) return false;
         auto customStride = double{};
-        if (version >= 4 && (!(*metadata)->TryGetNumberField(TEXT("customFloatStride"), customStride) ||
+        if (!(*metadata)->TryGetNumberField(TEXT("customFloatStride"), customStride) ||
             !FMath::IsFinite(customStride) || customStride < 0 || customStride > MAX_uint32 || customStride != FMath::FloorToDouble(customStride) ||
-            Word(packet.Bytes, 52) != customStride)) { error = TEXT("GPU custom metadata and packet layout disagree."); return false; }
-        if (version < 4 && Word(packet.Bytes, 52) != 0) { error = TEXT("GPU custom buffers require metadata version 4."); return false; }
+            Word(packet.Bytes, 52) != customStride) { error = TEXT("GPU custom metadata and packet layout disagree."); return false; }
         for (auto offset = 64; offset < packet.Bytes.Num(); offset += 64)
         {
             if (Word(packet.Bytes, offset) != 41) continue;

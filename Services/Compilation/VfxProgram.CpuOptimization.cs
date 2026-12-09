@@ -15,50 +15,42 @@ public sealed partial class VfxProgram
     {
         if (bytes.Length < 16 || !bytes.AsSpan(0, 4).SequenceEqual("LFXB"u8))
             throw new InvalidDataException("Invalid CPU stage bytecode header.");
-        var version = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4));
-        if (version is not (3 or 11)) return bytes;
+        if (BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram) return bytes;
         var count = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8));
         if (count < 0 || count > MaxInstructions || bytes.Length < 16 + count * 256)
             throw new InvalidDataException("Invalid CPU stage length.");
-        if (version == 3 && bytes.Length != 16 + count * 256)
-            throw new InvalidDataException("Invalid V3 CPU stage length.");
-        var valueTypes = Array.Empty<VfxNodeValueTypes>();
-        var logicalRoutes = Array.Empty<VfxLogicalSignalRoute>();
-        if (version == 11)
+        var typeOffset = bytes.Length - ValueTypeHeaderSize - count * ValueTypeRecordSize;
+        if (typeOffset < 16 + count * 256 || !bytes.AsSpan(typeOffset, 4).SequenceEqual("LFTY"u8) ||
+            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(typeOffset + 4)) != 1 ||
+            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(typeOffset + 6)) != ValueTypeRecordSize)
+            throw new InvalidDataException("Invalid CPU value-type metadata.");
+        var enumOffset = 16 + count * 256;
+        if (typeOffset - enumOffset < EnumBranchHeaderSize + LogicalEventHeaderSize ||
+            !bytes.AsSpan(enumOffset, 4).SequenceEqual("LFEB"u8) ||
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(enumOffset + 12)) != EnumBranchHeaderSize)
+            return bytes;
+        var logicalOffset = enumOffset + EnumBranchHeaderSize;
+        if (!bytes.AsSpan(logicalOffset, 4).SequenceEqual("LFLE"u8) ||
+            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(logicalOffset + 6)) != 0)
+            return bytes;
+        var routeCount = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(logicalOffset + 8));
+        if (routeCount > MaxSignalRoutes ||
+            logicalOffset + LogicalEventHeaderSize + (long)routeCount * 12 != typeOffset)
+            return bytes;
+        var logicalRoutes = new VfxLogicalSignalRoute[routeCount];
+        for (var index = 0; index < logicalRoutes.Length; index++)
         {
-            var typeOffset = bytes.Length - ValueTypeHeaderSize - count * ValueTypeRecordSize;
-            if (typeOffset < 16 + count * 256 || !bytes.AsSpan(typeOffset, 4).SequenceEqual("LFTY"u8) ||
-                BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(typeOffset + 4)) != 1 ||
-                BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(typeOffset + 6)) != ValueTypeRecordSize)
-                throw new InvalidDataException("Invalid CPU value-type metadata.");
-            var enumOffset = 16 + count * 256;
-            if (typeOffset - enumOffset < EnumBranchHeaderSize + LogicalEventHeaderSize ||
-                !bytes.AsSpan(enumOffset, 4).SequenceEqual("LFEB"u8) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(enumOffset + 12)) != EnumBranchHeaderSize)
-                return bytes;
-            var logicalOffset = enumOffset + EnumBranchHeaderSize;
-            if (!bytes.AsSpan(logicalOffset, 4).SequenceEqual("LFLE"u8) ||
-                BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(logicalOffset + 6)) != 0)
-                return bytes;
-            var routeCount = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(logicalOffset + 8));
-            if (routeCount > MaxSignalRoutes ||
-                logicalOffset + LogicalEventHeaderSize + (long)routeCount * 12 != typeOffset)
-                return bytes;
-            logicalRoutes = new VfxLogicalSignalRoute[routeCount];
-            for (var index = 0; index < logicalRoutes.Length; index++)
-            {
-                var route = bytes.AsSpan(logicalOffset + LogicalEventHeaderSize + index * 12, 12);
-                logicalRoutes[index] = new(BinaryPrimitives.ReadInt32LittleEndian(route), route[4],
-                    BinaryPrimitives.ReadInt32LittleEndian(route[8..]), route[5]);
-            }
-            valueTypes = new VfxNodeValueTypes[count];
-            for (var index = 0; index < count; index++)
-            {
-                var record = bytes.AsSpan(typeOffset + ValueTypeHeaderSize + index * ValueTypeRecordSize, ValueTypeRecordSize);
-                if (record[1] > 4) throw new InvalidDataException("Invalid CPU value-type input count.");
-                valueTypes[index] = new((GraphValueType)record[0],
-                    record.Slice(2, record[1]).ToArray().Select(value => (GraphValueType)value).ToArray());
-            }
+            var route = bytes.AsSpan(logicalOffset + LogicalEventHeaderSize + index * 12, 12);
+            logicalRoutes[index] = new(BinaryPrimitives.ReadInt32LittleEndian(route), route[4],
+                BinaryPrimitives.ReadInt32LittleEndian(route[8..]), route[5]);
+        }
+        var valueTypes = new VfxNodeValueTypes[count];
+        for (var index = 0; index < count; index++)
+        {
+            var record = bytes.AsSpan(typeOffset + ValueTypeHeaderSize + index * ValueTypeRecordSize, ValueTypeRecordSize);
+            if (record[1] > 4) throw new InvalidDataException("Invalid CPU value-type input count.");
+            valueTypes[index] = new((GraphValueType)record[0],
+                record.Slice(2, record[1]).ToArray().Select(value => (GraphValueType)value).ToArray());
         }
         var typed = new VfxTypedInstruction[count];
         var customs = new List<VfxCustomInstruction>();
@@ -108,21 +100,20 @@ public sealed partial class VfxProgram
         }
         var legacy = typed.Select(node => new VfxInstruction(node.NodeId, node.Opcode, node.InputA, node.InputB,
             node.DefaultA[0], node.DefaultB[0])).ToArray();
-        var program = new VfxProgram(legacy, typed, customs.ToArray(), [], 3,
+        var program = new VfxProgram(legacy, typed, customs.ToArray(), [], true,
             logicalSignalRoutes: logicalRoutes, valueTypes: valueTypes);
         // Preserve noncanonical or extension-bearing records byte for byte.
-        var canonical = version == 11 ? program.ToPackageBinary() : program.ToBinary();
+        var canonical = program.ToBinary();
         if (!canonical.AsSpan().SequenceEqual(bytes)) return bytes;
         var optimized = program.OptimizeCpuKernel();
-        return ReferenceEquals(program, optimized) ? bytes :
-            version == 11 ? optimized.ToPackageBinary() : optimized.ToBinary();
+        return ReferenceEquals(program, optimized) ? bytes : optimized.ToBinary();
     }
 
     internal VfxProgram OptimizeCpuKernel()
     {
-        // V3 has no guards, metadata tails or Signal fanout to relocate. Unknown
+        // Plain kernels have no guards, metadata tails or Signal fanout to relocate. Unknown
         // callbacks can observe evaluation order, so they are explicit barriers.
-        if (_version != 3 || _curveInstructions.Length != 0 || _gameIoPorts.Length != 0) return this;
+        if (!_plainCustomKernel || _curveInstructions.Length != 0 || _gameIoPorts.Length != 0) return this;
         var knownCpu = new[] { 5, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
             0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x42, 0x43, 0x44 }.Select(CpuType).ToHashSet();
         if (_customInstructions.Any(node => !knownCpu.Contains(node.TypeId) &&
@@ -207,7 +198,7 @@ public sealed partial class VfxProgram
             SourceIndex = Map(route.SourceIndex),
             TargetIndex = Map(route.TargetIndex)
         }).ToArray();
-        return new VfxProgram(legacy, typed, customs, [], 3,
+        return new VfxProgram(legacy, typed, customs, [], true,
             logicalSignalRoutes: logicalRoutes, valueTypes: valueTypes);
     }
 }

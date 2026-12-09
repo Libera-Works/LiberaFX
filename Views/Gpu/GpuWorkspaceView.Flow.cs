@@ -80,13 +80,13 @@ public partial class GpuWorkspaceView : UserControl
                     this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
                 AddTopologyAction(editTopology);
                 // A legacy Trail / Chain draft blocks compilation; it can only be removed.
-                if (topologyDraft is { Version: ParticleTopology.CurrentVersion } activeDraft)
+                if (topologyDraft is { Kind: ParticleTopologySettingsKind.Draft } activeDraft)
                 {
                     var delete = Button(resourceText.Get("SharedRibbon.DeleteDraft"), () => Run(() =>
                     {
                         var current = vm.Graph.GetNode(vm.ContainerId);
                         var now = ParticleTopology.Read(current.Parameters);
-                        if (now?.Version != ParticleTopology.CurrentVersion || now.TopologyId != activeDraft.TopologyId)
+                        if (now?.Kind != ParticleTopologySettingsKind.Draft || now.TopologyId != activeDraft.TopologyId)
                             throw new InvalidOperationException(resourceText.Get("SharedRibbon.DraftUnavailable"));
                         vm.Graph.SetParticleTopology(current, ParticleTopology.Encode(null));
                     }));

@@ -73,7 +73,7 @@ internal static class ResourceIdentityProjectHistoryTests
         var historyId = Guid.NewGuid();
         var legacy = new LiberaFx.Models.Project.LiberaFxProjectDocument
         {
-            FormatVersion = 12,
+            FormatVersion = LiberaFx.Models.FormatVersions.Project,
             Nodes = [legacyNode],
             Connections = [],
             History = new UndoRedoHistorySnapshot(historyId, historyId, Guid.NewGuid(), 1,

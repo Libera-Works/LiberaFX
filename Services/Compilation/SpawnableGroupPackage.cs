@@ -40,7 +40,7 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
-    public const int FormatVersion = 14;
+    public const int FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackage;
     public int Version => FormatVersion;
     // #97: the engine id (EngineTargets) an exported package was made for; its asset references are that engine's.
     // Empty: not engine-specific (live preview, packages without engine assets). Runtimes refuse another engine's.

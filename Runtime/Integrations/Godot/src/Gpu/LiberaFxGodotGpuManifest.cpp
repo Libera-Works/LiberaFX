@@ -39,7 +39,7 @@ auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
     }
     if (!manifest.empty()) {
         auto outer = Dictionary{};
-        if (!object(parseJson(manifest), outer) || number(outer, "version") != 4 ||
+        if (!object(parseJson(manifest), outer) || number(outer, "version") != liberafx::formatVersions::gpuExecutablePayload ||
             !array(outer, "programs", programs)) {
             return fail(error, "Invalid current GPU program manifest", Result::UnsupportedBinary);
         }
@@ -123,20 +123,21 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "Missing packaged LGPK delivery fields");
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
-    const auto metadataVersion = number(metadata, "version");
-    if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
+    // The one metadata and renderer bindings version (docs/design/format-versions.md).
+    if (number(metadata, "version") != liberafx::formatVersions::gpuMetadata ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || number(metadata, "particleStride") != particleStride ||
-        number(delivery, "rendererBindingsVersion") != 6)
+        number(delivery, "rendererBindingsVersion") != liberafx::formatVersions::gpuRendererBindings)
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
-    const auto dynamicRate = metadata.get("dynamicSpawnRate", false);
-    if (dynamicRate.get_type() != Variant::BOOL || (metadataVersion == 5) != static_cast<bool>(dynamicRate))
+    const auto dynamicRate = metadata.get("dynamicSpawnRate", Variant{});
+    const auto hasSpawnRate = metadata.get("hasSpawnRate", Variant{});
+    if (dynamicRate.get_type() != Variant::BOOL || hasSpawnRate.get_type() != Variant::BOOL)
         return fail(error, "Invalid dynamic GPU spawn rate metadata");
     emitter.dynamicSpawnRate = static_cast<bool>(dynamicRate);
     const auto canonical = text(delivery, "canonicalJson");
-    if (metadataVersion == 3 || metadataVersion >= 4 && static_cast<bool>(metadata.get("hasSpawnRate", false))) {
+    if (static_cast<bool>(hasSpawnRate)) {
         emitter.spawnRate = number(metadata, "spawnRate");
         if (!std::isfinite(emitter.spawnRate) || emitter.spawnRate < 0 || emitter.spawnRate > 1000000)
             return fail(error, "Invalid authored spawn rate");
@@ -154,7 +155,6 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             "two kernels and at most 1000000 particles", Result::UnsupportedBinary);
     }
     emitter.capacity = static_cast<std::uint32_t>(capacity);
-    if (metadataVersion >= 4)
     {
         const auto customStride = number(metadata, "customFloatStride");
         if (!std::isfinite(customStride) || customStride < 0 || customStride > UINT32_MAX || customStride != std::floor(customStride))

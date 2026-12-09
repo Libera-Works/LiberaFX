@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Extensions;
 
 internal sealed class InspectorPluginPreferences
 {
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = LiberaFx.Models.FormatVersions.InspectorPreferences;
     public Dictionary<string, bool> Enabled { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, bool> Trusted { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> Fingerprints { get; set; } = new(StringComparer.Ordinal);

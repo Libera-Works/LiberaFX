@@ -13,7 +13,7 @@ using LiberaGpu.Core;
 
 internal static class SpawnablePackageBinaryTests
 {
-    private static readonly byte[] EmptyGpuPrograms = "{\"version\":4,\"programs\":[]}"u8.ToArray();
+    private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
 
     public static void Run(string outputPath)
     {
@@ -23,8 +23,8 @@ internal static class SpawnablePackageBinaryTests
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         File.WriteAllBytes(outputPath, binary);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".metadata.lfxp"), Verify(CreateMetadataFixture()));
-        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".legacy.lfxp"), VerifyLegacyV1(package));
-        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".legacy-v2.lfxp"), VerifyLegacyV2(package));
+        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".legacy.lfxp"), VerifyOlderContainerRejected(package));
+        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".legacy-tail.lfxp"), VerifyOlderTailRejected(package));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".root.lfxp"), VerifyRootPayloads());
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".gpu-programs.lfxp"), VerifyGpuPrograms());
         var godotGpu = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
@@ -50,22 +50,20 @@ internal static class SpawnablePackageBinaryTests
         var godotGpuMatrix = CreateGpuSpawnableFixture(includeDrawMatrix: true);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-gpu-matrix.lfxp"), Verify(godotGpuMatrix.Package));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".template-gameio.lfxp"), CreateTemplateGameIoFixture());
-        Console.WriteLine($"Canonical Spawnable package and v1/v2 rejection passed ({binary.Length} bytes).");
+        Console.WriteLine($"Canonical Spawnable package and older-container rejection passed ({binary.Length} bytes).");
     }
 
     public static byte[] Verify(SpawnableGroupPackage package)
     {
         var binary = SpawnableGroupPackageBinary.Serialize(package);
-        // Version 6 marks a package that keeps dynamic emission alive; 5 is every other package.
-        var expectedContainerVersion = package.DynamicEmissionKeepAlive ||
-            package.Templates.Any(template => template.DynamicEmissionKeepAlive) ? 6 : 5;
+        var expectedContainerVersion = LiberaFx.Models.FormatVersions.SpawnablePackageBinary;
         Require(binary.AsSpan(0, 4).SequenceEqual("LFXP"u8) &&
             BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) == expectedContainerVersion &&
             BinaryPrimitives.ReadUInt32LittleEndian(binary.AsSpan(16)) == package.Version,
             "Current writer must emit the package's matching LFXP container/package version.");
         using (var emptyRootPrograms = JsonDocument.Parse(package.RootGpuPrograms.Length == 0
                    ? EmptyGpuPrograms : package.RootGpuPrograms))
-            Require(emptyRootPrograms.RootElement.GetProperty("version").GetInt32() == 4 &&
+            Require(emptyRootPrograms.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                 emptyRootPrograms.RootElement.GetProperty("programs").ValueKind == JsonValueKind.Array,
                 "Current package root executable GPU payload must use the versioned schema.");
         var decoded = SpawnableGroupPackageBinary.Deserialize(binary);
@@ -149,32 +147,32 @@ internal static class SpawnablePackageBinaryTests
         return binary;
     }
 
-    private static byte[] VerifyLegacyV1(SpawnableGroupPackage package)
+    private static byte[] VerifyOlderContainerRejected(SpawnableGroupPackage package)
     {
         var current = SpawnableGroupPackageBinary.Serialize(package);
         var rootGpuContainers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers);
         var rootTailBytes = sizeof(int) + package.RootRenderConfiguration.Length +
             sizeof(int) + rootGpuContainers.Length + TailProgramBytes(package);
         var legacy = current.AsSpan(0, current.Length - rootTailBytes).ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(legacy.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(legacy.AsSpan(4), 2);
         BinaryPrimitives.WriteUInt64LittleEndian(legacy.AsSpan(8), (ulong)legacy.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(legacy.AsSpan(16), 9);
-        Reject(() => SpawnableGroupPackageBinary.Deserialize(legacy), "legacy v1 package");
+        Reject(() => SpawnableGroupPackageBinary.Deserialize(legacy), "older container (no root render tail)");
         var mixed = legacy.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(mixed.AsSpan(16), SpawnableGroupPackage.FormatVersion);
         Reject(() => SpawnableGroupPackageBinary.Deserialize(mixed), "mismatched container/package versions");
         return legacy;
     }
 
-    private static byte[] VerifyLegacyV2(SpawnableGroupPackage package)
+    private static byte[] VerifyOlderTailRejected(SpawnableGroupPackage package)
     {
         var current = SpawnableGroupPackageBinary.Serialize(package);
         var tailBytes = TailProgramBytes(package);
         var legacy = current.AsSpan(0, current.Length - tailBytes).ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(legacy.AsSpan(4), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(legacy.AsSpan(4), 3);
         BinaryPrimitives.WriteUInt64LittleEndian(legacy.AsSpan(8), (ulong)legacy.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(legacy.AsSpan(16), 10);
-        Reject(() => SpawnableGroupPackageBinary.Deserialize(legacy), "legacy v2 package");
+        Reject(() => SpawnableGroupPackageBinary.Deserialize(legacy), "older container (no program tail)");
         return legacy;
     }
 
@@ -286,7 +284,7 @@ internal static class SpawnablePackageBinaryTests
         using var templatePayload = JsonDocument.Parse(package.Templates.Single().GpuPrograms);
         var rootPrograms = rootPayload.RootElement.GetProperty("programs").EnumerateArray().ToArray();
         var templatePrograms = templatePayload.RootElement.GetProperty("programs").EnumerateArray().ToArray();
-        Require(rootPayload.RootElement.GetProperty("version").GetInt32() == 4 &&
+        Require(rootPayload.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
             rootPrograms.Length == 2 && templatePrograms.Length == 1 &&
             rootPrograms.Select(program => program.GetProperty("nodeId").GetGuid()).ToHashSet()
                 .SetEquals([rootGpu, nestedRootGpu]) &&

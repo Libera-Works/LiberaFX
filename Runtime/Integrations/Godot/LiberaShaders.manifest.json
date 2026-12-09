@@ -1251,7 +1251,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 3,
+      "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
       "bindings": [
@@ -1512,7 +1512,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 3,
+      "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopology.h",
       "bindings": [

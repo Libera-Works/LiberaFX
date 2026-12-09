@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
         {
             var result = new LiberaFxGpuResourceManifest();
             var root = Object(new Reader(json).Read(), "GPU manifest");
-            if (!root.TryGetValue("version", out var version) || !(version is double n) || n != 4)
+            if (!root.TryGetValue("version", out var version) || !(version is double n) || n != 1)
                 throw new InvalidOperationException("GPU manifest must use the current schema.");
             var programs = Array(root, "programs");
             var fluids = OptionalArray(root, "fluidPrograms");

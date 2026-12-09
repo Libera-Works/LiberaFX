@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/LbFormatVersions.h"
 
 namespace liberafx::cpu_particle_detail {
 class Reader final {
@@ -185,7 +186,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 11) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || version != formatVersions::cpuParticlePackage || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -206,12 +207,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             return Result::InvalidBinary;
         }
-        if (version >= 3 && (!reader.id(system->rateSource) || !reader.u32(system->rateComponent) ||
+        if ((!reader.id(system->rateSource) || !reader.u32(system->rateComponent) ||
             system->rateComponent > 3 || (nonzero(system->rateSource) && nonzero(system->emissionSource))))
         {
             return Result::InvalidBinary;
         }
-        if (version >= 4)
         {
             // 0 / 1: whether emission can continue; 2: a Direct Draw item (no further emission, persistent).
             auto active = std::uint8_t{};
@@ -247,12 +247,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 }
             }
         }
-        if (version >= 5 && !readTags(reader, system->tags))
+        if (!readTags(reader, system->tags))
         {
             return Result::InvalidBinary;
         }
-        // v9 (#92): the system's Draw Matrix rows, when connected; World Fields use them.
-        if (version >= 9)
+        // #92: the system's Draw Matrix rows, when connected; World Fields use them.
         {
             auto hasDraw = std::uint8_t{};
             if (!reader.u8(hasDraw) || hasDraw > 1) return Result::InvalidBinary;
@@ -263,7 +262,6 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         }
         systems.push_back(std::move(system));
     }
-    if (version >= 5)
     {
         auto fieldCount = std::uint32_t{};
         if (!reader.u32(fieldCount) || fieldCount > 256) return Result::InvalidBinary;
@@ -271,7 +269,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 8 : 4) || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > 8 || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||
@@ -286,7 +284,6 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             field.mode = static_cast<world_field::QueryMode>(mode);
             field.excludeSelf = excludeSelf != 0;
             field.shape = static_cast<world_field::Shape>(shape);
-            if (version >= 6)
             {
                 auto memory = std::uint8_t{};
                 if (!reader.u8(memory) || memory > 1 || !reader.number(field.forget) || !std::isfinite(field.forget) ||
@@ -294,13 +291,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     return Result::InvalidBinary;
                 field.memory = memory != 0;
             }
-            if (version >= 7)
             {
                 auto flags = std::uint8_t{};
                 if (!reader.u8(flags) || flags > 1) return Result::InvalidBinary;
                 field.gpu = (flags & 1) != 0;
             }
-            if (version >= 8)
             {
                 // §4.6 published Fields and readers' combine; W7a external shapes.
                 auto publishShape = std::uint8_t{}, forceMode = std::uint8_t{}, timeShape = std::uint8_t{}, combine = std::uint8_t{},
@@ -323,7 +318,6 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 field.combine = static_cast<world_field::Combine>(combine);
                 field.physics = physics != 0;
             }
-            if (version >= 11)
             {
                 // Primitive Field (docs/design/field-kinds.md): shell, growth and delay.
                 if (!reader.number(field.shell) || !std::isfinite(field.shell) || field.shell < 0 || field.shell > 1e6 ||
@@ -336,9 +330,8 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         if (!fieldReferencesValid(fields)) return Result::InvalidBinary;
         if (worldFields) *worldFields = std::move(fields);
     }
-    // v10: the scope's Point Set table (docs/design/point-sets-attributes.md), shared by its
+    // The scope's Point Set table (docs/design/point-sets-attributes.md), shared by its
     // CPU systems and GPU particles. Empty when the scope reads no Point Set.
-    if (version >= 10)
     {
         auto table = std::vector<std::uint8_t>{};
         if (!reader.blob(table) || table.size() > 300 * 1024) return Result::InvalidBinary;
@@ -469,7 +462,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         auto& stage = stages[stageIndex];
         if (stage.bytes.size() < 16 || std::memcmp(stage.bytes.data(), "LFXB", 4) != 0 ||
-            stage.bytes[4] != 11 || stage.bytes[5] != 0)
+            stage.bytes[4] != formatVersions::vfxProgram || stage.bytes[5] != 0)
         {
             return Result::InvalidBinary;
         }

@@ -277,11 +277,10 @@ internal static class FireworksLifecycleTests
             using var legacyFile = new MemoryStream();
             files.SaveAsync(legacyFile, legacyWorkspace).GetAwaiter().GetResult();
             var legacySettings = JsonNode.Parse(legacyFile.ToArray())!.AsObject();
-            legacySettings["FormatVersion"] = 10;
             legacySettings.Remove("AutoDestroyWhenIdle");
             using var oldSettings = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacySettings.ToJsonString()));
             Require(files.LoadAsync(oldSettings).GetAwaiter().GetResult().Graph.AutoDestroyWhenIdle,
-                "Pre-setting project formats must default Auto Destroy When Idle on.");
+                "A project without the setting must default Auto Destroy When Idle on.");
         }
         Reject(() => SpawnableGroupPackage.Compile(rootGraph with
         {
@@ -845,7 +844,7 @@ internal static class FireworksLifecycleTests
             Require(rootDestroyPackage.OnDestroyNodeId == rootDestroyId &&
                     rootDestroyPackage.Version == SpawnableGroupPackage.FormatVersion,
                 "Root On Destroy must survive persistence and compilation.");
-            Require(rootDestroyPackage.ParentBytecode[4] >= 4, "Fixture must include a curve-bearing signal program.");
+            Require(rootDestroyPackage.ParentBytecode[4] == LiberaFx.Models.FormatVersions.VfxProgram, "Fixture must include a curve-bearing signal program.");
             using (var rootDestroy = new NativeSpawnableSession(rootDestroyPackage, library))
             {
                 rootDestroy.Advance(3);
@@ -1260,7 +1259,7 @@ internal static class FireworksLifecycleTests
                 template.CapturedInputs?.Count == inputs.Length &&
                 template.Outputs?.Select(output => output.PortType).SequenceEqual(
                     ["Float", "FloatX2", "FloatX3", "FloatX4", "Color"]) == true,
-            "Extended Spawn inputs and typed outputs must be represented in package v7.");
+            "Extended Spawn inputs and typed outputs must be represented in the package.");
         using (var session = new NativeSpawnableSession(package, library))
         {
             session.Advance(0);
@@ -1322,7 +1321,7 @@ internal static class FireworksLifecycleTests
         var sourceTemplate = package.Templates.Single(template => template.ContainerId == sourceGroup.Id);
         Require(package.Version == SpawnableGroupPackage.FormatVersion && sourceTemplate.SignalInputs?.Count == 1 &&
                 sourceTemplate.SignalOutputs?.Count == 1 && package.SignalRoutes.Count == 1,
-            "Spawnable local Signal ports must be represented in package v9.");
+            "Spawnable local Signal ports must be represented in the package.");
         var compileTask = LiberaFxMcpTools.CompileSpawnable(new ActiveGraphProvider(workspace));
         Dispatcher.UIThread.RunJobs();
         using (var compiled = JsonDocument.Parse(compileTask.GetAwaiter().GetResult()))
