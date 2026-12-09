@@ -111,6 +111,9 @@ public:
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
     std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
     std::vector<std::string> pointSetPointSlots() const;
+    // #110: Point Set `index` (package order) as it is now, in the frozen layout (point_set::freeze).
+    Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
+        std::uint8_t& primitive) const;
     // W6-1: this world's Field bindings of the last bind, packed for the GPU
     // (world_field::pack). Empty unless a Field is read by GPU particles.
     const std::vector<std::uint32_t>& gpuFieldData() const noexcept;

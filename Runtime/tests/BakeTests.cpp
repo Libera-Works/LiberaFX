@@ -1,4 +1,5 @@
 #include "liberafx/LbBake.h"
+#include "liberafx/LbPointSet.h"
 
 #include <cmath>
 #include <iostream>
@@ -74,6 +75,39 @@ int main()
         require(a == 0 && b == 1 && std::abs(t - 0.5) < 1e-9, "loop wraps");
         frameAt(h, 2.5 / 30, a, b, t);
         require(a == 2 && b == 0, "loop blends back to the first frame");
+        // #110 Point Set: 12 floats a point and the primitives after the payload; freeze and thaw round trip.
+        {
+            std::vector<float> points{0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0,
+                                      1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0,
+                                      0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1};
+            std::vector<std::uint32_t> tri{0, 1, 2};
+            auto ph = Header{};
+            ph.boxSize = {1, 1, 0};
+            require(writePoints(ph, points.data(), points.size(), Primitive::Triangles, tri.data(), tri.size(), bytes) == Result::Ok,
+                "write points");
+            auto pd = Data{};
+            require(read(bytes.data(), bytes.size(), pd) == Result::Ok && pd.header.kind == Kind::PointSet &&
+                pd.header.dims[0] == 3 && pd.primitive == Primitive::Triangles && pd.indices == tri && pd.values == points,
+                "read points back");
+            auto cut = bytes;
+            cut.pop_back();
+            require(read(cut.data(), cut.size(), pd) == Result::InvalidBinary, "a cut index block is refused");
+            std::vector<std::uint32_t> far{0, 1, 3};
+            require(writePoints(ph, points.data(), points.size(), Primitive::Triangles, far.data(), far.size(), bytes) ==
+                Result::InvalidArgument, "an index past the points is refused");
+            auto set = liberafx::point_set::PointSet{};
+            require(liberafx::point_set::thaw(points.data(), 3, tri.data(), 3, 2, set) == Result::Ok &&
+                set.count(liberafx::point_set::Domain::Primitive) == 1 && std::abs(set.area() - 0.5) < 1e-9, "thaw a triangle");
+            std::vector<float> again;
+            std::vector<std::uint32_t> corners;
+            std::uint8_t primitive = 9;
+            require(liberafx::point_set::freeze(set, again, corners, primitive) == Result::Ok && primitive == 2 &&
+                corners == tri && again == points, "freeze gives the same data back");
+            std::vector<std::uint32_t> line{0, 2};
+            require(liberafx::point_set::thaw(points.data(), 3, line.data(), 2, 1, set) == Result::Ok && set.lines() &&
+                liberafx::point_set::freeze(set, again, corners, primitive) == Result::Ok && primitive == 1 && corners == line,
+                "lines round trip as pairs");
+        }
         std::cout << "Bake container tests passed.\n";
         return 0;
     }

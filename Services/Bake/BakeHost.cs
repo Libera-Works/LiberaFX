@@ -69,6 +69,18 @@ internal sealed class BakeHost : IDisposable
         Check(status, "sample");
         return output;
     }
+    /// <summary>#110: Point Set `index` (package order) as built now: 12 floats a point, the primitive kind and indices.</summary>
+    public (float[] Points, BakeFile.Primitive Primitive, uint[] Indices) FreezePointSet(ulong host, uint index, string name)
+    {
+        var freeze = Export<FreezeSet>("libera_spawnable_host_point_set_freeze");
+        var status = freeze(host, index, null, 0, out var floats, null, 0, out var count, out var primitive);
+        if (status == 1 /* InvalidArgument */) throw new InvalidDataException($"Point Set '{name}' cannot be frozen (a curve, or not in the package: let something read it).");
+        if (status != 0 && status != 4 /* InsufficientWork */) Check(status, "freeze");
+        var points = new float[floats];
+        var indices = new uint[count];
+        Check(freeze(host, index, points, floats, out floats, indices, count, out count, out primitive), "freeze");
+        return (points, (BakeFile.Primitive)primitive, indices);
+    }
     public void Check(int status, string step)
     {
         if (status != 0) throw new InvalidDataException($"Baking failed at {step} (native result {status}).");
@@ -78,6 +90,7 @@ internal sealed class BakeHost : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FreezeSet(ulong host, uint index, float[]? points, ulong capacity, out ulong floats, uint[]? indices, ulong indexCapacity, out ulong count, out uint primitive);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SampleField(ulong host, uint field, double[] positions, ulong count, double[] output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadGrid(ulong host, uint field, uint[] dims, out double cell, float[]? values, ulong capacity, out ulong count);
 }

@@ -194,7 +194,14 @@ public static partial class CpuParticleCompilation
             if (ownerRows.Length == 4) foreach (var row in ownerRows) GuidId(table_, row);
             foreach (var set in table.Sets)
             {
-                if (set.Curve is { } curve)
+                if (set.Frozen is { } frozen)
+                {
+                    // 8 Baked Points (#110): u32 length + a Point Set LFBK.
+                    table_.Write((byte)8);
+                    table_.Write(frozen.Length);
+                    table_.Write(frozen);
+                }
+                else if (set.Curve is { } curve)
                 {
                     // 5 Procedural Spline: u8 type (0 Bezier, 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot.
                     table_.Write((byte)5);

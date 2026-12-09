@@ -125,5 +125,7 @@
   "PointSet.Help.ReadAttribute": "Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0.",
   "PointSet.Value": "Value",
   "PointSet.AttributeName": "Attribute",
-  "PointSet.AttributeType": "Type"
+  "PointSet.AttributeType": "Type",
+  "PointSet.UseFrozen": "Use Frozen",
+  "PointSet.FrozenData": "Frozen Data"
 }

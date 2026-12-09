@@ -28,6 +28,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public string? PointSlot { get; init; }
     // #106 Point Attributes between the source and the output: an "LFPA" per-point value graph run when the set is built.
     public byte[]? AttributeRule { get; init; }
+    // #110 Use Frozen: the Point Set LFBK the output froze (bake.md §2.1); the live source is not read.
+    public byte[]? Frozen { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -77,6 +79,20 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // when unwired.
     public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId) =>
         Chain(graph, outputId) is { } chain ? (chain.Source, chain.Weighting) : null;
+
+    // #110: the frozen LFBK of a Point Set Output with Use Frozen on, or null when it is off.
+    public static byte[]? FrozenData(GraphNodeSnapshot output)
+    {
+        if (Effective(output, "useFrozen").ValueKind != System.Text.Json.JsonValueKind.True) return null;
+        var data = Effective(output, "frozenData");
+        var text = data.ValueKind == System.Text.Json.JsonValueKind.String ? data.GetString() ?? "" : "";
+        if (text.Length == 0)
+            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': Use Frozen is on but nothing is frozen. Press Freeze, or turn Use Frozen off.");
+        var bytes = Convert.FromBase64String(text);
+        if (Bake.BakeFile.Read(bytes).Header.Kind != Bake.BakeFile.BakeKind.PointSet)
+            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': the frozen data is not a Point Set.");
+        return bytes;
+    }
 
     // The Point Attributes card between a Point Set Output and its source, or null.
     public static GraphNodeSnapshot? Attributes(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Attributes;
@@ -187,6 +203,20 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (name.Length == 0) throw new InvalidDataException("A Point Set Output needs a Point Set name.");
             if (sets.Any(set => set.Name == name))
                 throw new InvalidDataException($"Two Point Set Outputs are named '{name}'. Point Set names must be unique.");
+            if (FrozenData(output) is { } frozen)
+            {
+                var frozenTags = GraphLayers.ReadTags(output);
+                foreach (var tag in frozenTags)
+                    if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
+                ruleStarts.Add((sets.Count, null));
+                sets.Add(new PointSetDefinition(name, [])
+                {
+                    Tags = frozenTags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray(),
+                    Frozen = frozen,
+                    Weighting = Source(graph, output.Id)?.Weighting
+                });
+                continue;
+            }
             var (model, weighting) = Source(graph, output.Id)
                 ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)

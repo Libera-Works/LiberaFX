@@ -136,6 +136,13 @@ public:
     std::uint32_t attributeCount() const noexcept { return static_cast<std::uint32_t>(geometry_->columns.size()); }
     std::uint32_t width(std::uint32_t attribute) const noexcept;
     double area() const noexcept { return geometry_->area; }
+    // The point indices of primitive `index` (a line repeats its second point). False past the end.
+    bool corners(std::uint32_t index, std::uint32_t* out) const noexcept
+    {
+        if (index >= geometry_->triangles.size()) return false;
+        for (auto k = 0; k < 3; ++k) out[k] = geometry_->triangles[index][k];
+        return true;
+    }
     std::uint64_t revision() const noexcept { return revision_; }
     // Changes when the geometry (not the pose) changes, for engines patching only the pose.
     const void* geometry() const noexcept { return geometry_.get(); }
@@ -211,5 +218,12 @@ private:
 };
 
 // Appends the GPU block for `count` sets (a null set has no elements) and returns its offset.
+// #110 frozen Point Sets (docs/design/bake.md §2.1). freeze writes 12 floats a point (position 3, normal 3, colour 4,
+// uv0 2, as read now: posed, recoloured) and the primitives (0 points, 1 lines as pairs, 2 triangles as triples).
+// Curve sets are refused (InvalidArgument): they stay live. thaw configures `out` from that data.
+LIBERA_RUNTIME_CORE_API Result freeze(const PointSet& set, std::vector<float>& points, std::vector<std::uint32_t>& indices,
+    std::uint8_t& primitive);
+LIBERA_RUNTIME_CORE_API Result thaw(const float* points, std::uint32_t count, const std::uint32_t* indices,
+    std::uint32_t indexCount, std::uint8_t primitive, PointSet& out);
 LIBERA_RUNTIME_CORE_API std::uint32_t packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out);
 }

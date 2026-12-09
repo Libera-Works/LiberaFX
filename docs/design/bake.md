@@ -97,7 +97,19 @@ unchanged:
 - Front ends: Node Properties **Bake Texture** (writes `<project>/Baked/<node>.png`), MCP `libera_field_bake`,
   CLI `bake <project> <out.png> --flow-map <node name>`.
 
+## 4.1 Point Set freeze (done)
+
+- Point Set Output gets **Use Frozen** (`useFrozen`) and the hidden `frozenData` (a Point Set LFBK, §2.1).
+  `PointSetBaker.Freeze` compiles the effect with that output live, runs it headless to 0 s and reads the built set
+  back through `libera_spawnable_host_point_set_freeze` (Core `point_set::freeze`); the source hash covers the
+  Attribute graph without any frozen data.
+- The compiler writes Point Set table source 8 (u32 length + LFBK); the runtime builds the set once at load
+  (`point_set::thaw`), so CPU and GPU particles, Fields and Topologies read it like any mesh set. Point Set Weight
+  still applies; Point Attributes are already in the frozen colours.
+- Refused: curves (stay live) and engine-fed sets (the editor has no engine data while baking).
+- Front ends: Node Properties **Bake** / **Clear Bake**, MCP `libera_field_bake`, CLI `bake --point-set <name>`.
+
 ## 5. Later stages
 
 - Fluid 2D/3D sequences from the engines' Fluid Field readback (64³ coarse grid) — engine work.
-- Point Set freeze, SDF from meshes (#111).
+- SDF from meshes (#111).

@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/LbBake.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -149,10 +150,31 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 7) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 8) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
+        if (kind == 8) {
+            // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load.
+            auto length = std::uint32_t{};
+            if (!readU32(cursor, left, length) || length == 0 || length > left) return Result::InvalidBinary;
+            auto data = bake::Data{};
+            if (bake::read(cursor, length, data) != Result::Ok || data.header.kind != bake::Kind::PointSet)
+                return Result::InvalidBinary;
+            cursor += length;
+            left -= length;
+            auto source = std::make_unique<PointSetSource>();
+            source->frozen = true;
+            auto built = std::make_shared<point_set::PointSet>();
+            if (const auto status = point_set::thaw(data.values.data(), data.header.dims[0], data.indices.data(),
+                    static_cast<std::uint32_t>(data.indices.size()), static_cast<std::uint8_t>(data.primitive), *built);
+                status != Result::Ok)
+                return status == Result::InsufficientWork ? status : Result::InvalidBinary;
+            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (const auto status = source->adopt(std::move(built)); status != Result::Ok) return status;
+            sources.push_back(std::move(source));
+            continue;
+        }
         if (kind == 5) {
             auto knots = std::uint32_t{};
             if (left < 2 || cursor[0] > 1 || cursor[1] > 1) return Result::InvalidBinary;
@@ -312,7 +334,7 @@ auto PointSetLibrary::refresh(double time) -> Result {
         }
     if (time == lastTime) return Result::Ok;
     for (auto& source : sources) {
-        if (source->particles || source->topology || source->engineMesh || source->curve) continue;
+        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen) continue;
         auto changed = std::uint32_t{};
         auto status = libera_procedural_model_evaluate(source->model, &source->definition.model,
             source->definition.modifiers.data(), static_cast<std::uint32_t>(source->definition.modifiers.size()), time, &changed);

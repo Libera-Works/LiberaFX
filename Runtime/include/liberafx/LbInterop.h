@@ -327,6 +327,13 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleEvent {
    per position; for an SDF Field the signed distance and the outward normal, #111). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
     LiberaSpawnableHostHandle host, uint32_t field, const double* positions, uint64_t count, double* out);
+/* #110 Point Set freeze (editor bake): the root effect's Point Set `index` (package order) as built now, 12 floats a
+   point (position 3, normal 3, colour 4, uv0 2; effect space) and its primitives (*primitive 0 points, 1 lines as index
+   pairs, 2 triangles as triples). pointFloats, indexCount and primitive are always set; LIBERA_INSUFFICIENT_WORK when a
+   buffer is null or too small (nothing written). Curve sets are refused (LIBERA_INVALID_ARGUMENT). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
+    LiberaSpawnableHostHandle host, uint32_t index, float* points, uint64_t pointCapacity, uint64_t* pointFloats,
+    uint32_t* indices, uint64_t indexCapacity, uint64_t* indexCount, uint32_t* primitive);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
     LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
     float* values, uint64_t capacity, uint64_t* outCount);

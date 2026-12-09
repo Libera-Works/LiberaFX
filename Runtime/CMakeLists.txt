@@ -23,6 +23,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldKinds.cpp
     Core/LbWorldFieldSdf.cpp
     Core/LbPostProcess.cpp
+    Core/LbPointSetFreeze.cpp
     Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp

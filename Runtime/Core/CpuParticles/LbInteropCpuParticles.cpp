@@ -332,6 +332,29 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
+    LiberaSpawnableHostHandle host, uint32_t index, float* points, uint64_t pointCapacity, uint64_t* pointFloats,
+    uint32_t* indices, uint64_t indexCapacity, uint64_t* indexCount, uint32_t* primitive)
+{
+    if (!pointFloats || !indexCount || !primitive) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto values = std::vector<float>{};
+        auto corners = std::vector<std::uint32_t>{};
+        auto kind = std::uint8_t{};
+        if (const auto status = findSpawnableHost(host)->freezePointSet(index, values, corners, kind); status != liberafx::Result::Ok)
+            return toLiberaResult(status);
+        *pointFloats = values.size();
+        *indexCount = corners.size();
+        *primitive = kind;
+        if (!points || pointCapacity < values.size() || (!corners.empty() && (!indices || indexCapacity < corners.size())))
+            return LIBERA_INSUFFICIENT_WORK;
+        std::copy(values.begin(), values.end(), points);
+        std::copy(corners.begin(), corners.end(), indices);
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
     LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
     float* values, uint64_t capacity, uint64_t* outCount)

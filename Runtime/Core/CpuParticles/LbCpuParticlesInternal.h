@@ -399,6 +399,8 @@ struct PointSetSource final {
     bool skinned = false; // a Skeletal Mesh (table kind 4)
     // Procedural Spline (#105, table kind 5): a curve built once at load.
     bool curve = false;
+    // #110 Baked Points (table kind 8): built once at load from the frozen data.
+    bool frozen = false;
     // #105 Engine Spline (kind 6: 1) and External Points (kind 7: 2) come from the host like a mesh, by slot;
     // meshIdentity then holds pointSetCurveKey / pointSetPointsKey.
     std::uint8_t external = 0;

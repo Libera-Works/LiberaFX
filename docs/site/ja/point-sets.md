@@ -227,6 +227,16 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 * **Skeletal Mesh** はスキンメッシュを指定します。そのアセットを表示しているスキンメッシュのポーズに追従します。Unreal ではエフェクトのアクターにある Skeletal / Poseable Mesh コンポーネント、Unity ではエフェクトのオブジェクトかその子にある Skinned Mesh Renderer、Godot ではスケルトン付きの MeshInstance3D（プレイヤーの親の下を先に、次にシーン全体を探します）です。点は読むときにスキニングされるので、CPU パーティクルでも GPU パーティクルでも使えます。モーフターゲット（Unreal のモーフターゲット、Unity / Godot のブレンドシェイプ）にも追従し、その重みでスキニングの前に点が動きます。面積による選び方と重みは基本ポーズで決まります。
 * ビルド後のゲームで CPU アクセスできないメッシュ：Unreal と Unity はエディターでメッシュをベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。ビルドしたゲームはメッシュを読まずに済みます。
 
+## Point Set を固定する
+
+作るのに手間のかかる Point Set は固定できます（細かい Procedural Model や、たくさんの点にかける Point Attributes など）。**Point Set Output** を選び、ノードのプロパティで **焼き込み** を押してください。エディタは 0 秒の時点の点を作り、その結果をノードに保存します。保存するのは、位置、法線、Point Attributes のあとの色、uv0、三角形または線です。**固定した点を使う** がオンになり、パッケージはソースの代わりにその点を持ちます。ゲームの中で点を作る手間がなくなり、どのエンジンでも同じに再生されます。
+
+* Point Set のグラフをあとから変えると、状態の行に「古くなっています」と出ます。もう一度 **焼き込み** を押してください。
+* **焼き込みを消す** を押すと「固定した点を使う」がオフになり、ライブのソースに戻ります。固定したデータは、次に焼き込むまでノードに残ります。
+* カーブはもともと軽いので、固定しません。エンジンから来る点（Engine Mesh、Skeletal Mesh、Engine Spline、External Points）は、エディタでは固定できません。
+* 色のほかに自分で作った Point Attributes は固定されません。それが要る Point Set はライブのままにしてください。
+* CLI：`LiberaFxConverter bake <プロジェクト> <出力.lfxbake> --point-set <名前>`。MCP：Point Set Output ノードに `libera_field_bake` を使います。
+
 ## うまくいかないとき
 
 * **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。

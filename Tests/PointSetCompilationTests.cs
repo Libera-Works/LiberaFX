@@ -61,6 +61,18 @@ internal static partial class PointSetCompilationTests
             var setMorphs = Export<SetMorphs>("libera_spawnable_host_set_point_set_mesh_morphs");
             var setMorphWeights = Export<SetMorphWeights>("libera_spawnable_host_set_point_set_mesh_morph_weights");
             var first = Evaluate(graph);
+            // #110 Use Frozen: the set built from the package's frozen points samples the same place as the live source.
+            var output = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
+            var frozenBytes = LiberaFx.Services.Bake.PointSetBaker.Freeze(graph, output, PreviewNativeLibrary.ResolveLibraryPath());
+            var frozenOutput = output with { Parameters = LiberaFx.Services.Bake.PointSetBaker.FrozenParameters(output, frozenBytes) };
+            var frozenGraph = WithAttributeNode(graph, frozenOutput);
+            Require(PointSetTable.Extract(frozenGraph).Sets.Single().Frozen is { } carried && carried.SequenceEqual(frozenBytes) &&
+                !LiberaFx.Services.Bake.PointSetBaker.IsStale(frozenGraph, frozenOutput), "Use Frozen carries the frozen bytes and is up to date.");
+            var frozenFirst = Evaluate(frozenGraph);
+            for (var lane = 0; lane < 3; ++lane)
+                Require(Math.Abs(frozenFirst[lane] - first[lane]) < 1e-6, $"A frozen Point Set samples the live place: {string.Join(",", frozenFirst)} vs {string.Join(",", first)}.");
+            Reject(WithAttributeNode(graph, output with { Parameters = [.. output.Parameters ?? [], new("useFrozen", "bool", JsonSerializer.SerializeToElement(true))] }),
+                "nothing is frozen");
             var transformDefinition = GraphNodeDefinition.Find(new("Transform"))!;
             var transform = new GraphNodeSnapshot(Guid.NewGuid(), transformDefinition.Kind, "Emitter placement", 0, 0,
                 transformDefinition.PortType, transformDefinition.PortCategory, Parameters:
@@ -87,7 +99,7 @@ internal static partial class PointSetCompilationTests
             WeightedSurface();
             ProceduralSpline();
             PointAttributes();
-            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight, the Procedural Spline curve, its Uniform and Sweep picks, Sample Curve, Follow Curve, Engine Splines, External Points and the Curve Field passed.");
+            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight, frozen Point Sets, the Procedural Spline curve, its Uniform and Sweep picks, Sample Curve, Follow Curve, Engine Splines, External Points and the Curve Field passed.");
 
             // #105 Procedural Spline: a closed Catmull-Rom circle (radius 2, eight knots in the XZ plane) as the source.
             // Surface sampling picks segments by length, so the burst lies on the circle and goes all the way round.
@@ -560,6 +572,14 @@ internal static partial class PointSetCompilationTests
                 new GraphConnectionSnapshot(read.Id, updateOutput.Id, "position", "Position")]
         };
     });
+
+    // The root with one Attribute-graph node replaced.
+    private static GraphSnapshot WithAttributeNode(GraphSnapshot root, GraphNodeSnapshot replacement)
+    {
+        var layer = root.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var child = layer.ChildGraph! with { Nodes = layer.ChildGraph!.Nodes.Select(node => node.Id == replacement.Id ? replacement : node).ToArray() };
+        return root with { Nodes = root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
 
     private static void Reject(GraphSnapshot graph, string message)
     {

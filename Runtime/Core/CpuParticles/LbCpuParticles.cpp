@@ -256,6 +256,15 @@ std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
     return slots;
 }
 
+auto CpuParticleWorld::freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
+    std::uint8_t& primitive) const -> Result
+{
+    if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
+    const auto& set = impl_->pointSets.sources[index]->set;
+    if (!set) return Result::NotReady;
+    return point_set::freeze(*set, points, indices, primitive);
+}
+
 std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const
 {
     auto identities = std::vector<std::string>{};

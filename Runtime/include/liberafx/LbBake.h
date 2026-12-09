@@ -20,6 +20,9 @@ inline constexpr std::uint32_t kMaxAxis = 256;
 inline constexpr std::uint64_t kMaxCells = 1ull << 24;
 inline constexpr std::uint32_t kMaxFrames = 4096;
 inline constexpr std::uint64_t kMaxPayload = 256ull << 20;
+// Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2), then the primitives.
+inline constexpr std::uint32_t kPointChannels = 12;
+enum class Primitive : std::uint8_t { Points = 0, Lines = 1, Triangles = 2 };
 
 struct Header final {
     Kind kind = Kind::FieldSequence;
@@ -43,6 +46,9 @@ struct Header final {
 struct Data final {
     Header header;
     std::vector<float> values; // frames × cells × channels
+    // Point Set only: the primitive kind and its indices (two a line, three a triangle).
+    Primitive primitive = Primitive::Points;
+    std::vector<std::uint32_t> indices;
     const float* frame(std::uint32_t index) const noexcept
     {
         return values.data() + static_cast<std::size_t>(index) * header.valuesPerFrame();
@@ -54,6 +60,10 @@ LIBERA_RUNTIME_CORE_API auto read(const std::uint8_t* bytes, std::size_t count, 
 // Writes header + float values as an LFBK (f32 payload). values must hold frames × cells × channels.
 LIBERA_RUNTIME_CORE_API auto write(const Header& header, const float* values, std::size_t count,
     std::vector<std::uint8_t>& out) -> Result;
+// Writes a Point Set LFBK: header (kind PointSet, dims = point count, 1, 1; channels kPointChannels) + 12 floats a
+// point + the primitives.
+LIBERA_RUNTIME_CORE_API auto writePoints(const Header& header, const float* values, std::size_t count, Primitive primitive,
+    const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out) -> Result;
 // The frame pair and blend weight for effect time t (loop wraps, otherwise holds the last frame).
 LIBERA_RUNTIME_CORE_API void frameAt(const Header& header, double time, std::uint32_t& first, std::uint32_t& second,
     double& blend) noexcept;

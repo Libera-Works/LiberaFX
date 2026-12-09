@@ -50,9 +50,10 @@ public sealed partial class GraphWorkspaceViewModel
         Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey) is { } project ? Path.Combine(project, "Baked") : null;
 
     public bool CanBakeField(GraphNodeViewModel? node) =>
-        node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value is WorldFieldTable.SimulationKind or WorldFieldTable.SdfKind;
+        node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value is WorldFieldTable.SimulationKind or WorldFieldTable.SdfKind or PointSetTable.OutputKind;
 
     private static bool IsSdf(GraphNodeViewModel node) => node.Definition.Kind.Value == WorldFieldTable.SdfKind;
+    private static bool IsPointSet(GraphNodeViewModel node) => node.Definition.Kind.Value == PointSetTable.OutputKind;
 
     // The saved project's folder: an SDF Field's Bake from mesh file is relative to it.
     private string? ProjectFolder() => Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey);
@@ -61,11 +62,14 @@ public sealed partial class GraphWorkspaceViewModel
     public string FieldBakeStatus(GraphNodeViewModel node)
     {
         if (!CanBakeField(node) || CreateCurrentSnapshot().Nodes.FirstOrDefault(item => item.Id == node.Id) is not { } snapshot ||
-            snapshot.Parameters?.FirstOrDefault(item => item.Id == "bakedData")?.Value.GetString() is not { Length: > 0 } text)
+            snapshot.Parameters?.FirstOrDefault(item => item.Id == (IsPointSet(node) ? "frozenData" : "bakedData"))?.Value.GetString() is not { Length: > 0 } text)
             return string.Empty;
         try
         {
             var header = BakeFile.Read(Convert.FromBase64String(text)).Header;
+            if (IsPointSet(node))
+                return LocalizationService.Shared.Get(PointSetBaker.IsStale(CreateSnapshot(), snapshot) ? "Editor.Bake.PointSetStale" : "Editor.Bake.PointSetReady",
+                    header.Dims[0]);
             if (IsSdf(node))
                 return LocalizationService.Shared.Get(SdfBaker.IsStale(CreateSnapshot(), snapshot, ProjectFolder()) ? "Editor.Bake.SdfStale" : "Editor.Bake.SdfReady",
                     $"{string.Join("×", header.Dims)}");
@@ -81,9 +85,16 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Bakes the field with the settings on its node and turns Play Baked on, as one undoable edit.</summary>
     public async Task BakeFieldAsync(GraphNodeViewModel node)
     {
-        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field or an SDF Field to bake.");
+        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field, an SDF Field or a Point Set Output to bake.");
         var snapshot = CreateCurrentSnapshot().Nodes.Single(item => item.Id == node.Id);
         var root = CreateSnapshot();
+        if (IsPointSet(node))
+        {
+            var library = PreviewNativeLibrary.ResolveLibraryPath();
+            var frozen = await Task.Run(() => PointSetBaker.Freeze(root, snapshot, library));
+            ApplyFieldBake(node.Id, frozen, "Editor.Bake.PointSetHistory");
+            return;
+        }
         if (IsSdf(node))
         {
             var folder = ProjectFolder();
@@ -100,7 +111,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Removes the baked data and plays the live solver again.</summary>
     public void ClearFieldBake(GraphNodeViewModel node)
     {
-        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field or an SDF Field.");
+        if (!CanBakeField(node)) throw new InvalidOperationException("Select a Simulation Field, an SDF Field or a Point Set Output.");
         ApplyFieldBake(node.Id, null, "Editor.Bake.ClearHistory");
     }
 
@@ -112,7 +123,9 @@ public sealed partial class GraphWorkspaceViewModel
         {
             Nodes = current.Nodes.Select(item => item.Id != id ? item : item with
             {
-                Parameters = item.Kind.Value == WorldFieldTable.SdfKind ? SdfBaker.BakedParameters(item, bytes) : FieldBaker.BakedParameters(item, bytes)
+                Parameters = item.Kind.Value == WorldFieldTable.SdfKind ? SdfBaker.BakedParameters(item, bytes)
+                    : item.Kind.Value == PointSetTable.OutputKind ? PointSetBaker.FrozenParameters(item, bytes)
+                    : FieldBaker.BakedParameters(item, bytes)
             }).ToArray()
         };
         var after = ReplaceGraph(before, _graphPath, 0, updated);

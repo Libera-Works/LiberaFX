@@ -83,6 +83,9 @@ graph or assuming hidden behavior.
     through `previous` into `shapes`) it bakes the shapes or `bakeMesh` (OBJ) into
     a distance grid and sets `source` = 1; GPU `collide("<sdf>:position", …)`
     also works on SDF Fields.
+    On a Point Set Output (Attribute graph) it freezes the set as built at 0 s
+    into `frozenData` and sets `useFrozen`; the package then carries the points
+    instead of the source. Curves and engine-fed sets cannot be frozen.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.

@@ -21,9 +21,11 @@
     <Compile Include="..\..\Services\Bake\PngWriter.cs" Link="Services\Bake\PngWriter.cs" />
     <Compile Include="..\..\Services\Bake\SdfBaker.cs" Link="Services\Bake\SdfBaker.cs" />
     <Compile Include="..\..\Services\Bake\MeshDistance.cs" Link="Services\Bake\MeshDistance.cs" />
+    <Compile Include="..\..\Services\Bake\PointSetBaker.cs" Link="Services\Bake\PointSetBaker.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuSdfCollide.cs" Link="Services\GpuSdfCollide.cs" />
     <Compile Include="..\..\Services\Gpu\GpuPointSetBinding.cs" Link="Services\GpuPointSetBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />

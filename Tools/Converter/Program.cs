@@ -139,7 +139,7 @@ internal static class Converter
     // to the ones saved on the node (Bake Seconds, Bake Frames per Second, Bake Loops).
     private static async Task<int> BakeAsync(string input, string output, string[] options)
     {
-        string? field = null, native = null, flowMap = null, sdf = null;
+        string? field = null, native = null, flowMap = null, sdf = null, pointSet = null;
         double? seconds = null;
         int? fps = null;
         bool? loop = null;
@@ -152,6 +152,7 @@ internal static class Converter
                 case "--field": field = Next(); break;
                 case "--flow-map": flowMap = Next(); break;
                 case "--sdf": sdf = Next(); break;
+                case "--point-set": pointSet = Next(); break;
                 case "--seconds": seconds = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--fps": fps = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--loop": loop = true; break;
@@ -160,13 +161,25 @@ internal static class Converter
                 default: Usage(Console.Error); return 2;
             }
         }
-        if (new[] { field, flowMap, sdf }.Count(item => item is not null) != 1)
-            throw new InvalidDataException("bake needs one of --field <Simulation Field name>, --flow-map <Flow Map Field node name> or --sdf <SDF Field name>.");
+        if (new[] { field, flowMap, sdf, pointSet }.Count(item => item is not null) != 1)
+            throw new InvalidDataException("bake needs one of --field <Simulation Field name>, --flow-map <Flow Map Field node name>, --sdf <SDF Field name> or --point-set <Point Set name>.");
         if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");
         native ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
             : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so");
         await using var stream = File.OpenRead(input);
         var project = await ProjectDocumentReader.LoadAsync(stream);
+        if (pointSet is not null)
+        {
+            var attributeGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Attribute)?.ChildGraph;
+            var outputNode = attributeGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.OutputKind &&
+                node.Parameters?.FirstOrDefault(item => item.Id == "name")?.Value.GetString()?.Trim() == pointSet)
+                ?? throw new InvalidDataException($"No Point Set Output named '{pointSet}'.");
+            var frozen = LiberaFx.Services.Bake.PointSetBaker.Freeze(project.Graph, outputNode, native);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+            await File.WriteAllBytesAsync(output, frozen);
+            Console.WriteLine($"{input} [{pointSet}] -> {output} ({frozen.Length} bytes)");
+            return 0;
+        }
         if (sdf is not null)
         {
             var fieldGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Field)?.ChildGraph;
@@ -211,6 +224,7 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --point-set <Point Set name> [--native <library>] [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("Optimize: precompile supported CPU kernels from an existing package; use the matching updated native runtime.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");

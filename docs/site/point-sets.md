@@ -221,6 +221,16 @@ Positions are world positions; colors are optional, one a point. The points have
 * **Skeletal Mesh** names a skinned mesh. The effect follows the pose of a skinned mesh showing that asset: in Unreal a Skeletal or Poseable Mesh component on the effect's actor; in Unity a Skinned Mesh Renderer on the effect's object or its children; in Godot a MeshInstance3D with a skeleton (looked for under the player's parent first, then in the whole scene). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unreal morph targets, Unity and Godot blend shapes) are followed too: their weights move the points before skinning. Sampling by area and weights use the reference pose.
 * Meshes without CPU access in a built game: Unreal and Unity bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset) so the built game does not need to read it.
 
+## Freeze a Point Set
+
+A Point Set whose points are expensive to build (a detailed Procedural Model, Point Attributes over many points) can be frozen. Select its **Point Set Output** and press **Bake** in Node Properties. The editor builds the set as it is at 0 s and stores the result in the node: positions, normals, colours after Point Attributes, uv0 and the triangles or lines. **Use Frozen** turns on, and the package then carries those points instead of the source, so the set costs nothing to build in the game. It also plays the same in every engine.
+
+* The status line says when the frozen points are out of date because the Point Set graph changed since. Press **Bake** again.
+* **Clear Bake** turns Use Frozen off and goes back to the live source. The frozen data stays in the node until you bake again.
+* Curves stay live, because they are already cheap. Points from the engine (Engine Mesh, Skeletal Mesh, Engine Spline, External Points) cannot be frozen in the editor.
+* Your own Point Attributes beyond colour are not frozen. A set that needs them stays live.
+* CLI: `LiberaFxConverter bake <project> <out.lfxbake> --point-set <name>`. MCP: `libera_field_bake` with the Point Set Output node.
+
 ## Troubleshooting
 
 * **"Connect a Procedural Model or an Engine Mesh…" in the status bar when you double-click:** the Point Set Output has no Procedural Model, Engine Mesh or Skeletal Mesh wired into **Source** (Particle Points and Topology Points have no viewer).

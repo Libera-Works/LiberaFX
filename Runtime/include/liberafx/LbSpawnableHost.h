@@ -282,6 +282,9 @@ public:
         std::uint32_t count) noexcept;
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
     std::vector<std::string> pointSetPointSlots() const;
+    // #110: the root effect's Point Set `index` in the frozen layout (CpuParticleWorld::freezePointSet).
+    Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
+        std::uint8_t& primitive) const;
     Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;

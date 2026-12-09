@@ -29,6 +29,21 @@
       "displayNameKey": "PointSet.Name",
       "type": "string",
       "defaultValue": "Mesh"
+    },
+    {
+      "id": "useFrozen",
+      "name": "Use Frozen",
+      "displayNameKey": "PointSet.UseFrozen",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "frozenData",
+      "name": "Frozen data",
+      "displayNameKey": "PointSet.FrozenData",
+      "type": "bakedData",
+      "defaultValue": "",
+      "hidden": true
     }
   ]
 }

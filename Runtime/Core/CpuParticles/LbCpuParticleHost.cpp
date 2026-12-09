@@ -22,6 +22,15 @@ auto SpawnableHost::sampleWorldField(std::size_t field, const double* positions,
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
+auto SpawnableHost::freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
+    std::uint8_t& primitive) const -> Result
+{
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (!impl_->cpuParticles) return Result::InvalidHandle;
+    try { return impl_->cpuParticles->freezePointSet(index, points, indices, primitive); }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
 auto SpawnableHost::cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const -> Result
 {
     if (impl_->operationActive) return Result::Busy;
