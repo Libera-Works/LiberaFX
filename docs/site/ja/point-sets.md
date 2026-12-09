@@ -32,7 +32,7 @@ title: Point Set
 | **パーティクルの点**（Particle Points） | このエフェクト内の CPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。 |
 | **Topology Points** | ◆ トポロジーの線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
 
-Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。**Point Set Output** が Point Set に名前（ファイル内で重複不可）を付け、ほかのグラフはその名前で参照します。
+Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。World Field や World Topology と同じく、上から下へ流れるカードの画面です。上に元、間に必要なら **Point Attributes**（点ごとの色）と **Point Set Weight**、下に **Point Set Output** を置きます。Output が Point Set に名前（ファイル内で重複不可）を付け、ほかのグラフはその名前で参照します。
 
 | ルート | Point Set を読むもの |
 | --- | --- |
@@ -44,7 +44,7 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 ## 1. サンプルを開く（1 分）
 
 1. `Assets/Samples/CpuMeshSurface.lfxproj` を開き、**ファイル → 名前を付けて保存** で自分用のコピーを作ります。
-2. **Attribute Graph** カードを開きます。**Procedural Model**（球）が **Point Set Output**「**Sphere**」につながっています。
+2. **Attribute Graph** カードを開きます。**Procedural Model**（球）のカードには点と三角形の数が出ていて、その下の **Point Set Output**「**Sphere**」のカードに流れます。Output カードには点のサムネイルとタグが出ます。カードをつなぐには、カード下の点から別のカードへドラッグします。空いているところを右クリックするとカードを追加できます。
 
 [![Attribute Graph：プロシージャルの球を Point Set Output「Sphere」へつないだ例](../images/editor/point-set-attribute-graph-ja.png)](../images/editor/point-set-attribute-graph-ja.png)
 
@@ -52,7 +52,7 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 
 ## 2. 点を確かめる（1 分）
 
-**Point Set Output** をダブルクリックします。Point Set ビューアーは、左に点の 3D 表示、右に全点の値の表を出します。**表示** で **点** と **三角形** を切り替え、**時刻 (秒)** でアニメーションする Procedural Model のその時刻の形を表示します。上の行には点と三角形の数、表面積が出ます。表の行を選ぶと、その点が 3D 表示で強調されます。
+**Point Set Output** のカードをダブルクリックします。Point Set ビューアーは、左に点の 3D 表示、右に全点の値の表を出します。**表示** で **点** と **三角形** を切り替え、**時刻 (秒)** でアニメーションする Procedural Model のその時刻の形を表示します。上の行には点と三角形の数、表面積が出ます。表の行を選ぶと、その点が 3D 表示で強調されます。
 
 ビューアーが開くのは、Procedural Model・Engine Mesh・Skeletal Mesh（基本ポーズ）のときです。パーティクルの点と Topology Points はエフェクトの実行中にしか存在しないので、ビューアーはありません。
 
@@ -81,11 +81,22 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 
 Point Set ビューアーには **Weight** 列が出ます（エンジンのスキンが必要なボーングループを除く）。すべての重みが 0 のときは重みなしと同じに選ぶので、エフェクトは出続けます。Skeletal Mesh は基本ポーズの値で重みを決めます。
 
+### 点に色を付ける
+
+**Point Attributes** は、小さなグラフで各点に色を付けます。計算は Point Set を作るときに 1 回だけです。`Assets/Samples/CpuPointAttributes.lfxproj` を開きます。
+
+1. Attribute Graph は、球 → **Point Attributes** → **Point Set Weight** → **Point Set Output**「**Patches**」と流れます。
+2. Point Attributes カードの **グラフを編集** を押します。**Point Noise**（点の位置から作るなめらかなノイズ、0〜1）を赤と緑に、青とアルファは 1 にして、**Color** につないでいます。
+3. Point Set Weight が赤が 0.55 以上の点だけを残すので（色・X / R / U・Low = High = 0.55）、火花は明るいまだらの上だけに生まれます。Spawn ステージは点の **色** をパーティクルの色につないでいます。
+4. ノイズの **Seed** や **Frequency** を変えて再生すると、模様が動きます。Output カードをダブルクリックすると、色の付いた点をビューアーで確認できます。
+
+Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、パーティクルの点と Topology Points では毎フレーム計算し直します。
+
 ## 4. さらに：Field と Topology（1 分）
 
 `Assets/Samples/CpuPointSetFieldTopology.lfxproj` を開きます。4 つのグラフを順につないだサンプルです。
 
-1. **Attribute Graph**：トーラスを Point Set「**Torus**」にし、`Libera.Seeds` タグを付けます（Point Set Output を選び、グラフ右上の **タグ**）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
+1. **Attribute Graph**：トーラスを Point Set「**Torus**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
 2. **World Field**：**Seeds**（**Collect Libera Particles**）がエフェクトから 3 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
 3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの **リボン描画** がそれを描きます。
 4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、格子に沿って生まれます。

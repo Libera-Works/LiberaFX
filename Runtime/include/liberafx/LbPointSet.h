@@ -137,6 +137,11 @@ public:
     // Takes `other`'s weights when both share one geometry (a skinned set's new pose keeps its weights).
     bool shareWeights(const PointSet& other) noexcept;
     bool weighted() const noexcept { return weights_ != nullptr; }
+    // #106 Point Attributes: replaces the Color column with `count` RGBA values (count must equal the point count)
+    // until the next configure, without touching the shared geometry (a new pose keeps them through shareColors).
+    Result setColors(const float* rgba, std::uint32_t count) noexcept;
+    bool shareColors(const PointSet& other) noexcept;
+    bool recolored() const noexcept { return colors_ != nullptr; }
 
     // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
     // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead.
@@ -183,6 +188,7 @@ private:
     };
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     std::shared_ptr<const Weights> weights_;
+    std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph

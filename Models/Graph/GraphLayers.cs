@@ -93,7 +93,10 @@ public static class GraphLayers
             var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
-            if (node.Kind == AttributeKind) return GraphLayer.Attribute;
+            // A Point Attributes card's value graph (#106) is an ordinary node canvas, like a Custom Topology's.
+            if (node.Kind == AttributeKind)
+                return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
+                    ? GraphLayer.Effect : GraphLayer.Attribute;
             if (node.Kind == TopologyKind || node.Kind == ParticleTopologyKind)
             {
                 // A Custom Topology's rule graph inside it is an ordinary node canvas.

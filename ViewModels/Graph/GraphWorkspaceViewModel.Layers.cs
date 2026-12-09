@@ -212,10 +212,10 @@ public sealed partial class GraphWorkspaceViewModel
         return _graphPath.Count == parentPath.Count + 2 && _graphPath[^1] == container.Id;
     }
 
-    // World Field, World Topology and particle Topology Graphs show the top-to-bottom flow view;
-    // the Attribute Graph is an ordinary node canvas.
+    // World Field, World Topology, the Attribute Graph (#106) and particle Topology Graphs show the
+    // top-to-bottom card flow; the graph inside a card (Custom Topology, Point Attributes) is a node canvas.
     public bool IsLayerFlow => ReferenceEquals(_document, this) && !IsInlineWorkspace && _navigationSpecializedNode is null &&
-        CurrentLayer is GraphLayer.Field or GraphLayer.Topology;
+        CurrentLayer is GraphLayer.Field or GraphLayer.Topology or GraphLayer.Attribute;
 
     public bool IsParticleTopologyGraph => GraphLayers.IsParticleTopologyPath(_document._rootSnapshot, _document._graphPath);
 
@@ -286,6 +286,24 @@ public sealed partial class GraphWorkspaceViewModel
         TopologyLayer.Names(IsTopologyLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 
     // Point Sets (point-sets-attributes.md): the Point Set Outputs of the Attribute Graph.
+    // The root Attribute card's list (#106): each Point Set Output's name and its source node (null when unwired).
+    public IReadOnlyList<(string Name, GraphNodeSnapshot? Source)> PointSetSources()
+    {
+        var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        var list = new List<(string, GraphNodeSnapshot?)>();
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.OutputKind))
+        {
+            var name = LiberaFx.Services.Compilation.PointSetTable.EffectiveValue(output, "name").GetString()?.Trim() ?? "";
+            if (name.Length == 0) continue;
+            GraphNodeSnapshot? source = null;
+            try { source = LiberaFx.Services.Compilation.PointSetTable.Source(graph, output.Id)?.Source; }
+            catch (InvalidDataException) { }
+            list.Add((name, source));
+        }
+        return list;
+    }
+
     public IReadOnlyList<string> PointSetNames() =>
         LiberaFx.Services.Compilation.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 

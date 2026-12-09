@@ -10,6 +10,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -155,11 +156,28 @@ internal static class GraphLayerTests
             graph.ShowRootOverview();
             Pump(window);
             Require(overview.IsVisible && graph.IsRootGraph && graph.Breadcrumbs.Count == 1, "The document crumb returns to the cards.");
-            // The Attribute Graph is an ordinary node canvas, not the top-to-bottom layer flow.
+            // #106: the Attribute Graph is the top-to-bottom card flow, like World Field and World Topology.
             new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
-            Require(graph.IsAttributeLayer && !graph.IsLayerFlow && graph.HasLayer(GraphLayer.Attribute) &&
-                graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer, "Edit Graph opens the Attribute Graph as a node canvas.");
+            Require(graph.IsAttributeLayer && graph.IsLayerFlow && graph.HasLayer(GraphLayer.Attribute) &&
+                graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer, "Edit Graph opens the Attribute Graph as a card flow.");
+            // A Point Attributes card holds a per-point graph: a node canvas with Point Set Point, which is refused outside it.
+            var attributesCard = graph.CreateNode(new GraphNodeKind(PointSetTable.AttributesKind), 0, 0);
+            Pump(window);
+            var flow = view.GetVisualDescendants().OfType<LayerFlowView>().Single();
+            Require(flow.IsVisible && flow.GetVisualDescendants().OfType<Button>().Any(button =>
+                    button.Content as string == LocalizationService.Shared.Get("Cpu.RenderGraph.Open")),
+                "The Point Attributes card shows Edit Graph.");
+            var refused = false;
+            try { graph.CreateNode(new GraphNodeKind(PointAttributeCompilation.PointKind), 0, 0); }
+            catch (InvalidOperationException) { refused = true; }
+            Require(refused, "Point Set Point is refused outside a Point Attributes card.");
+            graph.EnterGraph(attributesCard);
+            Pump(window);
+            Require(!graph.IsLayerFlow && graph.Nodes.Any(node => node.Definition.Kind.Value == PointAttributeCompilation.PointKind) &&
+                graph.Nodes.Any(node => node.Definition.Kind.Value == PointAttributeCompilation.NoiseKind),
+                "Edit Graph opens the per-point graph as a node canvas with Point Set Point and Point Noise.");
+            graph.CreateNode(new GraphNodeKind(PointAttributeCompilation.NoiseKind), 200, 400);
             graph.ShowRootOverview();
             Pump(window);
             new ButtonAutomationPeer(buttons[3]).GetProvider<IInvokeProvider>()!.Invoke();

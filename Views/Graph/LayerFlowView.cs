@@ -16,15 +16,18 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
-// World Field, World Topology and a particle's Topology Graph shown as nodes that flow
-// from top to bottom: sources at the top, what they feed below. It is a view of the
-// current graph level; every edit goes through the workspace (undo, Inspector).
-public sealed class LayerFlowView : UserControl
+// World Field, World Topology, the Attribute Graph (#106) and a particle's Topology Graph shown as
+// nodes that flow from top to bottom: sources at the top, what they feed below. It is a view of the
+// current graph level; every edit goes through the workspace (undo, Inspector). Node positions are
+// not used: the flow is laid out from the wires, so older graphs need no conversion.
+public sealed partial class LayerFlowView : UserControl
 {
     private const double CardWidth = 220;
-    private const double CardHeight = 92;
+    // Attribute cards are taller: they show counts, the Output's thumbnail and its tags.
+    private double CardHeight => _graph?.IsAttributeLayer == true ? 124 : 92;
     private const double ColumnSpacing = 260;
     private const double RowSpacing = 140;
+    private const double AttributeRowSpacing = 172;
     private const double DropMargin = 16;
     private const double Margin0 = 40;
 
@@ -127,6 +130,7 @@ public sealed class LayerFlowView : UserControl
             _graph.PropertyChanged -= OnGraphChanged;
             _graph.History.StateChanged -= OnHistoryChanged;
             LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
+            Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
         }
         _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
         if (_graph is null) return;
@@ -135,7 +139,11 @@ public sealed class LayerFlowView : UserControl
         _graph.PropertyChanged += OnGraphChanged;
         _graph.History.StateChanged += OnHistoryChanged;
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
+        Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
     }
+
+    // Point counts arrive on a worker thread.
+    private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(QueueRefresh);
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
     private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
@@ -156,7 +164,8 @@ public sealed class LayerFlowView : UserControl
     }
 
     // Rank = longest path from a node without inputs; order within a rank follows the canvas position.
-    internal static Dictionary<Guid, Point> Layout(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionViewModel> connections)
+    internal static Dictionary<Guid, Point> Layout(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionViewModel> connections,
+        double rowSpacing = RowSpacing)
     {
         var parents = nodes.ToDictionary(node => node.Id, _ => new List<Guid>());
         foreach (var edge in connections)
@@ -176,7 +185,7 @@ public sealed class LayerFlowView : UserControl
         {
             var column = 0;
             foreach (var node in row.OrderBy(node => node.X).ThenBy(node => node.Y))
-                result[node.Id] = new Point(Margin0 + column++ * ColumnSpacing, Margin0 + row.Key * RowSpacing);
+                result[node.Id] = new Point(Margin0 + column++ * ColumnSpacing, Margin0 + row.Key * rowSpacing);
         }
         return result;
     }
@@ -186,13 +195,16 @@ public sealed class LayerFlowView : UserControl
         if (_graph is not { IsLayerFlow: true } graph) { _canvas.Children.Clear(); return; }
         var text = LocalizationService.Shared;
         _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")
-            : graph.IsFieldLayer ? text.Get("Layers.Field") : text.Get("Layers.Topology");
+            : graph.IsFieldLayer ? text.Get("Layers.Field") : graph.IsAttributeLayer ? text.Get("Layers.Attribute") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
-            : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : text.Get("Layers.FlowHint.Topology");
+            : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
+            : text.Get("Layers.FlowHint.Topology");
 
         _canvas.Children.Clear();
         _positions.Clear();
-        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections)) _positions[id] = point;
+        var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
+        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? AttributeRowSpacing : RowSpacing))
+            _positions[id] = point;
         var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
         var height = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
         _canvas.Width = Math.Max(width, 600);
@@ -217,7 +229,7 @@ public sealed class LayerFlowView : UserControl
             _canvas.Children.Add(hit);
         }
         foreach (var node in graph.Nodes)
-            if (_positions.TryGetValue(node.Id, out var point)) _canvas.Children.Add(Card(graph, node, point));
+            if (_positions.TryGetValue(node.Id, out var point)) _canvas.Children.Add(Card(graph, node, point, snapshot));
         if (graph.Nodes.Count == 0)
         {
             var empty = new TextBlock { Text = text.Get("Layers.FlowEmpty"), Foreground = ThemeBrush("EffectMutedForegroundBrush") };
@@ -239,18 +251,20 @@ public sealed class LayerFlowView : UserControl
         return new Path { Data = geometry, Stroke = brush, StrokeThickness = thickness };
     }
 
-    private Control Card(GraphWorkspaceViewModel graph, GraphNodeViewModel node, Point point)
+    private Control Card(GraphWorkspaceViewModel graph, GraphNodeViewModel node, Point point, GraphSnapshot? snapshot)
     {
         var selected = graph.SelectedNodes.Contains(node);
         var body = new StackPanel { Spacing = 4 };
         body.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        // A Custom Topology owns a rule graph: its card opens it.
-        if (node.Definition.Kind == TopologyLayer.CustomKind)
+        // A Custom Topology or Point Attributes card owns a value graph: its card opens it.
+        if (node.Definition.RenderGraph is not null)
         {
             var edit = new Button { Content = LocalizationService.Shared.Get("Cpu.RenderGraph.Open"), Padding = new Thickness(8, 2) };
             edit.Click += (_, e) => { graph.EnterGraph(node); e.Handled = true; };
             body.Children.Add(edit);
+            if (snapshot is not null) AddAttributeDetails(graph, node, snapshot, body);
         }
+        else if (snapshot is not null) AddAttributeDetails(graph, node, snapshot, body);
         else if (Summary(graph, node) is { Length: > 0 } summary)
             body.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, MaxHeight = 40,
                 Foreground = ThemeBrush("EffectMutedForegroundBrush") });
@@ -277,6 +291,9 @@ public sealed class LayerFlowView : UserControl
             else graph.SelectNode(node);
             Focus();
             e.Handled = true;
+            // A double click on a Point Set Output opens its viewer (#106).
+            if (e.ClickCount == 2 && node.Definition.Kind.Value == Services.Compilation.PointSetTable.OutputKind)
+                PointSets.PointSetViewerLauncher.Open(this, node);
         };
         var host = new Canvas { Width = CardWidth, Height = CardHeight + 12 };
         host.Children.Add(card);
@@ -466,6 +483,14 @@ public sealed class LayerFlowView : UserControl
         var menu = new MenuFlyout();
         menu.Items.Add(add);
         menu.Items.Add(new Separator());
+        // Tags of a Field or a Point Set Output (#106: also on the Output card).
+        if (graph.SelectedNodes.Count == 1 && (graph.IsFieldLayer || graph.IsAttributeLayer))
+        {
+            var selected = graph.SelectedNodes[0];
+            var tags = new MenuItem { Header = text.Get("Layers.Card.Tags"), IsEnabled = editable };
+            tags.Click += (_, _) => ShowTags(graph, selected, _canvas);
+            menu.Items.Add(tags);
+        }
         menu.Items.Add(delete);
         menu.Items.Add(copy);
         menu.Items.Add(paste);

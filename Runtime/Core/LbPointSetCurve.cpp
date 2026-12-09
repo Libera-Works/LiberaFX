@@ -211,6 +211,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         pose_.reset();
         morphWeights_.reset();
         weights_.reset();
+        colors_.reset();
         for (auto k = 0u; k < count; ++k) {
             CurveFrame frame;
             const auto last = !closed && k == count - 1;

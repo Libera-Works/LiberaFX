@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 344 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 347 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -62,7 +62,8 @@ This reference covers 344 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Sets (9)](#family-group-point-sets)
+  - [Point Attributes (2)](#family-group-point-attributes)
+  - [Point Sets (10)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3437,8 +3438,39 @@ This reference covers 344 built-in authoring definitions. Some typed variants ar
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
 
+<span id="family-group-point-attributes"></span>
+### Point Attributes
+
+<span id="node-pointsetnoise"></span>
+#### Point Noise
+
+`PointSetNoise` — A soft 3D noise of the point's position, from 0 to 1 (the same noise as the Procedural Field). Frequency is how many bumps a metre; Octaves adds finer detail; change Seed for another pattern. Only inside a Point Attributes card.
+
+- **Inputs:** None
+- **Outputs:** Value (0 to 1) `value`: `Float`
+- **Settings and defaults:**
+  - Frequency (per metre) `frequency` (`float`): `1`
+  - Octaves (1 to 8) `octaves` (`int`): `3`
+  - Seed `seed` (`int`): `0`
+
+<span id="node-pointsetpoint"></span>
+#### Point Set Point
+
+`PointSetPoint` — The point a Point Attributes graph is running for: its Position, Normal and Color, its UV0 (U, V), its Index and the point Count, and Fraction = Index / (Count - 1). Only inside a Point Attributes card.
+
+- **Inputs:** None
+- **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Color `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction (index / (count - 1)) `fraction`: `Float`
+
 <span id="family-group-point-sets"></span>
 ### Point Sets
+
+<span id="node-pointsetattributes"></span>
+#### Point Attributes
+
+`PointSetAttributes` — Computes each point's Color with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. On a Skeletal Mesh the colours come from the reference pose.
+
+- **Inputs:** Source `value`: `Model`
+- **Outputs:** Points `points`: `Model`
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh

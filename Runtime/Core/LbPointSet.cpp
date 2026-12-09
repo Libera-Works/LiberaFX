@@ -102,6 +102,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         pose_.reset();
         morphWeights_.reset();
         weights_.reset();
+        colors_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -138,7 +139,8 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             if (bones)
                 for (auto lane = 0u; lane < 4; ++lane)
                     value += grouped[g.bones[i * 4 + lane]] ? g.weights[i * 4 + lane] : 0.0f;
-            else value = column->values[i * column->width + weighting.lane];
+            else value = (colors_ && weighting.attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column->values)
+                [i * column->width + weighting.lane];
             point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
                                                        : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
             weights->points += point[i];
@@ -163,6 +165,23 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
 auto PointSet::shareWeights(const PointSet& other) noexcept -> bool {
     if (other.geometry_ != geometry_ || !other.weights_) return false;
     weights_ = other.weights_;
+    return true;
+}
+
+auto PointSet::setColors(const float* rgba, std::uint32_t count) noexcept -> Result {
+    if (count != geometry_->points || (count && !rgba)) return Result::InvalidArgument;
+    if (!std::all_of(rgba, rgba + std::size_t{count} * 4, [](float value) { return std::isfinite(value); }))
+        return Result::NonFinite;
+    try {
+        colors_ = std::make_shared<const std::vector<float>>(rgba, rgba + std::size_t{count} * 4);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::shareColors(const PointSet& other) noexcept -> bool {
+    if (other.geometry_ != geometry_ || !other.colors_) return false;
+    colors_ = other.colors_;
     return true;
 }
 
@@ -240,7 +259,8 @@ auto PointSet::setPose(const float* matrices, std::uint32_t boneCount) noexcept 
 // One point's attribute, skinned when the set is (Position as a point, Normal and Tangent as directions).
 void PointSet::corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept {
     const auto& column = geometry_->columns[attribute];
-    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = column.values[std::size_t{point} * column.width + lane];
+    const auto& values = colors_ && attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column.values;
+    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = values[std::size_t{point} * column.width + lane];
     // Morphs first (rest space): Position and Normal move by sum(weight * delta).
     if (geometry_->morphCount && morphWeights_ && attribute <= static_cast<std::uint32_t>(Attribute::Normal)) {
         const auto points = std::size_t{geometry_->points};
@@ -386,7 +406,8 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[1] = static_cast<std::uint32_t>(g.triangles.size());
     for (auto column = 0u; column < 6; ++column) {
         header[2 + column] = offset();
-        for (const auto value : g.columns[column].values) out.push_back(bits(value));
+        const auto& values = colors_ && column == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : g.columns[column].values;
+        for (const auto value : values) out.push_back(bits(value));
     }
     header[8] = offset();
     for (const auto& triangle : g.triangles) out.insert(out.end(), triangle.begin(), triangle.end());

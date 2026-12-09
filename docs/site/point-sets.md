@@ -32,7 +32,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Particle Points** | The live particles of a CPU particle system in this effect, without triangles. Readers see the previous frame. |
 | **Topology Points** | The lines of a ◆ topology: every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
 
-Point Sets live in the **Attribute Graph**, one of the cards of a new document. A **Point Set Output** gives a Point Set its name, which must be unique in the file. Other graphs refer to it by that name:
+Point Sets live in the **Attribute Graph**, one of the cards of a new document. Like World Field and World Topology, it is a flow of cards from top to bottom: a source at the top, then optional **Point Attributes** (a colour for every point) and **Point Set Weight**, then a **Point Set Output** at the bottom. The Output gives the Point Set its name, which must be unique in the file. Other graphs refer to it by that name:
 
 | Route | What reads the Point Set |
 | --- | --- |
@@ -44,7 +44,7 @@ Point Sets live in the **Attribute Graph**, one of the cards of a new document. 
 ## 1. Open the sample (1 minute)
 
 1. Open `Assets/Samples/CpuMeshSurface.lfxproj`, then **File → Save As** to keep your own copy.
-2. Open the **Attribute Graph** card. A **Procedural Model** (a sphere) is wired into a **Point Set Output** named **Sphere**.
+2. Open the **Attribute Graph** card. The **Procedural Model** card (a sphere) shows its point and triangle counts, and flows into the **Point Set Output** card named **Sphere**, which shows a thumbnail of the points and its tags. To connect two cards, drag from the dot at the bottom of one to the other; right-click empty space to add a card.
 
 [![The Attribute Graph: a procedural sphere wired into a Point Set Output named Sphere](images/editor/point-set-attribute-graph-en.png)](images/editor/point-set-attribute-graph-en.png)
 
@@ -52,7 +52,7 @@ Any Procedural Model works: change the sphere to a torus or a knot in its editor
 
 ## 2. Look at the points (1 minute)
 
-Double-click the **Point Set Output**. The Point Set viewer shows the points in 3D on the left and every point's values in a table on the right. **Show** switches between **Points** and **Triangles**; **Time (s)** shows an animated Procedural Model at that time; the line at the top counts the points and triangles and gives the surface area. Selecting rows highlights those points in the 3D view.
+Double-click the **Point Set Output** card. The Point Set viewer shows the points in 3D on the left and every point's values in a table on the right. **Show** switches between **Points** and **Triangles**; **Time (s)** shows an animated Procedural Model at that time; the line at the top counts the points and triangles and gives the surface area. Selecting rows highlights those points in the 3D view.
 
 The viewer opens for a Procedural Model, an Engine Mesh or a Skeletal Mesh (in its reference pose). Particle Points and Topology Points exist only while the effect runs, so they have no viewer.
 
@@ -81,11 +81,22 @@ Put a **Point Set Weight** between the source and the **Point Set Output** (Sour
 
 The Point Set viewer then shows a **Weight** column (not for bone groups, which need the engine's skin). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
 
+### Colour the points
+
+**Point Attributes** gives every point a colour from a small graph, once when the Point Set is built. Open `Assets/Samples/CpuPointAttributes.lfxproj`:
+
+1. The Attribute Graph flows: a sphere → **Point Attributes** → **Point Set Weight** → **Point Set Output** **Patches**.
+2. Click **Edit Graph** on the Point Attributes card. **Point Noise** (a soft noise of the point's position, 0 to 1) goes into red and green, blue and alpha are 1, and the result is wired into **Color**.
+3. The Point Set Weight keeps the points whose red is at least 0.55 (Color, X / R / U, Low = High = 0.55), so the sparks are born only on the bright patches. The Spawn stage wires the point's **Color** into the particle's colour.
+4. Change the noise **Seed** or **Frequency** and play again: the patches move. Double-click the Output card to see the coloured points in the viewer.
+
+Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points they are computed again every frame.
+
 ## 4. Go further: Field and Topology (1 minute)
 
 Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:
 
-1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (select the Point Set Output, then **Tags** at the top right of the graph). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
+1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (the **Tags…** button on its Point Set Output card). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
 2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 units of the effect and, with **Remember what comes in**, keeps them.
 3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Ribbon Draw** at the root draws it.
 4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the lattice.

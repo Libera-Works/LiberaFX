@@ -144,7 +144,9 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 * **Effect Graph：** エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。
 * **Local Field：** フルイドなど、このエフェクトの中だけにある Field です。Spawnable Group からは、自分と親の Field が見えます。
 * **World Topology：** World Field から名前付きの点と線を作ります。Effect Graph の Ribbon Draw がそれを描きます。
-* **Attribute Graph：** Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Effect Graph の Point Set Sample が名前で参照して、そこから放出します。[形から出す（Point Set）](point-sets.md)を参照してください。
+* **Attribute Graph：** Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Effect Graph の Point Set Sample が名前で参照して、そこから放出します。[形から出す（Point Set）](point-sets.md)を参照してください。カードには Point Set ごとの名前と点の数が並びます。
+
+World Field・World Topology・Attribute Graph は、自由に置くノードの画面ではなく、上から下へ流れるカードの画面で開きます。順番はワイヤで決まるので、並べる手間はありません。中にグラフを持つカード（Custom Topology、Point Attributes）には **グラフを編集** ボタンがあります。
 
 カードの **グラフを編集** でそのグラフを開き、上部のパンくずでルートに戻ります。保存済みのドキュメントも同じカードで開きます。ルートの空いている場所をクリックすると、インスペクターに **エフェクトのタグ** と **Effect Warmup** の設定が表示されます。
 

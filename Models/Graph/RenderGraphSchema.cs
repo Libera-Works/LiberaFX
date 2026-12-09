@@ -20,10 +20,13 @@ public static class RenderGraphSchema
 
     public static bool IsContextNode(GraphNodeKind kind) =>
         kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind ||
-        Services.Compilation.CustomTopologyCompilation.IsContextNode(kind);
+        Services.Compilation.CustomTopologyCompilation.IsContextNode(kind) ||
+        Services.Compilation.PointAttributeCompilation.IsContextNode(kind);
 
     // Custom Topology (custom-topology-plan) owns a rule graph through the same contract machinery.
     private static bool IsTopologyRule(GraphNodeKind kind) => Services.Compilation.CustomTopologyCompilation.IsCustom(kind);
+    // Point Attributes (#106) owns a per-point value graph the same way.
+    private static bool IsPointRule(GraphNodeKind kind) => Services.Compilation.PointAttributeCompilation.IsOwner(kind);
 
     /// <summary>A renderer node that owns a mandatory Render Graph.</summary>
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RenderGraph is not null;
@@ -75,6 +78,7 @@ public static class RenderGraphSchema
     public static GraphSnapshot CreateDefault(GraphNodeKind rendererKind)
     {
         if (IsTopologyRule(rendererKind)) return Services.Compilation.CustomTopologyCompilation.CreateDefault(rendererKind);
+        if (IsPointRule(rendererKind)) return Services.Compilation.PointAttributeCompilation.CreateDefault(rendererKind);
         var renderer = GraphNodeDefinition.Find(rendererKind)
             ?? throw new InvalidDataException($"Unknown renderer '{rendererKind}'.");
         var contract = renderer.RenderGraph
@@ -181,17 +185,27 @@ public static class RenderGraphSchema
     private const string SignalError = "Signals are not available; a Render Graph is a pure per-view function.";
 
     /// <summary>Why a node kind cannot be placed here, or null. Shared by the editor and validation.</summary>
-    public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph, bool insideTopologyRule = false)
+    public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph, bool insideTopologyRule = false,
+        bool insidePointRule = false)
     {
         var definition = GraphNodeDefinition.Find(kind);
         var topologyContext = Services.Compilation.CustomTopologyCompilation.IsContextNode(kind);
+        var pointContext = Services.Compilation.PointAttributeCompilation.IsContextNode(kind);
         if (topologyContext && !insideTopologyRule)
         {
             return "Topology Point nodes can only be placed in a Custom Topology's graph.";
         }
+        if (pointContext && !insidePointRule)
+        {
+            return "Point Set Point and Point Noise can only be placed in a Point Attributes card's graph.";
+        }
         if (insideTopologyRule && IsContextNode(kind) && !topologyContext)
         {
             return "Render Graph nodes are not available in a Custom Topology; use Topology Point.";
+        }
+        if (insidePointRule && IsContextNode(kind) && !pointContext)
+        {
+            return "Render Graph nodes are not available in Point Attributes; use Point Set Point.";
         }
         if (definition?.RendererTarget == "Gpu")
         {

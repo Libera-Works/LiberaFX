@@ -98,7 +98,7 @@ public sealed partial class LiberaFxMcpTools
             () => EncodeGraph(activeGraph.Graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions));
 
     [McpServerTool(Name = "libera_graph_enter", Destructive = false, OpenWorld = false)]
-    [Description("Navigate into an existing editable Graph Group or Spawnable Group child graph. This changes editor navigation only; it creates no runtime instance.")]
+    [Description("Navigate into an existing editable child graph: a Graph Group, a Spawnable Group, a layer container (FieldLayer, TopologyLayer, AttributeLayer) or a card that owns a graph (Custom Topology, Point Attributes: its per-point value graph, with Point Set Point and Point Noise). This changes editor navigation only; it creates no runtime instance.")]
     public static async Task<string> EnterGraph(ActiveGraphProvider activeGraph,
         [Description("Group or Spawnable Group node GUID in the current graph.")] string nodeId) =>
         await ChatMcpExecution.InvokeAsync(() =>

@@ -86,6 +86,7 @@ internal static partial class PointSetCompilationTests
             EngineMesh(false, morph: true);
             WeightedSurface();
             ProceduralSpline();
+            PointAttributes();
             Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight, the Procedural Spline curve, its Uniform and Sweep picks, Sample Curve, Follow Curve, Engine Splines, External Points and the Curve Field passed.");
 
             // #105 Procedural Spline: a closed Catmull-Rom circle (radius 2, eight knots in the XZ plane) as the source.

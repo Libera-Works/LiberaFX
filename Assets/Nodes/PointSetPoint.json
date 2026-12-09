@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4a",
+  "namespace": "LiberaFx",
+  "kind": "PointSetPoint",
+  "name": "Point Set Point",
+  "displayNameKey": "PointSet.Node.Point",
+  "descriptionKey": "PointSet.Help.Point",
+  "group": "Point Attributes",
+  "groupNameKey": "PointSet.Attributes.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "PointSet.Attribute.Position", "portType": "FloatX3" },
+    { "id": "normal", "name": "Normal", "displayNameKey": "PointSet.Attribute.Normal", "portType": "FloatX3" },
+    { "id": "color", "name": "Color", "displayNameKey": "PointSet.Attribute.Color", "portType": "Color" },
+    { "id": "u", "name": "U", "displayNameKey": "PointSet.Point.U", "portType": "Float" },
+    { "id": "v", "name": "V", "displayNameKey": "PointSet.Point.V", "portType": "Float" },
+    { "id": "index", "name": "Index", "displayNameKey": "PointSet.Point.Index", "portType": "Float" },
+    { "id": "count", "name": "Count", "displayNameKey": "PointSet.Point.Count", "portType": "Float" },
+    { "id": "fraction", "name": "Fraction (index / (count - 1))", "displayNameKey": "PointSet.Point.Fraction", "portType": "Float" }
+  ]
+}

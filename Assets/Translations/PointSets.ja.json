@@ -103,5 +103,22 @@
   "PointSet.Slot": "スロット",
   "PointSet.SplineCount": "スプラインの最大数",
   "PointSet.Help.EngineSpline": "ゲームエンジンのスプラインを、スロットで受け取ります。エフェクトが決めるのはスロットの名前だけで、どのスプラインを入れるかはゲーム側の Libera コンポーネントが決めます（指定がなければ、同じアクターやノードにあるスプラインを順に使います）。Unreal は Spline Component、Unity は Spline Container（com.unity.splines）、Godot は Path3D です。スプラインの最大数の分だけ曲線を確保します。1 本目は Point Set の名前のまま、2 本目からは 名前#1、名前#2 … です。エンジンはスプラインが変わるたびに送り直すので、動くスプラインにも対応します。届くまでは Point Set は空です。",
-  "PointSet.Help.ExternalPoints": "ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。"
+  "PointSet.Help.ExternalPoints": "ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。",
+  "PointSet.Node.Attributes": "Point Attributes",
+  "PointSet.Help.Attributes": "小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、Index、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。",
+  "PointSet.Attributes.Color": "Color",
+  "PointSet.Attributes.Group": "Point Attributes",
+  "PointSet.Node.Point": "Point Set Point",
+  "PointSet.Help.Point": "Point Attributes のグラフが今計算している点です。Position、Normal、Color、UV0（U、V）、Index、点の数 Count、Fraction ＝ Index ÷ (Count − 1) が取れます。Point Attributes カードの中でだけ使えます。",
+  "PointSet.Point.U": "U",
+  "PointSet.Point.V": "V",
+  "PointSet.Point.Index": "Index",
+  "PointSet.Point.Count": "Count",
+  "PointSet.Point.Fraction": "Fraction（Index ÷ (Count − 1)）",
+  "PointSet.Node.Noise": "Point Noise",
+  "PointSet.Help.Noise": "点の位置から作る、なめらかな 3D ノイズです（0〜1）。Procedural Field と同じノイズです。Frequency は 1 m あたりの山の数、Octaves を増やすと細かい模様が足されます。Seed を変えると別の模様になります。Point Attributes カードの中でだけ使えます。",
+  "PointSet.Noise.Value": "値（0〜1）",
+  "PointSet.Noise.Frequency": "Frequency（1 m あたり）",
+  "PointSet.Noise.Octaves": "Octaves（1〜8）",
+  "PointSet.Noise.Seed": "Seed"
 }

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4b",
+  "namespace": "LiberaFx",
+  "kind": "PointSetNoise",
+  "name": "Point Noise",
+  "displayNameKey": "PointSet.Node.Noise",
+  "descriptionKey": "PointSet.Help.Noise",
+  "group": "Point Attributes",
+  "groupNameKey": "PointSet.Attributes.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "value", "name": "Value (0 to 1)", "displayNameKey": "PointSet.Noise.Value", "portType": "Float" }
+  ],
+  "parameters": [
+    { "id": "frequency", "name": "Frequency (per metre)", "displayNameKey": "PointSet.Noise.Frequency", "type": "float", "defaultValue": 1 },
+    { "id": "octaves", "name": "Octaves (1 to 8)", "displayNameKey": "PointSet.Noise.Octaves", "type": "int", "defaultValue": 3 },
+    { "id": "seed", "name": "Seed", "displayNameKey": "PointSet.Noise.Seed", "type": "int", "defaultValue": 0 }
+  ]
+}

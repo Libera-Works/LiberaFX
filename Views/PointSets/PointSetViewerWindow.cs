@@ -33,9 +33,9 @@ public sealed class PointSetViewerWindow : Window
     private CancellationTokenSource? _loading;
 
     public PointSetViewerWindow(string name, GraphNodeSnapshot model, Services.Preview.PreviewAssetStore? assets = null,
-        PointSetWeighting? weighting = null, Action<string>? setKnots = null)
+        PointSetWeighting? weighting = null, Action<string>? setKnots = null, byte[]? attributeRule = null)
     {
-        _name = name; _model = model; _assets = assets; _weighting = weighting; _setKnots = setKnots;
+        _name = name; _model = model; _assets = assets; _weighting = weighting; _setKnots = setKnots; _attributeRule = attributeRule;
         var text = LocalizationService.Shared;
         Title = text.Get("PointSet.Viewer.Title") + " — " + name;
         Width = 1280; Height = 760; MinWidth = 720; MinHeight = 400;
@@ -93,6 +93,8 @@ public sealed class PointSetViewerWindow : Window
     private bool IsCurve => _model.Kind.Value == PointSetTable.ProceduralSplineKind;
     internal CurvePreviewView CurveView => _curveView;
     private readonly PointSetWeighting? _weighting;
+    // #106: the compiled Point Attributes rule between the source and the output, or null.
+    private readonly byte[]? _attributeRule;
     public PointSetDomain Domain => _domain.SelectedIndex == 1 ? PointSetDomain.Primitive : PointSetDomain.Point;
     internal PointSetSheetView Sheet => _sheet;
     internal ProceduralMeshPreviewView Viewport => _viewport;
@@ -158,6 +160,8 @@ public sealed class PointSetViewerWindow : Window
                 : await Task.Run(() => ProceduralMeshPreview.Render(_model, time, cancellation.Token), cancellation.Token);
             if (cancellation.IsCancellationRequested) return;
             Table = PointSetPreviewTable.FromFrame(_name, frame);
+            Table.Recolor(_attributeRule);
+            if (Table.Recolored) Table.CopyColors(frame.Vertices);
             Table.Weigh(_weighting);
             _viewport.Show(frame);
             ShowDomain();

@@ -123,6 +123,9 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c46")] = "PointSetProceduralSpline",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c47")] = "PointSetEngineSpline",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c48")] = "PointSetExternalPoints",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c49")] = "PointSetAttributes",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4a")] = "PointSetPoint",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4b")] = "PointSetNoise",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
@@ -664,8 +667,9 @@ public sealed record GraphNodeDefinition(
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
             // Ribbon: Ribbon Draw, whose Render Graph places each point (not a particle renderer list entry).
-            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Ribbon"))
-                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology or Ribbon.");
+            // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Ribbon" or "Attribute"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology, Ribbon or Attribute.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
                 node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&

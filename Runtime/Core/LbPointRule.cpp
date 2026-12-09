@@ -1,0 +1,179 @@
+#include "LbPointRule.h"
+#include "LbFieldNoise.h"
+#include "liberafx/LbRenderGraph.h"
+#include <cmath>
+#include <cstring>
+
+namespace liberafx::point_rule {
+namespace {
+
+constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
+constexpr std::uint16_t Version = 1;
+constexpr std::uint32_t MaximumSlots = 32;
+constexpr std::size_t SlotBytes = 16;
+
+// Matches SlotKind in Services/Compilation/PointAttributeCompilation.cs.
+enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5 };
+
+struct Slot final {
+    SlotKind kind = SlotKind::Index;
+    std::uint8_t octaves = 0;
+    std::uint32_t seed = 0;
+    double frequency = 0;
+};
+
+template <typename T> bool read(const std::uint8_t*& cursor, const std::uint8_t* end, T& value)
+{
+    if (static_cast<std::size_t>(end - cursor) < sizeof(T)) return false;
+    std::memcpy(&value, cursor, sizeof(T));
+    cursor += sizeof(T);
+    return true;
+}
+
+}
+
+struct Rule final {
+    std::vector<Slot> slots;
+    std::shared_ptr<const RenderGraphProgram> program;
+    std::unique_ptr<RenderGraphEvaluator> evaluator;
+    std::uint32_t colorOffset = 0;
+    std::vector<RenderParticle> particles;
+    std::vector<double> custom, outputs;
+};
+
+auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
+{
+    if (!bytes) return nullptr;
+    const auto* cursor = static_cast<const std::uint8_t*>(bytes);
+    const auto* end = cursor + size;
+    std::uint32_t magic = 0, programSize = 0;
+    std::uint16_t version = 0;
+    std::uint8_t slotCount = 0;
+    if (!read(cursor, end, magic) || magic != Magic || !read(cursor, end, version) || version != Version ||
+        !read(cursor, end, slotCount) || slotCount > MaximumSlots ||
+        static_cast<std::size_t>(end - cursor) < slotCount * SlotBytes)
+        return nullptr;
+    auto rule = std::make_shared<Rule>();
+    for (auto index = 0u; index < slotCount; ++index)
+    {
+        std::uint8_t kind = 0, octaves = 0;
+        std::uint16_t reserved = 0;
+        Slot slot;
+        if (!read(cursor, end, kind) || !read(cursor, end, octaves) || !read(cursor, end, reserved) ||
+            !read(cursor, end, slot.seed) || !read(cursor, end, slot.frequency) ||
+            kind > static_cast<std::uint8_t>(SlotKind::Noise) || reserved != 0 || !std::isfinite(slot.frequency))
+            return nullptr;
+        slot.kind = static_cast<SlotKind>(kind);
+        slot.octaves = octaves;
+        if (slot.kind == SlotKind::Noise ? octaves < 1 || octaves > 8 || !(slot.frequency > 0) || slot.frequency > 1e6
+                                         : octaves != 0 || slot.seed != 0 || slot.frequency != 0)
+            return nullptr;
+        rule->slots.push_back(slot);
+    }
+    if (!read(cursor, end, programSize) || static_cast<std::size_t>(end - cursor) != programSize) return nullptr;
+    if (RenderGraphProgram::load(cursor, programSize, rule->program) != Result::Ok) return nullptr;
+    const auto& program = *rule->program;
+    if (program.customSlotCount() > rule->slots.size() || program.readsView()) return nullptr;
+    const auto color = program.find("color");
+    if (color < 0 || program.output(static_cast<std::size_t>(color))->width != 4) return nullptr;
+    rule->colorOffset = program.output(static_cast<std::size_t>(color))->offset;
+    if (RenderGraphEvaluator::create(rule->program, rule->evaluator) != Result::Ok) return nullptr;
+    // Points are in effect space already: the draw matrix is the identity and sizes are not scaled.
+    const double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    if (rule->evaluator->setContext(identity, 1) != Result::Ok || rule->evaluator->setView(identity) != Result::Ok)
+        return nullptr;
+    return rule;
+}
+
+auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors) -> bool
+{
+    if (count == 0) return true;
+    if (!vertices || !colors) return false;
+    try
+    {
+        const auto n = std::size_t{count};
+        const auto slots = rule.slots.size();
+        rule.particles.assign(n, RenderParticle{});
+        rule.custom.assign(n * slots, 0.0);
+        for (auto index = std::size_t{}; index < n; ++index)
+        {
+            const auto* v = vertices + index * kVertexFloats;
+            auto& p = rule.particles[index];
+            for (auto lane = 0u; lane < 3; ++lane)
+            {
+                p.position[lane] = v[lane];
+                p.velocity[lane] = v[3 + lane];
+            }
+            for (auto lane = 0u; lane < 4; ++lane) p.color[lane] = v[14 + lane];
+            p.age = static_cast<double>(index);
+            p.life = static_cast<double>(n);
+            p.id = index;
+            for (auto slot = std::size_t{}; slot < slots; ++slot)
+            {
+                const auto& s = rule.slots[slot];
+                double value = 0;
+                switch (s.kind)
+                {
+                case SlotKind::Index: value = static_cast<double>(index); break;
+                case SlotKind::Count: value = static_cast<double>(n); break;
+                case SlotKind::Fraction: value = n > 1 ? static_cast<double>(index) / static_cast<double>(n - 1) : 0.0; break;
+                case SlotKind::U: value = v[10]; break;
+                case SlotKind::V: value = v[11]; break;
+                case SlotKind::Noise:
+                {
+                    // The Procedural Field's FBM (LbFieldNoise.h), mapped from -1..1 to 0..1.
+                    const auto f = static_cast<float>(s.frequency);
+                    const world_field::noise::Float3 q{v[0] * f, v[1] * f, v[2] * f};
+                    value = 0.5 + 0.5 * world_field::noise::fbm(q, s.seed, s.octaves, 0.5f);
+                    break;
+                }
+                }
+                rule.custom[index * slots + slot] = value;
+            }
+        }
+        const auto stride = rule.program->stride();
+        rule.outputs.assign(n * stride, 0.0);
+        if (rule.evaluator->evaluate(rule.particles.data(), n, slots ? rule.custom.data() : nullptr, slots,
+                rule.outputs.data()) != Result::Ok)
+            return false;
+        for (auto index = std::size_t{}; index < n; ++index)
+        {
+            const auto* value = rule.outputs.data() + index * stride + rule.colorOffset;
+            for (auto lane = 0u; lane < 4; ++lane)
+            {
+                // A non-finite result keeps the point's own colour.
+                const auto own = vertices[index * kVertexFloats + 14 + lane];
+                colors[index * 4 + lane] = std::isfinite(value[lane]) && std::abs(value[lane]) < 3.0e38
+                    ? static_cast<float>(value[lane]) : own;
+            }
+        }
+        return true;
+    }
+    catch (const std::bad_alloc&) { return false; }
+}
+
+auto apply(Rule& rule, point_set::PointSet& set) -> Result
+{
+    using point_set::Attribute;
+    const auto count = set.count(point_set::Domain::Point);
+    if (count == 0) return Result::Ok;
+    try
+    {
+        std::vector<float> vertices(std::size_t{count} * kVertexFloats, 0.0f), colors(std::size_t{count} * 4);
+        constexpr std::uint32_t offsets[] = {0, 3, 6, 10, 12, 14};
+        double lanes[4];
+        for (auto index = 0u; index < count; ++index)
+            for (auto attribute = 0u; attribute < static_cast<std::uint32_t>(Attribute::BuiltInCount); ++attribute)
+            {
+                if (set.read(point_set::Location{0, point_set::Domain::Point, index, 0, 0}, attribute, lanes) != Result::Ok) continue;
+                const auto width = set.width(attribute);
+                for (auto lane = 0u; lane < width; ++lane)
+                    vertices[std::size_t{index} * kVertexFloats + offsets[attribute] + lane] = static_cast<float>(lanes[lane]);
+            }
+        if (!run(rule, vertices.data(), count, colors.data())) return Result::InvalidBinary;
+        return set.setColors(colors.data(), count);
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+}

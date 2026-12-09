@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldFluidCarry", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
-            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit"];
+            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes"];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -37,6 +37,7 @@ public static partial class ParticleSamples
         if (name == "FieldFluidCarry") return FieldFluidCarry();
         if (name == "FluidWind") return FluidWind();
         if (name == "CpuPointSetField") return PointSetField();
+        if (name == "CpuPointAttributes") return PointAttributes();
         if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
         if (name == "CpuPointSetTopology") return PointSetTopology();
         if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
@@ -163,8 +164,8 @@ public static partial class ParticleSamples
         var root = new Builder();
         root.System(true, 0, 160, 1.6, [1, .6, .25, 1], name: "Sparks", worldFieldRead: PointSetFieldName);
         root.Comment("CpuPointSetField · Attribute Graph → World Field → CPU particles\n" +
-            "The Attribute Graph names a procedural sphere as the Point Set Body and tags it Libera.Body (select the Point Set Output, then Tags at the top right of the graph). The World Field graph's Body collects Libera.Body points within 0.4. The sparks glow while they cross the sphere's shell.\n" +
-            "Attribute Graph の球を Point Set「Body」にして Libera.Body タグを付けます（Point Set Output を選び、グラフ右上のタグ）。World Field グラフの Body がその点を 0.4 以内で集め、火花は球の殻を通る間だけ光ります。");
+            "The Attribute Graph names a procedural sphere as the Point Set Body and tags it Libera.Body (the Tags… button on its Point Set Output card). The World Field graph's Body collects Libera.Body points within 0.4. The sparks glow while they cross the sphere's shell.\n" +
+            "Attribute Graph の球を Point Set「Body」にして Libera.Body タグを付けます（Point Set Output カードの「タグ…」ボタン）。World Field グラフの Body がその点を 0.4 以内で集め、火花は球の殻を通る間だけ光ります。");
         var attributes = new Builder();
         var mesh = attributes.Add("ProceduralModel", "Body sphere", ("proceduralState", "proceduralState",
             ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
@@ -687,7 +688,8 @@ public static partial class ParticleSamples
 
         public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, string? pointSet = null,
-            string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface", double pointSetDuration = 1)
+            string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface", double pointSetDuration = 1,
+            bool colorFromPointSet = false)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -732,8 +734,13 @@ public static partial class ParticleSamples
             spawn.Wire(lifetime, spawnOut, "life");
             var diameter = spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new double[] { size, size }));
             spawn.Wire(diameter, spawnOut, "size");
-            var tint = spawn.Add("Color", "Initial tint", ("value", "color", color));
-            spawn.Wire(tint, spawnOut, "color");
+            // #106: the point's colour (Point Attributes wrote it) instead of a fixed tint.
+            if (colorFromPointSet && pointSet is not null) spawn.Wire(attributes, spawnOut, "color", "Color");
+            else
+            {
+                var tint = spawn.Add("Color", "Initial tint", ("value", "color", color));
+                spawn.Wire(tint, spawnOut, "color");
+            }
 
             var update = new Builder();
             var tick = update.Add("CpuParticleStageEvent", "Update");
@@ -762,6 +769,17 @@ public static partial class ParticleSamples
             update.Wire(normAgeId, fadeCurveId, "time", normOutPort);
             var rgba = update.Add("ComposeVector4", "Tint and opacity", ("r", "float", color[0]),
                 ("g", "float", color[1]), ("b", "float", color[2]));
+            if (colorFromPointSet && pointSet is not null)
+            {
+                // Keep the colour the particle was born with; only the opacity fades.
+                var own = update.Add("ColorToVector4", "Own colour");
+                var lanes = update.Add("BreakVector4", "Own colour lanes");
+                update.Wire(attrsIn, own, "a", "color");
+                update.Wire(own, lanes, "a", "value");
+                update.Wire(lanes, rgba, "r", "x");
+                update.Wire(lanes, rgba, "g", "y");
+                update.Wire(lanes, rgba, "b", "z");
+            }
             if (worldFieldRead is { } fieldName)
             {
                 // World Field (#82): brighter while near the stream's particle ribbon.

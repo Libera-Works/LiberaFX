@@ -34,13 +34,16 @@ public partial class EffectOverviewView : UserControl
     {
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
         if (_graph is not null) _graph.PropertyChanged -= OnGraphChanged;
+        Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
         _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
         if (_graph is null) return;
         _graph.PropertyChanged += OnGraphChanged;
+        Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
+    private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -57,6 +60,12 @@ public partial class EffectOverviewView : UserControl
         WorldFieldSummary.Text = text.Get("Layers.FieldCount", _graph.WorldFieldCount);
         WorldTopologySummary.Text = text.Get("Layers.TopologyCount", _graph.WorldTopologyCount);
         AttributeSummary.Text = text.Get("Layers.PointSetCount", _graph.PointSetCount);
+        // #106: each Point Set and its point count, so the card says what is inside without opening it.
+        AttributeList.Text = string.Join(Environment.NewLine, _graph.PointSetSources().Take(8).Select(item => text.Get("Layers.PointSetItem", item.Name,
+            item.Source is null ? "—"
+            : Services.PointSets.PointSetCardStats.Get(item.Source) is { } stats ? text.Get("Layers.PointSetItemPoints", stats.Points)
+            : IsGameSource(item.Source) ? text.Get("Layers.PointSetItemGame") : "…")));
+        AttributeList.IsVisible = AttributeList.Text.Length > 0;
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
         LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
         // Opening World Field / World Topology for the first time adds the layer: an edit.
@@ -64,6 +73,11 @@ public partial class EffectOverviewView : UserControl
         EditWorldTopology.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology);
         EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
     }
+
+    private static bool IsGameSource(Models.Graph.GraphNodeSnapshot source) => source.Kind.Value is
+        Services.Compilation.PointSetTable.EngineMeshKind or Services.Compilation.PointSetTable.SkeletalMeshKind or
+        Services.Compilation.PointSetTable.EngineSplineKind or Services.Compilation.PointSetTable.ExternalPointsKind or
+        Services.Compilation.PointSetTable.ParticlesKind or Services.Compilation.PointSetTable.TopologyKind;
 
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
     {

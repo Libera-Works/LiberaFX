@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 344 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 347 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -62,7 +62,8 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Set (9)](#family-group-point-sets)
+  - [Point Attributes (2)](#family-group-point-attributes)
+  - [Point Set (10)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3437,8 +3438,39 @@ title: 標準ノード図鑑
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
 
+<span id="family-group-point-attributes"></span>
+### Point Attributes
+
+<span id="node-pointsetnoise"></span>
+#### Point Noise
+
+`PointSetNoise` — 点の位置から作る、なめらかな 3D ノイズです（0〜1）。Procedural Field と同じノイズです。Frequency は 1 m あたりの山の数、Octaves を増やすと細かい模様が足されます。Seed を変えると別の模様になります。Point Attributes カードの中でだけ使えます。
+
+- **入力:** なし
+- **出力:** 値（0〜1） `value`: `Float`
+- **設定と既定値:**
+  - Frequency（1 m あたり） `frequency` (`float`): `1`
+  - Octaves（1〜8） `octaves` (`int`): `3`
+  - Seed `seed` (`int`): `0`
+
+<span id="node-pointsetpoint"></span>
+#### Point Set Point
+
+`PointSetPoint` — Point Attributes のグラフが今計算している点です。Position、Normal、Color、UV0（U、V）、Index、点の数 Count、Fraction ＝ Index ÷ (Count − 1) が取れます。Point Attributes カードの中でだけ使えます。
+
+- **入力:** なし
+- **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction（Index ÷ (Count − 1)） `fraction`: `Float`
+
 <span id="family-group-point-sets"></span>
 ### Point Set
+
+<span id="node-pointsetattributes"></span>
+#### Point Attributes
+
+`PointSetAttributes` — 小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、Index、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。
+
+- **入力:** ソース `value`: `Model`
+- **出力:** 点 `points`: `Model`
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh

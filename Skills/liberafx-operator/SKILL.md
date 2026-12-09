@@ -66,7 +66,8 @@ graph or assuming hidden behavior.
     Point Sets.
   - **Attribute**: **Point Sets**, named point lists (procedural shapes,
     procedural splines, engine meshes, skeletal meshes, engine splines,
-    external points) with Position, Normal, Tangent, UV and Color.
+    external points) with Position, Normal, Tangent, UV and Color, shown as a
+    card flow; Point Attributes computes Color per point.
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
@@ -279,6 +280,17 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Unity Spline Container, Godot Path3D). **External Points**
   (`PointSetExternalPoints`, param `slot`) is a point list the game sends
   (no triangles: pick `vertex`). Neither has a preview in the editor.
+- The Attribute graph is shown as a top-to-bottom card flow (like World Field
+  and World Topology); node positions do not matter, wires do. Its chain is
+  Source → optional **Point Attributes** and **Point Set Weight** (one each,
+  any order) → **Point Set Output**.
+- **Point Attributes** (`PointSetAttributes`) owns a value graph run once per
+  point when the set is built; enter it with `libera_graph_enter`. Inside,
+  **Point Set Point** (`PointSetPoint`: position, normal, color, u, v, index,
+  count, fraction) and **Point Noise** (`PointSetNoise`: `frequency`,
+  `octaves` 1..8, `seed`; value 0..1) feed the Render Output's `color`. It
+  replaces each point's Color; a Point Set Weight reads the new colours. The
+  viewer shows them. Sample: `CpuPointAttributes`.
 
 ### Undo, Redo and history
 

@@ -103,5 +103,22 @@
   "PointSet.Slot": "Slot",
   "PointSet.SplineCount": "Most splines",
   "PointSet.Help.EngineSpline": "A spline of the game engine, by slot. The effect names only the slot; the game's Libera component says which splines fill it (with none, the splines on the same actor or node, in order): Unreal Spline Components, Unity Spline Containers (com.unity.splines), Godot Path3D. Most splines reserves that many curves: the first keeps the Point Set's name, the others are Name#1, Name#2 … The engine resends a spline whenever it changes, so moving splines work. Until a spline arrives its Point Set is empty.",
-  "PointSet.Help.ExternalPoints": "Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty."
+  "PointSet.Help.ExternalPoints": "Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty.",
+  "PointSet.Node.Attributes": "Point Attributes",
+  "PointSet.Help.Attributes": "Computes each point's Color with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. On a Skeletal Mesh the colours come from the reference pose.",
+  "PointSet.Attributes.Color": "Color",
+  "PointSet.Attributes.Group": "Point Attributes",
+  "PointSet.Node.Point": "Point Set Point",
+  "PointSet.Help.Point": "The point a Point Attributes graph is running for: its Position, Normal and Color, its UV0 (U, V), its Index and the point Count, and Fraction = Index / (Count - 1). Only inside a Point Attributes card.",
+  "PointSet.Point.U": "U",
+  "PointSet.Point.V": "V",
+  "PointSet.Point.Index": "Index",
+  "PointSet.Point.Count": "Count",
+  "PointSet.Point.Fraction": "Fraction (index / (count - 1))",
+  "PointSet.Node.Noise": "Point Noise",
+  "PointSet.Help.Noise": "A soft 3D noise of the point's position, from 0 to 1 (the same noise as the Procedural Field). Frequency is how many bumps a metre; Octaves adds finer detail; change Seed for another pattern. Only inside a Point Attributes card.",
+  "PointSet.Noise.Value": "Value (0 to 1)",
+  "PointSet.Noise.Frequency": "Frequency (per metre)",
+  "PointSet.Noise.Octaves": "Octaves (1 to 8)",
+  "PointSet.Noise.Seed": "Seed"
 }

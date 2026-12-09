@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c49",
+  "namespace": "LiberaFx",
+  "kind": "PointSetAttributes",
+  "name": "Point Attributes",
+  "displayNameKey": "PointSet.Node.Attributes",
+  "descriptionKey": "PointSet.Help.Attributes",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "rendererTarget": "Attribute",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Source",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Source"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [],
+  "renderGraph": {
+    "outputs": [
+      { "id": "color", "name": "Color", "displayNameKey": "PointSet.Attributes.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

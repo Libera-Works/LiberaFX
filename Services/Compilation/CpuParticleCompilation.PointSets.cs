@@ -149,7 +149,7 @@ public static partial class CpuParticleCompilation
     // v10 scope table: "LFPS", count, flags (1: GPU particles read it), then every Point Set in
     // Attribute Graph order: u8 source (0 Procedural Model: u32 length + PFX1; 1 particles: the
     // CPU system's 16-byte id), then its World Field tags; an empty blob when nothing in the scope
-    // reads or publishes one. After the tags: the Point Set Weight (see below).
+    // reads or publishes one. After the tags: the Point Set Weight (see below), then the Point Attributes rule.
     // Flags bit 2: the root Owner Matrix rows follow (4 x 16-byte value ids); tagged sets publish through it.
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
@@ -257,6 +257,9 @@ public static partial class CpuParticleCompilation
                         }
                     }
                 }
+                // #106 Point Attributes: u32 length and the LFPA rule (0: none).
+                table_.Write(set.AttributeRule?.Length ?? 0);
+                if (set.AttributeRule is { } rule) table_.Write(rule);
             }
         }
         writer.Write((int)stream.Length);

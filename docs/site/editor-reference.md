@@ -156,7 +156,13 @@ place in the effect, with a short description and a count of what it holds:
   Draw in the Effect Graph draws them.
 * **Attribute Graph** holds Point Sets: the points of a model and the values
   they carry. Point Set Sample in the Effect Graph emits from them by name; see
-  [Point Sets](point-sets.md).
+  [Point Sets](point-sets.md). The card lists each Point Set with its point
+  count.
+
+World Field, World Topology and the Attribute Graph open as a flow of cards
+from top to bottom rather than a free node canvas: the wires decide the order,
+so there is nothing to lay out. A card that holds a graph of its own (Custom
+Topology, Point Attributes) has an **Edit Graph** button.
 
 Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
 returns to the root. Saved documents open on the same cards. Click empty space

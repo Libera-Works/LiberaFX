@@ -60,6 +60,7 @@
                         <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.AttributeDescription}" />
                         <TextBlock x:Name="AttributeSummary" />
+                        <TextBlock x:Name="AttributeList" Classes="overview-muted" TextWrapping="Wrap" MaxHeight="120" />
                         <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick"
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>

@@ -1,4 +1,5 @@
 #pragma once
+#include "../LbPointRule.h"
 #include "../LbWorldField.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
@@ -370,9 +371,13 @@ struct PointSetSource final {
     // Point Set Weight: every rebuilt set is weighted (engine meshes through a copy of the shared mesh).
     bool weighted = false;
     point_set::Weighting weighting;
-    // Weighs `set` (when the source is weighted) and makes it the source's set.
+    // #106 Point Attributes: a per-point value graph run on every rebuilt set before it is weighted.
+    std::shared_ptr<point_rule::Rule> rule;
+    // Runs the Point Attributes rule and weighs `set` (when the source has them) and makes it the source's set.
     Result adopt(std::shared_ptr<point_set::PointSet> built)
     {
+        if (rule)
+            if (const auto status = point_rule::apply(*rule, *built); status != Result::Ok) return status;
         if (weighted)
             if (const auto status = built->weight(weighting); status != Result::Ok) return status;
         set = std::move(built);

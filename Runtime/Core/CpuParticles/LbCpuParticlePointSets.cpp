@@ -67,7 +67,21 @@ auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::s
 
 // After the tags: u8 weighted, then (when 1) u8 attribute, u8 lane, f32 low, f32 high (Point Set Weight); attribute 6
 // (bone groups) is followed by u32 count <= 256 bone names (u32 length <= 256, UTF-8).
+auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool;
+
+// After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+    if (!readWeighting(cursor, left, source)) return false;
+    auto length = std::uint32_t{};
+    if (!readU32(cursor, left, length) || length > left) return false;
+    if (length == 0) return true;
+    source.rule = liberafx::point_rule::load(cursor, length);
+    cursor += length;
+    left -= length;
+    return source.rule != nullptr;
+}
+
+auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
     if (!readTags(cursor, left, source.tags) || left < 1 || *cursor > 1) return false;
     source.weighted = *cursor == 1;
     ++cursor;
@@ -284,10 +298,12 @@ auto PointSetLibrary::refresh(double time) -> Result {
             }
             // Same geometry, new pose: the GPU block needs only its pose words rewritten.
             const auto poseOnly = source->set && found->animated() && found->geometry() == source->set->geometry();
-            if (source->weighted) {
-                // The host's mesh is shared: weigh a copy (a new pose keeps the weights already made).
+            if (source->weighted || source->rule) {
+                // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
                 auto copy = std::make_shared<point_set::PointSet>(*found);
-                if (!(poseOnly && copy->shareWeights(*source->set)))
+                if (source->rule && !(poseOnly && copy->shareColors(*source->set)))
+                    if (const auto status = point_rule::apply(*source->rule, *copy); status != Result::Ok) return status;
+                if (source->weighted && !(poseOnly && copy->shareWeights(*source->set)))
                     if (const auto status = copy->weight(source->weighting); status != Result::Ok) return status;
                 found = std::move(copy);
             }

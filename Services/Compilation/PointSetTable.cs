@@ -26,6 +26,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public int SlotIndex { get; init; }
     public int SlotCount { get; init; } = 1;
     public string? PointSlot { get; init; }
+    // #106 Point Attributes between the source and the output: an "LFPA" per-point value graph run when the set is built.
+    public byte[]? AttributeRule { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -45,6 +47,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const string EngineMeshKind = "PointSetEngineMesh";
     public const string SkeletalMeshKind = "PointSetSkeletalMesh";
     public const string WeightKind = "PointSetWeight";
+    public const string AttributesKind = PointAttributeCompilation.OwnerKind;
     public const string ProceduralSplineKind = "PointSetProceduralSpline";
     public const string EngineSplineKind = "PointSetEngineSpline";
     public const string ExternalPointsKind = "PointSetExternalPoints";
@@ -55,19 +58,36 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static readonly string[] WeightAttributes = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
     private static readonly int[] WeightWidths = [3, 3, 4, 2, 2, 4];
 
-    // The node feeding a Point Set Output (through any Point Set Weight) and the weighting, or null when unwired.
-    public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId)
+    // The node feeding a Point Set Output (through any Point Set Weight and Point Attributes) and the weighting, or null
+    // when unwired.
+    public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId) =>
+        Chain(graph, outputId) is { } chain ? (chain.Source, chain.Weighting) : null;
+
+    // The Point Attributes card between a Point Set Output and its source, or null.
+    public static GraphNodeSnapshot? Attributes(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Attributes;
+
+    private static (GraphNodeSnapshot Source, PointSetWeighting? Weighting, GraphNodeSnapshot? Attributes)? Chain(GraphSnapshot graph, Guid outputId)
     {
         var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
         PointSetWeighting? weighting = null;
+        GraphNodeSnapshot? attributes = null;
         for (var hops = 0; edge is not null && hops < 64; hops++)
         {
             var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
             if (node is null) return null;
-            if (node.Kind.Value != WeightKind) return (node, weighting);
-            if (weighting is not null)
-                throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Set Weight; remove the extra one.");
-            weighting = Weighting(node);
+            if (node.Kind.Value == WeightKind)
+            {
+                if (weighting is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Set Weight; remove the extra one.");
+                weighting = Weighting(node);
+            }
+            else if (node.Kind.Value == AttributesKind)
+            {
+                if (attributes is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Attributes card; put everything in one graph.");
+                attributes = node;
+            }
+            else return (node, weighting, attributes);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
             if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Engine Mesh, Particle Points or Topology Points.");
         }
@@ -143,6 +163,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
         foreach (var (hiddenName, hiddenTopology, tag) in derived)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
+        var ruleStarts = new List<(int Start, byte[]? Rule)>();
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
             var name = Text(output).Trim();
@@ -153,6 +174,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+            // Every set this output makes (an Engine Spline's several) takes the output's Point Attributes.
+            ruleStarts.Add((sets.Count, Attributes(graph, output.Id) is { } attributes ? PointAttributeCompilation.Compile(attributes) : null));
             var tags = GraphLayers.ReadTags(output);
             foreach (var tag in tags)
                 if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
@@ -225,6 +248,12 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var definition = GraphNodeDefinition.Find(model.Kind)!;
             sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
                 ProceduralResourceSchema.ReadEffective(definition, model.Parameters), model, incoming))) { Tags = tags, Weighting = weighting });
+        }
+        for (var range = 0; range < ruleStarts.Count; range++)
+        {
+            if (ruleStarts[range].Rule is not { } rule) continue;
+            var end = range + 1 < ruleStarts.Count ? ruleStarts[range + 1].Start : sets.Count;
+            for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }
         // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
         foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root))

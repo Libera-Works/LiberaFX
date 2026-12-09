@@ -23,6 +23,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldFluids.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
+    Core/LbPointRule.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
     Core/LbGeneratorPoolEvaluation.cpp
