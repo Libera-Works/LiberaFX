@@ -676,6 +676,11 @@ namespace LiberaFx.Unity
                 DrawModel(state, camera, emitterPosition);
                 return;
             }
+            if (gpuProgram.IsMetaball)
+            {
+                DrawMetaball(state, camera, emitterPosition);
+                return;
+            }
             DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material);
         }
 
@@ -777,6 +782,7 @@ namespace LiberaFx.Unity
             ReleaseTopologies();
             ReleaseFieldReadback();
             ReleaseModel();
+            ReleaseMetaball();
             ReleaseSprite();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.

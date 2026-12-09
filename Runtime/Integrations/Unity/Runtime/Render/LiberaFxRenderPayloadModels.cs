@@ -204,6 +204,8 @@ namespace LiberaFx.Unity
         public LiberaGpuRenderGraph renderGraph;
         // "builtin:model": the GPU Model Renderer's model draw (an ordinary model draw node).
         public LiberaFxRenderNodePayload model;
+        // "builtin:metaball": the GPU Metaball Renderer's Marching Cubes settings.
+        public LiberaFxGpuMetaballSettings metaball;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -261,6 +263,10 @@ namespace LiberaFx.Unity
         public int spawnRateComponent;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
+        // A GPU Metaball Renderer's material and Marching Cubes settings, else null.
+        public LiberaFxPreparedMetaballMaterial metaballMaterial;
+        public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;
+        public int metaballMaxGridResolution = 48;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
@@ -313,6 +319,8 @@ namespace LiberaFx.Unity
         public float metaballIsoLevel = 0.5f;
         public float metaballVoxelSize = 0.1f;
         public int metaballMaxGridResolution = 48;
+        // Its material: Engine Material (with textures, inputs, generated textures), Procedural Material or the default.
+        public LiberaFxPreparedMetaballMaterial metaballMaterial;
     }
 
 }

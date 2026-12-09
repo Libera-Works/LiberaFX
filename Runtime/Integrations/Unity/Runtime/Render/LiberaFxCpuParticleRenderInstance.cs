@@ -33,6 +33,8 @@ namespace LiberaFx.Unity
         private bool disposed;
         // A CPU Model Renderer draws through its own submissions instead of the sprite quads.
         private LiberaFxCpuModelRenderer modelRenderer;
+        // A CPU Metaball Renderer draws one Marching Cubes surface mesh instead of the sprite quads.
+        private LiberaFxCpuMetaballRenderer metaballRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
@@ -49,7 +51,9 @@ namespace LiberaFx.Unity
             this.statistics = statistics;
         }
 
-        internal Material Material => spriteMaterial?.material;
+        internal Material Material => metaballRenderer?.Material ?? spriteMaterial?.material;
+        // A CPU Metaball Renderer's surface (null for sprites and models).
+        internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
 
         public static LiberaFxCpuParticleRenderInstance Create(
@@ -64,6 +68,11 @@ namespace LiberaFx.Unity
                 if (definition.model != null)
                 {
                     instance.modelRenderer = new LiberaFxCpuModelRenderer(parent, definition, statistics, proceduralResources, resolveGenerated);
+                    return instance;
+                }
+                if (definition.metaball)
+                {
+                    instance.metaballRenderer = new LiberaFxCpuMetaballRenderer(parent, definition, statistics, proceduralResources, resolveGenerated);
                     return instance;
                 }
                 if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing)
@@ -115,6 +124,11 @@ namespace LiberaFx.Unity
             if (modelRenderer != null)
             {
                 modelRenderer.Update(host, containerId, instanceId);
+                return;
+            }
+            if (metaballRenderer != null)
+            {
+                metaballRenderer.Update(host, containerId, instanceId);
                 return;
             }
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
@@ -352,6 +366,8 @@ namespace LiberaFx.Unity
             disposed = true;
             modelRenderer?.Dispose();
             modelRenderer = null;
+            metaballRenderer?.Dispose();
+            metaballRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
             renderGraph?.Dispose();

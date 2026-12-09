@@ -113,6 +113,22 @@ Model Unlit is a ready-made example. Instancing is enabled on a copy of a
 material that has it off. Test: LiberaGpuModelVerification.Run
 (LIBERAFX_GPU_MODEL_FIXTURE from the Tests --gpu-model-fixture command).
 
+Metaball Renderer (CPU kind "metaball", GPU renderer builtin:metaball): the
+particles fuse into one Marching Cubes surface, drawn as an ordinary triangle
+mesh (position, normal, color = the Render Graph Color blended across the
+surface, uv0) already in Unity world space, so the object matrix is identity.
+The material is the card's Engine Material (its textures, parameters and, on
+the CPU, generated textures), its Procedural Material (Libera/Procedural), or
+the built-in default Libera/Metaball (opaque, lit, vertex colour). The CPU
+renderer builds the mesh with Core's mesher (libera_metaball_build) every
+frame. The GPU renderer runs the shader SDK kernels
+(Resources/LiberaGpuMetaball.compute) and the Unity glue
+(Resources/LiberaGpuMetaballMesh.compute) into a Mesh's raw vertex buffer and
+draws it with Graphics.RenderMeshIndirect; nothing is read back. Its vertex
+budget is Core's GpuVertexBudget (LbMetaballMesher.h); triangles past it are
+dropped. Test: LiberaMetaballVerification.Run (LIBERAFX_METABALL_FIXTURE_DIR
+from the Tests --metaball-fixture command).
+
 Create a material using Libera/GPU Particle Billboard and enable GPU instancing.
 Add LiberaGpuParticleRuntime and assign the delivery JSON, material,
 and one Texture2D binding for every exported resource ID. FlowMap2D uses the

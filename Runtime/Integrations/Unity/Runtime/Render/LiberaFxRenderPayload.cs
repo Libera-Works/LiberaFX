@@ -265,7 +265,9 @@ namespace LiberaFx.Unity
                 metaball = true,
                 metaballIsoLevel = item.isoLevel > 0 ? Mathf.Clamp((float)item.isoLevel, 0.01f, 100f) : 0.5f,
                 metaballVoxelSize = item.voxelSize > 0 ? Mathf.Clamp((float)item.voxelSize, 0.005f, 100f) : 0.1f,
-                metaballMaxGridResolution = item.maxGridResolution >= 8 ? Mathf.Clamp(item.maxGridResolution, 8, 96) : 48
+                metaballMaxGridResolution = item.maxGridResolution >= 8 ? Mathf.Clamp(item.maxGridResolution, 8, 96) : 48,
+                metaballMaterial = ResolveMetaballMaterial(nodeId, item.proceduralMaterial, item.materials, item.textures,
+                    item.inputs, item.generatedTextures, "CPU Metaball Renderer " + nodeId)
             };
         }
 

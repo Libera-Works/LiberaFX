@@ -74,18 +74,38 @@ namespace LiberaFx.Unity
                 if (model.mesh == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
             }
-            if (!isModel)
+            LiberaFxPreparedMetaballMaterial metaballMaterial = null;
+            LiberaFxGpuMetaballSettings metaball = null;
+            if (isMetaball)
+            {
+                // Its own material (docs/design/metaball-renderer.md): Engine Material, Procedural Material or the
+                // built-in default lit vertex-colour material; never a sprite material.
+                var renderer = renderBindings[0];
+                if (double.IsNaN(renderer.sizeScale) || double.IsInfinity(renderer.sizeScale) || renderer.sizeScale <= 0 ||
+                    renderer.sizeScale > 10000 || Math.Abs(renderer.sizeScale - configured.sizeScale) > 0.0001)
+                    throw new InvalidOperationException("Unity GPU renderer size binding is unsupported or mismatched for " + nodeId + ".");
+                sizeScale = (float)renderer.sizeScale;
+                var hasEngine = renderer.materials != null && renderer.materials.Length > 0;
+                var hasProcedural = !string.IsNullOrEmpty(renderer.proceduralMaterial);
+                if (renderer.material == "builtin:default-metaball" ? hasEngine || hasProcedural
+                    : renderer.material == LiberaFxPreparedSpriteMaterial.Engine ? !hasEngine
+                    : renderer.material == LiberaFxPreparedSpriteMaterial.Procedural ? !hasProcedural || hasEngine : true)
+                    throw new InvalidOperationException("Unity GPU Metaball Renderer " + nodeId + " has an unsupported material '" + renderer.material + "'.");
+                metaballMaterial = ResolveMetaballMaterial(nodeId, renderer.proceduralMaterial, renderer.materials,
+                    renderer.textures, renderer.inputs, null, "GPU Metaball Renderer " + nodeId);
+                metaball = renderer.metaball ?? new LiberaFxGpuMetaballSettings();
+            }
+            if (!isModel && !isMetaball)
             {
                 var renderer = renderBindings[0];
                 if (!renderer.__liberafxHasSpriteAnimation) renderer.spriteAnimation = null;
                 renderer.spriteAnimation?.Validate();
-                if ((renderer.renderer != "builtin:sprite" && renderer.renderer != "builtin:metaball") ||
+                if (renderer.renderer != "builtin:sprite" ||
                     double.IsNaN(renderer.sizeScale) || double.IsInfinity(renderer.sizeScale) || renderer.sizeScale <= 0 ||
                     renderer.sizeScale > 10000 || Math.Abs(renderer.sizeScale - configured.sizeScale) > 0.0001)
                     throw new InvalidOperationException("Unity GPU renderer size binding is unsupported or mismatched for " + nodeId + ".");
                 sizeScale = (float)renderer.sizeScale;
-                var resolvedMat = renderer.material == "builtin:default-metaball" ? "builtin:default-sprite-alpha" : renderer.material;
-                spriteMaterial = ResolveSpriteMaterial(resolvedMat, false, renderer.proceduralMaterial,
+                spriteMaterial = ResolveSpriteMaterial(renderer.material, false, renderer.proceduralMaterial,
                     renderer.materials, renderer.textures, renderer.inputs, "GPU Renderer " + nodeId);
                 var atlas = spriteMaterial.FirstTexture;
                 if (renderer.spriteAnimation != null && atlas && !renderer.spriteAnimation.TextureMatches(atlas.width, atlas.height))
@@ -94,7 +114,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    isModel ? null : spriteMaterial.engineMaterial, configured.textures, generatedIds);
+                    isModel || isMetaball ? null : spriteMaterial.engineMaterial, configured.textures, generatedIds);
             }
             catch (ArgumentException error)
             {
@@ -127,8 +147,12 @@ namespace LiberaFx.Unity
                 spawnRate = packageMetadata.AuthoredSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
-                frameBlend = !isModel && renderBindings[0].frameBlend,
-                spriteAnimation = isModel ? null : renderBindings[0].spriteAnimation,
+                frameBlend = !isModel && !isMetaball && renderBindings[0].frameBlend,
+                spriteAnimation = isModel || isMetaball ? null : renderBindings[0].spriteAnimation,
+                metaballMaterial = metaballMaterial,
+                metaballIsoLevel = metaball == null ? 0.5f : metaball.isoLevel > 0 ? Mathf.Clamp((float)metaball.isoLevel, 0.01f, 100f) : 0.5f,
+                metaballVoxelSize = metaball == null ? 0.1f : metaball.voxelSize > 0 ? Mathf.Clamp((float)metaball.voxelSize, 0.005f, 100f) : 0.1f,
+                metaballMaxGridResolution = metaball == null ? 48 : metaball.maxGridResolution >= 8 ? Mathf.Clamp(metaball.maxGridResolution, 8, 96) : 48,
                 generatedResources = generated,
                 drawMatrixRowNodeBytes = drawTransform?.rowNodeBytes,
                 model = model

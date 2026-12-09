@@ -181,6 +181,10 @@ namespace LiberaFx.Unity
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(),
                         SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale);
                     if (gpu.model != null) runtime.ConfigureModel(gpu.model);
+                    // A GPU Metaball Renderer: its surface material (Engine, Procedural or the default) and grid settings.
+                    else if (gpu.metaballMaterial != null)
+                        runtime.ConfigureMetaball(gpu.metaballMaterial, gpu.metaballIsoLevel, gpu.metaballVoxelSize,
+                            gpu.metaballMaxGridResolution, scope.proceduralResources, Resolve);
                     // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
                     else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);

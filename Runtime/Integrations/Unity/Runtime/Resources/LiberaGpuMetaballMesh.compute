@@ -1,0 +1,61 @@
+#pragma kernel CopyVertices
+#pragma kernel WriteArgs
+// Unity glue of the GPU Metaball Renderer (hand-written; the surface itself is built by the Shader SDK's
+// LiberaGpuMetaball.compute). CopyVertices moves the SDK's Vertices (64 bytes a vertex) into the surface
+// Mesh's raw vertex buffer (48 bytes: float3 position, float3 normal, float4 color, float2 uv0), reversing
+// each triangle's winding when the effect-to-Unity basis mirrors. WriteArgs turns the SDK's DrawArgs into
+// RenderMeshIndirect's IndirectDrawIndexedArgs (the mesh's index buffer is 0, 1, 2, ...).
+
+struct LiberaMetaballVertex
+{
+    float4 position;
+    float4 normal;
+    float4 color;
+    float4 uv0;
+};
+
+struct LiberaIndexedArgs
+{
+    uint indexCountPerInstance;
+    uint instanceCount;
+    uint startIndex;
+    uint baseVertexIndex;
+    uint startInstance;
+};
+
+StructuredBuffer<LiberaMetaballVertex> _Vertices;
+StructuredBuffer<uint> _DrawArgs;
+RWByteAddressBuffer _MeshVertices;
+RWStructuredBuffer<LiberaIndexedArgs> _MeshArgs;
+uint _MaxVertices;
+uint _FlipWinding;
+
+[numthreads(64,1,1)]
+void CopyVertices(uint3 id : SV_DispatchThreadID)
+{
+    uint count = min(_DrawArgs[0], _MaxVertices);
+    uint i = id.x;
+    if (i >= count) return;
+    uint corner = i % 3u;
+    uint source = _FlipWinding != 0u && corner != 0u ? (corner == 1u ? i + 1u : i - 1u) : i;
+    LiberaMetaballVertex v = _Vertices[source];
+    uint o = i * 48u;
+    _MeshVertices.Store3(o, asuint(v.position.xyz));
+    _MeshVertices.Store3(o + 12u, asuint(v.normal.xyz));
+    _MeshVertices.Store4(o + 24u, asuint(v.color));
+    _MeshVertices.Store2(o + 40u, asuint(v.uv0.xy));
+}
+
+[numthreads(1,1,1)]
+void WriteArgs(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x != 0u) return;
+    uint count = min(_DrawArgs[0], _MaxVertices);
+    LiberaIndexedArgs args;
+    args.indexCountPerInstance = count - count % 3u;
+    args.instanceCount = 1u;
+    args.startIndex = 0u;
+    args.baseVertexIndex = 0u;
+    args.startInstance = 0u;
+    _MeshArgs[0] = args;
+}
