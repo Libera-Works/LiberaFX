@@ -25,5 +25,7 @@ inline constexpr std::uint32_t gpuPacket = 1;
 inline constexpr std::uint32_t gpuMetadata = 1;
 // GPU renderer bindings JSON.
 inline constexpr std::uint32_t gpuRendererBindings = 1;
+// LFBK baked data file (.lfxbake).
+inline constexpr std::uint32_t bakedData = 1;
 
 } // namespace liberafx::formatVersions

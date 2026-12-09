@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Models;
 
 namespace LiberaFx.Services.Bake;
 
@@ -8,7 +9,7 @@ namespace LiberaFx.Services.Bake;
 public static class BakeFile
 {
     public const string FileExtension = ".lfxbake";
-    public const int Version = 1;
+    public const int Version = FormatVersions.BakedData;
     public const int HeaderBytes = 144;
     public const int MaxAxis = 256;
     public const long MaxCells = 1L << 24;

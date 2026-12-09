@@ -2,6 +2,7 @@
 
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "liberafx/LbFormatVersions.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +14,7 @@ namespace liberafx::bake {
 enum class Kind : std::uint32_t { FieldSequence = 1, FlowMap = 2, PointSet = 3, Sdf = 4 };
 enum class ValueFormat : std::uint32_t { Float32 = 0, Float16 = 1 };
 
-inline constexpr std::uint32_t kVersion = 1;
+inline constexpr std::uint32_t kVersion = formatVersions::bakedData;
 inline constexpr std::size_t kHeaderBytes = 144;
 inline constexpr std::uint32_t kMaxAxis = 256;
 inline constexpr std::uint64_t kMaxCells = 1ull << 24;

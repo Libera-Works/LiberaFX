@@ -20,7 +20,6 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 - **Binaries are not kept compatible.** Cooked binaries are LFXP packages, bytecode, the CPU particle package, GPU payloads and LGPK packets. They are output, so they are re-cooked from the authoring files with the CLI for each runtime release; a runtime reads only the binary version it ships with.
 - **These formats are outside the rule:**
   - third-party formats
-  - the LFBK bake file, which has its own version
   - protocol versions (preview, live game, debugger)
 
 ## Formats covered
@@ -41,6 +40,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 | GPU renderer bindings (`rendererBindingsVersion`) | `FormatVersions.GpuRendererBindings` | `formatVersions::gpuRendererBindings` |
 | GPU executable payload (`{"version":1,"programs":[…]}`) | `FormatVersions.GpuExecutablePayload` | `formatVersions::gpuExecutablePayload` |
 | LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::gpuPacket` |
+| LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::bakedData` |
 
 Some sub-tables and side formats carry their own version 1:
 

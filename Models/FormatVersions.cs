@@ -35,4 +35,6 @@ public static class FormatVersions
     public const int GpuRendererBindings = 1;
     /// <summary>GPU executable payload JSON ({"version":…,"programs":[…]}).</summary>
     public const int GpuExecutablePayload = 1;
+    /// <summary>LFBK baked data file (.lfxbake; docs/design/bake.md).</summary>
+    public const int BakedData = 1;
 }
