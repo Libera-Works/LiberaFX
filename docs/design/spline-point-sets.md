@@ -1,0 +1,144 @@
+# Splines as curve Point Sets
+
+Status: design, 2026-12-09. Issue #105. Extends [Point Sets and Attributes](point-sets-attributes.md) (#103) and the Derived kind of [Field kinds](field-kinds.md) (#104).
+
+## Goals
+
+- Move particles and ribbons **along a spline**: a fuse that sweeps from start to end while emitting, or particles orbiting the spline while trailing a ribbon.
+- Positions come from **the curve itself** (a parameter u along it), not from forces, so nothing drifts or flies off at sharp bends. A Field is only for loose following.
+- Engines pass **control points only**. Every evaluation, the arc-length table and the frames are computed by Core (CPU) and the Shader SDK (GPU) with the same formulas. Unlike Niagara, whose spline LUT is built only `WITH_EDITOR`, nothing depends on editor-only data, so shipping builds behave the same.
+
+## Decisions (2026-12-09)
+
+1. **Curve types: Bezier and Catmull-Rom, from the start.** A curve carries a type. Engines pass Bezier (their native form). Curves authored in the effect graph default to Catmull-Rom, because placing points is enough.
+2. **Several splines in one slot**, told apart by the **set number** of the Location.
+3. **Arc-length table: a fixed number of subdivisions per segment** (32), so the GPU table size depends only on the knot count.
+
+## Data model (Core)
+
+### Curve set
+
+A curve is a Point Set with the **curve** flag (GPU flags bit 3), next to the existing `lines` mode:
+
+- **Points** are the knots. Built-in knot columns:
+  - `Position`
+  - `ArriveTangent` and `LeaveTangent`: Bezier control-point offsets from the knot, in effect space
+  - `Rotation` (quaternion) or, for sources without one, `Roll` (radians about the tangent)
+  - `Scale` (3)
+  - user columns (`Color`, `Width`, …), interpolated linearly in u
+- **Primitives** are the segments: `knots - 1` when open, `knots` when **closed** (the last segment returns to the first knot).
+- **Type** (`CurveType`):
+  - `Bezier = 0`: the tangents are used as given.
+  - `CatmullRom = 1`: centripetal (alpha 0.5, no cusps or self-loops on uneven spacing). At configure time Core turns it into Bezier tangents, so every reader evaluates one cubic Bezier form. Open ends repeat the end knots.
+
+Each segment's cubic is `P0 = knot[i].Position`, `P1 = P0 + knot[i].LeaveTangent`, `P2 = P3 + knot[i+1].ArriveTangent`, `P3 = knot[i+1].Position`.
+
+### Arc-length table and frames
+
+Built by Core whenever the knots change (`revision`), never per read:
+
+- Each segment is split into **32 equal-length steps**. For each of the 33 step ends the table stores the Bezier parameter `t` and the transported normal (3 floats): 4 floats a step end, 132 a segment.
+- The running segment lengths go in the existing area table (`areaEnd`), so "pick a segment by length" is the same binary search as picking a triangle by area, and a global u maps to (segment, local u) the same way.
+- **Frames:** parallel transport (rotation-minimising, double reflection) along the whole curve, starting from a normal perpendicular to the first tangent. A closed curve spreads the leftover twist evenly so the frame meets itself. The knot `Rotation` (as a roll relative to the transported frame at that knot) or `Roll` is then interpolated along u and added about the tangent.
+
+### Location
+
+The existing 16-byte Location, unchanged:
+
+- `set`: which spline (decision 2)
+- `domain`: `Primitive`
+- `index`: the segment
+- `u`: the arc-length fraction inside that segment (0 to 1); `v` = 0
+
+Particles keep the same four lanes (CPU custom channels, GPU `Float4`). **Global u** (0 to 1 over the whole spline, by length) is converted to and from (segment, local u) through the running lengths.
+
+### Attributes at a location
+
+| Name | Type | Meaning |
+|---|---|---|
+| `Position` | Float3 | point on the curve |
+| `Tangent` | Float3 | unit direction of travel |
+| `Normal`, `Binormal` | Float3 | the frame's other two axes (with roll) |
+| `Roll` | Float | interpolated roll (radians) |
+| `Scale` | Float3 | interpolated knot scale |
+| `Length` | Float | arc length from the start to this point |
+| `CurveU` | Float | global u (0 to 1) |
+| knot user columns | as declared | linear in u between the two knots |
+
+**Curve Matrix:** origin `Position`; X = `Normal * Scale.x`, Y = `Binormal * Scale.y`, Z = `Tangent * Scale.z`. A local offset `(r cos θ, r sin θ, 0)` therefore circles the curve, and Z points along it.
+
+### GPU layout
+
+A curve set uses the same 21 header words as other sets (Position at word 2, Color at word 7, user columns as usual; word 11 flags bit 3 = curve) plus three more, so `kGpuSetWords` becomes **24**:
+
+- 21: curve type | closed << 8
+- 22: offset of the arc-length table (132 floats a segment)
+- 23: offset of the knot tangents and rotation (3 + 3 + 4 + 3 floats a knot: arrive, leave, rotation quaternion, scale)
+
+Words 9 and 10 hold the running segment lengths and the total length. `PointSet.lsl` gets `PointSetCurveSample` (global u or Location → position, tangent, normal, binormal, scale) and the existing Read op reads the table above. A C# twin in `Tests/PointSetGpuTests.cs` walks the same words.
+
+## Sources (Attribute layer)
+
+| Node | Table source kind | Knots from |
+|---|---|---|
+| **Procedural Spline** | 5 | edited in the editor; Catmull-Rom by default, Bezier selectable; Closed |
+| **Engine Spline** | 6 | the game, through a named **slot** |
+| **External Points** | 7 | the game, any point list through a named slot (not a curve) |
+
+### Engine Spline: slots
+
+A mesh is an asset, a spline is a scene instance. So the effect declares only a **slot** (a name, for example `Spline`) and a **maximum spline count** (default 1), which reserves that many consecutive sets. The game side binds the slot:
+
+- The Libera component holds a map from slot name to spline components. With no entry, the splines on the same actor / node are used, in order.
+- **Unreal:** `USplineComponent`. Per point: local location, arrive and leave tangents, rotation, scale; `IsClosedLoop`. UE tangents are Hermite derivatives, so the glue passes `tangent / 3` as the Bezier offset (arrive negated).
+- **Unity** (`com.unity.splines`): a `SplineContainer` gives several splines at once, one set each. `BezierKnot.TangentIn` / `TangentOut` are in the knot's rotated space, so the glue rotates them by `Rotation`.
+- **Godot:** `Path3D` children of the effect node (or bound ones). `Curve3D` in / out are already offsets; `tilt` becomes `Roll`.
+
+### Host API (same flow as Engine Mesh)
+
+- `pointSetCurveSlots()`: the slot names, with each slot's first set and maximum count.
+- `setPointSetCurve(slot, curve, type, closed, knots, count)`: one spline of a slot. A knot is 16 floats in the engine's units and axes (position 3, arrive 3, leave 3, rotation quaternion 4, scale 3); Core converts them with the host's coordinate basis. Calling it again replaces the curve; engines resend a spline when its points change (a moving spline). Unfilled curves of a slot stay empty and are skipped.
+- `setPointSetPoints(slot, positions, count, attributes, attributeCount)`: External Points, 3 floats a point plus named float columns.
+- C ABI: `libera_spawnable_host_point_set_curve_slots`, `…_set_point_set_curve`, `…_set_point_set_points`.
+
+## Reading a curve: the four routes
+
+- **Attribute → Emission:** Point Set Sample gets three curve modes, each giving the Location (and so the global u) of the new particle:
+  - **Sweep:** u = emitter time / Duration, so particles are born at a point that travels from start to end (the fuse).
+  - **Uniform:** u spread evenly across the particles of a burst.
+  - **Random:** by length.
+- **Particles:**
+  - **Sample Curve** (generic; CPU and GPU): u or a Location in, the attributes and the Curve Matrix out.
+  - **Follow Curve** (a compound of generic nodes): speed (u per second, or metres per second through the length), radius, angular speed, phase; at the end **Kill**, **Loop** or **Clamp**. It keeps u and θ in two custom attributes:
+
+        u += speed * dt
+        θ += ω * dt
+        Position = CurveMatrix(u) × (r·cos θ, r·sin θ, 0)
+
+    With a Ribbon renderer this draws a helix around the spline.
+- **Attribute → Topology:** **Curve Points** turns a curve into Topology Points with a chosen spacing (one strip a spline), so Ribbon Draw can draw the spline itself.
+- **Attribute → Field:** **Curve Field**, a new Derived source (`source` 2, Curve). Next to the existing pull toward the nearest point, it adds **Flow** (along the tangent) and **Swirl** (around the tangent): `Force = (toward × Strength + tangent × Flow + (tangent × toward) × Swirl) × Influence`. The nearest point is searched on the arc-length steps (33 a segment) with a per-segment bounding sphere, then refined; CPU and GPU use the same search.
+
+## Editor
+
+- **Procedural Spline:** knots in the spreadsheet (one row a knot, columns as above), dragged in the 3D viewer (points and tangent handles; Catmull-Rom hides the handles). Type and Closed are node parameters.
+- **Engine Spline:** slot name and maximum count. The viewer shows nothing until the engine connection sends a preview of the bound splines (later, like the mesh preview).
+- The viewer draws curves as polylines from the arc-length table and the frame at selected rows.
+
+## Package
+
+CPU package version +1: the Point Set table gains source kinds 5 (Procedural Spline: type, closed, knot columns), 6 (Engine Spline: slot name, maximum count) and 7 (External Points: slot name, column names). Prerelease: no readers for older formats.
+
+## Phases
+
+Each phase is done when it works on CPU and GPU, in Unreal, Unity and Godot, with docs (English and Japanese) and a sample.
+
+1. This design.
+2. **Core:** curve set (Bezier evaluation, Catmull-Rom conversion, arc-length table, frames, read and sample), package, CPU particles.
+3. **LSL:** the curve module and header words; GPU particles.
+4. **Procedural Spline** node, knot editing, viewer.
+5. **Sample Curve**, **Follow Curve**, Emission Sweep / Uniform / Random.
+6. **Engine Spline**, host API, slot binding (Unreal, then Unity, then Godot).
+7. **External Points.**
+8. **Curve Field** (Derived source 2).
+9. Samples (Sweep emission, orbiting ribbon, a spline drawn as a ribbon) and the tutorial (English and Japanese).
