@@ -100,7 +100,7 @@ public static class GpuCompiler
         var canonicalJson = Serialize(program, limits);
         var snapshot = Parse(canonicalJson, limits);
         // Emitter shapes first: Home (Particle Goal) records the final Spawn position.
-        var lowered = GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot));
+        var lowered = GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot)));
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
         return new CompiledGpuProgram(lowered, canonicalJson);
@@ -161,6 +161,7 @@ public static class GpuCompiler
         }
         foreach (var required in ParticleAbi.Attributes)
             if (!attributes.ContainsKey(required.Id)) Add("AttributeAbi", $"Missing ABI attribute '{required.Id}'.");
+        GpuConstraints.Validate(p, attributes, d);
         var resources = new Dictionary<string, ResourceDeclaration>(StringComparer.Ordinal);
         foreach (var r in p.Resources)
         {

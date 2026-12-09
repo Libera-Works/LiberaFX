@@ -291,6 +291,129 @@
       ]
     },
     {
+      "module": "gpu-constraint",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": 1
+        },
+        {
+          "name": "Positions",
+          "engineName": "_Positions",
+          "slot": 2
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnTotal",
+          "engineName": "pc.SpawnTotal",
+          "slot": -1
+        },
+        {
+          "name": "CustomStride",
+          "engineName": "pc.CustomStride",
+          "slot": -1
+        },
+        {
+          "name": "IdOffset",
+          "engineName": "pc.IdOffset",
+          "slot": -1
+        },
+        {
+          "name": "PrevOffset",
+          "engineName": "pc.PrevOffset",
+          "slot": -1
+        },
+        {
+          "name": "RestOffset",
+          "engineName": "pc.RestOffset",
+          "slot": -1
+        },
+        {
+          "name": "InvMassOffset",
+          "engineName": "pc.InvMassOffset",
+          "slot": -1
+        },
+        {
+          "name": "Pattern",
+          "engineName": "pc.Pattern",
+          "slot": -1
+        },
+        {
+          "name": "Strand",
+          "engineName": "pc.Strand",
+          "slot": -1
+        },
+        {
+          "name": "Width",
+          "engineName": "pc.Width",
+          "slot": -1
+        },
+        {
+          "name": "Bend",
+          "engineName": "pc.Bend",
+          "slot": -1
+        },
+        {
+          "name": "Pass",
+          "engineName": "pc.Pass",
+          "slot": -1
+        },
+        {
+          "name": "DeltaTime",
+          "engineName": "pc.DeltaTime",
+          "slot": -1
+        },
+        {
+          "name": "SubstepTime",
+          "engineName": "pc.SubstepTime",
+          "slot": -1
+        },
+        {
+          "name": "Compliance",
+          "engineName": "pc.Compliance",
+          "slot": -1
+        },
+        {
+          "name": "BendCompliance",
+          "engineName": "pc.BendCompliance",
+          "slot": -1
+        },
+        {
+          "name": "Damping",
+          "engineName": "pc.Damping",
+          "slot": -1
+        },
+        {
+          "name": "BreakStretch",
+          "engineName": "pc.BreakStretch",
+          "slot": -1
+        },
+        {
+          "name": "Relaxation",
+          "engineName": "pc.Relaxation",
+          "slot": -1
+        },
+        {
+          "name": "Reserved",
+          "engineName": "pc.Reserved",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

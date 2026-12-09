@@ -33,6 +33,10 @@ public sealed record GpuExportMetadata
     public bool EmitterDeltaMatrix { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SpawnRate { get; init; }
+    /// <summary>Constraint solver dispatch (#108): the engines run GpuConstraint Begin before Update, then
+    /// Solve substeps x iterations times and Finish after it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuConstraintMetadata? Constraints { get; init; }
     public int Version { get; init; } = 1;
     public CompilationPurpose Purpose { get; init; } = CompilationPurpose.SourceExport;
     public bool RuntimeExecuted { get; init; }
@@ -65,6 +69,8 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<string> WorldFields { get; }
     /// <summary>The Point Set table Point Set reads index.</summary>
     public IReadOnlyList<string> PointSets { get; }
+    /// <summary>The constraint solver contract (#108), or null.</summary>
+    public GpuConstraintMetadata? Constraints => GpuConstraints.Metadata(snapshot);
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
     internal CompiledGpuProgram(GpuProgram p, string json)
@@ -103,6 +109,7 @@ public sealed class CompiledGpuProgram
                 .OrderBy(a => a.Id, StringComparer.Ordinal).Select(a => new GpuCustomAttributeMetadata(a.Id, ParticleAbi.AttributeKey(a), a.Type,
                     ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).Offsets[a.Id].FloatOffset)).ToArray() : null,
             SpawnRate = snapshot.SpawnRate,
+            Constraints = GpuConstraints.Metadata(snapshot),
             ContentHash = ContentHash,
             Capacity = Capacity,
             Kernels = Kernels,

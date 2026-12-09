@@ -359,6 +359,129 @@
       ]
     },
     {
+      "module": "gpu-constraint",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuConstraint.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuConstraintParticles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "LiberaGpuConstraintCustomData",
+          "slot": -1
+        },
+        {
+          "name": "Positions",
+          "engineName": "LiberaGpuConstraintPositions",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuConstraintCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnTotal",
+          "engineName": "LiberaGpuConstraintSpawnTotal",
+          "slot": -1
+        },
+        {
+          "name": "CustomStride",
+          "engineName": "LiberaGpuConstraintCustomStride",
+          "slot": -1
+        },
+        {
+          "name": "IdOffset",
+          "engineName": "LiberaGpuConstraintIdOffset",
+          "slot": -1
+        },
+        {
+          "name": "PrevOffset",
+          "engineName": "LiberaGpuConstraintPrevOffset",
+          "slot": -1
+        },
+        {
+          "name": "RestOffset",
+          "engineName": "LiberaGpuConstraintRestOffset",
+          "slot": -1
+        },
+        {
+          "name": "InvMassOffset",
+          "engineName": "LiberaGpuConstraintInvMassOffset",
+          "slot": -1
+        },
+        {
+          "name": "Pattern",
+          "engineName": "LiberaGpuConstraintPattern",
+          "slot": -1
+        },
+        {
+          "name": "Strand",
+          "engineName": "LiberaGpuConstraintStrand",
+          "slot": -1
+        },
+        {
+          "name": "Width",
+          "engineName": "LiberaGpuConstraintWidth",
+          "slot": -1
+        },
+        {
+          "name": "Bend",
+          "engineName": "LiberaGpuConstraintBend",
+          "slot": -1
+        },
+        {
+          "name": "Pass",
+          "engineName": "LiberaGpuConstraintPass",
+          "slot": -1
+        },
+        {
+          "name": "DeltaTime",
+          "engineName": "LiberaGpuConstraintDeltaTime",
+          "slot": -1
+        },
+        {
+          "name": "SubstepTime",
+          "engineName": "LiberaGpuConstraintSubstepTime",
+          "slot": -1
+        },
+        {
+          "name": "Compliance",
+          "engineName": "LiberaGpuConstraintCompliance",
+          "slot": -1
+        },
+        {
+          "name": "BendCompliance",
+          "engineName": "LiberaGpuConstraintBendCompliance",
+          "slot": -1
+        },
+        {
+          "name": "Damping",
+          "engineName": "LiberaGpuConstraintDamping",
+          "slot": -1
+        },
+        {
+          "name": "BreakStretch",
+          "engineName": "LiberaGpuConstraintBreakStretch",
+          "slot": -1
+        },
+        {
+          "name": "Relaxation",
+          "engineName": "LiberaGpuConstraintRelaxation",
+          "slot": -1
+        },
+        {
+          "name": "Reserved",
+          "engineName": "LiberaGpuConstraintReserved",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

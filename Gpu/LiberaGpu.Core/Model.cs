@@ -79,6 +79,9 @@ public sealed record GpuProgram
     public List<string>? PointSets { get; init; }
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
+    /// <summary>Constraint solver after Update (#108, docs/design/constraints.md); null = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuConstraintSettings? Constraints { get; init; }
 }
 public sealed record AttributeDeclaration(string Id, GpuType Type)
 {

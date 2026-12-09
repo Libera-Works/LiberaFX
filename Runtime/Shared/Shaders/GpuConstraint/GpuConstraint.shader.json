@@ -1,0 +1,70 @@
+{
+  // GPU constraint solver (#108 stage 1, docs/design/constraints.md): XPBD distance links between GPU
+  // particles, solved owner-side with Jacobi iterations so each thread writes only its own particle.
+  // Per simulation step the host dispatches, one thread per particle slot:
+  //   after Spawn, before Update: Begin  (binds new particles to their spawn id, stores the step-start position);
+  //   after Update: Solve x (Substeps * Iterations), Pass = 0, 1, 2, ... (ping-pong positions);
+  //   then Finish with Pass = Substeps * Iterations (positions back, velocity from the motion, damping).
+  // Particles keep their slot for life (ring allocation: spawn index mod capacity), so a link names its
+  // partner by spawn id: slot = id % Capacity, valid while that slot holds a live particle bound to id.
+  //
+  // Solver state lives in each particle's custom words (the GpuParticle CustomData, CustomStride words per
+  // particle; Spawn zeroes them): IdOffset = spawn id + 1 (0 = not bound yet), PrevOffset = 3 floats of the
+  // step-start position, RestOffset = 8 link rest lengths (-1 not captured, -2 broken), InvMassOffset = InvMass.
+  // Link slots: 0 k-1, 1 k+1, 2 k-Width, 3 k+Width, 4 k-2, 5 k+2, 6 k-2Width, 7 k+2Width (4-7 only with Bend).
+  "schemaVersion": 1,
+  "id": "gpu-constraint",
+  "version": 1,
+  "prefix": "LiberaGpuConstraint",
+  "source": "GpuConstraint.lsl",
+  "resources": [
+    // The GpuParticle buffer (80-byte particles). Only Finish writes it.
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaConstraintParticle" },
+    // The GpuParticle custom words (uint), CustomStride per particle.
+    { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
+    // Scratch: 2 * Capacity float4. Pass p reads half (p - 1) & 1 (pass 0 reads Particles) and writes half p & 1.
+    { "name": "Positions", "kind": "rwBuffer", "type": "float4" }
+  ],
+  // 80 bytes (Godot push constants).
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    // Particles spawned since the system started, including this step's spawns (the ring cursor's absolute count).
+    { "name": "SpawnTotal", "type": "uint" },
+    { "name": "CustomStride", "type": "uint" },
+    { "name": "IdOffset", "type": "uint" },
+    { "name": "PrevOffset", "type": "uint" },
+    { "name": "RestOffset", "type": "uint" },
+    { "name": "InvMassOffset", "type": "uint" },
+    // 0 Chain, 1 Grid.
+    { "name": "Pattern", "type": "uint" },
+    { "name": "Strand", "type": "uint" },
+    { "name": "Width", "type": "uint" },
+    { "name": "Bend", "type": "uint" },
+    { "name": "Pass", "type": "uint" },
+    // The step time; SubstepTime = DeltaTime / Substeps (XPBD alpha~ = compliance / SubstepTime^2).
+    { "name": "DeltaTime", "type": "float" },
+    { "name": "SubstepTime", "type": "float" },
+    { "name": "Compliance", "type": "float" },
+    { "name": "BendCompliance", "type": "float" },
+    { "name": "Damping", "type": "float" },
+    // 0 = never; else a link breaks once |d| > rest * BreakStretch.
+    { "name": "BreakStretch", "type": "float" },
+    // Scale of the averaged correction (1).
+    { "name": "Relaxation", "type": "float" },
+    { "name": "Reserved", "type": "uint" }
+  ],
+  "kernels": [
+    { "name": "Begin", "threads": [64, 1, 1] },
+    { "name": "Solve", "threads": [64, 1, 1] },
+    { "name": "Finish", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuConstraint.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuConstraint.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuConstraint.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuConstraint" }
+      }
+    }
+  }
+}
