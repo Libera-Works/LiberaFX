@@ -99,8 +99,8 @@ public static class VectorArithmeticTests
         var bytes = VfxProgram.Compile(graph).ToBinary();
         Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram, "Vector compilation uses the one bytecode version.");
         Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) == 256, "Typed instruction size must be explicit.");
-        Require(bytes[16 + 2 * 96 + 16] == (byte)VfxOpcode.AddVector2, "The vector operation must be encoded.");
-        Require(bytes[16 + 2 * 96 + 17] == 2, "Vector2 output width must be encoded.");
+        Require(bytes[16 + 2 * 256 + 16] == (byte)VfxOpcode.AddVector2, "The vector operation must be encoded.");
+        Require(bytes[16 + 2 * 256 + 17] == 2, "Vector2 output width must be encoded.");
     }
 
     private static void VerifyConversionsAndMasks()
