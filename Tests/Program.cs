@@ -155,6 +155,18 @@ internal static class Program
             LiberaFx.Tests.GpuModelRendererTests.Run();
             return;
         }
+        if (args is ["--metaball"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MetaballRendererTests.Run();
+            return;
+        }
+        if (args is ["--metaball-fixture", var metaballDir])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MetaballRendererTests.WriteFixtures(metaballDir);
+            return;
+        }
         if (args is ["--gpu-model-fixture", var gpuModelPath])
         {
             InitializeIsolatedUi();

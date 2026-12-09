@@ -100,7 +100,7 @@ TArray<FString> ULiberaGpuEffectRuntime::GetSpriteSteps() const
     auto steps = TArray<FString>{};
     if (State)
         for (const auto& step : State->Flow)
-            if (step.Kind == TEXT("RenderSprite") && !step.bModel) steps.Add(step.Id);
+            if (step.Kind == TEXT("RenderSprite") && !step.bModel && !step.bMetaball) steps.Add(step.Id);
     return steps;
 }
 

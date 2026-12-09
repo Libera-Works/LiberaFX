@@ -454,25 +454,44 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
                 return false;
             }
             const auto model = renderer == TEXT("builtin:model");
-            if (renderer != TEXT("builtin:sprite") && !model)
+            const auto metaball = renderer == TEXT("builtin:metaball");
+            if (renderer != TEXT("builtin:sprite") && !model && !metaball)
             {
-                error = TEXT("Unsupported GPU renderer. This backend supports builtin:sprite and builtin:model.");
+                error = TEXT("Unsupported GPU renderer. This backend supports builtin:sprite, builtin:model and builtin:metaball.");
                 return false;
             }
             // Every renderer draws through its compiled Render Graph; there is no fallback.
             FLiberaGpuFlowStep graphStep;
-            if (!ReadGpuRenderGraph(object, graphStep, error, model))
+            if (!ReadGpuRenderGraph(object, graphStep, error, model, metaball))
             {
                 return false;
             }
+            if (metaball)
+            {
+                const TSharedPtr<FJsonObject>* mb = nullptr;
+                double iso = 0.5, voxel = 0.1, maxRes = 48.0;
+                if (!object->TryGetObjectField(TEXT("metaball"), mb) ||
+                    !(*mb)->TryGetNumberField(TEXT("isoLevel"), iso) || !FMath::IsFinite(iso) || iso <= 0 || iso > 100 ||
+                    !(*mb)->TryGetNumberField(TEXT("voxelSize"), voxel) || !FMath::IsFinite(voxel) || voxel <= 0 || voxel > 100 ||
+                    !(*mb)->TryGetNumberField(TEXT("maxGridResolution"), maxRes) || maxRes < 8 || maxRes > 96)
+                {
+                    error = TEXT("Invalid GPU metaball settings.");
+                    return false;
+                }
+                graphStep.MetaballIsoLevel = static_cast<float>(iso);
+                graphStep.MetaballVoxelSize = static_cast<float>(voxel);
+                graphStep.MetaballMaxGridResolution = static_cast<int32>(maxRes);
+            }
             rendererGraphs.Add(flowId, MoveTemp(graphStep));
             // A model draws with its own engine materials (read by the engine glue from "model"); a sprite
-            // quad with its material: the built-in default sprite material, a procedural or an engine material.
-            if (!model && material != TEXT("builtin:default-sprite-alpha") && material != TEXT("builtin:default-sprite-additive") &&
+            // quad or metaball surface with its material: built-in default, procedural or engine material.
+            if (!model &&
+                material != TEXT("builtin:default-sprite-alpha") && material != TEXT("builtin:default-sprite-additive") &&
+                material != TEXT("builtin:default-metaball") &&
                 material != TEXT("builtin:procedural-material") &&
                 (material != TEXT("builtin:engine-material") || !object->HasField(TEXT("materials"))))
             {
-                error = FString::Printf(TEXT("Unsupported GPU sprite material '%s'."), *material);
+                error = FString::Printf(TEXT("Unsupported GPU renderer material '%s'."), *material);
                 return false;
             }
             auto frameBlend = false;
@@ -729,6 +748,10 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
                 step.RenderSizeSlot = graphStep.RenderSizeSlot;
                 step.RenderColorSlot = graphStep.RenderColorSlot;
                 step.bModel = graphStep.bModel;
+                step.bMetaball = graphStep.bMetaball;
+                step.MetaballIsoLevel = graphStep.MetaballIsoLevel;
+                step.MetaballVoxelSize = graphStep.MetaballVoxelSize;
+                step.MetaballMaxGridResolution = graphStep.MetaballMaxGridResolution;
                 step.RenderZAxisSlot = graphStep.RenderZAxisSlot;
                 step.RenderScaleSlot = graphStep.RenderScaleSlot;
                 step.BillboardBlend = *blend;

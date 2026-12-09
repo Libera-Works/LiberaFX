@@ -313,17 +313,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
                 auto renderer = FString{}, flowId = FString{};
                 if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
-                if (renderer == TEXT("builtin:sprite"))
+                if (renderer == TEXT("builtin:sprite") || renderer == TEXT("builtin:metaball"))
                 {
-                    // A GPU Sprite Renderer: the quad drawn with its material (sprite-materials.md).
+                    // A GPU Sprite or Metaball Renderer: drawn with its material (sprite-materials.md).
                     auto sprite = FDefinition::FGpuModel{};
                     auto material = FString{};
                     if (!binding->TryGetStringField(TEXT("flowId"), sprite.FlowId) ||
                         !binding->TryGetStringField(TEXT("material"), material))
-                        return Fail(TEXT("A GPU sprite renderer has no flow or material."));
+                        return Fail(TEXT("A GPU renderer has no flow or material."));
                     sprite.bSprite = true;
                     sprite.Sprite.bAdditive = material == TEXT("builtin:default-sprite-additive");
-                    if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
+                    const FString resolvedMat = material == TEXT("builtin:default-metaball")
+                        ? TEXT("builtin:default-sprite-alpha") : material;
+                    if (!ReadSpriteMaterialChoice(binding, resolvedMat, sprite.Sprite)) return false;
                     sprite.GpuIndex = definition.Gpu.Num();
                     definition.GpuModels.Add(MoveTemp(sprite));
                     continue;

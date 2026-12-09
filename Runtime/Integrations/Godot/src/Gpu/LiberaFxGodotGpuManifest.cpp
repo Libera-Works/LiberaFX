@@ -227,6 +227,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     // Renderer bindings 6: no render step has a texture; sprites and models take theirs from their materials.
     auto firstRenderer = Dictionary{};
     emitter.model = object(renderers[0], firstRenderer) && text(firstRenderer, "renderer") == "builtin:model";
+    emitter.metaball = object(renderers[0], firstRenderer) && text(firstRenderer, "renderer") == "builtin:metaball";
     for (auto i = 0; i < 3; ++i) {
         auto step = Dictionary{};
         if (!object(flow[i], step)) {
@@ -413,12 +414,29 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
     // A sprite quad draws with the built-in default sprite material, a procedural or an engine material.
-    if ((text(renderer, "renderer") != "builtin:sprite" && !emitter.model) ||
+    if ((text(renderer, "renderer") != "builtin:sprite" && !emitter.model && !emitter.metaball) ||
         (!emitter.model && material != "builtin:default-sprite-alpha" && material != "builtin:default-sprite-additive" &&
+            material != "builtin:default-metaball" &&
             material != "builtin:procedural-material" && (material != "builtin:engine-material" || !renderer.has("materials"))) ||
         !std::isfinite(size) || size <= 0 || size > 10000) {
         return fail(error, "Unsupported LGPK sprite renderer, material or sizeScale",
             Result::UnsupportedBinary);
+    }
+    if (emitter.metaball)
+    {
+        auto mb = Dictionary{};
+        if (!object(renderer.get("metaball", Variant{}), mb))
+            return fail(error, "Missing GPU metaball settings", Result::InvalidBinary);
+        const auto iso = number(mb, "isoLevel");
+        const auto voxel = number(mb, "voxelSize");
+        const auto maxRes = number(mb, "maxGridResolution");
+        if (!std::isfinite(iso) || iso <= 0 || iso > 100 ||
+            !std::isfinite(voxel) || voxel <= 0 || voxel > 100 ||
+            !std::isfinite(maxRes) || maxRes < 8 || maxRes > 96)
+            return fail(error, "Invalid GPU metaball settings", Result::InvalidBinary);
+        emitter.metaballIsoLevel = static_cast<float>(iso);
+        emitter.metaballVoxelSize = static_cast<float>(voxel);
+        emitter.metaballMaxGridResolution = static_cast<std::int32_t>(maxRes);
     }
     // Every sprite draws through its compiled Render Graph (renderer bindings v5); there is no fallback.
     const auto graphResult = readRenderGraph(renderer, emitter, error);

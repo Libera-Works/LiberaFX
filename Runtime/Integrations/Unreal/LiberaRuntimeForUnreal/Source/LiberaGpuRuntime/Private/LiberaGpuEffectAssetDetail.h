@@ -80,7 +80,7 @@ inline bool NameValid(const FString& value) { return !value.IsEmpty() && value.L
 // A Render-stage packet (stage 2) compiled from a GPU renderer's Render Graph. It may only
 // read particles, time, the size scale and the view/draw rows, and only write its output row.
 // Sprite contract (position, right, up, size, color) or, for a model step, the Model contract.
-bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model = false);
+bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model = false, bool metaball = false);
 // A Custom Topology draw's "custom" object (CustomTopologyCompilation.GpuProgram).
 bool ReadGpuTopologyCustom(const TSharedPtr<FJsonObject>& draw, FLiberaGpuTopologyDraw& output, FString& error);
 

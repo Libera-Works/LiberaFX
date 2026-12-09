@@ -1,0 +1,366 @@
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+
+struct LiberaMetaballVertex
+{
+    float4 position;
+    float4 normal;
+    float4 color;
+    float4 uv0;
+};
+
+LIBERA_DECLARATIONS
+
+uint LiberaMetaballEncodeOrdered(float v)
+{
+    uint u = asuint(v);
+    uint mask = (u & 0x80000000u) != 0u ? 0xffffffffu : 0x80000000u;
+    return u ^ mask;
+}
+
+float LiberaMetaballDecodeOrdered(uint u)
+{
+    uint mask = (u & 0x80000000u) != 0u ? 0x80000000u : 0xffffffffu;
+    return asfloat(u ^ mask);
+}
+
+void LiberaMetaballAtomicMin(uint index, float value)
+{
+    uint target = LiberaMetaballEncodeOrdered(value);
+    for (uint iter = 0u; iter < 16u; ++iter)
+    {
+        uint cur = LIBERA_LOAD(Bounds, index);
+        if (cur <= target) break;
+        uint prev = LIBERA_ATOMIC_COMPARE_EXCHANGE(Bounds, index, cur, target);
+        if (prev == cur) break;
+    }
+}
+
+void LiberaMetaballAtomicMax(uint index, float value)
+{
+    uint target = LiberaMetaballEncodeOrdered(value);
+    for (uint iter = 0u; iter < 16u; ++iter)
+    {
+        uint cur = LIBERA_LOAD(Bounds, index);
+        if (cur >= target) break;
+        uint prev = LIBERA_ATOMIC_COMPARE_EXCHANGE(Bounds, index, cur, target);
+        if (prev == cur) break;
+    }
+}
+
+float3 LiberaMetaballOutput3(uint row, uint slot)
+{
+    return float3(LIBERA_LOAD(Outputs, row + slot), LIBERA_LOAD(Outputs, row + slot + 1u), LIBERA_LOAD(Outputs, row + slot + 2u));
+}
+
+float4 LiberaMetaballOutput4(uint row, uint slot)
+{
+    return float4(LIBERA_LOAD(Outputs, row + slot), LIBERA_LOAD(Outputs, row + slot + 1u),
+        LIBERA_LOAD(Outputs, row + slot + 2u), LIBERA_LOAD(Outputs, row + slot + 3u));
+}
+
+bool LiberaMetaballFinite3(float3 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
+{
+    return x + nx * (y + ny * z);
+}
+
+float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz)
+{
+    uint cx = uint(clamp(x, 0, int(nx) - 1));
+    uint cy = uint(clamp(y, 0, int(ny) - 1));
+    uint cz = uint(clamp(z, 0, int(nz) - 1));
+    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+    return float(LIBERA_LOAD(Grid, idx * 5u)) / 4096.0;
+}
+
+float3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint nz)
+{
+    int ix = int(x);
+    int iy = int(y);
+    int iz = int(z);
+    float gx = LiberaMetaballSampleDensity(ix - 1, iy, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix + 1, iy, iz, nx, ny, nz);
+    float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
+    float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
+    float len = sqrt(gx * gx + gy * gy + gz * gz);
+    return len > 1e-5 ? float3(gx / len, gy / len, gz / len) : float3(0.0, 1.0, 0.0);
+}
+
+float3 LiberaMetaballToHostPos(float3 p)
+{
+    float4 r0 = LIBERA_CONST(Rows)[0];
+    float4 r1 = LIBERA_CONST(Rows)[1];
+    float4 r2 = LIBERA_CONST(Rows)[2];
+    return float3(dot(r0.xyz, p) + r0.w, dot(r1.xyz, p) + r1.w, dot(r2.xyz, p) + r2.w);
+}
+
+float3 LiberaMetaballToHostDir(float3 d)
+{
+    float4 r0 = LIBERA_CONST(Rows)[0];
+    float4 r1 = LIBERA_CONST(Rows)[1];
+    float4 r2 = LIBERA_CONST(Rows)[2];
+    float3 hd = float3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
+    float len = length(hd);
+    return len > 1e-5 ? (hd / len) : float3(0.0, 1.0, 0.0);
+}
+
+uint3 LiberaMetaballCornerOffset(uint c)
+{
+    uint x = (c == 1u || c == 2u || c == 5u || c == 6u) ? 1u : 0u;
+    uint y = c >= 4u ? 1u : 0u;
+    uint z = (c == 2u || c == 3u || c == 6u || c == 7u) ? 1u : 0u;
+    return uint3(x, y, z);
+}
+
+uint2 LiberaMetaballEdgeCorners(uint e)
+{
+    if (e == 0u) return uint2(0u, 1u);
+    if (e == 1u) return uint2(1u, 2u);
+    if (e == 2u) return uint2(2u, 3u);
+    if (e == 3u) return uint2(3u, 0u);
+    if (e == 4u) return uint2(4u, 5u);
+    if (e == 5u) return uint2(5u, 6u);
+    if (e == 6u) return uint2(6u, 7u);
+    if (e == 7u) return uint2(7u, 4u);
+    if (e == 8u) return uint2(0u, 4u);
+    if (e == 9u) return uint2(1u, 5u);
+    if (e == 10u) return uint2(2u, 6u);
+    return uint2(3u, 7u);
+}
+
+LiberaMetaballVertex LiberaMetaballInterpEdge(uint3 cell, uint edge, float3 origin, float voxel, uint nx, uint ny, uint nz, float iso)
+{
+    uint2 corners = LiberaMetaballEdgeCorners(edge);
+    uint3 ca = cell + LiberaMetaballCornerOffset(corners.x);
+    uint3 cb = cell + LiberaMetaballCornerOffset(corners.y);
+    uint ia = LiberaMetaballGridIndex(ca.x, ca.y, ca.z, nx, ny);
+    uint ib = LiberaMetaballGridIndex(cb.x, cb.y, cb.z, nx, ny);
+    float da = float(LIBERA_LOAD(Grid, ia * 5u)) / 4096.0;
+    float db = float(LIBERA_LOAD(Grid, ib * 5u)) / 4096.0;
+    float denom = db - da;
+    float t = abs(denom) > 1e-5 ? clamp((iso - da) / denom, 0.0, 1.0) : 0.5;
+
+    float3 pa = origin + float3(ca) * voxel;
+    float3 pb = origin + float3(cb) * voxel;
+    float3 pos = pa + t * (pb - pa);
+
+    float3 na = LiberaMetaballVertexNormal(ca.x, ca.y, ca.z, nx, ny, nz);
+    float3 nb = LiberaMetaballVertexNormal(cb.x, cb.y, cb.z, nx, ny, nz);
+    float3 n = na + t * (nb - na);
+    float nlen = length(n);
+    n = nlen > 1e-5 ? (n / nlen) : float3(0.0, 1.0, 0.0);
+
+    float4 colA = da > 1e-5 ? float4(
+        float(LIBERA_LOAD(Grid, ia * 5u + 1u)) / (4096.0 * da),
+        float(LIBERA_LOAD(Grid, ia * 5u + 2u)) / (4096.0 * da),
+        float(LIBERA_LOAD(Grid, ia * 5u + 3u)) / (4096.0 * da),
+        float(LIBERA_LOAD(Grid, ia * 5u + 4u)) / (4096.0 * da)) : float4(0.0, 0.0, 0.0, 1.0);
+    float4 colB = db > 1e-5 ? float4(
+        float(LIBERA_LOAD(Grid, ib * 5u + 1u)) / (4096.0 * db),
+        float(LIBERA_LOAD(Grid, ib * 5u + 2u)) / (4096.0 * db),
+        float(LIBERA_LOAD(Grid, ib * 5u + 3u)) / (4096.0 * db),
+        float(LIBERA_LOAD(Grid, ib * 5u + 4u)) / (4096.0 * db)) : float4(0.0, 0.0, 0.0, 1.0);
+    float4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
+
+    LiberaMetaballVertex v;
+    v.position = float4(LiberaMetaballToHostPos(pos), 1.0);
+    v.normal = float4(LiberaMetaballToHostDir(n), 0.0);
+    v.color = clamp(col, float4(0.0, 0.0, 0.0, 0.0), float4(1.0, 1.0, 1.0, 1.0));
+    v.uv0 = float4(pos.x, pos.z, 0.0, 0.0);
+    return v;
+}
+
+LIBERA_KERNELS
+
+void ClearMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    LIBERA_STORE(Bounds, 0u, 0xffffffffu);
+    LIBERA_STORE(Bounds, 1u, 0xffffffffu);
+    LIBERA_STORE(Bounds, 2u, 0xffffffffu);
+    for (uint i = 3u; i < 16u; ++i) LIBERA_STORE(Bounds, i, 0u);
+    LIBERA_STORE(DrawArgs, 0u, 0u);
+    LIBERA_STORE(DrawArgs, 1u, 1u);
+    LIBERA_STORE(DrawArgs, 2u, 0u);
+    LIBERA_STORE(DrawArgs, 3u, 0u);
+}
+
+void ReduceBoundsMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    LiberaMetaballParticle p = LIBERA_LOAD(Particles, i);
+    if (p.seedAlive.y == 0u) return;
+    uint row = i * LIBERA_CONST(OutputStride);
+    uint4 slots = LIBERA_CONST(Slots);
+    float3 pos = LiberaMetaballOutput3(row, slots.x);
+    float radius = LIBERA_LOAD(Outputs, row + slots.y);
+    float weight = LIBERA_LOAD(Outputs, row + slots.z);
+    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
+
+    LiberaMetaballAtomicMin(0u, pos.x - radius);
+    LiberaMetaballAtomicMin(1u, pos.y - radius);
+    LiberaMetaballAtomicMin(2u, pos.z - radius);
+    LiberaMetaballAtomicMax(3u, pos.x + radius);
+    LiberaMetaballAtomicMax(4u, pos.y + radius);
+    LiberaMetaballAtomicMax(5u, pos.z + radius);
+    LIBERA_ATOMIC_ADD(Bounds, 6u, 1u);
+}
+
+void FinalizeBoundsMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    if (LIBERA_LOAD(Bounds, 6u) == 0u)
+    {
+        LIBERA_STORE(Bounds, 8u, 0u);
+        LIBERA_STORE(Bounds, 9u, 0u);
+        LIBERA_STORE(Bounds, 10u, 0u);
+        return;
+    }
+    uint maxRes = clamp(LIBERA_CONST(MaxGridResolution), 8u, 96u);
+    float voxel = max(LIBERA_CONST(VoxelSize), 0.005);
+    float3 minP = float3(
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 0u)),
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 1u)),
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 2u))) - voxel;
+    float3 maxP = float3(
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 3u)),
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 4u)),
+        LiberaMetaballDecodeOrdered(LIBERA_LOAD(Bounds, 5u))) + voxel;
+    float3 span = maxP - minP;
+    float maxSpan = max(span.x, max(span.y, span.z));
+    float minVoxel = maxSpan / float(maxRes - 1u);
+    if (minVoxel > voxel) voxel = minVoxel;
+
+    uint nx = clamp(uint(ceil(span.x / voxel)) + 1u, 2u, maxRes);
+    uint ny = clamp(uint(ceil(span.y / voxel)) + 1u, 2u, maxRes);
+    uint nz = clamp(uint(ceil(span.z / voxel)) + 1u, 2u, maxRes);
+    LIBERA_STORE(Bounds, 7u, asuint(voxel));
+    LIBERA_STORE(Bounds, 8u, nx);
+    LIBERA_STORE(Bounds, 9u, ny);
+    LIBERA_STORE(Bounds, 10u, nz);
+    LIBERA_STORE(Bounds, 11u, asuint(minP.x));
+    LIBERA_STORE(Bounds, 12u, asuint(minP.y));
+    LIBERA_STORE(Bounds, 13u, asuint(minP.z));
+}
+
+void ClearGridMain(uint3 id)
+{
+    uint nx = LIBERA_LOAD(Bounds, 8u);
+    uint ny = LIBERA_LOAD(Bounds, 9u);
+    uint nz = LIBERA_LOAD(Bounds, 10u);
+    uint total = nx * ny * nz * 5u;
+    if (id.x >= total) return;
+    LIBERA_STORE(Grid, id.x, 0u);
+}
+
+void SplatMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    uint nx = LIBERA_LOAD(Bounds, 8u);
+    uint ny = LIBERA_LOAD(Bounds, 9u);
+    uint nz = LIBERA_LOAD(Bounds, 10u);
+    if (nx < 2u || ny < 2u || nz < 2u) return;
+
+    LiberaMetaballParticle p = LIBERA_LOAD(Particles, i);
+    if (p.seedAlive.y == 0u) return;
+    uint row = i * LIBERA_CONST(OutputStride);
+    uint4 slots = LIBERA_CONST(Slots);
+    float3 pos = LiberaMetaballOutput3(row, slots.x);
+    float radius = LIBERA_LOAD(Outputs, row + slots.y);
+    float weight = LIBERA_LOAD(Outputs, row + slots.z);
+    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
+
+    float4 color = clamp(LiberaMetaballOutput4(row, slots.w), float4(0.0, 0.0, 0.0, 0.0), float4(1.0, 1.0, 1.0, 1.0));
+    float voxel = asfloat(LIBERA_LOAD(Bounds, 7u));
+    float3 origin = float3(
+        asfloat(LIBERA_LOAD(Bounds, 11u)),
+        asfloat(LIBERA_LOAD(Bounds, 12u)),
+        asfloat(LIBERA_LOAD(Bounds, 13u)));
+    float invR2 = 1.0 / (radius * radius);
+
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
+    int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
+    int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
+    int y1 = min(int(ny) - 1, int(ceil((pos.y + radius - origin.y) / voxel)));
+    int z1 = min(int(nz) - 1, int(ceil((pos.z + radius - origin.z) / voxel)));
+
+    for (int z = z0; z <= z1; ++z)
+    {
+        float pz = origin.z + float(z) * voxel - pos.z;
+        for (int y = y0; y <= y1; ++y)
+        {
+            float py = origin.y + float(y) * voxel - pos.y;
+            for (int x = x0; x <= x1; ++x)
+            {
+                float px = origin.x + float(x) * voxel - pos.x;
+                float d2 = (px * px + py * py + pz * pz) * invR2;
+                if (d2 >= 1.0) continue;
+                float q = 1.0 - d2;
+                float f = weight * q * q * q;
+                uint df = uint(clamp(f * 4096.0, 0.0, 65536.0 * 4096.0));
+                if (df == 0u) continue;
+                uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
+                LIBERA_ATOMIC_ADD(Grid, idx, df);
+                LIBERA_ATOMIC_ADD(Grid, idx + 1u, uint(f * color.x * 4096.0));
+                LIBERA_ATOMIC_ADD(Grid, idx + 2u, uint(f * color.y * 4096.0));
+                LIBERA_ATOMIC_ADD(Grid, idx + 3u, uint(f * color.z * 4096.0));
+                LIBERA_ATOMIC_ADD(Grid, idx + 4u, uint(f * color.w * 4096.0));
+            }
+        }
+    }
+}
+
+void MarchMain(uint3 id)
+{
+    uint nx = LIBERA_LOAD(Bounds, 8u);
+    uint ny = LIBERA_LOAD(Bounds, 9u);
+    uint nz = LIBERA_LOAD(Bounds, 10u);
+    if (nx < 2u || ny < 2u || nz < 2u) return;
+    if (id.x >= nx - 1u || id.y >= ny - 1u || id.z >= nz - 1u) return;
+
+    float iso = LIBERA_CONST(IsoLevel);
+    uint cubeIndex = 0u;
+    for (uint c = 0u; c < 8u; ++c)
+    {
+        uint3 co = id + LiberaMetaballCornerOffset(c);
+        uint idx = LiberaMetaballGridIndex(co.x, co.y, co.z, nx, ny);
+        float val = float(LIBERA_LOAD(Grid, idx * 5u)) / 4096.0;
+        if (val >= iso) cubeIndex |= (1u << c);
+    }
+    if (cubeIndex == 0u || cubeIndex == 255u) return;
+
+    float voxel = asfloat(LIBERA_LOAD(Bounds, 7u));
+    float3 origin = float3(
+        asfloat(LIBERA_LOAD(Bounds, 11u)),
+        asfloat(LIBERA_LOAD(Bounds, 12u)),
+        asfloat(LIBERA_LOAD(Bounds, 13u)));
+
+    uint triBase = cubeIndex * 16u;
+    for (uint t = 0u; t < 15u; t += 3u)
+    {
+        int e0 = LIBERA_LOAD(TriTable, triBase + t);
+        if (e0 < 0) break;
+        int e1 = LIBERA_LOAD(TriTable, triBase + t + 1u);
+        int e2 = LIBERA_LOAD(TriTable, triBase + t + 2u);
+        uint dst = LIBERA_ATOMIC_ADD(DrawArgs, 0u, 3u);
+        if (dst + 3u > LIBERA_CONST(MaxVertices)) break;
+        LIBERA_STORE(Vertices, dst, LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso));
+        LIBERA_STORE(Vertices, dst + 1u, LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso));
+        LIBERA_STORE(Vertices, dst + 2u, LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso));
+    }
+}

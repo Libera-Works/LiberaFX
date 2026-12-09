@@ -392,6 +392,89 @@
       ]
     },
     {
+      "module": "gpu-metaball",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuMetaball.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuMetaballParticles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuMetaballOutputs",
+          "slot": -1
+        },
+        {
+          "name": "TriTable",
+          "engineName": "LiberaGpuMetaballTriTable",
+          "slot": -1
+        },
+        {
+          "name": "Bounds",
+          "engineName": "LiberaGpuMetaballBounds",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaGpuMetaballGrid",
+          "slot": -1
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "LiberaGpuMetaballDrawArgs",
+          "slot": -1
+        },
+        {
+          "name": "Vertices",
+          "engineName": "LiberaGpuMetaballVertices",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuMetaballCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuMetaballOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "LiberaGpuMetaballSlots",
+          "slot": -1
+        },
+        {
+          "name": "IsoLevel",
+          "engineName": "LiberaGpuMetaballIsoLevel",
+          "slot": -1
+        },
+        {
+          "name": "VoxelSize",
+          "engineName": "LiberaGpuMetaballVoxelSize",
+          "slot": -1
+        },
+        {
+          "name": "MaxGridResolution",
+          "engineName": "LiberaGpuMetaballMaxGridResolution",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "LiberaGpuMetaballMaxVertices",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "LiberaGpuMetaballRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-model-instances",
       "moduleVersion": 1,
       "profile": "compute",

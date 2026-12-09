@@ -48,12 +48,12 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId))
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite Renderer or a CPU Model Renderer.");
+                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, or CPU Metaball Renderer.");
                 }
             }
         }
@@ -69,6 +69,33 @@ public static partial class CpuParticleCompilation
                 .Select(draw =>
         {
             var system = item.Node;
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == MetaballDrawTypeId)
+            {
+                JsonElement? MetaballParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
+                var isoLevel = MetaballParam("isoLevel") is { ValueKind: JsonValueKind.Number } iso ? iso.GetDouble() : 0.5;
+                var voxelSize = MetaballParam("voxelSize") is { ValueKind: JsonValueKind.Number } vs ? vs.GetDouble() : 0.1;
+                var maxGridResolution = MetaballParam("maxGridResolution") is { ValueKind: JsonValueKind.Number } mgr ? mgr.GetInt32() : 48;
+                if (!double.IsFinite(isoLevel) || isoLevel <= 0 || isoLevel > 100 ||
+                    !double.IsFinite(voxelSize) || voxelSize <= 0 || voxelSize > 100 ||
+                    maxGridResolution < 8 || maxGridResolution > 96)
+                {
+                    throw new InvalidDataException("CPU Metaball Renderer requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
+                }
+                var metaballRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
+                    ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
+                return (object)new CpuParticleMetaballDescriptor(system.Id, "metaball",
+                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), metaballRows,
+                    isoLevel, voxelSize, maxGridResolution)
+                {
+                    RendererId = draw.Id,
+                    MaterialNodeId = metaballMaterial.Engine?.Id,
+                    ProceduralMaterial = metaballMaterial.Procedural,
+                    Materials = metaballMaterial.Materials.Length > 0 ? metaballMaterial.Materials : null,
+                    Textures = metaballMaterial.Textures.Length > 0 ? metaballMaterial.Textures : null,
+                    Inputs = metaballMaterial.Inputs.Length > 0 ? metaballMaterial.Inputs : null
+                };
+            }
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
             {
                 // A model at each particle: the model description of a model draw, placed by the Render Graph.
@@ -154,6 +181,23 @@ public static partial class CpuParticleCompilation
         /// <summary>A Procedural Model wired to the card's Procedural Model pin: drawn instead of the model asset.</summary>
         [JsonPropertyName("proceduralModel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralModel { get; init; }
         /// <summary>The card's Material pin: a Procedural Material, or an Engine Material's slots, textures and inputs, replacing the model's.</summary>
+        [JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralMaterial { get; init; }
+        [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
+        [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
+        [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+    }
+
+    private sealed record CpuParticleMetaballDescriptor(
+        [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
+        [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
+        [property: JsonPropertyName("isoLevel")] double IsoLevel,
+        [property: JsonPropertyName("voxelSize")] double VoxelSize,
+        [property: JsonPropertyName("maxGridResolution")] int MaxGridResolution)
+    {
+        [JsonIgnore] public Guid RendererId { get; init; }
+        [JsonIgnore] public Guid? MaterialNodeId { get; init; }
         [JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralMaterial { get; init; }
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }

@@ -7,5 +7,6 @@
   "DirectDraw.Ribbon.Detail": "Direct Draw ノードの Points ピンにつないだ点列を描きます。各点の位置は Render Graph で決めます。",
   "DirectDraw.Renderer.CpuParticleSpriteDraw": "Direct Sprite Renderer",
   "DirectDraw.Renderer.CpuParticleModelDraw": "Direct Model Renderer",
+  "DirectDraw.Renderer.CpuParticleMetaballRenderer": "Direct Metaball Renderer",
   "DirectDraw.Renderer.RibbonDraw": "Direct Ribbon Renderer"
 }

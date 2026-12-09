@@ -1,0 +1,35 @@
+{
+  "descriptionKey": "Cpu.Help.MetaballRenderer",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000081",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleMetaballRenderer",
+  "name": "CPU Metaball Renderer",
+  "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer",
+  "group": "Rendering",
+  "rendererTarget": "Cpu",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Metaball Renderer", "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer" },
+    "directDraw": { "name": "Direct Metaball Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleMetaballRenderer" }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
+  ],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "isoLevel", "name": "Iso Level", "type": "float", "defaultValue": 0.5 },
+    { "id": "voxelSize", "name": "Voxel Size", "type": "float", "defaultValue": 0.1 },
+    { "id": "maxGridResolution", "name": "Max Grid Resolution", "type": "int", "defaultValue": 48 },
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "radius", "name": "Radius", "displayNameKey": "RenderGraph.Output.Radius", "portType": "Float", "space": "Length", "default": { "value": [0.25] } },
+      { "id": "weight", "name": "Weight", "displayNameKey": "RenderGraph.Output.Weight", "portType": "Float", "space": "None", "default": { "value": [1.0] } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

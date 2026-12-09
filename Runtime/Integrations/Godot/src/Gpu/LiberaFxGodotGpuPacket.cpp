@@ -313,6 +313,37 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
         }
         writes += op == 18 ? 1u : 0u;
     }
+    if (emitter.metaball)
+    {
+        auto mbFound = std::array<bool, 4>{};
+        const auto mbNames = std::array<const char*, 4>{"position", "radius", "weight", "color"};
+        const auto mbWidths = std::array<std::uint32_t, 4>{3u, 1u, 1u, 4u};
+        for (auto i = 0; i < outputs.size(); ++i)
+        {
+            auto output = Dictionary{};
+            if (!object(outputs[i], output)) return fail(error, "Invalid GPU Render Graph output");
+            const auto id = text(output, "id");
+            const auto offset = number(output, "offset"), width = number(output, "width");
+            if (!std::isfinite(offset) || offset < 0 || offset != std::floor(offset) ||
+                !std::isfinite(width) || width < 1 || offset + width > emitter.renderStride)
+                return fail(error, "Invalid GPU Render Graph output layout");
+            auto matched = false;
+            for (auto slot = 0; slot < 4; ++slot)
+            {
+                if (id != mbNames[slot]) continue;
+                if (width != mbWidths[slot] || mbFound[slot])
+                    return fail(error, "GPU metaball Render Graph output does not match its contract");
+                emitter.renderSlots[slot] = static_cast<std::uint32_t>(offset);
+                mbFound[slot] = true;
+                matched = true;
+                break;
+            }
+            if (!matched) return fail(error, "GPU metaball Render Graph output does not match its contract");
+        }
+        for (const auto ok : mbFound) if (!ok || writes == 0)
+            return fail(error, "GPU metaball Render Graph lacks a required output");
+        return Result::Ok;
+    }
     if (emitter.model)
     {
         // Model contract: position, xAxis, yAxis, zAxis, scale (3 lanes) and color (4).

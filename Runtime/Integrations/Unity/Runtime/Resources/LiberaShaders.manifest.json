@@ -309,6 +309,89 @@
       ]
     },
     {
+      "module": "gpu-metaball",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuMetaball.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "TriTable",
+          "engineName": "_TriTable",
+          "slot": -1
+        },
+        {
+          "name": "Bounds",
+          "engineName": "_Bounds",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "_DrawArgs",
+          "slot": -1
+        },
+        {
+          "name": "Vertices",
+          "engineName": "_Vertices",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "_Slots",
+          "slot": -1
+        },
+        {
+          "name": "IsoLevel",
+          "engineName": "_IsoLevel",
+          "slot": -1
+        },
+        {
+          "name": "VoxelSize",
+          "engineName": "_VoxelSize",
+          "slot": -1
+        },
+        {
+          "name": "MaxGridResolution",
+          "engineName": "_MaxGridResolution",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "_MaxVertices",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "_Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-model-instances",
       "moduleVersion": 1,
       "profile": "compute",

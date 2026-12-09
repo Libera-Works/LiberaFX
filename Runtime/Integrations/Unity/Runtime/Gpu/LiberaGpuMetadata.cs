@@ -236,7 +236,10 @@ namespace LiberaFx.Unity
         // A GPU Model Renderer ("builtin:model"): float offsets of position, xAxis, yAxis, zAxis, scale
         // and color instead. Its model and materials come from the renderer binding; it has no texture.
         internal readonly int[] modelSlots = new int[6];
+        // A GPU Metaball Renderer ("builtin:metaball"): float offsets of position, radius, weight, color.
+        internal readonly int[] metaballSlots = new int[4];
         public bool IsModel { get; }
+        public bool IsMetaball { get; }
         public bool HasRenderGraph => renderWords != null;
         // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's
         // textures come through its material).
@@ -248,10 +251,11 @@ namespace LiberaFx.Unity
             return ids.ToArray();
         }
 
-        LiberaGpuProgram(LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels, LiberaGpuRenderGraph graph, bool model = false)
+        LiberaGpuProgram(LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels, LiberaGpuRenderGraph graph, bool model = false, bool metaball = false)
         {
             Metadata = metadata;
             IsModel = model;
+            IsMetaball = metaball;
             sampledResources = new bool[metadata.resources.Length];
             if (kernels == null || kernels.Length != 2) throw new ArgumentException("A GPU program needs its Spawn and Update packets.");
             foreach (var kernel in kernels)
@@ -272,7 +276,7 @@ namespace LiberaFx.Unity
             if (graph == null) return;
             var render = Decode(graph.base64, 4L * 1024 * 1024);
             renderStride = graph.stride;
-            renderRegisters = ValidateRenderGraph(render, graph, model ? modelSlots : renderSlots, model);
+            renderRegisters = ValidateRenderGraph(render, graph, metaball ? metaballSlots : model ? modelSlots : renderSlots, model, metaball);
             renderWords = Words(render);
         }
 
@@ -286,7 +290,8 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("A GPU delivery needs metadata and one sprite renderer binding.");
             return Create(document.canonicalJson, document.metadata, document.registerKernels,
                 document.rendererBindingsVersion, document.rendererBindings[0].flowId, document.rendererBindings[0].renderGraph,
-                document.rendererBindings[0].renderer == "builtin:model");
+                document.rendererBindings[0].renderer == "builtin:model",
+                document.rendererBindings[0].renderer == "builtin:metaball");
         }
 
         /// <summary>Editor export files (metadata JSON + packets JSON) for simulation-only checks: no Render Graph, no draw.</summary>
@@ -300,7 +305,7 @@ namespace LiberaFx.Unity
         }
 
         internal static LiberaGpuProgram Create(string canonicalJson, LiberaGpuMetadata metadata, LiberaGpuKernelPacket[] kernels,
-            int rendererBindingsVersion, string rendererFlowId, LiberaGpuRenderGraph graph, bool model = false)
+            int rendererBindingsVersion, string rendererFlowId, LiberaGpuRenderGraph graph, bool model = false, bool metaball = false)
         {
             if (metadata == null) throw new ArgumentException("GPU metadata is missing.");
             metadata.Validate();
@@ -314,7 +319,7 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("The GPU renderer binding does not match the sprite flow.");
             if (graph == null || string.IsNullOrEmpty(graph.base64))
                 throw new ArgumentException("A GPU sprite renderer requires its compiled Render Graph.");
-            return new LiberaGpuProgram(metadata, kernels, graph, model);
+            return new LiberaGpuProgram(metadata, kernels, graph, model, metaball);
         }
 
         internal static string Sha256(string text)
@@ -442,7 +447,7 @@ namespace LiberaFx.Unity
             return (int)registers;
         }
 
-        static int ValidateRenderGraph(byte[] bytes, LiberaGpuRenderGraph graph, int[] slots, bool model)
+        static int ValidateRenderGraph(byte[] bytes, LiberaGpuRenderGraph graph, int[] slots, bool model, bool metaball = false)
         {
             var size = (ulong)bytes.Length;
             var count = size >= BlockBytes ? Word(bytes, 12) : 0u;
@@ -473,7 +478,8 @@ namespace LiberaFx.Unity
                     throw new NotSupportedException("GPU Render Graph packet contains an unsupported instruction.");
                 if (op == 18) ++writes;
             }
-            var names = model ? new[] { "position", "xAxis", "yAxis", "zAxis", "scale", "color" }
+            var names = metaball ? new[] { "position", "radius", "weight", "color" }
+                : model ? new[] { "position", "xAxis", "yAxis", "zAxis", "scale", "color" }
                 : new[] { "position", "right", "up", "size", "color" };
             var colorSlot = names.Length - 1;
             var found = new bool[names.Length];
@@ -483,13 +489,16 @@ namespace LiberaFx.Unity
                     throw new ArgumentException("Invalid GPU Render Graph output layout.");
                 var slot = Array.IndexOf(names, output.id);
                 if (slot < 0) continue;
-                if (found[slot] || output.width != (slot == colorSlot ? 4 : !model && slot == 3 ? 2 : 3))
-                    throw new ArgumentException("GPU Render Graph output does not match the " + (model ? "Model" : "Sprite") + " contract.");
+                var expectedWidth = metaball ? (slot == 0 ? 3 : slot == 3 ? 4 : 1)
+                    : (slot == colorSlot ? 4 : !model && slot == 3 ? 2 : 3);
+                if (found[slot] || output.width != expectedWidth)
+                    throw new ArgumentException("GPU Render Graph output does not match the " + (metaball ? "Metaball" : model ? "Model" : "Sprite") + " contract.");
                 found[slot] = true;
                 slots[slot] = output.offset;
             }
             if (writes == 0 || Array.IndexOf(found, false) >= 0)
-                throw new ArgumentException(model ? "A GPU model Render Graph must declare position, xAxis, yAxis, zAxis, scale and color."
+                throw new ArgumentException(metaball ? "A GPU metaball Render Graph must declare position, radius, weight and color."
+                    : model ? "A GPU model Render Graph must declare position, xAxis, yAxis, zAxis, scale and color."
                     : "A GPU sprite Render Graph must declare position, right, up, size and color.");
             return (int)registers;
         }

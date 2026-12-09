@@ -191,6 +191,11 @@ namespace LiberaFx.Unity
             for (var index = 0; index < payloads.Length; ++index)
             {
                 var item = payloads[index];
+                if (item?.kind == "metaball")
+                {
+                    result[index] = ResolveCpuMetaball(item, ids);
+                    continue;
+                }
                 if (item?.kind == "model")
                 {
                     result[index] = ResolveCpuModel(item, ids);
@@ -235,6 +240,33 @@ namespace LiberaFx.Unity
                 };
             }
             return result;
+        }
+
+        // A CPU Metaball Renderer: its Render Graph outputs position, radius, weight and color.
+        private LiberaFxPreparedCpuParticleRenderer ResolveCpuMetaball(LiberaFxCpuParticlePayload item, HashSet<string> ids)
+        {
+            if (!TryCanonicalGuid(item.nodeId, out var nodeId) || ids.Contains(nodeId) ||
+                string.IsNullOrEmpty(item.renderGraph) || item.renderGraph.Length > 4 * 1024 * 1024)
+                throw new InvalidOperationException("CPU metaball renderer metadata is invalid.");
+            byte[] renderGraph;
+            try { renderGraph = Convert.FromBase64String(item.renderGraph); }
+            catch (FormatException error) { throw new InvalidOperationException("CPU metaball Render Graph is not Base64.", error); }
+            using (var graph = new LiberaFxRenderGraph(renderGraph))
+            {
+                graph.Require("position", 3); graph.Require("radius", 1); graph.Require("weight", 1); graph.Require("color", 4);
+            }
+            return new LiberaFxPreparedCpuParticleRenderer
+            {
+                nodeId = nodeId,
+                nodeIdBytes = new NativeSignal(nodeId).Id,
+                drawScale = 1f,
+                renderGraph = renderGraph,
+                drawRows = DrawRows(item.drawMatrixRowNodeIds),
+                metaball = true,
+                metaballIsoLevel = item.isoLevel > 0 ? Mathf.Clamp((float)item.isoLevel, 0.01f, 100f) : 0.5f,
+                metaballVoxelSize = item.voxelSize > 0 ? Mathf.Clamp((float)item.voxelSize, 0.005f, 100f) : 0.1f,
+                metaballMaxGridResolution = item.maxGridResolution >= 8 ? Mathf.Clamp(item.maxGridResolution, 8, 96) : 48
+            };
         }
 
         // A CPU Model Renderer: its Render Graph places each particle's model, its model draw supplies mesh and materials.

@@ -148,6 +148,20 @@ struct FLiberaGpuFlowStep
 
     UPROPERTY()
     int32 RenderScaleSlot = 0;
+
+    // A GPU Metaball Renderer step ("builtin:metaball"): extracts a fused Marching Cubes mesh
+    // from position, radius (RenderRightSlot), weight (RenderUpSlot) and color (RenderColorSlot).
+    UPROPERTY()
+    bool bMetaball = false;
+
+    UPROPERTY()
+    float MetaballIsoLevel = 0.5f;
+
+    UPROPERTY()
+    float MetaballVoxelSize = 0.1f;
+
+    UPROPERTY()
+    int32 MetaballMaxGridResolution = 48;
 };
 
 // W6-3: this program's particles are a World Field source with these tags. While a Collect Libera

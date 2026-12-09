@@ -105,6 +105,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
     std::uint64_t instance) -> Result
 {
+    if (draw.metaball) return makeCpuMetaballRenderable(parent, draw, out);
     if (draw.model) return makeCpuModelRenderable(parent, draw, out, container, instance);
     auto quad = godot::Ref<godot::QuadMesh>{};
     quad.instantiate();
@@ -154,6 +155,32 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     out.buffer.resize(out.instanceStride);
     if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) return Result::InsufficientWork;
     out.capacity = 1;
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent,
+    const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result
+{
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
+        return Result::InvalidBinary;
+    }
+    out.renderEvaluator = std::move(evaluator);
+    out.metaballMesh.instantiate();
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) return Result::InvalidArgument;
+    out.instance = OwnedRenderingRid(server->instance_create());
+    if (!out.instance.isValid()) return Result::InsufficientWork;
+    server->instance_set_base(out.instance.get(), out.metaballMesh->get_rid());
+    auto world = worldOf(parent);
+    server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
+    server->instance_set_transform(out.instance.get(), godot::Transform3D{});
+    server->instance_set_visible(out.instance.get(), false);
+    godot::Ref<godot::StandardMaterial3D> mat;
+    mat.instantiate();
+    mat->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+    out.drawMaterial = mat;
+    server->instance_geometry_set_material_override(out.instance.get(), out.drawMaterial->get_rid());
     return Result::Ok;
 }
 

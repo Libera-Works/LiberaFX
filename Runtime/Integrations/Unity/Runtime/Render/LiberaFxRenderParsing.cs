@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
             foreach (var particle in payload.cpuParticles)
             {
                 if (particle==null) throw new InvalidOperationException("Missing CPU particle renderer.");
-                if (particle.kind != "model" && particle.kind != null && particle.kind != "")
+                if (particle.kind != "model" && particle.kind != "metaball" && particle.kind != null && particle.kind != "")
                     throw new InvalidOperationException("CPU particle renderer kind is unsupported.");
                 if (!particle.__liberafxHasSpriteAnimation) particle.spriteAnimation=null;
                 particle.spriteAnimation?.Validate();

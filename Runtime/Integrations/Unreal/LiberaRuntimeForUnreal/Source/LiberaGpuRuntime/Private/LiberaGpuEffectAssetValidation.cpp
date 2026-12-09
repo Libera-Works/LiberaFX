@@ -351,7 +351,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     return true;
 }
 
-bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model)
+bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model, bool metaball)
 {
     const TSharedPtr<FJsonObject>* graph = nullptr;
     FString encoded;
@@ -411,9 +411,30 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
             error = TEXT("Invalid GPU Render Graph output layout.");
             return false;
         }
-        const auto expected = id == TEXT("size") ? 2.0 : id == TEXT("color") ? 4.0 : 3.0;
+        const auto expected = (id == TEXT("radius") || id == TEXT("weight")) ? 1.0 : id == TEXT("size") ? 2.0 : id == TEXT("color") ? 4.0 : 3.0;
         if (width != expected) { error = TEXT("GPU Render Graph output does not match its renderer contract."); return false; }
         slots.Add(id, int32(offset));
+    }
+    if (metaball)
+    {
+        const TCHAR* ids[] = {TEXT("position"), TEXT("radius"), TEXT("weight"), TEXT("color")};
+        int32 found[4]{};
+        for (auto n = 0; n < 4; ++n)
+        {
+            const auto* slot = slots.Find(ids[n]);
+            if (!slot || writes == 0)
+            {
+                error = TEXT("A GPU metaball Render Graph must declare position, radius, weight and color.");
+                return false;
+            }
+            found[n] = *slot;
+        }
+        step.bMetaball = true;
+        step.RenderPositionSlot = found[0];
+        step.RenderRightSlot = found[1];
+        step.RenderUpSlot = found[2];
+        step.RenderColorSlot = found[3];
+        return true;
     }
     if (model)
     {

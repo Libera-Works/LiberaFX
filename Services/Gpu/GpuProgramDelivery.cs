@@ -9,6 +9,7 @@ using LiberaFx.Services.Sprite;
 namespace LiberaFx.Services.Gpu;
 
 public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64);
+public sealed record GpuMetaballSettings(double IsoLevel, double VoxelSize, int MaxGridResolution);
 public sealed record GpuRendererBinding(string FlowId, string Renderer, string Material, double SizeScale,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParticleSpriteAnimation? SpriteAnimation = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture = null,
@@ -24,6 +25,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Model { get; init; }
+    /// <summary>"builtin:metaball": GPU Marching Cubes metaball surface settings.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuMetaballSettings? Metaball { get; init; }
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
@@ -665,6 +669,32 @@ public static class GpuProgramDeliveryService
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
                 {
                     Model = ParticleModelPayload.Create(renderer, resources, scope)
+                };
+            }
+            if (settings.Renderer == GpuSpriteRenderer.Metaball)
+            {
+                JsonElement? MetaballParam(string id) => renderer.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
+                var isoLevel = MetaballParam("isoLevel") is { ValueKind: JsonValueKind.Number } iso ? iso.GetDouble() : 0.5;
+                var voxelSize = MetaballParam("voxelSize") is { ValueKind: JsonValueKind.Number } vs ? vs.GetDouble() : 0.1;
+                var maxGridResolution = MetaballParam("maxGridResolution") is { ValueKind: JsonValueKind.Number } mgr ? mgr.GetInt32() : 48;
+                if (!double.IsFinite(isoLevel) || isoLevel <= 0 || isoLevel > 100 ||
+                    !double.IsFinite(voxelSize) || voxelSize <= 0 || voxelSize > 100 ||
+                    maxGridResolution < 8 || maxGridResolution > 96)
+                {
+                    throw new InvalidDataException($"GPU Metaball Renderer '{f.Id}' of node '{nodeId:D}' requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
+                }
+                var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
+                    : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
+                return new GpuRendererBinding(f.Id, "builtin:metaball", metaballMat, settings.SizeScale,
+                    null, null,
+                    proceduralMaterial is { } procMat && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
+                        ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, procMat) : proceduralMaterial,
+                    hasMaterials ? drawMaterials!.Materials : null,
+                    drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
+                    drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
+                    renderGraph)
+                {
+                    Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution)
                 };
             }
             var material = proceduralMaterial is not null ? SpriteMaterial.Procedural

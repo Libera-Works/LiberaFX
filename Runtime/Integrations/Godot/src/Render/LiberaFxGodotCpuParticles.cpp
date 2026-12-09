@@ -7,6 +7,7 @@
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/LbMetaballMesher.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 #include "liberafx/LbSceneBindings.h"
 #include <godot_cpp/classes/base_material3d.hpp>
@@ -135,8 +136,105 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
         const auto instanceStride = renderable.instanceStride;
-        if (!renderable.instance.isValid() || !renderable.multiMesh.isValid()) {
+        if (!renderable.instance.isValid() || (!draw.metaball && !renderable.multiMesh.isValid()) ||
+            (draw.metaball && renderable.metaballMesh.is_null())) {
             return Result::InvalidBinary;
+        }
+        if (draw.metaball)
+        {
+            auto* server = godot::RenderingServer::get_singleton();
+            if (!server) return Result::InvalidArgument;
+            auto count = std::size_t{};
+            const auto countResult = scope.kind == SpawnableScopeKind::Effect
+                ? host.cpuParticleCount(draw.nodeId.data(), count)
+                : host.childCpuParticleCount(scope.containerId, scope.instanceId, draw.nodeId.data(), count);
+            if (countResult != Result::Ok) return countResult;
+            if (count > maximumParticles) return Result::InvalidValueType;
+            std::vector<liberafx::metaball::Sphere> spheres;
+            if (count > 0 && renderable.renderEvaluator)
+            {
+                const auto& program = renderable.renderEvaluator->program();
+                const auto customStride = program.customSlotCount();
+                const auto stride = program.stride();
+                renderable.renderParticles.resize(count);
+                renderable.renderCustom.assign(count * customStride, 0.0);
+                renderable.renderOutputs.resize(count * stride);
+                for (std::size_t offset = 0; offset < count; offset += 256)
+                {
+                    const auto chunk = std::min<std::size_t>(256, count - offset);
+                    std::size_t written = 0;
+                    const auto r = scope.kind == SpawnableScopeKind::Effect
+                        ? host.readCpuParticleRender(draw.nodeId.data(), offset, renderable.renderParticles.data() + offset,
+                            chunk, written, customStride ? renderable.renderCustom.data() + offset * customStride : nullptr, customStride)
+                        : host.childCpuParticleRender(scope.containerId, scope.instanceId, draw.nodeId.data(), offset,
+                            renderable.renderParticles.data() + offset, chunk, written,
+                            customStride ? renderable.renderCustom.data() + offset * customStride : nullptr, customStride);
+                    if (r != Result::Ok || written != chunk) return r == Result::Ok ? Result::InvalidValueType : r;
+                }
+                const auto evalRes = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
+                    customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
+                if (evalRes != Result::Ok) return evalRes;
+                spheres.reserve(count);
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    const double* row = renderable.renderOutputs.data() + i * stride;
+                    liberafx::metaball::Sphere s;
+                    s.position[0] = static_cast<float>(row[draw.renderSlots[0] + 0]);
+                    s.position[1] = static_cast<float>(row[draw.renderSlots[0] + 1]);
+                    s.position[2] = static_cast<float>(row[draw.renderSlots[0] + 2]);
+                    s.radius = static_cast<float>(row[draw.renderSlots[1]]);
+                    s.weight = static_cast<float>(row[draw.renderSlots[2]]);
+                    s.color[0] = static_cast<float>(row[draw.renderSlots[3] + 0]);
+                    s.color[1] = static_cast<float>(row[draw.renderSlots[3] + 1]);
+                    s.color[2] = static_cast<float>(row[draw.renderSlots[3] + 2]);
+                    s.color[3] = static_cast<float>(row[draw.renderSlots[3] + 3]);
+                    spheres.push_back(s);
+                }
+            }
+            const liberafx::metaball::Settings settings{draw.metaballIsoLevel, draw.metaballVoxelSize, draw.metaballMaxGridResolution};
+            const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings);
+            renderable.metaballMesh->clear_surfaces();
+            if (!mesh.indices.empty())
+            {
+                godot::PackedVector3Array positions;
+                godot::PackedVector3Array normals;
+                godot::PackedVector2Array uvs;
+                godot::PackedColorArray colors;
+                godot::PackedInt32Array indices;
+                positions.resize(static_cast<std::int64_t>(mesh.vertices.size()));
+                normals.resize(static_cast<std::int64_t>(mesh.vertices.size()));
+                uvs.resize(static_cast<std::int64_t>(mesh.vertices.size()));
+                colors.resize(static_cast<std::int64_t>(mesh.vertices.size()));
+                indices.resize(static_cast<std::int64_t>(mesh.indices.size()));
+                for (std::size_t vi = 0; vi < mesh.vertices.size(); ++vi)
+                {
+                    const auto& v = mesh.vertices[vi];
+                    godot::Transform3D xf{godot::Basis{}, godot::Vector3(v.position[0], v.position[1], v.position[2])};
+                    godot::Transform3D hostXf;
+                    if (effectToHost(host.coordinateBasis(), xf, hostXf) != Result::Ok) hostXf = xf;
+                    positions.set(static_cast<std::int64_t>(vi), hostXf.origin);
+                    godot::Transform3D nf{godot::Basis{}, godot::Vector3(v.normal[0], v.normal[1], v.normal[2])};
+                    godot::Transform3D hostNf;
+                    if (effectToHost(host.coordinateBasis(), nf, hostNf) != Result::Ok) hostNf = nf;
+                    normals.set(static_cast<std::int64_t>(vi), hostNf.origin.normalized());
+                    uvs.set(static_cast<std::int64_t>(vi), godot::Vector2(v.uv[0], v.uv[1]));
+                    colors.set(static_cast<std::int64_t>(vi), godot::Color(v.color[0], v.color[1], v.color[2], v.color[3]));
+                }
+                for (std::size_t ii = 0; ii < mesh.indices.size(); ++ii)
+                {
+                    indices.set(static_cast<std::int64_t>(ii), static_cast<std::int32_t>(mesh.indices[ii]));
+                }
+                godot::Array arrays;
+                arrays.resize(godot::Mesh::ARRAY_MAX);
+                arrays[godot::Mesh::ARRAY_VERTEX] = positions;
+                arrays[godot::Mesh::ARRAY_NORMAL] = normals;
+                arrays[godot::Mesh::ARRAY_TEX_UV] = uvs;
+                arrays[godot::Mesh::ARRAY_COLOR] = colors;
+                arrays[godot::Mesh::ARRAY_INDEX] = indices;
+                renderable.metaballMesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
+            }
+            server->instance_set_visible(renderable.instance.get(), !mesh.indices.empty());
+            continue;
         }
         auto drawTransform = node.get_global_transform();
         if (!draw.drawRows.empty()) {

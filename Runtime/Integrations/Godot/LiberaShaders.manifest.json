@@ -324,6 +324,89 @@
       ]
     },
     {
+      "module": "gpu-metaball",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuMetaball.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 1
+        },
+        {
+          "name": "TriTable",
+          "engineName": "_TriTable",
+          "slot": 2
+        },
+        {
+          "name": "Bounds",
+          "engineName": "_Bounds",
+          "slot": 3
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": 4
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "_DrawArgs",
+          "slot": 5
+        },
+        {
+          "name": "Vertices",
+          "engineName": "_Vertices",
+          "slot": 6
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "pc.Slots",
+          "slot": -1
+        },
+        {
+          "name": "IsoLevel",
+          "engineName": "pc.IsoLevel",
+          "slot": -1
+        },
+        {
+          "name": "VoxelSize",
+          "engineName": "pc.VoxelSize",
+          "slot": -1
+        },
+        {
+          "name": "MaxGridResolution",
+          "engineName": "pc.MaxGridResolution",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "pc.MaxVertices",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "pc.Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-model-instances",
       "moduleVersion": 1,
       "profile": "compute",

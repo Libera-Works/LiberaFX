@@ -26,11 +26,12 @@ namespace LiberaFx.Unity
                 throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
             // A GPU Model Renderer draws its model with the model's own materials; a sprite with its material.
             var isModel = renderBindings[0].renderer == "builtin:model";
+            var isMetaball = renderBindings[0].renderer == "builtin:metaball";
             LiberaGpuProgram gpuProgram;
             try
             {
                 gpuProgram = LiberaGpuProgram.Create(delivery.canonicalJson, delivery.metadata, delivery.registerKernels,
-                    delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph, isModel);
+                    delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph, isModel, isMetaball);
             }
             catch (ArgumentException error)
             {
@@ -78,13 +79,14 @@ namespace LiberaFx.Unity
                 var renderer = renderBindings[0];
                 if (!renderer.__liberafxHasSpriteAnimation) renderer.spriteAnimation = null;
                 renderer.spriteAnimation?.Validate();
-                if (renderer.renderer != "builtin:sprite" ||
+                if ((renderer.renderer != "builtin:sprite" && renderer.renderer != "builtin:metaball") ||
                     double.IsNaN(renderer.sizeScale) || double.IsInfinity(renderer.sizeScale) || renderer.sizeScale <= 0 ||
                     renderer.sizeScale > 10000 || Math.Abs(renderer.sizeScale - configured.sizeScale) > 0.0001)
                     throw new InvalidOperationException("Unity GPU renderer size binding is unsupported or mismatched for " + nodeId + ".");
                 sizeScale = (float)renderer.sizeScale;
-                spriteMaterial = ResolveSpriteMaterial(renderer.material, false, renderer.proceduralMaterial,
-                    renderer.materials, renderer.textures, renderer.inputs, "GPU Sprite " + nodeId);
+                var resolvedMat = renderer.material == "builtin:default-metaball" ? "builtin:default-sprite-alpha" : renderer.material;
+                spriteMaterial = ResolveSpriteMaterial(resolvedMat, false, renderer.proceduralMaterial,
+                    renderer.materials, renderer.textures, renderer.inputs, "GPU Renderer " + nodeId);
                 var atlas = spriteMaterial.FirstTexture;
                 if (renderer.spriteAnimation != null && atlas && !renderer.spriteAnimation.TextureMatches(atlas.width, atlas.height))
                     throw new InvalidOperationException("GPU particle sprite source image dimensions do not match its authored cells.");

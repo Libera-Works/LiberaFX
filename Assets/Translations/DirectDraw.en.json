@@ -7,5 +7,6 @@
   "DirectDraw.Ribbon.Detail": "Draws the point list wired to its Points pin on the Direct Draw node; the Render Graph places each point.",
   "DirectDraw.Renderer.CpuParticleSpriteDraw": "Direct Sprite Renderer",
   "DirectDraw.Renderer.CpuParticleModelDraw": "Direct Model Renderer",
+  "DirectDraw.Renderer.CpuParticleMetaballRenderer": "Direct Metaball Renderer",
   "DirectDraw.Renderer.RibbonDraw": "Direct Ribbon Renderer"
 }

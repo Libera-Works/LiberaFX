@@ -252,6 +252,8 @@
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
   "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
+  "Editor.Node.CpuParticleMetaballRenderer": "CPU Metaball Renderer",
+  "Cpu.Help.MetaballRenderer": "生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに Engine Material または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。",
   "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。",
   "Editor.Node.EngineTexture": "エンジンテクスチャ (Engine Texture)",
   "EngineTexture.Description": "エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。"

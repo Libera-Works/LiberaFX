@@ -52,7 +52,7 @@ public static class ParticleSpriteAuthoring
     private static FlowStep? SpriteTarget(GpuEditorState state)
     {
         var sprites = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite &&
-            state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer != GpuSpriteRenderer.Model).ToArray();
+            (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer ?? GpuSpriteRenderer.Sprite) == GpuSpriteRenderer.Sprite).ToArray();
         return sprites.FirstOrDefault(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SpriteAnimation is not null ||
                 state.RendererSettings.GetValueOrDefault(flow.Id)?.SpriteComposition is not null)
             ?? sprites.FirstOrDefault();

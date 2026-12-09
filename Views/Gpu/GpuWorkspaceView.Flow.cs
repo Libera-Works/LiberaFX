@@ -187,13 +187,14 @@ public partial class GpuWorkspaceView : UserControl
                 openRenderGraph.Tag = flow.Id;
                 openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openRenderGraph);
-                // A Model step: its model and material slots are the GPU Model Renderer node's, shown in the Inspector.
-                if (vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Model)
+                // A Model or Metaball step: its settings are on its renderer node, shown in the Inspector.
+                var stepRenderer = vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer;
+                if (stepRenderer is GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball)
                 {
                     var flowId = flow.Id;
-                    var inspectModel = Button(resourceText.Get("Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
-                    inspectModel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                    panel.Children.Add(inspectModel);
+                    var inspectRenderer = Button(resourceText.Get("Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
+                    inspectRenderer.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                    panel.Children.Add(inspectRenderer);
                 }
             }
 
@@ -253,6 +254,10 @@ public partial class GpuWorkspaceView : UserControl
             var modelItem = new MenuItem { Header = resourceText.Get(modelCard?.DisplayNameKey ?? "RenderGraph.Node.GpuModel") };
             modelItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Model));
             addRendererFlyout.Items.Add(modelItem);
+            var metaballCard = GraphNodeDefinition.Find(GpuRenderGraph.MetaballRendererKind)?.Card(RendererCardContext.GpuParticle);
+            var metaballItem = new MenuItem { Header = resourceText.Get(metaballCard?.DisplayNameKey ?? "RenderGraph.Node.GpuMetaball") };
+            metaballItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Metaball));
+            addRendererFlyout.Items.Add(metaballItem);
             addRendererFlyout.Items.Add(ribbonItem);
             if (addRendererFlyout.Items.Count > 0)
             {

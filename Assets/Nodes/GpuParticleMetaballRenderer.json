@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b4c9e2a1-7d34-4f8e-9a12-5501a8b30001",
+  "namespace": "LiberaFx",
+  "kind": "GpuParticleMetaballRenderer",
+  "name": "GPU Metaball Renderer",
+  "displayNameKey": "RenderGraph.Node.GpuMetaball",
+  "descriptionKey": "RenderGraph.Help.GpuMetaball",
+  "group": "GPU",
+  "groupNameKey": "Gpu.Group",
+  "rendererTarget": "Gpu",
+  "rendererCards": {
+    "gpuParticle": { "name": "GPU Metaball Renderer", "displayNameKey": "RenderGraph.Node.GpuMetaball" }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
+    { "id": "isoLevel", "name": "Iso Level", "type": "float", "defaultValue": 0.5 },
+    { "id": "voxelSize", "name": "Voxel Size", "type": "float", "defaultValue": 0.1 },
+    { "id": "maxGridResolution", "name": "Max Grid Resolution", "type": "int", "defaultValue": 48 }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "radius", "name": "Radius", "displayNameKey": "RenderGraph.Output.Radius", "portType": "Float", "space": "Length", "default": { "value": [0.25] } },
+      { "id": "weight", "name": "Weight", "displayNameKey": "RenderGraph.Output.Weight", "portType": "Float", "space": "None", "default": { "value": [1.0] } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

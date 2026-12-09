@@ -48,8 +48,10 @@ namespace LiberaFx.Unity
         public bool __liberafxHasSpriteAnimation;
         public string[] drawMatrixRowNodeIds;
         public string nodeId;
-        // "model": a CPU Model Renderer drawing model (an ordinary model draw) at each particle; else a Sprite.
+        // "model": a CPU Model Renderer; "metaball": CPU Metaball Renderer; else a Sprite.
         public string kind;
+        public double isoLevel, voxelSize;
+        public int maxGridResolution;
         public LiberaFxRenderNodePayload model;
         // A Sprite's material (sprite-materials.md): builtin:default-sprite-alpha/additive,
         // builtin:procedural-material (proceduralMaterial) or builtin:engine-material (materials slot 0).
@@ -306,6 +308,11 @@ namespace LiberaFx.Unity
         // A Direct Draw model card's Procedural Model (drawn instead of the model asset) and its generated textures.
         public string proceduralModel, proceduralMaterial;
         public LiberaFxGeneratedRenderTexturePayload[] generatedTextures = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
+        // A CPU Metaball Renderer's Marching Cubes settings.
+        public bool metaball;
+        public float metaballIsoLevel = 0.5f;
+        public float metaballVoxelSize = 0.1f;
+        public int metaballMaxGridResolution = 48;
     }
 
 }

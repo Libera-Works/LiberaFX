@@ -129,6 +129,11 @@ private:
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
+        // A metaball renderer surfaces particles as a fused Marching Cubes ArrayMesh.
+        bool metaball = false;
+        float metaballIsoLevel = 0.5f;
+        float metaballVoxelSize = 0.1f;
+        std::int32_t metaballMaxGridResolution = 48;
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -172,6 +177,7 @@ private:
         std::uint32_t mirrorCount = 0;
         OwnedRenderingRid mirrorMultiMesh;
         OwnedRenderingRid mirrorInstance;
+        godot::Ref<godot::ArrayMesh> metaballMesh;
     };
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
@@ -223,6 +229,7 @@ public:
 private:
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
     static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
+    static auto readCpuMetaball(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
     static auto readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
@@ -235,6 +242,8 @@ private:
     auto makeCpuModelRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
                                 CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
                                 std::uint64_t instance) -> Result;
+    auto makeCpuMetaballRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
+                                   CpuParticleRenderInstance& out) -> Result;
     // The multimesh and its instance for a CPU batch of the given mesh (colors off, custom data on).
     auto makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh, CpuParticleRenderInstance& out) -> Result;
 public:

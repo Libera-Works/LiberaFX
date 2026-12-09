@@ -435,6 +435,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
             auto draw = FCpuParticleDraw{};
             auto particleKind = FString{};
+            if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("metaball"))
+            {
+                if (!ReadCpuMetaball(object, draw)) return false;
+                definition.CpuParticles.Add(MoveTemp(draw));
+                continue;
+            }
             if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("model"))
             {
                 draw.ModelDraw = MoveTemp(modelDraws[nextModel++]);

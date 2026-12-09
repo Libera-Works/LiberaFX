@@ -57,6 +57,7 @@
 #include "liberafx/LbRenderMath.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbRenderGraph.h"
+#include "liberafx/LbMetaballMesher.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 
 namespace LiberaCpuParticleRendering
@@ -80,6 +81,12 @@ struct FBatch
     // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
+    // CPU Metaball Renderer: dynamic Marching Cubes mesh.
+    TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
+    TStrongObjectPtr<UMaterialInterface> MetaballMaterial;
+    FRenderCommandFence MetaballFence;
+    TArray<FDynamicMeshVertex> MetaballVertices;
+    TArray<uint32> MetaballIndices;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -404,6 +411,12 @@ struct FCpuParticleDraw
     // A Procedural Model drawn by the instance's procedural scope instead of ModelDraw's mesh.
     FString ProceduralModel;
     int32 ModelSlots[6]{};
+    // A CPU Metaball Renderer surfaces particles as a fused Marching Cubes mesh.
+    bool bMetaball = false;
+    float MetaballIsoLevel = 0.5f;
+    float MetaballVoxelSize = 0.1f;
+    int32 MetaballMaxGridResolution = 48;
+    int32 MetaballSlots[4]{};
 };
 
 struct FRibbonDraw
@@ -636,6 +649,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SpawnGpuModels(FInstance& instance);
     void WriteGpuModels();
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    bool ReadCpuMetaball(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
+    bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
 
     bool StageUpdate(double time, bool boundaryOnly = false);

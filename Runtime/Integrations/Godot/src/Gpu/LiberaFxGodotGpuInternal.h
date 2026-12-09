@@ -79,6 +79,11 @@ struct EmitterConfig {
     // model draw node; modelMesh is that model with its material overrides, resolved at creation.
     bool model = false;
     std::array<std::uint32_t, 6> modelSlots{};
+    // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color.
+    bool metaball = false;
+    float metaballIsoLevel = 0.5f;
+    float metaballVoxelSize = 0.1f;
+    std::int32_t metaballMaxGridResolution = 48;
     godot::Dictionary modelPayload;
     godot::Ref<godot::Mesh> modelMesh;
     MatrixRows matrixRows{};

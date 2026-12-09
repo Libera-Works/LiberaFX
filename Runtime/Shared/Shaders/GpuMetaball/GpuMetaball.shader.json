@@ -1,0 +1,53 @@
+{
+  // GPU Metaball Renderer (docs/design/metaball-renderer.md): extracts an iso-surface triangle
+  // mesh from GPU particles' Render Graph outputs (position, radius, weight, color) using
+  // Marching Cubes with zero CPU readback.
+  "schemaVersion": 1,
+  "id": "gpu-metaball",
+  "version": 1,
+  "prefix": "LiberaGpuMetaball",
+  "source": "GpuMetaball.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaMetaballParticle" },
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    // 4096 ints: 256 Marching Cubes cases * 16 edge indices (-1 terminated).
+    { "name": "TriTable", "kind": "buffer", "type": "int" },
+    // 16 uints: [0..2] ordered min, [3..5] ordered max, [6] activeCount, [7] voxelBits,
+    // [8..10] nx, ny, nz, [11..13] originBits.
+    { "name": "Bounds", "kind": "rwBuffer", "type": "uint" },
+    // 5 uints per grid vertex: density, r, g, b, a (fixed point * 4096).
+    { "name": "Grid", "kind": "rwBuffer", "type": "uint" },
+    // 4 uints: DrawInstancedIndirect args (vertexCount, 1, 0, 0).
+    { "name": "DrawArgs", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Vertices", "kind": "rwBuffer", "type": "LiberaMetaballVertex" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    // x: position, y: radius, z: weight, w: color.
+    { "name": "Slots", "type": "uint4" },
+    { "name": "IsoLevel", "type": "float" },
+    { "name": "VoxelSize", "type": "float" },
+    { "name": "MaxGridResolution", "type": "uint" },
+    { "name": "MaxVertices", "type": "uint" },
+    // 0-2: effect world to host world affine rows.
+    { "name": "Rows", "type": "float4", "arrayLength": 3 }
+  ],
+  "kernels": [
+    { "name": "Clear", "threads": [1, 1, 1] },
+    { "name": "ReduceBounds", "threads": [64, 1, 1] },
+    { "name": "FinalizeBounds", "threads": [1, 1, 1] },
+    { "name": "ClearGrid", "threads": [64, 1, 1] },
+    { "name": "Splat", "threads": [64, 1, 1] },
+    { "name": "March", "threads": [4, 4, 4] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuMetaball.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuMetaball.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuMetaball.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuMetaball" }
+      }
+    }
+  }
+}
