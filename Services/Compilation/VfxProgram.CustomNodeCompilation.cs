@@ -539,6 +539,18 @@ public sealed partial class VfxProgram
                     customInputs[inputIndex] = new VfxCustomInput(source, source < 0 ? 0 : width,
                         sourceComponent, inputIsColor, defaults);
                 }
+                if (definition.Kind.Value == "Scalability")
+                {
+                    // #109: the five tier values travel as constants: Low..Ultra in one Vector4 input, Cinematic in a second.
+                    double Tier(string id)
+                    {
+                        var parameter = definition.Parameters.First(p => p.Id == id);
+                        var value = (node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value ?? parameter.DefaultValue).GetDouble();
+                        return double.IsFinite(value) ? value : throw new InvalidDataException($"Scalability '{node.Name}' has a nonfinite {id} value.");
+                    }
+                    customInputs = [new VfxCustomInput(-1, 0, 0, false, [Tier("low"), Tier("medium"), Tier("high"), Tier("ultra")]),
+                        new VfxCustomInput(-1, 0, 0, false, [Tier("cinematic"), 0, 0, 0])];
+                }
                 if (definition.Kind.Value == "Ease")
                 {
                     var typeParam = definition.Parameters.First(p => p.Id == "type");

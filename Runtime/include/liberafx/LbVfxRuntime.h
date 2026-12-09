@@ -85,6 +85,8 @@ struct CustomNodeInvocation final {
     double realEffectTime = 0;
     double realInstanceAge = 0;
     double realFrameDelta = 0;
+    // #109: the live quality tier of the owning instance (never null during evaluation).
+    const HostQualitySnapshot* quality = nullptr;
 };
 
 struct CustomNodeBinding final {

@@ -1,0 +1,198 @@
+#include "liberafx/LbRuntimeProfile.h"
+
+#include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbSpawnableHost.h"
+
+#include <charconv>
+#include <limits>
+
+namespace liberafx::profile {
+namespace {
+
+constexpr std::array<std::string_view, kLimitCount> kKeys{
+    "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
+    "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations"};
+constexpr std::array<std::string_view, kTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
+
+std::string_view trim(std::string_view text) noexcept
+{
+    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r')) text.remove_prefix(1);
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) text.remove_suffix(1);
+    return text;
+}
+
+// A value ends at an inline comment (" ;" or " #").
+std::string_view stripComment(std::string_view text) noexcept
+{
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if ((text[i] == ';' || text[i] == '#') && (i == 0 || text[i - 1] == ' ' || text[i - 1] == '\t'))
+            return text.substr(0, i);
+    return text;
+}
+
+std::optional<std::size_t> tierIndex(std::string_view name) noexcept
+{
+    for (std::size_t i = 0; i < kTierCount; ++i)
+        if (kTiers[i] == name) return i;
+    return std::nullopt;
+}
+
+std::optional<std::size_t> limitIndex(std::string_view key) noexcept
+{
+    for (std::size_t i = 0; i < kLimitCount; ++i)
+        if (kKeys[i] == key) return i;
+    return std::nullopt;
+}
+
+bool validName(std::string_view name) noexcept
+{
+    if (name.empty() || name.size() > kMaxNameLength) return false;
+    for (const auto c : name)
+        if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == ' ' || c == '.'))
+            return false;
+    return true;
+}
+
+std::size_t clampSize(std::uint64_t value) noexcept
+{
+    return value > std::numeric_limits<std::size_t>::max() ? std::numeric_limits<std::size_t>::max() : static_cast<std::size_t>(value);
+}
+
+} // namespace
+
+std::string_view limitKey(Limit limit) noexcept
+{
+    const auto index = static_cast<std::size_t>(limit);
+    return index < kLimitCount ? kKeys[index] : std::string_view{};
+}
+
+std::string_view tierName(HostQualityTier tier) noexcept
+{
+    const auto index = static_cast<std::size_t>(tier);
+    return index < kTierCount ? kTiers[index] : std::string_view{};
+}
+
+std::optional<std::uint64_t> RuntimeProfile::limit(Limit key, HostQualityTier tier) const noexcept
+{
+    const auto k = static_cast<std::size_t>(key);
+    const auto t = static_cast<std::size_t>(tier);
+    if (k >= kLimitCount) return std::nullopt;
+    if (t < kTierCount && tiers[t][k]) return tiers[t][k];
+    return limits[k];
+}
+
+Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
+{
+    out = RuntimeProfile{};
+    error.clear();
+    if (text.size() > kMaxProfileBytes)
+    {
+        error = "line 0: a profile is at most 64 KiB";
+        return Result::InvalidArgument;
+    }
+    if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF && static_cast<unsigned char>(text[1]) == 0xBB &&
+        static_cast<unsigned char>(text[2]) == 0xBF)
+        text.remove_prefix(3);
+    enum class Section { None, Profile, Limits, Tier, Unknown } section = Section::None;
+    std::size_t tier = 0;
+    std::size_t lineNumber = 0;
+    auto fail = [&](std::string_view message) {
+        error = "line " + std::to_string(lineNumber) + ": " + std::string(message);
+        out = RuntimeProfile{};
+        return Result::InvalidArgument;
+    };
+    while (!text.empty())
+    {
+        ++lineNumber;
+        const auto end = text.find('\n');
+        auto line = trim(text.substr(0, end));
+        text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
+        if (line.empty() || line.front() == ';' || line.front() == '#') continue;
+        if (line.front() == '[')
+        {
+            const auto close = line.find(']');
+            if (close == std::string_view::npos || !trim(stripComment(line.substr(close + 1))).empty())
+                return fail("a section header is [name]");
+            const auto name = trim(line.substr(1, close - 1));
+            if (name == "profile") section = Section::Profile;
+            else if (name == "limits") section = Section::Limits;
+            else if (name.substr(0, 5) == "tier.")
+            {
+                const auto index = tierIndex(name.substr(5));
+                if (!index) return fail("tier sections are [tier.Low], [tier.Medium], [tier.High], [tier.Ultra] or [tier.Cinematic]");
+                section = Section::Tier;
+                tier = *index;
+            }
+            else
+            {
+                section = Section::Unknown;
+                out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown section [" + std::string(name) + "] ignored");
+            }
+            continue;
+        }
+        const auto equals = line.find('=');
+        if (equals == std::string_view::npos) return fail("expected key = value");
+        const auto key = trim(line.substr(0, equals));
+        const auto value = trim(stripComment(line.substr(equals + 1)));
+        if (key.empty()) return fail("expected key = value");
+        switch (section)
+        {
+        case Section::None:
+            return fail("a key must follow a section such as [profile] or [limits]");
+        case Section::Unknown:
+            continue;
+        case Section::Profile:
+            if (key == "name")
+            {
+                if (!validName(value)) return fail("name uses letters, digits, space, '_', '-' or '.' (up to 64)");
+                out.name = std::string(value);
+            }
+            else if (key == "defaultTier")
+            {
+                const auto index = tierIndex(value);
+                if (!index) return fail("defaultTier is Low, Medium, High, Ultra or Cinematic");
+                out.defaultTier = static_cast<HostQualityTier>(*index);
+            }
+            else
+                out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown key '" + std::string(key) + "' ignored");
+            continue;
+        case Section::Limits:
+        case Section::Tier:
+        {
+            const auto index = limitIndex(key);
+            if (!index)
+            {
+                out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown key '" + std::string(key) + "' ignored");
+                continue;
+            }
+            std::uint64_t number = 0;
+            const auto* first = value.data();
+            const auto* last = value.data() + value.size();
+            const auto [ptr, ec] = std::from_chars(first, last, number);
+            if (value.empty() || ec != std::errc{} || ptr != last)
+                return fail(std::string(key) + " is a whole number");
+            if (static_cast<Limit>(*index) == Limit::ConstraintIterations && (number < 1 || number > 32))
+                return fail("constraintIterations is 1 to 32");
+            if (number == 0 && static_cast<Limit>(*index) != Limit::MaxCpuParticles && static_cast<Limit>(*index) != Limit::MaxGpuParticles)
+                return fail(std::string(key) + " must be at least 1");
+            (section == Section::Limits ? out.limits : out.tiers[tier])[*index] = number;
+            continue;
+        }
+        }
+    }
+    return Result::Ok;
+}
+
+void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOptions& options) noexcept
+{
+    if (const auto value = profile.limit(Limit::MaxActivePerTemplate, tier)) options.maxActivePerTemplate = clampSize(*value);
+    if (const auto value = profile.limit(Limit::MemoryPerTemplateKiB, tier))
+        options.memoryBudgetBytesPerTemplate = clampSize(*value > std::numeric_limits<std::uint64_t>::max() / 1024 ? std::numeric_limits<std::uint64_t>::max() : *value * 1024);
+}
+
+void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept
+{
+    if (const auto value = profile.limit(Limit::MaxEffects, tier)) options.maximumEffects = clampSize(*value);
+}
+
+} // namespace liberafx::profile

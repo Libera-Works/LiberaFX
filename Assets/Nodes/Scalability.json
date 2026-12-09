@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000050",
+  "namespace": "LiberaFx",
+  "kind": "Scalability",
+  "name": "Scalability",
+  "displayNameKey": "Scalability.Node",
+  "descriptionKey": "Scalability.Help",
+  "group": "Logic",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
+  "inputPorts": [],
+  "outputPorts": [{ "id": "value", "name": "Value", "displayNameKey": "Scalability.Value", "portType": "Float", "category": "Parameter" }],
+  "parameters": [
+    { "id": "low", "name": "Low", "displayNameKey": "Scalability.Low", "type": "float", "defaultValue": 0.25 },
+    { "id": "medium", "name": "Medium", "displayNameKey": "Scalability.Medium", "type": "float", "defaultValue": 0.5 },
+    { "id": "high", "name": "High", "displayNameKey": "Scalability.High", "type": "float", "defaultValue": 1 },
+    { "id": "ultra", "name": "Ultra", "displayNameKey": "Scalability.Ultra", "type": "float", "defaultValue": 1 },
+    { "id": "cinematic", "name": "Cinematic", "displayNameKey": "Scalability.Cinematic", "type": "float", "defaultValue": 1 }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "Scalability.Node": "スケーラビリティ",
+  "Scalability.Help": "品質ティア（Low・Medium・High・Ultra・Cinematic）ごとに値を 1 つ出します。ゲームの品質設定に合わせてその場で切り替わり、ゲームが品質を渡す前は High を使います。数・レート・サイズ・細かさなど、弱いプラットフォームで下げてよい値に使います。バッファは最大のサイズのままなので、ティアを変えても再確保は起きません。",
+  "Scalability.Value": "値",
+  "Scalability.Low": "Low",
+  "Scalability.Medium": "Medium",
+  "Scalability.High": "High",
+  "Scalability.Ultra": "Ultra",
+  "Scalability.Cinematic": "Cinematic",
+  "Scalability.TierNode": "品質ティア",
+  "Scalability.TierHelp": "今の品質ティアを数値で出します（0 Low、1 Medium、2 High、3 Ultra、4 Cinematic）。ゲームがティアを渡すまでは High（2）です。",
+  "Scalability.TierValue": "ティア（0 Low〜4 Cinematic）"
+}

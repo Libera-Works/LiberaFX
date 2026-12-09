@@ -1,0 +1,97 @@
+#include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbRuntimeProfile.h"
+#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbVfxRuntime.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <cstring>
+#include <string>
+
+using namespace liberafx;
+using namespace liberafx::profile;
+
+int main()
+{
+    // #109: a handheld profile with a tier cap, comments, a BOM, CRLF and unknown keys (warned, not fatal).
+    const std::string text = "\xEF\xBB\xBF; handheld\r\n[profile]\r\nname = Handheld\r\ndefaultTier = Medium ; start here\r\n"
+                             "[limits]\r\nmaxEffects = 256\r\nmaxActivePerTemplate = 16\r\nmemoryPerTemplateKiB = 2048\r\n"
+                             "maxCpuParticles = 20000\r\nfutureKey = 3\r\n[tier.Low]\r\nmaxCpuParticles = 8000\r\n[future]\r\nx = y\r\n";
+    RuntimeProfile profile;
+    std::string error;
+    assert(parse(text, profile, error) == Result::Ok && error.empty());
+    assert(profile.name == "Handheld" && profile.defaultTier == HostQualityTier::Medium);
+    assert(profile.limit(Limit::MaxCpuParticles, HostQualityTier::Low) == 8000u);
+    assert(profile.limit(Limit::MaxCpuParticles, HostQualityTier::High) == 20000u);
+    assert(!profile.limit(Limit::FluidMemoryMiB, HostQualityTier::High));
+    assert(profile.warnings.size() == 2); // futureKey and [future]
+
+    SpawnableHostOptions host;
+    const auto defaultEvents = host.eventCapacity;
+    apply(profile, HostQualityTier::High, host);
+    assert(host.maxActivePerTemplate == 16 && host.memoryBudgetBytesPerTemplate == 2048u * 1024u && host.eventCapacity == defaultEvents);
+    EffectWorldOptions world;
+    apply(profile, HostQualityTier::High, world);
+    assert(world.maximumEffects == 256);
+
+    // No profile text = today's behaviour.
+    RuntimeProfile empty;
+    assert(parse("", empty, error) == Result::Ok && !empty.defaultTier && !empty.limit(Limit::MaxEffects, HostQualityTier::Low));
+    SpawnableHostOptions untouched;
+    apply(empty, HostQualityTier::Low, untouched);
+    assert(untouched.maxActivePerTemplate == SpawnableHostOptions{}.maxActivePerTemplate);
+
+    // Errors name the line.
+    const char* bad[] = {
+        "maxEffects = 1\n",                                // before any section
+        "[limits]\nmaxEffects = many\n",                   // not a number
+        "[limits]\nmaxEffects = 0\n",                      // must be at least 1
+        "[profile]\ndefaultTier = Epic\n",                 // unknown tier
+        "[tier.Huge]\nmaxEffects = 4\n",                   // unknown tier section
+        "[limits]\nconstraintIterations = 40\n",           // out of range
+        "[limits\n",                                       // broken header
+        "[limits]\njust words\n"};                         // no '='
+    for (const auto* item : bad)
+    {
+        RuntimeProfile failed;
+        assert(parse(item, failed, error) == Result::InvalidArgument && error.rfind("line ", 0) == 0 && failed.name.empty());
+    }
+    assert(parse("[limits]\nmaxEffects = many\n", profile, error) == Result::InvalidArgument && error.rfind("line 2:", 0) == 0);
+    assert(limitKey(Limit::MaxGpuParticles) == "maxGpuParticles" && tierName(HostQualityTier::Cinematic) == "Cinematic");
+
+    // #109 Scalability (…0x50) picks the value for the live tier; Quality Tier (…0x51) reports it. High when not provided.
+    std::size_t count = 0;
+    const auto* nodes = builtinNodes(count);
+    const CustomNodeDescriptor* scalability = nullptr;
+    const CustomNodeDescriptor* tierNode = nullptr;
+    const std::uint8_t prefix[15] = {0x4a, 0x94, 0xe8, 0x82, 0x39, 0xe8, 0x4e, 0xfb, 0x92, 0xc7, 0x18, 0, 0, 0, 0};
+    for (std::size_t i = 0; i < count; ++i)
+        if (std::memcmp(nodes[i].typeId, prefix, 15) == 0)
+        {
+            if (nodes[i].typeId[15] == 0x50) scalability = &nodes[i];
+            if (nodes[i].typeId[15] == 0x51) tierNode = &nodes[i];
+        }
+    assert(scalability && tierNode && scalability->inputCount == 2 && scalability->inputWidths[0] == 4 && scalability->inputWidths[1] == 1);
+    double inputs[8] = {10, 20, 30, 40, 50, 0, 0, 0};
+    double output[4] = {};
+    auto evaluate = [&](const CustomNodeDescriptor& node, const HostQualitySnapshot* quality) {
+        CustomNodeInvocation call{};
+        call.inputs = inputs;
+        call.outputs = output;
+        call.quality = quality;
+        assert(node.function(call) == Result::Ok);
+        return output[0];
+    };
+    assert(evaluate(*scalability, nullptr) == 30 && evaluate(*tierNode, nullptr) == 2);
+    HostQualitySnapshot quality{};
+    assert(evaluate(*scalability, &quality) == 30); // Unprovided
+    quality.availability = HostQualityAvailability::Known;
+    const double expected[5] = {10, 20, 30, 40, 50};
+    for (unsigned tier = 0; tier < 5; ++tier)
+    {
+        quality.tier = static_cast<HostQualityTier>(tier);
+        assert(evaluate(*scalability, &quality) == expected[tier] && evaluate(*tierNode, &quality) == tier);
+    }
+    return 0;
+}

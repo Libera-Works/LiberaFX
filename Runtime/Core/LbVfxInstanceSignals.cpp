@@ -552,6 +552,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       invocation.realEffectTime = realEffectTime_;
       invocation.realInstanceAge = realInstanceAge_;
       invocation.realFrameDelta = realFrameDelta_;
+      invocation.quality = &quality_;
       status = debugResolvedInputs(
           event.nodeIndex, time_, inputs.data(), inputWidths.data(),
           customDescriptor->inputIsColor,

@@ -39,6 +39,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(builtin_node_detail::orderedMatrixNodeDescriptors());
         append(builtin_node_detail::forceNodeDescriptors());
         append(builtin_node_detail::phaseNodeDescriptors());
+        append(builtin_node_detail::qualityNodeDescriptors());
         using namespace scalar_node_detail;
         const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::scalarNodeCount>{
             descriptor(48, 2, modulo), descriptor(49, 1, fraction), descriptor(50, 1, ceilValue),
