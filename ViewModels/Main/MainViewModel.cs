@@ -82,7 +82,12 @@ public partial class MainViewModel : ViewModelBase
         get => _previewClientCount;
         set
         {
-            if (SetProperty(ref _previewClientCount, value)) Log.Add("Preview", LocalizationService.Shared.Get("Messages.ConnectedClients", value));
+            var first = _previewClientCount == 0 && value > 0;
+            if (!SetProperty(ref _previewClientCount, value)) return;
+            Log.Add("Preview", LocalizationService.Shared.Get("Messages.ConnectedClients", value));
+            // The first engine to connect starts the timeline, so the effect plays there at once. Later engines
+            // joining keep whatever the user chose (a pause stays a pause).
+            if (first) Playback.Play();
         }
     }
 
