@@ -264,6 +264,21 @@ namespace LiberaFx.Unity
             if (playOnEnable) Play();
         }
 
+        // #109 counted drops: warn once per kind when this effect first drops work; it keeps running.
+        private byte reportedDrops;
+        private void ReportDrops(NativeSpawnableHost current)
+        {
+            if (current.CpuParticleDrops(out var spawns, out var events, out var signals) != NativeResult.Ok) return;
+            var counts = new[] { spawns, events, signals };
+            var kinds = new[] { "particle spawns (capacity)", "particle events (queue)", "particle signals (queue)" };
+            for (var kind = 0; kind < 3; ++kind)
+            {
+                if (counts[kind] == 0 || (reportedDrops & (1 << kind)) != 0) continue;
+                reportedDrops |= (byte)(1 << kind);
+                Debug.LogWarning($"LIBERA FX {name}: dropped {counts[kind]} {kinds[kind]}. Raise the capacity or lower the rate.", this);
+            }
+        }
+
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
             capacity = (uint)Math.Max(1, preparedHostCapacity), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget };
@@ -406,6 +421,7 @@ namespace LiberaFx.Unity
             for (var attempt = 0; attempt < 16; ++attempt)
             {
                 result = current.Advance(realElapsed, frameDelta);
+                ReportDrops(current);
                 var clockResult = current.GetTimeSnapshot(out var clock);
                 if (clockResult == NativeResult.Ok) elapsed = clock.effectTime;
                 DrainEvents(current);

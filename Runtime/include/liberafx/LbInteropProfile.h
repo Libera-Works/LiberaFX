@@ -43,6 +43,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_name(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_warnings(
     LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
 
+/* #109 counted drops: CPU particle spawns beyond capacity and events/signals beyond their queues since the host
+   started. The effect keeps running; engines report a warning when a count grows. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_drops(
+    LiberaSpawnableHostHandle host, uint64_t* spawns, uint64_t* events, uint64_t* signals);
+
 #ifdef __cplusplus
 }
 #endif

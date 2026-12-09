@@ -168,6 +168,7 @@ int LiberaEffectPlayer::advance(double delta)
             return code(result);
         }
         result = playback_->packageHost->advance(elapsed, delta);
+        report_drops(*playback_->packageHost);
         return complete_shared(generation, elapsed, result);
     }
     return code(Result::NotReady);
@@ -524,6 +525,20 @@ void LiberaEffectPlayer::set_runtime_profile(const String& path)
     for (const auto& warning : parsed.warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
     if (qualityTier_ < 0 && parsed.defaultTier) qualityTier_ = static_cast<int>(*parsed.defaultTier);
     runtimeProfile_ = std::move(parsed);
+}
+
+void LiberaEffectPlayer::report_drops(const liberafx::SpawnableHost& host)
+{
+    // #109 counted drops: warn once per kind when this effect first drops work; it keeps running.
+    const auto drops = host.cpuParticleDrops();
+    const uint64_t counts[3] = {drops.spawns, drops.events, drops.signals};
+    static const char* kinds[3] = {"particle spawns (capacity)", "particle events (queue)", "particle signals (queue)"};
+    for (int kind = 0; kind < 3; ++kind) {
+        if (counts[kind] == 0 || (reportedDrops_ & (1u << kind))) continue;
+        reportedDrops_ |= static_cast<uint8_t>(1u << kind);
+        godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": dropped ", static_cast<int64_t>(counts[kind]), " ",
+            kinds[kind], ". Raise the capacity or lower the rate.");
+    }
 }
 
 } // namespace liberafx::godot_adapter

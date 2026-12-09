@@ -621,6 +621,17 @@ auto CpuParticleWorld::enableAllLifecycleJournals(std::size_t capacity) noexcept
         return Result::InsufficientWork;
     }
 }
+auto CpuParticleWorld::drops() const noexcept -> Drops
+{
+    auto total = Drops{};
+    for (const auto& system : impl_->systems)
+    {
+        total.spawns += system->droppedSpawns;
+        total.events += system->droppedEvents;
+        total.signals += system->droppedSignals;
+    }
+    return total;
+}
 auto CpuParticleWorld::lifecycleJournalsStatus() const noexcept -> Result
 {
     // Report any latched failure before a missing subscription.
@@ -744,7 +755,8 @@ auto CpuParticleWorld::queueSignal(const std::uint8_t nodeId[16]) noexcept -> Re
             }
             if (system->incomingCount == system->incoming.size())
             {
-                return Result::QueueRejected;
+                ++system->droppedSignals; // #109: a full signal queue drops and counts the signal.
+                continue;
             }
             system->incoming[system->incomingCount++] =
                 {callback.node, callback.stage};
@@ -1158,6 +1170,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.remainder=system.lastTotal=0; system.lastTime=-1;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
         system.nextId=1; system.current=UINT32_MAX; system.failure=Result::Ok;
+        system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         system.pathIndex.resetLineage();
         system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);

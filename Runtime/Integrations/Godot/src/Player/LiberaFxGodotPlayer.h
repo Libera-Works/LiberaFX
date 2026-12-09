@@ -355,6 +355,8 @@ private:
     String gpuError_;
     uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
+    uint8_t reportedDrops_ = 0; // #109: kinds of counted drops already reported
+    void report_drops(const liberafx::SpawnableHost& host);
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
     NodePath cameraPath_;

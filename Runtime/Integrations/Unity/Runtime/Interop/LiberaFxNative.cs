@@ -69,6 +69,15 @@ namespace LiberaFx.Unity
                 public NativeResult Advance(double time, double frameDelta) =>
                     Native.libera_spawnable_host_advance(Alive, time, frameDelta);
 
+                /// <summary>#109 counted drops of CPU particles since the host started.</summary>
+                public NativeResult CpuParticleDrops(out ulong spawns, out ulong events, out ulong signals)
+                {
+                    ulong s, e, g;
+                    var result = Native.libera_spawnable_host_cpu_particle_drops(Alive, &s, &e, &g);
+                    spawns = s; events = e; signals = g;
+                    return result;
+                }
+
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot) =>
                     Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,
                         (byte)snapshot.Tier, (byte)snapshot.Source, snapshot.FrameSerial);
