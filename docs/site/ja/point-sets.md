@@ -107,6 +107,19 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 
 **Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の knot、プリミティブは knot の間のセグメントです。
 
+<a id="try-it-sparks-along-a-loop"></a>
+### やってみる：ループに沿った火花（3 分）
+
+1. `Assets/Samples/CpuCurveSweep.lfxproj` を開き、プレビューを再生します。2 秒でループを 1 周する点から火花が生まれます。
+2. **Attribute Graph** カードを開きます。**Loop curve**（Procedural Spline、閉じる）が、名前 `Loop` の **Point Set Output** につながっています。
+3. Point Set Output をダブルクリックします。3D ビューで knot をドラッグすると、火花が新しい形に沿って出ます。
+4. パーティクルの Spawn ステージに戻り、**Place on the surface**（Point Set Sample）を選びます。**選び方** は **曲線スイープ（時間で進む）**、**スイープの秒数** は 2 です。**曲線に等間隔（発生ごと）** や **表面（面積で選ぶ）** も試してください。
+
+同じループを使うサンプルがあと 2 つあります。
+
+* `CpuCurveRibbon.lfxproj`：96 個のパーティクルをループに等間隔に置き（**曲線に等間隔**）、Trail トポロジーで生まれた順につないで **CPU Ribbon Renderer** で描きます。曲線がリボンとして見えます。
+* `CpuCurveOrbit.lfxproj`：同じパーティクルが Location を覚え、Update の **Follow Curve** がループに沿って進めながら、そのまわりを回します。リボンはループのまわりを回るらせんになります。
+
 * **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。
 * **閉じる**：最後の knot から最初の knot へ戻るセグメントを足します。
 * **Knots**：JSON の配列です。必要なのは `position` だけです。ほかに `arrive`、`leave`、`up`（そこで曲線の法線が向く方向）、`roll`（曲線を軸にした回転、ラジアン）、`scale` を持てます。例：`[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`

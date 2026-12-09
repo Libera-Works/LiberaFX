@@ -81,6 +81,15 @@ Sample a game mesh, or a character's skinned mesh as it animates: pick bones or 
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[Curves and splines](point-sets.md#use-a-curve)
+{: .doc-card-title}
+
+Emit along a curve like a fuse, ride and circle it, draw it as a ribbon, or blow wind along it. Edit the curve in the editor or take splines from Unreal, Unity and Godot. Samples CpuCurveSweep, CpuCurveRibbon and CpuCurveOrbit.
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## World Field kinds: combine, formulas, lines and moving air

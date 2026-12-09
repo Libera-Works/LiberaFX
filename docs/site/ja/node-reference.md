@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 342 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 344 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -62,7 +62,7 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Set (7)](#family-group-point-sets)
+  - [Point Set (9)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3319,17 +3319,20 @@ title: 標準ノード図鑑
 <span id="node-worldfieldderived"></span>
 #### Derived Field
 
-`WorldFieldDerived` — このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクル システムの粒を、生まれた順につないだ軌跡。Topology: 選んだトポロジー（◆）の線。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。読めるのはこのエフェクトだけです。
+`WorldFieldDerived` — このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクル システムの粒を、生まれた順につないだ軌跡。Topology: 選んだトポロジー（◆）の線。Curve: 曲線の Point Set（Procedural Spline か Engine Spline。Engine Spline の 2 本目以降も含みます）。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。曲線では、線に沿った流れ（Tangent × 流れ）と線のまわりの渦（(Tangent × Direction) × 渦）も足します。読めるのはこのエフェクトだけです。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Lines"`
-  - 元 `source` (`WorldFieldDerivedSource`): リボン（パーティクル） (0) — 選択肢: リボン（パーティクル） / トポロジー
+  - 元 `source` (`WorldFieldDerivedSource`): リボン（パーティクル） (0) — 選択肢: リボン（パーティクル） / トポロジー / 曲線（Point Set）
   - CPU パーティクルシステム `system` (`string`): `""`
   - トポロジー `topology` (`string`): `""`
+  - 曲線の Point Set `pointSet` (`string`): `""`
   - 半径 `radius` (`float`): `1`
   - 強さ `strength` (`float`): `1`
+  - 流れ `flow` (`float`): `0`
+  - 渦 `swirl` (`float`): `0`
 
 <span id="node-worldfieldprocedural"></span>
 #### Procedural Field
@@ -3446,6 +3449,27 @@ title: 標準ノード図鑑
 - **出力:** 点 `points`: `Model`
 - **設定と既定値:**
   - メッシュアセット `mesh` (`string`): `""`
+
+<span id="node-pointsetenginespline"></span>
+#### Engine Spline
+
+`PointSetEngineSpline` — ゲームエンジンのスプラインを、スロットで受け取ります。エフェクトが決めるのはスロットの名前だけで、どのスプラインを入れるかはゲーム側の Libera コンポーネントが決めます（指定がなければ、同じアクターやノードにあるスプラインを順に使います）。Unreal は Spline Component、Unity は Spline Container（com.unity.splines）、Godot は Path3D です。スプラインの最大数の分だけ曲線を確保します。1 本目は Point Set の名前のまま、2 本目からは 名前#1、名前#2 … です。エンジンはスプラインが変わるたびに送り直すので、動くスプラインにも対応します。届くまでは Point Set は空です。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - スロット `slot` (`string`): `"Spline"`
+  - スプラインの最大数 `count` (`int`): `1`
+
+<span id="node-pointsetexternalpoints"></span>
+#### External Points
+
+`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - スロット `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

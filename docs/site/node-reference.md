@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 342 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 344 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -62,7 +62,7 @@ This reference covers 342 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (10)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Sets (7)](#family-group-point-sets)
+  - [Point Sets (9)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -3319,17 +3319,20 @@ This reference covers 342 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldderived"></span>
 #### Derived Field
 
-`WorldFieldDerived` — A Field read from lines this effect already has. From Ribbon: the chosen CPU particle system of this effect, its particles joined in birth order like a trail. From Topology: the lines of the chosen topology (◆). Within Radius it gives Distance, Direction, Along and Tangent of the nearest line, and a Force that pulls toward it (Direction × Strength × Influence). Only this effect reads it.
+`WorldFieldDerived` — A Field read from lines this effect already has. From Ribbon: the chosen CPU particle system of this effect, its particles joined in birth order like a trail. From Topology: the lines of the chosen topology (◆). From Curve: a curve Point Set (Procedural Spline or Engine Spline; an Engine Spline's extra splines too). Within Radius it gives Distance, Direction, Along and Tangent of the nearest line, and a Force that pulls toward it (Direction × Strength × Influence). A curve also adds Flow along the line (Tangent × Flow) and Swirl around it ((Tangent × Direction) × Swirl). Only this effect reads it.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Lines"`
-  - From `source` (`WorldFieldDerivedSource`): Ribbon (particles) (0) — Options: Ribbon (particles) / Topology
+  - From `source` (`WorldFieldDerivedSource`): Ribbon (particles) (0) — Options: Ribbon (particles) / Topology / Curve (Point Set)
   - CPU Particle system `system` (`string`): `""`
   - Topology `topology` (`string`): `""`
+  - Curve Point Set `pointSet` (`string`): `""`
   - Radius `radius` (`float`): `1`
   - Strength `strength` (`float`): `1`
+  - Flow `flow` (`float`): `0`
+  - Swirl `swirl` (`float`): `0`
 
 <span id="node-worldfieldprocedural"></span>
 #### Procedural Field
@@ -3446,6 +3449,27 @@ This reference covers 342 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Points `points`: `Model`
 - **Settings and defaults:**
   - Mesh asset `mesh` (`string`): `""`
+
+<span id="node-pointsetenginespline"></span>
+#### Engine Spline
+
+`PointSetEngineSpline` — A spline of the game engine, by slot. The effect names only the slot; the game's Libera component says which splines fill it (with none, the splines on the same actor or node, in order): Unreal Spline Components, Unity Spline Containers (com.unity.splines), Godot Path3D. Most splines reserves that many curves: the first keeps the Point Set's name, the others are Name#1, Name#2 … The engine resends a spline whenever it changes, so moving splines work. Until a spline arrives its Point Set is empty.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Slot `slot` (`string`): `"Spline"`
+  - Most splines `count` (`int`): `1`
+
+<span id="node-pointsetexternalpoints"></span>
+#### External Points
+
+`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Slot `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

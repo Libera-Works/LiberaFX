@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldFluidCarry", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
-            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
+            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit"];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -37,6 +37,7 @@ public static partial class ParticleSamples
         if (name == "FieldFluidCarry") return FieldFluidCarry();
         if (name == "FluidWind") return FluidWind();
         if (name == "CpuPointSetField") return PointSetField();
+        if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
         if (name == "CpuPointSetTopology") return PointSetTopology();
         if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
@@ -686,7 +687,7 @@ public static partial class ParticleSamples
 
         public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, string? pointSet = null,
-            string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface")
+            string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface", double pointSetDuration = 1)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -699,7 +700,7 @@ public static partial class ParticleSamples
             if (pointSet is not null)
             {
                 var sample = spawn.Add("PointSetSample", pointSetDomain == "vertex" ? "Pick a point" : "Place on the surface",
-                    ("pointSet", "string", pointSet), ("domain", "string", pointSetDomain));
+                    ("pointSet", "string", pointSet), ("domain", "string", pointSetDomain), ("duration", "float", pointSetDuration));
                 attributes = spawn.Add("PointSetRead", "Surface attributes");
                 spawn.Wire(sample, attributes, "location", "location");
                 var emitterIn = spawn.Add("CpuParticleEmitterInput", "Emitter input");

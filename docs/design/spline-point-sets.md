@@ -158,4 +158,4 @@ Each phase is done when it works on CPU and GPU, in Unreal, Unity and Godot, wit
 6. **Engine Spline**, host API, slot binding (Unreal, then Unity, then Godot).
 7. **External Points.**
 8. **Curve Field** (Derived source 2).
-9. Samples (Sweep emission, orbiting ribbon, a spline drawn as a ribbon) and the tutorial (English and Japanese).
+9. Samples (Sweep emission, orbiting ribbon, a spline drawn as a ribbon) and the tutorial (English and Japanese). Done (phase 9): `CpuCurveSweep`, `CpuCurveOrbit`, `CpuCurveRibbon` (`ParticleSamples.Curves.cs`, one closed Catmull-Rom loop `Loop`); the tutorial is "Try it: sparks along a loop" in point-sets.md (EN and JA).

@@ -106,6 +106,18 @@ The shorter routes have their own samples:
 
 **Procedural Spline** makes a curve without an engine. Its points are the curve's knots, and its primitives are the segments between them.
 
+### Try it: sparks along a loop (3 minutes)
+
+1. Open `Assets/Samples/CpuCurveSweep.lfxproj` and play the preview. Sparks are born from a point that runs round a loop every 2 seconds.
+2. Open the **Attribute Graph** card. **Loop curve** (a Procedural Spline, Closed) feeds the **Point Set Output** named `Loop`.
+3. Double-click the Point Set Output. Drag a knot in the 3D view and watch the sparks follow the new shape.
+4. Back in the particle's Spawn stage, select **Place on the surface** (Point Set Sample). **Pick** is **Curve sweep (over time)** and **Sweep seconds** is 2. Try **Curve uniform (per spawn)** or **Surface (by area)**.
+
+Two more samples use the same loop:
+
+* `CpuCurveRibbon.lfxproj`: 96 particles spread evenly along the loop (**Curve uniform**), joined in birth order by a Trail topology and drawn by a **CPU Ribbon Renderer**: the curve drawn as a ribbon.
+* `CpuCurveOrbit.lfxproj`: the same particles keep their Location, and **Follow Curve** in Update moves them along the loop while they circle it. The ribbon becomes a spiral that turns round the loop.
+
 * **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.
 * **Closed:** adds the segment from the last knot back to the first.
 * **Knots:** a JSON list. Only `position` is required. Each knot can also have `arrive`, `leave`, `up` (the direction the curve's normal turns to there), `roll` (radians about the curve) and `scale`, for example `[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`.

@@ -81,6 +81,15 @@ Attribute → Emission、→ Field、→ Topology、Field → Topology。同じ�
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[曲線とスプライン](point-sets.md#use-a-curve)
+{: .doc-card-title}
+
+導火線のように曲線に沿って出す、曲線に乗って回る、リボンとして描く、曲線に沿って風を吹かせる。曲線はエディターで編集するか、Unreal・Unity・Godot のスプラインを使います。サンプルは CpuCurveSweep・CpuCurveRibbon・CpuCurveOrbit。
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## World Field の種類：合成・式・線・動く空気
