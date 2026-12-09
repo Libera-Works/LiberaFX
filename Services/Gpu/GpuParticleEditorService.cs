@@ -91,6 +91,8 @@ public sealed record GpuEdit
     public GpuGeneratedTextureConsumer? GeneratedConsumer { get; init; }
     /// <summary>field-add / field-update (matched by id) / field-remove (by id).</summary>
     public FieldDescriptor? Field { get; init; }
+    /// <summary>constraints (set the whole Constraints section, #108) / constraints-remove.</summary>
+    public GpuConstraintSettings? Constraints { get; init; }
 }
 
 /// <summary>Portable program plus non-portable authoring state, committed as one CPU undo command.</summary>
@@ -631,6 +633,10 @@ public static class GpuParticleEditorService
                 p.Flow[p.Flow.IndexOf(flow)] = flow with { Resource = null };
             return state;
         }
+        if (edit.Action == "constraints")
+            return state with { Program = p with { Constraints = edit.Constraints ?? throw new ArgumentException("Constraint settings required.") } };
+        if (edit.Action == "constraints-remove")
+            return state with { Program = p with { Constraints = null } };
         if (edit.Action == "capacity")
             return state with { Program = p with { Capacity = edit.Capacity ?? throw new ArgumentException("Capacity required.") } };
         if (edit.Action == "flow-add")

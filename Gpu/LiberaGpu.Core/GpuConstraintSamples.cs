@@ -1,0 +1,94 @@
+namespace LiberaGpu.Core;
+
+/// <summary>
+/// Constraint programs (#108) shared by the .NET tests, the engine fixtures and the docs: every particle spawns
+/// in one burst (slot = spawn id), the Spawn kernel lays the strands out from <c>particleId</c>, and Update
+/// applies gravity scaled by InvMass so pinned particles stay where they are.
+/// </summary>
+public static class GpuConstraintSamples
+{
+    /// <summary>Spacing between neighbours along a strand or row.</summary>
+    public const double Spacing = 0.1;
+
+    private static readonly DslLoweringOptions Options = new()
+    {
+        AttributeDeclarations = ParticleAbi.Attributes.Append(new AttributeDeclaration(GpuConstraints.InvMassAttribute, GpuType.Float)).ToList()
+    };
+
+    /// <summary>
+    /// <paramref name="strands"/> horizontal ropes of <paramref name="strand"/> particles along +X, 0.5 apart in Z;
+    /// the first particle of each strand is pinned (InvMass 0) and the rest hang under gravity.
+    /// </summary>
+    public static GpuProgram CreateRope(int strand = 8, int strands = 4, bool bend = false)
+    {
+        var spawn = GpuDsl.Compile($$"""
+            let along = mod(particleId, {{strand}});
+            let row = floor(particleId / {{strand}});
+            @Position = emitterPosition + float3(along * {{Spacing}}, 0, row * 0.5);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 1000;
+            @Size = float2(0.03, 0.03);
+            @Color = float4(1, 0.8, 0.3, 1);
+            @InvMass = min(along, 1);
+            """, "spawn", KernelStage.Spawn, options: Options);
+        return Program("constraintRope", (uint)(strand * strands), spawn, Gravity(),
+            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = strand, Bend = bend, Iterations = 16 });
+    }
+
+    /// <summary>A <paramref name="width"/> x <paramref name="rows"/> cloth in the XY plane hanging from its pinned top row.</summary>
+    public static GpuProgram CreateCloth(int width = 8, int rows = 8, bool bend = true)
+    {
+        var spawn = GpuDsl.Compile($$"""
+            let column = mod(particleId, {{width}});
+            let row = floor(particleId / {{width}});
+            @Position = emitterPosition + float3(column * {{Spacing}}, -row * {{Spacing}}, 0);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 1000;
+            @Size = float2(0.03, 0.03);
+            @Color = float4(0.4, 0.8, 1, 1);
+            @InvMass = min(row, 1);
+            """, "spawn", KernelStage.Spawn, options: Options);
+        return Program("constraintCloth", (uint)(width * rows), spawn, Gravity(),
+            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Grid, Width = width, Bend = bend, Iterations = 16 });
+    }
+
+    /// <summary>
+    /// Pairs: particle 0 of each pair is pinned; from the second step on (Age past 1/40 s) Update pushes particle 1
+    /// +X by 6 m/s. The links capture their rest length (0.1) in the first step; at 60 Hz the second step stretches
+    /// them to 0.2 &gt; rest x 1.5, so both ends break them and particle 1 moves freely.
+    /// </summary>
+    public static GpuProgram CreateBreak(int pairs = 4)
+    {
+        var spawn = GpuDsl.Compile($$"""
+            let along = mod(particleId, 2);
+            let row = floor(particleId / 2);
+            @Position = emitterPosition + float3(along * {{Spacing}}, 0, row * 0.5);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 1000;
+            @Size = float2(0.03, 0.03);
+            @Color = float4(1, 0.3, 0.3, 1);
+            @InvMass = along;
+            """, "spawn", KernelStage.Spawn, options: Options);
+        var update = GpuDsl.Compile("""
+            @Position += float3(6, 0, 0) * dt * @InvMass * min(floor(@Age * 40), 1);
+            """, "update", KernelStage.Update, options: Options);
+        return Program("constraintBreak", (uint)(pairs * 2), spawn, update,
+            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = 2, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
+    }
+
+    private static KernelGraph Gravity() => GpuDsl.Compile("""
+        @Velocity += float3(0, -9.81, 0) * dt * @InvMass;
+        @Position += @Velocity * dt;
+        """, "update", KernelStage.Update, options: Options);
+
+    private static GpuProgram Program(string id, uint count, KernelGraph spawn, KernelGraph update, GpuConstraintSettings constraints) =>
+        GpuSamples.CreateEmitter(count) with
+        {
+            Id = id,
+            InitialBurst = count,
+            SpawnRate = 0,
+            Attributes = Options.AttributeDeclarations!.ToList(),
+            Kernels = [spawn, update],
+            Constraints = constraints
+        };
+}

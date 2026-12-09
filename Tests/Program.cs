@@ -163,6 +163,18 @@ internal static class Program
             LiberaFx.Tests.MetaballRendererTests.Run();
             return;
         }
+        if (args is ["--gpu-constraints"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuConstraintTests.Run();
+            return;
+        }
+        if (args is ["--gpu-constraint-fixtures", var constraintDir])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuConstraintTests.WriteFixtures(constraintDir);
+            return;
+        }
         if (args is ["--metaball-fixture", var metaballDir])
         {
             InitializeIsolatedUi();
