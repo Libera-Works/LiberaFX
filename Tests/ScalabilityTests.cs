@@ -73,7 +73,17 @@ internal static class ScalabilityTests
         if (playback.Snapshot.QualityTier != 3) throw new Exception("Tier preview Ultra must send tier 3.");
         playback.Quality = 9;
         if (playback.Quality != 4) throw new Exception("An out-of-range tier preview must be ignored.");
-        Console.WriteLine("Scalability: tier values compiled; profile parsed, limits per tier, errors with line numbers.");
+        // GPU programs: the Scalability op lowers to the qualityTier uniform (slot 22), and the MCP description lists both.
+        var gpuUpdate = LiberaGpu.Core.GpuDsl.Compile("@Custom0 = scalability(1, 2, 3, 4, 5);", "update", LiberaGpu.Core.KernelStage.Update);
+        var gpuSample = LiberaGpu.Core.GpuSamples.CreateEmitter();
+        var gpuCompiled = LiberaGpu.Core.GpuCompiler.Compile(gpuSample with { Kernels = [gpuSample.Kernels[0], gpuUpdate] });
+        if (!gpuCompiled.RegisterKernels.Single(k => k.Stage == LiberaGpu.Core.KernelStage.Update).Instructions.Any(i =>
+                i.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform && i.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier))
+            throw new Exception("GPU Scalability must read the quality tier uniform.");
+        var describe = GpuParticleMcpTools.Describe();
+        if (!describe.Contains("\"Scalability\"", StringComparison.Ordinal) || !describe.Contains("qualityTier", StringComparison.Ordinal))
+            throw new Exception("gpu_describe must list Scalability and qualityTier.");
+        Console.WriteLine("Scalability: tier values compiled (CPU and GPU); profile parsed, limits per tier, errors with line numbers.");
     }
 
     private static bool Contains(byte[] haystack, byte[] needle)

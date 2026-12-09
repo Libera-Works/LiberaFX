@@ -98,7 +98,7 @@ public partial class GpuWorkspaceView : UserControl
         };
         if (n.Op == GpuOp.SampleFlowMap)
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapTypeFromInput") });
-        else
+        else if (n.Op != GpuOp.Scalability) // #109: always Float
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ResultType") });
             NodeInspector.Children.Add(type);
@@ -185,6 +185,28 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ConstantComponents") });
             NodeInspector.Children.Add(constantPanel);
         }
+        // Scalability (#109): one value per quality tier, Low .. Cinematic.
+        var tierBoxes = new List<TextBox>();
+        if (n.Op == GpuOp.Scalability)
+        {
+            for (var tier = 0; tier < GpuScalabilityLowering.TierCount; tier++)
+            {
+                var box = new TextBox
+                {
+                    Text = (tier < n.Value.Count ? n.Value[tier] : 0d).ToString("G", CultureInfo.InvariantCulture),
+                    IsEnabled = !vm.Graph.IsReadOnly
+                };
+                tierBoxes.Add(box);
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,*"), ColumnSpacing = 6 };
+                row.Children.Add(new TextBlock { Text = GpuScalabilityLowering.TierNames[tier], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                Grid.SetColumn(box, 1);
+                row.Children.Add(box);
+                NodeInspector.Children.Add(row);
+            }
+        }
+        List<double> ReadTierValues() => tierBoxes.Select((box, tier) =>
+            double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed)
+                ? parsed : tier < n.Value.Count ? n.Value[tier] : 0d).ToList();
         var attr = new ComboBox { ItemsSource = ParticleAbi.Attributes.Select(a => a.Id).ToArray(), SelectedItem = n.Attribute };
         if (n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById) NodeInspector.Children.Add(attr);
         var uniform = new ComboBox { ItemsSource = ParticleAbi.Uniforms.Keys.ToArray(), SelectedItem = n.Uniform };
@@ -410,6 +432,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 Type = nextType,
                 Value = n.Op == GpuOp.Constant ? ReadConstantValues(nextType)
+                    : n.Op == GpuOp.Scalability ? ReadTierValues()
                     : n.Op == GpuOp.PointSetSample ? nextSelector switch
                     {
                         <= 1 => pointSetStreamBox.Value is { } stream && stream > 0 ? [(double)stream] : [],
@@ -433,6 +456,11 @@ public partial class GpuWorkspaceView : UserControl
 
         if (n.Op == GpuOp.Constant)
             RebuildConstantInputs(n.Type, n.Value, CommitInspector);
+        foreach (var box in tierBoxes)
+        {
+            box.LostFocus += (_, _) => CommitInspector();
+            box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitInspector(); e.Handled = true; } };
+        }
 
         type.SelectionChanged += (_, _) =>
         {

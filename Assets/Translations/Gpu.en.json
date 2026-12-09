@@ -64,6 +64,7 @@
   "Gpu.Uniform.emitterRow1": "Emitter Matrix Row 1",
   "Gpu.Uniform.emitterRow2": "Emitter Matrix Row 2",
   "Gpu.Uniform.emitterRow3": "Emitter Matrix Row 3",
+  "Gpu.Uniform.qualityTier": "Quality Tier (qualityTier, 0 Low .. 4 Cinematic)",
   "Gpu.SharedSpriteAdd": "GPU Sprite Renderer",
   "Gpu.Input.a": "A",
   "Gpu.Input.b": "B",

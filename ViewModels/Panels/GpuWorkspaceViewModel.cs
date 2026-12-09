@@ -232,7 +232,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         var n = new GpuNode
         {
             Id = "n_" + Guid.NewGuid().ToString("N"), Op = op, Type = type,
-            Value = op == GpuOp.Constant ? Enumerable.Repeat(0d, components).ToList() : [],
+            // Scalability (#109) starts on the CPU node's defaults: Low 0.25, Medium 0.5, High/Ultra/Cinematic 1.
+            Value = op == GpuOp.Constant ? Enumerable.Repeat(0d, components).ToList() : op == GpuOp.Scalability ? [0.25, 0.5, 1, 1, 1] : [],
             Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
                 op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
