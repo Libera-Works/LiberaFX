@@ -6,7 +6,7 @@ title: Render Graph
 
 # Render Graph
 
-Sprite と Model のレンダラーは、それぞれ **Render Graph** を持ちます。Render Graph は、
+Sprite・Model・Metaball のレンダラーは、それぞれ **Render Graph** を持ちます。Render Graph は、
 各パーティクルをどこにどう描くかを決める、小さく純粋なグラフです。シミュレーションは 1 回だけ実行し、
 Render Graph はエンジンが描画するときに、描画先のカメラを使って描くパーティクルごとに評価されます。
 カメラに向くビルボード、速度方向に伸びる筋、何かの方を向くモデルなども、
@@ -17,10 +17,10 @@ Render Graph のないレンダラーは不正で、組み込みの代替動作�
 
 ## 開き方と編集
 
-* **CPU パーティクル**：パーティクルの Flow で、**CPU Sprite Renderer** または
-  **CPU Model Renderer** のカードの **グラフを編集** を選びます。
-* **GPU パーティクル**：**GPU Sprite Renderer** または **GPU Model Renderer** の
-  カードの **グラフを編集** を選びます。
+* **CPU パーティクル**：パーティクルの Flow で、**CPU Sprite Renderer**・
+  **CPU Model Renderer**・**CPU Metaball Renderer** のカードの **グラフを編集** を選びます。
+* **GPU パーティクル**：**GPU Sprite Renderer**・**GPU Model Renderer**・
+  **GPU Metaball Renderer** のカードの **グラフを編集** を選びます。
 
 Render Graph は通常のノードエディタで開き、パンくず・元に戻す・コピー＆ペーストが使えます。
 新しいレンダラーには既定のグラフが入っています。
@@ -31,6 +31,8 @@ Render Graph は通常のノードエディタで開き、パンくず・元に�
 * CPU Model：モデルの軸が **Draw Matrix** に従います
   （`Render Context → Matrix Axes → Render Output（X/Y/Z 軸）`）。
   GPU Model は軸が未接続なので、モデル本来の向きのままです。
+* Metaball：Position と Color を **Render Particle** からつなぎ、Radius（`0.25`）と
+  Weight（`1.0`）は既定の定数になっています。
 
 グラフはプロジェクトに保存され、パッケージにコンパイルされます。
 
@@ -88,6 +90,22 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 Unity は CPU モデルが `_LiberaCustomData`、GPU モデルが `LiberaGpuModel.hlsl` の
 `LiberaGpuModelCustomData()` です。これを読まないマテリアルでは色は反映されません。
 
+<a id="metaball-contract"></a>
+
+## Metaball の契約
+
+**CPU Metaball Renderer**・**Direct Metaball Renderer**・**GPU Metaball Renderer** が使います。
+
+| 出力 | 型 | 空間 | 既定値 |
+|---|---|---|---|
+| Position | Vector3 | Position | パーティクルの Position |
+| 半径 (Radius) | Float | Length | 0.25 |
+| 重み (Weight) | Float | — | 1.0 |
+| Color | Color | — | パーティクルの Color |
+
+有効なパーティクル（`Radius > 0`・`Weight > 0`）を Marching Cubes で 1 つの滑らかな
+3D メッシュとして生成します。寄与するパーティクルの色は、表面の頂点カラーとして滑らかにブレンドされます。
+
 <a id="ribbon-contract-direct-draw"></a>
 
 ## Ribbon の契約（Direct Draw）
@@ -110,8 +128,8 @@ Direct Draw の Ribbon カードは、点リストまたは位置履歴の点ご
 
 ## GPU パーティクル
 
-GPU パーティクルの Sprite・Model の描画ステップは、それぞれ Sprite または Model の契約を持つ
-**GPU Sprite Renderer** または **GPU Model Renderer** ノードを持ちます。
+GPU パーティクルの Sprite・Model・Metaball の描画ステップは、それぞれの契約を持つ
+**GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer** ノードを持ちます。
 ノードはレンダラーのカードと一緒に作られ、削除されます。手動では配置できません。
 グラフは小さな GPU プログラムにコンパイルされ、エンジンが描画の前に GPU 上で実行します。
 シミュレーションが二重に走ることはありません。

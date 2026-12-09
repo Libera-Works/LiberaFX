@@ -24,6 +24,7 @@ A Direct Draw holds **renderer cards**, the same renderers a CPU Particle uses:
 | --- | --- | --- |
 | **Direct Sprite Renderer** | A flat quad (camera-facing by default) | **Material** |
 | **Direct Model Renderer** | A model: an **Engine Model** or a **Procedural Model** | **Model**, **Material** |
+| **Direct Metaball Renderer** | A fused 3D Marching Cubes metaball surface | **Material** |
 | **Direct Ribbon Renderer** | A ribbon through a list of points | **Points** |
 
 Every card has its own [Render Graph](render-graph.md), which decides where, how big and in what colour the item is drawn. One Direct Draw can hold several cards, for example a model and a glow sprite at the same place.

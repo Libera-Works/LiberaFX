@@ -324,8 +324,8 @@ and refreshes the graph context before the next shared message.
   Render Graphs accept value nodes only: no Signals, Game I/O, lifecycle or
   simulation nodes, because drawing never changes simulation state.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
-  model, ribbon; the available cards come from the node definitions). Use
-  **Direct Draw** to draw without particles (sprite, model or ribbon card). A
+  model, metaball, ribbon; the available cards come from the node definitions). Use
+  **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Textures go through materials only.** Renderers have no texture pins.

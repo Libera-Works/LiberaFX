@@ -36,6 +36,7 @@ implementation contracts and development evidence for SDK contributors.
 ## Formats and authoring contracts
 
 - [Bytecode format](../Runtime/BYTECODE.md), [GPU backends](gpu-backends.md), and [math backend measurements](../Runtime/MATH-BACKEND-MEASUREMENTS.md)
+- Design docs: [Shader SDK](design/shader-sdk.md), [Sprite materials](design/sprite-materials.md), [Point Sets & Attributes](design/point-sets-attributes.md), [Curve Point Sets](design/spline-point-sets.md), [Engine resources](design/engine-resources.md), and [Metaball Renderer](design/metaball-renderer.md)
 - [Procedural models, textures, materials and shared resources](procedural-resources.md)
 - [GPU resource plan compiler contract](gpu-resource-plan.md)
 - [Signal timeline](signal-timeline.md), [type conversions](type-conversions.md), [logical signals](logical-signals.md), and [runtime enum branches](runtime-enum-branches.md)

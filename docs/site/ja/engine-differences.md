@@ -16,6 +16,7 @@ title: エンジンごとの違い
 | [カメラごとの向き](render-graph.md#engine-support)（GPU レンダラー、複数カメラの同時描画） | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
 | [Fluid 2D](fluid-2d.md) の面と [Fluid 3D](fluid-3d.md) のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
+| [Metaball Renderer](render-graph.md#metaball-contract)（CPU・Direct・GPU） | ? | ? | ? |
 | Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth | — | — | ✗ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
@@ -27,6 +28,7 @@ title: エンジンごとの違い
 * **カメラごとの向き（Godot）：** すべてのレンダラーがビューポートのアクティブなカメラを向きます。CPU レンダラーはどのエンジンでも 1 台のカメラを向きます。
 * **Scene Depth（Unity）：** ビルトインのレンダーパイプラインで確認済みです。URP はまだ確認していません。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
+* **Metaball Renderer（全エンジン）：** C++ Core（`LbMetaballMesher`）および Shader SDK（`GpuMetaball`）の DXC コンパイルは確認済みですが、Unreal・Unity・Godot 実機でのビルドと描画確認はまだ実行していません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。
 
 ## 同じ機能で、呼び方が違うもの

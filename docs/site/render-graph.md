@@ -6,7 +6,7 @@ title: Render Graph
 
 # Render Graph
 
-Sprite and Model renderers each own a **Render Graph**: a small, pure graph that
+Sprite, Model and Metaball renderers each own a **Render Graph**: a small, pure graph that
 decides where and how each particle is drawn. The simulation runs once; the
 engine evaluates the Render Graph for every drawn particle while it draws, using
 the camera it draws for. A billboard that faces the camera, a streak stretched
@@ -19,9 +19,9 @@ renderer without one is invalid: there is no built-in fallback.
 ## Opening and editing
 
 * **CPU Particle**: in the particle's Flow, choose **Edit Graph** on a
-  **CPU Sprite Renderer** or **CPU Model Renderer** card.
-* **GPU Particle**: choose **Edit Graph** on a **GPU Sprite Renderer** or
-  **GPU Model Renderer** card.
+  **CPU Sprite Renderer**, **CPU Model Renderer** or **CPU Metaball Renderer** card.
+* **GPU Particle**: choose **Edit Graph** on a **GPU Sprite Renderer**,
+  **GPU Model Renderer** or **GPU Metaball Renderer** card.
 
 The Render Graph opens in the normal node editor, with breadcrumbs, Undo and
 copy/paste. A new renderer starts with a default graph:
@@ -32,6 +32,8 @@ copy/paste. A new renderer starts with a default graph:
 * CPU Model: the model's axes follow the **Draw Matrix**
   (`Render Context → Matrix Axes → Render Output (X/Y/Z Axis)`).
   GPU Model: unconnected axes, so the model keeps its own orientation.
+* Metaball: Position and Color wired from **Render Particle**, with Radius
+  (`0.25`) and Weight (`1.0`) defaulting to constants.
 
 The graph is saved with the project and compiled into the package.
 
@@ -89,6 +91,21 @@ Godot `INSTANCE_CUSTOM`, Unity `_LiberaCustomData` for CPU models and
 `LiberaGpuModelCustomData()` (from `LiberaGpuModel.hlsl`) for GPU models.
 A material that does not read it ignores the color.
 
+## Metaball contract
+
+Used by **CPU Metaball Renderer**, **Direct Metaball Renderer** and **GPU Metaball Renderer**.
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Particle Position |
+| Radius | Float | Length | 0.25 |
+| Weight | Float | — | 1.0 |
+| Color | Color | — | Particle Color |
+
+Active particles (`Radius > 0`, `Weight > 0`) are surfaced as a fused Marching Cubes
+triangle mesh. Colors from contributing particles blend smoothly onto the surface
+as vertex colors.
+
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its
@@ -113,8 +130,8 @@ point list or position history.
 
 ## GPU particles
 
-Each Sprite or Model renderer step of a GPU Particle owns a **GPU Sprite
-Renderer** or **GPU Model Renderer** node with the Sprite or Model contract.
+Each Sprite, Model or Metaball renderer step of a GPU Particle owns a **GPU Sprite
+Renderer**, **GPU Model Renderer** or **GPU Metaball Renderer** node with its contract.
 The node is created and removed with the renderer card; it cannot be placed by
 hand. The graph is compiled to a small GPU program that the engine runs on the
 GPU before drawing; the simulation never runs twice.
