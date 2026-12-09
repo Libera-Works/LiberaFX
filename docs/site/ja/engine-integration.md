@@ -326,7 +326,7 @@ LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; fl
 libera_post_process_merge(entries, used, block, &active);  // active == 0 ならパスを飛ばす
 ```
 
-`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。ブロックを画面に反映する処理（Unreal、Unity、Godot のポストプロセスのパス）は作っている途中で、今はまだどのエンジンも読みません。
+`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。**Unreal** では、プラグインが自動で反映します。ビューごとに、再生中のすべての Libera エフェクトを合わせ、そのビューの最終的なポストプロセス設定を変えます。変えるのは、露出のバイアス、彩度、コントラスト、シーンの色合い、ビネット、色収差（フリンジ）、フラッシュ（カラーオフセット）、ブルームの強さです。放射ブラーとゆがみの強さには Libera 独自のパスが要るので、あとで対応します。Unity と Godot は、まだブロックを反映しません。
 
 ## 独自ホストでのリボンの頂点生成
 

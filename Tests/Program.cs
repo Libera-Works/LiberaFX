@@ -814,6 +814,11 @@ internal static class Program
             TimeContractTests.Run();
             return;
         }
+        if (args is ["--post-process-fixtures", var postProcessDirectory])
+        {
+            LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);
+            return;
+        }
         if (args is ["--post-process"])
         {
             LiberaFx.Tests.PostProcessTests.Run();

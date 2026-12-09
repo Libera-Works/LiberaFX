@@ -338,7 +338,7 @@ for each playing effect host:
 libera_post_process_merge(entries, used, block, &active);  // active == 0: skip the pass
 ```
 
-`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). Applying the block (the post-process pass in Unreal, Unity and Godot) is in progress: today the engines read nothing from it.
+`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). **Unreal** applies the block by itself: the plugin's view extension merges every playing Libera effect for each view and changes its final post-process settings (exposure bias, saturation, contrast, scene tint, vignette, fringe for chromatic aberration, colour offset for the flash, bloom intensity). Radial blur and the distortion scale need the Libera pass, which comes later. Unity and Godot do not apply the block yet.
 
 ## Ribbon geometry in a custom host
 

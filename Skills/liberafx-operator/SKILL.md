@@ -409,7 +409,9 @@ and refreshes the graph context before the next shared message.
   `blurCenterU/V`, `bloom`, `distortion`, plus `weight`; wire curves or time
   into them. Params `falloffStart`/`falloffEnd` (metres from the camera),
   `screenFalloff`, `autoBlurCenter`, `priority`, `mode` (0 Blend, 1 Override).
-  The engines do not apply it yet: say so when a user asks to see it.
+  Unreal applies it (exposure, colour, vignette, aberration, flash, bloom; not
+  yet radial blur or distortion); Unity and Godot do not yet: say so when a
+  user asks to see it there.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

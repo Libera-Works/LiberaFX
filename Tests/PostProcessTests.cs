@@ -13,11 +13,7 @@ internal static class PostProcessTests
 {
     public static void Run()
     {
-        var time = Node("Time");
-        var flash = Node(PostProcessLowering.KindName, Number("exposure", 1), Number("falloffStart", 5), Number("falloffEnd", 15),
-            Flag("screenFalloff", true), Number("priority", 2));
-        var cover = Node(PostProcessLowering.KindName, Number("vignette", .5), Number("priority", 1), Number("mode", 1));
-        var graph = new GraphSnapshot([time, flash, cover], [new(time.Id, flash.Id, "flashR")]);
+        var graph = Screens();
         GraphValidator.ValidateDocument(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         var ports = package.GameIoPorts.Where(port => port.Kind == GameIoPortKind.PostProcess).ToArray();
@@ -83,6 +79,26 @@ internal static class PostProcessTests
         }
         finally { NativeLibrary.Free(library); }
         Console.WriteLine("Post Process: Screen lowering, reserved names, placement, native entries (values, falloffs, blur centre) and merge passed.");
+    }
+
+    // Engine acceptance (Unreal Libera.Runtime.PostProcess): the same two Screens as post-process.lfxp.
+    public static void WriteFixtures(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
+        Directory.CreateDirectory(directory);
+        File.WriteAllBytes(Path.Combine(directory, "post-process.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Screens())));
+    }
+
+    // A flash Screen (exposure 1, flash red = time, falloff 5…15 m, fades off screen, priority 2) and an Override
+    // vignette .5 at priority 1.
+    private static GraphSnapshot Screens()
+    {
+        var time = Node("Time");
+        var flash = Node(PostProcessLowering.KindName, Number("exposure", 1), Number("falloffStart", 5), Number("falloffEnd", 15),
+            Flag("screenFalloff", true), Number("priority", 2));
+        var cover = Node(PostProcessLowering.KindName, Number("vignette", .5), Number("priority", 1), Number("mode", 1));
+        return new GraphSnapshot([time, flash, cover], [new(time.Id, flash.Id, "flashR")]);
     }
 
     private static bool Close(double value, double expected) => Math.Abs(value - expected) < 1e-4;

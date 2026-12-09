@@ -2,10 +2,11 @@
 
 #include "LiberaSkeletalPoseTargetComponent.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
-namespace liberafx { class SpawnableHost; }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; }
 class AActor;
 class UActorComponent;
 class USkinnedMeshComponent;

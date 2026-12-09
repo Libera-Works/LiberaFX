@@ -136,7 +136,9 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
     const auto unitsPerMetre = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
     for (const auto& port : host.package().gameIoPorts)
     {
-        usesOwner = usesOwner || port.kind == static_cast<uint8>(liberafx::NamedIoKind::OwnerMatrix);
+        // Post Process Screens (#112) measure their falloffs from the owner, so they need it too.
+        usesOwner = usesOwner || port.kind == static_cast<uint8>(liberafx::NamedIoKind::OwnerMatrix) ||
+            port.kind == static_cast<uint8>(liberafx::NamedIoKind::PostProcess);
         if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
         if (port.name.compare(0, prefix.size(), prefix) != 0) continue;
         const auto dot = port.name.find('.');
@@ -207,7 +209,9 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
                     lanes[row * 4 + column] = matrix.M[column][row];
             // A Forced (finished) root no longer reads inputs.
             const auto result = host.setOwnerMatrix(lanes.data(), lanes.size());
-            if (result != liberafx::Result::Ok && result != liberafx::Result::NotReady) return result;
+            // NodeNotFound: only Post Process reads the owner (the host keeps it for the falloffs).
+            if (result != liberafx::Result::Ok && result != liberafx::Result::NotReady &&
+                result != liberafx::Result::NodeNotFound) return result;
         }
     }
     if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;

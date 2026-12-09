@@ -4,6 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
 // Post Process (#112, docs/design/post-process.md): the Screen card block and how several effects merge into one
 // block per view per frame.
 namespace liberafx::post_process
@@ -34,8 +38,8 @@ struct Entry final
 };
 
 // The neutral block: all deltas 0, the blur centre at the screen centre.
-Block neutral() noexcept;
+LIBERA_RUNTIME_CORE_API Block neutral() noexcept;
 
 // Merges the entries (any order gives the same block). active = how many entries took part.
-Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noexcept;
+LIBERA_RUNTIME_CORE_API Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noexcept;
 } // namespace liberafx::post_process

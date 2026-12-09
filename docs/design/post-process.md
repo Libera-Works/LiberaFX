@@ -107,5 +107,8 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 
 - [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
 - [ ] Distortion card and the `.lsl` composite module.
-- [ ] Unreal → Godot → Unity glue (Screen block, distortion buffer and composite).
+- [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
+  `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
+  `Libera.Runtime.PostProcess` (2026-12-10).
+- [ ] Radial blur and distortion scale in Unreal (the Libera pass); Godot and Unity glue.
 - [ ] Samples (shock wave, hit flash); MCP notes for the engines' passes.
