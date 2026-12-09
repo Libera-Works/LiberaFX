@@ -20,6 +20,10 @@ constexpr std::uint32_t kDomainCount = 2;
 // Built-in attribute columns, in a fixed order. Columns past these are user
 // attributes; a reader names a column by its index, resolved from the name at load.
 enum class Attribute : std::uint32_t { Position = 0, Normal, Tangent, UV0, UV1, Color, BuiltInCount };
+// Curve sets (#105) also read the frame's binormal and the knot scale at a location (after the built-in
+// columns; UV0 = (global u, segment u) and UV1 = (length, roll) already carry the rest).
+enum class CurveAttribute : std::uint32_t { Binormal = 6, Scale, End };
+LIBERA_RUNTIME_CORE_API std::uint32_t curveAttributeWidth(std::uint32_t attribute) noexcept;
 LIBERA_RUNTIME_CORE_API std::uint32_t builtInWidth(Attribute attribute) noexcept;
 // Name to built-in column; returns false for an unknown name.
 LIBERA_RUNTIME_CORE_API bool findBuiltIn(const char* name, Attribute& attribute) noexcept;
@@ -97,6 +101,7 @@ public:
     // table and the frames. Failure leaves the set unchanged.
     Result configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept;
     bool curve() const noexcept { return geometry_->curve != nullptr; }
+    bool curveClosed() const noexcept;
     // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.
     Result curveLocation(std::uint32_t set, double u, Location& output) const noexcept;
     // The frame at a segment location (a point location gives its knot). Fails on a set that is not a curve.
@@ -152,6 +157,8 @@ public:
     void writeGpuMorphWeights(std::uint32_t* words) const noexcept;
 
 private:
+    // The CurveAttribute values at a location of a curve set (LbPointSetCurve.cpp).
+    Result readCurve(const Location& location, std::uint32_t attribute, double* output) const noexcept;
     // Curve words 21-23 (LbPointSetCurve.cpp): type | closed << 8, the segment table, the knot table.
     void appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
     struct Column { std::uint32_t width = 0; std::vector<float> values; };

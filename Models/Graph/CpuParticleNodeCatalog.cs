@@ -40,10 +40,12 @@ public static class CpuParticleNodeCatalog
             
             // Point Sets: the nodes a user places, then the runtime nodes they lower to.
             ("0a0", "PointSetSample"), ("0a1", "PointSetRead"), ("0a2", "PointSetInfo"),
+            ("0a3", "PointSetCurveSample"), ("0a4", "PointSetCurveFollow"),
             ("090", "CpuParticlePointSetRuntimeSample"), ("092", "CpuParticlePointSetRuntimeRead2"),
             ("093", "CpuParticlePointSetRuntimeRead3"), ("094", "CpuParticlePointSetRuntimeRead4"),
             ("095", "CpuParticlePointSetRuntimeReadColor"), ("096", "CpuParticlePointSetRuntimeCount"),
             ("097", "CpuParticleLocationRuntimeRead"), ("098", "CpuParticleLocationRuntimeWrite"),
+            ("099", "CpuParticlePointSetRuntimeCurveLocation"),
             ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3"),
             ("075", "CpuParticleWorldFieldColor")
         };

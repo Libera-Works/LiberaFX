@@ -13,7 +13,8 @@ public static partial class CpuParticleCompilation
     // The Location channels follow the user's custom channels; the slot is known only after both stages.
     internal const int LocationSlotPending = -2;
 
-    private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
+    // 6 Binormal and 7 Scale read a curve's frame and knot scale (#105); other sets give normal x tangent and 1.
+    private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
 
     private static GraphNodeSnapshot RuntimeNode(string kind, Guid id, GraphNodeSnapshot near, params (string Id, double Value)[] values)
     {
@@ -47,6 +48,7 @@ public static partial class CpuParticleCompilation
 
     private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
     {
+        graph = CurveNodes.Expand(graph);
         if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo")) return graph;
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
@@ -56,7 +58,26 @@ public static partial class CpuParticleCompilation
             {
                 case "PointSetSample":
                 {
-                    var domain = ParameterText(node, "domain", "surface") switch
+                    var pick = ParameterText(node, "domain", "surface");
+                    var curveMode = pick switch { "curve" => 0, "sweep" => 1, "uniform" => 2, _ => -1 };
+                    if (curveMode >= 0)
+                    {
+                        // Curve picks (#105): the Index input is the global u (Curve); Sweep runs u = effect time / duration;
+                        // Uniform spreads the particles spawned in one step along the curve.
+                        var duration = ParameterNumber(node, "duration", 1);
+                        if (curveMode == 1 && !(double.IsFinite(duration) && duration > 0))
+                            throw new InvalidDataException($"'{node.Name}' Sweep seconds must be above 0.");
+                        nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeCurveLocation", node.Id, node,
+                            ("set", PointSetIndex(node, table, names)), ("value", Math.Max(0, ParameterNumber(node, "index", -1))), ("mode", curveMode), ("duration", duration));
+                        for (var index = 0; index < edges.Count; index++)
+                        {
+                            if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
+                            else if (edges[index].TargetNodeId == node.Id && edges[index].TargetPortId == "index")
+                                edges[index] = edges[index] with { TargetPortId = "value" };
+                        }
+                        break;
+                    }
+                    var domain = pick switch
                     {
                         "surface" => 1, "vertex" => 0,
                         var other => throw new InvalidDataException($"'{node.Name}' has an unknown pick '{other}'.")
@@ -99,7 +120,7 @@ public static partial class CpuParticleCompilation
                         var kind = port switch
                         {
                             "UV0" or "UV1" => "CpuParticlePointSetRuntimeRead2",
-                            "Position" or "Normal" => "CpuParticlePointSetRuntimeRead3",
+                            "Position" or "Normal" or "Binormal" or "Scale" => "CpuParticlePointSetRuntimeRead3",
                             "Tangent" => "CpuParticlePointSetRuntimeRead4",
                             _ => "CpuParticlePointSetRuntimeReadColor"
                         };

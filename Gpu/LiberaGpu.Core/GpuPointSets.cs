@@ -8,12 +8,17 @@ namespace LiberaGpu.Core;
 /// </summary>
 public static class GpuPointSets
 {
-    public static IReadOnlyList<string> Attributes { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
-    public static IReadOnlyList<string> Domains { get; } = ["vertex", "surface"];
+    // 6 Binormal and 7 Scale: a curve's frame and knot scale; other sets give normal x tangent and 1 (#105).
+    public static IReadOnlyList<string> Attributes { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
+    // Picks: 0 vertex, 1 surface (random by area or length), then curve sets only: 2 curve (index = global u),
+    // 3 sweep (effect time / duration), 4 uniform (spread over the particles spawned in this step).
+    public static IReadOnlyList<string> Domains { get; } = ["vertex", "surface", "curve", "sweep", "uniform"];
+
+    public static bool IsCurvePick(int domain) => domain is >= 2 and <= 4;
 
     public static GpuType AttributeType(int attribute) => attribute switch
     {
-        0 or 1 => GpuType.Float3,
+        0 or 1 or 6 or 7 => GpuType.Float3,
         3 or 4 => GpuType.Float2,
         _ => GpuType.Float4
     };

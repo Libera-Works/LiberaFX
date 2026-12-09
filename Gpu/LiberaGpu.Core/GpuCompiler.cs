@@ -349,7 +349,7 @@ public static class GpuCompiler
                 if (n.Op == GpuOp.PointSetRead)
                 {
                     if (selector < 0 || selector >= GpuPointSets.Attributes.Count)
-                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1 or Color.", n.Id, "component");
+                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1, Color, Binormal or Scale.", n.Id, "component");
                     else if (n.Type != GpuPointSets.AttributeType(selector))
                         Add("TypeMismatch", $"Point Set attribute {GpuPointSets.Attributes[selector]} is {GpuPointSets.AttributeType(selector)}.", n.Id, "out");
                 }
@@ -359,9 +359,15 @@ public static class GpuCompiler
                         Add("PointSetReference", "Choose a Point Set from the Attribute Graph.", n.Id, "resource");
                     else if (pointSets is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
                         Add("PointSetReference", $"Point Set '{n.Resource}' is not in the Attribute Graph.", n.Id, "resource");
-                    if (selector is not (0 or 1))
-                        Add("PointSetDomain", "A Point Set pick is vertex (0) or surface (1).", n.Id, "component");
-                    if (n.Op == GpuOp.PointSetSample && n.Value.Count == 1 && !(n.Value[0] >= 0 && n.Value[0] <= 1000 && Math.Truncate(n.Value[0]) == n.Value[0]))
+                    if (!(selector is 0 or 1 || n.Op == GpuOp.PointSetSample && GpuPointSets.IsCurvePick(selector)))
+                        Add("PointSetDomain", n.Op == GpuOp.PointSetSample
+                            ? "A Point Set pick is vertex (0), surface (1), curve (2), sweep (3) or uniform (4)."
+                            : "A Point Set count is points (0) or triangles (1).", n.Id, "component");
+                    if (n.Op == GpuOp.PointSetSample && selector == 3 && !(n.Value.Count == 1 && double.IsFinite(n.Value[0]) && n.Value[0] > 0))
+                        Add("PointSetDuration", "A sweep needs a duration above 0 seconds.", n.Id);
+                    else if (n.Op == GpuOp.PointSetSample && selector is 2 or 4 && n.Value.Count != 0)
+                        Add("Payload", "Curve and uniform picks take no value.", n.Id);
+                    else if (n.Op == GpuOp.PointSetSample && selector is 0 or 1 && n.Value.Count == 1 && !(n.Value[0] >= 0 && n.Value[0] <= 1000 && Math.Truncate(n.Value[0]) == n.Value[0]))
                         Add("PointSetStream", "The random stream is a whole number from 0 to 1000.", n.Id);
                 }
                 if (k.Stage == KernelStage.Render)

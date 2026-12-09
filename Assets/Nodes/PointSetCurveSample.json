@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a3",
+  "namespace": "LiberaFx",
+  "kind": "PointSetCurveSample",
+  "name": "Sample Curve",
+  "displayNameKey": "PointSet.Node.CurveSample",
+  "descriptionKey": "PointSet.Help.CurveSample",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "u",
+      "name": "U",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.U"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "position",
+      "name": "Position",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Position"
+    },
+    {
+      "id": "tangent",
+      "name": "Tangent",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Tangent"
+    },
+    {
+      "id": "normal",
+      "name": "Normal",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Normal"
+    },
+    {
+      "id": "binormal",
+      "name": "Binormal",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Binormal"
+    },
+    {
+      "id": "matrix",
+      "name": "Curve Matrix",
+      "portType": "Matrix",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Matrix"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "portType": "Location",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Location",
+      "advanced": true
+    },
+    {
+      "id": "scale",
+      "name": "Scale",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Scale",
+      "advanced": true
+    },
+    {
+      "id": "length",
+      "name": "Length",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Length",
+      "advanced": true
+    },
+    {
+      "id": "roll",
+      "name": "Roll",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Roll",
+      "advanced": true
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "u",
+      "name": "U",
+      "displayNameKey": "PointSet.Curve.U",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

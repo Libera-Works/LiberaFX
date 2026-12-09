@@ -51,6 +51,13 @@ int main() {
     assert(set.read(location, static_cast<std::uint32_t>(Attribute::Tangent), value) == Result::Ok && near(value[0], 1) && value[3] == 1);
     assert(set.read(location, static_cast<std::uint32_t>(Attribute::UV0), value) == Result::Ok && near(value[0], .5, 2e-3));
     assert(set.read(location, static_cast<std::uint32_t>(Attribute::Color), value) == Result::Ok && value[0] == 1 && value[3] == 1);
+    // Columns 6 and 7 (CurveAttribute): Binormal = tangent x normal, Scale from the knots; knots read their frame too.
+    assert(set.width(static_cast<std::uint32_t>(CurveAttribute::Binormal)) == 3 && set.width(static_cast<std::uint32_t>(CurveAttribute::Scale)) == 3);
+    assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
+    assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Scale), value) == Result::Ok && value[0] == 1 && value[2] == 1);
+    assert(set.read(Location{0, Domain::Point, 1, 0, 0}, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
+    assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::End), value) == Result::InvalidArgument);
+    assert(!set.curveClosed());
     // Knots read as points; an open curve clamps u, sampling picks u along the segment.
     assert(set.read(Location{0, Domain::Point, 1, 0, 0}, 0, value) == Result::Ok && value[0] == 10);
     assert(near(frameAt(set, 2).position[0], 10, 1e-3) && near(frameAt(set, -1).position[0], 0));

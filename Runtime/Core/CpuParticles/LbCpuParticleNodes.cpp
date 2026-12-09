@@ -584,6 +584,33 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         point_set::encode(location, call.outputs);
         return Result::Ok;
     }
+    // Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
+    // 2 Uniform: spread over the particles spawned in this step) and the Sweep duration.
+    if (operation == 0x99) {
+        const auto setIndex = call.inputs[0], mode = call.inputs[8];
+        if (!std::isfinite(setIndex) || setIndex < 0 || !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) ||
+            !(mode == 0 || mode == 1 || mode == 2))
+            return Result::InvalidArgument;
+        const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
+        if (!source.set) return Result::NotReady;
+        if (!source.set->curve()) return Result::InvalidValueType;
+        auto u = call.inputs[4];
+        if (mode == 1) {
+            const auto duration = call.inputs[12];
+            if (!std::isfinite(duration) || duration <= 0) return Result::InvalidArgument;
+            u = (call.hasTimeContext ? call.effectTime : call.time) / duration;
+        } else if (mode == 2) {
+            const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
+            const auto count = static_cast<double>(system.spawnCount);
+            const auto spans = source.set->curveClosed() ? count : count - 1;
+            u = spans > 0 && index >= 0 && index < count ? index / spans : 0;
+        }
+        auto location = point_set::Location{};
+        const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location);
+        if (status != Result::Ok) return status;
+        point_set::encode(location, call.outputs);
+        return Result::Ok;
+    }
     if (operation >= 0x92 && operation <= 0x95) {
         auto location = point_set::Location{};
         auto status = point_set::decode(call.inputs, location);

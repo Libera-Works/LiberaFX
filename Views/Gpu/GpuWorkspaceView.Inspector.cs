@@ -242,11 +242,16 @@ public partial class GpuWorkspaceView : UserControl
         var pointSetBox = new ComboBox { ItemsSource = vm.Graph.PointSetNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
         var pointSetPicks = n.Op == GpuOp.PointSetCount
             ? new[] { LocalizationService.Shared.Get("PointSet.PointCount"), LocalizationService.Shared.Get("PointSet.PrimitiveCount") }
-            : new[] { LocalizationService.Shared.Get("PointSet.Domain.Vertex"), LocalizationService.Shared.Get("PointSet.Domain.Surface") };
-        var pointSetPickBox = new ComboBox { ItemsSource = pointSetPicks, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 1, 0, 1), IsEnabled = !vm.Graph.IsReadOnly };
-        var pointSetAttributeBox = new ComboBox { ItemsSource = GpuPointSets.Attributes, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, 5), IsEnabled = !vm.Graph.IsReadOnly };
+            : new[] { "Vertex", "Surface", "Curve", "Sweep", "Uniform" }.Select(pick => LocalizationService.Shared.Get("PointSet.Domain." + pick)).ToArray();
+        var pickCount = pointSetPicks.Length - 1;
+        var pointSetPickBox = new ComboBox { ItemsSource = pointSetPicks, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 1, 0, pickCount), IsEnabled = !vm.Graph.IsReadOnly };
+        var pointSetAttributeBox = new ComboBox { ItemsSource = GpuPointSets.Attributes, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1), IsEnabled = !vm.Graph.IsReadOnly };
+        var pointSetPick = n.ComponentIndex ?? 1;
         var pointSetStreamBox = new NumericUpDown { Minimum = 0, Maximum = 1000, Increment = 1, FormatString = "0",
-            Value = (decimal)(n.Value.Count == 1 ? n.Value[0] : 0), IsEnabled = !vm.Graph.IsReadOnly };
+            Value = (decimal)(n.Value.Count == 1 && pointSetPick <= 1 ? n.Value[0] : 0), IsEnabled = !vm.Graph.IsReadOnly };
+        // A sweep's seconds (#105 curve picks).
+        var pointSetDurationBox = new NumericUpDown { Minimum = 0.01m, Maximum = 100000, Increment = 0.1m, FormatString = "0.###",
+            Value = (decimal)(n.Value.Count == 1 && pointSetPick == 3 ? n.Value[0] : 1), IsEnabled = !vm.Graph.IsReadOnly };
         if (n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount)
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.PointSet") });
@@ -256,8 +261,16 @@ public partial class GpuWorkspaceView : UserControl
         }
         if (n.Op == GpuOp.PointSetSample)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Stream") });
-            NodeInspector.Children.Add(pointSetStreamBox);
+            if (pointSetPick <= 1)
+            {
+                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Stream") });
+                NodeInspector.Children.Add(pointSetStreamBox);
+            }
+            else if (pointSetPick == 3)
+            {
+                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Duration") });
+                NodeInspector.Children.Add(pointSetDurationBox);
+            }
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Help.Sample"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.PointSetRead)
@@ -357,8 +370,8 @@ public partial class GpuWorkspaceView : UserControl
                 ? GpuWorldFields.Outputs[output]
                 : n.Op == GpuOp.SceneCollide && collideOutputBox.SelectedItem is string collideOutput
                     ? GpuSceneDepth.CollideOutputs[collideOutput]
-                : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, 1)
-                : n.Op == GpuOp.PointSetRead ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, 5) : n.ComponentIndex;
+                : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, pickCount)
+                : n.Op == GpuOp.PointSetRead ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
                 : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
@@ -376,7 +389,12 @@ public partial class GpuWorkspaceView : UserControl
             {
                 Type = nextType,
                 Value = n.Op == GpuOp.Constant ? ReadConstantValues(nextType)
-                    : n.Op == GpuOp.PointSetSample ? (pointSetStreamBox.Value is { } stream && stream > 0 ? [(double)stream] : []) : n.Value,
+                    : n.Op == GpuOp.PointSetSample ? nextSelector switch
+                    {
+                        <= 1 => pointSetStreamBox.Value is { } stream && stream > 0 ? [(double)stream] : [],
+                        3 => [(double)(pointSetDurationBox.Value ?? 1)],
+                        _ => []
+                    } : n.Value,
                 Attribute = nextAttr,
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
                 ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : nextSelector,
@@ -409,6 +427,7 @@ public partial class GpuWorkspaceView : UserControl
         pointSetPickBox.SelectionChanged += (_, _) => CommitInspector();
         pointSetAttributeBox.SelectionChanged += (_, _) => CommitInspector();
         pointSetStreamBox.ValueChanged += (_, _) => CommitInspector();
+        pointSetDurationBox.ValueChanged += (_, _) => CommitInspector();
         worldOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();

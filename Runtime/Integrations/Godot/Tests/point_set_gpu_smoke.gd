@@ -64,6 +64,10 @@ func run_fixture(file: String, mode: Mode) -> bool:
 	var curve_u := 0
 	var curve_length := 0
 	var quadrants := [0, 0, 0, 0]
+	# The uniform pick spreads the 64 of the burst at global u = k / 64, one particle a slot.
+	var spread := []
+	spread.resize(64)
+	spread.fill(0)
 	for index in int(gpu["capacity"]):
 		if state_bytes.decode_u32(index * 80 + 68) == 0:
 			continue
@@ -84,6 +88,10 @@ func run_fixture(file: String, mode: Mode) -> bool:
 			if absf(state[base + 11] - state[base + 10] * 12.5118885) < 0.01:
 				curve_length += 1
 			quadrants[(0 if position.x >= 0 else 1) + (0 if position.z >= 0 else 2)] += 1
+			var slot: float = state[base + 10] * 64.0
+			var nearest := roundi(slot)
+			if absf(slot - nearest) < 0.02 and nearest >= 0:
+				spread[nearest % 64] += 1
 			if alive == 1:
 				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
 			continue
@@ -111,6 +119,8 @@ func run_fixture(file: String, mode: Mode) -> bool:
 		if not check(curve_length == 64, "Length = global u x curve length"):
 			return false
 		if not check(quadrants.min() >= 4, "Particles go round the circle"):
+			return false
+		if not check(spread.count(1) == 64, "The uniform pick puts one particle at every k / 64"):
 			return false
 	else:
 		print("OBS: alive ", alive, ", on sphere ", on_sphere, ", outward ", outward, ", y ", lowest, " .. ", highest)

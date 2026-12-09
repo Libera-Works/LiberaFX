@@ -64,6 +64,21 @@
             "value": "vertex",
             "name": "Vertex",
             "displayNameKey": "PointSet.Domain.Vertex"
+          },
+          {
+            "value": "curve",
+            "name": "Curve (at u)",
+            "displayNameKey": "PointSet.Domain.Curve"
+          },
+          {
+            "value": "sweep",
+            "name": "Curve sweep (over time)",
+            "displayNameKey": "PointSet.Domain.Sweep"
+          },
+          {
+            "value": "uniform",
+            "name": "Curve uniform (per spawn)",
+            "displayNameKey": "PointSet.Domain.Uniform"
           }
         ]
       }
@@ -81,6 +96,13 @@
       "displayNameKey": "PointSet.Stream",
       "type": "int",
       "defaultValue": 0
+    },
+    {
+      "id": "duration",
+      "name": "Sweep seconds",
+      "displayNameKey": "PointSet.Duration",
+      "type": "float",
+      "defaultValue": 1
     }
   ]
 }

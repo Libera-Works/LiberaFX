@@ -126,6 +126,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         auto lowestY = 1e9f, highestY = -1e9f;
         auto onCurve = 0, roundTangent = 0, curveU = 0, curveLength = 0;
         int quadrants[4] = {};
+        // The uniform pick spreads the 64 of the burst at global u = k / 64, one particle a slot.
+        int spread[64] = {};
         for (auto index = 0; index < count; ++index)
         {
             const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
@@ -151,6 +153,12 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 curveU += FMath::Min(around, 1 - around) < 0.01f ? 1 : 0;
                 curveLength += FMath::Abs(particle[11] - particle[10] * 12.5118885f) < 0.01f ? 1 : 0;
                 ++quadrants[(position.X >= 0 ? 0 : 1) + (position.Z >= 0 ? 0 : 2)];
+                const auto slot = particle[10] * 64;
+                const auto nearest = FMath::RoundToInt(slot);
+                if (FMath::Abs(slot - nearest) < 0.02f && nearest >= 0)
+                {
+                    ++spread[nearest % 64];
+                }
                 if (index < 2)
                 {
                     AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle[8],
@@ -180,6 +188,12 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
             TestEqual(TEXT("Global u follows the angle"), curveU, count);
             TestEqual(TEXT("Length = global u x curve length"), curveLength, count);
             TestTrue(TEXT("Particles go round the circle"), FMath::Min(FMath::Min(quadrants[0], quadrants[1]), FMath::Min(quadrants[2], quadrants[3])) >= 4);
+            auto evenSlots = 0;
+            for (const auto slotCount : spread)
+            {
+                evenSlots += slotCount == 1 ? 1 : 0;
+            }
+            TestEqual(TEXT("The uniform pick puts one particle at every k / 64"), evenSlots, 64);
             effect->Stop();
             return true;
         }

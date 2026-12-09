@@ -41,7 +41,7 @@ public static class GraphLayers
     public const int PointSetFormatVersion = 32;
 
     public static bool ContainsPointSets(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind == AttributeKind ||
-        node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo" || node.ChildGraph is { } child && ContainsPointSets(child));
+        node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" || node.ChildGraph is { } child && ContainsPointSets(child));
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers and particle Topology Graphs.

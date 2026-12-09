@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 340 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 342 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (6)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (8)](#family-group-emitters)
+  - [Emitter (10)](#family-group-emitters)
   - [CPU パーティクル (58)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -2460,6 +2460,33 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
 
+<span id="node-pointsetcurvefollow"></span>
+#### Follow Curve
+
+`PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
+
+- **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+  - 終点では `end` (`string`): `"loop"`
+  - 開始 U `start` (`float`): `0`
+  - 速さ（u/秒） `speed` (`float`): `0.25`
+  - 半径 `radius` (`float`): `0`
+  - 角速度（度/秒） `angularSpeed` (`float`): `360`
+  - 位相（度） `phase` (`float`): `0`
+
+<span id="node-pointsetcurvesample"></span>
+#### Sample Curve
+
+`PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に Knot のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。
+
+- **入力:** U `u`: `Float`
+- **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+  - U `u` (`float`): `0`
+
 <span id="node-pointsetinfo"></span>
 #### Point Set Info
 
@@ -2473,15 +2500,15 @@ title: 標準ノード図鑑
 <span id="node-pointsetread"></span>
 #### Read Point Attributes
 
-`PointSetRead` — Location にある Point Set のアトリビュート（位置・法線・UV0・色。接線と UV1 は詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。
+`PointSetRead` — Location にある Point Set のアトリビュート（位置・法線・UV0・色。接線・UV1・従法線・スケールは詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。曲線では法線・従法線・接線がフレームで、UV0 は（全体の u, 区間の u）、UV1 は（始点からの長さ, ロール）、スケールは Knot のスケールです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。
 
 - **入力:** Location `location`: `Location`
-- **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`
+- **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`
 
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。
+`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。
 
 - **入力:** インデックス `index`: `Float`
 - **出力:** Location `location`: `Location`
@@ -2490,6 +2517,7 @@ title: 標準ノード図鑑
   - 選び方 `domain` (`string`): `"surface"`
   - インデックス `index` (`float`): `-1`
   - 乱数の系列 `stream` (`int`): `0`
+  - スイープの秒数 `duration` (`float`): `1`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU パーティクル

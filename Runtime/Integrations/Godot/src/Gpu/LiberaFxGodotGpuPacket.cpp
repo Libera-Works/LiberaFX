@@ -192,9 +192,11 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
             const auto selector = word(instruction + 48);
             const auto stream = floatWord(instruction + 32);
-            if (op == 57) valid = aux < 64u && selector <= 1 && type == 6 && argType(0) == 0 && stream >= 0.0f && stream <= 1000.0f;
-            else if (op == 58) valid = aux == 0 && selector <= 5 && argType(0) == 6 &&
-                type == (selector <= 1 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
+            // #105 curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale.
+            if (op == 57) valid = aux < 64u && selector <= 4 && type == 6 && argType(0) == 0 &&
+                (selector <= 1 ? stream >= 0.0f && stream <= 1000.0f : selector == 3 ? stream > 0.0f && std::isfinite(stream) : stream == 0.0f);
+            else if (op == 58) valid = aux == 0 && selector <= 7 && argType(0) == 6 &&
+                type == (selector <= 1 || selector >= 6 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
             else valid = aux < 64u && selector <= 1 && type == 0;
         } else if (op == 55 || op == 56) {
             // Scene Depth (W7c): aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.

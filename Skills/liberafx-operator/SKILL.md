@@ -260,7 +260,17 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;
   reading the location gives the point (Position), its direction (Tangent),
-  a non-twisting Normal, UV0.x = how far along the whole curve.
+  a non-twisting Normal, UV0.x = how far along the whole curve, and (advanced)
+  Binormal and Scale. Point Set Sample's `domain` also takes `curve` (Index =
+  global u 0..1), `sweep` (u = effect time / `duration` seconds) and `uniform`
+  (one step's spawns spread evenly). **Sample Curve** (`PointSetCurveSample`)
+  reads any `u` and outputs the frame and a Curve Matrix; **Follow Curve**
+  (`PointSetCurveFollow`, a signal node for the Update chain) sets the position
+  from u = start + speed × age, circling at `radius` / `angularSpeed` (deg/s),
+  `end` = loop | clamp | kill; do not also wire Position into Attributes
+  Output. GPU DSL: `pointSetSample("Set:curve", u)`,
+  `pointSetSample("Set:sweep:2", 0)`, `pointSetSample("Set:uniform", 0)`,
+  `pointSetRead("Binormal" | "Scale", location)`.
 
 ### Undo, Redo and history
 

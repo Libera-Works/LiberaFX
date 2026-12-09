@@ -321,3 +321,43 @@ void PointSet::appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t blo
     }
 }
 }
+
+namespace liberafx::point_set {
+auto curveAttributeWidth(std::uint32_t attribute) noexcept -> std::uint32_t {
+    return attribute == static_cast<std::uint32_t>(CurveAttribute::Binormal) ||
+        attribute == static_cast<std::uint32_t>(CurveAttribute::Scale) ? 3u : 0u;
+}
+
+auto PointSet::readCurve(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
+    const auto width = curveAttributeWidth(attribute);
+    if (width == 0) return Result::InvalidArgument;
+    if (!geometry_->curve) {
+        // Other sets: binormal = normal x tangent.xyz * tangent.w, scale 1.
+        if (attribute == static_cast<std::uint32_t>(CurveAttribute::Scale)) {
+            std::fill_n(output, 3, 1.0);
+            return Result::Ok;
+        }
+        double normal[4] = {}, tangent[4] = {};
+        if (const auto result = read(location, static_cast<std::uint32_t>(Attribute::Normal), normal); result != Result::Ok) return result;
+        if (const auto result = read(location, static_cast<std::uint32_t>(Attribute::Tangent), tangent); result != Result::Ok) return result;
+        output[0] = (normal[1] * tangent[2] - normal[2] * tangent[1]) * tangent[3];
+        output[1] = (normal[2] * tangent[0] - normal[0] * tangent[2]) * tangent[3];
+        output[2] = (normal[0] * tangent[1] - normal[1] * tangent[0]) * tangent[3];
+        return Result::Ok;
+    }
+    // A location past the end reads zeros, as read() does; a knot reads its segment's start.
+    if (location.index >= count(location.domain)) {
+        std::fill_n(output, width, 0.0);
+        return Result::Ok;
+    }
+    if (!std::isfinite(location.u)) return Result::NonFinite;
+    CurveFrame frame;
+    if (const auto result = curveFrame(location, frame); result != Result::Ok) return result;
+    std::copy_n(attribute == static_cast<std::uint32_t>(CurveAttribute::Binormal) ? frame.binormal : frame.scale, 3, output);
+    return Result::Ok;
+}
+}
+
+namespace liberafx::point_set {
+auto PointSet::curveClosed() const noexcept -> bool { return geometry_->curve && geometry_->curve->closed; }
+}

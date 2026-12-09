@@ -453,6 +453,9 @@ struct System final {
     liberafx::world_field::View ownView;
     const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;
     std::uint64_t nextId = 1;
+    // The particles spawned in this step: the first id and how many (#105 Point Set Sample "Uniform").
+    std::uint64_t spawnFirstId = 1;
+    std::uint32_t spawnCount = 0;
     std::size_t live = 0;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;

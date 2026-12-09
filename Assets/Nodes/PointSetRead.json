@@ -63,6 +63,22 @@
       "category": "Parameter",
       "displayNameKey": "PointSet.Attribute.UV1",
       "advanced": true
+    },
+    {
+      "id": "Binormal",
+      "name": "Binormal",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Binormal",
+      "advanced": true
+    },
+    {
+      "id": "Scale",
+      "name": "Scale",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Scale",
+      "advanced": true
     }
   ],
   "parameters": []

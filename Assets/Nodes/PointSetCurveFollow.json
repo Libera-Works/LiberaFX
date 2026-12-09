@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a4",
+  "namespace": "LiberaFx",
+  "kind": "PointSetCurveFollow",
+  "name": "Follow Curve",
+  "displayNameKey": "PointSet.Node.CurveFollow",
+  "descriptionKey": "PointSet.Help.CurveFollow",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [
+    {
+      "id": "signal",
+      "name": "Signal",
+      "portType": "Signal",
+      "category": "Signal"
+    },
+    {
+      "id": "location",
+      "name": "Start Location",
+      "portType": "Location",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.StartLocation"
+    },
+    {
+      "id": "start",
+      "name": "Start U",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Start"
+    },
+    {
+      "id": "speed",
+      "name": "Speed (u/s)",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Speed"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Radius"
+    },
+    {
+      "id": "angularSpeed",
+      "name": "Angular Speed (deg/s)",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.AngularSpeed"
+    },
+    {
+      "id": "phase",
+      "name": "Phase (deg)",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Phase"
+    },
+    {
+      "id": "age",
+      "name": "Age",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Age",
+      "advanced": true
+    },
+    {
+      "id": "matrix",
+      "name": "Matrix",
+      "portType": "Matrix",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Space",
+      "advanced": true
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "name": "At the end",
+      "displayNameKey": "PointSet.Curve.End",
+      "type": "string",
+      "defaultValue": "loop",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "loop",
+            "name": "Loop",
+            "displayNameKey": "PointSet.Curve.End.Loop"
+          },
+          {
+            "value": "clamp",
+            "name": "Clamp",
+            "displayNameKey": "PointSet.Curve.End.Clamp"
+          },
+          {
+            "value": "kill",
+            "name": "Kill",
+            "displayNameKey": "PointSet.Curve.End.Kill"
+          }
+        ]
+      }
+    },
+    {
+      "id": "start",
+      "name": "Start U",
+      "displayNameKey": "PointSet.Curve.Start",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "speed",
+      "name": "Speed (u/s)",
+      "displayNameKey": "PointSet.Curve.Speed",
+      "type": "float",
+      "defaultValue": 0.25
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "displayNameKey": "PointSet.Curve.Radius",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "angularSpeed",
+      "name": "Angular Speed (deg/s)",
+      "displayNameKey": "PointSet.Curve.AngularSpeed",
+      "type": "float",
+      "defaultValue": 360
+    },
+    {
+      "id": "phase",
+      "name": "Phase (deg)",
+      "displayNameKey": "PointSet.Curve.Phase",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

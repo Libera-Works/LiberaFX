@@ -250,10 +250,31 @@ float4 LiberaPointSetCurveLocation(uint set, float u LIBERA_CONTEXT_PARAMS)
     return float4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
+// Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
+// particles spawned in this step (closed curves leave the end free, open ones reach it).
+float4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount LIBERA_CONTEXT_PARAMS)
+{
+    float at = u;
+    if (mode == 3u)
+    {
+        at = 0.0;
+        if (duration > 0.0) at = time / duration;
+    }
+    else if (mode == 4u)
+    {
+        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS), set LIBERA_CONTEXT_ARGS);
+        float spans = float(spawnCount) - 1.0;
+        if (header != 0u && (LiberaPointSetWord(header + 21u LIBERA_CONTEXT_ARGS) & 256u) != 0u) spans = float(spawnCount);
+        at = 0.0;
+        if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
+    }
+    return LiberaPointSetCurveLocation(set, at LIBERA_CONTEXT_ARGS);
+}
+
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
-float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
+float4 LiberaPointSetReadColumn(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
@@ -298,4 +319,41 @@ float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
         value.w = 0.0;
     }
     return value;
+}
+
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale. Curves read their frame and
+// knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
+// normal x tangent.xyz * tangent.w and a scale of 1.
+float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
+{
+    if (column <= 5u) return LiberaPointSetReadColumn(location, column LIBERA_CONTEXT_ARGS);
+    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+    uint header = LiberaPointSetHeader(block, packed / 4u LIBERA_CONTEXT_ARGS);
+    if (header == 0u || domain > 1u) return zero;
+    uint index = uint(location.y);
+    if (index >= LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS)) return zero;
+    if ((LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
+    {
+        uint segment = index;
+        float u = location.z;
+        if (domain == 0u)
+        {
+            uint segments = LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS);
+            u = 0.0;
+            if (segment >= segments)
+            {
+                segment = segments - 1u;
+                u = 1.0;
+            }
+        }
+        return LiberaPointSetCurveRead(block, header, segment, u, column LIBERA_CONTEXT_ARGS);
+    }
+    if (column == 7u) return float4(1.0, 1.0, 1.0, 0.0);
+    float3 normal = LiberaPointSetReadColumn(location, 1u LIBERA_CONTEXT_ARGS).xyz;
+    float4 tangent = LiberaPointSetReadColumn(location, 2u LIBERA_CONTEXT_ARGS);
+    return float4(cross(normal, tangent.xyz) * tangent.w, 0.0);
 }

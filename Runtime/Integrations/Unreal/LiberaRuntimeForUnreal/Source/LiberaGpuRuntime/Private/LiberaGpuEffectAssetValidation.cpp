@@ -281,14 +281,16 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
         }
         else if (op >= 57 && op <= 59)
         {
-            // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
+            // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream
+            // (vertex, surface) or sweep duration (#105 curve picks 2 curve, 3 sweep, 4 uniform).
             const auto selector = Word(bytes, base + 48);
             auto streamBits = Word(bytes, base + 32);
             float stream;
             FMemory::Memcpy(&stream, &streamBits, sizeof(stream));
-            if (op == 57) valid = aux < 64u && selector <= 1 && type == 6 && types[args[0]] == 0 && stream >= 0 && stream <= 1000;
-            else if (op == 58) valid = aux == 0 && selector <= 5 && types[args[0]] == 6 &&
-                type == (selector <= 1 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
+            if (op == 57) valid = aux < 64u && selector <= 4 && type == 6 && types[args[0]] == 0 &&
+                (selector <= 1 ? stream >= 0 && stream <= 1000 : selector == 3 ? stream > 0 && FMath::IsFinite(stream) : stream == 0);
+            else if (op == 58) valid = aux == 0 && selector <= 7 && types[args[0]] == 6 &&
+                type == (selector <= 1 || selector >= 6 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
             else valid = aux < 64u && selector <= 1 && type == 0;
         }
         else if (op == 55 || op == 56)

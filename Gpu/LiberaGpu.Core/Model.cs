@@ -30,8 +30,8 @@ public enum GpuOp
     SceneDepth = 55, SceneCollide = 56,
     // Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name.
     // PointSetSample: input index (< 0 random, from the particle's Seed); ComponentIndex 0 vertex, 1 surface;
-    //   Value = [random stream]; the result is a Float4 Location (set * 4 + domain, index, u, v), as on the CPU.
-    // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color).
+    //   Value = [random stream]; curve sets also 2 curve (input = global u), 3 sweep (Value = [duration]), 4 uniform; the result is a Float4 Location (set * 4 + domain, index, u, v), as on the CPU.
+    // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale).
     // PointSetCount: no input; ComponentIndex 0 points, 1 triangles.
     PointSetSample = 57, PointSetRead = 58, PointSetCount = 59
 }

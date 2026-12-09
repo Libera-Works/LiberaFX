@@ -133,6 +133,14 @@ namespace LiberaFx.Unity.Editor
             var curveLength = alive.Count(p => Mathf.Abs(p.color.w - p.color.z * 12.5118885f) < 0.01f);
             var quadrants = new int[4];
             foreach (var p in alive) ++quadrants[(p.positionAge.x >= 0 ? 0 : 1) + (p.positionAge.z >= 0 ? 0 : 2)];
+            // The uniform pick spreads the 64 of the burst at global u = k / 64, one particle a slot.
+            var spread = new int[64];
+            foreach (var p in alive)
+            {
+                var slot = p.color.z * 64;
+                var nearest = Mathf.RoundToInt(slot);
+                if (Mathf.Abs(slot - nearest) < 0.02f && nearest >= 0) ++spread[nearest % 64];
+            }
             var report = $"curve: alive {alive.Length}, on curve {onCurve}, tangent {roundTangent}, u {curveU}, length {curveLength}, quadrants {string.Join(" ", quadrants)}";
             if (alive.Length > 0) report += $", particle 0 {alive[0].positionAge} color {alive[0].color}";
             report += "\n";
@@ -142,6 +150,7 @@ namespace LiberaFx.Unity.Editor
             Require(curveU == 64, "Global u follows the angle: " + report);
             Require(curveLength == 64, "Length = global u x curve length: " + report);
             Require(quadrants.Min() >= 4, "Particles go round the circle: " + report);
+            Require(spread.Count(n => n == 1) == 64, "The uniform pick puts one particle at every k / 64: " + report);
             return report;
         }
 

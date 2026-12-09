@@ -100,7 +100,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
     private bool IsTopologyChoice => _exposed is null && _node.Definition.Kind == TopologyLayer.DrawKind && Id == TopologyLayer.DrawParameter;
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
-    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" && Id == "pointSet";
+    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" && Id == "pointSet";
 
     private IReadOnlyList<NodeParameterChoice> PointSetChoices()
     {

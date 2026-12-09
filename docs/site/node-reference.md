@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 340 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 342 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,7 +52,7 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (6)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (8)](#family-group-emitters)
+  - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (58)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
@@ -2460,6 +2460,33 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
 
+<span id="node-pointsetcurvefollow"></span>
+#### Follow Curve
+
+`PointSetCurveFollow` — Moves a particle along a curve Point Set every step and sets its position. u = Start U (plus the global u of Start Location, when connected) + Speed × Age; the particle circles the curve at Radius, turning at Angular speed from Phase, in the plane of the curve's Normal and Binormal. At the end: Loop wraps u, Clamp stops at the end, Kill ends the particle when u leaves 0 to 1. Matrix places the curve (the Emitter Input matrix when unconnected). Put it in the Update stage's signal chain; with a Ribbon renderer it draws a spiral.
+
+- **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+  - At the end `end` (`string`): `"loop"`
+  - Start U `start` (`float`): `0`
+  - Speed (u/s) `speed` (`float`): `0.25`
+  - Radius `radius` (`float`): `0`
+  - Angular speed (deg/s) `angularSpeed` (`float`): `360`
+  - Phase (deg) `phase` (`float`): `0`
+
+<span id="node-pointsetcurvesample"></span>
+#### Sample Curve
+
+`PointSetCurveSample` — Reads a curve Point Set at a global u (0 start, 1 end, by length; closed curves wrap): Position, Tangent, Normal, Binormal and the Curve Matrix, whose X, Y and Z axes are Normal, Binormal and Tangent times the knot Scale and whose origin is Position. Location, Scale, Length (from the start) and Roll are under advanced. Positions are in the curve's own space; move them with the Emitter Input matrix (Transform Point).
+
+- **Inputs:** U `u`: `Float`
+- **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+  - U `u` (`float`): `0`
+
 <span id="node-pointsetinfo"></span>
 #### Point Set Info
 
@@ -2473,15 +2500,15 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetread"></span>
 #### Read Point Attributes
 
-`PointSetRead` — Reads the attributes of a Point Set at a Location: Position, Normal, UV0 and Color (Tangent and UV1 under advanced). On a triangle they are blended from its corners, so a particle stays on the surface while the model animates. Positions are in the model's own space; move them with the Emitter Input matrix.
+`PointSetRead` — Reads the attributes of a Point Set at a Location: Position, Normal, UV0 and Color (Tangent, UV1, Binormal and Scale under advanced). On a triangle they are blended from its corners, so a particle stays on the surface while the model animates. On a curve, Normal, Binormal and Tangent are its frame, UV0 is (global u, segment u), UV1 is (length so far, roll) and Scale the knots' scale. Positions are in the model's own space; move them with the Emitter Input matrix.
 
 - **Inputs:** Location `location`: `Location`
-- **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`
+- **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`
 
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it; Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later.
+`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later.
 
 - **Inputs:** Index `index`: `Float`
 - **Outputs:** Location `location`: `Location`
@@ -2490,6 +2517,7 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
   - Pick `domain` (`string`): `"surface"`
   - Index `index` (`float`): `-1`
   - Random stream `stream` (`int`): `0`
+  - Sweep seconds `duration` (`float`): `1`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU Particles

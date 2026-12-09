@@ -117,8 +117,29 @@ A segment is sampled by its length. **Point Set Sample** with **Surface** theref
 | **Normal** | a direction across the curve that does not twist |
 | **UV0** | x: how far along the whole curve (0 to 1); y: how far along the segment |
 | **UV1** | x: the length from the start; y: the roll |
+| **Binormal** (advanced) | the third axis of the frame: tangent × normal |
+| **Scale** (advanced) | the knots' scale, blended along the segment |
 
-CPU and GPU particles read a curve the same way.
+CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal** is normal × tangent and **Scale** is 1.
+
+### Emit along a curve
+
+**Pick** on **Point Set Sample** has three choices for curves:
+
+| Pick | Where the particle starts |
+| --- | --- |
+| **Curve (at u)** | at the global u given by **Index**: 0 is the start, 1 the end, by length (closed curves wrap) |
+| **Curve sweep (over time)** | at u = effect time ÷ **Sweep seconds**, so the emitter runs along the curve like a fuse |
+| **Curve uniform (per spawn)** | the particles spawned in one step spread evenly along the curve: a burst of 64 on a closed curve lands at u = 0, 1/64, 2/64 … |
+
+**Surface (by area)** still picks a random place, by length. Store the Location with **Particle Stage Output ▸ Location** to keep the particle's u for later stages.
+
+### Move along a curve
+
+* **Sample Curve** reads a curve at any **U**: **Position**, **Tangent**, **Normal**, **Binormal** and the **Curve Matrix**. The matrix's X, Y and Z axes are the normal, binormal and tangent times the knot scale, and its origin is the position, so **Transform Point** with it places a point in the curve's frame. **Length**, **Roll**, **Scale** and the **Location** are under advanced.
+* **Follow Curve** moves a particle along a curve every step and sets its position. Put it in the Update stage's signal chain, and do not also write the position in **Attributes Output**. u = **Start U** (plus the global u of **Start Location**, when connected) + **Speed** × age. With a **Radius**, the particle circles the curve in the normal–binormal plane, from **Phase** at **Angular speed** (degrees per second). **At the end:** **Loop** wraps u, **Clamp** stops at the end, **Kill** ends the particle when u leaves 0 to 1. **Matrix** places the curve; unconnected, it is the Emitter Input matrix. With a Ribbon renderer, the particles draw a spiral.
+
+GPU particles have the same picks and values in the GPU graph: in the DSL, `pointSetSample("Set:curve", u)`, `pointSetSample("Set:sweep:2", 0)` (2 seconds) and `pointSetSample("Set:uniform", 0)`, and `pointSetRead("Binormal", location)` and `pointSetRead("Scale", location)`. Follow Curve is written there with those values and the particle's age.
 
 ### Edit the knots
 
@@ -132,7 +153,7 @@ Every edit is written to the node's Knots and can be undone. A selected knot sho
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 
-Curves from the game engine, and nodes that move particles along a curve, come later ([issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)).
+Curves from the game engine come later ([issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)).
 
 ## Use engine meshes
 

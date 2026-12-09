@@ -1561,10 +1561,31 @@ vec4 LiberaPointSetCurveLocation(uint set, float u)
     return vec4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
+// Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
+// particles spawned in this step (closed curves leave the end free, open ones reach it).
+vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+{
+    float at = u;
+    if (mode == 3u)
+    {
+        at = 0.0;
+        if (duration > 0.0) at = time / duration;
+    }
+    else if (mode == 4u)
+    {
+        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
+        float spans = float(spawnCount) - 1.0;
+        if (header != 0u && (LiberaPointSetWord(header + 21u) & 256u) != 0u) spans = float(spawnCount);
+        at = 0.0;
+        if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
+    }
+    return LiberaPointSetCurveLocation(set, at);
+}
+
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
-vec4 LiberaPointSetRead(vec4 location, uint column)
+vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
@@ -1609,6 +1630,43 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
         value.w = 0.0;
     }
     return value;
+}
+
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale. Curves read their frame and
+// knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
+// normal x tangent.xyz * tangent.w and a scale of 1.
+vec4 LiberaPointSetRead(vec4 location, uint column)
+{
+    if (column <= 5u) return LiberaPointSetReadColumn(location, column);
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, packed / 4u);
+    if (header == 0u || domain > 1u) return zero;
+    uint index = uint(location.y);
+    if (index >= LiberaPointSetWord(header + domain)) return zero;
+    if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    {
+        uint segment = index;
+        float u = location.z;
+        if (domain == 0u)
+        {
+            uint segments = LiberaPointSetWord(header + 1u);
+            u = 0.0;
+            if (segment >= segments)
+            {
+                segment = segments - 1u;
+                u = 1.0;
+            }
+        }
+        return LiberaPointSetCurveRead(block, header, segment, u, column);
+    }
+    if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
+    vec3 normal = LiberaPointSetReadColumn(location, 1u).xyz;
+    vec4 tangent = LiberaPointSetReadColumn(location, 2u);
+    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
 }
 
 
@@ -1707,7 +1765,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 44u: return textureLod(_FlowMap44,uv,float(0.0));
         case 45u: return textureLod(_FlowMap45,uv,float(0.0));
         case 46u: return textureLod(_FlowMap46,uv,float(0.0));
-        case 47u: return textureLod(_FlowMap47,uv,float(0.0));
+)LFX"
+R"LFX(        case 47u: return textureLod(_FlowMap47,uv,float(0.0));
         case 48u: return textureLod(_FlowMap48,uv,float(0.0));
         case 49u: return textureLod(_FlowMap49,uv,float(0.0));
         case 50u: return textureLod(_FlowMap50,uv,float(0.0));
@@ -1749,8 +1808,7 @@ vec4 LiberaGpuSampleVolumeField(vec4 mapping, vec3 uvw, uint channel, bool neare
     vec3 f = g - vec3(c0);
     vec4 x00 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
     vec4 x10 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
-)LFX"
-R"LFX(    vec4 x01 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
+    vec4 x01 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
     vec4 x11 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
     return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
 }
@@ -1934,7 +1992,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
-        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
+)LFX"
+R"LFX(        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if ((i + capacity - pc.SpawnStart) % capacity >= pc.SpawnCount || p.seedAlive.y != 0u) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = vec4(pc.EmitterPosition.xyz, 0.0);
@@ -1982,8 +2041,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux == 2u) result = asuint(vec4(pc.EmitterPosition.xyz, 0.0));
             else if (aux == 12u) result = asuint(vec4(float(i), 0.0, 0.0, 0.0));
-)LFX"
-R"LFX(            // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
+            // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? pc.EmitterRows[0] :
                 aux == 4u ? pc.EmitterRows[1] : aux == 5u ? pc.EmitterRows[2] : pc.EmitterRows[3]);
@@ -1996,6 +2054,10 @@ R"LFX(            // Constant indices: Unreal (D3D12/DXC) read the root constant
         else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
+        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
+        else if (op == 57u && integer.x >= 2u)
+            result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, pc.Time,
+                (i + capacity - pc.SpawnStart) % capacity, pc.SpawnCount));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
         else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));

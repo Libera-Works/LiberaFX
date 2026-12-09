@@ -399,8 +399,10 @@ namespace LiberaFx.Unity
                     // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
                     var selector = Word(bytes, at + 48);
                     var stream = BitConverter.Int32BitsToSingle((int)Word(bytes, at + 32));
-                    var valid = op == 57 ? aux < 64 && selector <= 1 && type == 6 && stream >= 0 && stream <= 1000
-                        : op == 58 ? aux == 0 && selector <= 5 && type == (selector <= 1 ? 5u : selector == 3 || selector == 4 ? 4u : 6u)
+                    // #105 curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale.
+                    var valid = op == 57 ? aux < 64 && selector <= 4 && type == 6 &&
+                            (selector <= 1 ? stream >= 0 && stream <= 1000 : selector == 3 ? stream > 0 && !float.IsInfinity(stream) : stream == 0)
+                        : op == 58 ? aux == 0 && selector <= 7 && type == (selector <= 1 || selector >= 6 ? 5u : selector == 3 || selector == 4 ? 4u : 6u)
                         : aux < 64 && selector <= 1 && type == 0;
                     if (!valid) throw new ArgumentException("Kernel " + id + ": invalid Point Set instruction.");
                 }

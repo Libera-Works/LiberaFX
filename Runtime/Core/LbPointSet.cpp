@@ -271,6 +271,7 @@ auto PointSet::count(Domain domain) const noexcept -> std::uint32_t {
 }
 
 auto PointSet::width(std::uint32_t attribute) const noexcept -> std::uint32_t {
+    if (attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return curveAttributeWidth(attribute);
     return attribute < geometry_->columns.size() ? geometry_->columns[attribute].width : 0;
 }
 
@@ -313,6 +314,7 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
 
 auto PointSet::read(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
     const auto& g = *geometry_;
+    if (output && attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return readCurve(location, attribute, output);
     if (!output || attribute >= g.columns.size()) return Result::InvalidArgument;
     const auto width = g.columns[attribute].width;
     // A location past the end reads zeros: a dynamic set may have shrunk since it was sampled.

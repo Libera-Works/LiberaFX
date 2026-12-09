@@ -216,6 +216,48 @@ internal static class PointSetGpuTests
         Require(Math.Abs(Distance(binormal, [frameTangent[1] * frameNormal[2] - frameTangent[2] * frameNormal[1],
             frameTangent[2] * frameNormal[0] - frameTangent[0] * frameNormal[2], frameTangent[0] * frameNormal[1] - frameTangent[1] * frameNormal[0]])) < 1e-6,
             "Binormal = tangent × normal.");
+
+        // Binormal and Scale through Read: a curve's frame (a knot reads its segment's start, the last knot the end)...
+        for (var knot = 0u; knot < 5; knot++)
+        {
+            var (segment, u) = knot < 4 ? (knot, 0f) : (3u, 1f);
+            foreach (var column in new uint[] { 6, 7 })
+                Require(Distance(reference.Read([0, knot, 0, 0], column), reference.Curve(header, segment, u, column)) < 1e-6 &&
+                    Distance(reference.Read([1, segment, u, 0], column), reference.Curve(header, segment, u, column)) < 1e-6,
+                    $"Knot {knot} reads column {column} from the frame.");
+        }
+        // ... and on the sphere normal x tangent.xyz * tangent.w and a scale of 1.
+        var sphere = new Reference(Pack(Graph()));
+        var place = sphere.Sample(0, 1, -1, 12345u, 0);
+        var (sphereNormal, sphereTangent) = (sphere.Read(place, 1), sphere.Read(place, 2));
+        float[] expected = [.. Enumerable.Range(0, 3).Select(l => (sphereNormal[(l + 1) % 3] * sphereTangent[(l + 2) % 3] -
+            sphereNormal[(l + 2) % 3] * sphereTangent[(l + 1) % 3]) * sphereTangent[3])];
+        Require(Distance(sphere.Read(place, 6), expected) < 1e-6 && sphere.Read(place, 7) is [1, 1, 1, 0],
+            "A mesh reads Binormal = normal × tangent and Scale 1.");
+
+        // Curve picks: uniform spreads one step's spawns (closed: k / n, open: k / (n - 1)); sweep is time / duration.
+        reference = new Reference(circle);
+        for (var spawn = 0u; spawn < 8; spawn++)
+            Require(Math.Abs(reference.Read(reference.CurvePick(0, 4, 0, 0, 0, spawn, 8), 3)[0] - spawn / 8f) < 1e-4, $"Uniform spawn {spawn} of 8 on the circle.");
+        Require(Math.Abs(reference.Read(reference.CurvePick(0, 3, 0, 2, .5f, 0, 1), 3)[0] - .25f) < 1e-4, "Sweep: .5 s of 2 s is u = .25.");
+        Require(Math.Abs(reference.Read(reference.CurvePick(0, 2, .6f, 0, 0, 0, 1), 3)[0] - .6f) < 1e-4, "Curve: u as given.");
+        reference = new Reference(open);
+        Require(Math.Abs(reference.Read(reference.CurvePick(0, 4, 0, 0, 0, 3, 4), 3)[0] - 1) < 1e-4, "Uniform reaches the end of an open curve.");
+
+        // The DSL: picks and the new columns, with their payloads.
+        var dsl = GpuDsl.Compile("""
+            let a = pointSetSample("Sphere:curve", 0.5);
+            let b = pointSetSample("Sphere:sweep:2.5", 0);
+            let c = pointSetSample("Sphere:uniform", 0);
+            @Position = pointSetRead("Binormal", a) + pointSetRead("Scale", b) + pointSetRead("Position", c);
+            """, "spawn", KernelStage.Spawn);
+        var picks = dsl.Nodes.Where(node => node.Op == GpuOp.PointSetSample).OrderBy(node => node.ComponentIndex).ToArray();
+        Require(picks.Select(node => node.ComponentIndex) .SequenceEqual(new int?[] { 2, 3, 4 }) && picks[1].Value is [2.5] &&
+            picks[0].Value.Count == 0 && picks[2].Value.Count == 0, "pointSetSample reads curve, sweep:seconds and uniform.");
+        Require(dsl.Nodes.Where(node => node.Op == GpuOp.PointSetRead && node.ComponentIndex >= 6).All(node => node.Type == GpuType.Float3),
+            "Binormal and Scale are Float3.");
+        Expect(() => GpuDsl.Compile("let a = pointSetSample(\"Sphere:sweep\", 0); @Position = pointSetRead(\"Position\", a);", "spawn", KernelStage.Spawn), "Set:sweep:seconds");
+        Expect(() => GpuDsl.Compile("let a = pointSetSample(\"Sphere:uniform:3\", 0); @Position = pointSetRead(\"Position\", a);", "spawn", KernelStage.Spawn), "Set:uniform");
     }
 
     // Engine fixture: 64 GPU particles on the unit Sphere, Color = (normal, triangle count).
@@ -300,11 +342,12 @@ internal static class PointSetGpuTests
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
 
-    // #105 engine fixture: the same particles on the closed circle (radius 2, XZ plane), Color = (Tangent.x,
+    // #105 engine fixture: the same particles spread evenly round the closed circle (radius 2, XZ plane; the
+    // uniform pick, so global u = k / 64), Color = (Tangent.x,
     // Tangent.z, UV0.x = global u, UV1.x = length from the start). Every engine checks the circle, the tangent
     // running round it, the angle against global u, and length = global u × 12.5118885 (the curve's length).
     public const string CurveSpawn = """
-        let where = pointSetSample("Sphere:surface", -1);
+        let where = pointSetSample("Sphere:uniform", 0);
         let tangent = pointSetRead("Tangent", where);
         @Position = pointSetRead("Position", where);
         @Velocity = float3(0, 0, 0);
@@ -484,7 +527,44 @@ internal static class PointSetGpuTests
         private float[] Lanes(uint column, uint index, uint width) =>
             Enumerable.Range(0, 4).Select(lane => lane < width ? Fl(column + index * width + (uint)lane) : 0f).ToArray();
 
+        // PointSet.lsl LiberaPointSetCurvePick: 2 at u, 3 sweep (time / duration), 4 uniform over the step's spawns.
+        public float[] CurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+        {
+            var at = u;
+            if (mode == 3) at = duration > 0 ? time / duration : 0;
+            else if (mode == 4)
+            {
+                var header = Header(set);
+                var spans = header != 0 && (words[header + 21] & 256) != 0 ? (float)spawnCount : spawnCount - 1f;
+                at = spans > 0 && spawnIndex < spawnCount ? spawnIndex / spans : 0;
+            }
+            return CurveLocation(set, at);
+        }
+
+        // LiberaPointSetRead: the built-in columns, then 6 Binormal and 7 Scale.
         public float[] Read(float[] location, uint column)
+        {
+            if (column <= 5) return ReadColumn(location, column);
+            var zero = new float[4];
+            var packed = (uint)location[0];
+            var domain = packed % 4;
+            var header = Header(packed / 4);
+            if (column > 7 || header == 0 || domain > 1) return zero;
+            var index = (uint)location[1];
+            if (index >= words[header + domain]) return zero;
+            if ((words[header + 11] & 8) != 0)
+            {
+                var (segment, u) = (index, location[2]);
+                if (domain == 0) (segment, u) = index >= words[header + 1] ? (words[header + 1] - 1, 1f) : (index, 0f);
+                return Curve(header, segment, u, column);
+            }
+            if (column == 7) return [1, 1, 1, 0];
+            var normal = ReadColumn(location, 1);
+            var tangent = ReadColumn(location, 2);
+            return [.. Scale(Cross(normal, tangent), tangent[3]), 0];
+        }
+
+        public float[] ReadColumn(float[] location, uint column)
         {
             var zero = new float[4];
             var packed = (uint)location[0];

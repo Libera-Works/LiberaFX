@@ -326,6 +326,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         return Result::InsufficientWork;
     }
     auto remaining = static_cast<std::uint32_t>(requested);
+    spawnFirstId = nextId;
+    spawnCount = remaining;
     if (spawnBatch.enabled && updateBatch.enabled && incomingCount==0 && remaining!=0)
     {
         const auto savedDelta=stepDelta;

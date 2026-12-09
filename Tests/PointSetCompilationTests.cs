@@ -6,7 +6,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Services.Compilation;
 
 // Point Sets (docs/design/point-sets-attributes.md): source graph → package → native CPU particles.
-internal static class PointSetCompilationTests
+internal static partial class PointSetCompilationTests
 {
     // Puts a Point Set Weight between the Attribute Graph's first Point Set Output and its source.
     public static GraphSnapshot Weighted(GraphSnapshot root, string attribute, string lane, double low, double high, string bones = "")
@@ -86,7 +86,7 @@ internal static class PointSetCompilationTests
             EngineMesh(false, morph: true);
             WeightedSurface();
             ProceduralSpline();
-            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight and the Procedural Spline curve passed.");
+            Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight, the Procedural Spline curve, its Uniform and Sweep picks, Sample Curve and Follow Curve passed.");
 
             // #105 Procedural Spline: a closed Catmull-Rom circle (radius 2, eight knots in the XZ plane) as the source.
             // Surface sampling picks segments by length, so the burst lies on the circle and goes all the way round.
@@ -129,6 +129,7 @@ internal static class PointSetCompilationTests
                     Require(alive == 256 && quadrants.All(n => n > 40), $"The burst goes round the circle ({alive} alive; {string.Join(", ", quadrants)}).");
                 }
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+                CurveParticles(curveGraph, system.Id, create, advance, release, count, particle);
                 Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0,0]}]")), "at least two knots");
                 Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0]},{\"position\":[1,0,0]}]")), "needs three numbers");
                 Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "nope")), "not valid JSON");

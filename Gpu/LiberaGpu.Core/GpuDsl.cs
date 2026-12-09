@@ -409,9 +409,12 @@ public static class GpuDsl
                 }
                 var pick = parts.Length is 2 or 3 ? GpuPointSets.Domains.ToList().IndexOf(parts[1].Trim()) : -1;
                 var stream = 0d;
-                if (c.Arguments.Count != 1 || set.Length == 0 || pick < 0 ||
-                    parts.Length == 3 && !double.TryParse(parts[2], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out stream))
-                    throw Error("pointSetSample needs \"Set:surface\" or \"Set:vertex\" (optionally \":stream\") and one index (-1 for random).", c.Span, id);
+                // The third part: a random stream (vertex, surface) or a sweep's duration in seconds.
+                if (c.Arguments.Count != 1 || set.Length == 0 || pick < 0 || parts.Length == 3 && pick is 2 or 4 ||
+                    pick == 3 && parts.Length != 3 ||
+                    parts.Length == 3 && !double.TryParse(parts[2], pick == 3 ? System.Globalization.NumberStyles.Float : System.Globalization.NumberStyles.Integer,
+                        System.Globalization.CultureInfo.InvariantCulture, out stream))
+                    throw Error("pointSetSample needs \"Set:surface\" or \"Set:vertex\" (optionally \":stream\"), \"Set:curve\", \"Set:sweep:seconds\" or \"Set:uniform\", and one index (-1 for random; the global u for curve).", c.Span, id);
                 var index = Expression(c.Arguments[0]);
                 if (index.Type != GpuType.Float) throw Error("pointSetSample index must be Float.", c.Span, id, index.Id);
                 return New(new() { Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [index.Id], Resource = set, ComponentIndex = pick,
@@ -422,7 +425,7 @@ public static class GpuDsl
                 // pointSetRead("Normal", location).
                 var attribute = GpuPointSets.Attributes.ToList().IndexOf(c.Parameter ?? "");
                 if (c.Arguments.Count != 1 || attribute < 0)
-                    throw Error("pointSetRead needs \"Position\", \"Normal\", \"Tangent\", \"UV0\", \"UV1\" or \"Color\" and one Location.", c.Span, id);
+                    throw Error("pointSetRead needs \"Position\", \"Normal\", \"Tangent\", \"UV0\", \"UV1\", \"Color\", \"Binormal\" or \"Scale\" and one Location.", c.Span, id);
                 var location = Expression(c.Arguments[0]);
                 if (location.Type != GpuType.Float4) throw Error("pointSetRead needs a Float4 Location.", c.Span, id, location.Id);
                 return New(new() { Op = GpuOp.PointSetRead, Type = GpuPointSets.AttributeType(attribute), Inputs = [location.Id], ComponentIndex = attribute }, c.Span);
