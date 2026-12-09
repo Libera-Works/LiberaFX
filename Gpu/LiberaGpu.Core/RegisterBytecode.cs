@@ -36,6 +36,9 @@ public enum GpuUniformSlot : uint
     // (simulation space to effect world space), both row-major 4x4.
     ViewRow0 = 13, ViewRow1 = 14, ViewRow2 = 15, ViewRow3 = 16,
     DrawRow0 = 17, DrawRow1 = 18, DrawRow2 = 19, DrawRow3 = 20, SizeScale = 21,
+    // Spawn and Update only (#109): the live quality tier as a Float 0..4. Engines pass the gpu-particle
+    // constant QualityTier = tier + 1, where 0 means "not provided" and reads as High (2).
+    QualityTier = 22,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32
 }
@@ -154,6 +157,7 @@ public sealed class CompiledRegisterKernel
                     "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
                     "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
                     "emitterDeltaPosition" => 11, "particleId" => 12,
+                    "qualityTier" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.QualityTier,
                     "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
                     "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,

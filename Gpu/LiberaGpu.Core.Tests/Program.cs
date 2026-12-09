@@ -76,6 +76,7 @@ internal static partial class Program
             });
             Run("GPU Spawn emitter shapes", VerifyEmitterShapes);
             Run("Particle Goal spring and arrive lowering", VerifyGoals);
+            Run("Scalability and Quality Tier in GPU programs", VerifyScalability);
             Run("strict JSON", () =>
             {
                 var json = GpuCompiler.Serialize(GpuSamples.CreateEmitter());
