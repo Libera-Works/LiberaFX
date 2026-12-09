@@ -98,11 +98,13 @@ namespace LiberaFx.Unity
                 foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
                 {
                     if (input?.materialParameter == null) continue;
+                    // The package names no kind; as in Unreal, one lane is a scalar and more lanes a vector.
+                    if (string.IsNullOrEmpty(input.materialParameter.kind)) input.materialParameter.kind = input.width == 1 ? "scalar" : "vector";
                     ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
                     if (input.materialParameter.slot != 0 || string.IsNullOrWhiteSpace(input.materialParameter.name) || planeMaterial == null)
                         throw new InvalidOperationException("Ribbon material parameter has an invalid slot or material.");
                     if (input.materialParameter.kind == "scalar" && input.width != 1 ||
-                        input.materialParameter.kind == "vector" && input.width != 4 ||
+                        input.materialParameter.kind == "vector" && (input.width < 2 || input.width > 4) ||
                         input.materialParameter.kind != "scalar" && input.materialParameter.kind != "vector")
                         throw new InvalidOperationException("Ribbon material parameter type is unsupported by Unity.");
                     var propertyKind = input.materialParameter.kind == "scalar" ? "scalar" : "vector";
@@ -224,13 +226,14 @@ namespace LiberaFx.Unity
             {
                 var input = node.inputs[inputIndex];
                 if (input.materialParameter == null) continue;
+                if (string.IsNullOrEmpty(input.materialParameter.kind)) input.materialParameter.kind = input.width == 1 ? "scalar" : "vector";
                 ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
                 if (input.materialParameter.slot < 0 || input.materialParameter.slot >= resolvedMaterials.Length ||
                     string.IsNullOrWhiteSpace(input.materialParameter.name))
                     throw new InvalidOperationException("Render material parameter has an invalid name or slot.");
                 var material = resolvedMaterials[input.materialParameter.slot];
                 if (input.materialParameter.kind == "scalar" && input.width != 1 ||
-                    input.materialParameter.kind == "vector" && input.width != 4 ||
+                    input.materialParameter.kind == "vector" && (input.width < 2 || input.width > 4) ||
                     input.materialParameter.kind != "scalar" && input.materialParameter.kind != "vector")
                     throw new InvalidOperationException("Render material parameter type is unsupported by Unity.");
                 var propertyKind = input.materialParameter.kind == "scalar" ? "scalar" : "vector";
