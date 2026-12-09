@@ -45,8 +45,25 @@ Status: format decided 2026-12-10 (pillar batch, before RC). Related: #111 (SDF)
   anything else (`InvalidBinary`).
 - Grids use cubic cells (`size / dims` equal on the used axes); cell centres at `min + (i + 0.5) · cell`.
 - Field Sequence: channels 3 (Velocity m/s) or 4 (Velocity + Density). Flow Map: 2 channels (Velocity in the
-  plane's u, v axes). Point Set: 3 (position) or more (position + normal / colour later, by semantics).
+  plane's u, v axes). Point Set: see §2.1.
   SDF: 1 channel (Distance, metres), `maximum distance` clamps the stored range.
+
+## 2.1 Point Set content (decided 2026-12-10)
+
+A frozen Point Set keeps what the runtime builds a set from (Core's mesh view), so every Point Set read works on it
+unchanged:
+
+- Header: kind 3, dims = (point count, 1, 1) with the point count up to 2²⁴ (the 256-per-axis limit is for grids),
+  frame count 1, frame rate 0, channel count 12 and semantics 0 (the layout is fixed by the kind), box = the points'
+  bounds, maximum distance 0.
+- Payload: 12 floats a point: position 3, normal 3, colour 4 (RGBA, linear), uv0 2, in the baked node's local space
+  (metres, effect axes).
+- After the payload: u32 primitive kind (0 points, 1 lines, 2 triangles), u32 index count, then the u32 indices
+  (two a line, three a triangle; 0 for points). Primitive reads (surface sampling, line sampling) use them.
+- User columns (Point Attributes beyond colour) are not frozen in version 1; a set that needs them stays live.
+- Source hash: the Point Set graph and its inputs; a set fed by engine data (Engine Mesh, Skeletal Mesh, Engine
+  Spline, External Points) is frozen from the data the editor has at bake time (the connected engine's preview mesh),
+  and the bake records that it came from engine data.
 
 ## 3. Stage 1 — done
 
