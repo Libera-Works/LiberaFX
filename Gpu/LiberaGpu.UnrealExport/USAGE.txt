@@ -15,7 +15,7 @@ storage limits are checked during export, before the bundle reaches Unreal.
 
 Version 1 JSON has camelCase properties: version, purpose (SourceExport),
 runtimeExecuted (false), canonicalJson, usf, metadata, kernels, textures, and
-additive rendererBindingsVersion (1), rendererBindings. Each
+rendererBindingsVersion (1), rendererBindings. Each
 kernel contains id, stage and packet (base64 LGPK v1 from Core); each texture
 contains id and objectPath. Metadata is Core's USF export metadata; its hashes
 identify canonical IR and exact source respectively. JSON and packets are
@@ -27,7 +27,7 @@ Compile accepts an optional IReadOnlyList<UnrealGpuRendererBinding>. If omitted,
 every RenderSprite flow gets builtin:sprite / builtin:unlit-alpha / sizeScale1
 and the compiled default Sprite Render Graph (GpuRenderKernel.DefaultSprite).
 Explicit bindings must cover each RenderSprite flow ID exactly once; a binding
-without RenderGraph also receives the default graph (rendererBindingsVersion 5).
+without RenderGraph also receives the default graph (rendererBindingsVersion 1).
 Only builtin:unlit-alpha and builtin:unlit-additive are valid materials.
 Native UE /Game material graphs are not evaluated by this fixed sprite shader.
 sizeScale is a finite 0<float<=10000 quad half-extent multiplier, not simulation,

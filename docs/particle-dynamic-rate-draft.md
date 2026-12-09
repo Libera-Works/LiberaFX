@@ -9,11 +9,12 @@ does not imply completion: the effect or Spawnable remains alive until its
 Life Time or an explicit termination request. A child scope only holds its
 ancestor while that child is active; a child template alone does not.
 
-Connected scopes carry explicit keep-alive metadata in LFXP container format
-6; packages without connected rates continue to use format 5. The native
-runtime reads both formats; older runtimes reject format 6. CPU rate bindings
-use CPU payload v3 and GPU bindings use metadata v5. These changes have not
-been compiled or tested against deployed adapters.
+Every LFXP package (container version 1) carries the dynamic-emission
+keep-alive flags: one for the root and one per template, set for connected
+scopes. CPU rate bindings are part of the CPU payload (version 1, rate source
+GUID and component per system), and GPU program metadata (version 1) always
+carries `hasSpawnRate` and `dynamicSpawnRate`. These changes have not been
+compiled or tested against deployed adapters.
 
 Life Time must stop further particle emission. Graceful particle draining and
 Delete Immediate are being designed separately; this draft does not define or

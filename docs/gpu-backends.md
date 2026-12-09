@@ -22,14 +22,15 @@ aggregate usage.
 
 ## ABI, resources, and ownership
 
-- LGPK v1/v2 are little-endian, with a 64-byte header and 64-byte instructions.
+- LGPK (version 1) is little-endian, with a 64-byte header and 64-byte instructions.
   `CompiledRegisterKernel` is the authoritative encoder; do not marshal
   host-language structs directly. The shared particle stride is 80 bytes
   (`ParticleAbi`), and the exported dispatch width is 64 threads.
 - Extended attributes use a deterministic uint sidecar with typed bit decoding,
-  included in the work-memory budget. Metadata v4 describes its stride and fields;
-  LGPK v2 records the stride at header byte 52 and uses attribute slots 12 onward
-  as sidecar word offsets. Legacy packets remain v1. See [particle materials](particle-material.md)
+  included in the work-memory budget. Program metadata (version 1) always describes
+  its stride and fields; the LGPK header records the stride at byte 52 (zero when
+  there is no sidecar) and uses attribute slots 12 onward as sidecar word offsets.
+  See [particle materials](particle-material.md)
   for renderer links, stable field identities and verification scope.
 - Resolve each declared resource by its binding in the selected project. Do not
   substitute a same-named asset. `FlowMap2D` stores linear RG vector data,

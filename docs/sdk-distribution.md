@@ -138,7 +138,7 @@ never uploads, invokes an engine, builds, or edits an installed project.
 
 Each export preserves `Runtime\Core`, `Runtime\include`, `Runtime\CMakeLists.txt`
 and its engine adapter's relative paths. `SDK\compatibility.json` records the
-shared ABI, bytecode/package ceiling and actual verification boundaries.
+shared ABI, bytecode/package/GPU payload versions (all 1) and actual verification boundaries.
 Compiler/editor sources are not runtime dependencies.
 
 ## First effect in a new project
@@ -161,24 +161,23 @@ authoring, alongside recent graph, history and inspector workflow improvements.
 These changes are included only in archives built from this source revision;
 older previews are not updated in place. See the
 [procedural resources guide](procedural-resources.md).
-Particle-only GPU payloads remain version 1; ordinary fluid payloads use
-version 2; generated resource/draw references and explicit automatic-plane
-selection use version 3 inside the same effect envelope. Old SDKs must reject
-unsupported payloads rather than silently omit them. Install the matching
+GPU executable payloads are version 1 for particle-only, fluid, and generated
+resource/draw reference content alike (including explicit automatic-plane
+selection) inside the same effect envelope. SDKs reject any other payload
+version rather than silently omitting it (see
+[format versions](design/format-versions.md)). Install the matching
 generated solver shaders, native header and adapter resources together; the
 fluid shader uniform block is 512 bytes.
 See the bilingual [2D smoke guide](site/fluid-2d.md) for the actual verification
 matrix and exclusions. Free-surface water is grid-based rather than a detached-
 droplet particle liquid solver; 3D fluids remain future work.
 The `.lfxrm` diagnostic resource-mapping manifest is not a second playable binary.
-The updated converter also fixes overlapping custom-input defaults and branch
-metadata. Re-export older custom-node effects from their `.lfxproj` sources;
-the original values cannot be reconstructed from already overwritten bytes.
-Nested Spawnables or template CPU programs use container 5/package 13.
-Root-only CPU particles use container 4/package 12; effects without CPU or
-nested ownership retain container 3/package 11. The source compatibility
-manifest's package ceiling must match the SDK revision being installed; it does
-not update older downloaded archives. CPU particles, Ribbon and Quaternion/
+Every package uses LFXP container version 1 and package version 1, whether or
+not it has CPU particles or nested Spawnables; readers accept no other version.
+Re-export effects from their `.lfxproj` sources whenever the tool and SDK are
+updated together. The source compatibility manifest (`bytecodeVersion`,
+`spawnablePackageVersion` and `gpuExecutablePayloadVersion`, all 1) must match
+the SDK revision being installed; it does not update older downloaded archives. CPU particles, Ribbon and Quaternion/
 Random additions have compiler/native regression coverage, but still require
 engine acceptance by integrators. Build results do not establish rendered
 pixels; the bilingual feature guides describe these verification boundaries.

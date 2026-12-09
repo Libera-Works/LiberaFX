@@ -306,9 +306,8 @@ Unreal keeps per-instance CPU batches and updates its native primitives;
 its Ribbon has a separate native primitive. None currently consumes
 this topology. A ribbon adapter needs genuine indexed strip geometry and
 correct per-scope resource ownership; Sprite instance batches are not a
-substitute. In particular, Unreal editor resource extraction currently
-accepts CPU metadata only through version 5 while the runtime parser accepts
-version 6; resolve and verify this discrepancy before claiming parity.
+substitute. Unreal editor resource extraction and the runtime parser both
+accept only CPU render metadata version 1 (`cpuParticleVersion: 1`).
 
 ## MCP and authoring completion gate
 

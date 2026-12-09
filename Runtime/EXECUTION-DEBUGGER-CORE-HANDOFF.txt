@@ -53,7 +53,7 @@ current numerical-only rejection without reading inactive branch values.
    Do not fabricate a predecessor by taking the last observed node: late
    parameter refresh and branching can intervene.
 
-6. Instance::dispatchSignalInternal (< v9): same debugResolvedInputs call
+6. Instance::dispatchSignalInternal: same debugResolvedInputs call
    after the existing operand loop, before writing outputs or invoking the
    descriptor, using dispatch time. For exact flow record the direct
    selectBranch parent. Fan-out entries currently hold one uint32 target;

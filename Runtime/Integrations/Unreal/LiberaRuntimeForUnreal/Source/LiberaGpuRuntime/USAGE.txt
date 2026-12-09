@@ -79,7 +79,7 @@ It must not be presented as a production renderer.
 
 Renderer contract (root of either bundle/delivery JSON). Required; there is no
 fallback for a sprite step without a Render Graph:
-  "rendererBindingsVersion": 5,
+  "rendererBindingsVersion": 1,
   "rendererBindings": [
     {"flowId":"renderStep","renderer":"builtin:sprite",
      "material":"builtin:unlit-alpha","sizeScale":100,

@@ -38,8 +38,6 @@ Blueprint int64 fields preserve unsigned identity bits. Targeted signal delivery
 returns Busy while an execution debugger owns evaluation, rather than blocking
 the engine thread. This is separate from asynchronous creation/destruction.
 
-Authoring uses four stable node type IDs and existing version-7+ typed Game I/O
-metadata inside template bytecode. No incompatible record layout is introduced.
-Old shared nodes remain forbidden inside templates. Existing v1-v11 bytecode
-readers retain their compatibility rules; an older host that forbids template
-Game I/O will explicitly reject a new package instead of silently broadcasting.
+Authoring uses four stable node type IDs and the typed Game I/O metadata (LFIO)
+inside template bytecode (LFXB version 1). Old shared nodes remain forbidden
+inside templates.

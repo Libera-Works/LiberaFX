@@ -1,0 +1,64 @@
+# Format versions
+
+Status: rule in force, 2026-12-10. It applies to every file, package and binary format the editor writes and the runtimes read.
+
+## The rule
+
+- **Until RC, every format is version 1.** Formats change in place, without a version bump.
+- **There are no old-format readers.** The editor and the runtimes read only version 1 and reject every other value with an "unsupported version" error. A change that breaks a format updates the writer, every reader, the samples and the fixtures in the same commit.
+- **Version names do not appear in code.** No `_vN` or `V2` identifiers, no `if (version >= N)` feature gates, and no comments of the form "added in version N".
+- **The numbers live in one place per language.**
+  - C#: `Models/FormatVersions.cs`. LiberaGpu.Core cannot reference Models, so it mirrors two of these values: `GpuExportMetadata.CurrentVersion` and `CompiledRegisterKernel.PacketVersion`.
+  - C++: `Runtime/include/liberafx/LbFormatVersions.h` (`liberafx::formatVersions`).
+  - Engine glue: compares against these constants, or against the literal `1` where it cannot include the header.
+  - SDK: `SDK/compatibility.json` records the same numbers.
+- **Graph-shape migrations are not version readers.** Loaders still normalise some graph shapes, for example `ParticleEmission.Migrate` and `TopologyLayer.Migrate`. Those steps depend on what the graph contains, not on a version number.
+
+## After the first release
+
+- **Authoring files and the runtime ABI are the compatibility contract.** Authoring files are `.lfxproj` and `.lfxgroup` and the assets they reference. From the first release on, a new editor opens older authoring files: a version bump comes with a converter in the editor and CLI. The native ABI (`abiVersion`) and the shader ABI keep their own numbers.
+- **Binaries are not kept compatible.** Cooked binaries are LFXP packages, bytecode, the CPU particle package, GPU payloads and LGPK packets. They are output, so they are re-cooked from the authoring files with the CLI for each runtime release; a runtime reads only the binary version it ships with.
+- **These formats are outside the rule:**
+  - third-party formats
+  - the LFBK bake file, which has its own version
+  - protocol versions (preview, live game, debugger)
+
+## Formats covered
+
+| Format | Where the number lives (C#) | Where the number lives (C++) |
+| --- | --- | --- |
+| Project JSON `.lfxproj` (`FormatVersion`) | `FormatVersions.Project` | — |
+| Group asset `.lfxgroup` (`FormatVersion`) | `FormatVersions.GroupAsset` | — |
+| Topology settings JSON on nodes (`version` + `kind`) | `FormatVersions.ParticleTopology` | — |
+| Material slot schema JSON on render nodes | `FormatVersions.MaterialSchema` | — |
+| Inspector plugin preferences | `FormatVersions.InspectorPreferences` | — |
+| Spawnable package (`packageVersion`) | `FormatVersions.SpawnablePackage` | `formatVersions::spawnablePackage` |
+| LFXP container header | `FormatVersions.SpawnablePackageBinary` | `formatVersions::spawnablePackageBinary` |
+| VFX bytecode (LFXB header) | `FormatVersions.VfxProgram` | `formatVersions::vfxProgram` |
+| CPU particle package payload | `FormatVersions.CpuParticlePackage` | `formatVersions::cpuParticlePackage` |
+| CPU particle render configuration (`cpuParticleVersion`) | `FormatVersions.CpuParticleRenderConfiguration` | `formatVersions::cpuParticleRenderConfiguration` |
+| GPU program metadata (`version`) | `FormatVersions.GpuMetadata` | `formatVersions::gpuMetadata` |
+| GPU renderer bindings (`rendererBindingsVersion`) | `FormatVersions.GpuRendererBindings` | `formatVersions::gpuRendererBindings` |
+| GPU executable payload (`{"version":1,"programs":[…]}`) | `FormatVersions.GpuExecutablePayload` | `formatVersions::gpuExecutablePayload` |
+| LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::gpuPacket` |
+
+Some sub-tables and side formats carry their own version 1:
+
+- inside the bytecode: `LFEB`, `LFLE`, `LFTY`
+- other blocks and settings: `LFPA`, `LFTP`, `LFRG`, Fluid 2D and Fluid 3D settings, sprite animation data, shader module manifests
+
+All of these follow the same rule.
+
+## What a single version means for each layout
+
+- **Bytecode** has one layout:
+  - a 16-byte header and 256-byte typed instruction records (header offset 12 holds 256)
+  - then curve keys, branch routes and the metadata tables (enum branches, game I/O, logical events, value types)
+
+  There are no 44-byte or 96-byte instruction variants.
+- **LFXP** always carries the root and per-template dynamic-emission keep-alive flags.
+- **The CPU particle package** always has every section:
+  - per system: rate source, emission byte, stages, tags and Draw Matrix rows
+  - after the systems: the World Field table and the Point Set table, each possibly empty
+- **GPU metadata** always carries `customFloatStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 always holds the custom float stride.
+- **Topology settings** name their feature with `kind`; the version does not encode it.

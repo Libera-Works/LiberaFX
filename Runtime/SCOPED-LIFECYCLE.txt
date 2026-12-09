@@ -126,10 +126,9 @@ boundary command, suppress subsequent Signal work in that scope and never
 reentrantly free running work. A separate unguarded Enter End is required when an
 external immediate End request must also work outside a guarded Loop branch.
 
-These nodes select LFXB v11. Instructions remain 256 bytes; custom/logical guards
-move to byte 44 to avoid overlapping input-default lanes. Ordinary guards remain
-at byte 112. Supported old versions keep their old layouts; no LFXP field was
-added for phase state. Runtime state starts in Start on fresh initialization.
+These nodes use LFXB version 1. Instructions are 256 bytes; custom/logical guards
+sit at byte 44 to avoid overlapping input-default lanes. Ordinary guards are at
+byte 112. No LFXP field exists for phase state. Runtime state starts in Start on fresh initialization.
 
 Verification
 ------------
@@ -225,8 +224,8 @@ These scope/clock checks do not claim new GPU pixel/fence measurements.
 
 Integration boundaries
 ----------------------
-SpawnableHost still accepts only its previously supported typed package
-bytecode (it has not gained standalone scalar-v1 hosting by this change).
+SpawnableHost accepts only typed package bytecode (LFXB version 1 inside an
+LFXP package); it has no standalone program hosting.
 Core owns no engine/render submission. GPU retirement/fences remain adapter
 responsibilities. Host-thread request marshalling is not provided by the scoped
 force API; a worker caller gets Busy and must use its host's command boundary.

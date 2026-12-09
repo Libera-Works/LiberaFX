@@ -2,9 +2,9 @@ Libera GPU particle adapter
 
 Fluid2D in Spawnable packages
 -----------------------------
-The current GPU manifest uses schema version 4. Optional `fluidPrograms` and
+The GPU manifest (executable payload) uses version 1. Optional `fluidPrograms` and
 `generatedDrawBindings` are identified by their presence; a particle program may
-carry optional `unreal.generatedResources` references by type, not by an older
+carry optional `unreal.generatedResources` references by type, not by a
 manifest-version branch. Generated textures map a resource ID to producerNodeId
 and outputId. The producer must be a fluid in the same scope.
 Leave those resource IDs out of the Unity binding asset's static textures array;
@@ -249,7 +249,7 @@ coordinates use the producer plane transform and convert velocity into consumer
 simulation space. Source and consumer matrices must be invertible. Sampling
 clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
-The LGPK packet envelope remains version 1; older interpreters reject new ops.
+The LGPK packet envelope is version 1; interpreters reject unknown ops.
 
 Cell forces support up to eight ordered, explicitly connected nodes:
 Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add,

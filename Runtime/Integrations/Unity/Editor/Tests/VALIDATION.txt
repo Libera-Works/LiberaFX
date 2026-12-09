@@ -78,7 +78,7 @@ This Play Mode result does not certify URP/HDRP, player/IL2CPP or other platform
 
 LiberaFxEditorVerification.RunBatch is a synchronous executeMethod test for a
 DEDICATED project, not a user's normal scene/project. It creates and cleans up
-its own temporary Unity objects, uses the bundled v2 native bytecode fixture,
+its own temporary Unity objects, uses the bundled native bytecode fixture,
 and writes verification-result.txt and three framebuffer PNGs to that project's
 root. It invokes the actual MonoBehaviour lifecycle/update methods through
 cached delegates in the Editor; it does not enter Play Mode.
@@ -253,7 +253,7 @@ Independent GPU scope verification:
   spawnable-gpu-verification.txt.
 
 Spawnable CPU lifecycle and material-property mapping:
-  Use the compiler-produced Fireworks.lfxp v2/package-v10 fixture and set
+  Use the compiler-produced Fireworks.lfxp fixture (LFXP/package version 1) and set
   LIBERAFX_UNITY_SPAWNABLE_FIXTURE to its absolute path. Run
   LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run in a
   dedicated Unity 7000.0.0a16 project with -batchmode -force-d3d11 and no

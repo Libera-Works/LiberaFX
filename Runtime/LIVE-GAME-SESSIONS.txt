@@ -1,7 +1,7 @@
 Live game component sessions (#49/#50)
 =====================================
 
-This is NOT the old numerical v1/v2 session facade or an editor preview.
+This is NOT the numerical program session facade or an editor preview.
 Unity LiberaFxLiveGameSession owns real LiberaFxSpawnableComponent GameObjects.
 Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
 actors, attached to the supplied game owner when it has a scene root. Gameplay
@@ -142,7 +142,7 @@ Transactional supported graph updates
 Creation can use packages already supported by the actual component. Broad
 package/state migration is intentionally rejected. Replacement requires BOTH
 old and candidate packages to satisfy the shared portable validator:
-  - manually ended root-only numerical v1/v2 program and root render bindings;
+  - manually ended root-only pure numerical program and root render bindings;
   - no templates/children, lifecycle start/destroy signals, deferred signals,
     signal/destroy routes, game I/O, GPU containers or GPU programs;
   - explicit Restart (time/defaults/lifetime/output state reset), no PreserveState.

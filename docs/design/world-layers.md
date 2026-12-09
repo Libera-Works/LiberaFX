@@ -342,7 +342,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 **W7a / W7b のグルー（2026-12-08）:**
 
 - コア: `EffectWorld::setExternalShape` / `removeExternalShape`（球 = extent.x 半径、カプセル = extent.x 半径と axes[2] に沿った extent.z の半分の長さ、箱）、`queryFields`（Collect Libera Fields と同じ合成と残る風）、`physicsEvents`。C ABI は `libera_effect_world_set_external_shape` / `_remove_external_shape` / `_query_fields` / `_physics_events`。座標はホストの CoordinateBasis で変換し、長さと強さは unitsPerMetre を掛ける。
-- Field Graph の **Collect External Shapes**（`WorldFieldCollectExternal`、Kind 4）。出力は符号つき距離、Inside、外向きの法線、表面の点、外へ押す力（内側で 1、外は Reach で 0）と、新しい出力 Velocity（セレクター 20）。CPU パッケージ v8 が Field の行に書き込みの設定を持つ。
+- Field Graph の **Collect External Shapes**（`WorldFieldCollectExternal`、Kind 4）。出力は符号つき距離、Inside、外向きの法線、表面の点、外へ押す力（内側で 1、外は Reach で 0）と、新しい出力 Velocity（セレクター 20）。CPU パッケージ（バージョン 1）が Field の行に書き込みの設定を持つ。
 - Unreal: `ULiberaFieldSourceComponent`（TG_PostPhysics）、`ULiberaFieldReceiverComponent`（シミュレーション中のルートに加速度）。物理イベントは `OverlapMultiByObjectType` の範囲の剛体に AddImpulse / AddForce（速度変化 / 加速度）。§8 の 3 の案（`AddRadialImpulse` など）ではなく、押し方の 3 種類に合わせて自前で方向を決める。テスト `Libera.Runtime.FieldGlue`。
 - Unity: `LiberaFxFieldSource` / `LiberaFxFieldReceiver`（`Rigidbody` に `ForceMode.Acceleration`）。物理イベントは `Physics.OverlapSphereNonAlloc` の剛体に `VelocityChange` / `Acceleration`。テスト `LiberaFieldGlueVerification`。
 - Godot: `LiberaFieldSource` / `LiberaFieldReceiver` ノード（親の `RigidBody3D` を押す）。物理イベントは `intersect_shape` の `RigidBody3D` に `apply_central_impulse` / `apply_central_force`（質量を掛ける）。テスト `field_glue_smoke.gd`。
@@ -481,7 +481,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 **W6-1 GPU パーティクルが世界の Field を読む（field-core.md の M4 を含む）**
 
 - 集めるのは今と同じ CPU 側。フレームの最初に `world_field::Frame` が全エフェクトのソース（CPU パーティクル、Attractor）を集め、読む側ごとにバインドする。GPU パーティクルを持つエフェクトも読む側になる。
-- Field 表はエフェクトごとに 1 つ（今は CPU パッケージ v6 の中）。GPU パーティクルだけのエフェクトでも Field 表が届くように、システム 0 個の CPU パッケージを出す。
+- Field 表はエフェクトごとに 1 つ（CPU パッケージの中）。GPU パーティクルだけのエフェクトでも Field 表が届くように、システム 0 個の CPU パッケージを出す。
 - バインドの結果（点と一様グリッド、リボンの折れ線、Attractor、記憶）を GPU 向けの平らな配列に詰める（`world_field::pack`）。ホストは `SpawnableHost::worldFieldGpuData` で、フレームごとに読む側の配列を返す。位置はすべてワールド空間で、エフェクトとワールドの行列も入れる。
 - Unreal はホストの advance の後に配列を `ByteAddressBuffer` で上げ、GPU パーティクルのインタープリターに渡す。
 - インタープリターの新しい命令 54 World Field（aux = Field 表の番号、integer = 出力の種類）。出力は CPU の World Field と同じ（Influence、Inside、Distance、Count、Direction、Nearest Point、Force、Along、Tangent、Captured …）。粒子の位置はシミュレーション空間なので、エンジンがシミュレーション空間 → ワールドの行列を渡す。
@@ -491,7 +491,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 
 **W6-1 の進み具合（2026-12-06、Unreal で完了）**
 
-- ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ v7（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libera_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
+- ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libera_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
 - C#: GPU の命令 `WorldField`（54）、DSL `worldField("Field:output", position)`（出力を省くと Influence）、`GpuProgram.WorldFields`（エフェクトの Field 表。コンパイル時に `GpuWorldFieldBinding` が入れ、読む Field に GPU フラグを立てる）。Field 表に無い名前はエラー。World Field を読む GPU プログラムは Unreal / Unity / Godot で動く（Unity / Godot は W8 で対応）。GPU ワークスペースでノードを追加し、インスペクターで Field と出力を選べる。
 - シェーダー: SDK のモジュール `Runtime/Shared/Shaders/WorldField/`（`material` プロファイルの関数ライブラリ）から `LiberaWorldField.ush` を生成し、インタープリターが含める。インタープリターはテクスチャの SRV が SM5 の上限の 64 に達しているので、データは読むだけの UAV で渡し、語数は定数で渡す（`GetDimensions` は使わない）。
 - 粒子の位置はエフェクト空間として読む（Draw Matrix をつながない GPU パーティクルはエフェクト空間でシミュレーションする）。Draw Matrix をつないだ GPU パーティクルの空間の変換は、W6-2 で決める。
@@ -549,7 +549,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - W2（2026-12-06）:
   - ネイティブ: `Runtime/Core/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
   - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libera_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。**2026-12-08（#92）で廃止**: `setWorldMatrix` は無くなり、Field の読み書きはシステムごとの Draw Matrix（CPU パッケージ v9 の draw 行、GPU は `setGpuFieldSourceDrawMatrix`）で座標を変換する。オーナーの位置は暗黙には入らず、Owner Matrix を Emitter / Draw Matrix につないだときだけ追従する。
-  - CPU パッケージ v5: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。Field もタグも無いエフェクトは従来の形式のまま（使わなければコストゼロ）。
+  - CPU パッケージ: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。今はどちらも常に入る（Field もタグも無ければ 0 個）。
   - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
   - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
@@ -573,11 +573,11 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 前の仕組みの削除: エディター（058af36。CPU リボンの書き出し、MCP のツール 14 個と書き出し 6 個、プロパティの CPU 欄）、ネイティブ（`LbCpuRibbon*`、`LbCpuTrailHistory`、`LbCpuTopologyAttributes`、LFXP v7 / v8 / v9 の ribbon と LFXP16 のスプライトのトポロジーの読み込み、ホストの CPU リボン実行モード）、Unreal（`LbUnrealCpuRibbon*`、`LiberaCpuRibbonSceneRenderer`、`LiberaPrivateCpuRibbonScene`、エディターの CPU リボンの取り込み / 承認 / 詳細、スプライトのトポロジーのイベントバッチ）、Godot / Unity の CPU リボンのオフスクリーン診断。CPU のトポロジーのジャーナル（claim / validate / inspect / capture / commit / abort）と `ParticleTopology` のモデル（移行と GPU の下書きで使う）は残す。
   - 残り: Unity / Godot で particles の ribbon を描く（今はコンパイルだけ通る）、GPU パーティクルのリボン（W6 の GPU のトポロジー。今の GPU リボンの下書きと実験的な書き出しはそれまで残す）。
 - W4（2026-12-06、CPU。Unreal 先行）:
-  - Field の記憶（§4.5）: Collect Libera Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ v6（Field の行に memory と forget）。
+  - Field の記憶（§4.5）: Collect Libera Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ（Field の行に memory と forget）。
   - World Field に Captured / Time Since Captured / Capture Order（詳細表示。Points 形のとき、最も近い粒子について）。op 0x70 のセレクター 17〜19。
   - Field のトポロジー（§6.4）: Topology グラフの Source に覚える Field の名前を入れると、Field が今つかまえているものが点になる（id = 入った順で、覚えている間は変わらない。位置はエフェクトの空間）。規則は Trail / Chain / 新しい Radial（中心から 1 点ずつへの線。Field では中心 = Field の中心 + Radial の Center）。`SpawnableHost::cpuFieldRead`（C ABI `libera_spawnable_host_cpu_field_read`）、ネイティブのトポロジーの規則 2（`LIBERA_RIBBON_TOPOLOGY_RADIAL`、`LiberaRibbonTopologyDesc` に center）。Ribbon Draw の render config は `sourceKind: "field"` と `field`（Field 表の番号）。Unreal は描画の範囲ごとに `ReadCpuFieldBatch` で読む。Field のトポロジーは、Ribbon Draw の横に CPU パーティクルシステムが要る（Field 表を持つのが CPU パーティクルワールドのため）。
   - サンプル AkiraField: 半径 5 の球に出る破片（Libera.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
-  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: v6、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libera.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
+  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: CPU パッケージ、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libera.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
   - 残り: Field 自身の年齢と強さのカーブ（§4.5 の 1 つ目）、Ribbon 形の Field での Captured、他のエフェクトから記憶を読むこと（今は持ち主のエフェクトだけが読める）、Unity / Godot での描画（W8）。
 - W8（2026-12-07〜、Unity / Godot）:
   - 範囲: W8-1 CPU の世界の Field、W8-2 CPU のトポロジー（Ribbon Draw のパーティクル / Field ソース）、W8-3 GPU パーティクルが世界の Field を読む、W8-4 GPU のトポロジー、W8-5 GPU パーティクルを Field に集める。GPU パーティクルが Field テクスチャを読む命令（52 / 53、Sample Field / Field Inside）も Unity / Godot にないので足す。W5 と W7 は Unreal でもまだ無い。Fluid 3D は Unreal だけ（W8 の範囲外）。
@@ -588,7 +588,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - W8-5（完了）: GPU パーティクルを World Field に集める。GpuFieldReduce で粗いセルのハッシュ表（4 語の見出し + 1024 スロット × 5 語）に縮め、非同期で読み戻す（Unity `AsyncGPUReadback`、Godot `buffer_get_data_async`）。3 本まで並べ、空きが無いステップは待たずに飛ばす。メインスレッドで C ABI `libera_spawnable_host_set_gpu_field_source` に渡し、集められたかは `libera_spawnable_host_gpu_field_source_collected` で知る（Unreal と同じ受け渡し規則）。確認: Godot `gpu_field_readback_smoke.gd`、Unity `LiberaGpuFieldReadbackVerification`、Unreal `Libera.Runtime.GpuFieldReadback`。
   - 命令 52 / 53（完了）: Unity と Godot も Field2D スロットを受け付ける。契約（semantic / valueType / unit / backend / sampling / outOfBounds / time と provider の outputId）から Unreal の ReadFieldSlot と同じ符号（チャンネル | 範囲外 << 4 | Nearest << 8）を作り、命令と照らし合わせる。スロットには提供元の `FieldOutput` を貸し、毎フレーム FieldMappings の行（行 0 / 1 = 提供元の UV、行 2 / 3 = 提供元の軸と格子の幅 / 高さ）を計算して上げる。Fluid 3D の体積は Unreal だけ。確認: Godot `fluid_2d_field_consumers_smoke.gd`、Unity `LiberaFluid2DFieldConsumersVerification`、Unreal `Libera.GPU.Fluid2D.GeneratedFieldConsumers`。テスト用の `generated-fields` / `generated-mask` は提供元の平面を 100 単位にした（Unreal のテストと同じ）。
 - W7（2026-12-08、Unreal → Unity / Godot）:
-  - 書き込み（§4.6）: Publish Field の形・押し方・時間の形・物理・残る風、Collect Libera Fields の Combine。コア `LbWorldField.cpp` / `LbWorldFieldLinger.cpp`、CPU パッケージ v8、GPU の Field の記録は 24 語（Attractor）/ 20 語（外部形状）、見出しの 18 語目 = combine、19 語目 = strength、20 語目 = 残る風のブロック。
+  - 書き込み（§4.6）: Publish Field の形・押し方・時間の形・物理・残る風、Collect Libera Fields の Combine。コア `LbWorldField.cpp` / `LbWorldFieldLinger.cpp`、CPU パッケージ、GPU の Field の記録は 24 語（Attractor）/ 20 語（外部形状）、見出しの 18 語目 = combine、19 語目 = strength、20 語目 = 残る風のブロック。
   - グルー（§8 の W7a / W7b）と Scene Depth（W7c）を 3 エンジンで。詳しくは §8。
   - テスト: ネイティブ `liberafx_world_field_write_tests`（形、押し方、時間、合成、外部形状、物理イベント、残る風）、`--world-fields`（`WorldFieldTests.Writes.cs`）、Unreal `Libera.Runtime.FieldGlue` / `SceneDepth`、Unity `LiberaFieldGlueVerification` / `LiberaSceneDepthVerification`、Godot `field_glue_smoke.gd` / `scene_depth_smoke.gd`。
   - D3D11（Unity）の教訓: `[loop]` の中でベクトルの成分に動的な添字で書くと「can't unroll loops marked with loop attribute」になる。select の式で書く。

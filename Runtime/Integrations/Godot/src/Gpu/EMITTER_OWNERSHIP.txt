@@ -355,8 +355,8 @@ of Instance/work/context pointers.
 
 Shared C++ helper: include/liberafx/gpu/LbGpuVerificationHost.h. It rebuilds a
 fresh real Host by replaying the complete bounded command log (Advance,
-timeScale and optional natural end) into private work. Only audited v11
-parameter-only host-time and captured-lifetime builtins are admitted. No
+timeScale and optional natural end) into private work. Only audited LFXB
+version 1 parameter-only host-time and captured-lifetime builtins are admitted. No
 project registry/callbacks, children/templates, CPU worlds, routes, signals,
 ports, lifecycle entry points or opaque render/GPU payloads are accepted.
 Malformed accepted bytecode still passes through the actual Host loader.

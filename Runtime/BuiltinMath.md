@@ -1,7 +1,7 @@
 # Built-in math nodes
 
 The Core registry exposes immutable, process-lifetime descriptors through
-`liberafx::builtinNodes(count)`. The v3 `Program::load` overload with caller-owned
+`liberafx::builtinNodes(count)`. The `Program::load` overload with caller-owned
 bindings resolves built-ins automatically when the caller registry does not contain
 the type ID. A caller descriptor takes precedence, including ABI mismatches. The
 binding storage, bytecode, and any caller-supplied descriptors must outlive the program.
