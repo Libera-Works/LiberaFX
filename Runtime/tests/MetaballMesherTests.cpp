@@ -66,8 +66,9 @@ void TestTwoSpheresBlendColors() {
 
 void TestGridClamping() {
     liberafx::metaball::Sphere spheres[2]{
-        {{-10.0f, 0.0f, 0.0f}, 1.0f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}},
-        {{10.0f, 0.0f, 0.0f}, 1.0f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}}
+        // Radius 4: the clamped grid (16 cells over ~28 m) still samples each ball inside its iso surface.
+        {{-10.0f, 0.0f, 0.0f}, 4.0f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}},
+        {{10.0f, 0.0f, 0.0f}, 4.0f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}}
     };
     liberafx::metaball::Settings settings{0.5f, 0.05f, 16};
     auto mesh = liberafx::metaball::BuildMesh(spheres, 2, settings);

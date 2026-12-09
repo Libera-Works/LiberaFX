@@ -39,7 +39,6 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(builtin_node_detail::orderedMatrixNodeDescriptors());
         append(builtin_node_detail::forceNodeDescriptors());
         append(builtin_node_detail::phaseNodeDescriptors());
-        append(builtin_node_detail::qualityNodeDescriptors());
         using namespace scalar_node_detail;
         const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::scalarNodeCount>{
             descriptor(48, 2, modulo), descriptor(49, 1, fraction), descriptor(50, 1, ceilValue),
@@ -51,6 +50,9 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         auto emitterCount = std::size_t{};
         auto emitters = cpuEmitterNodes(emitterCount);
         std::copy_n(emitters, emitterCount, nodes.begin() + offset);
+        offset += emitterCount;
+        // #109 quality nodes last, so the indices of the earlier nodes stay as they were.
+        append(builtin_node_detail::qualityNodeDescriptors());
         return nodes;
     }();
     count = descriptors.size();

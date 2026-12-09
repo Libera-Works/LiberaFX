@@ -56,7 +56,8 @@ int main() {
     assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
     assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Scale), value) == Result::Ok && value[0] == 1 && value[2] == 1);
     assert(set.read(Location{0, Domain::Point, 1, 0, 0}, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
-    assert(set.read(location, static_cast<std::uint32_t>(CurveAttribute::End), value) == Result::InvalidArgument);
+    // Column 8 (CurveAttribute::End) is the first user column since #107; past the user columns is invalid.
+    assert(set.read(location, liberafx::point_set::kUserColumnBase + liberafx::point_set::kMaxUserColumns, value) == Result::InvalidArgument);
     assert(!set.curveClosed());
     // Knots read as points; an open curve clamps u, sampling picks u along the segment.
     assert(set.read(Location{0, Domain::Point, 1, 0, 0}, 0, value) == Result::Ok && value[0] == 10);
