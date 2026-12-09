@@ -683,12 +683,12 @@ public static class GpuProgramDeliveryService
                 {
                     throw new InvalidDataException($"GPU Metaball Renderer '{f.Id}' of node '{nodeId:D}' requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
                 }
+                if (ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0)
+                    throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
                 var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
                     : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
                 return new GpuRendererBinding(f.Id, "builtin:metaball", metaballMat, settings.SizeScale,
-                    null, null,
-                    proceduralMaterial is { } procMat && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
-                        ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, procMat) : proceduralMaterial,
+                    null, null, proceduralMaterial,
                     hasMaterials ? drawMaterials!.Materials : null,
                     drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                     drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,

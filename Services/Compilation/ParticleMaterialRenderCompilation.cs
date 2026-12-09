@@ -119,6 +119,8 @@ internal static class ParticleMaterialRenderCompilation
             {
                 var bindings = ParticleMaterialBindings.Read(node.Parameters, flow.Id);
                 if (bindings.Count == 0) continue;
+                if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Metaball)
+                    throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
                 var material = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
                 if (material is null) throw new InvalidDataException("Particle material links require a Procedural Material.");

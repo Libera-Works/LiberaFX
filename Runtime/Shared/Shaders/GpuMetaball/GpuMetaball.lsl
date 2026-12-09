@@ -32,28 +32,16 @@ float LiberaMetaballDecodeOrdered(uint u)
     return asfloat(u ^ mask);
 }
 
+// Bounds use an order-preserving uint encoding, so one unsigned atomic min / max is exact
+// and never gives up under contention.
 void LiberaMetaballAtomicMin(uint index, float value)
 {
-    uint target = LiberaMetaballEncodeOrdered(value);
-    for (uint iter = 0u; iter < 16u; ++iter)
-    {
-        uint cur = LIBERA_LOAD(Bounds, index);
-        if (cur <= target) break;
-        uint prev = LIBERA_ATOMIC_COMPARE_EXCHANGE(Bounds, index, cur, target);
-        if (prev == cur) break;
-    }
+    LIBERA_ATOMIC_MIN(Bounds, index, LiberaMetaballEncodeOrdered(value));
 }
 
 void LiberaMetaballAtomicMax(uint index, float value)
 {
-    uint target = LiberaMetaballEncodeOrdered(value);
-    for (uint iter = 0u; iter < 16u; ++iter)
-    {
-        uint cur = LIBERA_LOAD(Bounds, index);
-        if (cur >= target) break;
-        uint prev = LIBERA_ATOMIC_COMPARE_EXCHANGE(Bounds, index, cur, target);
-        if (prev == cur) break;
-    }
+    LIBERA_ATOMIC_MAX(Bounds, index, LiberaMetaballEncodeOrdered(value));
 }
 
 float3 LiberaMetaballOutput3(uint row, uint slot)
@@ -70,6 +58,22 @@ float4 LiberaMetaballOutput4(uint row, uint slot)
 bool LiberaMetaballFinite3(float3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+bool LiberaMetaballFinite4(float4 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z) && isfinite(v.w);
+}
+
+// The Core mesher's rule (LbMetaballMesher.cpp): only finite, positive spheres reach the grid.
+bool LiberaMetaballActive(uint row, uint4 slots)
+{
+    float3 pos = LiberaMetaballOutput3(row, slots.x);
+    float radius = LIBERA_LOAD(Outputs, row + slots.y);
+    float weight = LIBERA_LOAD(Outputs, row + slots.z);
+    float4 color = LiberaMetaballOutput4(row, slots.w);
+    return LiberaMetaballFinite3(pos) && isfinite(radius) && isfinite(weight) && LiberaMetaballFinite4(color) &&
+        radius > 0.0 && weight > 0.0;
 }
 
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
@@ -205,10 +209,9 @@ void ReduceBoundsMain(uint3 id)
     if (p.seedAlive.y == 0u) return;
     uint row = i * LIBERA_CONST(OutputStride);
     uint4 slots = LIBERA_CONST(Slots);
+    if (!LiberaMetaballActive(row, slots)) return;
     float3 pos = LiberaMetaballOutput3(row, slots.x);
     float radius = LIBERA_LOAD(Outputs, row + slots.y);
-    float weight = LIBERA_LOAD(Outputs, row + slots.z);
-    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
 
     LiberaMetaballAtomicMin(0u, pos.x - radius);
     LiberaMetaballAtomicMin(1u, pos.y - radius);
@@ -256,14 +259,20 @@ void FinalizeBoundsMain(uint3 id)
     LIBERA_STORE(Bounds, 13u, asuint(minP.z));
 }
 
+// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+// every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uint3 id)
 {
     uint nx = LIBERA_LOAD(Bounds, 8u);
     uint ny = LIBERA_LOAD(Bounds, 9u);
     uint nz = LIBERA_LOAD(Bounds, 10u);
-    uint total = nx * ny * nz * 5u;
-    if (id.x >= total) return;
-    LIBERA_STORE(Grid, id.x, 0u);
+    if (id.x >= nx * ny * nz) return;
+    uint base = id.x * 5u;
+    LIBERA_STORE(Grid, base, 0u);
+    LIBERA_STORE(Grid, base + 1u, 0u);
+    LIBERA_STORE(Grid, base + 2u, 0u);
+    LIBERA_STORE(Grid, base + 3u, 0u);
+    LIBERA_STORE(Grid, base + 4u, 0u);
 }
 
 void SplatMain(uint3 id)
@@ -279,10 +288,10 @@ void SplatMain(uint3 id)
     if (p.seedAlive.y == 0u) return;
     uint row = i * LIBERA_CONST(OutputStride);
     uint4 slots = LIBERA_CONST(Slots);
+    if (!LiberaMetaballActive(row, slots)) return;
     float3 pos = LiberaMetaballOutput3(row, slots.x);
     float radius = LIBERA_LOAD(Outputs, row + slots.y);
     float weight = LIBERA_LOAD(Outputs, row + slots.z);
-    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
 
     float4 color = clamp(LiberaMetaballOutput4(row, slots.w), float4(0.0, 0.0, 0.0, 0.0), float4(1.0, 1.0, 1.0, 1.0));
     float voxel = asfloat(LIBERA_LOAD(Bounds, 7u));
@@ -357,10 +366,22 @@ void MarchMain(uint3 id)
         if (e0 < 0) break;
         int e1 = LIBERA_LOAD(TriTable, triBase + t + 1u);
         int e2 = LIBERA_LOAD(TriTable, triBase + t + 2u);
+        // MaxVertices is a multiple of 3, so a triangle either fits whole or starts past the end;
+        // FinalizeDraw clamps the reserved count back to what was written.
         uint dst = LIBERA_ATOMIC_ADD(DrawArgs, 0u, 3u);
         if (dst + 3u > LIBERA_CONST(MaxVertices)) break;
         LIBERA_STORE(Vertices, dst, LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso));
         LIBERA_STORE(Vertices, dst + 1u, LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso));
         LIBERA_STORE(Vertices, dst + 2u, LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso));
     }
+}
+
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// keeps reserving); clamp it to the whole triangles that were written.
+void FinalizeDrawMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    uint written = LIBERA_CONST(MaxVertices) - LIBERA_CONST(MaxVertices) % 3u;
+    uint reserved = LIBERA_LOAD(DrawArgs, 0u);
+    LIBERA_STORE(DrawArgs, 0u, min(reserved, written));
 }

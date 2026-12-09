@@ -37,6 +37,8 @@ float4 LiberaGpuMetaballRows[3];
 uint LiberaAtomicAdd_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuMetaballBounds[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuMetaballBounds(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuMetaballBounds[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedOr(LiberaGpuMetaballBounds[index], value, original); return original; }
+uint LiberaAtomicMin_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedMin(LiberaGpuMetaballBounds[index], value, original); return original; }
+uint LiberaAtomicMax_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedMax(LiberaGpuMetaballBounds[index], value, original); return original; }
 uint LiberaAtomicAdd_LiberaGpuMetaballGrid(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuMetaballGrid[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuMetaballGrid(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuMetaballGrid[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuMetaballGrid(uint index, uint value) { uint original; InterlockedOr(LiberaGpuMetaballGrid[index], value, original); return original; }
@@ -57,28 +59,16 @@ float LiberaMetaballDecodeOrdered(uint u)
     return asfloat(u ^ mask);
 }
 
+// Bounds use an order-preserving uint encoding, so one unsigned atomic min / max is exact
+// and never gives up under contention.
 void LiberaMetaballAtomicMin(uint index, float value)
 {
-    uint target = LiberaMetaballEncodeOrdered(value);
-   for (uint iter = 0u; iter < 16u; ++iter)
-    {
-        uint cur = LiberaGpuMetaballBounds[index];
-        if (cur <= target) break;
-        uint prev = LiberaAtomicCompareExchange_LiberaGpuMetaballBounds(index,cur,target);
-        if (prev == cur) break;
-    }
+    LiberaAtomicMin_LiberaGpuMetaballBounds(index,LiberaMetaballEncodeOrdered(value));
 }
 
 void LiberaMetaballAtomicMax(uint index, float value)
 {
-    uint target = LiberaMetaballEncodeOrdered(value);
-   for (uint iter = 0u; iter < 16u; ++iter)
-    {
-        uint cur = LiberaGpuMetaballBounds[index];
-        if (cur >= target) break;
-        uint prev = LiberaAtomicCompareExchange_LiberaGpuMetaballBounds(index,cur,target);
-        if (prev == cur) break;
-    }
+    LiberaAtomicMax_LiberaGpuMetaballBounds(index,LiberaMetaballEncodeOrdered(value));
 }
 
 float3 LiberaMetaballOutput3(uint row, uint slot)
@@ -95,6 +85,22 @@ float4 LiberaMetaballOutput4(uint row, uint slot)
 bool LiberaMetaballFinite3(float3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+bool LiberaMetaballFinite4(float4 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z) && isfinite(v.w);
+}
+
+// The Core mesher's rule (LbMetaballMesher.cpp): only finite, positive spheres reach the grid.
+bool LiberaMetaballActive(uint row, uint4 slots)
+{
+    float3 pos = LiberaMetaballOutput3(row, slots.x);
+    float radius = LiberaGpuMetaballOutputs[row + slots.y];
+    float weight = LiberaGpuMetaballOutputs[row + slots.z];
+    float4 color = LiberaMetaballOutput4(row, slots.w);
+    return LiberaMetaballFinite3(pos) && isfinite(radius) && isfinite(weight) && LiberaMetaballFinite4(color) &&
+        radius > 0.0 && weight > 0.0;
 }
 
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
@@ -229,10 +235,9 @@ void ReduceBoundsMain(uint3 id)
     if (p.seedAlive.y == 0u) return;
     uint row = i * LiberaGpuMetaballOutputStride;
     uint4 slots = LiberaGpuMetaballSlots;
+    if (!LiberaMetaballActive(row, slots)) return;
     float3 pos = LiberaMetaballOutput3(row, slots.x);
     float radius = LiberaGpuMetaballOutputs[row + slots.y];
-    float weight = LiberaGpuMetaballOutputs[row + slots.z];
-    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
 
     LiberaMetaballAtomicMin(0u, pos.x - radius);
     LiberaMetaballAtomicMin(1u, pos.y - radius);
@@ -280,14 +285,20 @@ void FinalizeBoundsMain(uint3 id)
     LiberaGpuMetaballBounds[13u]=asuint(minP.z);
 }
 
+// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+// every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uint3 id)
 {
     uint nx = LiberaGpuMetaballBounds[8u];
     uint ny = LiberaGpuMetaballBounds[9u];
     uint nz = LiberaGpuMetaballBounds[10u];
-    uint total = nx * ny * nz * 5u;
-    if (id.x >= total) return;
-    LiberaGpuMetaballGrid[id.x]=0u;
+    if (id.x >= nx * ny * nz) return;
+    uint base = id.x * 5u;
+    LiberaGpuMetaballGrid[base]=0u;
+    LiberaGpuMetaballGrid[base + 1u]=0u;
+    LiberaGpuMetaballGrid[base + 2u]=0u;
+    LiberaGpuMetaballGrid[base + 3u]=0u;
+    LiberaGpuMetaballGrid[base + 4u]=0u;
 }
 
 void SplatMain(uint3 id)
@@ -303,10 +314,10 @@ void SplatMain(uint3 id)
     if (p.seedAlive.y == 0u) return;
     uint row = i * LiberaGpuMetaballOutputStride;
     uint4 slots = LiberaGpuMetaballSlots;
+    if (!LiberaMetaballActive(row, slots)) return;
     float3 pos = LiberaMetaballOutput3(row, slots.x);
     float radius = LiberaGpuMetaballOutputs[row + slots.y];
     float weight = LiberaGpuMetaballOutputs[row + slots.z];
-    if (!LiberaMetaballFinite3(pos) || !isfinite(radius) || !isfinite(weight) || radius <= 0.0 || weight <= 0.0) return;
 
     float4 color = clamp(LiberaMetaballOutput4(row, slots.w), float4(0.0, 0.0, 0.0, 0.0), float4(1.0, 1.0, 1.0, 1.0));
     float voxel = asfloat(LiberaGpuMetaballBounds[7u]);
@@ -381,12 +392,24 @@ void MarchMain(uint3 id)
         if (e0 < 0) break;
         int e1 = LiberaGpuMetaballTriTable[triBase + t + 1u];
         int e2 = LiberaGpuMetaballTriTable[triBase + t + 2u];
+        // MaxVertices is a multiple of 3, so a triangle either fits whole or starts past the end;
+        // FinalizeDraw clamps the reserved count back to what was written.
         uint dst = LiberaAtomicAdd_LiberaGpuMetaballDrawArgs(0u,3u);
         if (dst + 3u > LiberaGpuMetaballMaxVertices) break;
         LiberaGpuMetaballVertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         LiberaGpuMetaballVertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
         LiberaGpuMetaballVertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
+}
+
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// keeps reserving); clamp it to the whole triangles that were written.
+void FinalizeDrawMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    uint written = LiberaGpuMetaballMaxVertices - LiberaGpuMetaballMaxVertices % 3u;
+    uint reserved = LiberaGpuMetaballDrawArgs[0u];
+    LiberaGpuMetaballDrawArgs[0u]=min(reserved, written);
 }
 [numthreads(1,1,1)]
 void Clear(uint3 id : SV_DispatchThreadID)
@@ -417,4 +440,9 @@ void Splat(uint3 id : SV_DispatchThreadID)
 void March(uint3 id : SV_DispatchThreadID)
 {
     MarchMain(id);
+}
+[numthreads(1,1,1)]
+void FinalizeDraw(uint3 id : SV_DispatchThreadID)
+{
+    FinalizeDrawMain(id);
 }

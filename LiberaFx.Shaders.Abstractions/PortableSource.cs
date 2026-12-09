@@ -20,6 +20,8 @@ public static partial class PortableSource
     public const string AtomicAdd = "LIBERA_ATOMIC_ADD";    // LIBERA_ATOMIC_ADD(RwBuffer of uint, index, value) -> the value before the add
     public const string AtomicCompareExchange = "LIBERA_ATOMIC_COMPARE_EXCHANGE"; // (RwBuffer of uint, index, compare, value) -> the value before; stores value only if it was compare
     public const string AtomicOr = "LIBERA_ATOMIC_OR";      // LIBERA_ATOMIC_OR(RwBuffer of uint, index, value) -> the value before the or
+    public const string AtomicMin = "LIBERA_ATOMIC_MIN";    // LIBERA_ATOMIC_MIN(RwBuffer of uint, index, value) -> the value before; unsigned min
+    public const string AtomicMax = "LIBERA_ATOMIC_MAX";    // LIBERA_ATOMIC_MAX(RwBuffer of uint, index, value) -> the value before; unsigned max
     public const string Discard = "LIBERA_DISCARD";         // LIBERA_DISCARD; in pixel code
     public const string Insert = "LIBERA_INSERT";           // LIBERA_INSERT(name) on its own line
     public const string Declarations = "LIBERA_DECLARATIONS"; // resource declarations go here (default: top)

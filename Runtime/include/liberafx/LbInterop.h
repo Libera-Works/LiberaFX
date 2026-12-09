@@ -346,6 +346,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
    33 samples at equal lengths (u = j / 32), 14 floats each: position 3, normal 3, tangent 3, binormal 3, length from the
    start, global u. samples may be null: then *floats is the size needed and LIBERA_INSUFFICIENT_WORK is returned, as it
    is when capacity (floats) is too small. */
+/* Metaball Renderer (docs/design/metaball-renderer.md) for hosts without C++: Core's Marching Cubes mesher.
+   spheres: count x 9 floats (position 3, radius, weight, color 4). Writes the triangle list (three vertices a
+   triangle, no index buffer), 12 floats a vertex: position 3, normal 3, uv 2, color 4, in the spheres' space.
+   *vertexCount is the vertex count; LIBERA_INSUFFICIENT_WORK when vertices is null or vertexCapacity (vertices)
+   is smaller (nothing written). maxGridResolution is clamped to 8..96. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
+    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    float* vertices, uint32_t vertexCapacity, uint32_t* vertexCount);
+/* The Marching Cubes triangle table the GPU Metaball kernels read (TriTable buffer): 4096 int32
+   (256 cases x 16 edge indices, -1 terminated). capacity is in int32s. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_tri_table(int32_t* table, uint32_t capacity);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
     const float* knots, uint32_t count, uint32_t type, uint32_t closed, float* samples, uint32_t capacity, uint32_t* floats);
 /* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count

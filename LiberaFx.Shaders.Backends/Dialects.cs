@@ -17,6 +17,10 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         $"LiberaAtomicCompareExchange_{ResourceName(module, resource)}({index},{compare},{value})";
     public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"LiberaAtomicOr_{ResourceName(module, resource)}({index},{value})";
+    public override string AtomicMin(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"LiberaAtomicMin_{ResourceName(module, resource)}({index},{value})";
+    public override string AtomicMax(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"LiberaAtomicMax_{ResourceName(module, resource)}({index},{value})";
     public override string Discard(ShaderStage stage) => "discard";
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ??
         (inlineSamplers && resource.Kind == ShaderResourceKind.Sampler ? name(module, resource.Name) + "_linear_clamp" : name(module, resource.Name));
@@ -68,6 +72,11 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             output.Append($"uint LiberaAtomicAdd_{engine}(uint index, uint value) {{ uint original; InterlockedAdd({engine}[index], value, original); return original; }}\n");
             output.Append($"uint LiberaAtomicCompareExchange_{engine}(uint index, uint compare, uint value) {{ uint original; InterlockedCompareExchange({engine}[index], compare, value, original); return original; }}\n");
             output.Append($"uint LiberaAtomicOr_{engine}(uint index, uint value) {{ uint original; InterlockedOr({engine}[index], value, original); return original; }}\n");
+            if (usage.AtomicMinMax.Contains(resource.Name))
+            {
+                output.Append($"uint LiberaAtomicMin_{engine}(uint index, uint value) {{ uint original; InterlockedMin({engine}[index], value, original); return original; }}\n");
+                output.Append($"uint LiberaAtomicMax_{engine}(uint index, uint value) {{ uint original; InterlockedMax({engine}[index], value, original); return original; }}\n");
+            }
         }
         return bindings;
     }
@@ -133,6 +142,10 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
         $"atomicCompSwap({ResourceName(module, resource)}[{index}],{compare},{value})";
     public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"atomicOr({ResourceName(module, resource)}[{index}],{value})";
+    public override string AtomicMin(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"atomicMin({ResourceName(module, resource)}[{index}],{value})";
+    public override string AtomicMax(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"atomicMax({ResourceName(module, resource)}[{index}],{value})";
     // A vertex stage still compiles the (unused) pixel functions; discard is only legal in fragment shaders.
     public override string Discard(ShaderStage stage) => stage == ShaderStage.Vertex ? "" : "discard";
     public override string Unroll => "";

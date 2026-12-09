@@ -17,7 +17,8 @@
     { "name": "Bounds", "kind": "rwBuffer", "type": "uint" },
     // 5 uints per grid vertex: density, r, g, b, a (fixed point * 4096).
     { "name": "Grid", "kind": "rwBuffer", "type": "uint" },
-    // 4 uints: DrawInstancedIndirect args (vertexCount, 1, 0, 0).
+    // 4 uints: DrawInstancedIndirect args (vertexCount, 1, 0, 0). FinalizeDraw clamps vertexCount to
+    // MaxVertices rounded down to whole triangles.
     { "name": "DrawArgs", "kind": "rwBuffer", "type": "uint" },
     { "name": "Vertices", "kind": "rwBuffer", "type": "LiberaMetaballVertex" }
   ],
@@ -29,6 +30,7 @@
     { "name": "IsoLevel", "type": "float" },
     { "name": "VoxelSize", "type": "float" },
     { "name": "MaxGridResolution", "type": "uint" },
+    // Vertices capacity; hosts pass a multiple of 3.
     { "name": "MaxVertices", "type": "uint" },
     // 0-2: effect world to host world affine rows.
     { "name": "Rows", "type": "float4", "arrayLength": 3 }
@@ -39,7 +41,8 @@
     { "name": "FinalizeBounds", "threads": [1, 1, 1] },
     { "name": "ClearGrid", "threads": [64, 1, 1] },
     { "name": "Splat", "threads": [64, 1, 1] },
-    { "name": "March", "threads": [4, 4, 4] }
+    { "name": "March", "threads": [4, 4, 4] },
+    { "name": "FinalizeDraw", "threads": [1, 1, 1] }
   ],
   "profiles": {
     "compute": {

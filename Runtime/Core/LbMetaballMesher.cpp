@@ -314,11 +314,26 @@ constexpr int kEdgeCorners[12][2] = {
     {0, 4}, {1, 5}, {2, 6}, {3, 7}
 };
 
+// A sphere contributes only when every value that reaches the grid is finite and positive.
+// NaN fails every comparison, so `radius <= 0` alone lets it through; casting a NaN or
+// infinite grid coordinate to int is undefined behaviour.
+bool IsActive(const Sphere& s) {
+    return std::isfinite(s.position[0]) && std::isfinite(s.position[1]) && std::isfinite(s.position[2]) &&
+        std::isfinite(s.radius) && std::isfinite(s.weight) &&
+        std::isfinite(s.color[0]) && std::isfinite(s.color[1]) && std::isfinite(s.color[2]) && std::isfinite(s.color[3]) &&
+        s.radius > 0.0f && s.weight > 0.0f;
+}
+
 } // namespace
+
+const int* TriTable() {
+    return &kTriTable[0][0];
+}
 
 Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings) {
     Mesh mesh;
-    if (!spheres || count == 0 || settings.isoLevel <= 0.0f || settings.voxelSize <= 0.0f) {
+    if (!spheres || count == 0 || !std::isfinite(settings.isoLevel) || !std::isfinite(settings.voxelSize) ||
+        settings.isoLevel <= 0.0f || settings.voxelSize <= 0.0f) {
         return mesh;
     }
 
@@ -328,11 +343,10 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
     bool anyActive = false;
 
     for (std::size_t i = 0; i < count; ++i) {
-        const auto& s = spheres[i];
-        if (s.radius <= 0.0f || s.weight <= 0.0f ||
-            !std::isfinite(s.position[0]) || !std::isfinite(s.position[1]) || !std::isfinite(s.position[2])) {
+        if (!IsActive(spheres[i])) {
             continue;
         }
+        const auto& s = spheres[i];
         anyActive = true;
         for (int a = 0; a < 3; ++a) {
             minP[a] = std::min(minP[a], s.position[a] - s.radius);
@@ -353,6 +367,15 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
             voxel = minVoxelForAxis;
         }
     }
+    // Finite but huge spheres can still overflow the bounds to infinity.
+    for (int a = 0; a < 3; ++a) {
+        if (!std::isfinite(minP[a]) || !std::isfinite(maxP[a])) {
+            return mesh;
+        }
+    }
+    if (!std::isfinite(voxel) || voxel <= 0.0f) {
+        return mesh;
+    }
 
     const std::int32_t nx = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[0] - minP[0]) / voxel)) + 1, 2, maxRes);
     const std::int32_t ny = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[1] - minP[1]) / voxel)) + 1, 2, maxRes);
@@ -368,7 +391,7 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto& s = spheres[i];
-        if (s.radius <= 0.0f || s.weight <= 0.0f) continue;
+        if (!IsActive(s)) continue;
         const float r = s.radius;
         const float invR2 = 1.0f / (r * r);
         const std::int32_t x0 = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[0] - r - minP[0]) / voxel)));

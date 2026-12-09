@@ -97,5 +97,46 @@ public static class MetaballRendererTests
             binding["renderGraph"]!["outputs"]!.AsArray().Select(output => (string)output!["id"]!).Order()
                 .SequenceEqual(["color", "position", "radius", "weight"]),
             "GPU Metaball Renderer packages its metaball settings and Render Graph outputs: " + binding.ToJsonString());
+
+        // 3. Particle material links: a fused surface has no single particle to read, so both renderers
+        // reject them with a diagnostic instead of dropping them.
+        var link = new ParticleMaterialBinding(Guid.NewGuid(), "Age");
+        var cpuDrawNode = system.ChildGraph!.Nodes.Single(node => node.Kind == cpuDef.Kind);
+        var linkedDraw = cpuDrawNode with
+        {
+            Parameters = [.. (cpuDrawNode.Parameters ?? []).Where(p => p.Id != ParticleMaterialBindings.ParameterId),
+                new(ParticleMaterialBindings.ParameterId, "Particle material links", ParticleMaterialBindings.Write(cpuDrawNode.Parameters, [link]))]
+        };
+        var linkedSystem = system with
+        {
+            ChildGraph = system.ChildGraph with
+            {
+                Nodes = [.. system.ChildGraph.Nodes.Select(node => node.Id == linkedDraw.Id ? linkedDraw : node)]
+            }
+        };
+        RequireMetaballLinksRejected(() => SpawnableGroupPackage.Compile(new GraphSnapshot([linkedSystem], []) { AutoDestroyWhenIdle = false }),
+            "CPU Metaball Renderer");
+        var flowId = GpuParticleEditorService.ReadState(gpu).Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite).Id;
+        var linkedGpu = gpu with
+        {
+            Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != ParticleMaterialBindings.ParameterId),
+                new(ParticleMaterialBindings.ParameterId, "Particle material links",
+                    ParticleMaterialBindings.Write(gpu.Parameters, [link with { RendererId = flowId }], flowId))]
+        };
+        RequireMetaballLinksRejected(() => SpawnableGroupPackage.Compile(new GraphSnapshot([linkedGpu], []) { AutoDestroyWhenIdle = false }),
+            "GPU Metaball Renderer");
+    }
+
+    private static void RequireMetaballLinksRejected(Action compile, string renderer)
+    {
+        try
+        {
+            compile();
+        }
+        catch (Exception error) when (error.ToString().Contains(CpuParticleCompilation.MetaballMaterialLinksUnsupported, StringComparison.Ordinal))
+        {
+            return;
+        }
+        throw new InvalidOperationException($"{renderer} must reject particle material links with a diagnostic.");
     }
 }

@@ -3,6 +3,10 @@
 #include <cstdint>
 #include <vector>
 
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
 namespace liberafx::metaball {
 
 struct Sphere {
@@ -30,8 +34,23 @@ struct Mesh {
     std::vector<std::uint32_t> indices;
 };
 
+/// The Marching Cubes triangle table: 256 cases x 16 edge indices, -1 terminated. The GPU
+/// Metaball Renderer's TriTable buffer (Shader SDK gpu-metaball) is uploaded from this.
+constexpr std::size_t kTriTableSize = 256 * 16;
+LIBERA_RUNTIME_CORE_API const int* TriTable();
+
+/// Vertex capacity of a GPU Metaball surface (its Vertices buffer and indirect draw), the same in every
+/// engine: 72 vertices per grid cell face of the clamped resolution, 49152..786432, whole triangles.
+constexpr std::uint32_t GpuVertexBudget(std::int32_t maxGridResolution) {
+    const std::uint32_t resolution = static_cast<std::uint32_t>(
+        maxGridResolution < 8 ? 8 : maxGridResolution > 96 ? 96 : maxGridResolution);
+    const std::uint32_t wanted = resolution * resolution * 72u;
+    const std::uint32_t clamped = wanted < 49152u ? 49152u : wanted > 786432u ? 786432u : wanted;
+    return clamped - clamped % 3u;
+}
+
 /// Evaluates the Wyvill metaball scalar field on a bounded 3D grid and extracts
 /// an iso-surface triangle mesh with central-difference normals and blended vertex colors.
-Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings);
+LIBERA_RUNTIME_CORE_API Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings);
 
 } // namespace liberafx::metaball

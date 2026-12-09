@@ -93,7 +93,8 @@ public static partial class CpuParticleCompilation
                     ProceduralMaterial = metaballMaterial.Procedural,
                     Materials = metaballMaterial.Materials.Length > 0 ? metaballMaterial.Materials : null,
                     Textures = metaballMaterial.Textures.Length > 0 ? metaballMaterial.Textures : null,
-                    Inputs = metaballMaterial.Inputs.Length > 0 ? metaballMaterial.Inputs : null
+                    Inputs = metaballMaterial.Inputs.Length > 0 ? metaballMaterial.Inputs : null,
+                    AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
                 };
             }
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
@@ -197,12 +198,21 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("maxGridResolution")] int MaxGridResolution)
     {
         [JsonIgnore] public Guid RendererId { get; init; }
+        /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
         [JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralMaterial { get; init; }
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+        /// <summary>The card's particle material links: rejected in <see cref="AddDraws"/> (the surface fuses many particles).</summary>
+        [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }
+
+    /// <summary>A Metaball Renderer's surface fuses many particles, so it has no particle whose values a material
+    /// link could read; the Render Graph's Color output is what blends across the surface.</summary>
+    internal const string MetaballMaterialLinksUnsupported =
+        "Particle material links are not available on a Metaball Renderer: its surface fuses many particles. " +
+        "Clear the links and drive the surface through the Render Graph's Color output.";
 
     // The outer pin of a renderer input: the boundary node (Input Material / Input Model) wired to the port.
     private static string? InputPort(GraphNodeSnapshot system, Guid drawId, string port) =>
@@ -347,6 +357,8 @@ public static partial class CpuParticleCompilation
                 }
             }
         }
+        if (descriptors.Any(d => d is CpuParticleMetaballDescriptor { AttributeBindings.Count: > 0 }))
+            throw new InvalidDataException(MetaballMaterialLinksUnsupported);
         for (var index = 0; index < descriptors.Length; ++index)
         {
             if (descriptors[index] is not CpuParticleDrawDescriptor descriptor || descriptor.AttributeBindings.Count == 0) continue;
@@ -358,15 +370,21 @@ public static partial class CpuParticleCompilation
                 declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
         }
-        // Fluid 2D generated textures bound to a Model card's Engine Material: the runtime binds them to
-        // this renderer's material slots (the GPU payload gathers them as generatedDrawBindings).
-        var generated = descriptors.Any(d => d is CpuParticleModelDescriptor { MaterialNodeId: not null })
+        // Fluid 2D generated textures bound to a Model or Metaball card's Engine Material: the runtime binds
+        // them to this renderer's material slots (the GPU payload gathers them as generatedDrawBindings).
+        static (Guid NodeId, Guid MaterialId)? EngineMaterialCard(object descriptor) => descriptor switch
+        {
+            CpuParticleModelDescriptor { MaterialNodeId: { } model } item => (item.NodeId, model),
+            CpuParticleMetaballDescriptor { MaterialNodeId: { } metaball } item => (item.NodeId, metaball),
+            _ => null
+        };
+        var generated = descriptors.Any(d => EngineMaterialCard(d) is not null)
             ? GpuProgramDeliveryService.GeneratedDrawBindings(graph) : [];
         for (var index = 0; index < descriptors.Length && generated.Count != 0; ++index)
         {
-            if (descriptors[index] is not CpuParticleModelDescriptor { MaterialNodeId: { } materialId } model) continue;
-            var bindings = generated.Where(binding => binding.NodeId == materialId)
-                .Select(binding => binding with { NodeId = model.NodeId }).ToArray();
+            if (EngineMaterialCard(descriptors[index]) is not { } card) continue;
+            var bindings = generated.Where(binding => binding.NodeId == card.MaterialId)
+                .Select(binding => binding with { NodeId = card.NodeId }).ToArray();
             if (bindings.Length != 0)
                 draws![index]!["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
