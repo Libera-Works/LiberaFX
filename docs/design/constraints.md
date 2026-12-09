@@ -1,0 +1,99 @@
+# Constraint System (#108)
+
+Status: design and stage 1 plan, 2026-12-10. Stage 1 is being implemented.
+
+## Goal
+
+Particles that keep structure: ropes, chains, cloth, soft blobs, hair, tethers. The effect declares *what must hold* (a distance, a pin, a bend); a **Solver** enforces it inside the particle simulation. LIBERA FX is not becoming a physics engine: constraints are a particle feature, cheap, CPU and GPU with the same meaning.
+
+## Model
+
+| Part | Responsibility | Stage 1 |
+|---|---|---|
+| **Constraint Definition** | the condition: Distance, Bend, Pin, (later Collision, Shape, Goal, Separation) | Distance, Bend (as a distance two links away), Pin |
+| **Binding** | which elements: particle ↔ particle links, particle ↔ anchor | links built from particle spawn order (Chain, Grid) |
+| **Parameters** | rest length, compliance (inverse stiffness), damping, break stretch | constants; rest length captured automatically |
+| **Solver** | the algorithm | XPBD, Jacobi (order-independent), owner-side |
+| **Scheduling** | where in the step, substeps, iterations | after the Update stage, before render; substeps × iterations |
+| **Lifecycle** | create, break, partner died | links created lazily; broken for good; a dead partner unbinds |
+
+Topology describes *relations*; constraints are *conditions on relations*; the Solver *enforces* them. They stay independent: a constraint link is not a ribbon, and a ribbon does not imply a constraint. (A later stage lets a Topology rule supply links and lets Ribbon Draw draw constraint links.)
+
+## Element identity (the Topology element ID / state contract)
+
+Constraints must survive reordering, compaction and rebuilds, so they never refer to storage positions.
+
+- **A link names its partner by the partner's spawn id** (the per-system, monotonically increasing particle id; `particleId` on CPU, the spawn index on GPU). Ids are never reused within a system's lifetime (pool reuse starts a new identity scope, as the topology snapshot already requires).
+- **Per-link state lives on the owner particle**: the rest length (captured the first time both ends are alive) and the broken flag. Nothing is stored per pair outside the particles, so there is no global constraint table to rebuild.
+- **Resolving an id**:
+  - **CPU:** an id → slot map rebuilt once per step (sorted ids or a hash; O(n)).
+  - **GPU:** particles keep their slot for life (ring allocation: spawn index mod capacity). A link stores the partner's slot and spawn id; the solver checks the id at that slot, so a recycled slot is detected and the link unbinds. No lookup table is needed.
+- **Partner gone** (died, or slot recycled): the link is ignored from then on (it does not re-bind to another particle).
+
+This contract is what later Topology feedback (T3 per-particle outputs) and Topology-supplied links will use.
+
+## Binding in stage 1: link patterns from spawn order
+
+A **Constraint Links** setting on the particle system decides each particle's partners from spawn ids (`id` = this particle's spawn id, counted from the burst or stream start):
+
+| Pattern | Partners | Use |
+|---|---|---|
+| **Chain** | id − 1 and id + 1 (segment length = `count` per strand, so strands do not join) | rope, chain, hair, tail |
+| **Grid** | id ± 1 within a row of `width`, id ± width | cloth, flag, net |
+| **Bend** (option on both) | additionally id ± 2 (and ± 2·width on Grid) as weaker distance links | resists folding |
+
+At most 8 links a particle (Grid with bend: 4 + 4). Links are symmetric by construction (both ends hold each other), so the owner-side solver enforces each link fully.
+
+## Pin
+
+A particle's **inverse mass** (`InvMass`, default 1) scales how much it moves; 0 pins it in place (it still follows its own Update, so a pinned particle can be animated). Stage 1 sets it in Spawn (e.g. the first row of a grid: `InvMass = index < width ? 0 : 1`). Later: pin to Home / Target (#99) with a compliance.
+
+## Solver: XPBD, Jacobi, owner-side
+
+Per step, with `dt` the step time, `S` substeps, `N` iterations:
+
+1. The Update stage runs as today (forces, velocity, position: `x = x0 + v dt`). The solver keeps `x0`, the position at the start of the step (`PrevPosition`, written automatically before Update).
+2. For each substep (`h = dt / S`), for each iteration:
+   - every particle i, for each live link (i, j) with rest length r and compliance α:
+     - `d = x_i − x_j`, `C = |d| − r`
+     - `Δx_i = − (w_i / (w_i + w_j + α / h²)) · C · d/|d|`
+   - the corrections are averaged (`/ links that moved`) and scaled by the relaxation `ω` (default 1); positions update **after** all particles computed theirs (Jacobi: double-buffered positions), so the result does not depend on particle order — CPU and GPU agree.
+3. Velocity becomes `(x − x0) / dt`, then damping: `v *= (1 − damping)`.
+4. Break: if `|d| > r · breakStretch` (breakStretch > 1; 0 = never), the owner marks the link broken. Because both ends evaluate the same symmetric link with the same positions, both break it in the same iteration.
+
+Notes:
+- Substeps re-run the prediction with `h`; stage 1 implements substeps by dividing the step and repeating Update-free solve iterations (the Update stage still runs once per step). Full substepped integration is a later option.
+- `α = compliance` (m/N): 0 = rigid. Bend links use their own compliance.
+- Degenerate `|d| = 0`: skipped.
+
+## Scheduling
+
+- The solver runs once per system per step, after Update and before the step's death/ribbon capture, so renderers and topology see constrained positions.
+- One solver per system in stage 1. Several systems are independent. Cross-system links are out of scope.
+- Determinism: Jacobi with fixed iteration counts and per-link math in a fixed order per particle is deterministic on CPU; on GPU it is deterministic as long as each thread only writes its own particle (it does).
+
+## Authoring (stage 1)
+
+- **CPU particles**: a **Constraint Solver** node (signal node in the Update chain, after the last Update node). Parameters: pattern (Chain / Grid), `count` (Chain strand length) or `width` (Grid row), bend (on/off), `iterations` 1–32, `substeps` 1–8, `compliance`, `bendCompliance`, `damping` 0–1, `breakStretch` (0 = off). Input pin `invMass` is read from the particle (written in Spawn through Attributes Output's advanced pin `invMass`).
+- **GPU particles**: a **Constraints** section on the program (the same parameters), since the solve is its own kernel pass, not an op inside Update.
+- Rest length: captured automatically. (Later: from an attribute.)
+
+## Package and runtime
+
+- CPU: a solver block on the system (pattern, sizes, counts, float parameters) and three reserved custom channels (`PrevPosition` 3, `InvMass` 1) plus per-link state (8 rest lengths; a negative value = not captured yet, NaN-free sentinel −2 = broken). Prerelease: the CPU package version stays as is (versions stay 1 until RC; see the version policy).
+- GPU: a constraint kernel in the program metadata (iterations, substeps, parameters) and extra per-particle storage (prev position, inverse mass, link rest lengths). The interpreter gets a solve entry point dispatched `S × N` times with ping-pong positions, written in the Shader SDK (`GpuConstraint` module) and wired in Unreal, Godot and Unity.
+
+## Later stages
+
+1. Topology-supplied links (Custom Topology "Link To", Nearest) using the identity contract above; Ribbon Draw of constraint links.
+2. Pin to Home / Target (#99) with compliance; attachment to a Point Set location (#103).
+3. Collision: SDF (#111), Scene Depth, planes; self-separation via the shared neighbour search.
+4. Shape matching (soft bodies), angle constraints, tether (max distance only).
+5. Signals: a link broke, a constraint reached rest.
+6. Budget: iterations and substeps from Scalability (#109).
+
+## Diagnostics
+
+- Unsupported combinations are compile errors (for example Grid without a width, more than 8 links).
+- The editor shows the solver cost (particles × links × iterations × substeps).
+- NaN guard: a particle whose position becomes non-finite drops its corrections for that step.
