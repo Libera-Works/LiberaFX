@@ -45,6 +45,15 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[4. Read Afterimage Gate](afterimage-gate.md)
+{: .doc-card-title}
+
+Walk through a multi-stage sample combining Signals, Spawnables, and particle trails.
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## Create Effects (Artists & Designers)
@@ -82,7 +91,7 @@ Reuse parts of a graph and spawn independent instances such as bursts.
 [CPU Particles](cpu-particles.md)
 {: .doc-card-title}
 
-Author Emission, Spawn, Update and Topology graphs, and draw particles with sprite, model and ribbon renderers.
+Build particle emitters and draw them as sprites, 3D models, metaballs, or ribbons.
 {: .doc-card-desc}
 
 </div>
@@ -91,7 +100,7 @@ Author Emission, Spawn, Update and Topology graphs, and draw particles with spri
 [GPU Particles](gpu-particles.md)
 {: .doc-card-title}
 
-Simulate large particle counts on the GPU with typed kernels, Noise, Ease and emitter shapes.
+Simulate high-count particles on the GPU with shapes, noise, easing, and metaballs or models.
 {: .doc-card-desc}
 
 </div>
@@ -100,7 +109,7 @@ Simulate large particle counts on the GPU with typed kernels, Noise, Ease and em
 [Direct Draw](direct-draw.md)
 {: .doc-card-title}
 
-Draw one sprite, model or ribbon without a particle system.
+Place a single sprite, 3D model, metaball, or ribbon without spawning particles.
 {: .doc-card-desc}
 
 </div>
@@ -118,7 +127,7 @@ Cut an atlas into frames, layer parts and play them on each particle.
 [Point Sets](point-sets.md)
 {: .doc-card-title}
 
-Emit from the points of a procedural, engine or skeletal mesh, a curve or spline, another particle system or a topology, and feed the same points to Fields and Topologies.
+Spawn particles or drive Fields from meshes, splines, curves, or other particle systems.
 {: .doc-card-desc}
 
 </div>
@@ -145,7 +154,7 @@ Join particles into trails, chains, webs and paths, and draw them as ribbons.
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 
-Decide position, facing, size and color per particle and per view for every renderer.
+Control per-particle position, facing, size, radius, and color for each camera view.
 {: .doc-card-desc}
 
 </div>
@@ -181,7 +190,7 @@ Fluids and flow-map textures that an effect makes and its own GPU particles read
 [World Fields](fields.md)
 {: .doc-card-title}
 
-Let effects react to each other through tags, and build Fields of their own: Composite, Procedural (curl noise, gradients), Derived (around ribbons and lines) and Simulation (moving air).
+Make effects react to each other with tagged velocity, density, noise, or curve fields.
 {: .doc-card-desc}
 
 </div>
@@ -228,6 +237,15 @@ Interpolation, remapping, and all 31 easing curves across CPU and GPU.
 </div>
 <div class="doc-card" markdown="1">
 
+[Rotation & Random](quaternion-random.md)
+{: .doc-card-title}
+
+Quaternion rotation math and deterministic, seed-based random nodes.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Glossary](glossary.md)
 {: .doc-card-title}
 
@@ -263,7 +281,16 @@ Send values and Signals between the game and an effect.
 [SDK & Runtime Reference](engine-integration.md)
 {: .doc-card-title}
 
-Native ABI, coordinate systems, resource bindings, and engine-specific limits.
+Native ABI, coordinate systems, resource bindings, and runtime architecture.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Engine Differences](engine-differences.md)
+{: .doc-card-title}
+
+Feature parity table and known limits across Unreal Engine, Unity, and Godot.
 {: .doc-card-desc}
 
 </div>

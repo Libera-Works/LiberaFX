@@ -45,6 +45,15 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[4. 残像サンプルを読む](afterimage-gate.md)
+{: .doc-card-title}
+
+Signal・Spawnable・軌跡リボンを組み合わせた実例グラフの読み解き方。
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## エフェクトを作る（アーティスト・デザイナー向け）
@@ -82,7 +91,7 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 [CPU パーティクル](cpu-particles.md)
 {: .doc-card-title}
 
-Emission・生成・更新・Topology のグラフを組み、スプライト・モデル・リボンの描画でパーティクルを描きます。
+放出・生成・更新を組み、スプライト・モデル・メタボール・リボンで描画します。
 {: .doc-card-desc}
 
 </div>
@@ -91,7 +100,7 @@ Emission・生成・更新・Topology のグラフを組み、スプライト・
 [GPU パーティクル](gpu-particles.md)
 {: .doc-card-title}
 
-型付きカーネル・Noise・Ease・Emitter 形状で、大量のパーティクルを GPU で動かします。
+大量のパーティクルを GPU で動かし、スプライト・モデル・メタボール・リボンで描きます。
 {: .doc-card-desc}
 
 </div>
@@ -100,7 +109,7 @@ Emission・生成・更新・Topology のグラフを組み、スプライト・
 [1 つだけ描く（Direct Draw）](direct-draw.md)
 {: .doc-card-title}
 
-パーティクルなしで、スプライト・モデル・リボンを 1 つ描きます。
+パーティクルを使わず、スプライト・モデル・メタボール・リボンを 1 つ配置します。
 {: .doc-card-desc}
 
 </div>
@@ -118,7 +127,7 @@ Emission・生成・更新・Topology のグラフを組み、スプライト・
 [形から出す（Point Set）](point-sets.md)
 {: .doc-card-title}
 
-プロシージャル・エンジン・スケルタルのメッシュ、曲線・スプライン、別のパーティクルや Topology の点から出し、同じ点を Field や Topology でも使います。
+メッシュ・スプライン・曲線・別パーティクルの点群から放出し、Field や Topology にも流用します。
 {: .doc-card-desc}
 
 </div>
@@ -145,7 +154,7 @@ Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きま�
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 
-どの描画でも、パーティクルごと・ビューごとに位置・向き・大きさ・色を決めます。
+描画ごとに、各パーティクルの位置・向き・サイズ・半径・色をカメラ視点で決めます。
 {: .doc-card-desc}
 
 </div>
@@ -181,7 +190,7 @@ Field とつながる立体の煙・炎・格子の水。
 [World Field](fields.md)
 {: .doc-card-title}
 
-タグでエフェクト同士を反応させ、Field そのものも作ります。Composite（合成）、Procedural（カールノイズ・グラデーション）、Derived（リボン・線のまわり）、Simulation（動く空気）。
+タグ付きの速度場・密度場・ノイズ・カーブ場を作り、エフェクト同士を連動させます。
 {: .doc-card-desc}
 
 </div>
@@ -228,6 +237,15 @@ Field とつながる立体の煙・炎・格子の水。
 </div>
 <div class="doc-card" markdown="1">
 
+[回転・再現できる乱数](quaternion-random.md)
+{: .doc-card-title}
+
+クォータニオン回転演算と、シードで再現できる乱数ノード。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [用語集](glossary.md)
 {: .doc-card-title}
 
@@ -263,7 +281,16 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 [SDK・ランタイムの詳細](engine-integration.md)
 {: .doc-card-title}
 
-ネイティブ ABI・座標系変換・リソースバインディング・エンジン別制約。
+ネイティブ ABI・座標系変換・リソースバインディング・ランタイム構成。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[エンジンごとの違い](engine-differences.md)
+{: .doc-card-title}
+
+Unreal Engine・Unity・Godot 間の機能対応表と制約一覧。
 {: .doc-card-desc}
 
 </div>
