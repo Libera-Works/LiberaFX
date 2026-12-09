@@ -194,6 +194,7 @@ namespace LiberaFx.Unity
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
             ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextOperations;
+            LiberaGpuConstraintPasses nextConstraints = null;
             try
             {
                 nextSimulate = Instantiate(simulateSource);
@@ -231,6 +232,7 @@ namespace LiberaFx.Unity
                 nextTrace.SetData(new uint[1]);
                 nextOperations = Buffer(1, 64);
                 nextOperations.SetData(new uint[16]);
+                nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
                 nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad);
                 nextQuad = null;
@@ -239,6 +241,7 @@ namespace LiberaFx.Unity
             catch
             {
                 foreach (var buffer in created) buffer.Release();
+                nextConstraints?.Dispose();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
                 if (nextSimulate != null) DestroyOwnedObject(nextSimulate);
                 if (nextRender != null) DestroyOwnedObject(nextRender);
@@ -250,6 +253,7 @@ namespace LiberaFx.Unity
             resources = nextResources;
             simulate = nextSimulate; render = nextRender;
             simulateKernel = simulate.FindKernel("Simulate"); renderKernel = render.FindKernel("Render");
+            AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
             volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; operationsStandIn = nextOperations;
@@ -480,7 +484,7 @@ namespace LiberaFx.Unity
             BindSimulationFrame(state, deltaTime, elapsed, ref frame, emitterPosition, emitterRows);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
-            DispatchSimulation(state, spawnStart, spawnCount);
+            DispatchSimulation(state, deltaTime, spawnStart, spawnCount);
             BuildTopologies(state, elapsed);
             ReduceFieldSource(state);
             RuntimeExecuted = true;
@@ -530,6 +534,7 @@ namespace LiberaFx.Unity
             bool rejectSealForVerification=false)
         {
             ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, true);
+            RejectConstraintRecording();
             if (source == null || !ReferenceEquals(source.scopeEpoch, resources.scopeEpoch))
                 throw new InvalidOperationException("Inactive recording cannot cross particle scopes.");
             if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
@@ -558,7 +563,7 @@ namespace LiberaFx.Unity
                 pending.recordedTime = candidateTime;
                 pending.recordedEmitter = preparedEmitter ?? emitterTransform;
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 0);
-                DispatchSimulation(pending, spawnStart, spawnCount, false, true);
+                DispatchSimulation(pending, deltaTime, spawnStart, spawnCount, false, true);
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 1,rejectSealForVerification);
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 2);
                 if (!sourceLease.IsCurrent)
@@ -575,8 +580,9 @@ namespace LiberaFx.Unity
 
         // All simulation payload bindings come from the supplied owner. The
         // normal path supplies the active owner; inactive recording never selects it.
-        void DispatchSimulation(LiberaGpuParticleResources state, uint spawnStart, uint spawnCount, bool countDiagnostics = true,
-            bool traced = false)
+        // #108: with constraints, Begin runs between Spawn and Update and Solve x passes + Finish after Update.
+        void DispatchSimulation(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
+            bool countDiagnostics = true, bool traced = false)
         {
             if (state.executionTrace != null && !traced)
                 throw new InvalidOperationException("A traced candidate cannot be updated through the normal simulation path.");
@@ -601,8 +607,11 @@ namespace LiberaFx.Unity
                 simulate.SetInt(TraceCountId, 0);
                 simulate.SetInt(TracePassId, 0);
             }
+            var constraints = traced ? null : constraintPasses;
+            var spawnTotal = constraints != null ? AdvanceConstraintSpawnTotal(spawnStart, spawnCount) : 0u;
             for (var stage = 0; stage < 2; ++stage)
             {
+                if (stage == 1) constraints?.Begin(state.particles, state.custom, spawnTotal);
                 if (traced)
                 {
                     if (state.executionPasses == uint.MaxValue)
@@ -612,6 +621,7 @@ namespace LiberaFx.Unity
                 simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
                 simulate.Dispatch(simulateKernel, (program.capacity + 63) / 64, 1, 1);
                 if (countDiagnostics) DispatchCount++;
+                if (stage == 1) constraints?.Solve(state.particles, state.custom, spawnTotal, deltaTime);
             }
         }
 
@@ -717,6 +727,7 @@ namespace LiberaFx.Unity
             state.BeginMutation();
             state.particles.SetData(new LiberaGpuParticle[program.capacity]);
             billboardSubmission?.Clear();
+            constraintSpawnTotal = 0;
             cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
         }
         // Explicit diagnostics only; never called by the simulation or renderer.
@@ -783,6 +794,7 @@ namespace LiberaFx.Unity
             ReleaseFieldReadback();
             ReleaseModel();
             ReleaseMetaball();
+            ReleaseConstraints();
             ReleaseSprite();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.

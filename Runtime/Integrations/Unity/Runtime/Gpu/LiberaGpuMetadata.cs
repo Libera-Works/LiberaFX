@@ -98,6 +98,8 @@ namespace LiberaFx.Unity
         public LiberaGpuKernelMetadata[] kernels;
         public LiberaGpuFlowMetadata[] flow;
         public LiberaGpuResourceMetadata[] resources;
+        // #108: the GPU constraint solver after Update (LiberaGpuConstraints.cs); null after Validate when absent.
+        public LiberaGpuConstraintMetadata constraints;
 
         public const int MaxParticles = 1000000;
         public bool AuthoredSpawnRate => version == 3 || version >= 4 && hasSpawnRate;
@@ -124,6 +126,9 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("GPU capacity is invalid.");
             if ((ulong)capacity * (80UL + (uint)customFloatStride * 4UL) > 256UL * 1024 * 1024)
                 throw new ArgumentException("GPU particle and custom attribute buffers exceed the memory budget.");
+            // JsonUtility materializes an omitted section (all zero): absent means no solver.
+            if (constraints != null && constraints.IsEmpty) constraints = null;
+            constraints?.Validate(customFloatStride);
             if (string.IsNullOrEmpty(programId) || string.IsNullOrEmpty(contentHash) ||
                 kernels == null || flow == null || resources == null)
                 throw new ArgumentException("GPU metadata is missing required fields.");

@@ -129,6 +129,21 @@ budget is Core's GpuVertexBudget (LbMetaballMesher.h); triangles past it are
 dropped. Test: LiberaMetaballVerification.Run (LIBERAFX_METABALL_FIXTURE_DIR
 from the Tests --metaball-fixture command).
 
+Constraint System (#108 stage 1, docs/design/constraints.md): a program whose
+metadata has a "constraints" section (Chain or Grid links by spawn id, Pin by
+InvMass 0) runs the shader SDK kernels Resources/LiberaGpuConstraint.compute
+(Begin, Solve, Finish) around the Update dispatch of every step: Spawn, Begin,
+Update, Solve x (substeps x iterations), Finish, on the same particle and
+custom-data buffers, so Topology, Field readback and every renderer see the
+constrained positions. The solver state lives in hidden custom attributes; the
+runtime adds one 2 x capacity float4 scratch buffer and keeps the absolute
+spawn count (reset with the simulation). Invalid constraint metadata is
+rejected at configuration. Recorded (selected) GPU frames do not run the solver
+yet and refuse constraint programs. Test: LiberaGpuConstraintVerification.Run
+(LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES from the CommentImageSmokeTests
+--gpu-constraint-fixtures command; rope, cloth and break, read back after
+fixed 1/60 s steps; writes gpu-constraint-verification.txt beside Assets).
+
 Create a material using Libera/GPU Particle Billboard and enable GPU instancing.
 Add LiberaGpuParticleRuntime and assign the delivery JSON, material,
 and one Texture2D binding for every exported resource ID. FlowMap2D uses the
