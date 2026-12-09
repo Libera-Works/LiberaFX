@@ -13,6 +13,11 @@
   "inputPorts": [],
   "outputPorts": [
     { "id": "matrix", "name": "Camera Matrix", "displayNameKey": "Modules.CurrentCamera.Matrix", "portType": "Matrix" },
-    { "id": "valid", "name": "Valid", "displayNameKey": "Modules.CurrentCamera.Valid", "portType": "Float" }
+    { "id": "valid", "name": "Valid", "displayNameKey": "Modules.CurrentCamera.Valid", "portType": "Float" },
+    { "id": "projection", "name": "Projection", "displayNameKey": "Modules.CurrentCamera.Projection", "portType": "FloatX4" },
+    { "id": "cut", "name": "Cut", "displayNameKey": "Modules.CurrentCamera.Cut", "portType": "Float" }
+  ],
+  "parameters": [
+    { "id": "view", "name": "View", "displayNameKey": "Modules.CurrentCamera.View", "type": "string", "defaultValue": "Game" }
   ]
 }

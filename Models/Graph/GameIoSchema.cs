@@ -22,7 +22,27 @@ public static class GameIoSchema
     public const string CurrentCameraProperty = "__LFX_CAMERA";
     /// <summary>1 when the host supplied a camera for this frame, otherwise 0.</summary>
     public const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID";
+    /// <summary>Host camera projection (Float4: mode 0 perspective / 1 orthographic, FOV or height, aspect, near).</summary>
+    public const string CurrentCameraProjectionProperty = "__LFX_CAMERA_PROJECTION";
+    /// <summary>1 on the frame the host camera jumped (cut or teleport), otherwise 0.</summary>
+    public const string CurrentCameraCutProperty = "__LFX_CAMERA_CUT";
+    /// <summary>The view a Current Camera reads when it names none (#94 named views, docs/design/camera-views.md).</summary>
+    public const string DefaultCameraView = "Game";
     private static readonly GraphNodeKind CurrentCameraKind = new("CurrentCamera");
+
+    /// <summary>A view's reserved property name: the Game view uses the base name, others append ".View".</summary>
+    public static string CameraPropertyName(string baseName, string view) =>
+        view == DefaultCameraView ? baseName : baseName + "." + view;
+
+    /// <summary>The view a Current Camera node reads (validated: letters, digits, '_', 1..32).</summary>
+    public static string CameraView(GraphNodeSnapshot camera)
+    {
+        var value = camera.Parameters?.FirstOrDefault(item => item.Id == "view")?.Value;
+        var view = value is { ValueKind: JsonValueKind.String } text ? text.GetString()! : DefaultCameraView;
+        if (view.Length is 0 or > 32 || !view.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '_'))
+            throw new InvalidDataException($"Current Camera view '{view}' must be 1 to 32 letters, digits or '_'.");
+        return view;
+    }
     private const string TypeParameterId = "valueType";
     private const string NameParameterId = "name";
     private const string PropertyTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000001";
@@ -97,8 +117,7 @@ public static class GameIoSchema
         if (ports.Count == 0) return (graph, ports);
 
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
-        var camera = graph.Nodes.SingleOrDefault(node => node.Kind == CurrentCameraKind);
-        var valid = camera is null ? null : CameraValidNode(camera);
+        var cameras = graph.Nodes.Where(node => node.Kind == CurrentCameraKind).ToDictionary(node => node.Id);
 
         var loweredNodes = graph.Nodes.Select(node =>
         {
@@ -116,7 +135,7 @@ public static class GameIoSchema
                     PortCategory = GraphPortCategory.Parameter,
                     Parameters =
                     [
-                        new(NameParameterId, "string", JsonSerializer.SerializeToElement(CurrentCameraProperty)),
+                        new(NameParameterId, "string", JsonSerializer.SerializeToElement(CameraPropertyName(CurrentCameraProperty, CameraView(node)))),
                         new(TypeParameterId, PropertyTypeEnum, JsonSerializer.SerializeToElement(5))
                     ]
                 };
@@ -170,18 +189,23 @@ public static class GameIoSchema
                 targetKind == GraphNodeKind.OutputSignal ? "signal" : edge.TargetPortId;
             if (sourceKind == CurrentCameraKind)
             {
+                var camera = cameras[edge.SourceNodeId];
                 return edge.SourcePortId switch
                 {
                     "matrix" => edge with { SourcePortId = "value", TargetPortId = targetPort },
-                    "valid" => edge with { SourceNodeId = valid!.Id, SourcePortId = null, TargetPortId = targetPort },
+                    "valid" => edge with { SourceNodeId = CameraValidNode(camera).Id, SourcePortId = null, TargetPortId = targetPort },
+                    "projection" => edge with { SourceNodeId = CameraAuxNode(camera, "projection").Id, SourcePortId = null, TargetPortId = targetPort },
+                    "cut" => edge with { SourceNodeId = CameraAuxNode(camera, "cut").Id, SourcePortId = null, TargetPortId = targetPort },
                     _ => throw new InvalidDataException("Unknown Current Camera output.")
                 };
             }
             return edge with { SourcePortId = sourcePort, TargetPortId = targetPort };
         }).ToList();
-        if (valid is not null)
+        foreach (var camera in cameras.Values)
         {
-            loweredNodes.Add(valid);
+            loweredNodes.Add(CameraValidNode(camera));
+            loweredNodes.Add(CameraAuxNode(camera, "projection"));
+            loweredNodes.Add(CameraAuxNode(camera, "cut"));
         }
         return (new GraphSnapshot(loweredNodes, connections)
         {
@@ -197,6 +221,17 @@ public static class GameIoSchema
             camera.X, camera.Y, definition.PortType, definition.PortCategory);
     }
 
+    // Projection (Float4) and Cut (Float) are host-sampled values beside the camera Matrix, like Valid.
+    private static GraphNodeSnapshot CameraAuxNode(GraphNodeSnapshot camera, string role)
+    {
+        var typeName = role == "projection" ? "FloatX4" : "Float";
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.camera.v2:{camera.Id:D}:{role}"));
+        return new(new Guid(hash.AsSpan(0, 16)), definition.Kind, $"{camera.Name}: {role}", camera.X, camera.Y,
+            definition.PortType, definition.PortCategory,
+            Parameters: definition.Parameters.Select(item => new NodeParameterSnapshot(item.Id, item.Type, item.DefaultValue.Clone())).ToArray());
+    }
+
     private static IReadOnlyList<GameIoPort> CreatePorts(GraphSnapshot graph)
     {
         var ports = new List<GameIoPort>();
@@ -205,9 +240,10 @@ public static class GameIoSchema
         if (ownerMatrices > 1)
             throw new InvalidDataException("An effect can contain only one Owner Matrix node.");
         if (ownerMatrices == 1) names.Add("OwnerMatrix");
-        if (graph.Nodes.Count(node => node.Kind == CurrentCameraKind) > 1)
+        var views = graph.Nodes.Where(node => node.Kind == CurrentCameraKind).Select(CameraView).ToArray();
+        if (views.Length != views.Distinct(StringComparer.Ordinal).Count())
         {
-            throw new InvalidDataException("An effect can contain only one Current Camera node.");
+            throw new InvalidDataException("An effect can contain only one Current Camera node per view.");
         }
         foreach (var node in graph.Nodes.Where(node => IsNode(node.Kind)))
         {
@@ -218,8 +254,11 @@ public static class GameIoSchema
             }
             if (node.Kind == CurrentCameraKind)
             {
-                ports.Add(new(node.Id, CurrentCameraProperty, GameIoPortKind.InputProperty, 16, false));
-                ports.Add(new(CameraValidNode(node).Id, CurrentCameraValidProperty, GameIoPortKind.InputProperty, 1, false));
+                var view = CameraView(node);
+                ports.Add(new(node.Id, CameraPropertyName(CurrentCameraProperty, view), GameIoPortKind.InputProperty, 16, false));
+                ports.Add(new(CameraValidNode(node).Id, CameraPropertyName(CurrentCameraValidProperty, view), GameIoPortKind.InputProperty, 1, false));
+                ports.Add(new(CameraAuxNode(node, "projection").Id, CameraPropertyName(CurrentCameraProjectionProperty, view), GameIoPortKind.InputProperty, 4, false));
+                ports.Add(new(CameraAuxNode(node, "cut").Id, CameraPropertyName(CurrentCameraCutProperty, view), GameIoPortKind.InputProperty, 1, false));
                 continue;
             }
             var definition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
@@ -295,7 +334,7 @@ public static class GameIoSchema
         {
             throw new InvalidDataException("A Game I/O port name is not valid UTF-8.", ex);
         }
-        if (name is CurrentCameraProperty or CurrentCameraValidProperty)
+        if (name.StartsWith("__LFX_CAMERA", StringComparison.Ordinal))
         {
             throw new InvalidDataException("The Game I/O name is reserved for Current Camera.");
         }

@@ -1,4 +1,6 @@
 #pragma once
+#include <map>
+#include <string>
 
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbRuntimeResult.h"
@@ -7,6 +9,8 @@
 #include "LiberaFxGodotGpu.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/core/math.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -34,44 +38,85 @@ using godot::PackedByteArray;
 using godot::PackedFloat64Array;
 using godot::String;
 
-// Current Camera V2: the camera global transform (16 lanes, row-major,
-// column vectors) and a separate Valid flag. Shared with debug playback.
-inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
+// Named camera views (#94, docs/design/camera-views.md). Per view the package may declare the world transform
+// (16 lanes, row-major, column vectors), Valid, Projection (mode 0 perspective / 1 orthographic, vertical FOV in
+// radians or orthographic height in metres, aspect, near) and Cut. The Game view uses the base names; another view V
+// appends ".V". resolve(view) returns the camera or null; lastPositions (optional) gives Cut by distance.
+template <typename Resolve>
+inline Result publishLiberaCameraViews(SpawnableHost& host, Resolve&& resolve,
+    std::map<std::string, godot::Vector3>* lastPositions = nullptr, double cutDistance = 10)
 {
+    static const std::string prefix = "__LFX_CAMERA";
+    const auto metres = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
+    std::string sampled;
+    bool sampledOnce = false;
+    godot::Camera3D* camera = nullptr;
+    bool cut = false;
     for (const auto& port : host.package().gameIoPorts) {
-        const auto isMatrix = port.name == "__LFX_CAMERA";
-        const auto isValid = port.name == "__LFX_CAMERA_VALID";
-        if (!isMatrix && !isValid) {
-            continue;
-        }
-        if (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) ||
-            port.width != (isMatrix ? 16u : 1u)) {
+        if (port.name.compare(0, prefix.size(), prefix) != 0) continue;
+        const auto dot = port.name.find('.');
+        const auto base = port.name.substr(0, dot);
+        const auto view = dot == std::string::npos ? std::string("Game") : port.name.substr(dot + 1);
+        const auto width = base == prefix ? 16u : base == prefix + "_PROJECTION" ? 4u : 1u;
+        if (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) || port.width != width) {
             return Result::InvalidBinary;
         }
-        if (isValid) {
-            const auto valid = camera ? 1.0 : 0.0;
-            const auto result = host.setGameProperty(port.name.c_str(), &valid, 1);
-            if (result != Result::Ok) return result;
-            continue;
-        }
-        auto lanes = std::array<double, 16>{};
-        if (camera) {
-            const auto transform = camera->get_global_transform().orthonormalized();
-            for (auto row = 0; row < 3; ++row) {
-                for (auto column = 0; column < 3; ++column) {
-                    lanes[row * 4 + column] = transform.basis.rows[row][column];
+        if (!sampledOnce || view != sampled) {
+            sampledOnce = true;
+            sampled = view;
+            camera = resolve(view);
+            cut = false;
+            if (lastPositions) {
+                if (camera) {
+                    const auto position = camera->get_global_transform().origin;
+                    const auto last = lastPositions->find(view);
+                    cut = last != lastPositions->end() && (position - last->second).length() / metres > cutDistance;
+                    (*lastPositions)[view] = position;
+                } else {
+                    lastPositions->erase(view);
                 }
-                lanes[row * 4 + 3] = transform.origin[row];
             }
-            lanes[15] = 1;
-            const auto converted = convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false,
-                lanes.data(), lanes.size(), lanes.data());
-            if (converted != Result::Ok) return converted;
         }
-        const auto result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
+        auto result = Result::Ok;
+        if (base == prefix) {
+            auto lanes = std::array<double, 16>{};
+            if (camera) {
+                const auto transform = camera->get_global_transform().orthonormalized();
+                for (auto row = 0; row < 3; ++row) {
+                    for (auto column = 0; column < 3; ++column) {
+                        lanes[row * 4 + column] = transform.basis.rows[row][column];
+                    }
+                    lanes[row * 4 + 3] = transform.origin[row];
+                }
+                lanes[15] = 1;
+                const auto converted = convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false,
+                    lanes.data(), lanes.size(), lanes.data());
+                if (converted != Result::Ok) return converted;
+            }
+            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
+        } else if (base == prefix + "_PROJECTION") {
+            const auto orthographic = camera && camera->get_projection() == godot::Camera3D::PROJECTION_ORTHOGONAL;
+            auto aspect = 0.0;
+            if (camera && camera->get_viewport()) {
+                const auto size = camera->get_viewport()->get_visible_rect().size;
+                aspect = size.y > 0 ? size.x / size.y : 0.0;
+            }
+            const double values[4] = {orthographic ? 1.0 : 0.0,
+                !camera ? 0.0 : orthographic ? camera->get_size() / metres : godot::Math::deg_to_rad(camera->get_fov()),
+                aspect, camera ? camera->get_near() / metres : 0.0};
+            result = host.setGameProperty(port.name.c_str(), values, 4);
+        } else if (base == prefix + "_VALID" || base == prefix + "_CUT") {
+            const auto value = (base == prefix + "_VALID" ? camera != nullptr : cut) ? 1.0 : 0.0;
+            result = host.setGameProperty(port.name.c_str(), &value, 1);
+        }
         if (result != Result::Ok) return result;
     }
     return Result::Ok;
+}
+
+inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
+{
+    return publishLiberaCameraViews(host, [camera](const std::string& view) { return view == "Game" ? camera : nullptr; });
 }
 
 // Package-only debug player. Loading is separate from debugger attach:

@@ -281,6 +281,13 @@ public:
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
+    // #94 named camera views: "Game" is camera_path (or the viewport camera), "Menu" is menu_camera_path, other
+    // names come from set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
+    void set_menu_camera_path(const NodePath& path) { menuCameraPath_ = path; }
+    NodePath get_menu_camera_path() const { return menuCameraPath_; }
+    void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
+    double get_camera_cut_distance() const { return cameraCutDistance_; }
+    void set_camera_view(const String& view, const NodePath& camera);
 
     godot::Dictionary get_render_stats() const;
 
@@ -359,6 +366,10 @@ private:
     void report_drops(const liberafx::SpawnableHost& host);
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
+    NodePath menuCameraPath_;
+    double cameraCutDistance_ = 10;
+    std::map<std::string, NodePath> cameraViews_;
+    mutable std::map<std::string, godot::Vector3> lastViewPositions_;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;

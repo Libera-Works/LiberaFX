@@ -134,5 +134,8 @@
   "Modules.WorldGpuParticle.Description": "Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw Matrix so GPU particles spawn at the emitter and stay in world space.",
   "Modules.Inputs.WorldParticle": "Emitter Matrix (Matrix4x4, e.g. Owner Matrix).",
   "Modules.Outputs.WorldParticle": "None (renders particles directly in world space).",
-  "Modules.Units.InitialPosition": "Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors."
+  "Modules.Units.InitialPosition": "Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.",
+  "Modules.CurrentCamera.Projection": "Projection (mode, FOV or height, aspect, near)",
+  "Modules.CurrentCamera.Cut": "Cut",
+  "Modules.CurrentCamera.View": "View"
 }

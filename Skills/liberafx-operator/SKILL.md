@@ -114,6 +114,13 @@ Spawnable instance, use a **Spawn Input (Matrix)**. When an effect "does not
 move with the actor", check this wiring first. World Field reads/writes and
 topologies use each system's own Draw Matrix.
 
+**Current Camera** reads a camera by **View**: Game (player camera, default),
+Menu (the menu camera set on the component / player) or any name the game
+supplies (`SetCameraView` / `set_camera_view`). One Current Camera per view.
+Outputs: Camera Matrix, Valid, Projection (x 0 perspective / 1 orthographic,
+y FOV radians or ortho height m, z aspect, w near) and Cut (1 on a camera jump —
+use it to reset weather-style emitters). Names starting `__LFX_CAMERA` are reserved.
+
 ## Open and save without native dialogs
 
 Use the project tools rather than keyboard-driven Open/Save dialogs. Obtain

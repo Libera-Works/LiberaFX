@@ -149,6 +149,26 @@ public static class GameIoCompilationTests
             "Current Camera lowers to an ordinary Matrix input and a Valid value.");
         RequireInvalid(() => SpawnableGroupPackage.Compile(graph with { Nodes = [.. graph.Nodes, Node(camera.Kind)] }),
             "Current Camera cannot register two samplers.");
+        // #94 named views: every camera also declares Projection (4) and Cut (1); another view appends ".View".
+        Require(package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraProjectionProperty).Width == 4 &&
+                package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraCutProperty).Width == 1,
+            "Current Camera declares Projection and Cut.");
+        var menu = Node(camera.Kind, ("view", "Menu"));
+        var menuHeight = Node(GraphNodeKind.OutputProperty, ("name", "menuProjection"), ("valueType", 3));
+        var withMenu = graph with
+        {
+            Nodes = [.. graph.Nodes, menu, menuHeight],
+            Connections = [.. graph.Connections, new(menu.Id, menuHeight.Id, "value", "projection")]
+        };
+        var menuPorts = SpawnableGroupPackage.Compile(withMenu).GameIoPorts.Select(port => port.Name).ToHashSet();
+        Require(menuPorts.SetEquals(new[] { "__LFX_CAMERA", "__LFX_CAMERA_VALID", "__LFX_CAMERA_PROJECTION", "__LFX_CAMERA_CUT",
+                    "__LFX_CAMERA.Menu", "__LFX_CAMERA_VALID.Menu", "__LFX_CAMERA_PROJECTION.Menu", "__LFX_CAMERA_CUT.Menu",
+                    "cameraPosition", "cameraForward", "cameraValid", "menuProjection" }),
+            "A Menu camera beside the Game camera declares its own named view: " + string.Join(", ", menuPorts));
+        RequireInvalid(() => SpawnableGroupPackage.Compile(graph with { Nodes = [.. graph.Nodes, Node(camera.Kind, ("view", "Bad view!"))] }),
+            "A view name is letters, digits or '_'.");
+        RequireInvalid(() => SpawnableGroupPackage.Compile(graph with { Nodes = [.. graph.Nodes, Node(GraphNodeKind.InputProperty, ("name", "__LFX_CAMERA_CUT.X"), ("valueType", 0))] }),
+            "Camera property names are reserved.");
         var fixtureDirectory = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES");
         if (!string.IsNullOrEmpty(fixtureDirectory))
         {

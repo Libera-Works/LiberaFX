@@ -40,7 +40,7 @@
   "Matrix.Port.ZAxis": "Z Axis",
   "Matrix.Port.Translation": "Translation",
   "Modules.CurrentCamera.Matrix": "Camera Matrix",
-  "Modules.CurrentCamera.Help": "The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.",
+  "Modules.CurrentCamera.Help": "The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid, plus its Projection (x: 0 perspective or 1 orthographic, y: vertical FOV in radians or orthographic height, z: aspect, w: near) and Cut (1 on the frame the camera jumped). View picks which camera: Game (the player's) by default, Menu, or a name the game supplies. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.",
   "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
   "RenderGraph.Help.GpuSprite": "Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material wired to the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.",
   "RenderGraph.Output.XAxis": "X Axis",
