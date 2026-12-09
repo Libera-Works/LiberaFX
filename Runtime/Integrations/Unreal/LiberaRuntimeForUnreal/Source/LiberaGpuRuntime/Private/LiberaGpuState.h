@@ -342,6 +342,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     float UnitsPerMetre = 1;
+    // #109: the tier + 1 of the last simulated frame (render thread), read by Render Graph dispatches.
+    uint32 QualityTier = 0;
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.

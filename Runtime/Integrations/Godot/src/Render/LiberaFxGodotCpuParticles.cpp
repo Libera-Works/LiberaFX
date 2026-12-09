@@ -337,6 +337,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         result = renderable.renderEvaluator->setView(view.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, draw.drawScale);
+        // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
+        if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;

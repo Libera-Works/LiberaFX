@@ -375,6 +375,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER(float, LiberaGpuRenderTime)
         SHADER_PARAMETER(float, LiberaGpuRenderSizeScale)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuRenderRows, [8])
+        SHADER_PARAMETER(uint32, LiberaGpuRenderQualityTier)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -393,6 +394,8 @@ struct FLiberaGpuRenderView
     float UnitsPerMetre = 1;
     float SizeScale = 1;
     float Time = 0;
+    // #109: the render-graph QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
+    uint32 QualityTier = 0;
 };
 
 /// Host camera (Unreal view) to the Render View matrix in effect space: columns Right, Up, Forward, Position.

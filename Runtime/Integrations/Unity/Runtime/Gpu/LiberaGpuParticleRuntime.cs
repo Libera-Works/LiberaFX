@@ -654,6 +654,8 @@ namespace LiberaFx.Unity
             render.SetFloat(TimeId, time);
             render.SetFloat(RenderSizeScaleId, sizeScale);
             render.SetVectorArray(RowsId, renderRows);
+            // #109: Scalability / Quality Tier in the Render Graph read the same tier + 1 as the simulation.
+            render.SetInt(QualityTierId, qualityTier);
             state.MarkSubmitted();
             render.Dispatch(renderKernel, (program.capacity + 63) / 64, 1, 1);
             return true;

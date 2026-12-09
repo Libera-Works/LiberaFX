@@ -142,6 +142,7 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     render.UnitsPerMetre = UnitsPerMetre;
     render.SizeScale = step.SizeScale;
     render.Time = time;
+    render.QualityTier = QualityTier;
     return render;
 }
 

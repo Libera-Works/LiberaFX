@@ -958,6 +958,8 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     {
         putFloat(data + 16 + index * 4, emitter.renderRows[index]);
     }
+    // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
+    putWord(data + 144, emitter.qualityTier);
     if (device.buffer_update(resourceOwner.renderParameters, 0, renderParameterBytes, parameters) != OK)
     {
         return false;

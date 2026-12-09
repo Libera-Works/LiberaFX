@@ -718,6 +718,8 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
               return static_cast<LiberaResult>(result);
           })
         : ribbon_adapter::ReadParticles{};
+    // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
+    geometry_.setQuality(host.hostQuality());
     const auto result = geometry_.update(definition_, history, read, time,
         static_cast<float>(localCamera.x), static_cast<float>(localCamera.y), static_cast<float>(localCamera.z),
         readParticles);

@@ -78,9 +78,17 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
-                public NativeResult SetHostQuality(HostQualitySnapshot snapshot) =>
-                    Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,
+                // #109: the last snapshot the host accepted (Unprovided before the first). CPU Render Graphs read it so
+                // Scalability / Quality Tier follow the same tier as the simulation (LiberaFxRenderGraph.SetQuality).
+                internal HostQualitySnapshot HostQuality { get; private set; }
+
+                public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
+                {
+                    var result = Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,
                         (byte)snapshot.Tier, (byte)snapshot.Source, snapshot.FrameSerial);
+                    if (result == NativeResult.Ok) HostQuality = snapshot;
+                    return result;
+                }
 
                 public NativeResult DispatchSignal(string nodeGuid)
                 {

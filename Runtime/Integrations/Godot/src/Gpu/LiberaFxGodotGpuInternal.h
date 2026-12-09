@@ -322,7 +322,7 @@ struct EmitterFrame {
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
-    std::uint32_t qualityTier = 0;
+    std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

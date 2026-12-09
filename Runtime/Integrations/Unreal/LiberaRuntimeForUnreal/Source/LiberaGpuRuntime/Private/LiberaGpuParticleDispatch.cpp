@@ -16,6 +16,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         UE_LOG(LogTemp, Error, TEXT("Cannot mutate an evidence-bearing Libera GPU candidate through legacy dispatch."));
         return false;
     }
+    // #109: Render Graphs of this state follow the tier of the frame being simulated.
+    QualityTier = frame.QualityTier;
     if (!copySource)
     {
         // Direct legacy dispatches (including private verification) mutate

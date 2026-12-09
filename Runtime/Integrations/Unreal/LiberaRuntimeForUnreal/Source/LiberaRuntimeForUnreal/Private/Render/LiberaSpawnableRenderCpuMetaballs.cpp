@@ -249,6 +249,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
             return Fail(TEXT("Invalid CPU metaball Render View."));
     }
     if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU metaball Render View."));
+    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU metaball quality tier."));
 
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());

@@ -202,6 +202,7 @@ namespace LiberaFx.Unity
             var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(LiberaGpuParticleRuntime.RenderView(cam, effectToWorld));
+            renderGraph.SetQuality(host.HostQuality);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             var stride = renderGraph.Stride;
             var instanceCount = checked(total * parts);

@@ -473,7 +473,7 @@ namespace LiberaFx.Unity
                 }
                 var knownOp = op <= 36 || op == 42 || op == 43;
                 if (!knownOp || !references || type > 6 || op != 18 && dst >= registers ||
-                    op == 1 && aux > 11 || op == 2 && aux != 1 && (aux < 13 || aux > 21) ||
+                    op == 1 && aux > 11 || op == 2 && aux != 1 && (aux < 13 || aux > 22) ||
                     op == 18 && aux + Lanes(type) > graph.stride)
                     throw new NotSupportedException("GPU Render Graph packet contains an unsupported instruction.");
                 if (op == 18) ++writes;
