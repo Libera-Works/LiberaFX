@@ -2,29 +2,43 @@
 title: Render Graph
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Particle topology & ribbons](particle-topology.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Particle topology & ribbons](particle-topology.md)
 
 # Render Graph
 
-Every renderer owns a **Render Graph**: a small, pure graph that decides how each
-particle is drawn **for each view**. The simulation runs once; the Render Graph
-is evaluated per *renderer × view × particle* by the engine while it draws.
-Billboards that face several cameras (split screen, scene captures, editor
-viewports) or face something other than a camera are therefore ordinary graph
-edits, not renderer options.
+Sprite and Model renderers each own a **Render Graph**: a small, pure graph that
+decides where and how each particle is drawn. The simulation runs once; the
+engine evaluates the Render Graph for every drawn particle while it draws, using
+the camera it draws for. A billboard that faces the camera, a streak stretched
+along the velocity or a model turned to face something are therefore ordinary
+graph edits, not renderer options.
+
+A Render Graph only reads values. It cannot change the simulation, and a
+renderer without one is invalid: there is no built-in fallback.
 
 ## Opening and editing
 
-Click a renderer card in the CPU particle Flow, or **Edit Graph** on a
-GPU **RenderSprite** card. The card opens the renderer's
-Render Graph in the normal node editor, with breadcrumbs, Undo and copy/paste.
-A new renderer starts with a default graph that reproduces a camera-facing
-Sprite billboard:
+* **CPU Particle**: in the particle's Flow, choose **Edit Graph** on a
+  **CPU Sprite Renderer** or **CPU Model Renderer** card.
+* **GPU Particle**: choose **Edit Graph** on a **GPU Sprite Renderer** or
+  **GPU Model Renderer** card.
 
-`Render View → Matrix Axes → (X Axis, Y Axis) → Render Output (Right, Up)`
+The Render Graph opens in the normal node editor, with breadcrumbs, Undo and
+copy/paste. A new renderer starts with a default graph:
 
-The graph is saved with the project and compiled into the package. A renderer
-without a Render Graph is invalid; there is no fallback behaviour.
+* Sprite: a camera-facing billboard,
+  `Render View → Matrix Axes → (X Axis, Y Axis) → Render Output (Right, Up)`,
+  with Position, Size and Color wired from **Render Particle**.
+* CPU Model: the model's axes follow the **Draw Matrix**
+  (`Render Context → Matrix Axes → Render Output (X/Y/Z Axis)`).
+  GPU Model: unconnected axes, so the model keeps its own orientation.
+
+The graph is saved with the project and compiled into the package.
+
+**Ribbon renderers** inside a CPU or GPU Particle draw a ◆ topology and have no
+Render Graph to edit; their look is set in the Inspector (see
+[Particle topology & ribbons](particle-topology.md)). The Ribbon card of a
+**Direct Draw** does have one; see [Ribbon contract](#ribbon-contract-direct-draw).
 
 ## Context nodes
 
@@ -32,15 +46,16 @@ These nodes are available only inside a Render Graph.
 
 | Node | Outputs | Notes |
 |---|---|---|
-| **Render View** | View Matrix | Camera of the view being drawn, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | Read-only. Position and Velocity are in world effect space; Size includes the draw scale. Seed is a stable 0–1 value derived from ID. |
-| **Render Particle Custom** | Value | One CPU custom attribute slot (select **Slot**). |
+| **Render View** | View Matrix | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. |
+| **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |
-| **Render Output** | — | Created with the renderer; one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. |
+| **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. |
 
 All other value nodes (math, vectors, matrices, noise, curves, Graph Groups)
-can be used. Nodes with Signals, Game I/O, lifecycle nodes, particle stages and
-simulation containers are rejected: drawing never changes simulation state.
+can be used on CPU. Nodes with Signals, Game I/O, lifecycle nodes, particle
+stages and simulation containers are rejected: drawing never changes
+simulation state.
 
 ## Sprite contract
 
@@ -55,53 +70,90 @@ simulation containers are rejected: drawing never changes simulation state.
 Spaces tell the engine how to convert each value to its own coordinates and
 units: positions are transformed, directions only rotated, lengths scaled.
 
+## Model contract
+
+Used by **CPU Model Renderer** and **GPU Model Renderer**.
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Particle Position |
+| X Axis | Vector3 | Direction | (1, 0, 0) |
+| Y Axis | Vector3 | Direction | (0, 1, 0) |
+| Z Axis | Vector3 | Direction | (0, 0, 1) |
+| Scale | Vector3 | — | (1, 1, 1) |
+| Color | Color | — | Particle Color |
+
+The axes turn the model; Scale multiplies it. Color reaches the model's
+material as per-instance custom data: Unreal **PerInstanceCustomData 0–3**,
+Godot `INSTANCE_CUSTOM`, Unity `_LiberaCustomData` for CPU models and
+`LiberaGpuModelCustomData()` (from `LiberaGpuModel.hlsl`) for GPU models.
+A material that does not read it ignores the color.
+
+## Ribbon contract (Direct Draw)
+
+A Direct Draw's Ribbon card evaluates its Render Graph for each point of its
+point list or position history.
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Point position |
+| Size (X = width) | Vector2 | Length | Point size |
+| Color | Color | — | Point color |
+
 ## Examples
 
-* **Camera-facing billboard** — the default graph.
+* **Camera-facing billboard** — the default Sprite graph.
 * **Face a fixed direction** — leave Right/Up unconnected, or connect
   constants.
 * **Velocity-aligned streak** — connect a normalized Velocity to Up and the
   cross product of Up and the view's Forward axis to Right.
 * **Per-particle colour fade** — multiply Color by a curve of Normalized Age.
+* **Model pointing along its motion** — build the model's axes from the
+  normalized Velocity (for example with Cross against a fixed up vector).
 
 ## GPU particles
 
-Each GPU **RenderSprite** step owns a **GPU Sprite** or **GPU Sprite Animation**
-renderer node (matching the CPU Sprite and Sprite Animation renderers) with the same
-Sprite contract and the same default graph. Switching between the two keeps the graph. It is created and removed with the
-flow step; it cannot be placed by hand. The graph is compiled to a small
-Render-stage GPU program that the engine evaluates on the GPU once per view,
-then the sprite quads are built from its outputs. Simulation never runs twice.
+Each Sprite or Model renderer step of a GPU Particle owns a **GPU Sprite
+Renderer** or **GPU Model Renderer** node with the Sprite or Model contract.
+The node is created and removed with the renderer card; it cannot be placed by
+hand. The graph is compiled to a small GPU program that the engine runs on the
+GPU before drawing; the simulation never runs twice.
 
 Differences from the CPU Render Graph:
 
 * **Render Particle** offers Position, Local Position, Velocity, Color, Size,
-  Age, Life, Normalized Age and Seed. **ID** is not available on GPU.
-* **Render Particle Custom** reads GPU custom slots 0–2.
-* Supported nodes: arithmetic, Min/Max/Clamp, Lerp, Mad, trigonometry, Abs,
-  Floor/Ceil/Round/Fraction/Sign/Modulo, Pow/Sqrt/Exp/Log, Saturate, vector
-  compose/break/convert, Normalize, Length, Dot, Cross, Matrix Axes, Time and
-  constants. Other nodes are reported as compile errors.
-* Ribbon renderers do not have a Render Graph yet.
+  Age, Life, Normalized Age and Seed. **ID** is not available on GPU; use Seed
+  for a stable per-particle value.
+* **Render Particle Custom** reads the GPU custom slots 0–2 (Custom0–Custom2).
+* Supported nodes: constants and Time; Add, Subtract, Multiply, Divide, Min,
+  Max, Clamp, Lerp, Mad; Sin, Cos, Tan, Abs, Floor, Ceil, Round, Fraction,
+  Sign, Modulo, Pow, Sqrt, Exp, Exp2, Log, Log10, Saturate; degree/radian
+  conversion, PI and 2 PI; vector compose, break and convert, Normalize,
+  Length, Dot, Cross; Matrix Axes and the context nodes. Other nodes are
+  reported as compile errors.
 
 ## Camera Matrix in simulation graphs
 
 **Current Camera** outputs **Camera Matrix** and **Valid**. Use **Matrix Axes**
 (or Decompose Transform) to read its Translation and axes. Current Camera is
-one game-supplied camera for simulation logic; per-view drawing should use
+one game-supplied camera for simulation logic; drawing should use
 **Render View** inside the Render Graph.
 
 ## Engine support
 
-| Engine | Status |
+All three engines evaluate Render Graphs for CPU and GPU Sprite and Model
+renderers.
+
+| Engine | Camera used for Render View |
 |---|---|
-| Unreal Engine 5.7+ | Implemented for CPU sprites (evaluated per view in the scene proxy) and GPU sprites (evaluated per view by a compute pass before drawing), so each camera, scene capture and editor viewport gets its own orientation. |
-| Unity, Godot | Not implemented yet. Packages that use Render Graph renderers are rejected by these runtimes. |
+| Unreal Engine | GPU renderers: every view being rendered (each camera, scene capture and editor viewport). CPU renderers: one render camera — the effect component's **Effect Camera Override**, else the player camera, else the active level editor viewport. |
+| Unity | CPU renderers: the renderer's billboard camera, else `Camera.main`. GPU renderers: each camera that renders the effect (only the assigned camera when one is set). |
+| Godot | The viewport's active `Camera3D`. |
 
-In Unreal, Render Graph sprites are a dynamic mesh built per view. A custom
-CPU Sprite material receives the particle colour as **Vertex Color** (UV0 is
-the sprite UV); see the Unreal `USAGE.txt` for the full material contract.
+When several cameras draw at the same time (split screen, scene captures),
+only GPU renderers in Unreal and Unity give each camera its own orientation.
+CPU renderers, and all renderers in Godot, face the one camera listed above.
 
-Extension point: future renderers declare their own Render Output contract and
-automatically get an editable Render Graph. Topology and Field reads are
-planned as additional context nodes.
+Sprite materials receive the Render Graph color and the flipbook values as
+per-instance custom data. See [Animate particle textures](sprite-animation.md)
+and the engine adapter's `USAGE.txt` for the material contract.

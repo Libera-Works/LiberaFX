@@ -20,14 +20,14 @@ public sealed class AssetMcpTools
         Guid.TryParseExact(clientId, "D", out var id) && id != Guid.Empty ? id : throw new McpException("Invalid clientId.");
 
     [McpServerTool(Name = "libera_assets_search", ReadOnly = true, OpenWorld = false)]
-    [Description("Search the selected Unreal editor's asset registry with pagination. Classes: model, texture, material. Includes Libera-only tags, semantic usage and atlas metadata; use these to select fire/flash/impact hitmark textures rather than guessing from filenames.")]
+    [Description("Search the selected engine editor's assets with pagination (peers that advertise the assets capability, such as Unreal and Godot). Classes: model, texture, material. Includes Libera-only tags, semantic usage and atlas metadata; use these to select fire/flash/impact hitmark textures rather than guessing from filenames.")]
     public static async Task<string> Search(PreviewAssetStore assets, AssetMetadataStore metadata,
         [Description("Search text; empty lists all matching classes.")] string query = "",
         [Description("model, texture, material, or empty for all classes.")] string assetClass = "",
         [Description("Zero-based page offset.")] int offset = 0,
         [Description("Maximum assets on this page.")] int limit = 32,
         [Description("Optional editor peer GUID from libera_preview_clients.")] string? clientId = null,
-        [Description("Optional engine folder, including descendants, e.g. /Game/VFX. Empty searches all permitted folders; tags are not required.")] string folder = "")
+        [Description("Optional engine folder, including descendants, e.g. /Game/VFX or res://vfx. Empty searches all permitted folders; tags are not required.")] string folder = "")
     {
         var page = await assets.CatalogAsync(query, assetClass, offset, limit, Peer(clientId), folder: folder);
         return Json(new { page.Total, page.Offset, assets = page.Assets.Select(asset => new
@@ -35,7 +35,7 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_asset_folders", ReadOnly = true, OpenWorld = false)]
-    [Description("Browse immediate child folders in a connected Unreal editor without loading asset objects. Empty folder lists /Game and /Engine. Results are paged; use a chosen path as libera_assets_search folder.")]
+    [Description("Browse immediate child folders in a connected engine editor without loading asset objects. Empty folder lists the engine's roots (for example /Game and /Engine in Unreal, res:// in Godot). Results are paged; use a chosen path as libera_assets_search folder.")]
     public static async Task<string> Folders(PreviewAssetStore assets,
         [Description("Engine folder, e.g. /Game/VFX, or empty for roots.")] string folder = "",
         [Description("Zero-based folder page offset.")] int offset = 0,
@@ -200,12 +200,16 @@ public sealed class AssetMcpTools
         });
 
     [McpServerTool(Name = "libera_create_particle_sample", Destructive = false, OpenWorld = false)]
-    [Description("Append an editable CPU/GPU particle, Fluid2D or Fluid3D sample (one undoable edit, plus one for its World Field / World Topology / Attribute graphs). Paste it at the root graph. No imported assets or hand-written GPU JSON needed. Styles: CpuRadial, CpuFountain, CpuMeshSurface, CpuParticlePoints, CpuPointSetField, CpuPointSetTopology, CpuPointSetFieldTopology, CpuRibbonGlow, CpuTopologyRibbons, Fireworks, GpuCurl100k, GpuCurlTurbulence, GpuFluidVelocity, FluidSmoke, FluidInk, FluidWater, FluidShallowWater, FluidFire, Fluid3DSmoke, Fluid3DFire, Fluid3DWater, Fluid3DParticles, Fluid3DWorldField. All source graphs use X-right/Y-up/Z-forward and metres. GPU/fluid visibility requires a connected supported GPU host; capacity is not live count.")]
+    [Description("Append an editable CPU/GPU particle, Fluid2D or Fluid3D sample (one undoable edit, plus one for its World Field / World Topology / Attribute graphs). Paste it at the root graph. No imported assets or hand-written GPU JSON needed. Styles: CpuRadial, CpuFountain, CpuMeshSurface, CpuParticlePoints, CpuPointSetField, CpuPointSetTopology, CpuPointSetFieldTopology, CpuRibbonGlow, CpuTopologyRibbons, Fireworks, AkiraField, FieldExplosion, FieldPlasmaBall, GpuCurl100k, GpuCurlTurbulence, GpuFluidVelocity, FluidSmoke, FluidInk, FluidWater, FluidShallowWater, FluidFire, FluidWind, Fluid3DSmoke, Fluid3DFire, Fluid3DWater, Fluid3DParticles, Fluid3DWorldField and others; an unknown style returns the full list of this editor. All source graphs use X-right/Y-up/Z-forward and metres. GPU/fluid visibility requires a connected supported GPU host; capacity is not live count.")]
     public static async Task<string> CreateParticleSample(ActiveGraphProvider graph, EditorPlayback playback,
         [Description("Exact sample style; use CpuFountain for the simple fountain starter.")] string style = "CpuFountain",
         [Description("Start playback with an appropriate timeline range.")] bool autoplay = false) =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (!ParticleSamples.Names.Contains(style, StringComparer.Ordinal))
+            {
+                throw new McpException("Unknown sample style. Styles: " + string.Join(", ", ParticleSamples.Names));
+            }
             var sample = ParticleSamples.Create(style);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
             graph.Graph.PasteDocument(sample, 40, 40);

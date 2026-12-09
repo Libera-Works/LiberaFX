@@ -6,12 +6,16 @@ title: GPU パーティクル制作
 
 # GPU パーティクル制作
 
-大量のパーティクルを動かすには **GPU Particle** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
+大量のパーティクルを動かすには **GPU パーティクル** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
 
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
-- **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Tab`、または右クリック **Add GPU node...**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
+- **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
-- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Ribbon のカードを選び、インスペクターで ◆ トポロジーを選びます。最初は何も選ばれていません。GPU のトレイルは最大 1,000,000 パーティクル、1 本あたり 1,024 点まで扱えます。
+- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Sprite・Model のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。Model のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターでエンジンのモデルとマテリアルを選べます。Render Graph の色は、インスタンスごとのカスタムデータとしてモデルのマテリアルに渡ります。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
+
+Flow の先頭には、このパーティクルが読める Field を一覧する **Local Field** カードもあります。[Local Field](local-field.md) を参照してください。
+
+メイングラフの **GPU パーティクル** には、**発生位置（既定値）**・**Emitter の行列**（Spawn の放出形状を動かす）・**描画行列**（描くパーティクルを置く）・**Material**（Sprite のマテリアル）のピンがあります。行列をつながないとワールド原点です。エフェクトを再生するオブジェクトに合わせるには **Owner Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。インスペクターの **World Field に書き込む** をオンにすると、ほかのエフェクトの World Field グラフがこのパーティクルを集められます。Spawn・Update・Render Graph のプログラムは、エンジン側の共通の GPU インタープリターで動くので、エフェクトごとのシェーダーは要りません。
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
@@ -48,7 +52,7 @@ title: GPU パーティクル制作
 3. プレビューを接続し、FPS を `60`、再生範囲を `0–1200` にして再生します。
    青いパーティクルが徐々に増えて漂います。最大パーティクル数は上限なので、
    最初からその数が表示されるわけではありません。発生と1秒のフェードインを待ちます。
-4. **Spawn → グラフを編集** で **カーネルグラフ** を開きます。**Stage Output → Lifetime**
+4. **Spawn → グラフを編集** で **カーネルグラフ** を開きます。**ステージ出力** の Lifetime
    につながる `Constant : Float` を探し、値を `12` から `6` に変えます（ノード上でもインスペクターでも変えられます）。
    寿命は生成時に決まるため、先頭から再生し直すと違いを比べやすくなります。
    同様に `サイズ (Size)` につながる `Constant : Float2` を選び、
@@ -72,14 +76,14 @@ title: GPU パーティクル制作
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
    親グラフに `Fluid 2D smoke` ノードと `Particles following fluid` があります。
-   両方は同じスコープにあり、パーティクル側がフルイドの Field を宣言するため、グラフの線は不要です。
-2. `Particles following fluid` を開きます。インスペクターの **Field** 欄で、`velocity` と
-   `density` が `Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
+   両方は同じスコープにあり、パーティクル側がフルイドの Field を名前で読むため、グラフの線は不要です。
+2. `Particles following fluid` を開きます。Flow の先頭の **Local Field** カードに `velocity` と
+   `density` があり、`Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
    フルイドの計算は同じフレームでパーティクルより先に実行されます。
 3. **Update → グラフを編集** で **カーネルグラフ**を確認します。
-   `属性を読む · 位置 (Position)` から `Sample Field · velocity` へ線がつながり、
-   その位置のフルイドの速度を読みます。速度は `速度 (Velocity)` に出力され、
-   `Uniformを読む · デルタ時間 (deltaTime)` と掛け合わせて位置を進める計算にも使われます。
+   **Particle Stage Input** の `Position` から `Sample Field · velocity` へ線がつながり、
+   その位置のフルイドの速度を読みます。速度は `Velocity` に出力され、
+   **Emitter State Input** の `DeltaTime` と掛け合わせて位置を進める計算にも使われます。
    `Sample Field · density` は煙の濃い所でパーティクルの不透明度を上げます。
    Spawn は煙の発生源近くにパーティクルを置きます。上限 `2048`、毎秒 `100` パーティクル、寿命 `4` 秒です。
 4. 対応エンジンに接続し、`60` FPS・`0–600` フレームで再生します。
@@ -94,14 +98,14 @@ title: GPU パーティクル制作
 2. `Sample Field · velocity` の出力を、新しい `Mul : Vector3` の A につなぎます。
    もともと A につながっていた線は置き換わります。
 3. 新しい `Mul` の出力を、元からある時間を掛ける `Mul : Vector3` の A につなぎます。
-   その Mul の B には **Stage Input** の `DeltaTime` がつながっています。
-4. 新しい `Mul` の出力を **Stage Output** の `Velocity` に直接つなぎます。
+   その Mul の B には **Emitter State Input** の `DeltaTime` がつながっています。
+4. 新しい `Mul` の出力を **ステージ出力** の `Velocity` に直接つなぎます。
    これで速度の出力と位置を進める計算の両方に同じ倍率がかかります。
 5. **コンパイル**で診断を確認し、先頭から再生して比べます。
    黄色いパーティクルが、変更前よりゆっくり流れに沿って進みます。
 
-流体の範囲外ではこの Field は 0 を読みます。端の値を使うには、インスペクターの **Field** 欄で
-**範囲外** を変更します。[Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)も参照してください。
+流体の範囲外ではこの Field は 0 を読みます。[Local Field](local-field.md#read-a-field-from-gpu-particles) と
+[Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)も参照してください。
 
 ### シーンに当てて跳ね返らせる
 
@@ -112,7 +116,7 @@ title: GPU パーティクル制作
 ### プロシージャルメッシュの上に生成する（Point Set）
 
 エフェクトの **Attribute Graph** に Point Set を作ります（プロシージャルモデルを **Point Set Output** につなぎます。
-[CPU パーティクル](cpu-particles.md#プロシージャルメッシュから放出するpoint-set) を参照）。Spawn カーネルでは次のように使います。
+[CPU パーティクル](cpu-particles.md#emit-from-a-procedural-mesh-point-sets) を参照）。Spawn カーネルでは次のように使います。
 
 1. **Point Set Sample** で、セット上の場所を選びます。セットと、**surface**（三角形の面積に比例）または
    **vertex** を選びます。インデックスを -1 のままにするとランダムに選びます。1 つのカーネルで無関係な場所を
@@ -141,7 +145,7 @@ Attribute Graph にない Point Set 名を使うと、その名前を示すメ�
 | --- | --- |
 | **Spawn** | Position・Velocity・Lifetime・Size・Color などの初期値。 |
 | **Update** | 生きている間の動き。現在の値から次の値を計算して書き戻します。毎秒の変化量には `deltaTime` を掛けます。 |
-| **描画** | 見た目：マテリアル・テクスチャ・描画サイズ。描画サイズは見た目だけを変え、Size の値は変えません。 |
+| **描画** | 見た目：GPU パーティクルのマテリアルで描く Sprite、Model、◆ トポロジーに沿った Ribbon。Sprite と Model はそれぞれ Render Graph でカメラに対する置き方を決めます。変わるのは描画だけで、パーティクルの値は変わりません。 |
 
 ### 初期 Spawn 形状を選ぶ
 
@@ -152,25 +156,30 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 
 ## Spriteエディターのアニメーションとパーツ合成を使う
 
-**ウィンドウ → スプライトアニメーション** でセル・コマの順番・コマごとの長さ・パーツを作ります。GPU Particle を選んで **選択ノードに適用** を押すと、アニメーションは GPU Sprite Renderer に、テクスチャは GPU Particle につないだマテリアル（何もなければ新しく作る組み込みの Sprite マテリアル）に入ります。再編集は **選択ノードの設定を読み込む** で行えます。アニメーション用のカーネルを自分で組む必要はありません。
+**ウィンドウ → スプライトアニメーション** でセル・コマの順番・コマごとの長さ・パーツを作ります。GPU パーティクルを選んで **選択ノードに適用** を押すと、アニメーションは GPU Sprite Renderer に、テクスチャは GPU パーティクルの Material ピンにつないだマテリアルに入ります（Engine Material なら最初のテクスチャ。何もつないでいなければ、組み込みの Sprite マテリアルを新しく作ります）。Procedural Material は自分のテクスチャを使うので、マテリアルの中で設定します。再編集は **選択ノードの設定を読み込む** で行えます。アニメーション用のカーネルを自分で組む必要はありません。
 
-各パーティクルは自分の経過時間からアニメーションを再生します。重ねたパーツは、パーティクルを増やさずに各パーティクルの中でキーと順番を保ちます（パーツが多いほど描画の負荷は増えます）。FPS・再生範囲・ループは Sprite エディターの設定を使います。アニメーションはマテリアルが再生します（組み込みの Sprite マテリアルはそのまま再生）。スローモーション時にコマ間をなめらかにつなぐには、GPU Sprite Renderer の **フレームブレンド** をオンにします。
+各パーティクルは自分の経過時間からアニメーションを再生します。重ねたパーツは、パーティクルを増やさずに各パーティクルの中でキーと順番を保ちます（パーツが多いほど描画の負荷は増えます）。FPS・再生範囲・ループは Sprite エディターの設定を使います。アニメーションはマテリアルが再生します。組み込みの Sprite マテリアルはそのまま再生し、自作のマテリアルはフリップブックの値（`LiberaFlipbookSample`、Procedural Material では **フリップブック UV**）を読むと再生します。スローモーション時にコマ間をなめらかにつなぐには、GPU Sprite Renderer の **フレームブレンド** をオンにします。
 
 ## カーネルを編集する
 
 [![GpuCurlTurbulence サンプルの Update カーネルグラフ](../images/editor/gpu-kernel-ja.png)](../images/editor/gpu-kernel-ja.png)
 
-1. Spawn カーネルを開き、**Lifetime** の書き込み元を選びます。最初の試し方として、
-   Float の定数を変更し、コンパイルします。これはパーティクルの寿命で、CPU 側のエフェクトの寿命ではありません。
-2. 計算を追加するときは **GPU ノード** で型を選んで演算を追加し、互換性のある入力へ出力をつなぎます。
-   ノードを選んで設定を確認します。ほかの演算や属性の書き込みに使われていない値は、パーティクルの状態を更新しません。
-3. 計算結果を **Stage Output** の更新したい値につなぎます。たとえば Update では
-   Position と Velocity を読み、`Position + Velocity × deltaTime` を計算して Position に書きます。
+1. Spawn カーネルを開き、**ステージ出力** の **Lifetime** につながる `Constant` を選びます。最初の試し方として、
+   **インスペクター** で値を変えてコンパイルします。これはパーティクルの寿命で、それを含むエフェクトの寿命ではありません。
+2. 計算を追加するときは、キャンバスで `Space` キーを押す（または右クリック）と演算を検索でき、出力を互換性のある入力へつなぎます。
+   ノードを選ぶと、**インスペクター** で設定（`X / Y / Z / W` のベクトル成分、結果の型、カスタム属性など）を確認・編集できます。
+3. **Particle Stage Input** のピン（`Position`・`Velocity`・`Age`・カスタム属性・**Particle ID**）と
+   **Emitter State Input** のピン（`DeltaTime`・`Time`・`Emitter Position`）から計算ノードへつなぎ、
+   結果を **ステージ出力** のピン（`Position`・`Velocity`・`Color`・`Size`・`Rotation`・`Age`・`Lifetime`・カスタム属性）へつなぎます。
+   たとえば Update では Position と Velocity を読み、`Position + Velocity × DeltaTime` を計算して Position に書きます。
+   ノードを選んでいないときは、**インスペクター** にステージの設定が出ます。Update では **Age 更新をノード化**（しなければ Age は自動で進みます）、
+   **カスタム属性** の一覧（**+ カスタム属性を追加** で名前と型を付けて追加）、**Alive** です。
+   生まれる数はここではなく [Emission](cpu-particles.md#emission-host-graph) グラフで決めます。
    型の不一致、入力不足、フローの不正は **診断** で確認します。
 
 グラフの線は出力ピンから入力ピンへ（または入力ピンから出力ピンへ）ドラッグしてつなぎます。入力に別の線をつなぐと、
 元の接続は置き換わります。ノードを置くだけではパーティクルの値は変わらないため、
-計算結果を使うノードや **Stage Output** までつながっているか確認してください。
+計算結果を使うノードや **ステージ出力** までつながっているか確認してください。
 
 <details markdown="1">
 <summary>テキスト表示について</summary>

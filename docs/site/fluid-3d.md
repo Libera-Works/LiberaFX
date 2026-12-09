@@ -19,8 +19,8 @@ Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result
 ## Make a smoke, fire or water volume
 
 1. Add a **Fluid 3D** node (GPU group) and open its workspace.
-2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water**. Changing model loads its preset at the current grid; force nodes and World forces are kept, and Undo restores the previous settings.
-3. Set the grid (8 to 256 cells per side, 4,194,304 cells at most; 64³ by default) and the domain box in metres. Start small: 64³ owns about 36 MiB of GPU memory, 128³ about 288 MiB, and a scope's GPU budget is 256 MiB.
+2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water (fraction, free surface)**. Changing model loads its preset at the current grid; force nodes and World forces are kept, and Undo restores the previous settings.
+3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Each cell owns 144 bytes of GPU memory, and one Fluid 3D may own at most 256 MiB, so a grid can have about 1.86 million cells: 64³ owns about 36 MiB and 120³ about 237 MiB, while 128³ (288 MiB) is rejected. All GPU programs of a scope share the same 256 MiB budget, so start small.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
 5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
 6. Export the whole effect as `.lfxp` and play it in Unreal, Unity or Godot.
@@ -33,12 +33,12 @@ Fluid 3D plays in Unreal, Unity and Godot. The five samples give the same result
 
 Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, [Fluid 2D](fluid-2d.md) is cheaper. The domain has closed walls and no authored obstacles yet.
 
-The volume is drawn by ray marching the box after tonemapping. It does not read scene depth yet, so it draws in front of opaque geometry. **Ray march steps** trades quality for cost.
+The volume is drawn by ray marching the box. It does not read scene depth yet, so it draws in front of opaque geometry. **Ray march steps** (8 to 512) trades quality for cost.
 
 ## Forces
 
 - **Force nodes** (up to eight) are evaluated per cell, as in Fluid 2D, in 3D: Acceleration (X, Y, Z), Noise, Curl noise, Cell position, Time, Density, Temperature, Add, Multiply, Sine and Smoothstep. Value nodes nobody reads add to the acceleration.
-- **World Field forces** (up to four) let Fields from this effect's World Field graph push the fluid. **Force** reads the Field's force; **Pull** reads direction × influence. Export the whole effect, not the fluid alone, when it uses World forces.
+- **World Field forces** (up to four, added with **Add World force**) let Fields from this effect's World Field graph push the fluid. Pick the **Field name** and the **Output**: **Force** reads the Field's force; **Pull** reads direction × influence. Export the whole effect, not the fluid alone, when it uses World forces.
 
 ## Connect to Fields
 
@@ -55,7 +55,7 @@ Velocity is in effect axes, so particles use it directly. Out-of-bounds policy a
 
 ### The fluid publishes itself to World Fields
 
-Give the Fluid 3D node tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell**, and the density cut-off is **World Field publish threshold**. Points arrive a few frames late, without slowing the game down. With no tags, or while no Field collects them, this costs nothing.
+Turn on the Fluid 3D node's **Write to World Field** and give it tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell** (0.5 m by default), and the density cut-off is **World Field publish threshold (density)**. To collect the fluid in the same effect, turn off the collector's **Exclude this effect** (on by default). Points arrive a few frames late, without slowing the game down. While Write to World Field is off, or no Field collects the fluid, this costs nothing.
 
 ## Samples
 

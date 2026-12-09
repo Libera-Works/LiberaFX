@@ -52,7 +52,7 @@ advanced support to GPU kernels.
 
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
-| Main window and document tabs | **File → New / Open** | Open multiple graphs, switch tabs, save the current document, and use **Save As** for an experimental copy. Docking a tool elsewhere does not change the document. |
+| Main window and document tabs | **File → New / Open** | Open multiple documents, switch tabs, save the current document, and use **Save As** for an experimental copy. Each document opens on its [root cards](#a-new-document-the-root-cards). On Windows (MSI) and macOS, double-clicking a `.lfxproj` file also opens it. Docking a tool elsewhere does not change the document. |
 | Graph canvas | Open a document | Place nodes, connect compatible pins, and enter a Group to see its child graph. Use the breadcrumb to return to the parent. See [Graph authoring](authoring.md). |
 | Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Signal outputs still allow only one destination. Undo restores the original connection. |
 | Named Reroute | Node List → **Named Reroute Declaration / Usage** | Pass a named value (`name ▶`) across a graph without drawing a long physical wire. Declaration accepts one input (with optional passthrough); Usage outputs the matching declaration's value. |
@@ -65,7 +65,7 @@ advanced support to GPU kernels.
 | Playback controls | Timeline and workspace transport | Play, pause, seek, or step. Use the engine connection status to distinguish moving the playhead from successfully displaying a frame in an engine. |
 | Color editor | Open a color control in the inspector | Edit color channels and alpha. Editable color curves, where exposed, are opened from the corresponding curve control. |
 | GPU workspace | Double-click a GPU Particle node | Edit Spawn and Update kernels or billboard settings. See [GPU Particle Authoring](gpu-particles.md) for the separate workflow. |
-| Procedural workspace | Double-click a Procedural Model, Texture or Material | Edit the producer's ordered Flow in the main window. Connect its output to a Model renderer (Model or Material pin); see [Procedural resources](procedural-resources.md). |
+| Procedural workspace | Double-click a Procedural Model, Texture or Material | Edit the producer's ordered Flow in the main window. Connect a Procedural Model to a Model renderer's **Model** pin, a Procedural Texture to a Procedural Material's **Texture 0**–**3**, and a material to a renderer's **Material** pin. Renderers have no texture pin. See [Procedural resources](procedural-resources.md). |
 | Effect settings | **Effect settings** button on the root graph toolbar | Open the flyout and change **End automatically when idle**. The setting is available from the root graph, not nested graphs. |
 | Sprite Animation | **Window → Sprite Animation** | Author sprite animation and composition data using the atlas, cells, and timeline. Previewing a composition in this pane is different from drawing a compiled package in an engine. |
 | Graph Problems | **Window → Graph problems** | Review graph diagnostics while editing. Resolve missing or incompatible definitions and connections before retrying compilation. |
@@ -99,20 +99,20 @@ and destinations. Both edits can be undone. Use the exact IDs returned by the gr
 | Configure Group Items | From a Group's inspector | Select the parameters or ports that should appear at the group boundary. Instances can edit exposed values without editing a locked shared asset. |
 | Group Updates | When linked Group assets have available updates | Review versions and explicitly decide whether to update the selected instances or retain their saved revisions. |
 | Revision history and graph diff | **Edit → Revision history and graph diff**, or from the resource version control action | Inspect Git-backed revisions and compare graph changes. This is separate from the editor's undo history. |
-| Compare graph files | **Edit → Compare Graph Files** | Select saved graph files and inspect the comparison. Opening a diff does not merge or modify either file. |
+| Compare graph files | **Edit → Compare graph files** | Select saved graph files and inspect the comparison. Opening a diff does not merge or modify either file. |
 
 ## Engine connection, diagnostics, and assistance
 
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
-| Engine Connection | **Window → Engine Connection** | Check preview transport and client status. The runtime debugger area can start or disconnect a supported CPU debug session, toggle breakpoints, and pause, step, resume, or locate the current node. Keep debug invitations private. |
+| Debug (engine connection) | **Window → Debug** | Check preview transport and client status. The runtime debugger area can start or disconnect a supported CPU debug session, toggle breakpoints, and pause, step, resume, or locate the current node. Keep debug invitations private. |
 | Preview connections | **View → Preview connections** | Manage authorized preview connections and inspect connected clients. A connected client or accepted transfer is not proof of rendering. Preview invitations are separate from debugger invitations. |
 | Native preview profiler | **View → Native preview profiler** | Inspect timing samples and cost/history charts from the native preview. These timings do not benchmark other engines or target platforms. |
 | Live Game Instances | **View → Live Game Instances** | Work with a connected, opted-in game session. Check the target instance and connection state before sending changes; this is separate from ordinary asset export. |
 | Log | **View → Log** | Read recent editor messages when graph compilation, resource binding, or preview does not behave as expected. Check for private paths before sharing logs. |
-| Crash Reports | **View → Crash Reports** | Review locally available crash information before choosing what to copy or share. |
-| MCP | **View → MCP** | Inspect the local editor tool connection and setup information. Keep connection credentials private; external clients can use the bundled operator guide. |
-| AI Chat | **View → AI Chat** | Configure a supported chat connection, review graph context or attached references, and inspect any proposed edit before approving it. Sending a prompt and approving a graph edit are distinct actions. |
+| Crash report drafts and destinations | **View → Crash report drafts and destinations** | Review locally available crash information before choosing what to copy or share. |
+| MCP connection | **View → MCP connection...** | Inspect the local editor tool connection and setup information, and install the bundled AI operator skill. Keep connection credentials private. AI clients can read these guides through MCP; see [Connect an MCP client](mcp-guide.md). |
+| AI Chat | **View → AI Chat** | Configure a supported chat connection, review graph context or attached references, and inspect any proposed edit before approving it. Sending a prompt and approving a graph edit are distinct actions. Reading the graph and the bundled guides runs without asking; every graph edit asks first. |
 
 ## Settings, layouts, and dialogs
 
@@ -156,11 +156,17 @@ place in the effect, with a short description and a count of what it holds:
   Draw in the Effect Graph draws them.
 * **Attribute Graph** holds Point Sets: the points of a model and the values
   they carry. Point Set Sample in the Effect Graph emits from them by name; see
-  [Emit from a procedural mesh](cpu-particles.md#emit-from-a-procedural-mesh-point-sets).
+  [Point Sets](point-sets.md).
 
 Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
-returns to the root. With nothing selected, the Inspector shows the effect's
-tags and warm-up settings.
+returns to the root. Saved documents open on the same cards. Click empty space
+on the root to show the effect's **Effect tags** and **Effect Warmup** settings in
+the Inspector.
+
+Placement is explicit in every graph: an unconnected **Emitter Matrix** or
+**Draw Matrix** is the world origin. Wire an **Owner Matrix** node to follow the
+actor that plays the effect (Emitter Matrix for particles, Draw Matrix for
+fluids and Direct Draw).
 
 ### Main window and graph
 
@@ -290,7 +296,7 @@ refer to the same asset.
 
 ![Engine Connection panel showing zero connected clients and runtime debugger controls](images/editor/engine-connection-en.png)
 
-Start with **Preview transport**. In the screenshot the local server is running,
+The panel's tab is named **Debug** (**Window → Debug**). Start with **Preview transport**. In the screenshot the local server is running,
 but **Connected clients: 0** means no external viewer is connected. After
 connecting, check the target and transfer status before diagnosing an invisible
 effect as a graph problem. See [Engine integration](engine-integration.md) for
@@ -326,7 +332,7 @@ the instance. The panel lists the supported graph restrictions before applying.
 ![Log panel showing category and text filters alongside the graph](images/editor/log-en.png)
 
 Start with the category and text filters to narrow down a problem. **Find in
-visible log** navigates within the filtered results. Disable **Follow** if
+visible log** navigates within the filtered results (Enter for next, Shift+Enter for previous). Disable **Follow** if
 you want to read older lines without scrolling to each new event. Review
 paths and connection details before sharing an export.
 
@@ -340,7 +346,7 @@ them.
 ![Crash report drafts and destinations without a draft or repository selected](images/editor/crash-reports-en.png)
 
 Select a local draft, confirm the destination and visibility, and review the
-title, body, and optional diagnostics before sending. **Check destination**
+title, body, and optional diagnostics before sending. **Check destination online**
 is separate from sending. The screenshot shows no recoverable drafts; this
 window does not automatically create a report from project data or logs.
 
@@ -394,7 +400,7 @@ document keeps its full history until you close it.
 
 ![Servers settings with separate MCP and preview port fields](images/editor/settings-servers-en.png)
 
-**Servers** shows separate ports for MCP and preview. Use **Save** and read
+**Servers** shows separate ports for MCP and preview. Use **Save server settings** and read
 the status after changing a port. Restart the editor and update the
 client configuration to match. A port number is not an access token.
 

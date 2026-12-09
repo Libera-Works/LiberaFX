@@ -24,7 +24,7 @@ These are editor captures of a new CPU Particle. Open an image at full size to r
 
 ### 1. Parent graph: place the particle
 
-Select **CPU Particle** to set **Particle capacity**, **Seed** and the queue size in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). Both are the world origin when unconnected; wire **Owner Matrix → Emitter Matrix** to emit from the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). How many particles are born is set in the Emission stage, not here.
+Select **CPU Particle** to set **Particle capacity**, **Seed**, **Event queue size** and **Write to World Field** in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). Both are the world origin when unconnected; wire **Owner Matrix → Emitter Matrix** to emit from the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). How many particles are born is set in the Emission stage, not here.
 
 [![Parent graph with a CPU Particle and its Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
 
@@ -48,12 +48,15 @@ Update runs for every living particle on every simulation step. The default grap
 
 ### 5. Renderers: choose how particles look
 
-The renderer cards come last. Select a renderer to set its blend mode (Alpha or Additive), draw scale and frame blending in the Inspector. Its look comes from the material wired to its Material pin. Choose **+ Add Renderer** to add another:
+The renderer cards come last. Choose **+ Add Renderer** to add another, and **Remove** to delete one:
 
 | Renderer | Draws |
 |---|---|
-| **CPU Sprite Renderer** | A camera-facing quad per particle, drawn with its material. With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
+| **CPU Sprite Renderer** | A quad per particle, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a built-in soft dot). Set **Blend mode** (Alpha or Additive), **Draw scale** and **Frame blending** in the Inspector. With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
+| **CPU Model Renderer** | A model per particle. Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin replaces the model's own materials. |
 | **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies. See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
+
+**Edit Graph** on a Sprite or Model card opens its [Render Graph](render-graph.md), which places each particle for the camera: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data, so a material that reads it can tint each particle.
 
 [![Sprite renderer selected in the CPU Flow](images/editor/cpu-particles-draw-en.png)](images/editor/cpu-particles-draw-en.png)
 
@@ -141,6 +144,8 @@ All particles read the positions from the start of the step, so the order of par
 
 A **World Field** node in Spawn or Update reads a field from the file's World Field graph: how close the particle is to particles of other effects (or of this one), the pull of attractors, or a ribbon made of collected particles. For example, sparks can glow while they drift near a stream. Try the `CpuRibbonGlow` sample and see [World Fields](fields.md).
 
+Other effects see this particle's particles only when **Write to World Field** is on in the CPU Particle's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
+
 ## Draw particles as a ribbon
 
 1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Particle topology](particle-topology.md).
@@ -167,13 +172,13 @@ Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It su
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample`, or the Sprite Flipbook node in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
+See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample` in an engine shader, or the **Flipbook UV** node in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 ## Limits
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
-* Mesh renderers, collision and a Cone emitter shape are not available yet.
+* CPU particles cannot collide with the scene (Scene Depth is read by GPU particles only), and there is no Cone emitter shape yet.
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * An effect cannot be played backwards. To go back in time, restart it.
 * Particles are not sorted against each other for transparency.

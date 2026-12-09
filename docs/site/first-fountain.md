@@ -24,8 +24,8 @@ The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow mat
 
 1. Double-click `Fountain` to open its Flow.
 2. On the **Emission** card, choose **Edit Graph**.
-3. Select **Emitter Rate** and change **Rate** from `300` to `60`.
-4. Set the timeline to **Start = 0**, **End = 600**, **FPS = 60** and play.
+3. Select **Emitter Rate** and change **Particles / second** from `300` to `60`.
+4. In the transport bar, set **Preview range** to `0`–`600` and **FPS** to `60`, then play.
 
 **Check:** fewer particles are born and individual paths become easier to follow.
 The particle's **Particle capacity** is a limit, not an emission rate; raising it alone does not create more particles.
@@ -63,8 +63,9 @@ Back in the Effect Graph, double-click `Glow texture`. It generates a soft round
 
 ### 7. Inspect timing and movement
 
-Set playback speed to `0.25`, inspect the arc and fade, then restore `1`.
-Under **Preview motion**, select Circle or Sphere to see the effect while its owner moves. Save your work.
+Set **Speed ×** to `0.25`, inspect the arc and fade, then restore `1`.
+Under **Preview motion**, select **Circle** or **Sphere** to see the effect while its owner moves.
+This works because `Owner Matrix` is wired to the Fountain's **Emitter Matrix**: particles are born at the moving owner and then fly on in world space. Save your work.
 
 You have now found the controls for emission, initial velocity, gravity, size, lifetime and appearance.
 
@@ -77,7 +78,7 @@ A new CPU Particle already works: it emits 30 particles per second that rise at 
 
 ### 2. Change the amount
 
-Double-click it, choose **Emission → Edit Graph**, and set **Emitter Rate** to `120`.
+Double-click it, choose **Emission → Edit Graph**, and set **Particles / second** on **Emitter Rate** to `120`.
 
 ### 3. Change speed, lifetime and size
 
@@ -93,7 +94,9 @@ Open **Update → Edit Graph**. **Integrate Motion** moves the particles; its **
 
 ### 5. Choose the appearance and play
 
-In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow, connect it to the material, and connect the material to the CPU Particle's renderer pin.
+In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow and connect its output to the material's **Texture 0**. Connect the material to the CPU Particle's **CPU Sprite Renderer: Material** pin. Renderers have no texture pin; textures always reach them through a material.
+
+To make the fountain follow the actor that plays it, add an **Owner Matrix** node and connect it to the CPU Particle's **Emitter Matrix**. Without it, the particles are born at the world origin.
 Save, then play in the connected engine preview.
 
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.
@@ -104,6 +107,7 @@ They all start in the same direction because this route adds no random spread. C
 | Symptom | Check |
 | --- | --- |
 | The graph opens but nothing is drawn | Engine connection, preview window and playback state. |
+| The fountain stays at the world origin | **Owner Matrix** is connected to **Emitter Matrix**. |
 | The Emission, Spawn and Update cards are missing | Double-click CPU Particle from its parent graph. |
 | A new node has no effect | Its output is connected to **Spawn output** / **Update output**. |
 | Particles do not rise | Spawn velocity has positive Y. |

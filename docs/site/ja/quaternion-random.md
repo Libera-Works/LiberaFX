@@ -23,12 +23,12 @@ title: クォータニオンとシード付き乱数
 一般の4次元ベクトルをつないでも有効な回転とは限りません。
 構築には **クォータニオン XYZW 合成**または**オイラー角からクォータニオン**を使い、
 vector3→vector4 変換で回転を作らないでください。
-成分の取得には既存の**ベクトル4分解**の名前付き X/Y/Z/W ピンを使えます。
+成分の取得には **Vector4 分解** の名前付き X/Y/Z/W ピンを使えます。
 ベクトルの回転は暗黙には行わず、**クォータニオンでベクトル回転**を使います。
 
 角度はすべて **度（degrees）で、ラジアンではありません**。
-オイラー角は `(RollX, PitchY, YawZ)`。
-既存 `LbMatrixMath::makeTransform` と同じ列ベクトル規約です。
+オイラー角は `(RollX, PitchY, YawZ)` で、
+**Transform** ノードの Rotation や **Decompose Transform** と同じ規約（列ベクトル）です。
 
 `R = Rz(Yaw) * Ry(-Pitch) * Rx(-Roll)`
 
@@ -41,24 +41,24 @@ vector3→vector4 変換で回転を作らないでください。
 
 | ノード | 入力と既定値 | 出力・意味 |
 |---|---|---|
-| Quaternion Identity | なし | 単位回転 `(0,0,0,1)` |
-| Quaternion Compose | X/Y/Z = 0、W = 1（4つの Float） | XYZW の構築。自動正規化なし |
-| Quaternion Normalize | Quaternion = 単位回転 | 正規化。非常に大きい／小さい有限値にもスケーリングで対応 |
-| Quaternion Conjugate | Quaternion = 単位回転 | `(-X,-Y,-Z,W)`。自動正規化なし |
-| Quaternion Inverse | Quaternion = 単位回転 | `conjugate(q)/dot(q,q)`。非単位長にも対応 |
-| Quaternion Multiply | A/B = 単位回転 | `A*B`。**B が先、A が後**。自動正規化なし |
-| Quaternion From Euler | Roll/Pitch/Yaw = `(0,0,0)` 度 | 上記の行列規約の XYZW |
-| Quaternion To Euler | Quaternion = 単位回転 | 既存行列分解と同じ規約の標準形オイラー角（度）。元と同じ数値になるとは限りません |
-| Quaternion Axis Angle | 軸 = `(0,0,1)`、角度 = 0 度 | 軸を正規化し、単位長の XYZW を生成 |
-| Quaternion Slerp | 開始/終了 = 単位回転、T = 0.5 | 両端を正規化し T を `[0,1]` に制限。最短回転。内積 >= 0.9995 では正規化線形補間 |
-| Quaternion Rotate Vector | Quaternion = 単位回転、Vector = `(1,0,0)` | 正規化した姿勢で FloatX3 を回転。移動・拡縮なし |
+| クォータニオン単位回転（Quaternion Identity） | なし | 単位回転 `(0,0,0,1)` |
+| クォータニオン XYZW 合成（Quaternion Compose XYZW） | X/Y/Z = 0、W = 1（4つの Float） | XYZW の構築。自動正規化なし |
+| クォータニオン正規化（Quaternion Normalize） | Quaternion = 単位回転 | 正規化。非常に大きい／小さい有限値にもスケーリングで対応 |
+| 共役クォータニオン（Quaternion Conjugate） | Quaternion = 単位回転 | `(-X,-Y,-Z,W)`。自動正規化なし |
+| 逆クォータニオン（Quaternion Inverse） | Quaternion = 単位回転 | `conjugate(q)/dot(q,q)`。非単位長にも対応 |
+| クォータニオン乗算（Quaternion Multiply） | A/B = 単位回転 | `A*B`。**B が先、A が後**。自動正規化なし |
+| オイラー角からクォータニオン（Quaternion From Euler） | Roll/Pitch/Yaw = `(0,0,0)` 度 | 上記の規約の XYZW |
+| クォータニオンからオイラー角（Quaternion To Euler） | Quaternion = 単位回転 | Decompose Transform と同じ標準形のオイラー角（度）。元と同じ数値になるとは限りません |
+| 軸角からクォータニオン（Quaternion Axis Angle） | 軸 = `(0,0,1)`、角度 = 0 度 | 軸を正規化し、単位長の XYZW を生成 |
+| クォータニオン球面補間（Quaternion Slerp） | 開始/終了 = 単位回転、T = 0.5 | 両端を正規化し T を `[0,1]` に制限。最短回転。内積 >= 0.9995 では正規化線形補間 |
+| クォータニオンでベクトル回転（Quaternion Rotate Vector） | Quaternion = 単位回転、Vector = `(1,0,0)` | 正規化した姿勢で FloatX3 を回転。移動・拡縮なし |
 
 Normalize・Inverse・To Euler・Slerp・Rotate Vector にゼロクォータニオンを
 渡すと `InvalidArgument` になります。Axis Angle のゼロ軸も、
 **角度0の場合を含めて**エラーです。Compose・Conjugate・Multiply は生の代数演算で、
 ゼロを生成できますが、それが有効な回転になるわけではありません。
 共役が逆クォータニオンと一致するのは単位長の場合だけです。
-ジンバルロック時は既存行列分解と同様に Roll = 0 とし等価な Yaw を求めます。
+ジンバルロック時は Decompose Transform と同様に Roll = 0 とし、等価な Yaw を求めます。
 符号の標準化はせず、`q` と `-q` は同じ回転です。
 ちょうど180度では最短経路が2つあり、端点表現で選択が変わり得ます。
 
@@ -72,17 +72,17 @@ Normalize・Inverse・To Euler・Slerp・Rotate Vector にゼロクォータニ�
 既定値はいずれも0です。型は **符号なし32ビット整数値 `0..4294967295` を
 正確に載せる Float ピン**であり、意味型 Int32 ではありません。
 小数・負数・範囲外は丸めたり循環させず `InvalidArgument` にします。
-Int32 からは明示的に **Int32 To Float** を通してください。
+Int32 からは明示的に **Int32→Float** を通してください。
 
 | ノード | その他の入力・既定値 | 出力 |
 |---|---|---|
-| Random Float | 最小 = 0、最大 = 1 | 範囲内の Float |
-| Random Integer (Float)、kind は `RandomInt` | 最小 = 0、最大 = 10 | **両端を含む**整数値の Float。端点は符号付き32ビット整数 |
-| Random Vector3 | 最小 XYZ = `(0,0,0)`、最大 XYZ = `(1,1,1)` | 成分別ストリームによる直方体内の値 |
-| Random Unit Sphere | なし | Z・方位角の等面積標本化による単位方向 |
-| Random In Sphere | なし | 立方根の半径による体積を考慮した単位球内の位置 |
+| 浮動小数点乱数（Random Float） | 最小 = 0、最大 = 1 | 範囲内の Float |
+| 整数乱数（Float）（Random Integer (Float)、kind は `RandomInt`） | 最小 = 0、最大 = 10 | **両端を含む**整数値の Float。端点は符号付き32ビット整数 |
+| 3D ベクトル乱数（Random Vector3） | 最小 XYZ = `(0,0,0)`、最大 XYZ = `(1,1,1)` | 成分別ストリームによる直方体内の値 |
+| 単位球面上の乱数（Random Unit Sphere） | なし | Z・方位角の等面積標本化による単位方向 |
+| 単位球内の乱数（Random In Sphere） | なし | 立方根の半径による体積を考慮した単位球内の位置 |
 
-最小・最大が逆なら入れ替え（Vector3 は成分ごと）、同じ値ならその値になります。Random Integer の範囲は整数だけです。Int32 のピンにつなぐときは **Float To Int32** で変換してください。乱数は見た目のためのもので、セキュリティ用途には使えません。
+最小・最大が逆なら入れ替え（Vector3 は成分ごと）、同じ値ならその値になります。Random Integer の範囲は整数だけです。Int32 のピンにつなぐときは **Float→Int32（ゼロ方向に切り捨て）** で変換してください。乱数は見た目のためのもので、セキュリティ用途には使えません。
 
 ### 再現性と限界
 
@@ -95,14 +95,10 @@ Int32 からは明示的に **Int32 To Float** を通してください。
 - 軸角とベクトル回転で `(1,0,0)` を +Z 周りに90度回します。
   結果は約 `(0,1,0)`。エンジン Transform や4成分への型変換とは別です。
 - 2つの姿勢を From Euler → Slerp → To Euler で補間して、
-  オイラー角を要求する描画ノードへ渡します。方向の回転なら XYZW のまま使えます。
-- Random In Sphere の Sample Index にパーティクルの安定 ID を与え、Seed を固定して
-  初期位置を再現します。ID を渡すパーティクルスケジューラーは別途必要で、
-  Random ノードの追加だけでパーティクルシミュレーションになるわけではありません。
-
-## 旧バイナリーを使っている場合
-
-旧コンバーターには、custom ノードの既定値を分岐メタデータが上書きする不具合がありました。影響を受けたエフェクトは、編集用の `.lfxproj` から再出力してください。バイナリーだけでは失われた値を復元できません。
+  **Transform** ノードの Rotation のようにオイラー角を受け取る入力へ渡します。方向の回転なら XYZW のまま使えます。
+- CPU パーティクルの生成ステージで **パーティクル ID** を単位球内の乱数の Sample Index につなぎ、
+  Seed を固定（定数）すると、各パーティクルの初期位置を再現できます。Random ノードは値を計算するだけで、
+  それだけでパーティクルが生まれるわけではありません。
 
 ## 次に進む
 

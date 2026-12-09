@@ -15,32 +15,40 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_graph_particle_capabilities", ReadOnly = true, OpenWorld = false)]
-    [Description("Report particle authoring capabilities shared by CPU and GPU. False means no supported editor, compilation, or playback path; it does not describe experimental runtime prototypes.")]
+    [Description("Explain how particle lines (topologies) are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
     public static string ParticleCapabilities() =>
         JsonSerializer.Serialize(new
         {
             trailChain = ParticleAuthoringCapabilities.TrailChain,
-            experimentalDraft = new
+            topologyGraph = new
             {
-                editable = true, parameter = ParticleTopology.ParameterId, version = ParticleTopology.CurrentVersion,
-                create = "libera_graph_create_topology", rename = "libera_graph_rename_topology_draft",
-                remove = "libera_graph_delete_topology_draft",
-                topology = new[] { "Trail", "Chain" }, ribbon = new[] { "Single", "Cross" },
-                width = "finite particle-size width multiplier in [0, 10000]; null removes the draft",
-                warning = ParticleTopology.UnsupportedMessage
+                where = "Each CPU or GPU Particle's child graph holds a ParticleTopologyLayer container (its Topology Graph). Enter it with libera_graph_enter; its Source means this particle. The document root's TopologyLayer container is the World Topology graph, whose Sources name World Fields or Point Sets.",
+                nodeKinds = new[]
+                {
+                    TopologyLayer.SourceKind.Value, TopologyLayer.TrailKind.Value, TopologyLayer.ChainKind.Value,
+                    TopologyLayer.RadialKind.Value, TopologyLayer.SpatialKind.Value, TopologyLayer.ShortestPathKind.Value,
+                    TopologyLayer.PropagationKind.Value, TopologyLayer.SequentialKind.Value, TopologyLayer.MergeKind.Value,
+                    TopologyLayer.FilterKind.Value, TopologyLayer.CustomKind.Value, TopologyLayer.OutputKind.Value
+                },
+                wiring = "Create the nodes with libera_graph_create_node or libera_graph_apply_plan and connect Source -> rules -> Topology Output through their '" + TopologyLayer.DrawPort + "' ports. The graph flows top to bottom. Set the Topology Output's '" + TopologyLayer.OutputParameter + "' parameter: that is the ◆ name.",
+                draw = "Draw a ◆ name with a CPU/GPU Ribbon Renderer card in the particle's Flow, or with a Ribbon Draw node (its '" + TopologyLayer.DrawParameter + "' parameter) in the Effect Graph. Read the node list for each rule's parameters."
             },
-            unrealColorTest = new
+            legacyDrafts = new
             {
-                verified = false, output = "PIE vertex color only; no material, texture or shipping playback",
-                topology = new[] { "Chain: living particles in birth order", "Trail: actual per-particle position history" },
-                ribbon = new[] { "Single", "Cross" },
-                next = "Export the CPU diagnostic as .lfxp and keep its same-stem .lfxribbon.json beside it. In Unreal select the .lfxp only using the CPU diagnostic import.",
-                restrictions = "Unreal only. The experimental GPU Ribbon was removed; draw GPU particles with Ribbon Draw from a Topology. No normal export, Unity, Godot or seeking; actual playback and performance unverified."
+                parameter = ParticleTopology.ParameterId,
+                tools = new[]
+                {
+                    "libera_graph_inspect_particle_topology", "libera_graph_read_particle_topology", "libera_graph_set_particle_topology",
+                    "libera_graph_create_topology", "libera_graph_rename_topology_draft", "libera_graph_delete_topology_draft",
+                    "libera_graph_get_topology_dag", "libera_graph_add_topology_node", "libera_graph_connect_topology_nodes",
+                    "libera_graph_disconnect_topology_nodes", "libera_graph_remove_topology_node"
+                },
+                warning = "Early-preview drafts do not compile. Use the tools only to find and remove drafts; rebuild the line in the Topology Graph. " + ParticleTopology.UnsupportedMessage
             }
         }, JsonOptions);
 
     [McpServerTool(Name = "libera_graph_create_topology", Destructive = false, OpenWorld = false)]
-    [Description("Create one undoable, system-scoped CPU or GPU topology draft. Attach the missing Ribbon or Sprite before export; topologies cannot be shared across systems.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Creates one undoable, system-scoped topology draft on a CPU or GPU particle.")]
     public static Task<string> CreateTopology(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID in the current root or Spawnable-only graph, or its CPU Flow.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
@@ -58,7 +66,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_rename_topology_draft", Destructive = false, OpenWorld = false)]
-    [Description("Rename or clear a system-scoped topology draft without changing its UUID.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Renames or clears a system-scoped topology draft without changing its UUID.")]
     public static Task<string> RenameTopologyDraft(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID in the current scope or its CPU Flow.")] string nodeId,
         [Description("Display name, 1..128 non-control characters; null resets the default.")] string? name) =>
@@ -77,7 +85,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_delete_topology_draft", Destructive = true, OpenWorld = false)]
-    [Description("Delete only a topology draft in the selected system; attached renderers and topologies are not deleted.")]
+    [Description("Delete a legacy early-preview topology draft from the selected system (drafts do not compile). Renderers and Topology Graph nodes are not deleted. Rebuild the line in the particle's Topology Graph.")]
     public static Task<string> DeleteTopologyDraft(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID in the current scope or its CPU Flow.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
@@ -104,7 +112,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_inspect_particle_topology", ReadOnly = true, OpenWorld = false)]
-    [Description("Inspect unsupported topology drafts in the current graph and descendant graphs. Container paths are relative to the current graph. This is diagnostic only; it does not produce a runtime payload.")]
+    [Description("Find legacy early-preview topology drafts (which do not compile) in the current graph and descendant graphs. Container paths are relative to the current graph. Diagnostic only; the current Topology Graph is read with libera_graph_enter and libera_graph_read.")]
     public static Task<string> InspectParticleTopology(ActiveGraphProvider activeGraph) =>
         ChatMcpExecution.InvokeAsync(() => JsonSerializer.Serialize(new
         {
@@ -115,7 +123,7 @@ public sealed partial class LiberaFxMcpTools
         }, JsonOptions));
 
     [McpServerTool(Name = "libera_graph_read_particle_topology", ReadOnly = true, OpenWorld = false)]
-    [Description("Read particle topology metadata in the current graph. No draft supports normal compilation or playback; the distinct root CPU source has unverified UE PIE and Unity/Godot manual offscreen diagnostic exports.")]
+    [Description("Read a particle's legacy early-preview topology draft parameter (drafts do not compile). The current Topology Graph is a ParticleTopologyLayer container inside the particle: read it with libera_graph_enter and libera_graph_read.")]
     public static Task<string> ReadParticleTopology(ActiveGraphProvider activeGraph,
         [Description("Particle container GUID in the current graph.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
@@ -127,7 +135,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_particle_topology", Destructive = false, OpenWorld = false)]
-    [Description("Set or remove an experimental Trail/Chain Ribbon draft as one undoable edit. This does not enable compilation or playback. Inspect libera_graph_particle_capabilities for the exact schema.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Sets or removes a Trail/Chain draft as one undoable edit; pass null to remove one.")]
     public static Task<string> SetParticleTopology(ActiveGraphProvider activeGraph,
         [Description("Particle container GUID in the current graph.")] string nodeId,
         [Description("null, or {version:1,topology:'Trail'|'Chain',ribbon:'Single'|'Cross',width:number}.")] JsonElement draft) =>
@@ -142,7 +150,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_get_topology_dag", Destructive = false, OpenWorld = false)]
-    [Description("Read the multi-topology DAG (nodes, parent links, topological schedule) for a CPU or GPU Particle system.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Reads the draft topology DAG (nodes, parent links, schedule) stored on a CPU or GPU Particle.")]
     public static Task<string> GetTopologyDag(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID in the current scope or its Flow.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
@@ -161,7 +169,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_add_topology_node", Destructive = false, OpenWorld = false)]
-    [Description("Add a topology node (Chain, Trail, Spatial, ShortestPath, NeighborPropagation, Merge, Filter) to a particle system's DAG.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Adds a node to the draft topology DAG stored on a particle.")]
     public static Task<string> AddTopologyNode(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID in the current scope or its Flow.")] string nodeId,
         [Description("Node kind: Chain, Trail, Spatial, ShortestPath, NeighborPropagation, Merge, or Filter.")] string kind,
@@ -186,7 +194,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_connect_topology_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Connect a parent topology node to a child topology node in a particle system's DAG.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Connects two nodes of the draft topology DAG.")]
     public static Task<string> ConnectTopologyNodes(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID.")] string nodeId,
         [Description("Parent topology GUID.")] string parentTopologyId,
@@ -207,7 +215,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_disconnect_topology_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Disconnect a parent topology node from a child topology node in a particle system's DAG.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Disconnects two nodes of the draft topology DAG.")]
     public static Task<string> DisconnectTopologyNodes(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID.")] string nodeId,
         [Description("Parent topology GUID.")] string parentTopologyId,
@@ -228,7 +236,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_remove_topology_node", Destructive = true, OpenWorld = false)]
-    [Description("Remove a topology node from a particle system's DAG.")]
+    [Description("Legacy early-preview draft format: it does not compile, and opening the file again moves it into the Topology Graph. Build lines in the particle's Topology Graph instead (see libera_graph_particle_capabilities). Removes a node from the draft topology DAG.")]
     public static Task<string> RemoveTopologyNode(ActiveGraphProvider activeGraph,
         [Description("Particle system GUID.")] string nodeId,
         [Description("Topology node GUID to remove.")] string topologyId) =>
@@ -248,7 +256,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_bind_renderer_topology", Destructive = false, OpenWorld = false)]
-    [Description("Bind a CPU Particle Sprite Draw renderer to a Topology GUID, or null to unbind to ordinary Sprite. Works from either inside the CPU Particle scope or its parent scope.")]
+    [Description("Legacy experimental CPU Sprite topology binding, which normal compilation does not support. Pass null to unbind a renderer back to an ordinary sprite. To draw lines, pick a ◆ name on a CPU/GPU Ribbon Renderer card or a Ribbon Draw (see libera_graph_particle_capabilities).")]
     public static Task<string> BindRendererTopology(ActiveGraphProvider activeGraph,
         [Description("CpuParticleSpriteDraw renderer GUID.")] string rendererId,
         [Description("Topology GUID to bind, or null to unbind.")] string? topologyId = null,

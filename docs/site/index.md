@@ -7,7 +7,7 @@ title: LIBERA FX Documentation
 <div class="doc-hero" markdown="1">
 
 **What is LIBERA FX?**  
-LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unreal Engine, and Godot**. Build particle systems, fluids, procedural meshes/materials, and multi-pass ribbon topologies in one visual graph editor, preview them live in your engine, and export deterministic runtime packages.
+LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unreal Engine, and Godot**. Build CPU and GPU particles, 2D and 3D fluids, procedural meshes and materials, Point Sets, World Fields and ribbon topologies in one visual graph editor, preview them live in your engine, and export runtime packages that the engine plays.
 
 [![LIBERA FX editor workspace showing node graph, Inspector, Outliner, and playback controls](images/editor/workspace-en.png)](images/editor/workspace-en.png)
 
@@ -23,7 +23,7 @@ LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unre
 [1. Install and Start](getting-started.md)
 {: .doc-card-title}
 
-Launch the editor, pick a theme, and connect a Live Preview or Live Game host.
+Install the editor, open a sample from its root cards, and choose how to preview it in your engine.
 {: .doc-card-desc}
 
 </div>
@@ -55,7 +55,7 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 [CPU Particles](cpu-particles.md)
 {: .doc-card-title}
 
-Author Emission, Spawn, Update, Topology, and Draw graphs with full signal control.
+Author Emission, Spawn, Update and Topology graphs, and draw particles with sprite, model and ribbon renderers.
 {: .doc-card-desc}
 
 </div>
@@ -64,7 +64,7 @@ Author Emission, Spawn, Update, Topology, and Draw graphs with full signal contr
 [GPU Particles](gpu-particles.md)
 {: .doc-card-title}
 
-Simulate up to 1,000,000+ particles on the GPU with Ease, Noise, Emitter shapes, and HLSL export.
+Simulate large particle counts on the GPU with typed kernels, Noise, Ease and emitter shapes.
 {: .doc-card-desc}
 
 </div>
@@ -79,10 +79,73 @@ Cut an atlas into frames, layer parts and play them on each particle.
 </div>
 <div class="doc-card" markdown="1">
 
+[Signals and lifecycle](signals-and-lifecycle.md)
+{: .doc-card-title}
+
+Start, sequence and end work with Signals, timeline keys and phases.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Graph and Spawnable Groups](groups.md)
+{: .doc-card-title}
+
+Reuse parts of a graph and spawn independent instances such as bursts.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Direct Draw](direct-draw.md)
+{: .doc-card-title}
+
+Draw one sprite, model or ribbon without a particle system.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Game I/O](game-io.md)
+{: .doc-card-title}
+
+Send values and Signals between the game and an effect.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Point Sets](point-sets.md)
+{: .doc-card-title}
+
+Emit particles from the points of a procedural, engine or skeletal mesh, or of another particle system.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Ribbons & Trails](ribbon-draw.md)
+{: .doc-card-title}
+
+Draw ropes, beams, sword arcs and trails with Ribbon Draw.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Particle Topology & Ribbons](particle-topology.md)
 {: .doc-card-title}
 
 Join particles into trails, chains, webs and paths, and draw them as ribbons.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Graph](render-graph.md)
+{: .doc-card-title}
+
+Decide position, facing, size and color per particle and per view for every renderer.
 {: .doc-card-desc}
 
 </div>
@@ -220,7 +283,7 @@ Headless CLI packaging and CI integration for game builds.
 [MCP Client Guide](mcp-guide.md)
 {: .doc-card-title}
 
-Automate graph authoring, validation, and diagnostics over MCP.
+Let an AI client read these guides, edit graphs and check previews over MCP.
 {: .doc-card-desc}
 
 </div>

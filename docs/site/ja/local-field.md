@@ -4,7 +4,7 @@ title: Local Field
 
 # Local Field
 
-**Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときに使います。[World Field](glossary.md) と違い、ほかのエフェクトとは共有しません。
+**Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときに使います。[World Field](fields.md) と違い、ほかのエフェクトとは共有しません。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -45,9 +45,9 @@ title: Local Field
 | --- | --- |
 | **+ Fluid 2D** | [2D フルイド](fluid-2d.md)。Velocity・Density・Temperature を出します。 |
 | **+ Fluid 3D** | [3D フルイド](fluid-3d.md)。Volume Velocity・Volume Density・Volume Temperature を出します。 |
-| **+ Flow Map** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度を出します。 |
+| **+ Flow Map** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
 
-追加は 1 回の取り消しで戻せます。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
+新しいノードは、そのスコープのグラフ（ルートの Effect Graph または Spawnable Group）に入ります。追加は 1 回の取り消しで戻せます。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
 
 ## GPU パーティクルから読む
 
@@ -55,6 +55,8 @@ title: Local Field
 2. カードには、そのパーティクルのスコープから見える Field がすべて並びます（自分のスコープが先、上のスコープが後）。使う出力にチェックを入れます。
 3. チェックした出力は名前付きの Field になります（例: `velocity`）。名前は矢印のあとに出ます。
 4. カーネルでは `sampleField("velocity", @Position)` または **Sample Field** ノードで読みます。**Field Inside** は、点がフルイドの格子の中にあるかを返します。
+
+Field の名前は、その GPU パーティクル自身のリソース名と重ならないようにします。
 
 チェックを外すと Field は消えます。
 
@@ -66,9 +68,9 @@ Flow Map Field は、テクスチャに描いた固定の速度場をパーテ�
 
 | 設定 | 意味 |
 | --- | --- |
-| **テクスチャ** | エンジンのテクスチャアセット。必須です。 |
+| **テクスチャ** | エンジンのテクスチャアセット。必須で、ないとビルドが止まります。 |
 | **U 軸 / V 軸** | テクスチャの U と V がエフェクトのどの軸に沿うか。0 = X、1 = Y、2 = Z。既定は X と Z（地面）。 |
-| **ワールド最小 / 最大（U, V）** | テクスチャが覆うワールドの範囲。 |
+| **ワールド最小 / 最大（U, V）** | テクスチャが覆うワールドの範囲。既定は (−1, −1)〜(1, 1)。 |
 
 エフェクトをビルドすると、Flow Map Field を読むパーティクルごとに、そのテクスチャが Field と同じ名前の Flow Map リソースとして入ります。ランタイムからはふつうの Flow Map に見えるので、エンジン側の追加作業はいりません。
 

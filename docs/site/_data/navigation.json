@@ -42,6 +42,16 @@
           "ja": "グラフ制作の基本"
         },
         {
+          "path": "signals-and-lifecycle.html",
+          "en": "Signals and lifecycle",
+          "ja": "Signal とライフサイクル"
+        },
+        {
+          "path": "groups.html",
+          "en": "Graph and Spawnable Groups",
+          "ja": "Graph Group と Spawnable Group"
+        },
+        {
           "path": "cpu-particles.html",
           "en": "CPU particles",
           "ja": "CPU パーティクル"
@@ -50,6 +60,11 @@
           "path": "gpu-particles.html",
           "en": "GPU particles",
           "ja": "GPU パーティクル"
+        },
+        {
+          "path": "direct-draw.html",
+          "en": "Draw one item (Direct Draw)",
+          "ja": "1 つだけ描く（Direct Draw）"
         },
         {
           "path": "sprite-animation.html",
@@ -111,6 +126,11 @@
           "path": "production-workflow.html",
           "en": "Connect and deliver",
           "ja": "接続からゲームでの再生まで"
+        },
+        {
+          "path": "game-io.html",
+          "en": "Control from the game (Game I/O)",
+          "ja": "ゲームから操作する（ゲーム I/O）"
         },
         {
           "path": "engine-integration.html",

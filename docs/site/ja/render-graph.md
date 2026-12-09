@@ -2,26 +2,42 @@
 title: Render Graph
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [Topology・リボン](particle-topology.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology・リボン](particle-topology.md)
 
 # Render Graph
 
-すべてのレンダラーは **Render Graph** を持ちます。Render Graph は、各パーティクルを
-**ビューごとに** どう描くかを決める、小さく純粋なグラフです。シミュレーションは 1 回だけ実行し、
-Render Graph はエンジンが描画するときに *レンダラー × ビュー × パーティクル* 単位で評価されます。
-そのため、複数カメラ（分割画面・シーンキャプチャ・エディタビューポート）に向くビルボードや、
-カメラ以外を向くビルボードも、レンダラーの設定ではなく通常のグラフ編集で作れます。
+Sprite と Model のレンダラーは、それぞれ **Render Graph** を持ちます。Render Graph は、
+各パーティクルをどこにどう描くかを決める、小さく純粋なグラフです。シミュレーションは 1 回だけ実行し、
+Render Graph はエンジンが描画するときに、描画先のカメラを使って描くパーティクルごとに評価されます。
+カメラに向くビルボード、速度方向に伸びる筋、何かの方を向くモデルなども、
+レンダラーの設定ではなく通常のグラフ編集で作れます。
+
+Render Graph は値を読むだけで、シミュレーションを変えることはできません。
+Render Graph のないレンダラーは不正で、組み込みの代替動作はありません。
 
 ## 開き方と編集
 
-CPU パーティクルの Flow でレンダラーカードをクリックすると、通常のノードエディタで
-そのレンダラーの Render Graph が開きます。パンくず・元に戻す・コピー＆ペーストが使えます。
-新しいレンダラーには、カメラに向く Sprite ビルボードと同じ結果になる既定グラフが入っています。
+* **CPU パーティクル**：パーティクルの Flow で、**CPU Sprite Renderer** または
+  **CPU Model Renderer** のカードの **グラフを編集** を選びます。
+* **GPU パーティクル**：**GPU Sprite Renderer** または **GPU Model Renderer** の
+  カードの **グラフを編集** を選びます。
 
-`Render View → Matrix Axes →（X Axis, Y Axis）→ Render Output（Right, Up）`
+Render Graph は通常のノードエディタで開き、パンくず・元に戻す・コピー＆ペーストが使えます。
+新しいレンダラーには既定のグラフが入っています。
 
-グラフはプロジェクトに保存され、パッケージにコンパイルされます。Render Graph のない
-レンダラーは不正です。従来動作へのフォールバックはありません。
+* Sprite：カメラに向くビルボード。
+  `Render View → Matrix Axes →（X Axis, Y Axis）→ Render Output（Right, Up）`
+  に加え、Position・Size・Color を **Render Particle** からつないでいます。
+* CPU Model：モデルの軸が **Draw Matrix** に従います
+  （`Render Context → Matrix Axes → Render Output（X/Y/Z 軸）`）。
+  GPU Model は軸が未接続なので、モデル本来の向きのままです。
+
+グラフはプロジェクトに保存され、パッケージにコンパイルされます。
+
+CPU／GPU パーティクルの中の **Ribbon レンダラー** は ◆ トポロジーを描くもので、
+編集できる Render Graph はありません。見た目はインスペクターで設定します
+（[Topology・リボン](particle-topology.md)）。**Direct Draw** の Ribbon カードには
+Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)を参照してください。
 
 ## コンテキストノード
 
@@ -29,13 +45,13 @@ CPU パーティクルの Flow でレンダラーカードをクリックする�
 
 | ノード | 出力 | 説明 |
 |---|---|---|
-| **Render View** | View Matrix | 描画中のビューのカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。 |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size は描画スケール込みです。Seed は ID から求めた安定した 0〜1 の値です。 |
-| **Render Particle Custom** | Value | CPU カスタム属性のスロットを 1 つ読みます（**Slot** で選択）。 |
+| **Render View** | View Matrix | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。 |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。 |
+| **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
-| **Render Output** | — | レンダラーと一緒に作られ、グラフに 1 つだけあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。 |
+| **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。 |
 
-それ以外の値ノード（数学・ベクトル・行列・ノイズ・カーブ・Graph Group）は使えます。
+CPU では、それ以外の値ノード（数学・ベクトル・行列・ノイズ・カーブ・Graph Group）を使えます。
 Signal を持つノード、Game I/O、ライフサイクルノード、パーティクルステージ、
 シミュレーションコンテナは使えません。描画がシミュレーションの状態を変えることはありません。
 
@@ -52,49 +68,84 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 空間は、エンジンが各値を自分の座標系と単位に変換する方法を表します。
 位置は変換、方向は回転のみ、長さはスケールだけが適用されます。
 
+<a id="model-contract"></a>
+
+## Model の契約
+
+**CPU Model Renderer** と **GPU Model Renderer** が使います。
+
+| 出力 | 型 | 空間 | 既定値 |
+|---|---|---|---|
+| Position | Vector3 | Position | パーティクルの Position |
+| X 軸 | Vector3 | Direction | (1, 0, 0) |
+| Y 軸 | Vector3 | Direction | (0, 1, 0) |
+| Z 軸 | Vector3 | Direction | (0, 0, 1) |
+| スケール | Vector3 | — | (1, 1, 1) |
+| Color | Color | — | パーティクルの Color |
+
+軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカスタムデータとして
+モデルのマテリアルに渡ります。Unreal は **PerInstanceCustomData 0〜3**、Godot は `INSTANCE_CUSTOM`、
+Unity は CPU モデルが `_LiberaCustomData`、GPU モデルが `LiberaGpuModel.hlsl` の
+`LiberaGpuModelCustomData()` です。これを読まないマテリアルでは色は反映されません。
+
+<a id="ribbon-contract-direct-draw"></a>
+
+## Ribbon の契約（Direct Draw）
+
+Direct Draw の Ribbon カードは、点リストまたは位置履歴の点ごとに Render Graph を評価します。
+
+| 出力 | 型 | 空間 | 既定値 |
+|---|---|---|---|
+| Position | Vector3 | Position | 点の位置 |
+| サイズ（X = 幅） | Vector2 | Length | 点のサイズ |
+| Color | Color | — | 点の色 |
+
 ## 例
 
-* **カメラに向くビルボード** — 既定グラフです。
+* **カメラに向くビルボード** — Sprite の既定グラフです。
 * **固定方向を向く** — Right/Up を未接続のままにするか、定数をつなぎます。
 * **速度方向に伸びる筋** — 正規化した Velocity を Up に、Up とビューの Forward 軸の外積を Right につなぎます。
 * **パーティクルごとの色のフェード** — Color に Normalized Age のカーブを掛けます。
+* **進行方向を向くモデル** — 正規化した Velocity からモデルの軸を作ります（固定の上方向との Cross など）。
 
 ## GPU パーティクル
 
-GPU の **RenderSprite** ステップは、それぞれ **GPU Sprite** または **GPU Sprite Animation** レンダラーノードを持ちます（CPU の Sprite / Sprite Animation レンダラーに対応）。2 つを切り替えてもグラフは保たれます。
-Sprite の契約と既定グラフは CPU と同じです。ノードはフローのステップと一緒に作られ、削除されます。
-手動では配置できません。Flow のカードの **グラフを編集** から開きます。
-グラフは小さな Render ステージの GPU プログラムにコンパイルされ、エンジンが GPU 上でビューごとに評価してから、
-その出力から Sprite の四角形を作ります。シミュレーションが二重に走ることはありません。
+GPU パーティクルの Sprite・Model の描画ステップは、それぞれ Sprite または Model の契約を持つ
+**GPU Sprite Renderer** または **GPU Model Renderer** ノードを持ちます。
+ノードはレンダラーのカードと一緒に作られ、削除されます。手動では配置できません。
+グラフは小さな GPU プログラムにコンパイルされ、エンジンが描画の前に GPU 上で実行します。
+シミュレーションが二重に走ることはありません。
 
 CPU の Render Graph との違い:
 
 * **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
-  Normalized Age、Seed を出力します。**ID** は GPU では使えません。
-* **Render Particle Custom** は GPU のカスタムスロット 0〜2 を読みます。
-* 使えるノード: 四則演算、Min/Max/Clamp、Lerp、Mad、三角関数、Abs、
-  Floor/Ceil/Round/Fraction/Sign/Modulo、Pow/Sqrt/Exp/Log、Saturate、ベクトルの合成・分解・変換、
-  Normalize、Length、Dot、Cross、Matrix Axes、Time、定数。それ以外はコンパイルエラーになります。
-* Ribbon 描画にはまだ Render Graph がありません。
+  Normalized Age、Seed を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
+* **Render Particle Custom** は GPU のカスタムスロット 0〜2（Custom0〜Custom2）を読みます。
+* 使えるノード：定数と Time、Add・Subtract・Multiply・Divide・Min・Max・Clamp・Lerp・Mad、
+  Sin・Cos・Tan・Abs・Floor・Ceil・Round・Fraction・Sign・Modulo・Pow・Sqrt・Exp・Exp2・Log・Log10・Saturate、
+  度とラジアンの変換、PI と 2 PI、ベクトルの合成・分解・変換、Normalize・Length・Dot・Cross、
+  Matrix Axes とコンテキストノード。それ以外はコンパイルエラーになります。
 
 ## シミュレーショングラフでのカメラ行列
 
 **Current Camera** は **Camera Matrix** と **Valid** を出力します。位置や軸は
 **Matrix Axes**（または Decompose Transform）で Translation と各軸を取り出します。
-Current Camera はシミュレーション用にゲームが渡す 1 台のカメラです。ビューごとの描画には
+Current Camera はシミュレーション用にゲームが渡す 1 台のカメラです。描画には
 Render Graph 内の **Render View** を使ってください。
 
 ## エンジン対応
 
-| エンジン | 状態 |
+3 つのエンジンすべてが、CPU・GPU の Sprite と Model のレンダラーで Render Graph を評価します。
+
+| エンジン | Render View に使うカメラ |
 |---|---|
-| Unreal Engine 5.7 以降 | CPU Sprite（シーンプロキシでビューごとに評価）と GPU Sprite（描画前のコンピュートパスでビューごとに評価）に対応。各カメラ・シーンキャプチャ・エディタビューポートで正しい向きになります。 |
-| Unity, Godot | 未実装です。Render Graph を使うレンダラーを含むパッケージは、これらのランタイムでは読み込みを拒否します。 |
+| Unreal Engine | GPU レンダラー：描画するすべてのビュー（各カメラ・シーンキャプチャ・エディタビューポート）。CPU レンダラー：1 台の描画カメラ。エフェクトコンポーネントの **Effect Camera Override**、なければプレイヤーのカメラ、なければアクティブなレベルエディタのビューポートです。 |
+| Unity | CPU レンダラー：レンダラーのビルボード用カメラ、なければ `Camera.main`。GPU レンダラー：エフェクトを描く各カメラ（カメラを指定した場合はそのカメラだけ）。 |
+| Godot | ビューポートのアクティブな `Camera3D`。 |
 
-Unreal では、Render Graph の Sprite はビューごとに作るダイナミックメッシュです。
-独自の CPU Sprite マテリアルは、パーティクルの色を **Vertex Color** で受け取ります（UV0 は Sprite の UV）。
-マテリアルの詳しい契約は Unreal の `USAGE.txt` を参照してください。
+複数のカメラが同時に描く場合（分割画面・シーンキャプチャ）、カメラごとに向きが変わるのは
+Unreal と Unity の GPU レンダラーだけです。CPU レンダラーと Godot のレンダラーは、上の 1 台のカメラを向きます。
 
-拡張: 今後追加するレンダラーは独自の Render Output 契約を宣言するだけで、
-編集可能な Render Graph が自動的に使えます。Topology やフィールドの読み取りは、
-コンテキストノードとして追加する予定です。
+Sprite のマテリアルは、Render Graph の色とフリップブックの値をインスタンスごとのカスタムデータとして受け取ります。
+[パーティクルのテクスチャをアニメーションさせる](sprite-animation.md)と、エンジンアダプターの
+`USAGE.txt` でマテリアルの契約を確認してください。

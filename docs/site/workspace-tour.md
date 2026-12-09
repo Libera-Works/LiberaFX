@@ -50,7 +50,7 @@ A connected field gets its value from the other node.
 2. Find the **Emission**, **Spawn**, **Update** and **Topology** cards, followed by the renderer cards.
 3. On Spawn, choose **Edit Graph**.
 4. Look at the breadcrumbs above the graph to see your current location.
-5. Select the parent CPU Particle breadcrumb to return to its Flow; select its parent to return to the root graph.
+5. Select the `Fountain` breadcrumb to return to its Flow, **Effect Graph** to return to the Effect Graph, and the document name to return to the root cards.
 
 Emission decides how many particles are born. Spawn sets up new particles. Update moves living particles. The renderers control their appearance.
 
@@ -71,11 +71,11 @@ An operation that sets a particle attribute needs a Signal connection as well as
 
 Content lists reusable resources; the Node List lists graph-building tools.
 
-1. Open the content/assets panel from the **Window** menu.
+1. Choose **View → Content**.
 2. Select **Project and local resources**.
-3. Choose **Local**, then use the folder button to select `Assets/Samples`.
+3. Choose **Local folder**, then use the folder button to select `Assets/Samples`.
 4. Click Refresh and select `CpuFountain`.
-5. Inspect its graph on the right and choose **Open effect**.
+5. Inspect its graph on the right and choose **Open effect document**.
 
 Selecting an image previews the image. Selecting a group lets you insert it into the current graph.
 For engine assets, select a connected editor in **Connected engine assets**, search, select an asset,
@@ -100,10 +100,10 @@ Folder browsing requires the matching updated Unreal adapter.
 ## 7. Play and inspect the result
 
 1. Open **Window → Timeline**.
-2. Set **Start = 0**, **End = 600**, **FPS = 60** for a ten-second range.
+2. In the transport bar at the bottom, set **Preview range** to `0`–`600` and **FPS** to `60` for a ten-second range.
 3. Open the connected game engine's preview window.
 4. Play, pause and move the playhead.
-5. Set playback speed to `0.25` to inspect timing slowly; `1` restores normal speed.
+5. Set **Speed ×** to `0.25` to inspect timing slowly; `1` restores normal speed.
 
 A moving playhead does not by itself show rendered particles. Complete the
 [engine connection steps](production-workflow.md) to see the result.
@@ -118,9 +118,9 @@ A moving playhead does not by itself show rendered particles. Complete the
 | Animate a value over time | F-Curve | Select a curve and move its keys. |
 | Choose a colour | Inspector colour field | Open its colour swatch and change colour/opacity. |
 | Inspect generated textures or shapes | Procedural Flow | Select a stage and adjust its local preview. |
-| Investigate a missing result | Engine connection, Log | Check the connection and the latest message. |
-| Investigate slow work | Profiler | Compare operations with the measurements. |
-| Find where an asset is used | Asset References | Select a resource and inspect its uses. |
+| Investigate a missing result | Debug (engine connection), Log | Check the connection and the latest message. Check the Owner Matrix wiring if the effect stays at the world origin. |
+| Investigate slow work | Native preview profiler | Compare operations with the measurements. |
+| Find where an asset is used | Content → Asset usage and references | Select a resource and inspect its uses. |
 | Personalise the editor | Settings | Change appearance, language or shortcuts. |
 
 See the [window reference](editor-reference.md) for individual panels.

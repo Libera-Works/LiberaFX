@@ -27,8 +27,8 @@ without changing representation. There is no implicit vector rotation:
 use **Quaternion Rotate Vector**.
 
 All authored angles here use **degrees, not radians**. Euler input/output is
-`(RollX, PitchY, YawZ)`, exactly the existing `LbMatrixMath::makeTransform`
-convention for column vectors:
+`(RollX, PitchY, YawZ)`, the same convention as the **Transform** node's
+Rotation and **Decompose Transform** (column vectors):
 
 `R = Rz(Yaw) * Ry(-Pitch) * Rx(-Roll)`.
 
@@ -47,7 +47,7 @@ about +X/+Y. Positive Euler Yaw uses the same sign about +Z.
 | Quaternion Inverse | Quaternion = identity | `conjugate(q)/dot(q,q)`; supports non-unit quaternions |
 | Quaternion Multiply | A/B = identity | Raw Hamilton `A*B`; apply **B first, A second**; no normalization |
 | Quaternion From Euler | Roll/Pitch/Yaw = `(0,0,0)` degrees | XYZW with the matrix convention above |
-| Quaternion To Euler | Quaternion = identity | Canonical Roll/Pitch/Yaw degrees matching the existing matrix decomposition convention; equivalent angles need not match original numbers |
+| Quaternion To Euler | Quaternion = identity | Canonical Roll/Pitch/Yaw degrees, as Decompose Transform gives them; equivalent angles need not match the original numbers |
 | Quaternion Axis Angle | Axis = `(0,0,1)`, Angle = 0 degrees | Normalizes axis; returns unit XYZW |
 | Quaternion Slerp | From/To = identity, T = 0.5 | Normalizes endpoints; clamps T to `[0,1]`; shortest arc, including `q`/`-q`; normalized linear blend when dot >= 0.9995 |
 | Quaternion Rotate Vector | Quaternion = identity, Vector = `(1,0,0)` | Normalizes quaternion; rotates FloatX3 with no translation or scaling |
@@ -57,7 +57,7 @@ with `InvalidArgument`; Axis Angle rejects a zero axis **even at angle zero**.
 Compose, Conjugate and Multiply are raw algebra and can produce zero: that
 does not make zero a valid rotation. Conjugate is inverse only for unit length.
 At Euler gimbal lock, To Euler uses Roll = 0 and derives the equivalent Yaw,
-as existing matrix decomposition does. Quaternion sign is not canonical;
+as Decompose Transform does. Quaternion sign is not canonical;
 `q` and `-q` express the same rotation. Exactly 180-degree choices have
 equally short arcs; endpoint representation can choose either direction.
 
@@ -72,7 +72,7 @@ Every Random node exposes **Seed** and **Sample Index**, both defaulting to 0.
 They are **Float pins carrying exact unsigned 32-bit integer values**
 `0..4294967295`, not semantic Int32 ports. Fractional, negative or out-of-range
 identifiers fail with `InvalidArgument`, rather than truncate or wrap.
-Use **Int32 To Float** explicitly when starting with an Int32 value.
+Use **Int32 to Float** explicitly when starting with an Int32 value.
 
 | Node | Other inputs/defaults | Output |
 |---|---|---|
@@ -82,7 +82,7 @@ Use **Int32 To Float** explicitly when starting with an Int32 value.
 | Random Unit Sphere | None | Unit direction; equal-area Z/azimuth construction |
 | Random In Sphere | None | Unit-ball position; cube-root radius for volume-weighted sampling |
 
-Reversed bounds are swapped (per component for Vector3), and equal bounds give that value. Random Integer accepts only whole-number bounds; convert its output with **Float To Int32** when an Int32 pin needs it. Random values are for visual effects, not security.
+Reversed bounds are swapped (per component for Vector3), and equal bounds give that value. Random Integer accepts only whole-number bounds; convert its output with **Float to Int32 (Truncate toward zero)** when an Int32 pin needs it. Random values are for visual effects, not security.
 
 ### Reproducibility and limits
 
@@ -95,11 +95,13 @@ Two Random nodes with the same Seed and Sample Index give related values. Use di
 - Turn `(1,0,0)` around Z by 90 degrees using Axis Angle and Rotate Vector.
   Expect approximately `(0,1,0)`, not an engine transform or a four-channel cast.
 - Interpolate two authored Euler orientations through From Euler → Slerp →
-  To Euler when a draw node expects Euler degrees. Keep XYZW directly when
+  To Euler when the result feeds an Euler input, such as the **Transform**
+  node's Rotation. Keep XYZW directly when
   rotating a direction; do not reconstruct low-level quaternion arithmetic.
-- Give a stable particle ID to Sample Index on Random In Sphere, and keep Seed
-  fixed to reproduce its starting position. A particle scheduler must provide
-  the ID; adding a Random node alone does not install a particle simulation.
+- In a CPU Particle's Spawn stage, connect **Particle ID** to Sample Index on
+  Random In Sphere and keep Seed fixed (a constant) to
+  reproduce each particle's starting position. A Random node only computes a
+  value; it does not create particles by itself.
 
 ## Next steps
 

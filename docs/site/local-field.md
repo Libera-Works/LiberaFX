@@ -4,7 +4,7 @@ title: Local Field
 
 # Local Field
 
-A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](glossary.md), it is not shared with other effects.
+A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](fields.md), it is not shared with other effects.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -45,9 +45,9 @@ Under each column:
 | --- | --- |
 | **+ Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
 | **+ Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
-| **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity. |
+| **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
 
-Each addition is one undoable step. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
+The new node goes into that scope's graph (the root Effect Graph or the Spawnable Group). Each addition is one undoable step. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
 
 ## Read a field from GPU particles
 
@@ -55,6 +55,8 @@ Each addition is one undoable step. Click a fluid card to open its **Fluid Flow*
 2. The card lists every field visible from the particle's scope (its own scope first, then the scopes above). Check the outputs you want.
 3. Each checked output becomes a field with a name (for example `velocity`), shown after the arrow.
 4. In a kernel, read it with `sampleField("velocity", @Position)` or the **Sample Field** node. **Field Inside** tells whether a point is inside a fluid's grid.
+
+A field name must not be the same as one of the GPU particle's own resources.
 
 Uncheck an output to remove the field.
 
@@ -66,9 +68,9 @@ Select the node and set, in the Inspector:
 
 | Setting | Meaning |
 | --- | --- |
-| **Texture** | The engine texture asset. Required. |
+| **Texture** | The engine texture asset. Required: the build stops without it. |
 | **U axis / V axis** | Which effect axes the texture's U and V follow: 0 = X, 1 = Y, 2 = Z. Default X and Z (a ground plane). |
-| **World minimum / maximum (U, V)** | The world rectangle the texture covers. |
+| **World minimum / maximum (U, V)** | The world rectangle the texture covers. Default (−1, −1) to (1, 1). |
 
 When the effect is built, each particle that reads a Flow Map Field gets the texture as its own flow map resource, with the same name as the field. Runtimes see an ordinary flow map, so nothing extra is needed in the engine.
 

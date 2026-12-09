@@ -1,0 +1,117 @@
+---
+title: Graph Groups and Spawnable Groups
+---
+
+[Home](index.md) · [Graph fundamentals](authoring.md) · [Signals and lifecycle](signals-and-lifecycle.md)
+
+# Graph Groups and Spawnable Groups
+
+A group is a node that holds a graph of its own. LIBERA FX has two kinds, and they do different jobs:
+
+* A **Graph Group** tidies and reuses graph logic. Its contents run as part of the graph that holds it.
+* A **Spawnable Group** is a template. Every **Spawn** creates a new running copy, an *instance*, with its own clock, lifetime and particles. Several instances can run at once.
+
+This page shows how to build both, how values and Signals cross their boundary, and how to share Graph Groups between projects. The bundled `Fireworks.lfxproj` and [Afterimage Gate](afterimage-gate.md) samples use Spawnable Groups.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Which one do I need?
+
+| | Graph Group | Spawnable Group |
+| --- | --- | --- |
+| Runs | Inline, as part of its parent | Once per **Spawn**, as a separate instance |
+| Time | The parent's time | Its own: **Time** starts at 0 for each instance |
+| Lifetime | None of its own | **Life Time**, then **Destroy (natural)** |
+| Pins | **Group Input** / **Group Output** nodes | **Spawn Input** / **Group Output** nodes, plus **Spawn**, **Then (immediate)**, **Destroy (natural)** |
+| Save to the project library | Yes | No (it can contain linked Graph Groups) |
+| Typical use | A reusable "wobble", a colour ramp, a matrix chain | A burst per hit, a firework shell, an impact that can overlap the previous one |
+
+Do not use a Graph Group to make copies of an effect at run time; only a Spawnable Group creates instances.
+
+## Graph Groups
+
+### Make one
+
+* Select nodes and press **Group selected nodes** in the graph toolbar. This works when the selected nodes have no wires to nodes outside the selection ("Cannot group nodes with connections to unselected nodes yet."); disconnect those wires first and reconnect them to the group's pins afterwards.
+* Or right-click the canvas and choose **New Graph** for an empty Graph Group.
+
+Double-click a group to open it and use the breadcrumbs to go back, or expand it in place with its expand button.
+
+### Give it pins
+
+Inside the group, add **Group Input** and **Group Output** nodes (Bool, Color, Float, Int32, Matrix, Signal, Vector2, Vector3, Vector4). Each one becomes a pin on the group node. They must sit directly inside the Graph Group (particle stages use them too).
+
+To let the parent change a setting without opening the group, select a node inside, and in the Inspector use **Expose … on the parent group** on the parameter; curves are exposed with **Expose selected curve(s)**. **Configure exposed items** on the group chooses what the group shows.
+
+### Reuse it in other effects
+
+1. Choose a **Group library directory** in **Edit → Settings → Projects** and save the profile.
+2. Select the Graph Group and, in the Inspector's **Group asset** row, press **Save group to the active project library** (the save icon). The group is now a linked asset with a version number.
+3. Add it to other effects from the Node List.
+
+* The padlock locks or unlocks the asset. A locked asset cannot be edited or saved over; values exposed on each use can still be changed.
+* **Make Unique** detaches one use from the asset, so later edits change only that node.
+* When the library has newer versions, **Group updates available** lists them. Unchanged uses can be updated together; uses with local changes are kept. Updates can be undone.
+* Bundled standard modules (motion, forces, emitters, **Start / Loop / End** and others; see [Standard Group Modules](node-reference.md#standard-group-modules)) are read-only. Use **Clone to Project Library** to make an editable copy.
+
+## Spawnable Groups
+
+### Make one and spawn it
+
+1. Right-click the canvas and choose **New Spawnable Group**.
+2. Connect a Signal to its **Spawn** pin, for example from **On Start**, an **Input Signal** from the game, or a **Delay**. Every event that arrives creates one new instance.
+3. Double-click the group to edit what each instance contains: particles, Direct Draws, nested Spawnable Groups, its own **On Start**, and so on.
+4. Add a **Life Time** directly inside to give each instance a lifetime. Without one, an instance runs until something ends it ([How an effect ends](signals-and-lifecycle.md#how-an-effect-ends)).
+
+The group's outer pins:
+
+* **Then (immediate)** fires in the parent as soon as an instance is spawned.
+* **Destroy (natural)** fires when an instance has ended naturally: its Life Time has passed, its particles have finished and its waiting Delays have run. It does not fire when the effect is stopped or forced to end.
+
+Inside an instance, **Time** and **Instance Age** start at 0, randomness gets the instance's own seed, and particles belong to that instance only. **Owner Matrix** still reads the object that plays the effect. A Spawnable Group can contain other Spawnable Groups, up to 12 levels deep; an instance sees its own and its parents' [Local Fields](local-field.md), never a sibling's.
+
+### Send values in: Spawn Input
+
+Add a **Spawn Input** node inside the group (Bool, Color, Float, Matrix, Vector2, Vector3, Vector4). The group gets a pin of that type. Set its **Binding mode**:
+
+* **Capture at spawn**: the value is read once, when the instance is created, and stays fixed. Use it for "where this burst was fired" or "how charged the shot was".
+* **Live**: the value is read again from the parent before every update, so the instance follows changes.
+
+When the pin is not connected, the node's **Default** is used. **Life Time** is always read once, at the start, even if its seconds come from a Live input.
+
+**Spawn Input (Signal)** adds a Signal pin. An event on it is sent to *every* instance that is running at that moment. Spawn still creates a new instance.
+
+### Send events and values out
+
+* **Group Output (Signal)** inside the group adds a Signal output to the group. It fires in the parent once for each instance that reaches it. Use it to tell the parent (or, through an Output Signal, the game) that something happened in an instance.
+* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4) can only be read by a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had.
+
+`Fireworks.lfxproj` shows the second case. **Launch** rises for 1.2 seconds and has a **Group Output (Vector3)** named *Burst centre*. Its **Destroy (natural)** spawns **Burst**, and *Burst centre* feeds Burst's **Captured burst centre** Spawn Input, so the explosion starts where the shell ended.
+
+**Destroy (natural)** can only start sibling Spawnable Groups (in the same graph): directly, through a **Sequence**, or through one **Delay**. Any other target is a compile error.
+
+### Talk to the game
+
+Root Game I/O nodes cannot go inside a Spawnable Group. Use Spawn Inputs and Group Outputs as above, or the **Instance Game I/O** nodes to address one instance from the game ([Game I/O](game-io.md#talk-to-one-spawned-instance)).
+
+## Rules and limits
+
+* Group Input and Group Output nodes belong directly inside a Graph Group (or a particle stage). Spawn Input, Group Output (Spawnable), **On Start**, **Life Time**, **Owner Destroy (request)** and Instance Game I/O belong directly inside a Spawnable Group; inside a Graph Group nested in it they are rejected.
+* At most one **Life Time**, one **On Start** and one **Owner Destroy (request)** per Spawnable Group. Life Time seconds must be 0 or more.
+* A **Live** input cannot read another Spawnable Group's output; use **Capture at spawn** on a Destroy route.
+* A **Source** (bone) node is not supported inside a Spawnable Group yet.
+* The editor's Signal **Send** button does not work inside a Spawnable Group; use Preview Signal keys there.
+* Graph hierarchy is limited to 12 levels.
+* Spawnable Groups play in Unity, Unreal Engine and Godot through `.lfxp` packages; see [CPU particles inside Spawnables](cpu-particles.md#spawnable-ownership) and [Prepare playback](engine-integration.md#prepared-playback) for engine-side capacity settings.
+
+## Next steps
+
+* [Signals and lifecycle](signals-and-lifecycle.md): Delay, Sequence and how instances end.
+* [Game I/O](game-io.md): drive spawning from the game.
+* [Place the effect in the world](authoring.md#world-placement): Owner Matrix and Spawn Input (Matrix).

@@ -14,6 +14,7 @@ replay the same short range. Find panels in [Windows and panels](editor-referenc
 3. Open **Log** and resolve the first compilation, shader or missing-resource error.
 4. Check particle capacity, emission rate/burst and lifetime. A zero rate with no burst emits nothing.
 5. Check texture/material bindings. A local image preview does not import the image into an engine.
+6. Check that the effect is where the camera looks. An unconnected **Emitter Matrix** or **Draw Matrix** is the world origin, not the actor's position.
 
 Follow [Connect and deliver](production-workflow.md) for connection and binding steps.
 
@@ -32,9 +33,28 @@ trigger work. Use an explicit conversion node for different value types, and
 
 Use [the fountain exercise](first-fountain.md) to check each stage separately.
 
+## The effect stays at the world origin or does not follow its actor
+
+No engine moves an effect to its actor implicitly. Wire an **Owner Matrix** node:
+
+- CPU and GPU particles: **Owner Matrix → Emitter Matrix**.
+- Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**.
+
+Owner Matrix can be placed in the root graph, Graph Groups and Spawnable Groups as often as needed.
+The standard modules **World CPU Particle** and **World GPU Particle** have an **Emitter Matrix** input for it.
+
+## Particles look like plain squares, or a texture does not appear
+
+Renderers have no texture pin. Connect the texture to a material (for example a
+**Procedural Texture** into a **Procedural Material**'s **Texture 0**, or an engine material),
+then connect the material to the renderer's **Material** pin. Also check the renderer's
+[Render Graph](render-graph.md): its size, color and alpha decide what is drawn.
+
 ## A texture animation is not playing
 
-Use a **Sprite Animation** renderer (CPU or GPU) and apply the Sprite editor data to it.
+Select the particle (CPU or GPU) or Direct Draw and choose **Apply to selected node** in the
+**Sprite Animation** pane. The animation is stored on its Sprite renderer, and the material plays it:
+the built-in Sprite material does so by itself; your own material must read the flipbook values.
 FPS, range and loop come from that editor. The texture bound in the engine must have
 the same pixel size. See [Animate particle textures](sprite-animation.md).
 
@@ -42,7 +62,8 @@ the same pixel size. See [Animate particle textures](sprite-animation.md).
 
 The preview range/loop and **Life Time** serve different purposes. Check both.
 Continuously running root GPU/Fluid2D effects also need the appropriate
-**AutoDestroyWhenIdle** setting; spawned effects need a Spawn Signal and lifetime.
+**End automatically when idle** setting (the **Effect settings** button on the root graph);
+spawned effects need a Spawn Signal and lifetime.
 See [time and lifetime](glossary.md#time).
 
 ## The exported effect does not play

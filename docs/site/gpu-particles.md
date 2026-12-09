@@ -9,9 +9,13 @@ title: GPU Particle Authoring
 Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Topology → Renderers**.
 
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
-- **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with Quick Search (`Tab`, or right-click **Add GPU node...**). Unconnected inputs use their default values.
+- **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
-- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. Select a ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
+- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. **Edit Graph** on a Sprite or Model card opens its [Render Graph](render-graph.md). A Model card's **Model and materials** button selects the renderer so you can pick the engine model and its materials in the Inspector; the Render Graph color reaches the model's material as per-instance custom data. Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
+
+The Flow also starts with a **Local Field** card that lists the fields this particle can read; see [Local Field](local-field.md).
+
+On the main graph, **GPU Particle** has these pins: **Emitter Position (default)**, **Emitter Matrix** (moves the Spawn position shape), **Draw Matrix** (places the drawn particles) and **Material** (the sprite material). Unconnected matrices are the world origin; wire **Owner Matrix** to follow the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). Turn on **Write to World Field** in its Inspector to let other effects' World Field graphs collect these particles. Engines run the Spawn, Update and Render Graph programs on one shared GPU interpreter, so an effect needs no shader of its own.
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
@@ -79,17 +83,17 @@ share the same name, so use the connections and types above to identify them.
 
 1. Open `Assets/Samples/GpuFluidVelocity.lfxproj` and save a separate copy.
    The main graph contains the `Fluid 2D smoke` node and `Particles following
-   fluid` in the same scope. No graph wire is needed: the particles declare
-   the fluid's fields.
-2. Open `Particles following fluid`. In the inspector's **Fields** section, `velocity` and
-   `density` read the `Fluid 2D smoke` node's Velocity and Density fields,
-   reading zero outside the fluid area. The fluid solver runs before the
-   particles in the same frame.
+   fluid` in the same scope. No graph wire is needed: the particles read the
+   fluid's fields by name.
+2. Open `Particles following fluid`. The **Local Field** card at the top of its
+   Flow shows `velocity` and `density`, which read the `Fluid 2D smoke` node's
+   Velocity and Density fields and read zero outside the fluid area. The fluid
+   solver runs before the particles in the same frame.
 3. Open **Update → Edit Graph** and inspect the **Kernel Graph**.
-   `Read Attribute · Position` connects to `Sample Field · velocity`, which
-   reads the fluid velocity at the particle's position. Its output is written
-   to `Velocity` and also multiplied by `Read Uniform · Delta Time (deltaTime)`
-   to advance Position. `Sample Field · density` raises the particle's opacity
+   `Position` on **Particle Stage Input** connects to `Sample Field · velocity`,
+   which reads the fluid velocity at the particle's position. Its output is
+   written to `Velocity` and also multiplied by `DeltaTime` from **Emitter State
+   Input** to advance Position. `Sample Field · density` raises the particle's opacity
    where the smoke is dense. Spawn places particles near the smoke source,
    with capacity `2048`, `100` per second and a `4`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
@@ -102,12 +106,12 @@ Drag from an output pin to an input pin, or from an input pin to an output pin, 
 
 1. Press `Space` or right-click inside the kernel canvas to add a `Mul` node (`Vector3`). Select the `Constant : Vector3` connected to the new Mul's B and edit its `X / Y / Z` components in the **Inspector** panel (`0.5, 0.5, 0.5`).
 2. Connect the output of `Sample Field · velocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
-3. Connect the new Mul's output to input A of the existing `Mul : Vector3` that multiplies by time (its B is wired from **Stage Input** → `DeltaTime`).
-4. Wire the new Mul's output directly to **Stage Output** → `Velocity`. The same multiplier now applies to both the velocity output and the calculation that advances Position.
+3. Connect the new Mul's output to input A of the existing `Mul : Vector3` that multiplies by time (its B is wired from `DeltaTime` on **Emitter State Input**).
+4. Wire the new Mul's output directly to `Velocity` on **Stage Output**. The same multiplier now applies to both the velocity output and the calculation that advances Position.
 5. Use **Compile** to check diagnostics, restart preview and compare. The yellow particles should follow the fluid more slowly than before.
 
-Outside the fluid area these fields read zero; change **Outside the area** in the
-inspector's **Fields** section to clamp to the edge instead. See
+Outside the fluid area these fields read zero. See
+[Local Field](local-field.md#read-a-field-from-gpu-particles) and
 [Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
 
 ### Bounce off the scene
@@ -149,7 +153,7 @@ The cards show the order the stages run in, not a live trace.
 | --- | --- |
 | **Spawn** | Initial values, such as Position, Velocity, Lifetime, Size and Color. |
 | **Update** | Motion while particles are alive. Read the current values, calculate the next ones and write them back. Multiply a rate per second by `deltaTime`. |
-| **Renderers** | How the particles look: material, texture and draw size. Draw size changes only the drawn size, not the Size value. |
+| **Renderers** | How the particles look: a Sprite drawn with the GPU Particle's material, a Model, or a Ribbon along a ◆ topology. Each Sprite and Model has a Render Graph that places it for the camera; it changes only the drawing, not the particle values. |
 
 ### Choose the initial Spawn shape
 
@@ -168,15 +172,19 @@ checkmark. Capacity limits the particle storage; it is not an emission rate.
 Open **Window → Sprite Animation** and author the cells, frame order, durations or
 layered parts. Select the GPU Particle and choose **Apply to selected node**: the
 animation goes on its GPU Sprite Renderer and the texture into the material wired to
-the GPU Particle (a new built-in Sprite material when nothing is wired).
+the GPU Particle's Material pin — the first texture of an Engine Material, or a new
+built-in Sprite material when nothing is wired. A Procedural Material keeps its own
+textures; set them inside the material.
 **Load selected node settings** reopens the authored data. No animation kernel needs
 to be built by hand.
 
 Each particle plays the animation from its own age. Layered parts keep their
 keys and order inside each particle without adding more particles, though more
 parts mean more drawing work. The editor's range, loop and FPS control playback.
-The material plays the animation (the built-in Sprite material does so by itself);
-turn on **Frame blending** on the GPU Sprite Renderer to crossfade frames in slow motion.
+The material plays the animation: the built-in Sprite material does so by itself,
+your own material when it reads the flipbook values (`LiberaFlipbookSample`, or
+**Flipbook UV** in a Procedural Material). Turn on **Frame blending** on the GPU Sprite
+Renderer to crossfade frames in slow motion.
 
 ## Edit a kernel
 
@@ -188,8 +196,8 @@ turn on **Frame blending** on the GPU Sprite Renderer to crossfade frames in slo
 2. To add a calculation, press `Space` (or right-click) on the canvas, search for the operation,
    and connect its output to a compatible input. Select a node to inspect and edit its
    settings (including `X / Y / Z / W` vector components, result type, and custom attributes) in the main **Inspector** panel.
-3. Drag from **Stage Input** pins (`Position`, `Velocity`, `Age`, `DeltaTime`, custom attributes, etc.) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
-   When no node is selected, the **Inspector** shows stage settings: **Customize Age Update**, unlimited typed **Custom Attributes** (backed by an extended buffer when beyond the built-in slots), **Particles per second**, **Initial burst**, and **Warmup time (s)**.
+3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
+   When no node is selected, the **Inspector** shows the stage settings: in Update, **Customize Age Update** (Age otherwise advances by itself); the **Custom Attributes** list, where **+ Add Custom Attribute** adds a named, typed attribute; and **Alive**. How many particles are born is set in the [Emission](cpu-particles.md#emission-host-graph) graph, not here.
    Check **Diagnostics** for mismatched types, missing inputs, or invalid flow.
 
 Drag from an output pin to an input pin (or from an input to an output) to connect nodes. Connecting a new

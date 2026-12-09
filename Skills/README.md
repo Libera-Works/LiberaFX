@@ -4,6 +4,11 @@
 MCP. It is not a source-code development skill. The editor build and publish
 outputs include this directory so instructions travel with the matching API.
 Keep the skill in English; conversations may use the user's preferred language.
+It explains how a document is organized (Effect, World Field, World Topology
+and Attribute graphs, names and tags between them, Owner Matrix placement,
+Render Graphs and materials), which MCP tools to use for each task, and how to
+verify engine playback. Every `libera_*` / `gpu_*` tool it names in backticks
+must exist; `OperatorSkillTests` checks this.
 It includes a node-optimization workflow: compare current compiler output,
 preserve appearance and gameplay semantics, edit through supported MCP tools,
 and verify runtime evidence. The read-only `libera_graph_analyze_optimization`

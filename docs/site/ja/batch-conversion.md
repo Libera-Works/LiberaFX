@@ -8,9 +8,11 @@ title: 一括コンバーターとビルド自動化
 出力するのはエフェクトのパッケージで、Unity／Unreal／Godot のインポート・
 割り当て・ゲームビルドは別工程です。[制作フロー](production-workflow.md)も参照してください。
 
-Spawnable Group・CPU／GPU Particle・Fluid2Dを、エディターと同じ実行用パッケージへ変換します。
-ネストしたスコープにも対応します。コンバーターとエンジンSDKは同じビルドを使ってください。
-Resource Identity登録済み文書は、通常の`.lfxp`一括出力ではなく末尾の診断用経路が対象です。
+コンバーターはエディターの **VFX を書き出す...** と同じパッケージのコンパイラーを使うため、
+エディターで書き出せるものはすべて変換できます。Spawnable Group とネストしたスコープ、
+CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジーのグラフ、
+プロシージャルリソース、レンダラーが対象です。コンバーターとエンジン SDK は同じビルドを使ってください。
+例外は、リソース ID の対応付けを登録した文書です（[後述](#resource-identity-の診断用マニフェスト)）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -31,7 +33,8 @@ Resource Identity登録済み文書は、通常の`.lfxp`一括出力ではな�
 .\LiberaFxConverter.exe batch "C:\FX\Source" "C:\FX\Build"
 ```
 
-`batch` は入力以下の `.lfxproj` を再帰的に探し、相対階層を維持して `.lfxp` へ変換します。
+`batch` は入力以下の `.lfxproj` を再帰的に探し（ジャンクションやシンボリックリンクはたどりません）、
+相対階層を維持して `.lfxp` へ変換します。
 
 ```text
 C:\FX\Source\Combat\Hit.lfxproj
@@ -107,14 +110,27 @@ if ($LASTEXITCODE -ne 0) {
 ```
 
 終了コードは**0＝すべて成功、1＝変換・入出力失敗、2＝コマンド指定不正**です。
-入力が0件の場合も失敗します。Unity AssetDatabase・Unreal commandlet・Godot importer を
+入力フォルダーが無い、入力が0件、一覧が空の場合も失敗します。Unity AssetDatabase・Unreal commandlet・Godot importer を
 代行する CLI ではないため、エンジン側のビルドツールは変換後に実行します。
 新しい staging を使うことで、削除・改名済みエフェクトの古い出力が残る事故も防げます。
 
+## パッケージの CPU カーネルを事前コンパイルする
+
+`optimize` は、既存のパッケージを、対応する CPU パーティクルのカーネルを事前コンパイルした形で
+書き出します。入力と出力は別の `.lfxp`（最大 512 MiB）にし、既存の出力を置き換えるときは
+`--force` を付けます。結果は同じリリースのネイティブランタイムで再生してください。
+
+```powershell
+.\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
+```
+
 ## Resource Identity の診断用マニフェスト
 
-登録済み ID を通常 `.lfxp` に出して黙って落とすことはできません。
-別経路の `.lfxrm` 出力は**単体の `convert` のみ**です。
+エディターの **コンテンツ → リソースID** でリソース ID の対応付けを登録した文書は、
+リソースをエンジンプロジェクトの ID で指します。これを再生できる `.lfxp` にできるのはエディターだけで、
+リソース ID に対応するエンジンのエディターが 1 つだけ接続しているときに、**VFX を書き出す...** が解決します。
+コンバーターはエンジンに接続しないため、ID を黙って落とさず、この文書の変換を拒否します。
+診断用に対応表のマニフェスト（`.lfxrm`）は出力でき、これは**単体の `convert` のみ**です。
 
 ```powershell
 .\LiberaFxConverter.exe convert "C:\FX\Mapped.lfxproj" "C:\FX\Build\Mapped.lfxrm" `
@@ -128,8 +144,7 @@ snapshot はそのプロジェクトのリソース・プロパティの厳密�
 **ライブ確認ではなく**、名前から推測した対応表でもありません。
 
 `.lfxrm` は対応付け・診断・コンパイル済みデータを含みますが、
-通常のエンジン用エフェクトとしてインポートできません。
-ID 対応付け済みの通常パッケージ出力を解決するものではなく、
+エンジン用エフェクトとしてインポートできません。
 `batch` にこの出力オプションを渡すこともできません。
 [ID と snapshot の仕様](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt)を参照してください。
 
@@ -143,3 +158,5 @@ dotnet run --project Tools\Converter -- batch "C:\FX\Source" "C:\FX\Build" --emb
 
 こちらはリポジトリ所定の .NET SDK とビルド環境が必要です。
 配布版コンバーターでは GUI 起動や `dotnet run` は不要です。
+ソースからのビルドには、共通のシェーダーモジュールからエンジン用シェーダーを作り直す
+開発者向けの `shaders` コマンドもありますが、エフェクト制作では使いません。

@@ -1,0 +1,123 @@
+---
+title: Game I/O
+---
+
+[Home](index.md) · [Graph fundamentals](authoring.md) · [SDK and runtime reference](engine-integration.md)
+
+# Game I/O: control an effect from the game
+
+Game I/O is how a game and an effect talk to each other. The game can set a value (a charge level, a colour), fire an event ("Impact"), and hear back from the effect ("Started", a value that changed). You will add named inputs and outputs to an effect, try them in the editor, and call them from Unity, Unreal Engine or Godot.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## The four Game I/O nodes
+
+The nodes are in the **Game I/O** group of the Node List. Each one has a **Name**; the game finds the port by that name, so the name is the contract between the effect artist and the programmer.
+
+| Node | Direction | Use it for |
+| --- | --- | --- |
+| **Input Property** | game → effect | A value the game sets. **Type** is Float, Vector2, Vector3, Vector4, Color, Matrix or Bool. Its **Value** pin feeds the graph. |
+| **Input Signal** | game → effect | An event the game fires. Its **Then** pin starts graph work, for example a Spawnable Group's **Spawn**. |
+| **Output Property** | effect → game | A value the game receives. The game is told when it changes. |
+| **Output Signal** | effect → game | An event the game receives each time a Signal reaches the node. |
+
+**Owner Matrix** and **Current Camera** also come from the game, but the engine fills them in for you: see [Place the effect in the world](authoring.md#world-placement) and [Render Graph](render-graph.md#camera-matrix-in-simulation-graphs).
+
+## Rules
+
+* Put Game I/O nodes **directly in the root Effect Graph**. The editor refuses them inside a Graph Group or a Spawnable Group ("Game I/O nodes must be placed directly in the root graph."). To pass a value into a Spawnable Group use a **Spawn Input** ([Groups](groups.md)); to talk to one spawned instance use [Instance Game I/O](#talk-to-one-spawned-instance).
+* Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is taken when the effect uses Owner Matrix, and `__LFX_CAMERA` / `__LFX_CAMERA_VALID` are reserved for Current Camera.
+* An effect has at most 256 Game I/O ports.
+* An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color and 16 for Matrix. Values must be finite numbers.
+* Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.
+
+## 1. Add inputs and outputs (5 minutes)
+
+This example fires a burst when the game says "Impact" and reports back when it started.
+
+1. In the **Effect Graph**, add an **Input Signal** and set **Name** to `Impact`.
+2. Connect its **Then** to the **Spawn** of a Spawnable Group that makes the burst. (Any Spawnable sample works; [Afterimage Gate](afterimage-gate.md) has two.)
+3. Add an **Output Signal** named `ImpactStarted` and connect the Spawnable Group's **Then (immediate)** to it. It fires once for every Spawn.
+4. Add an **Input Property** named `Charge`, **Type** Float. Wire its **Value** wherever the game should steer the effect, for example into a **Spawn Input (Float)** pin of the Spawnable Group to give each burst the charge it was fired with.
+5. If the game needs a value back, add an **Output Property**, choose its **Type** and connect the value to its **Value** pin.
+
+A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Group. To tell the game that a spawned instance finished something, put a **Group Output (Signal)** inside the group and connect the new pin on the group to an Output Signal.
+
+## 2. Try it in the editor
+
+* **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
+* **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the status reads "Signal not sent. Connect a compiled-preview (protocol v3) client…". It is not available inside a Spawnable Group.
+* **Input Property.** The editor has no control that sets an Input Property during preview; it uses the type's default. Wire a test value into the graph temporarily, or try values from the engine.
+
+## 3. Call it from the engine
+
+| | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| --- | --- | --- | --- |
+| Fire an Input Signal | `FireGameSignal("Impact")` | **Fire Game Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
+| Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Game Property** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
+| Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Game Io Event** | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
+| List the ports | — | — | `get_game_io_ports()` |
+
+```csharp
+// Unity
+var fx = GetComponent<LiberaFxSpawnableComponent>();
+fx.GameIoEventReceived += e =>
+{
+    if (e.PortName == "ImpactStarted") Debug.Log("Impact started");
+};
+fx.SetGameProperty("Charge", new double[] { 0.8 });
+fx.FireGameSignal("Impact");
+```
+
+```gdscript
+# Godot
+$LiberaEffectPlayer.game_io_event.connect(func(e):
+    if e.name == "ImpactStarted":
+        print("Impact started"))
+$LiberaEffectPlayer.set_game_property("Charge", PackedFloat64Array([0.8]))
+$LiberaEffectPlayer.fire_game_signal("Impact")
+```
+
+Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. Events are delivered on the engine's main/game thread while the effect advances. In Godot, wait for the first process tick after `play_package` before firing an input signal; the events it causes arrive on the next advance.
+
+An **Output Property** sends an event the first time it is evaluated and then whenever its value changes, not every frame.
+
+## Call game code from the effect (script actions)
+
+An Output Signal at the root whose name starts with `action.` (for example `action.Shake`) can run a handler in the game:
+
+* Unity: `BindScriptAction("action.Shake", e => { /* … */ return new double[] { 1 }; }, "ShakeResult")`
+* Godot: `bind_script_action("action.Shake", callable, "ShakeResult")`
+
+The handler runs on the main thread. When you give a result property, the values it returns are written to that Input Property for the next evaluation. An `action.` signal with no handler bound is only reported as a warning. Unreal has no script-action binding; handle the Output Signal in **On Game Io Event** instead. See [Extend an effect](engine-integration.md#extend-an-effect) for project C++ nodes.
+
+<span id="talk-to-one-spawned-instance"></span>
+## Talk to one spawned instance (Instance Game I/O)
+
+The **Instance Game I/O** group has the same four nodes for a single spawned instance: **Instance Input Property**, **Instance Input Signal**, **Instance Output Property** and **Instance Output Signal**. Place them directly inside a Spawnable Group (not at the root, not inside a Graph Group). Every running instance has its own copy.
+
+* **Outputs** arrive through the same event as root outputs, with the Spawnable's container ID and the instance ID filled in.
+* **Inputs** need those two IDs. Take them from a spawn event (Unity `HostEventReceived`, Unreal **On Host Event**) or from an instance output event.
+  * Unity and Unreal: `GetInstanceTarget(container, instance, out generation)`, then `SetInstanceProperty`, `GetInstanceProperty` or `FireInstanceSignal` with that generation.
+  * Godot: `set_instance_property(container_id, instance_id, name, values)` and `fire_instance_signal(container_id, instance_id, name)`, with the UUID string from `game_io_event`.
+* Once the instance has ended, calls for it return *InvalidHandle*.
+* Instance Game I/O needs an `.lfxp` package.
+
+## Limits and verification
+
+* Root Game I/O is covered by automated tests in Unity, Unreal Engine 5 and Godot 4 on Windows.
+* Instance Game I/O is covered by runtime and Unreal component tests. Godot has the calls but no dedicated test yet, so treat it as not verified there.
+* Script actions exist in Unity and Godot only.
+* The editor cannot set Input Properties or target a spawned instance while previewing.
+
+## Next steps
+
+* [Signals and lifecycle](signals-and-lifecycle.md): what an incoming Signal can start and how an effect ends.
+* [Graph Groups and Spawnable Groups](groups.md): pass values into spawned instances.
+* [Connect and deliver](production-workflow.md): install the engine SDK and play the package.

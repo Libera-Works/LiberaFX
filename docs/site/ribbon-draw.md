@@ -11,7 +11,7 @@ title: Ribbon Draw
 * **Wire** a **Ribbon Point List** (points you place) or a **Ribbon Point History** (the path of a moving point) into its **Points** input.
 * **Pick a ◆ topology** in its **Topology** setting, for example a particle Trail built in a [Topology Graph](particle-topology.md).
 
-To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon).
+To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon). A **Direct Draw** can also have a **Direct Ribbon Renderer** card: it draws the point list wired to the Direct Draw's Points pin, and its Render Graph places each point. All three cards use the settings below.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -29,32 +29,36 @@ A rope with both ends fixed and a moving middle is a typical example:
 2. Use **+** / **-** on the Point List to set the number of **Position** pins (2–64).
 3. Connect a position to each pin. Keep the first and last fixed and animate the ones in between.
 4. Connect the Point List's output to the Draw's **Points**. Leave **Topology** at **(none)**.
-5. Set a texture, or connect a **Procedural Texture** or **Procedural Material**.
+5. Set a **Texture**, or connect a **Procedural Material** to the Draw's **Procedural Material** input.
 
 [![A rope: three positions into a Ribbon Point List, wired into a Ribbon Draw](images/editor/ribbon-point-list-en.png)](images/editor/ribbon-point-list-en.png)
 
 An unconnected Position pin uses its default: `[0,0,0]`, `[1,0,0]`, then `[index,0,0]`, with width 1 and white.
 
+Give the Point List a **Source name** to use it in the World Topology graph instead of a wire; see [World Topology](particle-topology.md#world-topology). Ribbon Point History has the same setting.
+
 ## Draw the path of a moving point
 
 1. Add **Ribbon Point History** and **Ribbon Draw**, and wire History into **Points**.
 2. Connect an animated position to History's **Position**. You can also connect **Width** and **Color**.
-3. Set **Capacity** (how many samples to keep, 2–4096) and **Maximum age** (how long each sample lives, in seconds).
+3. Set **Capacity** (how many samples to keep, 2–4096, default 64) and **Maximum age (seconds)** (how long each sample lives, default 1).
 
 The trail appears once the point has been in at least two different places. It is not replayed when you seek backwards; it starts again.
 
 ## Draw a ◆ topology
 
-Pick a name under **Topology** in the Inspector. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the **Points** input is hidden; choose **(none)** to wire points again.
+Pick a name under **Topology** in the Inspector, or add one directly with **Add Node ▸ Topology ▸ ◆ name**. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the **Points** input is hidden; choose **(none)** to wire points again. A Draw cannot have both a topology and a Points wire.
+
+Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
 | Topology | (none) | A ◆ topology to draw instead of the Points wire. |
-| Texture | empty | The ribbon's texture. You can connect a Procedural Texture or Procedural Material instead. Nothing is drawn with a placeholder. |
-| Width multiplier | 1 | Multiplies every point's width. |
-| Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). |
+| Texture | empty | The ribbon's texture. You can connect a Procedural Material instead. With neither, the build stops with "Ribbon Draw requires a texture" (GPU particle ribbons use white). |
+| Width multiplier | 1 | Multiplies every point's width. Can also be wired. |
+| Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). Can also be wired. |
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
@@ -67,6 +71,12 @@ Pick a name under **Topology** in the Inspector. The list shows every ◆ topolo
 | Additive (GPU particles) | off | Blends a GPU particle's ribbon additively. |
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
+
+The **Draw Matrix** input moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of a Direct Ribbon Renderer's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
+
+## Ribbons of GPU particles
+
+A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. The build reports these cases.
 
 ## UV modes
 

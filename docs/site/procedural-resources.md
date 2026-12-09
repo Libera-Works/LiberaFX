@@ -28,11 +28,15 @@ This editor capture shows how to select a step and edit its settings. It shows t
 2. In **Procedural Model**, choose a base shape, then add and arrange modifiers.
    They run from top to bottom. Select a step to edit it in the inspector;
    reorder, duplicate, remove and Undo/Redo are supported.
-3. Add a **Direct Draw**, choose its **Model** renderer, and connect the model output
-   to its **Model** pin (the same pin also takes an **Engine Model**).
-4. Connect texture outputs to a material's `texture0`–`texture3` inputs and use
-   **Texture Sample** operations in the material. Connect the material output
-   to the renderer's **Material** pin.
+3. Add a **Direct Draw**, double-click it, add a **Direct Model Renderer** with
+   **+ Add Renderer**, and connect the model output to the **Model** pin that
+   appears on the Direct Draw node (the same pin also takes an **Engine Model**).
+   CPU and GPU particles have Model renderers with the same pin.
+4. Connect texture outputs to a material's **Texture 0**–**Texture 3** inputs and use
+   **TextureSample** operations in the material. Connect the material output
+   to a renderer's **Material** pin (sprite, model or ribbon). Renderers take
+   textures only through a material: a Procedural Texture never connects to a
+   renderer directly.
 
 No imported engine mesh or image is required for these generated resources.
 Continuous numeric values can also be driven by graph connections.
@@ -52,8 +56,8 @@ The model flow supports up to 16 modifiers. Static model output is bounded at
 vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.
 
-Procedural Texture defaults to 256×256 and is bounded at 1024×1024, 32
-operations and 8 noise octaves. A material can sample up to four textures.
+Procedural Texture defaults to 256×256; its size is a power of two from 16 to
+1024. A texture holds up to 32 operations and 8 noise octaves. A material can sample up to four textures.
 Initial materials support unlit Alpha or Additive blending and single- or
 double-sided geometry. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
@@ -78,6 +82,7 @@ acceptance.
 
 ## Next steps
 
+- [Draw a resource without particles (Direct Draw)](direct-draw.md).
 - [Connect to an engine and play the effect](production-workflow.md).
 - [Check a missing preview or unexpected result](troubleshooting.md).
 - [Look up a node](node-reference.md).

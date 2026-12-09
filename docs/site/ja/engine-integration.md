@@ -21,25 +21,33 @@ SDK、ランタイム、編集用プロジェクト、配布用バイナリー�
 
 エディター・コンバーター・SDK は同じリリースを使ってください。通常再生とライブプレビューでは、コンパイル済み `.lfxp` パッケージ形式を使います。編集元の `.lfxproj` を保持し、更新時は対応するコンバーターで再出力してください。ファイル名を変えても中身の形式は変換されません。Unity のインポート検証には対応するネイティブプラグインも必要です。
 
-| SDK | プロジェクト内の配置先 | 同梱ランタイム |
+| SDK のダウンロード | プロジェクト内の配置先 | 同梱ランタイム |
 | --- | --- | --- |
-| LiberaForUnity | `Packages/works.libera.liberafx` | Windows x64 ネイティブブリッジ |
-| LiberaForUnreal | `Plugins/LiberaRuntimeForUnreal` | ポータブル Core を含むソースプラグイン |
-| LiberaForGodot | `addons/liberafx` | Windows x64 用 Godot 4.7 GDExtension |
+| `LiberaForUnity-<version>.zip` | `Packages/works.libera.liberafx` | Windows x64・Linux x64・macOS arm64 用ネイティブプラグイン |
+| `LiberaForUnreal-<version>-UE5.7-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.7 用のビルド済みプラグイン（Win64） |
+| `LiberaForUnreal-<version>.zip` | `Plugins/LiberaRuntimeForUnreal` | ポータブル Core を含むソースプラグイン。プロジェクトと一緒にビルドします |
+| `LiberaForGodot-<version>.zip` | `addons/liberafx` | Windows x64・Linux x64・macOS arm64 用 Godot 4.7 GDExtension と LIBERA FX エディタープラグイン |
 
 更新前に既存のインストールをバックアップしてください。Unity では変更していない
 アセットの `.meta` を残し、パッケージやネイティブプラグインの重複登録を解消します。
-Godot では生成済みの `.gdextension.uid` を残します。Unreal では上書きで混ぜず、
-インストール用フォルダーごと入れ替えます。開発用ジャンクションのリンク先は削除しないでください。
+Godot では生成済みの `.gdextension.uid` を残し、**プロジェクト → プロジェクト設定 → プラグイン**
+で **LIBERA FX** を有効にします。これで `.lfxp` がインポートされ、プレビュー用のドックが表示されます。
+Unreal では上書きで混ぜず、インストール用フォルダーごと入れ替えます。
+開発用ジャンクションのリンク先は削除しないでください。
 
 ### 検証範囲
 
-SDK は以下の描画・Fluid2D・Spawnable のネスト・内部 CPU に対応します。
-ローカル受入確認では3エンジンとも実ピクセルと解放を確認しています。
-Unreal は UE 5.7.4 の Clang コンパイル（`-NoLink`）、MSVC の Editor リンク、
-D3D11／SM5 の実ピクセルを確認しています。
-Clang コンパイルだけで、MSVC 製エンジンとのリンクやコンソール SDK の確認を意味しません。
-詳しい環境は[リリースノート](release-notes.md)を参照してください。
+| エンジン | リリースのビルド | リリース前に確認した環境 |
+| --- | --- | --- |
+| Unreal Engine | UE 5.7（Win64 のビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.7、D3D12 |
+| Unity | パッケージの最小バージョンは Unity 6000.0 | Windows の Unity 7.0 アルファ版、D3D11、ビルトインパイプラインと URP |
+| Godot | Godot 4.7 | Windows の Godot 4.7.2、Forward+ と Mobile |
+
+UE 5.8 以降、Unity 6 系（このリリースでは再確認していません）、macOS と Linux での描画、
+配布用のゲーム、その他の描画バックエンド、コンソール SDK は未検証です。
+ソースプラグインは UE 5.7 以降向けに書かれていますが、ビルドと確認をしていないバージョンは対象外です。
+GPU パーティクルと流体には GPU の描画バックエンドが必要で、Godot の Compatibility レンダラーや
+ヘッドレス実行では拒否されます。リリースごとの確認内容は[リリースノート](release-notes.md)を参照してください。
 コンパイル・インポート成功だけを画面表示の証拠にしないでください。
 
 <details class="page-toc" markdown="1">
@@ -103,29 +111,16 @@ Renderer 廃止を優先する意図的な変更です。将来、保持した�
 
 ### ローカルの検証範囲と負荷の数値
 
-Unity 7000.0.0a16／D3D11 の Built-in と URP 17.7 では、通常描画のバッチ化、
-CPU Sprite、固定点の帯、Sprite 合成と Stop 後の解放を実ピクセルで確認しています。
-Godot 4.7.2 では root／子の不透明バッチ、CPU Sprite、固定点の帯、更新を保持した状態での
-所有者の移動・表示切替、world 切替、Stop を実描画で確認しています。
-すべての透明シーン、履歴形式、エンジン版、描画バックエンド、配布用 Player の
-検証を意味しません。
-
-Unreal ソースは UE 5.7.4 の Clang compile-only と MSVC リンクに加え、D3D11／SM5 で
-不透明インスタンシング、CPU Sprite の RGB／半透明、固定 up の帯の頂点色、
-Stop 後に描画が消えることを実ピクセルで確認しました。片面 Plane でも鏡像変換を含む
-3回の生成・削除を確認しています。NullRHI 単独の成功は画面表示の証拠ではありません。
-他の RHI、配布用ゲーム、コンソール SDK は未検証です。詳細は各版の `USAGE.txt` を
-参照してください。
+3 エンジンとも、通常描画のバッチ化、CPU のスプライト、リボン、複数画像を重ねた
+スプライト、所有者の移動と表示切替、Stop と解放を実ピクセルで確認しています。
+すべての透明シーン、エンジン版、描画バックエンド、配布用 Player の検証を意味しません。
+確認した内容は各アダプターの `USAGE.txt` を参照してください。
+NullRHI やヘッドレス実行の成功だけでは、画面に描けた証拠になりません。
 
 統計は論理的な Draw／パーティクル数、バッチ数、native instance、送信・staging したデータを
 区別します。項目名は各アダプターの `USAGE.txt` を参照してください。
 容量4件の MultiMesh バッファーに生存パーティクルが3件ある場合も、転送するバッファーは4件です。
 staging の byte 数は、GPU 転送完了量やフレーム時間の実測値ではありません。
-
-[Fluid2D](fluid-2d.md)も実 GPU で確認しています。
-[ネストした CPU の所有関係](cpu-particles.md#spawnable-ownership)は、
-親・子の期限後も生きるパーティクル、最終解放、再生し直しを3エンジンで確認しました。
-実装の受入確認であり、全配布バイナリー・全環境・全描画 API・配布 Player の認証ではありません。
 
 ## 最初のエフェクトを再生する
 
@@ -143,16 +138,23 @@ Windows の例は次のとおりです。
 
 ### Unity
 
-`.lfxp` を `Assets/` 以下に置き、インポートされたアセットを `LiberaFxSpawnableComponent`
-に割り当てます。**Play On Enable** を有効にして Play Mode に入るか、`Play()` を呼びます。
-開始に失敗した場合は `LastError` を確認し、出力は `GameIoEventReceived` で受け取ります。
+`.lfxp` を `Assets/` 以下に置くと、インポーターが `LiberaFxSpawnableAsset` を作り、
+パッケージが `Assets/`・`Packages/` のパスや GUID で指す Unity のアセットを解決します。
+それ以外のキーは、インポート設定の **Resource Overrides**・**Material Overrides** で指定できます。
+`LiberaFxSpawnableComponent` を追加し、**Effect** にアセットを割り当てます。
+インポーターが解決できないキーがあるときや、ノードごとの GPU 割り当てが必要な GPU パーティクルを
+使うときは、割り当てアセット（**Assets → Create → LiberaFx → Unity Bindings**）を
+**Engine Bindings** に指定します。**Play On Enable** を有効にして Play Mode に入るか、
+`Play()` を呼びます。開始に失敗した場合は `LastError` を確認し、出力は
+`GameIoEventReceived` で受け取ります。
 
 ### Unreal Engine
 
-プラグインをコピーした後、プロジェクトの Editor ターゲットをビルドします。Content Browser
-でコンパイル済み `.lfxp` パッケージを `ULiberaSpawnableAsset` としてインポートします。
-Actor に `ULiberaEffectComponent` を追加して **Package** に割り当てるか、
-`ALiberaEffectActor` を配置し、そのコンポーネントの **Package** に割り当てます。
+ソースプラグインの場合は、コピーした後にプロジェクトの Editor ターゲットをビルドします。
+Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpawnableAsset` としてインポートします。
+アセットをレベルへドラッグすると、それを再生する **Libera Effect** アクター（`ALiberaEffectActor`）が
+置かれます。既存のアクターに **Libera Effect** コンポーネント（`ULiberaEffectComponent`）を追加し、
+**Package** に割り当てることもできます。
 既定ではコンポーネントが自動再生します。失敗時は `LastError` を確認し、出力は
 `OnGameIoEvent` で受け取ります。内部用 `ULiberaSpawnableComponent` は
 `ULiberaEffectComponent` が生成・管理するため、作者が別途追加する必要はありません。
@@ -161,11 +163,36 @@ GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用で
 
 ### Godot
 
-`.lfxp` を `res://` 以下に置き、`LiberaEffectPlayer` を追加します。プレイヤーがシーンツリーに
-入った後、`play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` を呼びます。
+**LIBERA FX** プラグインを有効にすると、`res://` 以下の `.lfxp` は `LiberaFxPackage`
+リソースとしてインポートされ、パッケージが指す `res://` のリソースもインポート時に解決されます。
+`LiberaFxEffect` ノードを追加し、**Package** にパッケージを割り当て、**Autoplay** をオンのままにします。
+それ以外のキーは **Mesh Bindings**・**Texture Bindings**・**Material Bindings** で Godot の
+リソースに対応付けます。スクリプトで制御する場合は `LiberaEffectPlayer` を追加し、
+プレイヤーがシーンツリーに入った後に
+`play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` を呼びます。
 戻り値 `0` は読み込み成功です。最初の処理フレームを待ってから入力 Signal を送り、
-`game_io_event` で出力を確認します。ゲームと一緒に配布する場合は、エクスポートプリセットの
+`game_io_event` で出力を確認します。`FileAccess` で読む場合は、エクスポートプリセットの
 非リソースフィルターに `.lfxp` を含めます。
+
+### エフェクトを所有者の位置に置く
+
+どのエンジンも、更新の前にエフェクトの **親の行列**（Owner Matrix）を書き込みます。
+Unreal は所有アクターのルートコンポーネント、Unity はコンポーネントの Transform、
+Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使います。それ以外に所有者の位置へ
+置かれることはなく、Emitter 行列や描画行列をつながないとワールド原点です。
+所有者に追従させるには、グラフで親の行列をつなぎます
+（[エフェクトをワールドに置く](authoring.md#world-placement)を参照）。
+`SetOwnerMatrix`（Unity・Unreal）と `set_owner_matrix`（Godot）で値を上書きできます。
+
+### Field・物理・エンジンのメッシュ
+
+- **ゲーム内の World Field:** **Libera Field Source**・**Libera Field Receiver** の
+  コンポーネント（Unreal・Unity）とノード（Godot）で、ゲームの形を World Field に入れたり、
+  Field を読み返したりできます。Field はエンジンの剛体を押すこともできます。
+  [ゲーム側からの Field](fields.md#fields-from-the-game)を参照してください。
+- **エンジンのメッシュを Point Set に:** **Engine Mesh**・**Skeletal Mesh** の Point Set は、
+  再生時にエンジンから渡されます。スケルタルメッシュはエフェクトのオブジェクトにある
+  スキンメッシュの姿勢に追従します。[Point Set](point-sets.md#use-engine-meshes)を参照してください。
 
 <a id="prepared-playback"></a>
 
@@ -197,7 +224,7 @@ Spawnable のネストと[プロシージャルメッシュの放出](cpu-partic
 メモリは各テンプレートの子の最大数にも応じて増えます。
 変形メッシュの更新や階層のルーティングでは、再生中にメモリを確保する場合があります。
 事前確保は、すべてのフレームで確保がゼロになるという意味ではありません。
-エンジンのメッシュ、テクスチャ、Unreal の CPU Sprite 用材質などの準備も必要です。
+エンジンのメッシュ、テクスチャ、マテリアルの通常の準備も必要です。
 
 ### 独自のネイティブノード
 
@@ -229,13 +256,34 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 ## エンジンのマテリアル
 
-LIBERA FX はエンジンのマテリアルを使います。エンジン側、またはリソース識別のビューで割り当ててください。マテリアルがない・合わない場合は、代わりのものを表示せずにエラーで描画を止めます。
+LIBERA FX はエンジンのマテリアル、または自分で生成したマテリアルで描きます。
+マテリアルがない・合わない場合は、代わりのものを表示せずにエラーで描画を止めます。
 
-| 描画 | Unity | Unreal | Godot |
+**スプライト**（CPU・GPU パーティクルと Direct Draw のスプライトレンダラー）の見た目は
+マテリアルだけで決まり、スプライトレンダラーはテクスチャを持ちません。スプライトは
+単位四角形のインスタンスで、マテリアルはインスタンスごとのチャンネルを読みます。
+0〜3 は Render Graph の色、4〜19 はフリップブックのセル・ブレンド・経過時間・乱数です。
+
+| スプライトのマテリアル | Unity | Unreal | Godot |
 |---|---|---|---|
-| CPU Sprite | 組み込みで対応。 | `builtin:cpu-particle-alpha` または `builtin:cpu-particle-additive` に、両面表示・**Used with Instanced Static Meshes**・`Texture` パラメーター・インスタンスごとの RGBA を使うマテリアルを割り当てます（アダプターの `USAGE.txt` を参照。マテリアルは同梱していません）。 | 組み込みで対応。 |
-| スプライトアニメーション | 組み込みで対応。 | ベクトルの **AtlasRect**（既定 `(0,0,1,1)`）も必要です。`Texture` を `TexCoord0 * AtlasRect.zw + AtlasRect.xy` でサンプルします。 | 組み込みで対応。 |
-| リボン | `defaultMaterials[0]` に 1 つ。シェーダーは `_MainTex` をサンプルし頂点色を掛けます。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+| 組み込みの既定（マテリアルをつながないとき） | パッケージに同梱 | プラグインに同梱（`M_LiberaSprite_Alpha`／`M_LiberaSprite_Additive`） | エクステンションに同梱 |
+| プロシージャルマテリアル | 自動生成 | 自動生成 | 自動生成 |
+| エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
+
+マテリアルが使うテクスチャは、ほかのリソースと同じようにエンジン側で割り当てます。
+スプライトエディターで作るフリップブックは[パーティクルのアニメーション](sprite-animation.md)を参照してください。
+
+**モデル**は、モデル自身のマテリアルスロットか、レンダラーにつないだマテリアルで描きます。
+モデルのレンダラーは Render Graph の色をインスタンスごとのカスタムデータとして渡します
+（Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。
+これを読まないマテリアルでは、その色は反映されません。
+
+**リボン**はテクスチャを明示的に割り当てます。プロシージャルマテリアルをつながない場合、
+Unity と Unreal ではリボン用のマテリアルも必要です。
+
+| リボン | Unity | Unreal | Godot |
+|---|---|---|---|
+| マテリアル | テクスチャの割り当ての `defaultMaterials[0]` に 1 つ。シェーダーは `_MainTex` をサンプルし頂点色を掛けます。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
 
 カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。
 
@@ -262,11 +310,15 @@ systemId, nodeId, particleId, time, kind, width, values[4]
 
 * `libera_ribbon_generate` は、呼び出し側が持つ点・頂点・32 bit インデックスのバッファーを受け取ります。空のバッファーで呼ぶと必要な数を返すので、確保してからもう一度呼びます。異なる点ごとに頂点 2 つ、区間ごとにインデックス 6 つを書き、メモリーは確保しません。点は最大 4096 個で、バッファーは重ねられません。
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。
-* 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `BeginUpdate()`（Unity）または `beginUpdate()`（C++）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは明示的にリセットしてください（Godot は `resetRibbonHistories()`）。
+* 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `liberafx::ribbon_adapter::HistoryScope::beginUpdate()`（`liberafx/host/LbRibbonAdapter.h`）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは `reset()` で明示的に消してください。
 * 幅と色には、保存した履歴ではなく、そのコピーに Draw の倍率を掛けます。
 * `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は Ribbon Draw の UV モードに従います（引き伸ばしは長さ方向に 0〜1、タイルは長さ ÷ 繰り返し長、または 3 スライス。[UV モード](ribbon-draw.md#uv-modes)を参照）。V は幅方向に 0〜1 です。
 
+<span id="extend-an-effect"></span>
+
 ## エフェクトを拡張する
+
+エフェクトの中にコードを書かずに、ゲームと値や Signal をやり取りする方法は[ゲーム I/O](game-io.md) を見てください。
 
 - **C# または GDScript:** ルートグラフに `action.*` という名前の Output Signal を用意し、
   Unity の `BindScriptAction` または Godot の `bind_script_action` で関数を登録します。

@@ -20,7 +20,16 @@ title: Point Set
 
 **Point Set** は、名前の付いた点の集まりと、各点が持つ値（**位置**・**法線**・**接線**・**UV0**・**UV1**・**色**）です。メッシュの Point Set は三角形も持つので、表面に均等にパーティクルを散らせます。
 
-Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。**Point Set Output** が Point Set に名前を付け、ほかのグラフはその名前で参照します。
+点は、Point Set Output の **ソース** につないだノードから来ます。
+
+| ソース | 点 |
+| --- | --- |
+| **Procedural Model** | エディターで作る形（球・トーラス・ノットなど）。 |
+| **Engine Mesh** / **Skeletal Mesh** | ゲームエンジンのスタティックメッシュ / スキンメッシュ。[エンジンのメッシュを使う](#use-engine-meshes)を参照してください。 |
+| **パーティクルの点**（Particle Points） | このエフェクト内の CPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。 |
+| **Topology Points** | ◆ トポロジーの線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
+
+Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。**Point Set Output** が Point Set に名前（ファイル内で重複不可）を付け、ほかのグラフはその名前で参照します。
 
 | ルート | Point Set を読むもの |
 | --- | --- |
@@ -40,7 +49,9 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 
 ## 2. 点を確かめる（1 分）
 
-**Point Set Output** をダブルクリックします（▸ ボタンでも開けます）。Point Set ビューアーは、左に点の 3D 表示、右に全点の値の表を出します。**表示** で **点** と **三角形** を切り替えます。上の行には点と三角形の数、表面積が出ます。表の行を選ぶと、その点が 3D 表示で強調されます。
+**Point Set Output** をダブルクリックします。Point Set ビューアーは、左に点の 3D 表示、右に全点の値の表を出します。**表示** で **点** と **三角形** を切り替え、**時刻 (秒)** でアニメーションする Procedural Model のその時刻の形を表示します。上の行には点と三角形の数、表面積が出ます。表の行を選ぶと、その点が 3D 表示で強調されます。
+
+ビューアーが開くのは、Procedural Model・Engine Mesh・Skeletal Mesh（基本ポーズ）のときです。パーティクルの点と Topology Points はエフェクトの実行中にしか存在しないので、ビューアーはありません。
 
 [![Point Set ビューアー：球の点・法線・UV チェッカーとアトリビュートの表](../images/editor/point-set-viewer-ja.png)](../images/editor/point-set-viewer-ja.png)
 
@@ -53,17 +64,17 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 
 [![パーティクルの Spawn ステージ：Point Set Sample → Read Point Attributes → Transform Point → Spawn 出力](../images/editor/point-set-emitter-ja.png)](../images/editor/point-set-emitter-ja.png)
 
-プレビューを再生すると、パーティクルが球の表面から飛び出します。**選び方** を **頂点** にすると点そのものから出ます（**インデックス** で 1 点を指定でき、−1 でランダム）。
+プレビューを再生すると、パーティクルが球の表面から飛び出します。**選び方** を **頂点** にすると点そのものから出ます。**インデックス**（0 以上）を指定すると、ランダムではなくその三角形や頂点を選びます。−1 でランダムです。**乱数の系列** が同じなら、Spawn と Update で同じパーティクルに同じ場所が選ばれます。
 
 ### 形の一部から出す
 
-ソースと **Point Set Output** の間に **Point Set Weight** を入れます（ソース → Point Set Weight → Point Set Output）。点ごとの選ばれやすさが変わります。
+ソースと **Point Set Output** の間に **Point Set Weight** を入れます（ソース → Point Set Weight → Point Set Output。1 つの Point Set に 1 つまで）。点ごとの選ばれやすさが変わります。
 
 * **アトリビュート** と **チャンネル** で値を選びます。たとえば **色**・**X / R / U** で頂点カラーの赤、**位置**・**Y / G / V** で高さです。
-* **Low（重み 0）** と **High（重み 1）** で、その値を 0〜1 の重みにします。三角形の重みは、面積 × 3 つの角の重みの平均です。
+* **Low（重み 0）** と **High（重み 1）** で、その値を 0〜1 の重みにします（High は Low 以上）。三角形の重みは、面積 × 3 つの角の重みの平均です。
 * **Low** と **High** を同じ値にするとマスクになり、その値以上の点だけから出ます。位置 Y で Low = High = 0.01 にすると上半分だけから出ます。
 
-* **Skeletal Mesh** では **ボーン（スキンウェイト）** を選び、`Hand_L*, Forearm_L` のようにボーンを並べます（`*` で終わる名前は前方一致）。各点の重みはそのボーンへのスキンウェイトなので、キャラクターの一部分から出て、動きにも追従します。
+* **Skeletal Mesh** の場合だけ、**ボーン（スキンウェイト）** を選び、`Hand_L*, Forearm_L` のようにボーンを並べます（`*` で終わる名前は前方一致）。各点の重みはそのボーンへのスキンウェイトなので、キャラクターの一部分から出て、動きにも追従します。
 
 Point Set ビューアーには **Weight** 列が出ます（エンジンのスキンが必要なボーングループを除く）。すべての重みが 0 のときは重みなしと同じに選ぶので、エフェクトは出続けます。Skeletal Mesh は基本ポーズの値で重みを決めます。
 
@@ -72,7 +83,7 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 `Assets/Samples/CpuPointSetFieldTopology.lfxproj` を開きます。4 つのグラフを順につないだサンプルです。
 
 1. **Attribute Graph**：トーラスを Point Set「**Torus**」にし、`Libera.Seeds` タグを付けます（Point Set Output を選び、グラフ右上の **タグ**）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
-2. **World Field**：**Seeds**（**Collect Libera Particles**）が 3 m 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
+2. **World Field**：**Seeds**（**Collect Libera Particles**）がエフェクトから 3 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
 3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの **リボン描画** がそれを描きます。
 4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、格子に沿って生まれます。
 
@@ -86,18 +97,20 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 
 * `CpuPointSetField.lfxproj`：Attribute → Field。火花が球の殻を通る間だけ光ります。
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
-* `CpuParticlePoints.lfxproj`：**Particle Points**。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
+* `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
 
+<a id="use-engine-meshes"></a>
 ## エンジンのメッシュを使う
 
 * **Engine Mesh** はエンジンのスタティックメッシュ（Unreal のスタティックメッシュ、Unity のメッシュ、Godot のメッシュリソース）を指定します。ほかのエンジンアセットと同じようにバインドし、再生時にエンジンがメッシュを渡します。エディターでは、エンジン接続でエンジンがつながっている間、Point Set ビューアーに表示されます。
-* **Skeletal Mesh** はスキンメッシュを指定します。エフェクトのオブジェクトにあるスキンメッシュ（Unreal の Skeletal / Poseable Mesh コンポーネント、Unity の Skinned Mesh Renderer、Godot の Skeleton3D 付き MeshInstance3D）のポーズに追従します。点は読むときにスキニングされるので、CPU パーティクルでも GPU パーティクルでも使えます。モーフターゲット（Unity / Godot のブレンドシェイプ）にも追従し、その重みでスキニングの前に点が動きます。
+* **Skeletal Mesh** はスキンメッシュを指定します。そのアセットを表示しているスキンメッシュのポーズに追従します。Unreal ではエフェクトのアクターにある Skeletal / Poseable Mesh コンポーネント、Unity ではエフェクトのオブジェクトかその子にある Skinned Mesh Renderer、Godot ではスケルトン付きの MeshInstance3D（プレイヤーの親の下を先に、次にシーン全体を探します）です。点は読むときにスキニングされるので、CPU パーティクルでも GPU パーティクルでも使えます。モーフターゲット（Unreal のモーフターゲット、Unity / Godot のブレンドシェイプ）にも追従し、その重みでスキニングの前に点が動きます。面積による選び方と重みは基本ポーズで決まります。
 * ビルド後のゲームで CPU アクセスできないメッシュ：Unreal と Unity はエディターでメッシュをベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。ビルドしたゲームはメッシュを読まずに済みます。
 
 Windows 上の Unreal Engine 5・Unity 6・Godot 4.7 で自動テストにより確認しています。
 
 ## うまくいかないとき
 
-* **ビューアーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に何もつながっていません。
+* **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。
 * **「…names both a Field and a Point Set」**：Topology のソースは両方から名前を探します。どちらかの名前を変えてください。
-* **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュがエフェクトのオブジェクトかその子にあるか確認します。
+* **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
+* **Topology Points のエラー**：Topology Points が読めるのは、CPU パーティクル・覚える Field・メッシュの Point Set から作ったトポロジーです。GPU パーティクルのトポロジー、リボン点リスト / 点履歴のトポロジー、合成を含むトポロジー、別の Topology Points から作ったトポロジーは読めません。

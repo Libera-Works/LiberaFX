@@ -1,0 +1,82 @@
+---
+title: Direct Draw
+---
+
+[トップ](index.md) · [Render Graph](render-graph.md) · [プロシージャル素材](procedural-resources.md)
+
+# Direct Draw：スプライト・モデル・リボンを 1 つ描く
+
+エフェクトのすべてがパーティクルの群れではありません。衝撃波のリング、ビーム、斬撃のメッシュ、光るコア、惑星などは、どこかに置かれた **1 つ** のものです。**Direct Draw** はまさにそれを描きます。**Draw Matrix** の位置に 1 つだけ描き、放出もシミュレーションもありません。このページでは、Direct Draw を置き、描くものを選び、行列で動かし、Render Graph でアニメーションさせるまでを説明します。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Direct Draw とは
+
+Direct Draw は **レンダラーカード** を持ちます。CPU パーティクルと同じレンダラーです。
+
+| カード | 描くもの | Direct Draw に増えるピン |
+| --- | --- | --- |
+| **Direct Sprite Renderer** | 平らな四角形（既定ではカメラの方を向く） | **Material** |
+| **Direct Model Renderer** | モデル（**エンジンモデル (Engine Model)** または **プロシージャルモデル**） | **Model**・**Material** |
+| **Direct Ribbon Renderer** | 点の列を通るリボン | **Points** |
+
+カードごとに [Render Graph](render-graph.md) があり、どこに、どの大きさで、どの色で描くかを決めます。1 つの Direct Draw に複数のカードを入れられます。たとえば、同じ場所にモデルと光のスプライトを重ねられます。
+
+コンパイルすると、Direct Draw は Draw Matrix の原点にパーティクルが 1 つだけある CPU パーティクルになります。止まっていて、幅 1 m、白で、自分では消えないパーティクルです。そのため、同じレンダラー・マテリアル・エンジン対応がそのまま使え、パーティクルと同じように [World Field](fields.md) へ公開することもできます。
+
+## 1. モデルを描く（5 分）
+
+同梱の `ProceduralShockwave.lfxproj` が完成例です。**プロシージャルモデル**・**プロシージャルテクスチャ**・**プロシージャルマテリアル** を 1 つの Direct Draw につなぎ、Draw Matrix には **親の行列** をつないでいます。自分で作るには次のようにします。
+
+1. Effect Graph を右クリックし、**Direct Draw を追加** を選びます。最初は **Direct Sprite Renderer** のカードが 1 つ入っています。
+2. Direct Draw をダブルクリックしてカードを開きます。**＋ 描画 (Renderer) を追加** で **Direct Model Renderer** を追加し、スプライトが要らなければそのカードの **削除** を押します。
+3. Effect Graph に戻ると、Direct Draw に **Model** と **Material** のピンがあります。モデルをつなぎます。
+   * **プロシージャルモデル**（エンジンのアセット不要。[プロシージャル素材](procedural-resources.md) を参照）、または
+   * **エンジンモデル (Engine Model)**：ノードを選び、**表示 → コンテンツ** の *接続エンジンのアセット* からモデルをドラッグするか、インスペクターで割り当てます。マテリアルスロットとそのパラメーターがインスペクターに表示されます。エンジンのアセット一覧にはエンジンの接続が必要です。
+4. **Material** にマテリアルをつなぎます。**プロシージャルマテリアル** か **エンジンマテリアル (Engine Material)**（割り当て方は同じ）です。レンダラーはテクスチャをマテリアル経由でしか受け取りません。
+5. **親の行列** を **Draw Matrix** につなぐと、エフェクトを再生しているオブジェクトにモデルが付いていきます。何もつながなければ Draw Matrix はワールドの原点です。
+6. 接続したエンジンのビューアーでプレビューを再生します。
+
+## 2. 置く・動かす
+
+描かれるものは **Draw Matrix** の原点にあります。行列ノード（**Transform (位置・回転・スケール)**・**行列の積 (親 × ローカル)**・**親の行列** など）で行列を作り、**時間** などの値で動かします。`SolarSystemMatrix.lfxproj` は、この方法で 7 つのモデルを描いています。それぞれの行列は親の行列から作られています。
+
+* **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → 行列の軸 → X/Y/Z Axis**）。
+* **スプライト** はカメラの方を向き、既定で 1 × 1 m（**Draw scale** 倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。
+* **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[帯・軌跡を作る](ribbon-draw.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix もかかります。
+
+## 3. Render Graph でアニメーションさせる
+
+カードの **グラフを編集** で Render Graph を開きます。**描画パーティクル → 経過時間** は、Direct Draw が始まってから（エフェクト、または所属する Spawnable インスタンスの開始から）の時間です。フェード、点滅、拡大などに使います。例：
+
+`経過時間 → 除算（フェード時間で割る）→ Clamp → 1 − x → Color のアルファ`
+
+ここでは **正規化経過時間** や **寿命** を使わないでください。描かれるものの寿命は事実上無限なので、正規化経過時間は 0 のままです。
+
+Render Graph には Effect Graph からの入力がありません。グラフの値で動かしたいときは Draw Matrix（位置・回転・スケール）を動かし、Render Graph の中では **経過時間** か **時間** を使います。
+
+## 設定と接続
+
+* **World Field に書き込む**：エフェクトにタグがあるとき、描かれるものを World Field へ公開します（既定はオフ）。[World Field](fields.md) を参照してください。
+* **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[パーティクルのアニメーション](sprite-animation.md) を参照してください。
+* **モデルの色**：Render Graph の Color は、インスタンスごとのカスタムデータとしてモデルのマテリアルに届きます。読まないマテリアルでは無視されます（[Model の契約](render-graph.md#model-contract)）。
+* **ゲームでのエンジンアセット**：エフェクトが使う名前で、モデル・マテリアル・テクスチャをエンジン側に割り当てておく必要があります。マテリアルがない・合わないときは、代わりのものを出さずにエラーで描画を止めます。[エンジンのマテリアル](engine-integration.md#engine-materials) と [接続からゲームでの再生まで](production-workflow.md) を参照してください。
+
+## 制限
+
+* Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU パーティクル](gpu-particles.md) を使います。
+* 描かれるものに寿命はなく、スコープが動いている間ずっと描かれます。そのためルートに置くと「処理中」と見なされ、ルートに Direct Draw があるエフェクトは **アイドル時に自動終了** では終わりません。ゲームから止めるか **全体を強制終了** を使ってください（[エフェクトの終わり方](signals-and-lifecycle.md)）。早めに消したいときは、Render Graph でフェードアウトさせるか、Spawnable Group に入れます。
+* ルート、Graph Group、Spawnable Group に置けます。パーティクルのステージの中には置けません。
+* Model と Ribbon のカードは、Windows 上の Unity・Unreal Engine 5・Godot 4 の自動テストで確認しています。Sprite のカードは CPU パーティクルの CPU Sprite Renderer と同じものです。Godot では、エンジンのメッシュとテクスチャを `set_mesh_binding` / `set_texture_binding` で明示的に割り当てます（Godot の `USAGE.txt` を参照）。
+
+## 次のステップ
+
+* [Render Graph](render-graph.md)：コンテキストノードとレンダラーの契約の一覧。
+* [プロシージャル素材](procedural-resources.md)：モデル・テクスチャ・マテリアルをエディターで作る。
+* [Graph Group と Spawnable Group](groups.md)：ヒットごとに Direct Draw を生成する。

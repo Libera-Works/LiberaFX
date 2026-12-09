@@ -28,7 +28,9 @@ x64; Unreal's source plugin needs an Editor build. See [SDK installation](engine
 
 1. Choose **File → Open** and open `Assets/Samples/CpuFountain.lfxproj` from the package.
 2. Choose **File → Save As** and save a copy in your working folder.
-3. Select a node to show its values in an Inspector. Use [the workspace tour](workspace-tour.md)
+3. The document opens on its root cards (**World Field**, **World Topology**, **Attribute Graph**,
+   **Effect Graph** with **Local Field**). On the **Effect Graph** card, choose **Edit Graph**.
+4. Select a node to show its values in an Inspector. Use [the workspace tour](workspace-tour.md)
    to locate panels, connect pins and return from child graphs.
 
 Keep the `.lfxproj`: it is the editable project. An exported `.lfxp` is the package
@@ -36,7 +38,8 @@ loaded by the game, not the file to use for further graph editing.
 
 ### The first node in a new project
 
-Choose **File → New** to create a project with one **On Start** node.
+Choose **File → New**. The new document opens on its root cards; on the **Effect Graph** card,
+choose **Edit Graph**. The Effect Graph starts with one **On Start** node.
 It sends a Signal from `Then` once when the effect starts.
 If you delete it, use **Ctrl+Z** immediately or search for **On Start** in the node list and add it again.
 Reconnect `Then` after recreating it. Only one direct On Start is supported per scope.
@@ -54,6 +57,11 @@ Follow [Connect and deliver](production-workflow.md) for your engine:
 
 A connection badge means the editors can communicate. Confirm the image and movement
 in the engine viewport too. Textures, meshes and materials need their engine bindings.
+
+An effect does not follow the actor that plays it unless the graph says so: an unconnected
+**Emitter Matrix** or **Draw Matrix** is the world origin. Most bundled samples wire an
+**Owner Matrix** node for you; in your own graphs, connect **Owner Matrix** to the particle's
+**Emitter Matrix** (or to the **Draw Matrix** of a fluid or Direct Draw).
 
 <span id="read-the-sample-graph"></span>
 <span id="watch-the-sample-in-unreal"></span>

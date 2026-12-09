@@ -7,7 +7,7 @@ title: LIBERA FX ドキュメント
 <div class="doc-hero" markdown="1">
 
 **LIBERA FX とは？**  
-LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。パーティクル、2D 流体、プロシージャルメッシュ／マテリアル、マルチパス・リボン Topology をひとつのグラフエディターで組み、各エンジンのライブプレビューで確認してゲーム用パッケージへ書き出せます。
+LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。CPU・GPU パーティクル、2D・3D の流体、プロシージャルメッシュ／マテリアル、Point Set、World Field、リボン Topology をひとつのグラフエディターで組み、各エンジンのライブプレビューで確認して、エンジンで再生するパッケージへ書き出せます。
 
 [![グラフ・インスペクター・アウトライナー・再生コントロールを表示した LIBERA FX の制作画面](../images/editor/workspace-ja.png)](../images/editor/workspace-ja.png)
 
@@ -23,7 +23,7 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 [1. 導入と最初の起動](getting-started.md)
 {: .doc-card-title}
 
-エディターを起動し、テーマや Live Preview / Live Game の接続方法を選びます。
+エディターを導入し、ルートのカードからサンプルを開いて、エンジンでのプレビュー方法を選びます。
 {: .doc-card-desc}
 
 </div>
@@ -55,7 +55,7 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 [CPU パーティクル](cpu-particles.md)
 {: .doc-card-title}
 
-Emission・Spawn・Update・Topology・Draw を使い、Signal 制御込みでパーティクルを作ります。
+Emission・生成・更新・Topology のグラフを組み、スプライト・モデル・リボンの描画でパーティクルを描きます。
 {: .doc-card-desc}
 
 </div>
@@ -64,7 +64,7 @@ Emission・Spawn・Update・Topology・Draw を使い、Signal 制御込みで�
 [GPU パーティクル](gpu-particles.md)
 {: .doc-card-title}
 
-Ease・Noise・Emitter 形状ノード・HLSL 出力に対応した大規模 GPU パーティクル。
+型付きカーネル・Noise・Ease・Emitter 形状で、大量のパーティクルを GPU で動かします。
 {: .doc-card-desc}
 
 </div>
@@ -79,10 +79,73 @@ Ease・Noise・Emitter 形状ノード・HLSL 出力に対応した大規模 GPU
 </div>
 <div class="doc-card" markdown="1">
 
+[Signal とライフサイクル](signals-and-lifecycle.md)
+{: .doc-card-title}
+
+Signal・タイムラインのキー・フェーズで、処理の開始・順番・終わり方を決めます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Graph Group と Spawnable Group](groups.md)
+{: .doc-card-title}
+
+グラフの一部を使い回し、バーストのような独立したインスタンスを生み出します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[1 つだけ描く（Direct Draw）](direct-draw.md)
+{: .doc-card-title}
+
+パーティクルなしで、スプライト・モデル・リボンを 1 つ描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[ゲーム I/O](game-io.md)
+{: .doc-card-title}
+
+ゲームとエフェクトの間で値と Signal をやり取りします。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[形から出す（Point Set）](point-sets.md)
+{: .doc-card-title}
+
+プロシージャル・エンジン・スケルタルのメッシュや、別のパーティクルの点からパーティクルを出します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[帯・軌跡を作る](ribbon-draw.md)
+{: .doc-card-title}
+
+Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Topology・リボン](particle-topology.md)
 {: .doc-card-title}
 
 パーティクルをトレイル・チェーン・網・経路でつなぎ、リボンで描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Graph](render-graph.md)
+{: .doc-card-title}
+
+どの描画でも、パーティクルごと・ビューごとに位置・向き・大きさ・色を決めます。
 {: .doc-card-desc}
 
 </div>
@@ -220,7 +283,7 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 [MCP クライアントを接続](mcp-guide.md)
 {: .doc-card-title}
 
-MCP 経由のグラフ自動生成・検証・診断ガイド。
+AI クライアントが MCP 経由でこのガイドを読み、グラフを編集し、プレビューを確かめる方法。
 {: .doc-card-desc}
 
 </div>

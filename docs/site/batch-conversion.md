@@ -9,11 +9,12 @@ editor. The converter produces effect packages; Unity/Unreal/Godot importing,
 binding and game builds remain separate steps in the
 [production workflow](production-workflow.md).
 
-The standalone converter uses the editor's executable package compiler for
-Spawnable Groups, CPU/GPU particles and Fluid2D, including nested scopes.
-Use matching converter and engine SDK builds. Portable Resource Identity
-projects need the diagnostic manifest path below, rather than normal `.lfxp`
-batch output.
+The standalone converter uses the same package compiler as the editor's
+**Export VFX...**, so it writes everything the editor exports: Spawnable Groups
+and nested scopes, CPU/GPU particles, Fluid 2D and Fluid 3D, World Field and
+topology graphs, procedural resources and renderers.
+Use matching converter and engine SDK builds. The one exception is a project
+with Resource identity mappings: see [below](#resource-identity-manifest-not-a-playable-asset).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -34,8 +35,9 @@ Use the same build of converter and engine SDK:
 .\LiberaFxConverter.exe batch "C:\FX\Source" "C:\FX\Build"
 ```
 
-`batch` recursively finds `.lfxproj`, preserves relative subdirectories and
-changes the extension to `.lfxp`. For example:
+`batch` recursively finds `.lfxproj` (it does not follow junctions or
+symbolic links), preserves relative subdirectories and changes the extension
+to `.lfxp`. For example:
 
 ```text
 C:\FX\Source\Combat\Hit.lfxproj
@@ -115,15 +117,33 @@ if ($LASTEXITCODE -ne 0) {
 ```
 
 Exit codes are **0** for complete success, **1** for conversion/input/output
-failure, and **2** for invalid command usage. An empty input directory fails.
+failure, and **2** for invalid command usage. A missing or empty input
+directory, or an empty list, fails.
 The CLI is not a Unity AssetDatabase, Unreal commandlet or Godot importer.
 Use your engine's build tooling after conversion. A fresh staging directory
 also prevents deleted or renamed effects from lingering in distribution.
 
+## Precompile CPU kernels in a package
+
+`optimize` rewrites an existing package with its supported CPU particle
+kernels precompiled. Input and output must be different `.lfxp` files (at most
+512 MiB); add `--force` to replace an existing output. Play the result only with
+the native runtime of the same release.
+
+```powershell
+.\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
+```
+
 ## Resource Identity manifest: not a playable asset
 
-Normal `.lfxp` export rejects identity metadata rather than discarding it.
-The separate diagnostic export supports **single-file `convert` only**:
+A project with Resource identity mappings (registered in the editor's
+**Content → Resource identity**) names resources by their engine-project
+identity. Only the editor can turn those into a playable `.lfxp`: **Export
+VFX...** resolves them while exactly one engine editor with Resource identity
+support is connected. The converter has no engine connection, so it rejects
+such a project rather than discarding the identities.
+For diagnostics it can write a mapping manifest instead, with
+**single-file `convert` only**:
 
 ```powershell
 .\LiberaFxConverter.exe convert "C:\FX\Mapped.lfxproj" "C:\FX\Build\Mapped.lfxrm" `
@@ -137,9 +157,9 @@ saved identity document. The snapshot contains caller-supplied exact resource
 and parameter assertions for that project. It is **not live verification** or
 an automatically generated list of guessed name matches.
 
-`.lfxrm` contains mapping diagnostics and compiled data, but cannot currently
-be imported as a normal Unity/Unreal/Godot effect. It does not solve mapped
-offline package export, and `batch` does not accept mapping export options.
+`.lfxrm` contains mapping diagnostics and compiled data, but cannot
+be imported as a Unity/Unreal/Godot effect, and `batch` does not accept
+mapping export options.
 See the [identity format and snapshot specification](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt).
 
 ## Working from source
@@ -152,3 +172,5 @@ dotnet run --project Tools\Converter -- batch "C:\FX\Source" "C:\FX\Build" --emb
 
 This requires the repository's .NET SDK/build dependencies. A bundled release
 converter does not require opening the editor or using `dotnet run`.
+The source build also has a developer-only `shaders` command that regenerates
+the engine shaders from the shared shader modules; effect authors do not need it.

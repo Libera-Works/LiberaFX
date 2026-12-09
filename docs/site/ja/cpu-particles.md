@@ -25,7 +25,7 @@ translation_url: /cpu-particles/
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU Particle** を選ぶと、インスペクターで **パーティクル上限**・**Seed**・キューの容量を設定できます。ピンには **Emitter Matrix**（Emitter の位置）と **Draw Matrix**（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **Owner Matrix → Emitter Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
+**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**イベントキューのサイズ**・**World Field に書き込む** を設定できます。ピンには **Emitter Matrix**（Emitter の位置）と **Draw Matrix**（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **Owner Matrix → Emitter Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
 [![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 
@@ -49,12 +49,15 @@ translation_url: /cpu-particles/
 
 ### 5. 描画：見た目を選ぶ
 
-描画（Renderer）のカードは最後に並びます。カードを選ぶと、インスペクターでマテリアル・合成方式（通常合成／加算）・描画スケールを設定できます。**+ 描画 (Renderer) を追加** で増やせます。
+描画（Renderer）のカードは最後に並びます。**+ 描画 (Renderer) を追加** で増やし、**削除** で取り除けます。
 
 | Renderer | 描くもの |
 |---|---|
-| **CPU Sprite Renderer** | パーティクルごとにカメラを向くスプライト。 |
+| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ組み込みのソフトな点）で描きます。インスペクターで **合成方式**（Alpha／Additive）・**Draw scale**・**フレームブレンド** を設定します。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
+| **CPU Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
 | **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
+
+Sprite・Model のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラに対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータとしてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
@@ -83,18 +86,20 @@ translation_url: /cpu-particles/
 
 * **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
-* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。下の「プロシージャルメッシュから放出する（Point Set）」を参照。
+* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。
 
-ランダム値はパーティクルの **Seed** とパーティクル ID から決まるので、同じグラフと Seed なら再生のたびに同じ結果になります。**Particle ID** と **Seed** を Random ノードにつなぐと、再現できる乱数を自分で作れます。
+ランダム値はパーティクルの **シード** とパーティクル ID から決まるので、同じグラフとシードなら再生のたびに同じ結果になります。**Particle ID** と **Seed** を Random ノードにつなぐと、再現できる乱数を自分で作れます。
 
-動く Emitter にパーティクルを追従させるには、**CPU Particle → Emitter Matrix** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter Input → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。
+動く Emitter にパーティクルを追従させるには、**CPU パーティクル → Emitter Matrix** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter Input → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。
 
 生成・更新ステージの中では：
 
 * Position などの読み取りノードは、ステージ開始時の値を返します。同じステージで先に書いた値は返しません。
 * **Particle Step Delta** はシミュレーションのステップ時間（生まれた瞬間は 0）です。**Frame Delta** はゲームのフレーム時間です。
 * 年齢が寿命に達したパーティクルは消えます。
+
+<a id="emit-from-a-procedural-mesh-point-sets"></a>
 
 ## プロシージャルメッシュから放出する（Point Set）
 
@@ -142,6 +147,8 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 生成・更新ステージに **World Field** ノードを置くと、ファイルの World Field グラフのフィールドを読めます。ほかのエフェクト（または自分）のパーティクルとの距離、引き寄せる力、集めたパーティクルでできたリボンなどです。たとえば、流れの近くを漂う間だけ火花を光らせられます。`CpuRibbonGlow` サンプルと [World Field](fields.md) を参照してください。
 
+ほかのエフェクトからこのパーティクルが見えるのは、CPU パーティクルのインスペクターで **World Field に書き込む** をオンにしたときだけです（既定はオフ）。オンにすると、エフェクトと自分のタグを付けて、Libera のパーティクルを集める World Field グラフに公開します。
+
 <a id="draw-particles-as-a-ribbon"></a>
 
 ## パーティクルをリボンで描く
@@ -170,13 +177,13 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 4. エフェクトを再生します。新しいパーティクルはそれぞれ自分のアニメーションを始め、エフェクトを一時停止・スローにするとアニメーションも止まる・遅くなります。ループしないクリップは最後のフレームで止まります。
 5. もう一度編集するには、描画を選んで **選択ノードの設定を読み込む** を選びます。
 
-詳しい手順は[パーティクルのアニメーション](sprite-animation.md)を参照してください。組み込みの Sprite マテリアルはそのままアニメーションを再生します。自作のマテリアルは、レンダラーのフリップブックの値を読む（`LiberaFlipbookSample`、または Procedural Material の Sprite Flipbook ノード）と再生し、読まなければテクスチャ全体を表示します。**フレームブレンド** をオンにすると、スローモーション時にコマ間をなめらかにつなぎます。
+詳しい手順は[パーティクルのアニメーション](sprite-animation.md)を参照してください。組み込みの Sprite マテリアルはそのままアニメーションを再生します。自作のマテリアルは、レンダラーのフリップブックの値を読む（エンジンのシェーダーでは `LiberaFlipbookSample`、Procedural Material では **フリップブック UV** ノード）と再生し、読まなければテクスチャ全体を表示します。**フレームブレンド** をオンにすると、スローモーション時にコマ間をなめらかにつなぎます。
 
 ## 制限
 
 * CPU Particle はルート・Graph Group・Spawnable Group に置けます。パーティクルのステージの中に、別のパーティクル・描画ノード・Delay や Life Time などの寿命ノードは置けません。
 * 親グラフからの Signal はすべてのパーティクルに届きます。特定の 1 つだけには送れません。
-* メッシュの描画・衝突・Cone 形状はまだありません。
+* CPU パーティクルはシーンとの衝突ができません（Scene Depth を読めるのは GPU パーティクルだけです）。Cone 形状もまだありません。
 * **パーティクル上限** とキューの容量は固定です。数が多すぎると、黙って捨てずにエラーで止まります。上限を上げて再生し直してください。
 * エフェクトを逆再生することはできません。時間を戻すには再生し直します。
 * 半透明のパーティクル同士の前後は並べ替えません。

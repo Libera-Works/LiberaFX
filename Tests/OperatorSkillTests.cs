@@ -23,6 +23,7 @@ internal static class OperatorSkillTests
             .Where(name => name is not null).ToHashSet(StringComparer.Ordinal);
         foreach (Match match in Regex.Matches(text, @"`((?:libera_|gpu_)[a-z0-9_]+)`"))
             Require(tools.Contains(match.Groups[1].Value), $"Bundled skill documents a missing MCP tool: {match.Value}");
+        VerifyBundledDocumentation();
         var root = Path.Combine(Path.GetTempPath(), "liberafx-skill-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var localization = LocalizationService.Shared;
@@ -76,6 +77,35 @@ internal static class OperatorSkillTests
             host.Close();
             localization.SelectedLanguage = originalLanguage;
             Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // The user guides ship in Docs/ and the libera_docs_* tools list, search and read them in both languages.
+    private static void VerifyBundledDocumentation()
+    {
+        foreach (var language in new[] { "en", "ja" })
+        {
+            using var list = System.Text.Json.JsonDocument.Parse(DocumentationMcpTools.List(language));
+            var pages = list.RootElement.GetProperty("pages").EnumerateArray().Select(page => page.GetProperty("page").GetString()).ToArray();
+            Require(pages.Contains("index") && pages.Contains("point-sets") && pages.Contains("mcp-guide") &&
+                pages.All(page => page is not null && !page.StartsWith("ja/", StringComparison.Ordinal)),
+                $"Bundled {language} documentation pages are missing or mixed with another language.");
+            using var read = System.Text.Json.JsonDocument.Parse(DocumentationMcpTools.Read("point-sets", language));
+            Require(read.RootElement.GetProperty("markdown").GetString()!.Contains("Point Set", StringComparison.Ordinal),
+                $"libera_docs_read did not return the {language} Point Sets page.");
+        }
+        using var search = System.Text.Json.JsonDocument.Parse(DocumentationMcpTools.Search("Owner Matrix"));
+        Require(search.RootElement.GetProperty("results").GetArrayLength() > 0, "libera_docs_search found no Owner Matrix section.");
+        foreach (var page in new[] { "../README", "..\\LiberaFx", "C:/Windows/win", "_layouts/bilingual" })
+        {
+            try
+            {
+                DocumentationMcpTools.Read(page);
+                throw new InvalidOperationException($"libera_docs_read accepted a page outside the bundled list: {page}");
+            }
+            catch (ModelContextProtocol.McpException)
+            {
+            }
         }
     }
 

@@ -21,23 +21,25 @@ To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It p
 ## Open the Topology Graph
 
 1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
-2. On the **Topology** card, click **Edit Graph**. The breadcrumb shows `Document › Effect Graph › CPU Particle › Topology Graph`.
-3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here).
+2. On the **Topology** card, click **Edit Graph**. The breadcrumb ends in **Topology Graph**.
+3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here). A particle Source needs a rule (Trail, Chain, Custom Topology and so on) between it and the Topology Output.
 4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection. Drag on empty space to box-select nodes and wires (hold Ctrl to add to the selection).
-5. Name the Topology Output, for example `Wake`. Select a node to edit its settings in the Inspector.
+5. Name the Topology Output (**Topology name**), for example `Wake`. Select a node to edit its settings in the Inspector.
 6. Back in the particle's Flow, the Topology card lists ◆ Wake. Choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector. See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
 You can also draw a ◆ name with a standalone [Ribbon Draw](ribbon-draw.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake**).
 
-A particle can have several Topology Outputs; each is one ◆ name.
+A particle can have several Topology Outputs; each is one ◆ name. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
+
+A Ribbon renderer with no topology picked draws nothing. If its ◆ topology uses a Merge, each branch is drawn with the same settings.
 
 ## Rules
 
 | Rule | What it draws | Use it for |
 | --- | --- | --- |
-| **Trail** | Each particle leaves a line of its recent positions, thinner and fainter toward the tail. | Sword slashes, sparks, missile smoke |
+| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. When a particle dies, its trail shrinks away. | Sword slashes, sparks, missile smoke |
 | **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. | Beads, tethers, lightning from spawned points |
-| **Radial** | A line from a center to each particle. | Connection lines from a core |
+| **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. | Connection lines from a core |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. | Webs, nets, sparks arcing to each other |
 | **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. | Branching lightning, spreading cracks |
 | **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. | Glow passing through a swarm |
@@ -52,24 +54,39 @@ Two more nodes combine rules:
 
 For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)`, `Merge → Filter → Topology Output`.
 
-Every rule runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, a particle using Spatial, Shortest Path or Neighbor Propagation can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
+Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant) and, under advanced settings, **Smoothing** (1 is off, up to 16).
+
+Every rule runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles. Limits:
+
+* A topology of particles supports systems with a capacity of 1 to 65,536.
+* On the GPU, a particle using Spatial, Shortest Path, Neighbor Propagation or Custom Topology can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
+* On the GPU, capacity × **Points per trail** of a Trail must be at most 2,097,152.
 
 ## Custom Topology
 
 When none of the rules fits, write your own. Add **Custom Topology** and click **Edit Graph** on its card. Its graph runs once for every live point and says which point it connects to:
 
 - **Topology Point** gives the point: **Index** (its place in birth order; 0 is the oldest), **Count** (how many points are alive), **Position**, **Color** and **Size**.
-- **Nearest Point** gives the index of the nearest other point within **Radius**, or -1. **Pick** limits it to older or younger points.
+- **Nearest Point** gives the index of the nearest other point within **Radius** (or -1) and its **Distance**. **Pick** limits it to older or younger points.
 - **Point By Birth Offset** gives the point born **Offset** places later (-1 is the previous point), or -1.
 - The output takes **Link To** (the index to connect to; -1 or out of range draws nothing), **Width** (times the point's size) and **Color**. Turn on **Wrap Link To around** on the card's node to wrap indices past the end back to the start.
 
 A new Custom Topology links each point to the previous one, the same strip as Chain. Some ideas: `Link To = Index + 3` with wrapping joins every third point in a ring; Nearest Point with **Pick: Older points** joins each spark to the closest one born before it.
 
-Custom Topology runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, the graph runs in a compute shader every step, a particle using it can hold at most 8192 particles, and the graph can use the nodes a GPU Render Graph can.
+Custom Topology runs wherever the other rules run (CPU particles, a remembering World Field, Point Sets, GPU particles). On the GPU, the graph runs in a compute shader every step, a particle using it can hold at most 8192 particles, and the graph can use the nodes a GPU Render Graph can.
 
 ## World Topology
 
-The **World Topology** graph (a card at the top of the file) builds topologies from points a [World Field](fields.md) collected from the world, for example everything a field captured. A particle's own lines belong in its Topology Graph.
+The **World Topology** graph (a card on the file's overview) builds topologies from points that are not one particle's own. A particle's own lines belong in its Topology Graph. Its **Source** looks up its **Source name** among:
+
+| Source | Notes |
+| --- | --- |
+| A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter). |
+| A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon Draw that draws the ◆ name. |
+| A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon Draw needs a CPU particle system beside it (Fields run with the CPU particles). |
+| A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. |
+
+The bundled `CpuTopologyRibbons.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field) and `CpuPointSetTopology.lfxproj` (a Point Set) samples show these Sources. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
 
 ## Older drafts
 

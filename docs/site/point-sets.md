@@ -20,7 +20,16 @@ You will make particles that are born on the surface of a sphere and fly out alo
 
 A **Point Set** is a named list of points and the values each point carries: **Position**, **Normal**, **Tangent**, **UV0**, **UV1** and **Color**. A mesh's Point Set also has its triangles, so particles can be spread evenly over its surface.
 
-Point Sets live in the **Attribute Graph**, one of the cards of a new document. A **Point Set Output** gives a Point Set its name. Other graphs refer to it by that name:
+The points come from the node wired into the Point Set Output's **Source**:
+
+| Source | Points |
+| --- | --- |
+| **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
+| **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
+| **Particle Points** | The live particles of a CPU particle system in this effect, without triangles. Readers see the previous frame. |
+| **Topology Points** | The lines of a ◆ topology: every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
+
+Point Sets live in the **Attribute Graph**, one of the cards of a new document. A **Point Set Output** gives a Point Set its name, which must be unique in the file. Other graphs refer to it by that name:
 
 | Route | What reads the Point Set |
 | --- | --- |
@@ -40,30 +49,32 @@ Any Procedural Model works: change the sphere to a torus or a knot in its editor
 
 ## 2. Look at the points (1 minute)
 
-Double-click the **Point Set Output** (or press its ▸ button). The Point Set viewer shows the points in 3D on the left and every point's values in a table on the right. **Show** switches between **Points** and **Triangles**; the line at the top counts the points and triangles and gives the surface area. Selecting rows highlights those points in the 3D view.
+Double-click the **Point Set Output**. The Point Set viewer shows the points in 3D on the left and every point's values in a table on the right. **Show** switches between **Points** and **Triangles**; **Time (s)** shows an animated Procedural Model at that time; the line at the top counts the points and triangles and gives the surface area. Selecting rows highlights those points in the 3D view.
+
+The viewer opens for a Procedural Model, an Engine Mesh or a Skeletal Mesh (in its reference pose). Particle Points and Topology Points exist only while the effect runs, so they have no viewer.
 
 [![The Point Set viewer: the sphere's points with normals and UV checker, and the attribute table](images/editor/point-set-viewer-en.png)](images/editor/point-set-viewer-en.png)
 
 ## 3. Emit from the surface (2 minutes)
 
 1. Return to the **Effect Graph**, open the particle system **Radial burst**, then open its **Spawn** stage.
-2. **Place on the surface** is a **Point Set Sample**. Its **Point Set** is **Sphere** and its **Domain** is **Surface (by area)**: each new particle gets one place on the surface, larger triangles getting more particles.
+2. **Place on the surface** is a **Point Set Sample**. Its **Point Set** is **Sphere** and its **Pick** is **Surface (by area)**: each new particle gets one place on the surface, larger triangles getting more particles.
 3. **Surface attributes** (**Read Point Attributes**) turns that place into **Position**, **Normal**, **UV0** and **Color**.
 4. **Move with the emitter** (**Transform Point**) moves the position with the emitter's matrix, and the normal sets the outward speed.
 
 [![The particle Spawn stage: Point Set Sample into Read Point Attributes, then Transform Point and Spawn Output](images/editor/point-set-emitter-en.png)](images/editor/point-set-emitter-en.png)
 
-Play the preview: the particles leave the sphere's surface. Set **Domain** to **Vertex** to emit from the points themselves (with **Index** you can pick one point; −1 picks at random).
+Play the preview: the particles leave the sphere's surface. Set **Pick** to **Vertex** to emit from the points themselves. **Index** (0 or more) picks that triangle or vertex instead of a random one; −1 picks at random. The same **Random stream** gives a particle the same place in Spawn and Update.
 
 ### Emit from part of the shape
 
-Put a **Point Set Weight** between the source and the **Point Set Output** (Source → Point Set Weight → Point Set Output). It makes some points more likely to be picked:
+Put a **Point Set Weight** between the source and the **Point Set Output** (Source → Point Set Weight → Point Set Output; one per Point Set). It makes some points more likely to be picked:
 
 * **Attribute** and **Channel** choose the value, for example **Color**, **X / R / U** for the red of the vertex colour, or **Position**, **Y / G / V** for the height.
-* **Low (weight 0)** and **High (weight 1)** map that value to a weight between 0 and 1. A triangle weighs its area times the mean weight of its corners.
+* **Low (weight 0)** and **High (weight 1)** map that value to a weight between 0 and 1 (High must be at least Low). A triangle weighs its area times the mean weight of its corners.
 * Set **Low** and **High** to the same value for a mask: points at or above it emit, the rest never do. Position Y with Low = High = 0.01 emits from the upper half only.
 
-* For a **Skeletal Mesh**, choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (a name ending in `*` matches by prefix). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
+* For a **Skeletal Mesh** (only), choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (a name ending in `*` matches by prefix). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
 
 The Point Set viewer then shows a **Weight** column (not for bone groups, which need the engine's skin). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
 
@@ -72,7 +83,7 @@ The Point Set viewer then shows a **Weight** column (not for bone groups, which 
 Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:
 
 1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (select the Point Set Output, then **Tags** at the top right of the graph). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
-2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 m and, with **Remember what comes in**, keeps them.
+2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 units of the effect and, with **Remember what comes in**, keeps them.
 3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Ribbon Draw** at the root draws it.
 4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the lattice.
 
@@ -91,13 +102,14 @@ The shorter routes have their own samples:
 ## Use engine meshes
 
 * **Engine Mesh** names a static mesh in the engine (Unreal static mesh, Unity mesh, Godot mesh resource), bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
-* **Skeletal Mesh** names a skinned mesh. The effect follows the pose of the skinned mesh on the effect's object (Unreal Skeletal or Poseable Mesh component, Unity Skinned Mesh Renderer, Godot MeshInstance3D with a Skeleton3D). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unity and Godot blend shapes) are followed too: their weights move the points before skinning.
+* **Skeletal Mesh** names a skinned mesh. The effect follows the pose of a skinned mesh showing that asset: in Unreal a Skeletal or Poseable Mesh component on the effect's actor; in Unity a Skinned Mesh Renderer on the effect's object or its children; in Godot a MeshInstance3D with a skeleton (looked for under the player's parent first, then in the whole scene). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unreal morph targets, Unity and Godot blend shapes) are followed too: their weights move the points before skinning. Sampling by area and weights use the reference pose.
 * Meshes without CPU access in a built game: Unreal and Unity bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset) so the built game does not need to read it.
 
 These were verified by automated tests in Unreal Engine 5, Unity 6 and Godot 4.7 on Windows.
 
 ## Troubleshooting
 
-* **"Connect a Procedural Model or an Engine Mesh…" in the viewer:** the Point Set Output has nothing wired into **Source**.
+* **"Connect a Procedural Model or an Engine Mesh…" in the status bar when you double-click:** the Point Set Output has no Procedural Model, Engine Mesh or Skeletal Mesh wired into **Source** (Particle Points and Topology Points have no viewer).
 * **"…names both a Field and a Point Set":** a Topology Source looks names up in both; rename one of them.
-* **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is on the effect's object or its children.
+* **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is where the engine looks for it (see above).
+* **Topology Points errors:** Topology Points read CPU particles, a remembering Field or a mesh Point Set. They cannot read a topology built by GPU particles, a Ribbon Point List / Point History topology, a topology with a Merge, or a topology built from another Topology Points set.

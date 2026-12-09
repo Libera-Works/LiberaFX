@@ -20,26 +20,36 @@ Use the editor, converter and SDK from the same release. Production playback and
 Close the engine before installing. Extract the archive and copy only the
 top-level install folder shown below. Each folder includes `VERSION.json`.
 
-| SDK | Install folder in your project | Included runtime |
+| SDK download | Install folder in your project | Included runtime |
 | --- | --- | --- |
-| LiberaForUnity | `Packages/works.libera.liberafx` | Windows x64 native bridge |
-| LiberaForUnreal | `Plugins/LiberaRuntimeForUnreal` | Source plugin, including the portable Core |
-| LiberaForGodot | `addons/liberafx` | Windows x64 Godot 4.7 GDExtension |
+| `LiberaForUnity-<version>.zip` | `Packages/works.libera.liberafx` | Native plugin for Windows x64, Linux x64 and macOS arm64 |
+| `LiberaForUnreal-<version>-UE5.7-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Prebuilt plugin for Unreal Engine 5.7, Win64 |
+| `LiberaForUnreal-<version>.zip` | `Plugins/LiberaRuntimeForUnreal` | Source plugin, including the portable Core; build it with your project |
+| `LiberaForGodot-<version>.zip` | `addons/liberafx` | Godot 4.7 GDExtension for Windows x64, Linux x64 and macOS arm64, plus the LIBERA FX editor plugin |
 
 Back up any existing installation before updating. For Unity, keep existing
 `.meta` files for unchanged assets and remove duplicate package or native
-plugin registrations. For Godot, preserve any generated `.gdextension.uid`.
+plugin registrations. For Godot, preserve any generated `.gdextension.uid`, then
+enable **LIBERA FX** under **Project → Project Settings → Plugins** so that
+`.lfxp` files are imported and the preview dock appears.
 For Unreal, replace the installed folder rather than merging old and new files;
 do not delete through a development junction.
 
 ### Verification boundaries
 
-The SDK supports the rendering, Fluid2D and nested Spawnable/CPU features below. Local acceptance includes real rendered
-pixels and cleanup in all three engines. Unreal has UE 5.7.4 Clang compilation
-(`-NoLink`), MSVC Editor linking and D3D11/SM5 rendered-pixel coverage.
-Clang compilation is not console SDK verification or linking against an
-MSVC-built engine. See the [release notes](release-notes.md) for the complete
-matrix; engine compilation/import tests alone are not visual acceptance.
+| Engine | Release build | Checked before release |
+| --- | --- | --- |
+| Unreal Engine | UE 5.7 (prebuilt Win64 plugin, or the source plugin) | UE 5.7 on Windows with D3D12 |
+| Unity | Package minimum Unity 6000.0 | Unity 7.0 alpha on Windows with D3D11, built-in pipeline and URP |
+| Godot | Godot 4.7 | Godot 4.7.2 on Windows with Forward+ and Mobile |
+
+UE 5.8 and later, Unity 6 versions (not rechecked for this release), macOS and Linux rendering, packaged games, other
+graphics backends and console SDKs are not verified. The source plugin is
+written for UE 5.7 and later, but a version that has not been built and tested
+is not supported. GPU particles and fluids need a GPU rendering backend: Godot's
+Compatibility renderer and headless runs reject them. See the
+[release notes](release-notes.md) for each release's exact checks; engine
+compilation or import tests alone are not visual acceptance.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -104,31 +114,18 @@ is not implemented yet.
 
 ### Local verification and cost counters
 
-Unity 7000.0.0a16/D3D11 Built-in and URP 17.7 have rendered-pixel coverage for
-ordinary batching, CPU Sprite, fixed-point ribbons and layered Sprite composition,
-including Stop/cleanup. Godot 4.7.2 has real-render coverage for opaque root/child
-batching, CPU Sprite, fixed-point ribbons, held owner transforms/visibility,
-world changes and Stop. These checks do not certify every transparent scene,
-history mode, engine version, graphics backend or shipped player.
-
-Unreal source has UE 5.7.4 Clang compile-only and MSVC linking coverage, plus
-D3D11/SM5 rendered-pixel acceptance for opaque instancing, CPU Sprite RGB/half-alpha,
-fixed-up ribbon vertex colors and clear targets after Stop. A one-sided plane
-also passed three create/remove cycles, including a mirrored transform.
-A NullRHI run alone does not establish rendered pixels. Other RHIs, packaged
-games and console SDKs are not verified; consult the adapter's `USAGE.txt`.
+Rendered-pixel checks in all three engines cover ordinary batching, CPU
+sprites, ribbons, layered sprite compositions, owner movement and visibility,
+Stop and cleanup. These checks do not certify every transparent scene,
+engine version, graphics backend or shipped player; consult the adapter's
+`USAGE.txt` for the recorded cases. A NullRHI or headless run alone does not
+establish rendered pixels.
 
 Adapter statistics describe logical draws/particles, batches, native instances
 and submitted/staged data; see each adapter's `USAGE.txt` for exact fields.
 Allocated upload capacity can exceed the live particle count: three live
 particles in a four-record MultiMesh buffer still submit four records.
 Staged bytes are not a measurement of completed GPU transfers or frame time.
-
-The update also has local real-GPU checks for [2D smoke/dye](fluid-2d.md),
-and [nested CPU ownership](cpu-particles.md#spawnable-ownership) checks covering
-particles surviving parent/child deadlines, final cleanup and restart in all
-three engines. These are implementation acceptance, not certification of every
-downloaded binary, platform, rendering backend or shipped player.
 
 ## Play a first effect
 
@@ -147,17 +144,24 @@ can be distinguished from an effect that never runs.
 
 ### Unity
 
-Put the `.lfxp` under `Assets/`. Assign the imported asset to a
-`LiberaFxSpawnableComponent`; enable **Play On Enable** and enter Play Mode,
-or call `Play()` explicitly. Inspect `LastError` on failure and use
+Put the `.lfxp` under `Assets/`; the importer creates a `LiberaFxSpawnableAsset`
+and resolves the Unity assets the package names by `Assets/` or `Packages/`
+path or by GUID. Its import settings have **Resource Overrides** and
+**Material Overrides** for other keys. Add a `LiberaFxSpawnableComponent` and
+assign the asset to **Effect**. Assign a binding asset
+(**Assets → Create → LiberaFx → Unity Bindings**) to **Engine Bindings** when
+the package needs keys the importer cannot resolve, and for GPU particles,
+which need a GPU binding per node. Enable **Play On Enable** and enter Play
+Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 `GameIoEventReceived` to observe authored outputs.
 
 ### Unreal Engine
 
-Build the project's Editor target after copying the plugin. Import the compiled
-`.lfxp` package in the Content Browser as a `ULiberaSpawnableAsset`. Add
-`ULiberaEffectComponent` to an actor and assign the asset to **Package**, or place
-an `ALiberaEffectActor` and assign its component's **Package**. The component
+With the source plugin, build the project's Editor target after copying it. Import the compiled
+`.lfxp` package in the Content Browser as a `ULiberaSpawnableAsset`. Drag the
+asset into the level to place a **Libera Effect** actor (`ALiberaEffectActor`)
+that plays it, or add the **Libera Effect** component (`ULiberaEffectComponent`)
+to an actor and assign the asset to **Package**. The component
 plays the package automatically by default; inspect `LastError` if playback
 fails and use `OnGameIoEvent` to observe authored outputs. The internal
 `ULiberaSpawnableComponent` is created and managed by `ULiberaEffectComponent`;
@@ -167,12 +171,37 @@ for complete compiled effects.
 
 ### Godot
 
-Place the `.lfxp` under `res://`, add a `LiberaEffectPlayer`, and call
+With the **LIBERA FX** plugin enabled, a `.lfxp` under `res://` imports as a
+`LiberaFxPackage` resource, and the `res://` resources it names are resolved
+at import. Add a `LiberaFxEffect` node, assign the package to **Package** and
+leave **Autoplay** on; its **Mesh Bindings**, **Texture Bindings** and
+**Material Bindings** map other keys to Godot resources. For script control,
+add a `LiberaEffectPlayer` instead and call
 `play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` after the
 player enters the scene tree. A result of `0` means the package loaded; wait
 for the first process tick before firing a game input signal. Observe authored
 outputs via `game_io_event`. Include `.lfxp` files in the export preset's
-non-resource filter if you ship them with the game.
+non-resource filter if you load them with `FileAccess`.
+
+### Place the effect at its owner
+
+Every engine writes the effect's **Owner Matrix** before each update: Unreal
+from the owning actor's root component, Unity from the component's Transform,
+and Godot from the nearest `Node3D` ancestor of the player. Nothing else is
+placed at the owner: an unconnected Emitter or Draw Matrix is the world origin,
+so wire Owner Matrix in the graph to follow the owner (see
+[Place the effect in the world](authoring.md#world-placement)). `SetOwnerMatrix`
+(Unity, Unreal) and `set_owner_matrix` (Godot) override the value.
+
+### Fields, physics and engine meshes
+
+- **World Fields in the game:** the **Libera Field Source** and **Libera Field
+  Receiver** components (Unreal, Unity) and nodes (Godot) put game shapes into
+  World Fields and read Fields back, and Fields can push engine rigid bodies.
+  See [Fields from the game](fields.md#fields-from-the-game).
+- **Engine meshes as Point Sets:** an **Engine Mesh** or **Skeletal Mesh** Point
+  Set is supplied by the engine when the effect plays; a skeletal mesh follows
+  the skinned mesh on the effect's object. See [Point Sets](point-sets.md#use-engine-meshes).
 
 <a id="prepared-playback"></a>
 
@@ -203,7 +232,7 @@ Parent/child Signal and retirement order is kept within each host. Memory also
 scales with each template's configured child capacity. Animated mesh revisions
 and hierarchical routing may allocate during simulation: preparation does not
 make every possible frame allocation-free. Engine meshes, textures and materials
-still require their normal resource setup, including Unreal's CPU Sprite materials.
+still require their normal resource setup.
 
 ### Native project callbacks
 
@@ -238,13 +267,35 @@ how to keep the tools and SDK in sync.
 
 ## Engine materials
 
-LIBERA FX uses your engine's materials; bind them in the engine or through the resource identity view. A missing or incompatible material stops the draw with an error instead of showing a placeholder.
+LIBERA FX draws with your engine's materials, or with materials it generates
+itself. A missing or incompatible material stops the draw with an error instead
+of showing a placeholder.
 
-| Draw | Unity | Unreal | Godot |
+**Sprites** (CPU, GPU and Direct Draw sprite renderers) take their look only
+from a material; a sprite renderer holds no texture. Each sprite is a unit quad
+instance, and its material reads the per-instance channels: 0–3 is the Render
+Graph colour, 4–19 the flipbook cells, blend, age and random values.
+
+| Sprite material | Unity | Unreal | Godot |
 |---|---|---|---|
-| CPU Sprite | Built-in handling. | Bind `builtin:cpu-particle-alpha` or `builtin:cpu-particle-additive` to a two-sided material with **Used with Instanced Static Meshes**, a `Texture` parameter and per-instance RGBA (see the adapter's `USAGE.txt`; the material is not supplied). | Built-in handling. |
-| Sprite animation | Built-in atlas handling. | The material also needs a vector **AtlasRect** (default `(0,0,1,1)`) and must sample `Texture` at `TexCoord0 * AtlasRect.zw + AtlasRect.xy`. | Built-in atlas handling. |
-| Ribbon | One material in `defaultMaterials[0]` whose shader samples `_MainTex` and multiplies by vertex color. | A material bound to `builtin:ribbon` with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+| Built-in default (no material connected) | Supplied by the package | Supplied by the plugin (`M_LiberaSprite_Alpha` / `M_LiberaSprite_Additive`) | Supplied by the extension |
+| Procedural Material | Generated | Generated | Generated |
+| Engine Material | A shader with `#pragma multi_compile_instancing` and `#pragma instancing_options procedural:LiberaSpriteSetup` that includes `LiberaSprite.hlsl` (after the pipeline include) and reads `LiberaColor()` / `LiberaFlipbookSample(...)` | A material with **Used with Instanced Static Meshes** that reads the instance colour and flipbook with the plugin's `MF_LiberaColor` and `MF_LiberaFlipbook` functions | A `ShaderMaterial` whose spatial shader includes `res://addons/liberafx/shaders/libera_sprite.gdshaderinc`, calls `LIBERA_SPRITE_VERTEX` and reads `LiberaColor()` / `LiberaFlipbookSample(...)` |
+
+Bind each texture the material uses in the engine like any other resource.
+See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
+
+**Models** draw with the model's own material slots or the materials connected
+to the renderer. Model renderers send the Render Graph colour as per-instance
+custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,
+Godot `INSTANCE_CUSTOM`); a material that ignores it draws without that tint.
+
+**Ribbons** bind their texture explicitly and need a ribbon material in Unity
+and Unreal unless a Procedural Material is connected:
+
+| Ribbon | Unity | Unreal | Godot |
+|---|---|---|---|
+| Material | One material in the texture binding's `defaultMaterials[0]` whose shader samples `_MainTex` and multiplies by vertex color. | A material bound to `builtin:ribbon` with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
 
 Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot).
 
@@ -271,11 +322,13 @@ The packaged renderers above draw ribbons for you. A custom host can generate th
 
 * `libera_ribbon_generate` takes caller-owned point, vertex and 32-bit index buffers. Call it with empty buffers to get the counts, allocate, then call again. It writes two vertices per distinct point and six indices per segment, allocates nothing and accepts at most 4096 points. Buffers must not overlap.
 * Build it into the native plugin with `LIBERA_INTEROP_BUILD`, into a static host with `LIBERA_RIBBON_STATIC`, or define `LIBERA_RIBBON_API` to your shared module's export macro.
-* Point history belongs to each effect instance and point source, including each Spawnable instance. Call `BeginUpdate()` (Unity) or `beginUpdate()` (C++) once per scope per update, before its draws. Backwards time clears the history; a forward seek must reset it explicitly (Godot: `resetRibbonHistories()`).
+* Point history belongs to each effect instance and point source, including each Spawnable instance. Call `liberafx::ribbon_adapter::HistoryScope::beginUpdate()` (`liberafx/host/LbRibbonAdapter.h`) once per scope per update, before its draws. Backwards time clears the history; a forward seek must clear it explicitly with `reset()`.
 * Multiply width and colour by the Draw's multipliers on a copy of the history, never on the stored samples.
 * Points closer than `1e-6` collapse, and fewer than two distinct points draw nothing. U follows the Ribbon Draw's UV mode (Stretch 0–1 along the length, Tile length / Repeat length, or 3-Slice; see [UV modes](ribbon-draw.md#uv-modes)); V runs 0–1 across.
 
 ## Extend an effect
+
+To exchange values and Signals with the game without code inside the effect, see [Game I/O](game-io.md).
 
 - **C# or GDScript:** On the root graph, use an `action.*` Output Signal. Bind it
   with `BindScriptAction` in Unity or `bind_script_action` in Godot. The handler

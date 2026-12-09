@@ -19,9 +19,48 @@ The server binds to loopback only. Run the MCP client on the same computer as LI
 1. In LIBERA FX, choose **View → MCP connection...**. The **MCP Connection** panel displays the active **Streamable HTTP endpoint** and the `X-LiberaFx-Token`.
 2. Select **Show token**, then use the adjacent **Copy** button. Treat the token like a password: do not paste it into a chat, source file, shared configuration, or log. A new editor launch creates a new token.
 3. If you need a different port, open **Edit → Settings... → Servers**, change **MCP port**, then select **Save server settings**. Changes take effect after restarting LIBERA FX. Re-open **View → MCP connection...** and use the endpoint shown there.
-4. The same panel contains the **AI operator skill** card. **Bundled SKILL.md** shows the included skill location; choose a local destination and select **Install / update** to copy or update it for a compatible agent. The skill is optional connection guidance, not a substitute for MCP authentication.
+4. The same panel contains the **AI operator skill** card. **Bundled SKILL.md** shows the included skill (`Skills/liberafx-operator/SKILL.md` in the editor folder). Enter your AI client's skills directory (an absolute path; a `liberafx-operator` subfolder is added) and select **Install / update**. Turn on **Replace existing SKILL.md and keep a backup** to update an older copy. Reload the client's skills afterwards. The skill teaches an AI how an effect is organized (root cards, names between graphs, Owner Matrix placement, renderers and materials) and how to verify results; it does not replace MCP authentication.
 
 Japanese UI labels are **表示 → MCP 接続...**, **トークンを表示**, **コピー**, **編集 → 設定... → サーバー**, **MCP ポート**, **サーバー設定を保存**, **同梱 SKILL.md**, **AI 操作用スキル**, and **導入 / 更新**.
+
+## Let the AI read these guides
+
+The editor ships this documentation (English and Japanese) in its `Docs` folder, matching the installed version. An MCP client can read it with three read-only tools, so it can explain a feature from the guide instead of from memory:
+
+| Tool | What it does |
+| --- | --- |
+| `libera_docs_list` | Lists the bundled pages with their titles and section headings (`language`: `en` or `ja`). |
+| `libera_docs_search` | Finds sections that contain all the given words, with a short snippet. |
+| `libera_docs_read` | Returns one page as Markdown, or only one `section` of it. |
+
+Ask, for example, "What is a Point Set? Read the guide first." The operator skill tells the client to search and read the guide, check node definitions with `libera_graph_list_node_types`, and say when the guide and the editor disagree. Only pages bundled with the editor can be read; the tools never open other files.
+
+## What the tools can do
+
+The tool list comes from the editor; a client discovers it with `tools/list`, and each tool's description explains its arguments. The tools fall into these groups:
+
+| Group | Tools | Notes |
+| --- | --- | --- |
+| Documents | `libera_graph_status`, `libera_graph_open_project`, `libera_graph_save_project` | Open or save a `.lfxproj` by absolute path without the file dialogs. Saving over an existing file needs `overwrite: true`. |
+| Read the graph | `libera_graph_read`, `libera_graph_list_node_types`, `libera_graph_describe_node_ports`, `libera_graph_list_enums`, `libera_graph_describe_group`, `libera_graph_describe_spawnable`, `libera_graph_describe_runtime_outputs`, `libera_spawnable_runtime_capabilities`, `libera_graph_particle_capabilities` | Read-only. Node types, ports, parameters and defaults come from the installed definitions. |
+| Navigate | `libera_graph_enter`, `libera_graph_up` | Enter or leave a group, Spawnable Group or a root card's graph (World Field, World Topology, Attribute). |
+| Edit | `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_disconnect_nodes`, `libera_graph_set_parameter`, `libera_graph_rename_node`, `libera_graph_move_node`, `libera_graph_delete_node`, `libera_graph_apply_plan`, `libera_graph_insert_reroute`, `libera_graph_remove_reroute` | Each call is one undoable edit; `libera_graph_apply_plan` adds several nodes and wires as one edit. |
+| Undo and Redo | `libera_graph_undo`, `libera_graph_redo` | Step the document's history one edit at a time, including edits made at another graph level. |
+| Groups and time | `libera_graph_move_into_group`, `libera_graph_expose_parameter`, `libera_graph_expose_curves`, `libera_graph_configure_group_item`, `libera_graph_set_group_instance_value`, `libera_graph_reset_group_instance_value`, `libera_graph_set_curve`, `libera_graph_set_signal_keys`, `libera_graph_list_modules`, `libera_graph_insert_module` | Standard modules such as **World CPU Particle** are inserted as linked instances. |
+| Layout | `libera_graph_preview_layout`, `libera_graph_apply_layout` | Preview a tidy left-to-right layout for chosen nodes, then apply it. |
+| Topology | `libera_graph_create_topology`, `libera_graph_bind_renderer_topology`, `libera_graph_inspect_particle_topology`, `libera_graph_read_particle_topology`, `libera_graph_delete_topology_draft` and the other `*_topology*` tools | Lines are normally built as ordinary nodes in a particle's Topology Graph. Some of these tools manage older topology drafts; see the tool descriptions. |
+| Samples | `libera_create_particle_sample`, `libera_create_game_effect`, `libera_create_effect_sample` | Append a working sample to the open document. |
+| GPU particles | `gpu_describe`, `gpu_create_particle`, `gpu_read_program`, `gpu_apply_plan`, `gpu_compile`, `gpu_export_source`, `gpu_export_bundle`, `gpu_open_workspace`, `gpu_runtime_status` | Edit and check GPU kernels; compiling does not run anything on the GPU. |
+| Compile and optimize | `libera_graph_compile`, `libera_graph_compile_spawnable`, `libera_graph_analyze_optimization` | Validate the graph and measure export size without changing it. |
+| Engine assets and drawing | `libera_assets_search`, `libera_asset_folders`, `libera_asset_details`, `libera_asset_thumbnail`, `libera_asset_metadata_search`, `libera_asset_metadata_set`, `libera_render_create_model`, `libera_render_create_sprite`, `libera_render_assign_asset`, `libera_render_status` | Need a connected engine that offers asset browsing. Metadata is stored by LIBERA FX and never edits engine assets. |
+| Preview | `libera_preview_clients`, `libera_preview_reconnect`, `libera_preview_playback`, `libera_preview_telemetry`, `libera_preview_watch_values`, `libera_preview_profile_control` | Control the shared Timeline and read what connected engines report. |
+| Documentation | `libera_docs_list`, `libera_docs_search`, `libera_docs_read` | See above. |
+
+`libera_graph_capture_documentation` exists for documentation capture of unchanged bundled samples; it works only in a special debug setup.
+
+## AI Chat inside the editor
+
+**View → AI Chat** uses the same server with a smaller set of tools: reading and editing the active graph (`libera_graph_read`, node types and ports, `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_set_parameter`, `libera_graph_apply_plan`, `libera_graph_enter` / `libera_graph_up`, layout and others) and the three documentation tools. Read-only tools, including `libera_docs_list`, `libera_docs_search` and `libera_docs_read`, run without asking. Every tool that changes the graph or the editing level asks for your confirmation first. Opening and saving files, Undo/Redo, samples, assets and preview control are not available in the chat; use the editor itself or an external MCP client.
 
 ## Client configuration examples
 
@@ -81,13 +120,19 @@ These examples show the intent, not fixed node names or IDs. Ask the client to i
 
 > **You:** Add the GpuCurlTurbulence sample to the open document.
 >
-> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph as one undoable edit (plus one for its World Field / World Topology graphs). `libera_create_effect_sample` adds the other effect samples (color box, sprite, sprite animation, hit mark).
+> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph as one undoable edit (plus one for its World Field / World Topology / Attribute graphs). `libera_create_game_effect` adds editable game-effect prototypes (hit impact, slash, fire, magic circle, explosion, rain, snow, lightning and others), and `libera_create_effect_sample` adds small samples driven by engine assets (color box, sprite, sprite animation, hit mark).
+
+### Ask what a feature does
+
+> **You:** What does the Attribute Graph card do? Answer from the guide.
+>
+> **Client:** Calls `libera_docs_search` with `Attribute Graph` (or `language: "ja"` for the Japanese guides), reads the best section with `libera_docs_read`, and summarizes what it is for, where it appears and its limits, naming the page it used.
 
 ### Add a reroute to a wire
 
 > **You:** Add a reroute to the existing wire between these two nodes. Preserve other connections.
 >
-> **Client:** Uses `libera_graph_read` to identify the exact source/target GUIDs and port IDs, then calls `libera_graph_insert_reroute` and reads the graph again. This edit participates in the document's Undo history; `libera_graph_undo` can undo one edit.
+> **Client:** Uses `libera_graph_read` to identify the exact source/target GUIDs and port IDs, then calls `libera_graph_insert_reroute` and reads the graph again. This edit participates in the document's Undo history; `libera_graph_undo` undoes one edit and `libera_graph_redo` reapplies it.
 
 ### Tune a parameter during Live Preview
 

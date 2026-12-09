@@ -19,7 +19,46 @@ http://127.0.0.1:8765/mcp
 1. LIBERA FX で **表示 → MCP 接続...** を選びます。**MCP 接続**パネルに、現在の **Streamable HTTP エンドポイント**と `X-LiberaFx-Token` が表示されます。
 2. **トークンを表示**を選び、隣の **コピー**ボタンでコピーします。トークンはパスワードと同様に扱い、チャット、ソースファイル、共有設定、ログへ貼り付けないでください。エディターを再起動すると新しいトークンになります。
 3. ポートを変更する場合は、**編集 → 設定... → サーバー**を開き、**MCP ポート**を変更して**サーバー設定を保存**を選びます。変更は LIBERA FX の再起動後に適用されます。再起動後に **表示 → MCP 接続...** を開き、表示されたエンドポイントを使ってください。
-4. 同じパネルに **AI 操作用スキル**の欄があります。**同梱 SKILL.md**にスキルの保存場所が表示されます。対応するエージェントに導入する場合は、ローカルの保存先を指定し、**導入 / 更新**を選びます。スキルは任意の操作ガイドであり、MCP 認証の代わりにはなりません。
+4. 同じパネルに **AI 操作用スキル**の欄があります。**同梱 SKILL.md** に、エディターに同梱されたスキル（エディターのフォルダー内の `Skills/liberafx-operator/SKILL.md`）の場所が表示されます。AI クライアントのスキル用ディレクトリを絶対パスで入力し（`liberafx-operator` フォルダーは自動で追加されます）、**導入 / 更新**を選びます。古いスキルを更新するときは **既存の SKILL.md をバックアップして置き換える** をオンにします。導入後、クライアント側でスキルを読み込み直してください。スキルは、エフェクトの構成（ルートのカード、グラフ間を名前でつなぐこと、親の行列による配置、描画とマテリアル）と結果の確かめ方を AI に教えるものです。MCP 認証の代わりにはなりません。
+
+## AI にこのガイドを読ませる
+
+エディターには、インストールした版に合ったこのドキュメント（英語・日本語）が `Docs` フォルダーとして同梱されています。MCP クライアントは次の3つの読み取り専用ツールでこれを読めるため、記憶に頼らずガイドに沿って機能を説明できます。
+
+| ツール | 内容 |
+| --- | --- |
+| `libera_docs_list` | 同梱ページの一覧を、タイトルと見出し付きで返します（`language` は `en` か `ja`）。 |
+| `libera_docs_search` | 指定した語をすべて含む節を探し、短い抜粋を返します。 |
+| `libera_docs_read` | 1ページ、またはその中の1つの `section` を Markdown で返します。 |
+
+たとえば「Point Set とは何？ 先にガイドを読んでから答えて」と頼みます。操作用スキルは、ガイドを検索して読み、`libera_graph_list_node_types` でノード定義も確かめ、ガイドとエディターが食い違う場合はそう伝えるよう指示しています。読めるのはエディターに同梱されたページだけで、ほかのファイルは開きません。
+
+## ツールでできること
+
+ツールの一覧はエディターが提供します。クライアントは `tools/list` で一覧を取得し、各ツールの説明で引数を確認します。主な分類は次のとおりです。
+
+| 分類 | ツール | 補足 |
+| --- | --- | --- |
+| ドキュメント操作 | `libera_graph_status`、`libera_graph_open_project`、`libera_graph_save_project` | ファイルダイアログを使わず、絶対パスで `.lfxproj` を開く・保存します。既存ファイルへの上書きには `overwrite: true` が必要です。 |
+| グラフを読む | `libera_graph_read`、`libera_graph_list_node_types`、`libera_graph_describe_node_ports`、`libera_graph_list_enums`、`libera_graph_describe_group`、`libera_graph_describe_spawnable`、`libera_graph_describe_runtime_outputs`、`libera_spawnable_runtime_capabilities`、`libera_graph_particle_capabilities` | 読み取り専用です。ノードの種類・ピン・パラメーター・既定値は、インストール済みの定義から返します。 |
+| 階層の移動 | `libera_graph_enter`、`libera_graph_up` | Group、Spawnable Group、ルートのカードのグラフ（World Field・World Topology・Attribute）に出入りします。 |
+| 編集 | `libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_disconnect_nodes`、`libera_graph_set_parameter`、`libera_graph_rename_node`、`libera_graph_move_node`、`libera_graph_delete_node`、`libera_graph_apply_plan`、`libera_graph_insert_reroute`、`libera_graph_remove_reroute` | 1回の呼び出しが1回の取り消せる編集です。`libera_graph_apply_plan` は複数のノードと配線を1回の編集で追加します。 |
+| 元に戻す・やり直す | `libera_graph_undo`、`libera_graph_redo` | ドキュメントの履歴を1編集ずつ戻す・進めます。別の階層で行った編集も対象です。 |
+| Group と時間 | `libera_graph_move_into_group`、`libera_graph_expose_parameter`、`libera_graph_expose_curves`、`libera_graph_configure_group_item`、`libera_graph_set_group_instance_value`、`libera_graph_reset_group_instance_value`、`libera_graph_set_curve`、`libera_graph_set_signal_keys`、`libera_graph_list_modules`、`libera_graph_insert_module` | **ワールド CPU パーティクル** などの標準モジュールは、リンクしたインスタンスとして追加されます。 |
+| レイアウト | `libera_graph_preview_layout`、`libera_graph_apply_layout` | 指定したノードを左から右へ整列する案を確認してから適用します。 |
+| Topology | `libera_graph_create_topology`、`libera_graph_bind_renderer_topology`、`libera_graph_inspect_particle_topology`、`libera_graph_read_particle_topology`、`libera_graph_delete_topology_draft` など `*_topology*` のツール | 線は通常、パーティクルの Topology Graph に普通のノードとして組みます。一部のツールは古い Topology の下書きを扱います。各ツールの説明を確認してください。 |
+| サンプル | `libera_create_particle_sample`、`libera_create_game_effect`、`libera_create_effect_sample` | 動作するサンプルを、開いているドキュメントに追加します。 |
+| GPU パーティクル | `gpu_describe`、`gpu_create_particle`、`gpu_read_program`、`gpu_apply_plan`、`gpu_compile`、`gpu_export_source`、`gpu_export_bundle`、`gpu_open_workspace`、`gpu_runtime_status` | GPU カーネルを編集・検証します。コンパイルしても GPU 上では何も実行しません。 |
+| コンパイルと最適化 | `libera_graph_compile`、`libera_graph_compile_spawnable`、`libera_graph_analyze_optimization` | グラフを変えずに検証し、書き出しサイズを比べます。 |
+| エンジンのアセットと描画 | `libera_assets_search`、`libera_asset_folders`、`libera_asset_details`、`libera_asset_thumbnail`、`libera_asset_metadata_search`、`libera_asset_metadata_set`、`libera_render_create_model`、`libera_render_create_sprite`、`libera_render_assign_asset`、`libera_render_status` | アセットの参照に対応したエンジンの接続が必要です。メタデータは LIBERA FX 側に保存され、エンジンのアセットは変更しません。 |
+| プレビュー | `libera_preview_clients`、`libera_preview_reconnect`、`libera_preview_playback`、`libera_preview_telemetry`、`libera_preview_watch_values`、`libera_preview_profile_control` | 共有のタイムラインを操作し、接続中のエンジンが報告する値を読みます。 |
+| ドキュメント | `libera_docs_list`、`libera_docs_search`、`libera_docs_read` | 上の節を参照してください。 |
+
+`libera_graph_capture_documentation` は、未変更の同梱サンプルをドキュメント用に撮影するためのツールで、専用のデバッグ設定でだけ動きます。
+
+## エディター内の AI チャット
+
+**表示 → AI チャット** も同じサーバーを使いますが、使えるツールは一部です。アクティブなグラフの読み取りと編集（`libera_graph_read`、ノードの種類とピン、`libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_set_parameter`、`libera_graph_apply_plan`、`libera_graph_enter` / `libera_graph_up`、レイアウトなど）と、3つのドキュメント用ツールです。`libera_docs_list`・`libera_docs_search`・`libera_docs_read` を含む読み取り専用のツールは、確認なしで実行されます。グラフや編集中の階層を変えるツールは、実行前に必ず確認を求めます。ファイルを開く・保存する、元に戻す・やり直す、サンプル、アセット、プレビューの操作はチャットでは使えません。エディターの画面か、外部の MCP クライアントを使ってください。
 
 ## クライアント設定の例
 
@@ -79,13 +118,19 @@ Copilot CLI のユーザー設定には `$COPILOT_HOME/mcp-config.json`（未設
 
 > **依頼：** 開いているドキュメントに GpuCurlTurbulence サンプルを追加してください。
 >
-> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフに 1 回の取り消せる編集として貼り付けられます（World Field / World Topology グラフの分がもう 1 回）。`libera_create_effect_sample` は、そのほかのエフェクトのサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
+> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフに 1 回の取り消せる編集として貼り付けられます（World Field / World Topology / Attribute グラフの分がもう 1 回）。`libera_create_game_effect` は編集できるゲーム用エフェクトの試作（打撃・斬撃・炎・魔法陣・爆発・雨・雪・雷など）を、`libera_create_effect_sample` はエンジンのアセットを使う小さなサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
+
+### 機能の意味をたずねる
+
+> **依頼：** Attribute Graph のカードは何をするもの？ ガイドに沿って答えてください。
+>
+> **クライアント：** `libera_docs_search` を `Attribute Graph` と `language: "ja"` で呼び、最も合う節を `libera_docs_read` で読みます。用途・エディター上の場所・制限をまとめ、参照したページ名も伝えます。
 
 ### 配線に reroute を追加する
 
 > **依頼：** 指定した2つのノード間にある配線へ reroute を追加してください。他の接続は変更しないでください。
 >
-> **クライアント：** `libera_graph_read` で正確な送信元・接続先 GUID とピン ID を確認し、`libera_graph_insert_reroute` を呼び出してからグラフを再確認します。この編集はドキュメントの Undo 履歴に入り、1回分は `libera_graph_undo` で戻せます。
+> **クライアント：** `libera_graph_read` で正確な送信元・接続先 GUID とピン ID を確認し、`libera_graph_insert_reroute` を呼び出してからグラフを再確認します。この編集はドキュメントの Undo 履歴に入ります。`libera_graph_undo` で1回分戻し、`libera_graph_redo` でやり直せます。
 
 ### ライブプレビュー中に値を調整する
 
