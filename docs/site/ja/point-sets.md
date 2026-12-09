@@ -90,6 +90,8 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 3. Point Set Weight が赤が 0.55 以上の点だけを残すので（色・X / R / U・Low = High = 0.55）、火花は明るいまだらの上だけに生まれます。Spawn ステージは点の **色** をパーティクルの色につないでいます。
 4. ノイズの **Seed** や **Frequency** を変えて再生すると、模様が動きます。Output カードをダブルクリックすると、色の付いた点をビューアーで確認できます。
 
+[![カードの流れになった Attribute Graph：球、Point Attributes、Point Set Weight、サムネイル付きの Output「Patches」](../images/editor/point-set-attributes-ja.png)](../images/editor/point-set-attributes-ja.png)
+
 Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、パーティクルの点と Topology Points では毎フレーム計算し直します。
 
 ## 4. さらに：Field と Topology（1 分）

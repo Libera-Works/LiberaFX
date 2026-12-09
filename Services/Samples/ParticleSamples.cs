@@ -775,7 +775,7 @@ public static partial class ParticleSamples
                 var own = update.Add("ColorToVector4", "Own colour");
                 var lanes = update.Add("BreakVector4", "Own colour lanes");
                 update.Wire(attrsIn, own, "a", "color");
-                update.Wire(own, lanes, "a", "value");
+                update.Wire(own, lanes, "a");
                 update.Wire(lanes, rgba, "r", "x");
                 update.Wire(lanes, rgba, "g", "y");
                 update.Wire(lanes, rgba, "b", "z");

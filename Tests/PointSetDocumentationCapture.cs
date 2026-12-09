@@ -46,6 +46,8 @@ internal static class PointSetDocumentationCapture
                 });
                 Viewer(directory, $"point-set-viewer-{language}.png", surface);
                 CurveViewer(directory, $"point-set-curve-viewer-{language}.png");
+                Layer(directory, $"point-set-attributes-{language}.png", ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute,
+                    graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1000);
                 var route = ParticleSamples.Create("CpuPointSetFieldTopology");
                 Layer(directory, $"point-set-route-attribute-{language}.png", route, GraphLayer.Attribute,
                     graph => graph.Nodes.First(node => node.Kind.Value == PointSetTable.TopologyKind).Id);
@@ -68,7 +70,7 @@ internal static class PointSetDocumentationCapture
     }
 
     private static void Layer(string directory, string file, GraphSnapshot graph, GraphLayer layer, Func<GraphSnapshot, Guid>? select,
-        Action<GraphWorkspaceViewModel>? navigate = null)
+        Action<GraphWorkspaceViewModel>? navigate = null, double height = 840)
     {
         GraphValidator.ValidateDocument(graph);
         _ = SpawnableGroupPackage.Compile(graph);
@@ -81,6 +83,15 @@ internal static class PointSetDocumentationCapture
             workspace.SelectNode(workspace.Nodes.Single(node => node.Id == id));
         }
         navigate?.Invoke(workspace);
+        // #106: the Attribute cards show point counts and thumbnails computed in the background; wait for them.
+        if (layer == GraphLayer.Attribute)
+            foreach (var node in workspace.CreateCurrentSnapshot().Nodes)
+                for (var spin = 0; spin < 600 && LiberaFx.Services.PointSets.PointSetCardStats.Get(node) is null &&
+                     (ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel" || node.Kind.Value == PointSetTable.ProceduralSplineKind); spin++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(5);
+                }
         var active = new ActiveGraphProvider(workspace);
         using var pane = new NodePropertiesPaneViewModel(active);
         var editor = new GraphEditorView { DataContext = workspace };
@@ -89,7 +100,7 @@ internal static class PointSetDocumentationCapture
         content.Children.Add(editor);
         Grid.SetColumn(inspector, 1);
         content.Children.Add(inspector);
-        Shoot(directory, file, new Window { Title = "LIBERA FX - Point Sets", Width = 1440, Height = 840, Content = content },
+        Shoot(directory, file, new Window { Title = "LIBERA FX - Point Sets", Width = 1440, Height = height, Content = content },
             () => editor.FrameAll());
     }
 

@@ -90,6 +90,8 @@ The Point Set viewer then shows a **Weight** column (not for bone groups, which 
 3. The Point Set Weight keeps the points whose red is at least 0.55 (Color, X / R / U, Low = High = 0.55), so the sparks are born only on the bright patches. The Spawn stage wires the point's **Color** into the particle's colour.
 4. Change the noise **Seed** or **Frequency** and play again: the patches move. Double-click the Output card to see the coloured points in the viewer.
 
+[![The Attribute Graph as a card flow: sphere, Point Attributes, Point Set Weight and the Patches output with its thumbnail](images/editor/point-set-attributes-en.png)](images/editor/point-set-attributes-en.png)
+
 Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points they are computed again every frame.
 
 ## 4. Go further: Field and Topology (1 minute)

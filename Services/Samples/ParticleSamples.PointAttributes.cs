@@ -44,7 +44,7 @@ public static partial class ParticleSamples
         graph.Wire(noise, compose, "r", "value");
         graph.Wire(noise, compose, "g", "value");
         graph.Wire(compose, toColor, "a", "value");
-        graph.Wire(toColor, output, "color", "value");
+        graph.Wire(toColor, output, "color");
         return graph.Graph;
     }
 }
