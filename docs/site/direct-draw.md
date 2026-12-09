@@ -4,7 +4,9 @@ title: Direct Draw
 
 [Home](index.md) · [Render Graph](render-graph.md) · [Procedural resources](procedural-resources.md)
 
-# Direct Draw: draw one sprite, model or ribbon
+# Direct Draw: draw one sprite, model, metaball or ribbon
+
+> **Audience:** Effect Artists & Designers — place a single item at a **Draw Matrix** without a particle emitter.
 
 Not everything in an effect is a swarm of particles. A shockwave ring, a beam, a slash mesh, a glowing core or a planet is **one** thing placed somewhere. **Direct Draw** draws exactly that: one item at its **Draw Matrix**, with no emission and no simulation. You will place one, choose what it draws, move it with a matrix and animate it in its Render Graph.
 

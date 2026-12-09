@@ -6,6 +6,8 @@ title: パーティクル Topology・リボン
 
 # パーティクル Topology・リボン
 
+> **対象：** エフェクトアーティスト・デザイナー向け — パーティクル同士をトレイル・チェーン・網・経路でつなぎ、リボンとして描画します。
+
 **Topology** は点をつないで線にする決まりです。CPU / GPU パーティクルにはそれぞれ **Topology Graph** があり、そのパーティクルの点をトレイル・チェーン・放射でつないで、結果に名前を付けます。パーティクルの **Ribbon** 描画が、その名前で描きます。
 
 つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の Ribbon Draw で描かれます。

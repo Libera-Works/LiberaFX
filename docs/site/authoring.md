@@ -6,6 +6,8 @@ title: Graph Authoring Guide
 
 # Graph Authoring Guide
 
+> **Audience:** Effect Artists & Designers — understand Effect Graphs, Signals, Spawnable scopes, and world placement.
+
 New to node graphs? Start with [nodes, pins, and Signals](glossary.md#graphs).
 
 <details class="page-toc" markdown="1">

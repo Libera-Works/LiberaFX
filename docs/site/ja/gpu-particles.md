@@ -6,6 +6,8 @@ title: GPU パーティクル制作
 
 # GPU パーティクル制作
 
+> **対象：** エフェクトアーティスト・デザイナー向け — 大量のパーティクルを GPU 上で高速にシミュレーションします。
+
 大量のパーティクルを動かすには **GPU パーティクル** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
 
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。

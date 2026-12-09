@@ -6,6 +6,8 @@ title: GPU Particle Authoring
 
 # GPU Particle Authoring
 
+> **Audience:** Effect Artists & Designers — simulate high-count particles on the GPU with emitter shapes, noise, easing, and fields.
+
 Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Topology → Renderers**.
 
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).

@@ -6,6 +6,8 @@ title: Point Sets
 
 # Point Sets: emit from a shape in five minutes
 
+> **Audience:** Effect Artists & Designers — sample points from meshes, splines, curves, and particles to drive emitters, Fields, and Topologies.
+
 You will make particles that are born on the surface of a sphere and fly out along its normals, look at the sphere's points in the Point Set viewer, then see how the same points feed a World Field and a Topology. Everything uses bundled samples; no imported assets are needed.
 
 <details class="page-toc" markdown="1">

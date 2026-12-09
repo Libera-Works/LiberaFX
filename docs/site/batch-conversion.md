@@ -4,6 +4,8 @@ title: Batch conversion and build automation
 
 # Batch conversion and build automation
 
+> **Audience:** Build Engineers & Technical Artists — headless CLI export of `.lfxproj` to `.lfxp` for CI and game builds.
+
 Use the bundled **Converter** directory without starting the LIBERA FX desktop
 editor. The converter produces effect packages; Unity/Unreal/Godot importing,
 binding and game builds remain separate steps in the

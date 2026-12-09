@@ -6,6 +6,8 @@ lang: en
 
 # World Fields
 
+> **Audience:** Effect Artists & Designers — connect effects across the scene with tagged velocity, density, noise, and curve fields.
+
 A **World Field** lets an effect react to other effects and to the game world: sparks that glow near a stream, a crystal that lights up when energy particles reach it, wind that blows smoke and leaves, a hand that pushes plasma aside. Effects find each other by **tags**, not by wiring.
 
 Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).

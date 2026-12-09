@@ -6,6 +6,8 @@ title: Render Graph
 
 # Render Graph
 
+> **対象：** エフェクトアーティスト・デザイナー向け — 描画時のパーティクルの位置・向き・サイズ・色を調整します。
+
 Sprite・Model・Metaball のレンダラーは、それぞれ **Render Graph** を持ちます。Render Graph は、
 各パーティクルをどこにどう描くかを決める、小さく純粋なグラフです。シミュレーションは 1 回だけ実行し、
 Render Graph はエンジンが描画するときに、描画先のカメラを使って描くパーティクルごとに評価されます。
@@ -85,10 +87,9 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 | スケール | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | パーティクルの Color |
 
-軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカスタムデータとして
-モデルのマテリアルに渡ります。Unreal は **PerInstanceCustomData 0〜3**、Godot は `INSTANCE_CUSTOM`、
-Unity は CPU モデルが `_LiberaCustomData`、GPU モデルが `LiberaGpuModel.hlsl` の
-`LiberaGpuModelCustomData()` です。これを読まないマテリアルでは色は反映されません。
+軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカラーとして
+モデルのマテリアルに渡ります（これを読まないマテリアルでは無視されます。エンジン側のシェーダーヘルパー仕様は
+[SDK・ランタイムの詳細](engine-integration.md) を参照してください）。
 
 <a id="metaball-contract"></a>
 

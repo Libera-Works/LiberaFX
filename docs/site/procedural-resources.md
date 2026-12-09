@@ -4,6 +4,8 @@ title: Procedural models, textures and materials
 
 # Procedural models, textures and materials
 
+> **Audience:** Effect Artists & Designers — generate meshes, textures, and materials directly inside LIBERA FX without importing external assets.
+
 Build reusable model geometry, textures and materials inside the effect graph. Choose the resource you want to make, open its Flow workspace, then connect its output to a compatible consumer.
 
 For a glowing particle, begin with a texture and material. For a ring, plane or other generated shape, begin with a model.

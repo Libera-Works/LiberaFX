@@ -6,6 +6,8 @@ title: グラフ制作ガイド
 
 # グラフ制作ガイド
 
+> **対象：** エフェクトアーティスト・デザイナー向け — Effect Graph・Signal・Spawnable スコープ・ワールド配置の基本を学びます。
+
 初めてグラフを作る方は、[ノード・ピン・Signal の意味](glossary.md#graphs)から確認できます。
 
 <details class="page-toc" markdown="1">

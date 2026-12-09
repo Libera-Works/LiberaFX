@@ -4,6 +4,8 @@ title: Local Field
 
 # Local Field
 
+> **Audience:** Effect Artists & Designers — pass fluid velocity or flow maps between graphs inside the same effect.
+
 A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](fields.md), it is not shared with other effects.
 
 <details class="page-toc" markdown="1">

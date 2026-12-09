@@ -4,6 +4,8 @@ title: 2D fluids: smoke, fire and water
 
 # 2D fluids: smoke, fire and water
 
+> **Audience:** Effect Artists & Designers — simulate 2D grid smoke, ink, fire, and water.
+
 Create smoke, ink, water and fire on a 2D simulation grid. Start with a preset, adjust the source and forces, then preview it through a connected engine.
 
 Fluid2D shares the GPU Particle workspace but simulates grid cells rather than individual particles. Start with a small grid so you can tune the motion before increasing detail.

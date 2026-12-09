@@ -6,6 +6,8 @@ lang: en
 
 # CPU particles and emitters
 
+> **Audience:** Effect Artists & Designers — author particle emission, motion, and look with full CPU node access.
+
 Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Topology → Renderers**.
 
 For a guided example, start with [Make a fountain](first-fountain.md). This page explains each stage and the settings you can change.

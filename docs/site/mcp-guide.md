@@ -4,6 +4,8 @@ title: Connect an MCP client
 
 # Connect an MCP client
 
+> **Audience:** Technical Artists & AI Tooling Users — connect an MCP client to inspect docs, edit graphs, and check Live Previews.
+
 LIBERA FX exposes its active authoring graph through a local Model Context Protocol (MCP) server. An MCP client can inspect and edit the graph; this is separate from the engine's Live Preview connection. Keep the editor open with the document you intend to work on active.
 
 ## Connect safely

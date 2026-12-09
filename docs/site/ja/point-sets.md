@@ -6,6 +6,8 @@ title: Point Set
 
 # Point Set：5 分で形からパーティクルを出す
 
+> **対象：** エフェクトアーティスト・デザイナー向け — メッシュ・スプライン・曲線・他パーティクルの点群から放出し、Field や Topology に流用します。
+
 球の表面で生まれ、法線の方向へ飛ぶパーティクルを作ります。Point Set ビューアーで球の点を確かめ、同じ点が World Field と Topology にも使えることを見ます。すべて同梱サンプルで進められ、アセットのインポートは不要です。
 
 <details class="page-toc" markdown="1">

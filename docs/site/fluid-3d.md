@@ -4,6 +4,8 @@ title: 3D fluids: smoke, fire and water
 
 # 3D fluids: smoke, fire and water
 
+> **Audience:** Effect Artists & Designers — simulate volumetric 3D smoke, fire, and water connected to Fields.
+
 Create volumetric smoke, fire and water on a 3D simulation grid, and connect them to Fields: GPU particles ride the fluid, World Fields push it, and the fluid can itself become a World Field source.
 
 <details class="page-toc" markdown="1">

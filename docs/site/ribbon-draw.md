@@ -6,6 +6,8 @@ title: Ribbon Draw
 
 # Ribbon Draw
 
+> **Audience:** Effect Artists & Designers — draw ropes, beams, sword arcs, and trails from point lists, histories, or topologies.
+
 **Ribbon Draw** turns an ordered line of points into a textured ribbon: a rope, a beam, a sword arc or a trail. It gets its points in one of two ways:
 
 * **Wire** a **Ribbon Point List** (points you place) or a **Ribbon Point History** (the path of a moving point) into its **Points** input.

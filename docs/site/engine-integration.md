@@ -8,6 +8,8 @@ title: SDK and runtime reference
 
 # SDK and runtime reference
 
+> **Audience:** Engine Programmers & SDK Integrators — native ABI, coordinate conversions, shader/material helpers, and runtime limits.
+
 For the full development process, use the
 [Unity / Unreal / Godot production workflow](production-workflow.md):
 installation, desktop launch, engine resources, live preview, imported assets

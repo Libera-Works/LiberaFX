@@ -4,6 +4,8 @@ title: "Production workflow: Unity, Unreal and Godot"
 
 # Production workflow: Unity, Unreal and Godot
 
+> **Audience:** Programmers & Technical Artists — install the engine SDK, connect Live Preview, bind engine assets, and ship `.lfxp` packages.
+
 Choose your engine below and follow the path from installation to a playable game effect:
 
 **Install SDK → launch LIBERA FX → obtain/bind engine resources → author and

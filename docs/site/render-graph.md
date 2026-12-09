@@ -6,6 +6,8 @@ title: Render Graph
 
 # Render Graph
 
+> **Audience:** Effect Artists & Designers — customize how each particle or item is placed, oriented, and colored at render time.
+
 Sprite, Model and Metaball renderers each own a **Render Graph**: a small, pure graph that
 decides where and how each particle is drawn. The simulation runs once; the
 engine evaluates the Render Graph for every drawn particle while it draws, using
@@ -86,10 +88,8 @@ Used by **CPU Model Renderer** and **GPU Model Renderer**.
 | Color | Color | — | Particle Color |
 
 The axes turn the model; Scale multiplies it. Color reaches the model's
-material as per-instance custom data: Unreal **PerInstanceCustomData 0–3**,
-Godot `INSTANCE_CUSTOM`, Unity `_LiberaCustomData` for CPU models and
-`LiberaGpuModelCustomData()` (from `LiberaGpuModel.hlsl`) for GPU models.
-A material that does not read it ignores the color.
+material as per-instance color (materials that do not read it ignore it; see
+[SDK & runtime reference](engine-integration.md) for engine shader helpers).
 
 ## Metaball contract
 

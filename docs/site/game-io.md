@@ -6,6 +6,8 @@ title: Game I/O
 
 # Game I/O: control an effect from the game
 
+> **Audience:** Effect Artists (authoring named ports) & Game Programmers (driving ports from C# / C++ / GDScript).
+
 Game I/O is how a game and an effect talk to each other. The game can set a value (a charge level, a colour), fire an event ("Impact"), and hear back from the effect ("Started", a value that changed). You will add named inputs and outputs to an effect, try them in the editor, and call them from Unity, Unreal Engine or Godot.
 
 <details class="page-toc" markdown="1">
