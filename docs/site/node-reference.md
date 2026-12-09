@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 354 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 356 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -25,7 +25,7 @@ This reference covers 354 built-in authoring definitions. Some typed variants ar
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (7)](#family-16-outputs)
-  - [Logic (6)](#family-8)
+  - [Logic (8)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
@@ -436,6 +436,28 @@ This reference covers 354 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Comparison `comparison` (`HostQualityComparison`): GreaterOrEqual (5) — Options: Equal / NotEqual / Less / LessOrEqual / Greater / GreaterOrEqual
   - Quality tier `tier` (`HostQualityTier`): High (2) — Options: Low / Medium / High / Ultra / Cinematic
+
+<span id="node-qualitytier"></span>
+#### Quality Tier
+
+`QualityTier` — The current quality tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. High (2) until the game provides a tier.
+
+- **Inputs:** None
+- **Outputs:** Tier (0 Low to 4 Cinematic) `value`: `Float`
+
+<span id="node-scalability"></span>
+#### Scalability
+
+`Scalability` — Gives one value per quality tier (Low, Medium, High, Ultra, Cinematic). The value follows the game's quality setting live; before the game provides one, High is used. Use it for counts, rates, sizes or detail that may drop on weaker platforms. Buffers keep the largest size, so changing the tier never reallocates.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `Float`
+- **Settings and defaults:**
+  - Low `low` (`float`): `0.25`
+  - Medium `medium` (`float`): `0.5`
+  - High `high` (`float`): `1`
+  - Ultra `ultra` (`float`): `1`
+  - Cinematic `cinematic` (`float`): `1`
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -1782,10 +1804,12 @@ This reference covers 354 built-in authoring definitions. Some typed variants ar
 <span id="node-currentcamera"></span>
 #### Current Camera
 
-`CurrentCamera` — The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.
+`CurrentCamera` — The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid, plus its Projection (x: 0 perspective or 1 orthographic, y: vertical FOV in radians or orthographic height, z: aspect, w: near) and Cut (1 on the frame the camera jumped). View picks which camera: Game (the player's) by default, Menu, or a name the game supplies. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.
 
 - **Inputs:** None
-- **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`
+- **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`, Projection (mode, FOV or height, aspect, near) `projection`: `FloatX4`, Cut `cut`: `Float`
+- **Settings and defaults:**
+  - View `view` (`string`): `"Game"`
 
 <span id="family-group-quaternion"></span>
 ### Quaternion
@@ -3171,6 +3195,11 @@ This reference covers 354 built-in authoring definitions. Some typed variants ar
   - V axis (0 X, 1 Y, 2 Z) `axisV` (`int`): `2`
   - World minimum (U, V) `worldMinimum` (`vector2`): `[-1, -1]`
   - World maximum (U, V) `worldMaximum` (`vector2`): `[1, 1]`
+  - Scale (m/s at full) `scale` (`float`): `1`
+  - Bake from World Field `bakeField` (`string`): `""`
+  - Bake at time (s) `bakeTime` (`float`): `0`
+  - Bake plane height `bakeHeight` (`float`): `0`
+  - Bake resolution `bakeResolution` (`int`): `256`
 
 <span id="node-fluid2d"></span>
 #### Fluid 2D

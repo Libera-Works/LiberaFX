@@ -9,6 +9,19 @@ auto SpawnableHost::cpuParticleCount(const std::uint8_t id[16], std::size_t& out
 {
     return cpuParticleCount(SpawnableScope{}, id, out);
 }
+auto SpawnableHost::sampleWorldField(std::size_t field, const double* positions, std::size_t count, double* out) -> Result
+{
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (!impl_->cpuParticles) return Result::InvalidHandle;
+    if (!impl_->selfFieldFrame) return Result::NotReady;
+    try
+    {
+        return impl_->cpuParticles->sampleWorldField(*impl_->selfFieldFrame, reinterpret_cast<std::uintptr_t>(this),
+            impl_->rootAge, field, positions, count, out);
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
 auto SpawnableHost::cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const -> Result
 {
     if (impl_->operationActive) return Result::Busy;

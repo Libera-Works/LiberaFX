@@ -1,0 +1,60 @@
+using System.Runtime.InteropServices;
+
+namespace LiberaFx.Services.Bake;
+
+/// <summary>#110: a headless native host for baking (the effect runs at fixed steps from time 0).</summary>
+internal sealed class BakeHost : IDisposable
+{
+    private readonly IntPtr _library;
+    public BakeHost(string path) => _library = NativeLibrary.Load(path);
+    private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
+
+    public ulong Create(byte[] package)
+    {
+        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 256UL * 1024 * 1024, 4096, 10000, out var host), "create");
+        return host;
+    }
+    public int Advance(ulong host, double time, double delta) => Export<AdvanceHost>("libera_spawnable_host_advance")(host, time, delta);
+    /// <summary>Runs from time 0 to <paramref name="seconds"/> at 1/<paramref name="stepsPerSecond"/> s steps.</summary>
+    public void RunTo(ulong host, double seconds, int stepsPerSecond = 60)
+    {
+        Check(Advance(host, 0, 0), "start");
+        var steps = (int)Math.Round(seconds * stepsPerSecond);
+        for (var step = 1; step <= steps; step++)
+            Check(Advance(host, step / (double)stepsPerSecond, 1.0 / stepsPerSecond), "step");
+    }
+    public void Release(ulong host) => Export<ReleaseHost>("libera_spawnable_host_release")(host);
+    public (int[] Dims, double Cell, float[] Values) Grid(ulong host, uint field)
+    {
+        var read = Export<ReadGrid>("libera_spawnable_host_world_field_grid");
+        var dims = new uint[3];
+        var status = read(host, field, dims, out var cell, null, 0, out var count);
+        if (status == 7 /* NotReady */)
+            throw new InvalidDataException("The field was never stepped: nothing in the effect reads it. Let a particle system read it while baking.");
+        Check(status, "grid");
+        var values = new float[count];
+        Check(read(host, field, dims, out cell, values, count, out count), "grid");
+        return (dims.Select(axis => (int)axis).ToArray(), cell, values);
+    }
+    /// <summary>Force xyz + influence of World Field `field` at effect-space positions, after the last advance.</summary>
+    public double[] Sample(ulong host, uint field, double[] positions)
+    {
+        var output = new double[positions.Length / 3 * 4];
+        var status = Export<SampleField>("libera_spawnable_host_world_field_sample")(host, field, positions, (ulong)(positions.Length / 3), output);
+        if (status == 7 /* NotReady */)
+            throw new InvalidDataException("The World Fields were never evaluated: nothing in the effect reads a Field. Let a particle system read it while baking.");
+        Check(status, "sample");
+        return output;
+    }
+    public void Check(int status, string step)
+    {
+        if (status != 0) throw new InvalidDataException($"Baking failed at {step} (native result {status}).");
+    }
+    public void Dispose() => NativeLibrary.Free(_library);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SampleField(ulong host, uint field, double[] positions, ulong count, double[] output);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadGrid(ulong host, uint field, uint[] dims, out double cell, float[]? values, ulong capacity, out ulong count);
+}

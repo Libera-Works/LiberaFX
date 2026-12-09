@@ -73,6 +73,10 @@ Select the node and set, in the Inspector:
 | **Texture** | The engine texture asset. Required: the build stops without it. |
 | **U axis / V axis** | Which effect axes the texture's U and V follow: 0 = X, 1 = Y, 2 = Z. Default X and Z (a ground plane). |
 | **World minimum / maximum (U, V)** | The world rectangle the texture covers. Default (−1, −1) to (1, 1). |
+| **Scale (m/s at full)** | The velocity a full RG value means: the flow is the texture's signed-normalized RG times Scale. Default 1. |
+| **Bake from World Field, Bake at time, Bake plane height, Bake resolution** | Settings for **Bake Texture** (below). |
+
+**Baking the texture from a World Field.** Set **Bake from World Field** to the name of a World Field of this effect (wind, a vortex, a Simulation Field…), choose the time and the plane height (the axis that is neither U nor V), and press **Bake Texture** in Node Properties. The editor runs the effect from 0 s to that time, samples the field's push on the world rectangle, writes `Baked/<node name>.png` next to the saved project (RG = U, V, 0.5 = zero; the first image row is V minimum) and an `.lfxbake` file with the exact values, and sets **Scale** to the strongest push it found. Import the PNG into the engine as a linear (not sRGB) texture and point **Texture** at it. The command line does the same with `LiberaFxConverter bake <project> <out.png> --flow-map <node name>`, and the assistant with `libera_field_bake`. Something in the effect must read a Field while baking.
 
 When the effect is built, each particle that reads a Flow Map Field gets the texture as its own flow map resource, with the same name as the field. Runtimes see an ordinary flow map, so nothing extra is needed in the engine.
 

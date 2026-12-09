@@ -6,6 +6,8 @@
   "Editor.Bake.Damaged": "The baked data is damaged. Bake again.",
   "Editor.Bake.History": "Bake Field",
   "Editor.Bake.ClearHistory": "Clear Field Bake",
+  "Editor.Bake.FlowMapHistory": "Bake Flow Map",
+  "Editor.Bake.FlowMapWritten": "Baked flow map written to {0}. Import it into the engine (linear) and set Texture.",
   "Editor.Time.Real": "Real Time",
   "Editor.Time.Scaled": "Scaled Time",
   "Editor.Favorites": "Favorites",

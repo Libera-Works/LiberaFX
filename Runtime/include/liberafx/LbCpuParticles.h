@@ -98,6 +98,10 @@ public:
     // #110 Bake: the velocity grid Simulation Field `field` holds now (xyz per cell, x fastest; cubic cells of
     // `cell` metres, box centred on the field's offset). InvalidArgument for another kind, NotReady before a step.
     Result fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
+    // #110 Bake (Flow Map): binds this world's Fields against `frame` at `time` and samples Field `field` at
+    // `count` effect-space positions (xyz each); out gets force xyz + influence (4 per position).
+    Result sampleWorldField(world_field::Frame& frame, std::uintptr_t instance, double time, std::size_t field,
+        const double* positions, std::size_t count, double* out);
     // #103: the host's Engine Mesh slot, read at each step (the slot must outlive this world).
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.

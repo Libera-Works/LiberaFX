@@ -27,6 +27,8 @@
   "Panels.PublishGroupCurves": "Expose selected curve(s)",
   "Panels.BakeField": "Bake",
   "Panels.BakeFieldHelp": "Runs the effect from 0 s for Bake Seconds and stores this Simulation Field's grid in the node, then turns Play Baked on. Baked playback is the same on every engine and costs no simulation.",
+  "Panels.BakeFlowMap": "Bake Texture",
+  "Panels.BakeFlowMapHelp": "Samples the World Field named in Bake from World Field at Bake at time over this Flow Map's world rectangle and writes Baked/<node>.png next to the project (RG = U, V push, 0.5 = zero) and sets Scale. Import the PNG into the engine as linear (not sRGB) and point Texture at it.",
   "Panels.ClearFieldBake": "Clear Bake",
   "Panels.ClearFieldBakeHelp": "Removes the baked data and plays the live solver again.",
   "Panels.PublishGroupCurvesHelp": "Select one to four curves in X, Y, Z, W order, then expose them on the parent group.",

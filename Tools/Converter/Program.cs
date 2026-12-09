@@ -139,7 +139,7 @@ internal static class Converter
     // to the ones saved on the node (Bake Seconds, Bake Frames per Second, Bake Loops).
     private static async Task<int> BakeAsync(string input, string output, string[] options)
     {
-        string? field = null, native = null;
+        string? field = null, native = null, flowMap = null;
         double? seconds = null;
         int? fps = null;
         bool? loop = null;
@@ -150,6 +150,7 @@ internal static class Converter
             switch (options[index])
             {
                 case "--field": field = Next(); break;
+                case "--flow-map": flowMap = Next(); break;
                 case "--seconds": seconds = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--fps": fps = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--loop": loop = true; break;
@@ -158,12 +159,25 @@ internal static class Converter
                 default: Usage(Console.Error); return 2;
             }
         }
-        if (field is null) throw new InvalidDataException("bake needs --field <Simulation Field name>.");
+        if ((field is null) == (flowMap is null)) throw new InvalidDataException("bake needs --field <Simulation Field name> or --flow-map <Flow Map Field node name>.");
         if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");
         native ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
             : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so");
         await using var stream = File.OpenRead(input);
         var project = await ProjectDocumentReader.LoadAsync(stream);
+        if (flowMap is not null)
+        {
+            static IEnumerable<LiberaFx.Models.Graph.GraphNodeSnapshot> All(LiberaFx.Models.Graph.GraphSnapshot graph) =>
+                graph.Nodes.SelectMany(node => new[] { node }.Concat(node.ChildGraph is { } child ? All(child) : []));
+            var flowNode = All(project.Graph).FirstOrDefault(node => LiberaFx.Models.Graph.FlowMapFieldSchema.Is(node.Kind) && node.Name == flowMap)
+                ?? throw new InvalidDataException($"No Flow Map Field node named '{flowMap}'.");
+            var flowResult = LiberaFx.Services.Bake.FlowMapBaker.Bake(project.Graph, flowNode, native);
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            await File.WriteAllBytesAsync(output, flowResult.Png);
+            await File.WriteAllBytesAsync(Path.ChangeExtension(output, LiberaFx.Services.Bake.BakeFile.FileExtension), flowResult.Baked);
+            Console.WriteLine($"{input} [{flowMap}] -> {output} (scale {flowResult.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture)} m/s)");
+            return 0;
+        }
         var node = LiberaFx.Services.Bake.FieldBaker.FindFieldNode(project.Graph, field)
             ?? throw new InvalidDataException($"'{field}' is not a Simulation Field of this project.");
         var saved = LiberaFx.Services.Bake.FieldBaker.SettingsFrom(node);
@@ -181,6 +195,7 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter batch <input-directory> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter optimize <input.lfxp> <output.lfxp> [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("Optimize: precompile supported CPU kernels from an existing package; use the matching updated native runtime.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");

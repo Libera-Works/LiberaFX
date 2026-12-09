@@ -53,6 +53,7 @@ public sealed class GraphDocumentViewModel : Document
         var oldKey = FileKey;
         _fileName = string.IsNullOrWhiteSpace(fileName) ? LocalizationService.Shared.Get("Messages.Untitled") : fileName;
         FileKey = fileKey;
+        Workspace.ProjectFileKey = fileKey;
         Workspace.SetDocumentName(_fileName);
         _savedSnapshot = savedSnapshot;
         _savedHistoryRevisionId = savedHistory?.TimelineRevisionId;

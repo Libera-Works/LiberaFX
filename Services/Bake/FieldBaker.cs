@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
@@ -52,7 +51,7 @@ public static class FieldBaker
         if (frames < 1 || frames > BakeFile.MaxFrames) throw new InvalidDataException($"A bake holds 1 to {BakeFile.MaxFrames} frames.");
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
 
-        using var native = new Native(nativeLibrary);
+        using var native = new BakeHost(nativeLibrary);
         var host = native.Create(package);
         try
         {
@@ -124,41 +123,4 @@ public static class FieldBaker
         node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
     private static double? Number(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : null;
-
-    private sealed class Native : IDisposable
-    {
-        private readonly IntPtr _library;
-        public Native(string path) => _library = NativeLibrary.Load(path);
-        private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
-
-        public ulong Create(byte[] package)
-        {
-            Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 256UL * 1024 * 1024, 4096, 10000, out var host), "create");
-            return host;
-        }
-        public int Advance(ulong host, double time, double delta) => Export<AdvanceHost>("libera_spawnable_host_advance")(host, time, delta);
-        public void Release(ulong host) => Export<ReleaseHost>("libera_spawnable_host_release")(host);
-        public (int[] Dims, double Cell, float[] Values) Grid(ulong host, uint field)
-        {
-            var read = Export<ReadGrid>("libera_spawnable_host_world_field_grid");
-            var dims = new uint[3];
-            var status = read(host, field, dims, out var cell, null, 0, out var count);
-            if (status == 7 /* NotReady */)
-                throw new InvalidDataException("The field was never stepped: nothing in the effect reads it. Let a particle system read it while baking.");
-            Check(status, "grid");
-            var values = new float[count];
-            Check(read(host, field, dims, out cell, values, count, out count), "grid");
-            return (dims.Select(axis => (int)axis).ToArray(), cell, values);
-        }
-        public void Check(int status, string step)
-        {
-            if (status != 0) throw new InvalidDataException($"Baking failed at {step} (native result {status}).");
-        }
-        public void Dispose() => NativeLibrary.Free(_library);
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadGrid(ulong host, uint field, uint[] dims, out double cell, float[]? values, ulong capacity, out ulong count);
-    }
 }

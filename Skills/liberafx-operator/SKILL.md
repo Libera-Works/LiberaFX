@@ -75,6 +75,10 @@ graph or assuming hidden behavior.
     effect for the node's `bakeSeconds`, stores the grid (`bakedData`) and sets
     `playBaked`; `clear=true` removes it. Something must read the field while
     baking; re-bake after editing the source (the status says "out of date").
+    On a Flow Map Field node (`bakeField` = a World Field name, `bakeTime`,
+    `bakeHeight`, `bakeResolution`) the same tool writes `Baked/<node>.png`
+    next to the saved project and sets `scale`; the user imports the PNG into
+    the engine (linear) and sets `assetPath`.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
   `TopologyLayer`, `AttributeLayer`). Enter one with `libera_graph_enter` and
   return with `libera_graph_up`, as with a group.

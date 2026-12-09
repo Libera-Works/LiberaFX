@@ -33,6 +33,16 @@ public static class FlowMapFieldLowering
         }
     }
 
+    // A Sample Field read of a flow map: Sample Flow Map, times the field's Scale when it is not 1 (the read keeps
+    // its node id, so its consumers stay wired).
+    private static IEnumerable<GpuNode> Sample(GpuNode item, double scale)
+    {
+        if (scale == 1) return [item with { Op = GpuOp.SampleFlowMap }];
+        var sample = item with { Id = item.Id + ".flowMap", Op = GpuOp.SampleFlowMap };
+        var factor = new GpuNode { Id = item.Id + ".flowMapScale", Op = GpuOp.Constant, Type = GpuType.Float, Value = [scale] };
+        return [sample, factor, new GpuNode { Id = item.Id, Op = GpuOp.Mul, Type = item.Type, Inputs = [sample.Id, factor.Id], SourceSpan = item.SourceSpan }];
+    }
+
     public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlyList<GraphNodeSnapshot> ancestors)
     {
         var visible = ScopeFlowMaps(graph).Concat(ancestors).ToDictionary(node => node.Id);
@@ -73,14 +83,15 @@ public static class FlowMapFieldLowering
                 paths[field.Name] = path;
             }
             var names = lowered.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+            var scales = lowered.ToDictionary(field => field.Name, field => FlowMapFieldSchema.Scale(visible[field.Provider!.ProducerNodeId]), StringComparer.Ordinal);
             var program = state.Program with
             {
                 Resources = resources,
                 Fields = (state.Program.Fields ?? []).Where(field => !names.Contains(field.Name)).ToList() is { Count: > 0 } rest ? rest : null,
                 Kernels = state.Program.Kernels.Select(kernel => kernel with
                 {
-                    Nodes = kernel.Nodes.Select(item => item.Op == GpuOp.SampleField && item.Resource is { } name && names.Contains(name)
-                        ? item with { Op = GpuOp.SampleFlowMap } : item).ToList()
+                    Nodes = kernel.Nodes.SelectMany(item => item.Op == GpuOp.SampleField && item.Resource is { } name && names.Contains(name)
+                        ? Sample(item, scales[name]) : [item]).ToList()
                 }).ToList()
             };
             var updated = state with { Program = program, ResourceAssetPaths = paths };

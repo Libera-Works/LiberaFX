@@ -17,6 +17,11 @@
     { "id": "axisU", "name": "U axis (0 X, 1 Y, 2 Z)", "displayNameKey": "LocalField.FlowMap.AxisU", "type": "int", "defaultValue": 0 },
     { "id": "axisV", "name": "V axis (0 X, 1 Y, 2 Z)", "displayNameKey": "LocalField.FlowMap.AxisV", "type": "int", "defaultValue": 2 },
     { "id": "worldMinimum", "name": "World minimum (U, V)", "displayNameKey": "LocalField.FlowMap.Minimum", "type": "vector2", "defaultValue": [-1, -1] },
-    { "id": "worldMaximum", "name": "World maximum (U, V)", "displayNameKey": "LocalField.FlowMap.Maximum", "type": "vector2", "defaultValue": [1, 1] }
+    { "id": "worldMaximum", "name": "World maximum (U, V)", "displayNameKey": "LocalField.FlowMap.Maximum", "type": "vector2", "defaultValue": [1, 1] },
+    { "id": "scale", "name": "Scale (m/s at full)", "displayNameKey": "LocalField.FlowMap.Scale", "type": "float", "defaultValue": 1 },
+    { "id": "bakeField", "name": "Bake from World Field", "displayNameKey": "LocalField.FlowMap.BakeField", "type": "string", "defaultValue": "" },
+    { "id": "bakeTime", "name": "Bake at time (s)", "displayNameKey": "LocalField.FlowMap.BakeTime", "type": "float", "defaultValue": 0 },
+    { "id": "bakeHeight", "name": "Bake plane height", "displayNameKey": "LocalField.FlowMap.BakeHeight", "type": "float", "defaultValue": 0 },
+    { "id": "bakeResolution", "name": "Bake resolution", "displayNameKey": "LocalField.FlowMap.BakeResolution", "type": "int", "defaultValue": 256 }
   ]
 }

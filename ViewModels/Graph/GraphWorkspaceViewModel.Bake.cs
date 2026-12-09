@@ -10,6 +10,45 @@ namespace LiberaFx.ViewModels.Graph;
 // #110 Bake: a Simulation Field bakes its velocity grid into the node (LFBK) and plays it back (Play Baked).
 public sealed partial class GraphWorkspaceViewModel
 {
+    /// <summary>The saved project's file key (null until saved); baked textures go next to the project.</summary>
+    public string? ProjectFileKey { get; set; }
+
+    public bool CanBakeFlowMap(GraphNodeViewModel? node) =>
+        node is not null && Nodes.Contains(node) && !IsReadOnly && FlowMapFieldSchema.Is(node.Definition.Kind);
+
+    /// <summary>
+    /// Bakes the Flow Map Field's Bake from World Field into &lt;project folder&gt;/Baked/&lt;node&gt;.png (and .lfxbake), then
+    /// sets its Scale, as one undoable edit. Returns the PNG path: import it into the engine and point Texture at it.
+    /// </summary>
+    public async Task<string> BakeFlowMapAsync(GraphNodeViewModel node, string? folder = null)
+    {
+        if (!CanBakeFlowMap(node)) throw new InvalidOperationException("Select a Flow Map Field to bake.");
+        folder ??= ProjectAssetRootFolder() ?? throw new InvalidOperationException("Save the project first: the baked texture is written next to it.");
+        var snapshot = CreateCurrentSnapshot().Nodes.Single(item => item.Id == node.Id);
+        var root = CreateSnapshot();
+        var native = PreviewNativeLibrary.ResolveLibraryPath();
+        var result = await Task.Run(() => FlowMapBaker.Bake(root, snapshot, native));
+        var name = string.Concat(snapshot.Name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+        Directory.CreateDirectory(folder);
+        var png = Path.Combine(folder, (name.Length == 0 ? "FlowMap" : name) + ".png");
+        await File.WriteAllBytesAsync(png, result.Png);
+        await File.WriteAllBytesAsync(Path.ChangeExtension(png, BakeFile.FileExtension), result.Baked);
+        var current = CreateCurrentSnapshot();
+        var before = CreateSnapshot();
+        var updated = current with
+        {
+            Nodes = current.Nodes.Select(item => item.Id == node.Id
+                ? item with { Parameters = FlowMapBaker.BakedParameters(item, result.Scale) } : item).ToArray()
+        };
+        var after = ReplaceGraph(before, _graphPath, 0, updated);
+        ValidateSnapshot(after);
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Editor.Bake.FlowMapHistory")));
+        return png;
+    }
+
+    private string? ProjectAssetRootFolder() =>
+        Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey) is { } project ? Path.Combine(project, "Baked") : null;
+
     public bool CanBakeField(GraphNodeViewModel? node) =>
         node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value == WorldFieldTable.SimulationKind;
 

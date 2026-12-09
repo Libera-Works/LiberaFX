@@ -296,6 +296,10 @@
                         IsVisible="{Binding CanBakeField}"
                         Command="{Binding BakeFieldCommand}"
                         ToolTip.Tip="{DynamicResource Text.Panels.BakeFieldHelp}" />
+                <Button Classes="editor-action" Content="{DynamicResource Text.Panels.BakeFlowMap}"
+                        IsVisible="{Binding CanBakeFlowMap}"
+                        Command="{Binding BakeFlowMapCommand}"
+                        ToolTip.Tip="{DynamicResource Text.Panels.BakeFlowMapHelp}" />
                 <Button Classes="editor-action" Content="{DynamicResource Text.Panels.ClearFieldBake}"
                         IsVisible="{Binding HasFieldBake}"
                         Command="{Binding ClearFieldBakeCommand}"

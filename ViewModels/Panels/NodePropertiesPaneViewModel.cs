@@ -192,6 +192,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public IAsyncRelayCommand BakeFieldCommand { get; }
     public IRelayCommand ClearFieldBakeCommand { get; }
     public bool CanBakeField => _graph.CanBakeField(_node);
+    public IAsyncRelayCommand BakeFlowMapCommand { get; }
+    public bool CanBakeFlowMap => _graph.CanBakeFlowMap(_node);
     public string FieldBakeStatus => _node is { } node ? _graph.FieldBakeStatus(node) : string.Empty;
     public bool HasFieldBake => FieldBakeStatus.Length != 0;
     public bool CanEditGroupCurves => HasExposedCurves && !IsPinned;
@@ -273,6 +275,20 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             }
             RefreshGroupState();
         }, () => CanBakeField);
+        BakeFlowMapCommand = new AsyncRelayCommand(async () =>
+        {
+            try
+            {
+                if (_node is { } node)
+                    _graph.ReportStatus(LocalizationService.Shared.Get("Editor.Bake.FlowMapWritten", await _graph.BakeFlowMapAsync(node)));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or
+                                       UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                _graph.ReportStatus(ex.Message);
+            }
+            RefreshGroupState();
+        }, () => CanBakeFlowMap);
         ClearFieldBakeCommand = new RelayCommand(() => RunGroupAction(() => { if (_node is { } node) _graph.ClearFieldBake(node); }),
             () => CanBakeField && HasFieldBake);
         PublishCurvesCommand = new RelayCommand(() => RunGroupAction(() => _graph.PublishGroupCurves()),
@@ -489,6 +505,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(HasExposedItems));
         OnPropertyChanged(nameof(CanPublishCurves));
         OnPropertyChanged(nameof(CanBakeField));
+        OnPropertyChanged(nameof(CanBakeFlowMap));
+        BakeFlowMapCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(FieldBakeStatus));
         OnPropertyChanged(nameof(HasFieldBake));
         BakeFieldCommand.NotifyCanExecuteChanged();

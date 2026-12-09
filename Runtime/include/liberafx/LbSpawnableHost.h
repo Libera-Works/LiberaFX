@@ -237,6 +237,9 @@ public:
     /// #109 counted drops of CPU particles (spawns beyond capacity, full event and signal queues) since the host started.
     CpuParticleWorld::Drops cpuParticleDrops() const noexcept;
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
+    // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
+    // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).
+    Result sampleWorldField(std::size_t field, const double* positions, std::size_t count, double* out);
     Result cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
     Result cpuParticleAt(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out) const noexcept;
     Result cpuParticleTiming(const SpawnableScope& scope, const std::uint8_t systemId[16],

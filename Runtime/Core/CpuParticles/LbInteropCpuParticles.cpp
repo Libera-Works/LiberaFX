@@ -322,6 +322,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_topology_snapshot(
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
+    LiberaSpawnableHostHandle host, uint32_t field, const double* positions, uint64_t count, double* out)
+{
+    if ((count && (!positions || !out)) || count > (1ull << 22)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->sampleWorldField(field, positions, static_cast<std::size_t>(count), out));
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
     LiberaSpawnableHostHandle host, uint32_t field, uint32_t outDims[3], double* outCell,
     float* values, uint64_t capacity, uint64_t* outCount)

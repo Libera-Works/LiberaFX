@@ -16,6 +16,9 @@
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />
     <Compile Include="..\..\Services\Bake\BakeFile.cs" Link="Services\Bake\BakeFile.cs" />
     <Compile Include="..\..\Services\Bake\FieldBaker.cs" Link="Services\Bake\FieldBaker.cs" />
+    <Compile Include="..\..\Services\Bake\BakeHost.cs" Link="Services\Bake\BakeHost.cs" />
+    <Compile Include="..\..\Services\Bake\FlowMapBaker.cs" Link="Services\Bake\FlowMapBaker.cs" />
+    <Compile Include="..\..\Services\Bake\PngWriter.cs" Link="Services\Bake\PngWriter.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
@@ -45,6 +48,7 @@
     <Compile Include="..\..\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />
     <Compile Include="..\..\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
+    <Compile Include="..\..\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
     <Compile Include="..\..\Models\Graph\LiberaTags.cs" Link="Models\LiberaTags.cs" />
@@ -90,6 +94,7 @@
     <Compile Include="..\..\Models\Commands\IUndoableCommand.cs" Link="Models\IUndoableCommand.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.cs" Link="Models\UndoRedoManager.cs" />
     <Compile Include="..\..\Models\Project\LiberaFxProjectDocument.cs" Link="Models\LiberaFxProjectDocument.cs" />
+    <Compile Include="..\..\Models\Project\ProjectDependencies.cs" Link="Models\ProjectDependencies.cs" />
     <Compile Include="..\..\Services\Project\ProjectDocumentReader.cs" Link="Services\ProjectDocumentReader.cs" />
     <Compile Include="..\..\Services\Assets\GroupAssetLibrary.cs" Link="Services\GroupAssetLibrary.cs" />
     <Compile Include="..\..\Services\Assets\StandardGroupAssetLibrary.cs" Link="Services\StandardGroupAssetLibrary.cs" />

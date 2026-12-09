@@ -30,6 +30,13 @@ public static class FlowMapFieldSchema
         };
     }
 
+    /// <summary>Velocity (m/s) a full RG value means: the texture's signed-normalized RG times this.</summary>
+    public static double Scale(GraphNodeSnapshot node) =>
+        Parameter(node, "scale") is { ValueKind: JsonValueKind.Number } value
+            ? value.GetDouble() is var scale && double.IsFinite(scale) && scale >= 0 && scale <= 1e6 ? scale
+                : throw new InvalidDataException($"Flow Map Field '{node.Name}': Scale must be 0 to 1000000 m/s.")
+            : 1;
+
     private static JsonElement? Parameter(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value;
 

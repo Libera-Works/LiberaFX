@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 354 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 356 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -25,7 +25,7 @@ title: 標準ノード図鑑
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (7)](#family-16-outputs)
-  - [ロジック (6)](#family-8)
+  - [ロジック (8)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
@@ -436,6 +436,28 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Comparison `comparison` (`HostQualityComparison`): GreaterOrEqual (5) — 選択肢: Equal / NotEqual / Less / LessOrEqual / Greater / GreaterOrEqual
   - Quality tier `tier` (`HostQualityTier`): High (2) — 選択肢: Low / Medium / High / Ultra / Cinematic
+
+<span id="node-qualitytier"></span>
+#### 品質ティア
+
+`QualityTier` — 今の品質ティアを数値で出します（0 Low、1 Medium、2 High、3 Ultra、4 Cinematic）。ゲームがティアを渡すまでは High（2）です。
+
+- **入力:** なし
+- **出力:** ティア（0 Low〜4 Cinematic） `value`: `Float`
+
+<span id="node-scalability"></span>
+#### スケーラビリティ
+
+`Scalability` — 品質ティア（Low・Medium・High・Ultra・Cinematic）ごとに値を 1 つ出します。ゲームの品質設定に合わせてその場で切り替わり、ゲームが品質を渡す前は High を使います。数・レート・サイズ・細かさなど、弱いプラットフォームで下げてよい値に使います。バッファは最大のサイズのままなので、ティアを変えても再確保は起きません。
+
+- **入力:** なし
+- **出力:** 値 `value`: `Float`
+- **設定と既定値:**
+  - Low `low` (`float`): `0.25`
+  - Medium `medium` (`float`): `0.5`
+  - High `high` (`float`): `1`
+  - Ultra `ultra` (`float`): `1`
+  - Cinematic `cinematic` (`float`): `1`
 
 <span id="node-signaland"></span>
 #### Signal AND
@@ -1782,10 +1804,12 @@ title: 標準ノード図鑑
 <span id="node-currentcamera"></span>
 #### 現在のカメラ
 
-`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid です。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
+`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに投影（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、Menu やゲームが渡す名前も使えます。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
 
 - **入力:** なし
-- **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`
+- **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`, 投影（モード・画角か高さ・アスペクト・ニア） `projection`: `FloatX4`, カット `cut`: `Float`
+- **設定と既定値:**
+  - ビュー `view` (`string`): `"Game"`
 
 <span id="family-group-quaternion"></span>
 ### クォータニオン
@@ -3171,6 +3195,11 @@ title: 標準ノード図鑑
   - V 軸（0 X、1 Y、2 Z） `axisV` (`int`): `2`
   - ワールド最小（U, V） `worldMinimum` (`vector2`): `[-1, -1]`
   - ワールド最大（U, V） `worldMaximum` (`vector2`): `[1, 1]`
+  - スケール（最大で m/s） `scale` (`float`): `1`
+  - 焼き込み元の World Field `bakeField` (`string`): `""`
+  - 焼き込む時刻（秒） `bakeTime` (`float`): `0`
+  - 焼き込む平面の高さ `bakeHeight` (`float`): `0`
+  - 焼き込み解像度 `bakeResolution` (`int`): `256`
 
 <span id="node-fluid2d"></span>
 #### Fluid 2D

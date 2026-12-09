@@ -193,6 +193,22 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     return Result::Ok;
 }
 
+Result CpuParticleWorld::sampleWorldField(world_field::Frame& frame, std::uintptr_t instance, double time, std::size_t field,
+    const double* positions, std::size_t count, double* out)
+{
+    if ((count && (!positions || !out)) || field >= impl_->worldFields.size()) return Result::InvalidArgument;
+    impl_->fieldMemory.resize(impl_->worldFields.size());
+    const auto* view = frame.bind(this, instance, impl_->worldFields, world_field::kIdentity, time, &impl_->fieldMemory);
+    if (!view) return Result::NotReady;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        const auto sample = world_field::sample(*view, field, positions + index * 3);
+        for (auto k = 0; k < 3; ++k) out[index * 4 + k] = sample.force[k];
+        out[index * 4 + 3] = sample.influence;
+    }
+    return Result::Ok;
+}
+
 Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const
 {
     if (!dims || field >= impl_->worldFields.size() || impl_->worldFields[field].kind != world_field::Kind::Simulation)

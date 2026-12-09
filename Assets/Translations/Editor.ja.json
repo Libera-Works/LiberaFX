@@ -6,6 +6,8 @@
   "Editor.Bake.Damaged": "焼き込みデータが壊れています。焼き直してください。",
   "Editor.Bake.History": "Field を焼き込み",
   "Editor.Bake.ClearHistory": "Field の焼き込みを消去",
+  "Editor.Bake.FlowMapHistory": "Flow Map を焼き込み",
+  "Editor.Bake.FlowMapWritten": "焼き込んだ Flow Map を {0} に書き出しました。エンジンに（リニアで）インポートしてテクスチャに指定してください。",
   "Editor.Time.Real": "実時間",
   "Editor.Time.Scaled": "倍率適用後の時間",
   "Editor.Favorites": "お気に入り",

@@ -177,6 +177,15 @@ internal static class LocalFieldTests
             lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleFlowMap && node.Resource == "wind") &&
             !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleField),
             "The child's field becomes a FlowMap2D resource 'wind' with the texture and world rectangle, read by Sample Flow Map.");
+        var scaled = SpawnableGroupPackage.Compile(Document(flow with
+        {
+            Parameters = [.. flow.Parameters!, new NodeParameterSnapshot("scale", "float", JsonSerializer.SerializeToElement(2.5))]
+        }, consumer));
+        var scaledNodes = GpuParticleEditorService.ReadState(scaled.Templates.Single().GpuContainers.Single()).Program.Kernels.SelectMany(kernel => kernel.Nodes).ToArray();
+        Require(scaledNodes.Any(node => node.Op == LiberaGpu.Core.GpuOp.Constant && node.Value.SequenceEqual([2.5])) &&
+            scaledNodes.Any(node => node.Op == LiberaGpu.Core.GpuOp.Mul && node.Inputs.Any(input => scaledNodes.Any(n => n.Id == input && n.Op == LiberaGpu.Core.GpuOp.SampleFlowMap))) &&
+            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.Mul && node.Id.EndsWith(".flowMapScale")),
+            "A Flow Map Field's Scale multiplies the sampled flow (Scale 1 adds nothing).");
         using (var payload = JsonDocument.Parse(package.Templates.Single().GpuPrograms))
             Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A lowered flow map needs no runtime ancestor lookup.");
         Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field without a texture is an error.");

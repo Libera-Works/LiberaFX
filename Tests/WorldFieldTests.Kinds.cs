@@ -236,6 +236,24 @@ internal static partial class WorldFieldTests
             Parameters = FieldBaker.BakedParameters(node, baked).Select(item => item.Id == "bakedData" ? item with { Value = global::System.Text.Json.JsonSerializer.SerializeToElement("") } : item).ToArray()
         });
         Expect(() => WorldFieldTable.Extract(empty), "plays baked data but has none");
+
+        // Flow Map: the Push (4 m/s² along +x everywhere) sampled on an 8×8 X/Z rectangle → U = 4, V = 0, Scale 4.
+        var flowDefinition = GraphNodeDefinition.Find(FlowMapFieldSchema.Kind)!;
+        var flowMap = new GraphNodeSnapshot(Guid.NewGuid(), flowDefinition.Kind, "Wind map", 0, 0, flowDefinition.PortType, flowDefinition.PortCategory,
+            Parameters: [Parameter("bakeField", "string", "Push"), Parameter("bakeResolution", "int", 8),
+                Parameter("worldMinimum", "vector2", new[] { -2d, -2 }), Parameter("worldMaximum", "vector2", new[] { 2d, 2 })]);
+        var withMap = live with { Nodes = [.. live.Nodes, flowMap] };
+        var map = FlowMapBaker.Bake(withMap, flowMap, native);
+        var mapData = BakeFile.Read(map.Baked);
+        Require(mapData.Header.Kind == BakeFile.BakeKind.FlowMap && mapData.Header.Dims.SequenceEqual([8, 8, 1]) && Close(map.Scale, 4, 1e-6) &&
+            mapData.Values.Where((_, i) => i % 2 == 0).All(u => Close(u, 4, 1e-4)) && mapData.Values.Where((_, i) => i % 2 == 1).All(v => Math.Abs(v) < 1e-4),
+            $"The Flow Map bake samples the Push: scale {map.Scale}, first texel ({mapData.Values[0]}, {mapData.Values[1]}).");
+        Require(map.Png.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }) && map.Png.Length > 60,
+            "The Flow Map bake writes a PNG.");
+        Require(FlowMapBaker.BakedParameters(flowMap, map.Scale).Single(item => item.Id == "scale").Value.GetDouble() == map.Scale &&
+            FlowMapFieldSchema.Scale(flowMap with { Parameters = FlowMapBaker.BakedParameters(flowMap, map.Scale) }) == map.Scale,
+            "The bake sets the Flow Map's Scale.");
+        Expect(() => FlowMapBaker.Bake(withMap, flowMap with { Parameters = [Parameter("bakeField", "string", "Nope")] }, native), "not a World Field");
         var cleared = ReplaceNode(playback, node with { Parameters = FieldBaker.BakedParameters(node, null) });
         Require(WorldFieldTable.Extract(cleared).Fields.Single(field => field.Name == "Air").Simulation!.Solver == WorldFieldSolver.Velocity,
             "Clearing the bake plays the live solver again.");
