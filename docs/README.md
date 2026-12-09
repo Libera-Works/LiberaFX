@@ -41,7 +41,7 @@ implementation contracts and development evidence for SDK contributors.
 - [GPU resource plan compiler contract](gpu-resource-plan.md)
 - [Signal timeline](signal-timeline.md), [type conversions](type-conversions.md), [logical signals](logical-signals.md), and [runtime enum branches](runtime-enum-branches.md)
 - [Asset references](asset-references.md), [resource workspace](resource-workspace.md), [transform order](transform-order.md), [Look At and billboards](lookat-billboards.md), and [standard modules](standard-modules.md)
-- Japanese references: [introduction](../イントロダクション.md), [overview](../概要書.md), [getting started](getting-started.md), [lifetime](lifetime.md), and [small example](small-example.md)
+- Japanese references: [getting started](getting-started.md), [lifetime](lifetime.md), and [small example](small-example.md)
 
 ## Maintaining the site
 

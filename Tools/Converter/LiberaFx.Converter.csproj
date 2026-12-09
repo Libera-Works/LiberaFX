@@ -124,6 +124,8 @@
     <Compile Include="..\..\Services\Compilation\PointSetMeshResolution.cs" Link="Services\PointSetMeshResolution.cs" />
     <Compile Include="..\..\Services\Assets\EngineAsset.cs" Link="Services\EngineAsset.cs" />
     <Compile Include="..\..\Services\Assets\EngineAssetPath.cs" Link="Services\EngineAssetPath.cs" />
+    <Compile Include="..\..\Models\Project\ProjectDependencies.cs" Link="Models\ProjectDependencies.cs" />
+    <Compile Include="..\..\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <EmbeddedResource Include="..\..\Assets\Nodes\*.json" LogicalName="LiberaFx.Assets.Nodes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Enums\*.json" LogicalName="LiberaFx.Assets.Enums.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
