@@ -166,9 +166,13 @@ FLiberaGpuMetaballSurface::~FLiberaGpuMetaballSurface()
 {
     const auto state = State;
     if (IsInRenderingThread())
+    {
         state->Release();
+    }
     else
+    {
         ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurfaceRelease)([state](FRHICommandListImmediate&) { state->Release(); });
+    }
 }
 
 uint32 FLiberaGpuMetaballSurface::GetMaxVertices() const

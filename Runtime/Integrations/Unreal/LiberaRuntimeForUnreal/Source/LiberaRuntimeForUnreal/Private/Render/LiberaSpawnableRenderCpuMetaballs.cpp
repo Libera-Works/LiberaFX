@@ -333,8 +333,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     FBox box(ForceInit);
     for (const auto& v : mesh.vertices)
     {
-        const FVector3f hostPos = FVector3f(effectToHost.TransformPosition(FVector(v.position[0], v.position[1], v.position[2])));
-        const FVector3f hostNormal = FVector3f(effectToHost.TransformVector(FVector(v.normal[0], v.normal[1], v.normal[2])).GetSafeNormal());
+        const FVector3f hostPos = FVector3f(FVector(effectToHost.TransformPosition(FVector(v.position[0], v.position[1], v.position[2]))));
+        const FVector3f hostNormal = FVector3f(FVector(effectToHost.TransformVector(FVector(v.normal[0], v.normal[1], v.normal[2]))).GetSafeNormal());
         const FVector3f tangentX = (FMath::Abs(hostNormal.Z) < 0.9f
             ? FVector3f::CrossProduct(FVector3f(0.0f, 0.0f, 1.0f), hostNormal)
             : FVector3f::CrossProduct(FVector3f(1.0f, 0.0f, 0.0f), hostNormal)).GetSafeNormal();

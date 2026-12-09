@@ -116,7 +116,10 @@ public static class GpuGoalLowering
     private static string Progress(Builder b, string time, string arrival, string ease, string? id = null)
     {
         var duration = b.Add(GpuOp.Max, GpuType.Float, [arrival, b.Constant(MinimumArrivalTime)]);
-        var linear = b.Add(GpuOp.Saturate, GpuType.Float, [b.Add(GpuOp.Div, GpuType.Float, [time, duration])]);
+        var ratio = b.Add(GpuOp.Saturate, GpuType.Float, [b.Add(GpuOp.Div, GpuType.Float, [time, duration])]);
+        // A zero (or negative) arrival time has already arrived, even at age 0.
+        var instant = b.Add(GpuOp.LessThan, GpuType.Bool, [arrival, b.Constant(MinimumArrivalTime)]);
+        var linear = b.Add(GpuOp.Select, GpuType.Float, [instant, b.Constant(1), ratio]);
         return b.Add(GpuOp.Ease, GpuType.Float, [linear, ease], id);
     }
 
