@@ -4,6 +4,7 @@
 #endif
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -104,7 +105,7 @@ int main() {
     assert(set.curveLocation(0, std::numeric_limits<double>::infinity(), location) == Result::NonFinite);
     auto plain = PointSet{};
     assert(plain.curveLocation(0, .5, location) == Result::InvalidArgument);
-    // Skin and morphs are not for curves; GPU upload falls back to lines between the knots until phase 3.
+    // Skin and morphs are not for curves. The GPU block keeps the lines bit and adds the curve words (PointSet.lsl).
     const std::uint16_t bones[8] = {};
     const float weights[8] = {1, 0, 0, 0, 1, 0, 0, 0};
     assert(set.configureCurve(line.data(), 2, CurveType::Bezier, false) == Result::Ok);
@@ -112,6 +113,14 @@ int main() {
     auto words = std::vector<std::uint32_t>{};
     const PointSet* sets[] = {&set};
     const auto block = packGpu(sets, 1, words);
-    assert(words[block + 1 + 11] == 1 && words[block + 1 + 1] == 1);
+    const auto header = block + 1;
+    assert(words[header + 11] == (1u | 8u) && words[header + 1] == 1 && words[header + 21] == 0);
+    auto f = [&](std::uint32_t index) { float value; std::memcpy(&value, &words[index], 4); return value; };
+    const auto segment = block + words[header + 22], knots = block + words[header + 23];
+    // A segment: running length, P0..P3, then (t, normal) at 33 step ends; knots: twist, total, 5 floats a knot
+    // (knot 1 has scale.x 3 from above).
+    assert(knots - segment == kCurveSegmentFloats && near(f(segment), f(knots + 1), 1e-6));
+    assert(f(segment + 13) == 0 && near(f(segment + 13 + kCurveSteps * 4), 1, 1e-6));
+    assert(near(f(knots + 2 + 5 + 2), 3, 1e-6) && words.size() == knots + 2 + 2 * 5);
     return 0;
 }

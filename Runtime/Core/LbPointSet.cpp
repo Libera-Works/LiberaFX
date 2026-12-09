@@ -392,8 +392,9 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     const auto heavy = weights_ && weights_->primitives > 0;
     for (const auto end : heavy ? weights_->primitiveEnd : g.areaEnd) out.push_back(bits(static_cast<float>(end)));
     header[10] = bits(static_cast<float>(heavy ? weights_->primitives : g.area));
-    // Until the GPU module reads curves (#105 phase 3) a curve uploads as the lines between its knots.
-    header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u);
+    // Curves keep the lines bit (a segment's u is uniform by length) and add bit 8; see appendGpuCurve.
+    header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u) | (g.curve ? 8u : 0u);
+    if (g.curve) appendGpuCurve(out, block, header);
     if (weights_ && weights_->points > 0) {
         header[16] = offset();
         for (const auto end : weights_->pointEnd) out.push_back(bits(static_cast<float>(end)));

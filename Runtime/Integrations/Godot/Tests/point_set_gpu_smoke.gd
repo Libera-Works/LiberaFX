@@ -3,7 +3,11 @@ extends SceneTree
 # Point Sets on GPU particles (#103), same expectations as Unreal's Libera.Runtime.PointSetGpu:
 # 64 GPU particles spawn on the procedural unit Sphere of the Attribute Graph and write
 # Color = (Normal, triangle count). Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>;
-# copy gpu-point-set.lfxp and gpu-point-set-weighted.lfxp (Point Set Weight: upper half only) next to this script. Needs a real RenderingDevice (not headless).
+# copy gpu-point-set.lfxp, gpu-point-set-weighted.lfxp (Point Set Weight: upper half only) and gpu-point-set-curve.lfxp
+# (#105: a closed Procedural Spline of radius 2 in the XZ plane, Color = (Tangent.x, Tangent.z, global u, length))
+# next to this script. Needs a real RenderingDevice (not headless).
+
+enum Mode { SPHERE, WEIGHTED, CURVE }
 
 
 func _initialize() -> void:
@@ -16,15 +20,17 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	if not await run_fixture("gpu-point-set.lfxp", false):
+	if not await run_fixture("gpu-point-set.lfxp", Mode.SPHERE):
 		return
-	if not await run_fixture("gpu-point-set-weighted.lfxp", true):
+	if not await run_fixture("gpu-point-set-weighted.lfxp", Mode.WEIGHTED):
+		return
+	if not await run_fixture("gpu-point-set-curve.lfxp", Mode.CURVE):
 		return
 	print("PASS: Godot GPU Point Sets match Unreal")
 	quit(0)
 
 
-func run_fixture(file: String, weighted: bool) -> bool:
+func run_fixture(file: String, mode: Mode) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return false
@@ -53,6 +59,11 @@ func run_fixture(file: String, weighted: bool) -> bool:
 	var triangles := 0
 	var lowest := 1e9
 	var highest := -1e9
+	var on_curve := 0
+	var round_tangent := 0
+	var curve_u := 0
+	var curve_length := 0
+	var quadrants := [0, 0, 0, 0]
 	for index in int(gpu["capacity"]):
 		if state_bytes.decode_u32(index * 80 + 68) == 0:
 			continue
@@ -60,6 +71,22 @@ func run_fixture(file: String, weighted: bool) -> bool:
 		var base := index * 20
 		var position := Vector3(state[base], state[base + 1], state[base + 2])
 		var normal := Vector3(state[base + 8], state[base + 9], state[base + 10])
+		if mode == Mode.CURVE:
+			var ring := sqrt(position.x * position.x + position.z * position.z)
+			if absf(ring - 2.0) < 0.03 and absf(position.y) < 1e-3:
+				on_curve += 1
+			if absf(state[base + 8] * position.x + state[base + 9] * position.z) < 0.1 					and absf(state[base + 8] * state[base + 8] + state[base + 9] * state[base + 9] - 1.0) < 1e-3:
+				round_tangent += 1
+			var angle := fposmod(atan2(position.z, position.x) / TAU, 1.0)
+			var around := absf(angle - state[base + 10])
+			if minf(around, 1.0 - around) < 0.01:
+				curve_u += 1
+			if absf(state[base + 11] - state[base + 10] * 12.5118885) < 0.01:
+				curve_length += 1
+			quadrants[(0 if position.x >= 0 else 1) + (0 if position.z >= 0 else 2)] += 1
+			if alive == 1:
+				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
+			continue
 		var radius := position.length()
 		if radius > 0.95 and radius < 1.001:
 			on_sphere += 1
@@ -71,25 +98,44 @@ func run_fixture(file: String, weighted: bool) -> bool:
 		highest = maxf(highest, position.y)
 		if alive == 1:
 			print("OBS: particle ", position, ", normal ", normal, ", triangles ", state[base + 11])
-	print("OBS: alive ", alive, ", on sphere ", on_sphere, ", outward ", outward, ", y ", lowest, " .. ", highest)
 	if not check(alive == 64, "Every particle is alive"):
 		return false
+	if mode == Mode.CURVE:
+		print("OBS: on curve ", on_curve, ", tangent ", round_tangent, ", u ", curve_u, ", length ", curve_length, ", quadrants ", quadrants)
+		if not check(on_curve == 64, "Every particle lies on the circle"):
+			return false
+		if not check(round_tangent == 64, "Every tangent runs round the circle"):
+			return false
+		if not check(curve_u == 64, "Global u follows the angle"):
+			return false
+		if not check(curve_length == 64, "Length = global u x curve length"):
+			return false
+		if not check(quadrants.min() >= 4, "Particles go round the circle"):
+			return false
+	else:
+		print("OBS: alive ", alive, ", on sphere ", on_sphere, ", outward ", outward, ", y ", lowest, " .. ", highest)
+		if not check_sphere(on_sphere, outward, triangles, lowest, highest, mode):
+			return false
+	player.stop()
+	holder.queue_free()
+	camera.queue_free()
+	await process_frame
+	return true
+
+
+func check_sphere(on_sphere: int, outward: int, triangles: int, lowest: float, highest: float, mode: Mode) -> bool:
 	if not check(on_sphere == 64, "Every particle lies on the unit Sphere"):
 		return false
 	if not check(outward == 64, "Every normal is unit length and points outward"):
 		return false
 	if not check(triangles == 64, "Point Set Info counts the Sphere's triangles"):
 		return false
-	if weighted:
+	if mode == Mode.WEIGHTED:
 		# Point Set Weight (Position.y masked at 0.01): only the upper half emits.
 		if not check(lowest >= -1e-3 and highest > 0.3, "Weighted particles stay on the upper half"):
 			return false
 	elif not check(lowest < -0.3 and highest > 0.3, "Particles spread over the Sphere"):
 		return false
-	player.stop()
-	holder.queue_free()
-	camera.queue_free()
-	await process_frame
 	return true
 
 

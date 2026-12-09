@@ -66,6 +66,7 @@
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
+    <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleBinaryOptimizer.cs" Link="Services\CpuParticleBinaryOptimizer.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />

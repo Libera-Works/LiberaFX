@@ -19,6 +19,8 @@
 // particle writes the Point Set Position and Color = (Normal, triangle count), so the readback
 // shows the block Core packs after the World Fields reaching the interpreter (ops 57-59).
 // gpu-point-set-weighted.lfxp puts a Point Set Weight (Position.y masked at 0.01) in between: only the upper half emits.
+// gpu-point-set-curve.lfxp (#105) spawns on a closed Procedural Spline (radius 2, XZ plane) and writes Color =
+// (Tangent.x, Tangent.z, global u, length): the curve module of PointSet.lsl (header words 21-23).
 // Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetGpuTest, "Libera.Runtime.PointSetGpu",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -36,7 +38,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         AddWarning(TEXT("GPU particles need a real RHI."));
         return true;
     }
-    auto run = [&](const TCHAR *file, bool weighted) -> bool
+    enum class Mode { Sphere, Weighted, Curve };
+    auto run = [&](const TCHAR *file, Mode mode) -> bool
     {
         TArray<uint8> bytes;
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
@@ -121,6 +124,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         }
         auto alive = 0, onSphere = 0, outward = 0, triangles = 0;
         auto lowestY = 1e9f, highestY = -1e9f;
+        auto onCurve = 0, roundTangent = 0, curveU = 0, curveLength = 0;
+        int quadrants[4] = {};
         for (auto index = 0; index < count; ++index)
         {
             const auto *particle = reinterpret_cast<const float *>(particles.GetData() + index * 80);
@@ -133,6 +138,26 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
             ++alive;
             const auto position = FVector3f(particle[0], particle[1], particle[2]);
             const auto normal = FVector3f(particle[8], particle[9], particle[10]);
+            if (mode == Mode::Curve)
+            {
+                const auto ring = FMath::Sqrt(position.X * position.X + position.Z * position.Z);
+                onCurve += FMath::Abs(ring - 2) < 0.03f && FMath::Abs(position.Y) < 1e-3f ? 1 : 0;
+                roundTangent += FMath::Abs(particle[8] * position.X + particle[9] * position.Z) < 0.1f &&
+                                        FMath::Abs(particle[8] * particle[8] + particle[9] * particle[9] - 1) < 1e-3f
+                                    ? 1
+                                    : 0;
+                const auto angle = FMath::Fmod(FMath::Atan2(position.Z, position.X) / (2 * PI) + 1, 1.0f);
+                const auto around = FMath::Abs(angle - particle[10]);
+                curveU += FMath::Min(around, 1 - around) < 0.01f ? 1 : 0;
+                curveLength += FMath::Abs(particle[11] - particle[10] * 12.5118885f) < 0.01f ? 1 : 0;
+                ++quadrants[(position.X >= 0 ? 0 : 1) + (position.Z >= 0 ? 0 : 2)];
+                if (index < 2)
+                {
+                    AddInfo(FString::Printf(TEXT("particle %d: position %s, color %f %f %f %f"), index, *position.ToString(), particle[8],
+                                            particle[9], particle[10], particle[11]));
+                }
+                continue;
+            }
             const auto radius = position.Size();
             onSphere += radius > 0.95f && radius < 1.001f ? 1 : 0;
             outward += FMath::Abs(normal.Size() - 1) < 1e-3f && FVector3f::DotProduct(position, normal) > 0.9f * radius ? 1 : 0;
@@ -145,12 +170,24 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                                         *normal.ToString(), particle[11]));
             }
         }
-        AddInfo(FString::Printf(TEXT("alive %d, on sphere %d, outward %d, y %f .. %f"), alive, onSphere, outward, lowestY, highestY));
         TestEqual(TEXT("Every particle is alive"), alive, count);
+        if (mode == Mode::Curve)
+        {
+            AddInfo(FString::Printf(TEXT("on curve %d, tangent %d, u %d, length %d, quadrants %d %d %d %d"), onCurve, roundTangent, curveU,
+                                    curveLength, quadrants[0], quadrants[1], quadrants[2], quadrants[3]));
+            TestEqual(TEXT("Every particle lies on the circle"), onCurve, count);
+            TestEqual(TEXT("Every tangent runs round the circle"), roundTangent, count);
+            TestEqual(TEXT("Global u follows the angle"), curveU, count);
+            TestEqual(TEXT("Length = global u x curve length"), curveLength, count);
+            TestTrue(TEXT("Particles go round the circle"), FMath::Min(FMath::Min(quadrants[0], quadrants[1]), FMath::Min(quadrants[2], quadrants[3])) >= 4);
+            effect->Stop();
+            return true;
+        }
+        AddInfo(FString::Printf(TEXT("alive %d, on sphere %d, outward %d, y %f .. %f"), alive, onSphere, outward, lowestY, highestY));
         TestEqual(TEXT("Every particle lies on the unit Sphere"), onSphere, count);
         TestEqual(TEXT("Every normal is unit length and points outward"), outward, count);
         TestEqual(TEXT("Point Set Info counts the Sphere's triangles"), triangles, count);
-        if (weighted)
+        if (mode == Mode::Weighted)
         {
             // Point Set Weight (Position.y masked at 0.01): only the upper half emits.
             TestTrue(TEXT("Weighted particles stay on the upper half"), lowestY >= -1e-3f && highestY > 0.3f);
@@ -162,7 +199,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         effect->Stop();
         return true;
     };
-    const auto plain = run(TEXT("gpu-point-set.lfxp"), false);
-    return run(TEXT("gpu-point-set-weighted.lfxp"), true) && plain;
+    const auto plain = run(TEXT("gpu-point-set.lfxp"), Mode::Sphere);
+    const auto weighted = run(TEXT("gpu-point-set-weighted.lfxp"), Mode::Weighted);
+    return run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve) && plain && weighted;
 }
 #endif

@@ -9,6 +9,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// Point Sets on GPU particles (#103), same expectations as Unreal's Libera.Runtime.PointSetGpu: 64 GPU
     /// particles spawn on the procedural unit Sphere of the Attribute Graph and write Color = (Normal, triangle count).
+    /// gpu-point-set-curve.lfxp (#105) spawns on a closed Procedural Spline (radius 2, XZ plane) and writes Color =
+    /// (Tangent.x, Tangent.z, global u, length).
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -17,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetGpuVerification.Active";
         // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
-        static LiberaFxSpawnableComponent effect, weightedEffect;
+        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
 
@@ -61,6 +63,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 effect = Spawn("gpu-point-set.lfxp");
                 weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
+                curveEffect = Spawn("gpu-point-set-curve.lfxp");
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -73,7 +76,7 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                var report = Verify(effect, false) + Verify(weightedEffect, true);
+                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Sets match Unreal\n");
                 Finish(null);
             }
@@ -109,6 +112,37 @@ namespace LiberaFx.Unity.Editor
                     Require(alive.Min(p => p.positionAge.y) < -0.3f && alive.Max(p => p.positionAge.y) > 0.3f, "Particles spread over the Sphere: " + report);
                 return report;
             }
+        }
+
+        static string VerifyCurve(LiberaFxSpawnableComponent effect)
+        {
+            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            Require(gpu.Length == 1, "The curve effect runs one GPU Particle.");
+            var particles = new LiberaGpuParticle[gpu[0].Capacity];
+            gpu[0].ReadbackForDiagnostics(particles);
+            var alive = particles.Where(p => p.alive != 0).ToArray();
+            var onCurve = alive.Count(p => Mathf.Abs(new Vector2(p.positionAge.x, p.positionAge.z).magnitude - 2) < 0.03f && Mathf.Abs(p.positionAge.y) < 1e-3f);
+            var roundTangent = alive.Count(p => Mathf.Abs(p.color.x * p.positionAge.x + p.color.y * p.positionAge.z) < 0.1f &&
+                Mathf.Abs(p.color.x * p.color.x + p.color.y * p.color.y - 1) < 1e-3f);
+            var curveU = alive.Count(p =>
+            {
+                var angle = Mathf.Repeat(Mathf.Atan2(p.positionAge.z, p.positionAge.x) / (2 * Mathf.PI), 1);
+                var around = Mathf.Abs(angle - p.color.z);
+                return Mathf.Min(around, 1 - around) < 0.01f;
+            });
+            var curveLength = alive.Count(p => Mathf.Abs(p.color.w - p.color.z * 12.5118885f) < 0.01f);
+            var quadrants = new int[4];
+            foreach (var p in alive) ++quadrants[(p.positionAge.x >= 0 ? 0 : 1) + (p.positionAge.z >= 0 ? 0 : 2)];
+            var report = $"curve: alive {alive.Length}, on curve {onCurve}, tangent {roundTangent}, u {curveU}, length {curveLength}, quadrants {string.Join(" ", quadrants)}";
+            if (alive.Length > 0) report += $", particle 0 {alive[0].positionAge} color {alive[0].color}";
+            report += "\n";
+            Require(alive.Length == 64, "Every particle is alive: " + report);
+            Require(onCurve == 64, "Every particle lies on the circle: " + report);
+            Require(roundTangent == 64, "Every tangent runs round the circle: " + report);
+            Require(curveU == 64, "Global u follows the angle: " + report);
+            Require(curveLength == 64, "Length = global u x curve length: " + report);
+            Require(quadrants.Min() >= 4, "Particles go round the circle: " + report);
+            return report;
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

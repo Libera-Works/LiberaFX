@@ -119,6 +119,8 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 | **UV0** | x：曲線全体のどこか（0〜1）、y：セグメント内のどこか |
 | **UV1** | x：始点からの長さ、y：ロール |
 
+CPU パーティクルでも GPU パーティクルでも、曲線は同じように読めます。
+
 ビューアーでの knot の編集、ゲームエンジンの曲線、曲線に沿ってパーティクルを動かすノードは、このあと追加します（[issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)）。
 
 <a id="use-engine-meshes"></a>

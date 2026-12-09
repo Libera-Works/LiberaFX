@@ -118,6 +118,8 @@ A segment is sampled by its length. **Point Set Sample** with **Surface** theref
 | **UV0** | x: how far along the whole curve (0 to 1); y: how far along the segment |
 | **UV1** | x: the length from the start; y: the roll |
 
+CPU and GPU particles read a curve the same way.
+
 Knot editing in the viewer, curves from the game engine, and nodes that move particles along a curve come later ([issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)).
 
 ## Use engine meshes

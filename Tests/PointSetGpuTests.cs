@@ -129,9 +129,93 @@ internal static class PointSetGpuTests
                 }
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+            Curves(Export<Create>("libera_spawnable_host_create"), Export<Advance>("libera_spawnable_host_advance"),
+                Export<GpuData>("libera_spawnable_host_world_field_gpu_data"), Export<Release>("libera_spawnable_host_release"));
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("Point Sets on GPU: DSL, op validation, scope table binding, v10 package and the packed block passed.");
+        Console.WriteLine("Point Sets on GPU: DSL, op validation, scope table binding, v10 package, the packed block and curves passed.");
+    }
+
+    // #105 curve sets: the shader's curve reads (C# twin) against the circle they describe, and against the knot
+    // columns Core writes from its own frames (normal, tangent, global u), so the GPU and CPU evaluations agree.
+    private static void Curves(Create create, Advance advance, GpuData gpuData, Release release)
+    {
+        uint[] Pack(GraphSnapshot graph)
+        {
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            try
+            {
+                Check(advance(host, .5, .5));
+                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                var words = new uint[size];
+                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                return words;
+            }
+            finally { Check(release(host)); }
+        }
+        float Distance(float[] a, float[] b) => MathF.Sqrt(Enumerable.Range(0, 3).Sum(l => (a[l] - b[l]) * (a[l] - b[l])));
+
+        // A closed Catmull-Rom circle of radius 2 in the XZ plane.
+        var circle = Pack(Spline(Graph(), CircleKnots, closed: true));
+        var header = circle[26] + 1;
+        Require(circle[header] == 8 && circle[header + 1] == 8 && (circle[header + 11] & 9) == 9 && circle[header + 21] == (1u | 256u),
+            "A closed Catmull-Rom curve packs 8 knots, 8 segments, flags lines | curve, type 1 and closed.");
+        var reference = new Reference(circle);
+        var total = F(circle[circle[26] + circle[header + 23] + 1]);
+        Require(Math.Abs(total - 4 * Math.PI) < .1, $"The total length is near the circumference (eight Catmull-Rom knots) ({total}).");
+        for (var particle = 0u; particle < 2000; particle++)
+        {
+            var location = reference.Sample(0, 1, -1, particle * 2654435761u, 0);
+            var position = reference.Read(location, 0);
+            var tangent = reference.Read(location, 2);
+            var normal = reference.Read(location, 1);
+            var uv0 = reference.Read(location, 3);
+            var uv1 = reference.Read(location, 4);
+            var radius = MathF.Sqrt(position[0] * position[0] + position[2] * position[2]);
+            Require(Math.Abs(radius - 2) < .03 && Math.Abs(position[1]) < 1e-5, $"Curve samples lie on the circle ({radius}).");
+            Require(Math.Abs(tangent[0] * position[0] + tangent[2] * position[2]) < .05 * radius && tangent[3] == 1 &&
+                Math.Abs(tangent[0] * tangent[0] + tangent[1] * tangent[1] + tangent[2] * tangent[2] - 1) < 1e-4, "The tangent runs round the circle.");
+            Require(Math.Abs(normal[0] * tangent[0] + normal[1] * tangent[1] + normal[2] * tangent[2]) < 1e-4 && Math.Abs(normal[1]) > .999,
+                $"The normal stays on the effect's up for a flat circle ({normal[1]}).");
+            var angle = (MathF.Atan2(position[2], position[0]) / (2 * MathF.PI) + 1) % 1;
+            var around = Math.Abs(angle - uv0[0]);
+            Require(Math.Min(around, 1 - around) < .01 && Math.Abs(uv1[0] - uv0[0] * total) < 1e-3, $"Global u and length follow the angle ({angle}, {uv0[0]}).");
+        }
+        for (var u = 0f; u <= 1f; u += .0625f)
+        {
+            var at = reference.Read(reference.CurveLocation(0, u), 3);
+            Require(Math.Abs(at[0] - u % 1) < 1e-4 || (u == 1 && at[0] < 1e-4), $"CurveLocation inverts global u ({u} → {at[0]}).");
+        }
+
+        // An open 3D curve with an up and a roll: at every knot the shader's frame equals the knot columns Core
+        // wrote from its own curveFrame.
+        var knots = "[{\"position\":[0,0,0],\"up\":[0,0,1]},{\"position\":[1,1,0.5]},{\"position\":[2,0,1.5],\"roll\":0.7}," +
+            "{\"position\":[3,1,1],\"up\":[1,1,0],\"scale\":[2,2,2]},{\"position\":[4.5,0.2,0]}]";
+        var open = Pack(Spline(Graph(), knots, closed: false));
+        reference = new Reference(open);
+        header = open[26] + 1;
+        Require(open[header] == 5 && open[header + 1] == 4 && open[header + 21] == 1, "An open curve packs 4 segments.");
+        for (var knot = 0u; knot < 5; knot++)
+        {
+            var (segment, u) = knot < 4 ? (knot, 0f) : (3u, 1f);
+            float[] point = [0, knot, 0, 0], at = [1, segment, u, 0];
+            foreach (var column in new uint[] { 0, 1, 2 })
+            {
+                var core = reference.Read(point, column);
+                var shader = reference.Read(at, column);
+                Require(Distance(core, shader) < 2e-4, $"Knot {knot} column {column}: shader {string.Join(", ", shader)} vs Core {string.Join(", ", core)}.");
+            }
+            Require(Math.Abs(reference.Read(point, 3)[0] - reference.Read(at, 3)[0]) < 1e-5, $"Knot {knot}: global u agrees.");
+        }
+        var scaled = reference.Curve(header, 2, 1, 7);
+        Require(Math.Abs(scaled[0] - 2) < 1e-6 && Math.Abs(reference.Curve(header, 2, .5f, 7)[1] - 1.5f) < 1e-6, "Scale blends between knots.");
+        var frameNormal = reference.Curve(header, 1, .3f, 1);
+        var frameTangent = reference.Curve(header, 1, .3f, 2);
+        var binormal = reference.Curve(header, 1, .3f, 6);
+        Require(Math.Abs(Distance(binormal, [frameTangent[1] * frameNormal[2] - frameTangent[2] * frameNormal[1],
+            frameTangent[2] * frameNormal[0] - frameTangent[0] * frameNormal[2], frameTangent[0] * frameNormal[1] - frameTangent[1] * frameNormal[0]])) < 1e-6,
+            "Binormal = tangent × normal.");
     }
 
     // Engine fixture: 64 GPU particles on the unit Sphere, Color = (normal, triangle count).
@@ -147,6 +231,10 @@ internal static class PointSetGpuTests
         // #103 Point Set Weight: the same effect emitting from the upper half only (Position.y masked at 0.01).
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-weighted.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetCompilationTests.Weighted(graph, "Position", "y", .01, .01))));
+        // #105: the GPU particles on a closed Procedural Spline (see CurveSpawn). Same GPU Particle node id.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-curve.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                Spline(Graph(CurveSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id), CircleKnots, closed: true))));
         // Unity binds the GPU Particle node by id.
         File.WriteAllText(Path.Combine(directory, "gpu-point-set.node.txt"),
             graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
@@ -174,6 +262,27 @@ internal static class PointSetGpuTests
     public static readonly (string Engine, string Identity)[] SkeletalIdentities =
         [("unreal", "/Engine/EngineMeshes/SkeletalCube.SkeletalCube"), ("unity", "Assets/LiberaSkeletalTest.asset"), ("godot", "res://skeletal_test.tres")];
 
+    public const string CircleKnots = "[{\"position\":[2,0,0]},{\"position\":[1.41421356,0,1.41421356]},{\"position\":[0,0,2]}," +
+        "{\"position\":[-1.41421356,0,1.41421356]},{\"position\":[-2,0,0]},{\"position\":[-1.41421356,0,-1.41421356]}," +
+        "{\"position\":[0,0,-2]},{\"position\":[1.41421356,0,-1.41421356]}]";
+
+    // The Attribute Graph's Procedural Model replaced by a Procedural Spline (Catmull-Rom) of the same Point Set name.
+    public static GraphSnapshot Spline(GraphSnapshot graph, string knots, bool closed)
+    {
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var child = layer.ChildGraph!;
+        var model = child.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        var definition = GraphNodeDefinition.Find(new(PointSetTable.ProceduralSplineKind))!;
+        var spline = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Ring", model.X, model.Y, definition.PortType, definition.PortCategory,
+            Parameters: [new("closed", "bool", JsonSerializer.SerializeToElement(closed)), new("knots", "string", JsonSerializer.SerializeToElement(knots))]);
+        child = child with
+        {
+            Nodes = [.. child.Nodes.Where(node => node.Id != model.Id), spline],
+            Connections = child.Connections.Select(edge => edge.SourceNodeId == model.Id ? edge with { SourceNodeId = spline.Id, SourcePortId = "points" } : edge).ToArray()
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
+
     // The Attribute Graph's Procedural Model replaced by an Engine Mesh (or Skeletal Mesh) of the same Point Set name.
     public static GraphSnapshot EngineMesh(GraphSnapshot graph, string identity = EngineMeshIdentity, bool skinned = false)
     {
@@ -191,12 +300,25 @@ internal static class PointSetGpuTests
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
 
+    // #105 engine fixture: the same particles on the closed circle (radius 2, XZ plane), Color = (Tangent.x,
+    // Tangent.z, UV0.x = global u, UV1.x = length from the start). Every engine checks the circle, the tangent
+    // running round it, the angle against global u, and length = global u × 12.5118885 (the curve's length).
+    public const string CurveSpawn = """
+        let where = pointSetSample("Sphere:surface", -1);
+        let tangent = pointSetRead("Tangent", where);
+        @Position = pointSetRead("Position", where);
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 100;
+        @Size = float2(1, 1);
+        @Color = float4(tangent.x, tangent.z, pointSetRead("UV0", where).x, pointSetRead("UV1", where).x);
+        """;
+
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.
-    private static GraphSnapshot Graph()
+    private static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null)
     {
         var sampleGraph = ParticleSamples.Create("CpuMeshSurface");
         var layer = sampleGraph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
-        var spawn = GpuDsl.Compile("""
+        var spawn = GpuDsl.Compile(spawnSource ?? """
             let where = pointSetSample("Sphere:surface", -1);
             let normal = pointSetRead("Normal", where);
             @Position = pointSetRead("Position", where);
@@ -213,7 +335,7 @@ internal static class PointSetGpuTests
             Program = state.Program with { Capacity = 64, InitialBurst = 64, SpawnRate = 0, Kernels = [spawn, update] }
         };
         var definition = GraphNodeDefinition.Find(new GraphNodeKind("GpuParticle"))!;
-        var id = Guid.NewGuid();
+        var id = nodeId ?? Guid.NewGuid();
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSurface", 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 64)], [])));
@@ -227,7 +349,7 @@ internal static class PointSetGpuTests
         private uint Header(uint set)
         {
             var block = words[26];
-            return block == 0 || set >= words[block] ? 0 : block + 1 + set * 21;
+            return block == 0 || set >= words[block] ? 0 : block + 1 + set * 24;
         }
 
         private static uint Hash(uint x)
@@ -270,6 +392,95 @@ internal static class PointSetGpuTests
             return [set * 4 + domain, picked, u, v];
         }
 
+        // PointSet.lsl curve functions (#105): word 22 = 145 floats a segment, word 23 = twist, total, 5 floats a knot.
+        private float[] V3(uint at) => [Fl(at), Fl(at + 1), Fl(at + 2)];
+        private static float[] Lerp(float[] a, float[] b, float f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+        private static float Dot(float[] a, float[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        private static float[] Cross(float[] a, float[] b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        private static float[] Scale(float[] a, float s) => [a[0] * s, a[1] * s, a[2] * s];
+        private static float[] Sub(float[] a, float[] b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        private static float Length(float[] a) => MathF.Sqrt(Dot(a, a));
+        private float[] Derivative(uint controls, float t)
+        {
+            var s = 1 - t;
+            var (p0, p1, p2, p3) = (V3(controls), V3(controls + 3), V3(controls + 6), V3(controls + 9));
+            return [.. Enumerable.Range(0, 3).Select(l => (p1[l] - p0[l]) * 3 * s * s + (p2[l] - p1[l]) * 6 * s * t + (p3[l] - p2[l]) * 3 * t * t)];
+        }
+        private float[] Tangent(uint controls, float t)
+        {
+            var d = Derivative(controls, t);
+            if (Length(d) > 1e-12f) return Scale(d, 1 / Length(d));
+            d = Derivative(controls, Math.Clamp(t < .5f ? t + .001f : t - .001f, 0f, 1f));
+            if (Length(d) > 1e-12f) return Scale(d, 1 / Length(d));
+            d = Sub(V3(controls + 9), V3(controls));
+            return Length(d) > 1e-12f ? Scale(d, 1 / Length(d)) : [0, 0, 1];
+        }
+        private static float[] Perpendicular(float[] v, float[] t)
+        {
+            var p = Sub(v, Scale(t, Dot(v, t)));
+            if (Length(p) > 1e-6f) return Scale(p, 1 / Length(p));
+            float[] other = MathF.Abs(t[1]) >= .9f ? [1, 0, 0] : [0, 1, 0];
+            p = Sub(other, Scale(t, Dot(other, t)));
+            return Scale(p, 1 / Length(p));
+        }
+        public float[] Curve(uint header, uint segment, float u, uint column)
+        {
+            var block = words[26];
+            var points = words[header];
+            var table = block + words[header + 22] + segment * 145;
+            var knots = block + words[header + 23];
+            var at = Math.Clamp(u, 0f, 1f);
+            var x = at * 32;
+            var j = Math.Min((uint)x, 31u);
+            var f = x - j;
+            var step = table + 13 + j * 4;
+            var t = Fl(step) + (Fl(step + 4) - Fl(step)) * f;
+            var begin = segment > 0 ? Fl(table - 145) : 0;
+            var along = begin + (Fl(table) - begin) * at;
+            var total = Fl(knots + 1);
+            if (column == 0)
+            {
+                var s = 1 - t;
+                var w = new[] { s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t };
+                return [.. Enumerable.Range(0, 3).Select(l => Enumerable.Range(0, 4).Sum(k => Fl(table + 1 + (uint)k * 3 + (uint)l) * w[k])), 0];
+            }
+            if (column == 3) return [total > 0 ? along / total : 0, at, 0, 0];
+            var a = knots + 2 + segment * 5;
+            var b = knots + 2 + (segment + 1) % Math.Max(points, 1) * 5;
+            if (column == 7) return [.. Lerp(V3(a + 2), V3(b + 2), at), 0];
+            var upDelta = Fl(b) - Fl(a);
+            upDelta -= 6.28318530718f * MathF.Floor(upDelta / 6.28318530718f + .5f);
+            var roll = Fl(a) + upDelta * at + Fl(a + 1) + (Fl(b + 1) - Fl(a + 1)) * at;
+            if (column == 4) return [along, roll, 0, 0];
+            var tangent = Tangent(table + 1, t);
+            if (column == 2) return [.. tangent, 1];
+            var angle = roll + (total > 0 ? Fl(knots) * along / total : 0);
+            var n = Perpendicular(Lerp(V3(step + 1), V3(step + 5), f), tangent);
+            n = [.. Enumerable.Range(0, 3).Select(l => n[l] * MathF.Cos(angle) + Cross(tangent, n)[l] * MathF.Sin(angle))];
+            return column == 6 ? [.. Cross(tangent, n), 0] : [.. n, 0];
+        }
+
+        public float[] CurveLocation(uint set, float u)
+        {
+            var header = Header(set);
+            if (header == 0 || (words[header + 11] & 8) == 0) return [set * 4 + 1, 0, 0, 0];
+            var segments = words[header + 1];
+            var table = words[26] + words[header + 22];
+            var total = Fl(words[26] + words[header + 23] + 1);
+            var wrapped = (words[header + 21] & 256) != 0 ? u - MathF.Floor(u) : Math.Clamp(u, 0f, 1f);
+            var target = wrapped * total;
+            uint low = 0, high = segments;
+            for (var search = 0; search < 32 && low < high; search++)
+            {
+                var middle = (low + high) / 2;
+                if (Fl(table + middle * 145) > target) high = middle; else low = middle + 1;
+            }
+            var segment = Math.Min(low, segments - 1);
+            var begin = segment > 0 ? Fl(table + (segment - 1) * 145) : 0;
+            var span = Fl(table + segment * 145) - begin;
+            return [set * 4 + 1, segment, span > 0 ? Math.Clamp((target - begin) / span, 0f, 1f) : 0, 0];
+        }
+
         private float[] Lanes(uint column, uint index, uint width) =>
             Enumerable.Range(0, 4).Select(lane => lane < width ? Fl(column + index * width + (uint)lane) : 0f).ToArray();
 
@@ -284,6 +495,7 @@ internal static class PointSetGpuTests
             if (index >= words[header + domain]) return zero;
             var block = words[26];
             var width = column <= 1 ? 3u : column is 3 or 4 ? 2u : 4u;
+            if (domain == 1 && column <= 4 && (words[header + 11] & 8) != 0) return Curve(header, index, location[2], column);
             var values = block + words[header + 2 + column];
             float[] value;
             if (domain == 0) value = Lanes(values, index, width);

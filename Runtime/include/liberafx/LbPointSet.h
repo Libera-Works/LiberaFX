@@ -53,7 +53,7 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 // Skinned (#103 phase 5, skeletal meshes): Position, Normal and Tangent are the rest pose; every read skins each
 // corner it touches with its four bones (sum of weight * pose matrix), so a sample follows the animation. Areas,
 // and so the triangle picked by area, stay those of the rest pose.
-inline constexpr std::uint32_t kGpuSetWords = 21, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
+inline constexpr std::uint32_t kGpuSetWords = 24, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
@@ -77,7 +77,7 @@ struct CurveKnot final {
 };
 static_assert(sizeof(CurveKnot) == 16 * sizeof(float), "A knot is 16 floats.");
 // Arc-length steps a segment (fixed), and the most knots a curve.
-inline constexpr std::uint32_t kCurveSteps = 32, kMaxCurveKnots = 65536;
+inline constexpr std::uint32_t kCurveSteps = 32, kMaxCurveKnots = 65536, kCurveSegmentFloats = 13 + (kCurveSteps + 1) * 4;
 // A point on a curve: its frame (unit tangent, normal, binormal = tangent x normal) and the values along it.
 // Curve Matrix: origin position, X = normal * scale.x, Y = binormal * scale.y, Z = tangent * scale.z.
 struct CurveFrame final {
@@ -152,6 +152,8 @@ public:
     void writeGpuMorphWeights(std::uint32_t* words) const noexcept;
 
 private:
+    // Curve words 21-23 (LbPointSetCurve.cpp): type | closed << 8, the segment table, the knot table.
+    void appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
     struct Column { std::uint32_t width = 0; std::vector<float> values; };
     struct Geometry {
         std::uint32_t points = 0;

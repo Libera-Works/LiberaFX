@@ -1,7 +1,8 @@
 // Point Sets for GPU particles (docs/design/point-sets-attributes.md): the GPU twin of
 // point_set::PointSet::sample and read (Runtime/Core/LbPointSet.cpp), reading the block that
 // point_set::packGpu appends to the World Field data (header word 26). Keep the two in step.
-// A Location holds (set * 4 + domain, index, u, v); domain 0 is a point, 1 a triangle.
+// A Location holds (set * 4 + domain, index, u, v); domain 0 is a point, 1 a triangle (a segment for
+// lines and curves, u along it).
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
@@ -21,7 +22,7 @@ uint LiberaPointSetBlock(uint unused LIBERA_CONTEXT_PARAMS)
 uint LiberaPointSetHeader(uint block, uint set LIBERA_CONTEXT_PARAMS)
 {
     if (block == 0u || set >= LiberaPointSetWord(block LIBERA_CONTEXT_ARGS)) return 0u;
-    return block + 1u + set * 21u;
+    return block + 1u + set * 24u;
 }
 
 float LiberaPointSetCount(uint set, uint domain LIBERA_CONTEXT_PARAMS)
@@ -131,6 +132,124 @@ float4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, ui
     return value;
 }
 
+// Curve sets (#105, header word 11 bit 8; point_set::PointSet::configureCurve and appendGpuCurve in
+// Runtime/Core/LbPointSetCurve.cpp). Word 22: 145 floats a segment: the running length at its end,
+// P0-P3 of its cubic Bezier, then 33 step ends (equal lengths) of (t, transported normal). Word 23:
+// twist, total length, then 5 floats a knot (up roll, roll, scale xyz).
+float3 LiberaPointSetCurvePoint(uint controls, float t LIBERA_CONTEXT_PARAMS)
+{
+    float s = 1.0 - t;
+    return LiberaPointSetLanes(controls, 0u, 3u LIBERA_CONTEXT_ARGS).xyz * (s * s * s) +
+        LiberaPointSetLanes(controls, 1u, 3u LIBERA_CONTEXT_ARGS).xyz * (3.0 * s * s * t) +
+        LiberaPointSetLanes(controls, 2u, 3u LIBERA_CONTEXT_ARGS).xyz * (3.0 * s * t * t) +
+        LiberaPointSetLanes(controls, 3u, 3u LIBERA_CONTEXT_ARGS).xyz * (t * t * t);
+}
+
+float3 LiberaPointSetCurveDerivative(uint controls, float t LIBERA_CONTEXT_PARAMS)
+{
+    float s = 1.0 - t;
+    float3 p0 = LiberaPointSetLanes(controls, 0u, 3u LIBERA_CONTEXT_ARGS).xyz;
+    float3 p1 = LiberaPointSetLanes(controls, 1u, 3u LIBERA_CONTEXT_ARGS).xyz;
+    float3 p2 = LiberaPointSetLanes(controls, 2u, 3u LIBERA_CONTEXT_ARGS).xyz;
+    float3 p3 = LiberaPointSetLanes(controls, 3u, 3u LIBERA_CONTEXT_ARGS).xyz;
+    return (p1 - p0) * (3.0 * s * s) + (p2 - p1) * (6.0 * s * t) + (p3 - p2) * (3.0 * t * t);
+}
+
+// The unit direction of travel; where the derivative vanishes, a nearby one, then the chord, then +Z.
+float3 LiberaPointSetCurveTangent(uint controls, float t LIBERA_CONTEXT_PARAMS)
+{
+    float3 d = LiberaPointSetCurveDerivative(controls, t LIBERA_CONTEXT_ARGS);
+    if (length(d) > 1e-12) return normalize(d);
+    float nearby = t < 0.5 ? t + 0.001 : t - 0.001;
+    d = LiberaPointSetCurveDerivative(controls, clamp(nearby, 0.0, 1.0) LIBERA_CONTEXT_ARGS);
+    if (length(d) > 1e-12) return normalize(d);
+    d = LiberaPointSetLanes(controls, 3u, 3u LIBERA_CONTEXT_ARGS).xyz - LiberaPointSetLanes(controls, 0u, 3u LIBERA_CONTEXT_ARGS).xyz;
+    if (length(d) > 1e-12) return normalize(d);
+    return float3(0.0, 0.0, 1.0);
+}
+
+// v without its part along unit t, normalised; any perpendicular when v is parallel to t.
+float3 LiberaPointSetPerpendicular(float3 v, float3 t)
+{
+    float3 p = v - t * dot(v, t);
+    if (length(p) > 1e-6) return normalize(p);
+    float3 other = float3(0.0, 1.0, 0.0);
+    if (abs(t.y) >= 0.9) other = float3(1.0, 0.0, 0.0);
+    return normalize(other - t * dot(other, t));
+}
+
+// A curve segment at u (by length): 0 Position, 1 Normal, 2 Tangent (w 1), 3 UV0 = (global u, u),
+// 4 UV1 = (length, roll), 6 Binormal, 7 Scale. Normal and Binormal include the roll.
+float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uint column LIBERA_CONTEXT_PARAMS)
+{
+    uint points = LiberaPointSetWord(header LIBERA_CONTEXT_ARGS);
+    uint table = block + LiberaPointSetWord(header + 22u LIBERA_CONTEXT_ARGS) + segment * 145u;
+    uint knots = block + LiberaPointSetWord(header + 23u LIBERA_CONTEXT_ARGS);
+    float at = clamp(u, 0.0, 1.0);
+    float x = at * 32.0;
+    uint j = min(uint(x), 31u);
+    float f = x - float(j);
+    uint step = table + 13u + j * 4u;
+    float t0 = LiberaPointSetFloat(step LIBERA_CONTEXT_ARGS);
+    float t = t0 + (LiberaPointSetFloat(step + 4u LIBERA_CONTEXT_ARGS) - t0) * f;
+    // An if, not ?:, so segment 0 never loads below its table.
+    float begin = 0.0;
+    if (segment > 0u) begin = LiberaPointSetFloat(table - 145u LIBERA_CONTEXT_ARGS);
+    float along = begin + (LiberaPointSetFloat(table LIBERA_CONTEXT_ARGS) - begin) * at;
+    float total = LiberaPointSetFloat(knots + 1u LIBERA_CONTEXT_ARGS);
+    if (column == 0u) return float4(LiberaPointSetCurvePoint(table + 1u, t LIBERA_CONTEXT_ARGS), 0.0);
+    if (column == 3u) return float4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
+    uint a = knots + 2u + segment * 5u;
+    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    if (column == 7u)
+        return float4(lerp(LiberaPointSetLanes(a + 2u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, at), 0.0);
+    // Up rolls blend the shorter way round; knot rolls blend as given.
+    float upA = LiberaPointSetFloat(a LIBERA_CONTEXT_ARGS);
+    float upDelta = LiberaPointSetFloat(b LIBERA_CONTEXT_ARGS) - upA;
+    upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
+    float rollA = LiberaPointSetFloat(a + 1u LIBERA_CONTEXT_ARGS);
+    float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u LIBERA_CONTEXT_ARGS) - rollA) * at;
+    if (column == 4u) return float4(along, roll, 0.0, 0.0);
+    float3 tangent = LiberaPointSetCurveTangent(table + 1u, t LIBERA_CONTEXT_ARGS);
+    if (column == 2u) return float4(tangent, 1.0);
+    float3 transported = lerp(LiberaPointSetLanes(step + 1u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz,
+        LiberaPointSetLanes(step + 5u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, f);
+    float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots LIBERA_CONTEXT_ARGS) * along / total : 0.0);
+    // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
+    float3 n = LiberaPointSetPerpendicular(transported, tangent);
+    n = n * cos(angle) + cross(tangent, n) * sin(angle);
+    if (column == 6u) return float4(cross(tangent, n), 0.0);
+    return float4(n, 0.0);
+}
+
+// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open), or an empty one.
+float4 LiberaPointSetCurveLocation(uint set, float u LIBERA_CONTEXT_PARAMS)
+{
+    float4 empty = float4(float(set * 4u + 1u), 0.0, 0.0, 0.0);
+    uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+    uint header = LiberaPointSetHeader(block, set LIBERA_CONTEXT_ARGS);
+    if (header == 0u || (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) == 0u) return empty;
+    uint segments = LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS);
+    uint table = block + LiberaPointSetWord(header + 22u LIBERA_CONTEXT_ARGS);
+    float total = LiberaPointSetFloat(block + LiberaPointSetWord(header + 23u LIBERA_CONTEXT_ARGS) + 1u LIBERA_CONTEXT_ARGS);
+    if (segments == 0u) return empty;
+    float wrapped = (LiberaPointSetWord(header + 21u LIBERA_CONTEXT_ARGS) & 256u) != 0u ? u - floor(u) : clamp(u, 0.0, 1.0);
+    float target = wrapped * total;
+    uint low = 0u;
+    uint high = segments;
+    LIBERA_LOOP for (uint search = 0u; search < 32u && low < high; ++search)
+    {
+        uint middle = (low + high) / 2u;
+        if (LiberaPointSetFloat(table + middle * 145u LIBERA_CONTEXT_ARGS) > target) high = middle;
+        else low = middle + 1u;
+    }
+    uint segment = min(low, segments - 1u);
+    float begin = 0.0;
+    if (segment > 0u) begin = LiberaPointSetFloat(table + (segment - 1u) * 145u LIBERA_CONTEXT_ARGS);
+    float span = LiberaPointSetFloat(table + segment * 145u LIBERA_CONTEXT_ARGS) - begin;
+    return float4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
+}
+
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
@@ -151,6 +270,8 @@ float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
     uint b = index;
     uint c = index;
     if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width LIBERA_CONTEXT_ARGS);
+    else if (column <= 4u && (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
+        return LiberaPointSetCurveRead(block, header, index, location.z, column LIBERA_CONTEXT_ARGS);
     else
     {
         uint faceWord = block + LiberaPointSetWord(header + 8u LIBERA_CONTEXT_ARGS) + index * 3u;

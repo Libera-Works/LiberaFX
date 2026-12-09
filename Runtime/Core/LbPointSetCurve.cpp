@@ -1,6 +1,7 @@
 #include "liberafx/LbPointSet.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <new>
 
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
@@ -287,5 +288,36 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
     output.length = along;
     output.curveU = g.area > 0 ? along / g.area : 0.0;
     return Result::Ok;
+}
+}
+
+namespace liberafx::point_set {
+// GPU words of a curve set (PointSet.lsl LiberaPointSetCurve*): word 21 = type | closed << 8; word 22 = the segment
+// table, kCurveSegmentFloats a segment: running length at its end, P0-P3 (12), then kCurveSteps + 1 step ends of
+// (t, transported normal); word 23 = the knot table: twist, total length, then 5 floats a knot (up roll, roll, scale).
+void PointSet::appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const {
+    auto push = [&](double value) {
+        const auto f = static_cast<float>(value);
+        std::uint32_t word;
+        std::memcpy(&word, &f, 4);
+        out.push_back(word);
+    };
+    const auto& g = *geometry_;
+    const auto& curve = *g.curve;
+    header[21] = static_cast<std::uint32_t>(curve.type) | (curve.closed ? 1u << 8 : 0u);
+    header[22] = static_cast<std::uint32_t>(out.size() - block);
+    for (auto s = std::size_t{}; s < curve.controls.size(); ++s) {
+        push(g.areaEnd[s]);
+        for (const auto c : curve.controls[s]) push(c);
+        for (auto i = 0u; i < kStepFloats; ++i) push(curve.steps[s * kStepFloats + i]);
+    }
+    header[23] = static_cast<std::uint32_t>(out.size() - block);
+    push(curve.twist);
+    push(g.area);
+    for (auto k = std::size_t{}; k < g.points; ++k) {
+        push(curve.upRoll[k]);
+        push(curve.knotRoll[k]);
+        for (auto lane = 0u; lane < 3; ++lane) push(curve.scale[k * 3 + lane]);
+    }
 }
 }
