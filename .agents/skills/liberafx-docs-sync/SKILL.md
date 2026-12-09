@@ -63,7 +63,10 @@ it to the user instead of documenting the bug as intended behavior.
    is editing (`git status`).
 2. Split the pages among workers by topic so each file has one owner. Shared
    files (`navigation.json`, `glossary.md`, `index.md`) get a single owner who
-   applies the others' requests at the end.
+   applies the others' requests at the end. `index.md` (EN and JA) is the
+   hero and card grids only, with cards in `navigation.json` order: a new
+   feature updates or adds a card, never an announcement section, a picture
+   or a paragraph between the grids.
 3. For each page: read EN and JA, check every claim (step 2), fix wrong or
    outdated text, remove instructions for removed features, and make EN and JA
    say the same thing.

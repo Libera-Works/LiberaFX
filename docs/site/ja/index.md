@@ -47,103 +47,15 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 </div>
 </div>
 
-## Point Set：どんな形からでも出す
-
-**Point Set** は、形を名前付きの点の集まりにして、どのグラフからも使えるようにします。パーティクルを表面から生み、World Field で集め、Topology で線につなげます。**Attribute Graph** で、**Procedural Model**、エンジンの **スタティックメッシュ** や **スキンメッシュ**（ボーン・ボーングループ・モーフも）、CPU パーティクルの今の粒（**パーティクルの点**）、Topology の線（**Topology Points**）から作り、**Point Set Output** で名前を付けます。点は Position・Normal・Tangent・UV0・UV1・Color を持ち、メッシュは三角形も持つので、面積どおりに、または塗った **重み** どおりに均等に出せます。
-
-[![Point Set の経路：Attribute Graph から Emission・World Field・Topology へ](../images/editor/point-set-route-topology-ja.png)](../images/editor/point-set-route-topology-ja.png)
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[5 分で形からパーティクルを出す](point-sets.md)
-{: .doc-card-title}
-
-CpuMeshSurface サンプルを開き、Point Set ビューアで点を確かめ、球の表面から法線の向きへパーティクルを飛ばします。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[4 つの経路](point-sets.md)
-{: .doc-card-title}
-
-Attribute → Emission、→ Field、→ Topology、Field → Topology。同じ点で、生成・力・リボンを動かします。サンプルは CpuPointSetField・CpuPointSetTopology・CpuPointSetFieldTopology。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[エンジンのメッシュとスキンメッシュ](point-sets.md)
-{: .doc-card-title}
-
-ゲームのメッシュや、アニメーションするキャラクターのスキンメッシュから出します。ボーンやボーングループを選び、モーフに追従し、表面に重みを付けられます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[曲線とスプライン](point-sets.md#use-a-curve)
-{: .doc-card-title}
-
-導火線のように曲線に沿って出す、曲線に乗って回る、リボンとして描く、曲線に沿って風を吹かせる。曲線はエディターで編集するか、Unreal・Unity・Godot のスプラインを使います。サンプルは CpuCurveSweep・CpuCurveRibbon・CpuCurveOrbit。
-{: .doc-card-desc}
-
-</div>
-</div>
-
-## World Field の種類：合成・式・線・動く空気
-
-World Field グラフの中で Field そのものを作れるようになりました。持っているエフェクトが、いつもの **World Field** の出力（影響度・力・方向など）で読みます。**Composite Field** は Field を足す・マスクする・混ぜる・強い方を選ぶ。**Procedural Field** は端のないカールノイズ・グラデーション・放射状の押し出し。**Derived Field** はエフェクト自身のパーティクルのリボンや Topology の線にまとわりつく Field。**Simulation Field** は自分で動く空気で、押すと渦や渦輪になります。CPU パーティクルと GPU パーティクルが、Unity・Unreal Engine・Godot で読めます。
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[Field の種類](fields.md)
-{: .doc-card-title}
-
-それぞれの種類のはたらき、Composite のつなぎ方、Simulation の格子の上限。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[最初に開くサンプル](fields.md)
-{: .doc-card-title}
-
-FieldNoiseSphere（球の中の乱流）、FieldVortexPuff（渦輪になる空気のひと吹き）、FieldWebLines（線にまとわりつくパーティクル）、FieldFluidCarry（ほかのシステムの砂ぼこりを運ぶ煙）。
-{: .doc-card-desc}
-
-</div>
-</div>
-
 ## エフェクトを作る（アーティスト・デザイナー向け）
 
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[CPU パーティクル](cpu-particles.md)
+[グラフ制作の基本](authoring.md)
 {: .doc-card-title}
 
-Emission・生成・更新・Topology のグラフを組み、スプライト・モデル・リボンの描画でパーティクルを描きます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[GPU パーティクル](gpu-particles.md)
-{: .doc-card-title}
-
-型付きカーネル・Noise・Ease・Emitter 形状で、大量のパーティクルを GPU で動かします。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[パーティクルのアニメーション](sprite-animation.md)
-{: .doc-card-title}
-
-アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
+Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md) の読み方。
 {: .doc-card-desc}
 
 </div>
@@ -167,6 +79,24 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
+[CPU パーティクル](cpu-particles.md)
+{: .doc-card-title}
+
+Emission・生成・更新・Topology のグラフを組み、スプライト・モデル・リボンの描画でパーティクルを描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[GPU パーティクル](gpu-particles.md)
+{: .doc-card-title}
+
+型付きカーネル・Noise・Ease・Emitter 形状で、大量のパーティクルを GPU で動かします。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [1 つだけ描く（Direct Draw）](direct-draw.md)
 {: .doc-card-title}
 
@@ -176,10 +106,10 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
-[ゲーム I/O](game-io.md)
+[パーティクルのアニメーション](sprite-animation.md)
 {: .doc-card-title}
 
-ゲームとエフェクトの間で値と Signal をやり取りします。
+アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
 {: .doc-card-desc}
 
 </div>
@@ -188,7 +118,7 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 [形から出す（Point Set）](point-sets.md)
 {: .doc-card-title}
 
-プロシージャル・エンジン・スケルタルのメッシュや、別のパーティクルの点からパーティクルを出します。
+プロシージャル・エンジン・スケルタルのメッシュ、曲線・スプライン、別のパーティクルや Topology の点から出し、同じ点を Field や Topology でも使います。
 {: .doc-card-desc}
 
 </div>
@@ -251,7 +181,7 @@ Field とつながる立体の煙・炎・格子の水。
 [World Field](fields.md)
 {: .doc-card-title}
 
-タグでエフェクト同士を反応させます。近くで光る、引き寄せる、パーティクルを捕まえる。
+タグでエフェクト同士を反応させ、Field そのものも作ります。Composite（合成）、Procedural（カールノイズ・グラデーション）、Derived（リボン・線のまわり）、Simulation（動く空気）。
 {: .doc-card-desc}
 
 </div>
@@ -261,15 +191,6 @@ Field とつながる立体の煙・炎・格子の水。
 {: .doc-card-title}
 
 グラフ内でメッシュ・テクスチャ・マテリアルをプロシージャル生成します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[グラフ制作の基本](authoring.md)
-{: .doc-card-title}
-
-Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md) の読み方。
 {: .doc-card-desc}
 
 </div>
@@ -318,8 +239,6 @@ Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md)
 
 ## プログラマー向け（SDK・エンジン統合）
 
-ネイティブ C++ ランタイム、Unity / Unreal / Godot 用 SDK、CLI 自動変換、MCP ツールの技術資料はこちらに分離しています：
-
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
@@ -327,6 +246,15 @@ Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md)
 {: .doc-card-title}
 
 SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フロー。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[ゲーム I/O](game-io.md)
+{: .doc-card-title}
+
+ゲームとエフェクトの間で値と Signal をやり取りします。
 {: .doc-card-desc}
 
 </div>
@@ -361,8 +289,26 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 
 ## 困ったとき・更新情報
 
-- 表示されない、接続できない場合：[困ったときの確認](troubleshooting.md)
-- 最新のダウンロードと変更履歴：[リリースノート](release-notes.md)
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[困ったときの確認](troubleshooting.md)
+{: .doc-card-title}
+
+表示されない、接続できないときに。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[リリースノート](release-notes.md)
+{: .doc-card-title}
+
+最新のダウンロードと、リリースごとの変更点。
+{: .doc-card-desc}
+
+</div>
+</div>
 
 [Preview をダウンロード](https://github.com/Libera-Works/LiberaFX/releases) ·
 [ソースリポジトリ](https://github.com/Libera-Works/LiberaFX) ·

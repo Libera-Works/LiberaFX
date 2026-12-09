@@ -47,103 +47,15 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 </div>
 </div>
 
-## Point Sets: emit from any shape
-
-A **Point Set** turns a shape into named points that every graph can use: particles are born on its surface, World Fields collect it, and Topologies join it into lines. Build one in the **Attribute Graph** from a **Procedural Model**, an engine **static** or **skinned mesh** (bones, bone groups and morphs included), the live particles of a CPU system (**Particle Points**) or the lines of a topology (**Topology Points**), and name it with a **Point Set Output**. Each point carries Position, Normal, Tangent, UV0, UV1 and Color, and a mesh keeps its triangles so particles spread evenly by area or by a painted **weight**.
-
-[![Point Set routes: the Attribute Graph feeds Emission, a World Field and a Topology](images/editor/point-set-route-topology-en.png)](images/editor/point-set-route-topology-en.png)
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[Emit from a shape in five minutes](point-sets.md)
-{: .doc-card-title}
-
-Open the CpuMeshSurface sample, look at the points in the Point Set viewer, and spawn particles on a sphere that fly out along its normals.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Four routes](point-sets.md#what-a-point-set-is)
-{: .doc-card-title}
-
-Attribute → Emission, → Field, → Topology, and Field → Topology: the same points drive spawning, forces and ribbons. Samples CpuPointSetField, CpuPointSetTopology and CpuPointSetFieldTopology.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Engine and skeletal meshes](point-sets.md#use-engine-meshes)
-{: .doc-card-title}
-
-Sample a game mesh, or a character's skinned mesh as it animates: pick bones or bone groups, follow morphs, and weight the surface.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Curves and splines](point-sets.md#use-a-curve)
-{: .doc-card-title}
-
-Emit along a curve like a fuse, ride and circle it, draw it as a ribbon, or blow wind along it. Edit the curve in the editor or take splines from Unreal, Unity and Godot. Samples CpuCurveSweep, CpuCurveRibbon and CpuCurveOrbit.
-{: .doc-card-desc}
-
-</div>
-</div>
-
-## World Field kinds: combine, formulas, lines and moving air
-
-The World Field graph now builds Fields of its own, read by the effect that has them with the same **World Field** outputs (Influence, Force, Direction…). **Composite Field** adds, masks, blends or picks between Fields; **Procedural Field** is curl noise, a gradient or a radial push with no edge; **Derived Field** clings to the effect's own particle ribbons or topology lines; **Simulation Field** is air that moves by itself, so a push rolls up into swirls and vortex rings. CPU and GPU particles read them in Unity, Unreal Engine and Godot.
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[Field kinds](fields.md#field-kinds-combine-formulas-lines-and-moving-air)
-{: .doc-card-title}
-
-What each kind does, how to chain Composites, and the limits of the Simulation grid.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Samples to start from](fields.md#field-kinds-combine-formulas-lines-and-moving-air)
-{: .doc-card-title}
-
-FieldNoiseSphere (turbulence inside a ball), FieldVortexPuff (a puff of air that becomes a vortex ring), FieldWebLines (particles that cling to lines) and FieldFluidCarry (smoke that carries another system's dust).
-{: .doc-card-desc}
-
-</div>
-</div>
-
 ## Create Effects (Artists & Designers)
 
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[CPU Particles](cpu-particles.md)
+[Graph Fundamentals](authoring.md)
 {: .doc-card-title}
 
-Author Emission, Spawn, Update and Topology graphs, and draw particles with sprite, model and ribbon renderers.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[GPU Particles](gpu-particles.md)
-{: .doc-card-title}
-
-Simulate large particle counts on the GPU with typed kernels, Noise, Ease and emitter shapes.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Sprite Animation](sprite-animation.md)
-{: .doc-card-title}
-
-Cut an atlas into frames, layer parts and play them on each particle.
+Signals, Spawnables, Groups, and sequencing with the [Afterimage Gate](afterimage-gate.md) sample.
 {: .doc-card-desc}
 
 </div>
@@ -167,6 +79,24 @@ Reuse parts of a graph and spawn independent instances such as bursts.
 </div>
 <div class="doc-card" markdown="1">
 
+[CPU Particles](cpu-particles.md)
+{: .doc-card-title}
+
+Author Emission, Spawn, Update and Topology graphs, and draw particles with sprite, model and ribbon renderers.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[GPU Particles](gpu-particles.md)
+{: .doc-card-title}
+
+Simulate large particle counts on the GPU with typed kernels, Noise, Ease and emitter shapes.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Direct Draw](direct-draw.md)
 {: .doc-card-title}
 
@@ -176,10 +106,10 @@ Draw one sprite, model or ribbon without a particle system.
 </div>
 <div class="doc-card" markdown="1">
 
-[Game I/O](game-io.md)
+[Sprite Animation](sprite-animation.md)
 {: .doc-card-title}
 
-Send values and Signals between the game and an effect.
+Cut an atlas into frames, layer parts and play them on each particle.
 {: .doc-card-desc}
 
 </div>
@@ -188,7 +118,7 @@ Send values and Signals between the game and an effect.
 [Point Sets](point-sets.md)
 {: .doc-card-title}
 
-Emit particles from the points of a procedural, engine or skeletal mesh, or of another particle system.
+Emit from the points of a procedural, engine or skeletal mesh, a curve or spline, another particle system or a topology, and feed the same points to Fields and Topologies.
 {: .doc-card-desc}
 
 </div>
@@ -251,7 +181,7 @@ Fluids and flow-map textures that an effect makes and its own GPU particles read
 [World Fields](fields.md)
 {: .doc-card-title}
 
-Let effects react to each other through tags: glow near another effect, pull toward it, or capture its particles.
+Let effects react to each other through tags, and build Fields of their own: Composite, Procedural (curl noise, gradients), Derived (around ribbons and lines) and Simulation (moving air).
 {: .doc-card-desc}
 
 </div>
@@ -261,15 +191,6 @@ Let effects react to each other through tags: glow near another effect, pull tow
 {: .doc-card-title}
 
 Generate procedural meshes, textures, and materials directly inside the node graph.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Graph Fundamentals](authoring.md)
-{: .doc-card-title}
-
-Signals, Spawnables, Groups, and sequencing with the [Afterimage Gate](afterimage-gate.md) sample.
 {: .doc-card-desc}
 
 </div>
@@ -318,8 +239,6 @@ Definitions for LIBERA FX graph, topology, GPU, and runtime terms.
 
 ## For Programmers & Engine Integration
 
-Technical documentation for integrating the native C++ runtime, Unreal/Unity/Godot SDKs, automated CLI pipelines, and MCP tools:
-
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
@@ -327,6 +246,15 @@ Technical documentation for integrating the native C++ runtime, Unreal/Unity/God
 {: .doc-card-title}
 
 End-to-end pipeline from SDK setup and Live Preview to cooked runtime export.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Game I/O](game-io.md)
+{: .doc-card-title}
+
+Send values and Signals between the game and an effect.
 {: .doc-card-desc}
 
 </div>
@@ -361,8 +289,26 @@ Let an AI client read these guides, edit graphs and check previews over MCP.
 
 ## Help & Updates
 
-- Nothing appears, or a connection fails? Open [Troubleshooting](troubleshooting.md).
-- Looking for the latest downloads and changelogs? Check [Release Notes](release-notes.md).
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Troubleshooting](troubleshooting.md)
+{: .doc-card-title}
+
+Nothing appears, or a connection fails.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Release Notes](release-notes.md)
+{: .doc-card-title}
+
+The latest downloads and what changed in each release.
+{: .doc-card-desc}
+
+</div>
+</div>
 
 [Preview downloads](https://github.com/Libera-Works/LiberaFX/releases) ·
 [Source repository](https://github.com/Libera-Works/LiberaFX) ·
