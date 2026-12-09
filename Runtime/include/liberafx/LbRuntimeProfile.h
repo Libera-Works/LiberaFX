@@ -14,6 +14,10 @@
 #include <string_view>
 #include <vector>
 
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
 namespace liberafx {
 
 struct EffectWorldOptions;
@@ -42,9 +46,9 @@ inline constexpr std::size_t kMaxNameLength = 64;
 using Limits = std::array<std::optional<std::uint64_t>, kLimitCount>;
 
 /// The key spelling in the file, e.g. "maxCpuParticles".
-std::string_view limitKey(Limit limit) noexcept;
+LIBERA_RUNTIME_CORE_API std::string_view limitKey(Limit limit) noexcept;
 /// "Low" … "Cinematic"; empty for an out-of-range tier.
-std::string_view tierName(HostQualityTier tier) noexcept;
+LIBERA_RUNTIME_CORE_API std::string_view tierName(HostQualityTier tier) noexcept;
 
 struct RuntimeProfile final {
     std::string name;
@@ -54,15 +58,15 @@ struct RuntimeProfile final {
     std::vector<std::string> warnings;        // unknown sections and keys, with line numbers
 
     /// The limit for a tier: the tier's cap when it sets one, otherwise [limits]; nullopt = built-in default.
-    [[nodiscard]] std::optional<std::uint64_t> limit(Limit key, HostQualityTier tier) const noexcept;
+    [[nodiscard]] LIBERA_RUNTIME_CORE_API std::optional<std::uint64_t> limit(Limit key, HostQualityTier tier) const noexcept;
 };
 
 /// Parses a profile. On failure returns InvalidArgument and sets error to "line N: …". Comments start with ';' or '#'.
-Result parse(std::string_view text, RuntimeProfile& out, std::string& error);
+LIBERA_RUNTIME_CORE_API Result parse(std::string_view text, RuntimeProfile& out, std::string& error);
 
 /// Writes the profile's limits for a tier into runtime options; keys the profile does not set are left unchanged.
-void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOptions& options) noexcept;
-void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept;
+LIBERA_RUNTIME_CORE_API void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOptions& options) noexcept;
+LIBERA_RUNTIME_CORE_API void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept;
 
 } // namespace profile
 } // namespace liberafx
