@@ -1,0 +1,361 @@
+{
+  "$comment": [
+    "Test impact map for Tools/Select-Tests.ps1. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
+    "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
+    "A rule with an empty suite list marks a known path that no automated suite covers.",
+    "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
+    "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {bash} {python} {pwsh}",
+    "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
+  ],
+  "tiers": [
+    { "id": "L0", "name": "L0 .NET suites (fast)" },
+    { "id": "Docs", "name": "Docs checks" },
+    { "id": "L1", "name": "L1 native ctest" },
+    { "id": "L2", "name": "L2 fixtures and packaging" },
+    { "id": "L3", "name": "L3 engine automation (needs the user's go-ahead)" }
+  ],
+  "setup": {
+    "dotnet-bin": {
+      "title": "Build the .NET test binary",
+      "steps": [
+        { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"] }
+      ]
+    },
+    "native-build": {
+      "title": "Build Runtime/ with tests and the liberafx_native interop library",
+      "steps": [
+        { "run": ["cmake", "-S", "Runtime", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "4"] }
+      ]
+    }
+  },
+  "suites": {
+    "dotnet-smoke": {
+      "tier": "L0",
+      "title": "Every .NET smoke switch except fixture writers and engine-bound ones (includes --shader-sdk)",
+      "setup": ["dotnet-bin", "native-build"],
+      "steps": [
+        {
+          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh", "{work}/dotnet-results"],
+          "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
+          "passPattern": "^failures:\\s*\\r?\\nnone\\s*$"
+        }
+      ]
+    },
+    "shader-sdk": {
+      "tier": "L0",
+      "title": "Shader SDK drift check (generated outputs up to date) and DXC compile of every HLSL kernel",
+      "steps": [
+        { "run": ["dotnet", "run", "--project", "Tools/Converter/LiberaFx.Converter.csproj", "-c", "Release", "--", "shaders", "--verify"] },
+        {
+          "run": ["dotnet", "run", "--project", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "--", "--shader-sdk"],
+          "env": { "LIBERAFX_DATA_ROOT": "{data}" },
+          "skipIfSelected": "dotnet-smoke"
+        }
+      ]
+    },
+    "gpu-core": {
+      "tier": "L0",
+      "title": "LiberaGpu.Core and Unreal export contract tests",
+      "steps": [
+        { "run": ["dotnet", "run", "--project", "Gpu/LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj"] },
+        { "run": ["dotnet", "run", "--project", "Gpu/LiberaGpu.UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj"] }
+      ]
+    },
+    "engine-parity": {
+      "tier": "L0",
+      "title": "Engine parity audit (GPU ABI, atlas, sprite animation, Fluid 2D contracts against the native library)",
+      "setup": ["dotnet-bin", "native-build"],
+      "steps": [
+        {
+          "run": ["{bin}/CommentImageSmokeTests.exe", "--engine-parity"],
+          "env": { "LIBERAFX_DATA_ROOT": "{data}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" }
+        }
+      ]
+    },
+    "docs-links": {
+      "tier": "Docs",
+      "title": "Local documentation links and images (README.md, docs/**/*.md)",
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] }
+      ]
+    },
+    "docs-pages": {
+      "tier": "Docs",
+      "title": "Pages staging (documentation, node reference, release notes)",
+      "steps": [
+        { "run": ["{python}", "Tools/Stage-Documentation.py", "{work}/pages-source"] },
+        { "run": ["{python}", "Tools/Generate-NodeReference.py", "{work}/pages-source"] },
+        { "run": ["{python}", "Tools/Stage-ReleaseNotes.py", "{work}/pages-source"] },
+        { "manual": "Rendered-page checks (Jekyll build, Tools/Test-RenderedDocumentation.py, Stage-ReleaseNotes.py --verify-rendered) run in .github/workflows/pages.yml." }
+      ]
+    },
+    "native-ctest": {
+      "tier": "L1",
+      "title": "Native runtime ctest (Runtime/tests)",
+      "setup": ["native-build"],
+      "steps": [
+        { "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error"] }
+      ]
+    },
+    "fixtures-regen": {
+      "tier": "L2",
+      "title": "Regenerate every compiler fixture the engine suites consume",
+      "setup": ["dotnet-bin", "native-build"],
+      "steps": [
+        {
+          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh", "{fixtures}"],
+          "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_DATA_ROOT": "{data}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
+          "expect": [
+            "{fixtures}/particle-sprite", "{fixtures}/rhi", "{fixtures}/cpu", "{fixtures}/procedural", "{fixtures}/topo",
+            "{fixtures}/sd", "{fixtures}/wf", "{fixtures}/f2d", "{fixtures}/model-draw", "{fixtures}/gpu-model.lfxp",
+            "{fixtures}/direct-model.lfxp", "{fixtures}/direct-ribbon.lfxp", "{fixtures}/direct-sprite.lfxp",
+            "{fixtures}/samples", "{fixtures}/pm", "{fixtures}/preview", "{fixtures}/quality", "{fixtures}/live",
+            "{fixtures}/lifecycle", "{fixtures}/hier", "{fixtures}/gameio"
+          ]
+        }
+      ]
+    },
+    "packaging-verify": {
+      "tier": "L2",
+      "title": "SDK export and packaging verification (Core, Unity binary, Godot source, Unreal source + dry-run); no engine launch",
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-LocalVerification.ps1", "-SkipDotNetTests", "-SkipRuntimeTests"] }
+      ]
+    },
+    "unreal": {
+      "tier": "L3",
+      "engine": "Unreal",
+      "title": "Unreal plugin build and Libera automation against the fixtures",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex"] },
+        {
+          "$comment": "-Command, because -File would read the -Extra value as a parameter name. The text-preview fixture lets one run cover LiveDisconnect too.",
+          "run": ["{pwsh}", "-NoProfile", "-Command",
+                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out' -Engine '{ueEngineRoot}' -Filter Libera -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        }
+      ]
+    },
+    "godot": {
+      "tier": "L3",
+      "engine": "Godot",
+      "title": "Godot GDExtension build, GPU canonical comparison and the fixture smokes",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["cmake", "--build", "{godotBuildDir}", "--config", "Release"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
+        { "manual": "Stage a project with the GDExtension, copy Runtime/Integrations/Godot/Tests/*.gd fresh, place each smoke's fixture as its header says, then run {godotExe} --rendering-method mobile --path <project> --script res://<smoke>.gd (real window for GPU smokes; check Forward+ too for render changes)." }
+      ]
+    },
+    "unity": {
+      "tier": "L3",
+      "engine": "Unity",
+      "title": "Unity package staging and the batchmode verifications",
+      "requires": ["fixtures-regen"],
+      "setup": ["native-build"],
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}"] },
+        { "manual": "For each verification class in Runtime/Integrations/Unity/Editor/Tests, set the fixture variables it names (LIBERAFX_UNITY_* and friends, pointing into {fixtures}) and run {unityExe} -batchmode -projectPath {unityProject} -force-d3d11 -logFile <log> -executeMethod LiberaFx.Unity.Editor.<Verification>.Run (exit code 0 = pass)." }
+      ]
+    }
+  },
+  "groups": {
+    "@engines": ["unreal", "godot", "unity"],
+    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "packaging-verify", "unreal", "godot", "unity"]
+  },
+  "rules": [
+    {
+      "name": "Shared native Core and public headers",
+      "globs": ["Runtime/Core/**", "Runtime/include/**", "Runtime/CMakeLists.txt"],
+      "exclude": ["**/*.md"],
+      "suites": ["@all"]
+    },
+    {
+      "name": "Shader SDK modules",
+      "globs": ["Runtime/Shared/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**"],
+      "suites": ["@all"]
+    },
+    {
+      "name": "Compiler, package and format writers, node and schema definitions",
+      "globs": [
+        "Services/Compilation/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Sprite/**",
+        "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
+        "Models/Graph/**", "Models/Resources/**",
+        "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
+        "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**"
+      ],
+      "exclude": ["**/*.txt", "**/*.md"],
+      "suites": ["@all"]
+    },
+    {
+      "name": "Live preview and package preview protocol",
+      "globs": ["Services/Preview/**"],
+      "suites": ["dotnet-smoke", "engine-parity", "native-ctest", "fixtures-regen", "@engines"]
+    },
+    {
+      "name": "Authoring samples (sample fixtures feed the engines)",
+      "globs": ["Assets/Samples/**", "Services/Samples/**"],
+      "suites": ["dotnet-smoke", "fixtures-regen", "@engines"]
+    },
+    {
+      "name": "Editor UI, settings, MCP and extensions",
+      "globs": [
+        "App.axaml", "App.axaml.cs", "Program.cs", "ViewLocator.cs", "app.manifest",
+        "Views/**", "ViewModels/**", "Models/*.cs", "Models/Appearance/**", "Models/Commands/**", "Models/Project/**",
+        "Services/Assets/**", "Services/Crash/**", "Services/Extensions/**", "Services/Mcp/**", "Services/Project/**", "Services/Settings/**",
+        "LiberaFx.Extensions.Abstractions/**", "LiberaFx.Inspector.Abstractions/**", "Samples/**", "Skills/**",
+        "Assets/ColorSchemes/**", "Assets/Brand/**", "Assets/Translations/**", "Assets/*.ico"
+      ],
+      "suites": ["dotnet-smoke"]
+    },
+    {
+      "name": "Node reference and site inputs",
+      "globs": ["Assets/Translations/**", "Assets/Brand/LiberaFx.ico"],
+      "suites": ["docs-pages"]
+    },
+    {
+      "name": ".NET smoke tests",
+      "globs": ["Tests/*.cs", "Tests/Fixtures/**", "Tests/CommentImageSmokeTests.csproj"],
+      "suites": ["dotnet-smoke"]
+    },
+    {
+      "name": "Fixture writers consumed by the engines",
+      "globs": [
+        "Tests/*Fixture*.cs", "Tests/ParticleSpriteAnimationTests*.cs", "Tests/CpuParticleCompilationTests*.cs",
+        "Tests/ProceduralResourceTests*.cs", "Tests/TopologyLayerTests*.cs", "Tests/SceneDepthTests*.cs", "Tests/WorldFieldTests*.cs",
+        "Tests/Fluid2DAuthoringTests*.cs", "Tests/ModelDrawTests*.cs", "Tests/GpuModelRendererTests*.cs", "Tests/DirectDrawTests*.cs",
+        "Tests/ParticleSamplesTests*.cs", "Tests/RibbonFieldTests*.cs", "Tests/PreviewDebugDrawTests*.cs", "Tests/AuthoredQualityTests*.cs",
+        "Tests/AuthoredLifecycleTests*.cs", "Tests/SpawnableHierarchyTests*.cs", "Tests/GameIoCompilationTests*.cs",
+        "Tests/Invoke-Issue71Acceptance.ps1"
+      ],
+      "suites": ["fixtures-regen", "@engines"]
+    },
+    {
+      "name": "Fixture switch wiring",
+      "globs": ["Tests/Program.cs"],
+      "suites": ["fixtures-regen"]
+    },
+    {
+      "name": "GPU contract tests",
+      "globs": ["Gpu/LiberaGpu.Core.Tests/**"],
+      "suites": ["gpu-core"]
+    },
+    {
+      "name": "GPU Unreal export",
+      "globs": ["Gpu/LiberaGpu.UnrealExport/**", "Gpu/LiberaGpu.UnrealExport.Tests/**"],
+      "suites": ["gpu-core", "unreal"]
+    },
+    {
+      "name": "Native tests, tools and benchmarks",
+      "globs": ["Runtime/tests/**", "Runtime/tools/**", "Runtime/benchmarks/**"],
+      "suites": ["native-ctest"]
+    },
+    {
+      "name": "Native examples (also linked into the .NET tests)",
+      "globs": ["Runtime/examples/**"],
+      "suites": ["native-ctest", "dotnet-smoke"]
+    },
+    {
+      "name": "Unreal glue",
+      "globs": ["Runtime/Integrations/Unreal/**"],
+      "exclude": ["**/*.txt", "**/*.md"],
+      "suites": ["unreal"]
+    },
+    {
+      "name": "Godot glue",
+      "globs": ["Runtime/Integrations/Godot/**"],
+      "exclude": ["**/*.txt", "**/*.md"],
+      "suites": ["godot"]
+    },
+    {
+      "name": "Unity glue",
+      "globs": ["Runtime/Integrations/Unity/**"],
+      "exclude": ["**/*.txt", "**/*.md"],
+      "suites": ["unity"]
+    },
+    {
+      "name": "Generated Shader SDK outputs inside an engine (drift check)",
+      "globs": [
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Runtime/Integrations/*/**/LiberaShaders.manifest.json*",
+        "Runtime/Integrations/Unity/**/*.compute", "Runtime/Integrations/Godot/src/Gpu/Shaders/**", "Runtime/Integrations/Godot/src/**/*ShaderSource.h"
+      ],
+      "suites": ["shader-sdk"]
+    },
+    {
+      "name": "Unity native bridge built into liberafx_native",
+      "globs": ["Runtime/Integrations/Unity/Native/**"],
+      "suites": ["native-ctest", "dotnet-smoke", "packaging-verify"]
+    },
+    {
+      "name": "Unity sources compiled into the .NET tests",
+      "globs": [
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs",
+        "Runtime/Integrations/Unity/Runtime/LiveGame/LiveGameDebugLease.cs"
+      ],
+      "suites": ["dotnet-smoke"]
+    },
+    {
+      "name": "Engine package descriptors and installers",
+      "globs": [
+        "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/**/*.Build.cs", "Runtime/Integrations/Unreal/*.ps1",
+        "Runtime/Integrations/Godot/CMakeLists.txt", "Runtime/Integrations/Godot/liberafx.gdextension",
+        "Runtime/Integrations/Godot/build_profile.json", "Runtime/Integrations/Godot/plugin.cfg",
+        "Runtime/Integrations/Unity/package.json", "Runtime/Integrations/Unity/**/*.asmdef"
+      ],
+      "suites": ["packaging-verify"]
+    },
+    {
+      "name": "Packaging and SDK export tooling",
+      "globs": [
+        "Tools/Export-EngineSdk.ps1", "Tools/Stage-CopyReadyEngineFolder.ps1", "Tools/Build-UnrealBinaryPlugin.ps1",
+        "Tools/Package-UnrealBinaryReleases.ps1", "Tools/Invoke-LocalVerification.ps1", "Tools/Packaging/**",
+        "Tests/Verify-*.ps1", "Tests/UnrealInstallerTests.ps1", ".github/workflows/build.yml", ".config/**"
+      ],
+      "suites": ["packaging-verify"]
+    },
+    {
+      "name": "Documentation site",
+      "globs": [
+        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Stage-ReleaseNotes.py",
+        "Tools/Test-RenderedDocumentation.py", ".github/workflows/pages.yml"
+      ],
+      "suites": ["docs-links", "docs-pages"]
+    },
+    {
+      "name": "Documentation",
+      "globs": ["docs/**", "README.md", "Tools/Test-DocumentationLinks.ps1"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "Local test runners",
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh"],
+      "suites": ["dotnet-smoke"]
+    },
+    {
+      "name": "Fixture regeneration runner",
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh"],
+      "suites": ["fixtures-regen"]
+    },
+    {
+      "name": "Unreal test runner",
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1"],
+      "suites": ["unreal"]
+    },
+    {
+      "name": "Unity staging runner",
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1"],
+      "suites": ["unity"]
+    },
+    {
+      "name": "Notes, agent procedures and selection data (no automated check)",
+      "globs": [
+        ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
+        "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
+        "Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
+      ],
+      "suites": []
+    }
+  ]
+}
