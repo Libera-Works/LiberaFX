@@ -9,6 +9,8 @@ namespace LiberaFx.Models.Graph;
 public static class LiberaTag
 {
     public const int MaxLength = 256;
+    // Tags under this root belong to the runtime (Derived Fields' own sources); authors cannot choose them.
+    public const string InternalRoot = "_libera";
 
     public static bool IsValid(string? tag) => Error(tag) is null;
 
@@ -16,6 +18,7 @@ public static class LiberaTag
     {
         if (string.IsNullOrEmpty(tag)) return "A tag cannot be empty.";
         if (tag.Length > MaxLength) return $"A tag is at most {MaxLength} characters.";
+        if (Matches(tag, InternalRoot)) return $"Tag '{tag}' is under '{InternalRoot}', which LIBERA FX keeps for itself.";
         foreach (var segment in tag.Split('.'))
         {
             if (segment.Length == 0) return $"Tag '{tag}' has an empty segment.";

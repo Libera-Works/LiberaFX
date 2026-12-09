@@ -13,6 +13,15 @@
   ],
   "portType": "Float",
   "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
   "parameters": [
     {
       "id": "fieldName",

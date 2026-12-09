@@ -14,6 +14,13 @@ internal static partial class WorldFieldTests
     {
         var explosion = ParticleSamples.Create("FieldExplosion");
         var plasma = ParticleSamples.Create("FieldPlasmaBall");
+        var implode = ParticleSamples.Create("FieldImplodeExplode");
+        GraphValidator.ValidateDocument(implode);
+        var implodeTable = WorldFieldTable.Extract(implode);
+        var shock = implodeTable.Fields[implodeTable.Find(ParticleSamples.ImplodeShock)];
+        Require(shock.Delay == .6 && shock.Growth == 12 && shock.Shell == 1.5 && shock.Strength < 0 &&
+            implodeTable.Fields[implodeTable.Find(ParticleSamples.ImplodeGather)].TimeShape == WorldFieldTimeShape.Burst,
+            "The shock waits for the gather, then grows as a shell.");
         GraphValidator.ValidateDocument(explosion);
         GraphValidator.ValidateDocument(plasma);
         var table = WorldFieldTable.Extract(explosion);
@@ -78,6 +85,58 @@ internal static partial class WorldFieldTests
                     }
                     finally { Check(release(host)); }
                 }
+                // Implode, then explode: the dust on the 4 m sphere falls in during the gather (0.6 s), then the
+                // growing shell throws it back out beyond where it started.
+                double[] Radii(GraphSnapshot graph)
+                {
+                    var host = Host(graph);
+                    try
+                    {
+                        var radii = new List<double>();
+                        for (var frame = 0; frame <= 150; ++frame)
+                        {
+                            Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
+                            if (frame is 1 or 36 or 150)
+                                radii.Add(Positions(host, graph, "Dust").Average(p => Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z)));
+                        }
+                        return [.. radii];
+                    }
+                    finally { Check(release(host)); }
+                }
+                var implodeRadii = Radii(implode);
+                Require(implodeRadii[1] < implodeRadii[0] - 1 && implodeRadii[2] > implodeRadii[0],
+                    $"The dust falls in, then the shock wave throws it out: {string.Join(", ", implodeRadii)}.");
+                // Field kinds samples (docs/design/field-kinds.md): measures of a system at the given frames.
+                double[] Track(string sample, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure)
+                {
+                    var graph = ParticleSamples.Create(sample);
+                    GraphValidator.ValidateDocument(graph);
+                    var host = Host(graph);
+                    try
+                    {
+                        var values = new List<double>();
+                        for (var frame = 0; frame <= at.Max(); ++frame)
+                        {
+                            Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
+                            if (at.Contains(frame)) values.Add(measure(Positions(host, graph, system)));
+                        }
+                        return [.. values];
+                    }
+                    finally { Check(release(host)); }
+                }
+                static double Radius((double X, double Y, double Z) p) => Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+                // Noise inside Bounds: the dust churns (it moves) but stays within the 3.5 m ball.
+                var churn = Track("FieldNoiseSphere", "Dust", [1, 240], points => points.Average(Radius));
+                var outside = Track("FieldNoiseSphere", "Dust", [240], points => points.Count(p => Radius(p) > 3.6))[0];
+                Require(Math.Abs(churn[1] - churn[0]) > .05 && churn[1] < 3 && outside < 20,
+                    $"Masked noise swirls the dust inside its ball: mean radius {string.Join(" → ", churn)}, {outside} outside.");
+                // The Fluid puff carries the smoke along +X as a ring.
+                var puff = Track("FieldVortexPuff", "Smoke", [1, 120], points => points.Average(p => p.X));
+                Require(puff[1] > puff[0] + .3, $"The vortex puff travels along +X: mean x {string.Join(" → ", puff)}.");
+                // Pull gathers the dust from the 2 m sphere onto the web (on the 1 m Shell, chords inside it).
+                var web = Track("FieldWebLines", "Dust", [1, 180], points => points.Average(Radius));
+                Require(web[1] < web[0] - .4, $"The Derived Field pulls the dust onto the web: mean radius {string.Join(" → ", web)}.");
+
                 var lingering = Spread(explosion);
                 var still = Spread(WithLinger(explosion, 0));
                 Require(lingering[1] > lingering[0] + .5 && lingering[2] - lingering[1] > 2 * (still[2] - still[1]),

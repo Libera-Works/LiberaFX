@@ -123,14 +123,16 @@ public static partial class CpuParticleCompilation
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
-        var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id == "liberafxEmissionCanContinue") == true);
+        var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id is "liberafxEmissionCanContinue" or DirectDrawSchema.DirectDrawParameter) == true);
         var world = options?.WorldFields ?? WorldFieldTable.Empty;
         var worldFields = pointSets || !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
         // v5+ carries tags and the Field table; it implies the v3 and v4 fields. v9 adds each
         // system's Draw Matrix rows: World Fields map the system's space by its Draw Matrix (#92).
         if (worldFields) hostEmission = true;
         // v10 adds the scope's Point Set table after the Field table.
-        writer.Write(pointSets ? 10u : worldFields ? 9u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        // v11 (Primitive Field shell / growth / delay) whenever the World Field table is written; v10's Point Set
+        // table follows it, empty when the scope reads no Point Set.
+        writer.Write(worldFields ? 11u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -215,7 +217,9 @@ public static partial class CpuParticleCompilation
                 writer.Write(component);
             }
             if (hostEmission)
-                writer.Write(system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true);
+                // 0 / 1: whether emission can continue; 2: a Direct Draw item that never holds its scope's end.
+                writer.Write(system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true ? (byte)2
+                    : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? (byte)1 : (byte)0);
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();
@@ -311,7 +315,7 @@ public static partial class CpuParticleCompilation
             }
         }
         if (worldFields) world.WriteFields(writer);
-        if (pointSets) WritePointSetTable(writer, pointSetTable, true, gpuPointSets, systems, pointSetOwnerRows);
+        if (worldFields) WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }

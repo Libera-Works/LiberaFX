@@ -263,6 +263,13 @@ public:
         return godot::Thread::is_main_thread() ? gpuError_ : String{};
     }
 
+    // The published scene's renderer statistics (LiberaEffectPlayer::get_render_stats), empty without one.
+    godot::Dictionary get_render_stats() const
+    {
+        return godot::Thread::is_main_thread() && playback_ && playback_->renderer
+            ? playback_->renderer->renderStats() : godot::Dictionary{};
+    }
+
     void set_gpu_spawn_per_second(double value)
     {
         if (godot::Thread::is_main_thread() && std::isfinite(value) && value >= 0) {
@@ -650,6 +657,7 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("set_material_binding", "identity", "material"),
             &LiberaFxDebugPlayer::set_material_binding);
         godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_error"), &LiberaFxDebugPlayer::get_gpu_error);
+        godot::ClassDB::bind_method(godot::D_METHOD("get_render_stats"), &LiberaFxDebugPlayer::get_render_stats);
         godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),
             &LiberaFxDebugPlayer::set_gpu_spawn_per_second);
         godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_spawn_per_second"),

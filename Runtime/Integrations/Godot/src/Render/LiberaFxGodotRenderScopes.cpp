@@ -154,48 +154,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
             }
             continue;
         }
-        if (!scopeNode || renderable.mesh.is_null()) {
-            return Result::InvalidBinary;
-        }
-        auto position = std::array<double, 4>{};
-        auto rotation = std::array<double, 4>{};
-        auto scale = std::array<double, 4>{};
-        auto result = updateInput(host, draw.position, child, position);
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.rotation, child, rotation);
-        }
-        if (result == Result::Ok) {
-            result = updateInput(host, draw.scale, child, scale);
-        }
-        if (result != Result::Ok) {
-            return result;
-        }
-        auto p = godot::Vector3{};
-        auto r = godot::Vector3{};
-        auto s = godot::Vector3{};
-        if (!toReal(position[0], p.x) || !toReal(position[1], p.y) ||
-            !toReal(position[2], p.z) || !toReal(rotation[0], r.x) ||
-            !toReal(rotation[1], r.y) || !toReal(rotation[2], r.z) ||
-            !toReal(scale[0], s.x) || !toReal(scale[1], s.y) ||
-            !toReal(scale[2], s.z)) {
-            return Result::NonFinite;
-        }
-        auto localTransform = godot::Transform3D{};
-        localTransform.basis.set_euler_scale(
-            godot::Vector3(r.x, r.y, r.z) * static_cast<godot::real_t>(0.017453292519943295769),
-            s);
-        localTransform.origin = p;
-        auto coordinates = godot::Transform3D{};
-        const auto converted = effectToHost(host.coordinateBasis(), {}, coordinates);
-        if (converted != Result::Ok) return converted;
-        localTransform = localTransform * coordinates.affine_inverse();
-        renderable.localTransform = localTransform;
-        renderable.submitted = true;
-        updateInstance(renderable.instance, *scopeNode, localTransform);
-        result = updateMaterials(host, draw, renderable, child);
-        if (result != Result::Ok) {
-            return result;
-        }
+        return Result::InvalidBinary; // Models draw through their CPU renderers; only ribbons are scope draws.
     }
     return Result::Ok;
 }

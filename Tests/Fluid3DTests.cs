@@ -56,8 +56,11 @@ public static class Fluid3DTests
 
         // Validation.
         Throws(() => Fluid3DCompiler.Validate(settings with { Width = 7 }), "Too few cells.");
-        Throws(() => Fluid3DCompiler.Validate(settings with { Width = 256, Height = 256, Depth = 128 }), "Too many cells.");
-        Fluid3DCompiler.Validate(settings with { Width = 256, Height = 256, Depth = 64 });
+        // At most 256 MiB at 144 bytes per cell: 1,864,135 cells.
+        Throws(() => Fluid3DCompiler.Validate(settings with { Width = 128, Height = 128, Depth = 128 }), "Too many cells.");
+        Fluid3DCompiler.Validate(settings with { Width = 256, Height = 128, Depth = 56 });
+        Require(Fluid3DCompiler.OwnedBytes(settings with { Width = 256, Height = 128, Depth = 56 }) <= 256UL * 1024 * 1024,
+            "The largest valid fluid fits the 256 MiB budget.");
         Throws(() => Fluid3DCompiler.Validate(settings with { Vorticity = float.NaN }), "NaN vorticity.");
         Throws(() => Fluid3DCompiler.Validate(settings with { SourceZ = 1.5f }), "Source outside the domain.");
         Throws(() => Fluid3DCompiler.Validate(settings with { WorldForces = [new FluidWorldForce { Field = " " }] }), "Unnamed World force.");

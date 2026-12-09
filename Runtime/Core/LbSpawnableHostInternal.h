@@ -572,6 +572,14 @@ struct SpawnableHost::Impl final {
     }
     return count;
   }
+  // What an ending root waits for: activeCount without Direct Draw items, which end with their scope.
+  auto drainCount() const noexcept -> std::size_t {
+    auto count = cpuParticles ? cpuParticles->drainCount() : std::size_t{};
+    for (const auto &state : templates) {
+      count += state->pool->activeCount();
+    }
+    return count;
+  }
 
   auto appendEvent(SpawnableHostEventKind kind,
                    const std::uint8_t container[16],

@@ -59,7 +59,6 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<LiberaRenderScopeNode>();
         registerFluid2DClasses();
         registerFluid3DClasses();
-        godot::ClassDB::register_internal_class<gpu_detail::GpuFieldReadbackSink>();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
         registerFieldNodes();

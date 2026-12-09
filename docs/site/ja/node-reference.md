@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 328 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 338 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,16 +53,16 @@ title: 標準ノード図鑑
   - [描画 (6)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (8)](#family-group-emitters)
-  - [CPU パーティクル (57)](#family-group-cpu-particles)
+  - [CPU パーティクル (58)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (5)](#family-group-field)
+  - [Field (9)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Set (1)](#family-group-point-sets)
+  - [Point Set (6)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2353,7 +2353,7 @@ title: 標準ノード図鑑
 <span id="node-ribbondraw"></span>
 #### リボン描画
 
-`RibbonDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
+`RibbonDraw` — 接続された点リスト・位置履歴、または名前付きの Topology（◆ 名前）から、幅・色・向き・シングル/クロス・UV を調整できる帯を描画します。見た目はマテリアルで決まります。
 
 - **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -2455,10 +2455,10 @@ title: 標準ノード図鑑
 
 `EmitterRate` — 毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。
 
-- **入力:** Particles / second `rate`: `Float`
-- **出力:** Emitted total `value`: `Float`
+- **入力:** 毎秒の生成数 `rate`: `Float`
+- **出力:** 累積生成数 `value`: `Float`
 - **設定と既定値:**
-  - Particles / second `rate` (`float`): `30`
+  - 毎秒の生成数 `rate` (`float`): `30`
 
 <span id="node-pointsetinfo"></span>
 #### Point Set Info
@@ -3010,17 +3010,28 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`
+- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`
 - **設定と既定値:**
   - Field `field` (`string`): `""`
+
+<span id="node-cpuparticleworldfieldcolor"></span>
+#### World Field (Color)
+
+`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
+
+- **入力:** Result `kind`: `Float`, Field `field`: `Float`
+- **出力:** Value `value`: `Color`
+- **設定と既定値:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
 
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
@@ -3031,7 +3042,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -3209,7 +3220,7 @@ title: 標準ノード図鑑
 `WorldFieldCollectExternal` — ゲーム側が Libera Field Source コンポーネントで登録した形（球、カプセル、箱。タグと速度つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度です。Force は「押す強さ」で外へ押し、表面から「表面の外へ届く距離」離れると 0 になります。例: Hand タグの手のコンポーネントがプラズマの粒子を押しのけます。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Shapes"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3224,7 +3235,7 @@ title: 標準ノード図鑑
 `WorldFieldCollectFields` — 他の Libera エフェクトが公開した Field のうち、タグが合うものを毎フレーム集めます。合成: 「足す」は力を足し合わせ（Influence は最も強いもの）、「最も強いもの」「最も弱いもの」はそれだけを使います。誰が先に公開しても結果は同じです。例: Wind タグの Field を全部合わせたものが世界の風です。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"World"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3238,7 +3249,7 @@ title: 標準ノード図鑑
 `WorldFieldCollectParticles` — ワールド内のすべての Libera エフェクトから、タグが一致するパーティクルを毎フレーム集めます。タグは Tags ボタンで選びます。「タグの合わせ方」で「どれか」「すべて」「どれも無し」を選べます。形を「リボン」にすると、各システムの連続するパーティクルをリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。「入ったものを覚える」をオンにすると、中心（Offset）から半径以内に入ったパーティクルごとに、入った時刻と順番を覚えます。外に出て「忘れるまで」の秒数がたつと忘れます。覚えたものは World Field の Captured などで読めるほか、World Topology グラフ のソースにも使えます（Field 名を入れる）。Effect Graph の World Field ノードでは Field 名で参照します。例: クリスタルが半径 5 以内の Ki タグのパーティクルを集め、Count で光らせます。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Nearby"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3250,20 +3261,70 @@ title: 標準ノード図鑑
   - 中心（Offset） `offset` (`vector3`): `[0, 0, 0]`
   - 忘れるまで（外に出てからの秒数） `forget` (`float`): `0.5`
 
-<span id="node-worldfieldpublishattractor"></span>
-#### Publish Field
+<span id="node-worldfieldcomposite"></span>
+#### Composite Field
 
-`WorldFieldPublishAttractor` — 近くのものを押す Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。形は点か箱です（箱の半分の大きさ。箱はエフェクトと一緒に回ります）。押す強さは芯で「強さ」、芯から「半径」離れると 0 になります。押し方: 「引き寄せ」は中心へ引き、「風」は Direction の向きに吹き、「渦」は Direction を軸に渦を巻きます。時間: 「ずっと」は続き、「一瞬」は Duration 秒だけ、「弱まる」は Duration 秒かけて 0 へ弱まります（エフェクトの開始から数えます）。「エンジンの物理も押す」をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、通り過ぎた後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。Offset は芯をエフェクトの原点から動かします。例: 爆発は、強さを負にした点で、時間は一瞬、エンジンの物理をオン。
+`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
+
+- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Composite"`
+  - 演算 `operation` (`WorldFieldCompositeOperation`): 足す (0) — 選択肢: 足す / 掛ける（マスク） / 混ぜる / 強い方 / 弱い方
+  - 混ぜ具合 `blend` (`float`): `0.5`
+
+<span id="node-worldfieldderived"></span>
+#### Derived Field
+
+`WorldFieldDerived` — このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクル システムの粒を、生まれた順につないだ軌跡。Topology: 選んだトポロジー（◆）の線。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。読めるのはこのエフェクトだけです。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Lines"`
+  - 元 `source` (`WorldFieldDerivedSource`): リボン（パーティクル） (0) — 選択肢: リボン（パーティクル） / トポロジー
+  - CPU パーティクルシステム `system` (`string`): `""`
+  - トポロジー `topology` (`string`): `""`
+  - 半径 `radius` (`float`): `1`
+  - 強さ `strength` (`float`): `1`
+
+<span id="node-worldfieldprocedural"></span>
+#### Procedural Field
+
+`WorldFieldProcedural` — 位置の式で作る、どこまでも続く Field です。Noise: カール ノイズ（たまらずに渦を巻く流れ）で、影響度は 0〜1 のノイズです。周波数で渦の大きさ（1 m あたり）、オクターブで細かさ、流れる速さで時間とともに流れ、シードで別の模様になります。Gradient: Offset で 0、Offset + End で 1 になり、End の向きに 強さ × 影響度 で押します。Radial: Offset から外へ押し（強さが負なら引き寄せ）、半径で 0 になるまで Falloff の累乗で弱まります。端が無いので、Composite の Multiply で Primitive Field を掛けて範囲を決めるのが基本です。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Noise"`
+  - パターン `mode` (`WorldFieldProceduralPattern`): ノイズ (0) — 選択肢: ノイズ / グラデーション / 放射
+  - 強さ `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - 周波数（1 m あたり） `frequency` (`float`): `0.5`
+  - オクターブ `octaves` (`int`): `2`
+  - 流れる速さ `speed` (`float`): `0.2`
+  - シード `seed` (`int`): `0`
+  - 終点（Offset から） `end` (`vector3`): `[0, 1, 0]`
+  - 半径 `radius` (`float`): `5`
+  - 弱まり方（累乗） `falloff` (`float`): `1`
+
+<span id="node-worldfieldpublishattractor"></span>
+#### Primitive Field
+
+`WorldFieldPublishAttractor` — 近くのものを押す形の Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。形は点（半径の球）、箱（半分の大きさ。エフェクトと一緒に回ります）、カプセル（エフェクトの Y に沿った線分。半分の長さ = 半分の大きさの Y）です。押す強さは芯で「強さ」、芯から「半径」離れると 0 になります。押し方: 「引き寄せ」は中心へ引き、「風」は Direction の向きに吹き、「渦」は Direction を軸に渦を巻きます。時間: 「ずっと」は続き、「一瞬」は Duration 秒だけ、「弱まる」は Duration 秒かけて 0 へ弱まります（エフェクトの開始から数えます）。「エンジンの物理も押す」をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、通り過ぎた後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。Offset は芯をエフェクトの原点から動かします。Shell（m）は、届く範囲のいちばん外側にある、その厚さの帯だけを押します（衝撃波）。Growth（m/秒）は時間とともに半径を広げます（負なら縮めます）。Delay（秒）は Field の開始を遅らせます。例: 爆発は、強さを負にした点で、時間は一瞬、エンジンの物理をオン。収縮してから爆発するには、引き寄せの Field（一瞬 0.5 秒）と、強さ負・Delay 0.5・Growth 20・Shell 1 の Field を重ねます。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Pull"`
   - 半径 `radius` (`float`): `10`
   - 強さ `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
-  - 形 `coreShape` (`WorldFieldShape`): 点 (0) — 選択肢: 点 / 箱
-  - 箱の半分の大きさ `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - 形 `coreShape` (`WorldFieldShape`): 点 (0) — 選択肢: 点 / 箱 / カプセル
+  - 半分の大きさ `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Shell（m） `shell` (`float`): `0`
+  - Growth（m/秒） `growth` (`float`): `0`
+  - Delay（秒） `delay` (`float`): `0`
   - 押し方 `forceMode` (`WorldFieldPush`): 引き寄せ (0) — 選択肢: 引き寄せ / 風 / 渦
   - Direction（向き） `direction` (`vector3`): `[1, 0, 0]`
   - 時間 `timeShape` (`WorldFieldTime`): ずっと (0) — 選択肢: ずっと / 一瞬 / 弱まる
@@ -3281,6 +3342,23 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Scene"`
   - 厚み `thickness` (`float`): `0.5`
+
+<span id="node-worldfieldsimulation"></span>
+#### Simulation Field
+
+`WorldFieldSimulation` — 自分で動く風です。Offset のまわりの箱（半分の大きさ）をセルに分けた格子で、Source につないだ Field が毎フレーム速度を押します。風は自分の流れに乗って運ばれ、拡散で広がり、減衰の秒数で弱まります（0 で残り続けます）。Fluid はさらに風がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は Velocity と、力 = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32768 セルまで。計算は CPU で、GPU パーティクルも同じ格子を読みます。
+
+- **入力:** Source `source`: `Field`
+- **出力:** Field `field`: `Field`
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Wind"`
+  - ソルバー `solver` (`WorldFieldSolver`): 速度 (0) — 選択肢: 速度 / 流体
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - 半分の大きさ `extent` (`vector3`): `[4, 4, 4]`
+  - セルの大きさ（m） `cell` (`float`): `0.5`
+  - 減衰（秒、0 で残る） `decay` (`float`): `1`
+  - 拡散（0〜1） `diffusion` (`float`): `0.1`
+  - 強さ `strength` (`float`): `1`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3316,15 +3394,69 @@ title: 標準ノード図鑑
 <span id="family-group-point-sets"></span>
 ### Point Set
 
+<span id="node-pointsetenginemesh"></span>
+#### Engine Mesh
+
+`PointSetEngineMesh` — ゲームエンジンのスタティックメッシュをアセット識別子で指定します（例: Unreal の /Game/Rocks/SM_Rock.SM_Rock）。エンジンは Model Draw のメッシュと同じように識別子をメッシュに結び付け、エフェクト開始時に頂点と三角形を渡します。Position、Normal、Tangent、UV0、UV1、Color をメートル単位・Libera の軸で持ちます。Unreal と Unity は CPU アクセスのないメッシュをエディタでベイクしたコピーから読み、Godot はメッシュを直接読みます。エディタの表は、接続したエンジンがメッシュを送ると表示されます。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - メッシュアセット `mesh` (`string`): `""`
+
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Point Set に名前を付けます。中身は、つないだ Procedural Model の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。
+`PointSetOutput` — Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。
 
-- **入力:** モデル `model`: `Model`
+- **入力:** ソース `model`: `Model`
 - **出力:** 定義上の既定ピン: `PointSetOutput`
 - **設定と既定値:**
   - Point Set 名 `name` (`string`): `"Mesh"`
+
+<span id="node-pointsetparticles"></span>
+#### パーティクルの点
+
+`PointSetParticles` — このエフェクトの CPU パーティクルシステムの生きているパーティクルを、三角形のない Point Set にします。Position、Normal（進む向き）、Color、UV0（年齢 0〜1 と、パーティクルの乱数）を持ちます。読む側には 1 フレーム前のパーティクルが見えます。例：パーティクルの点「Sparks」→ Point Set Output「Trail」で、Trail から煙を出します。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - CPU パーティクルシステム `system` (`string`): `""`
+
+<span id="node-pointsetskeletalmesh"></span>
+#### Skeletal Mesh
+
+`PointSetSkeletalMesh` — アニメーションに追従するゲームエンジンのスケルタルメッシュです（GPU / CPU パーティクルの両方から同じように読めます）。エンジンは Engine Mesh と同じように識別子を解決し、リファレンスポーズと各頂点の 4 本のボーンウェイトを最初に一度、ボーンのポーズを毎ステップ前に渡します。読むたびに触れた頂点をスキニングするので、サンプルしたパーティクルはアニメーションに乗ります。面積によるサンプリングはリファレンスポーズの面積を使います。Unreal はエフェクトのオーナーの Skeletal Mesh Component、Unity はエフェクトのオブジェクトか子の Skinned Mesh Renderer、Godot はメッシュがバインドされた Skeleton 付き MeshInstance3D を読みます。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - スケルタルメッシュ アセット `mesh` (`string`): `""`
+
+<span id="node-pointsettopology"></span>
+#### Topology Points
+
+`PointSetTopology` — Topology グラフのトポロジーの線を Point Set にします。各ストリップの点が点になり（Position、Color、線に沿った Tangent、UV0 = (ストリップ上の位置 0〜1, ストリップ番号)、UV1 = (幅, ストリップ番号)）、各線分がプリミティブになるので、Surface サンプリングで線に沿って均等にパーティクルを出せます。トポロジーの Source にはパーティクル、記憶する Field、別の Point Set を使えます。読む側には 1 フレーム前の線が見えます。例: Point Set「Shell」→ Topology Source「Shell」→ Spatial → Topology Output「Web」、Topology Points「Web」→ Point Set Output「Web Lines」、そして Web Lines から火花を出す。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - トポロジー `topology` (`string`): `""`
+
+<span id="node-pointsetweight"></span>
+#### Point Set Weight
+
+`PointSetWeight` — 点ごとに選ばれやすさを変えます。各点の重みは、選んだアトリビュートのチャンネルを Low で 0、High で 1 に変換した値です。三角形の重みは、面積 × 3 つの角の重みの平均です。Low と High を同じ値にするとマスクになり、その値以上の点だけから出ます。例: Procedural Model → Point Set Weight（色・R・0.5・0.5）→ Point Set Output で、赤い部分だけから出ます。すべての重みが 0 のときは、重みなしと同じに選びます。Skeletal Mesh では基本ポーズの値で重みを決めます。 ボーン（Skeletal Mesh のみ）: 指定したボーンへのスキンウェイトが重みになります。たとえば Hand_L* で、キャラクターの一部分から出せます。
+
+- **入力:** ソース `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **設定と既定値:**
+  - アトリビュート `attribute` (`string`): `"Color"`
+  - チャンネル `lane` (`string`): `"x"`
+  - ボーン（カンマ区切り。名前* で前方一致） `bones` (`string`): `""`
+  - Low（重み 0） `low` (`float`): `0`
+  - High（重み 1） `high` (`float`): `1`
 
 <span id="family-group-procedural"></span>
 ### プロシージャル
@@ -3334,7 +3466,7 @@ title: 標準ノード図鑑
 
 `ProceduralMaterial` — プロシージャルテクスチャ・色・透明度を組み合わせます。プロシージャルモデルと一緒に Model Draw に接続してください。
 
-- **入力:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
+- **入力:** テクスチャ 0 `texture0`: `ProceduralTexture`, テクスチャ 1 `texture1`: `ProceduralTexture`, テクスチャ 2 `texture2`: `ProceduralTexture`, テクスチャ 3 `texture3`: `ProceduralTexture`
 - **出力:** Output `value`: `Material`
 
 <span id="node-proceduralmodel"></span>
@@ -3515,7 +3647,7 @@ title: 標準ノード図鑑
 <span id="node-topologysource"></span>
 #### ソース
 
-`TopologySource` — Effect Graph の点を使います。Ribbon Point List / Ribbon Point History / CPU パーティクルシステムに付けたソース名か、World Field グラフ の覚える Field の名前（Field が捕まえたもの）を入れて、Topology の出力につなぎます。パーティクルと Field では、間にトレイル・チェーン・放射のどれかを入れます。
+`TopologySource` — Effect Graph の点を使います。Ribbon Point List / Ribbon Point History / CPU・GPU パーティクルシステムに付けたソース名、Point Set の名前、または World Field グラフ の覚える Field の名前（Field が捕まえたもの）を入れて、Topology の出力につなぎます。パーティクル・Point Set・Field では、間にトレイル・チェーン・放射・近傍などのトポロジー操作を入れます。
 
 - **入力:** 定義上の既定ピン: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`

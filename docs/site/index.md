@@ -47,6 +47,67 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 </div>
 </div>
 
+## Point Sets: emit from any shape
+
+A **Point Set** turns a shape into named points that every graph can use: particles are born on its surface, World Fields collect it, and Topologies join it into lines. Build one in the **Attribute Graph** from a **Procedural Model**, an engine **static** or **skinned mesh** (bones, bone groups and morphs included), the live particles of a CPU system (**Particle Points**) or the lines of a topology (**Topology Points**), and name it with a **Point Set Output**. Each point carries Position, Normal, Tangent, UV0, UV1 and Color, and a mesh keeps its triangles so particles spread evenly by area or by a painted **weight**.
+
+[![Point Set routes: the Attribute Graph feeds Emission, a World Field and a Topology](images/editor/point-set-route-topology-en.png)](images/editor/point-set-route-topology-en.png)
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Emit from a shape in five minutes](point-sets.md)
+{: .doc-card-title}
+
+Open the CpuMeshSurface sample, look at the points in the Point Set viewer, and spawn particles on a sphere that fly out along its normals.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Four routes](point-sets.md#what-a-point-set-is)
+{: .doc-card-title}
+
+Attribute → Emission, → Field, → Topology, and Field → Topology: the same points drive spawning, forces and ribbons. Samples CpuPointSetField, CpuPointSetTopology and CpuPointSetFieldTopology.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Engine and skeletal meshes](point-sets.md#use-engine-meshes)
+{: .doc-card-title}
+
+Sample a game mesh, or a character's skinned mesh as it animates: pick bones or bone groups, follow morphs, and weight the surface.
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## World Field kinds: combine, formulas, lines and moving air
+
+The World Field graph now builds Fields of its own, read by the effect that has them with the same **World Field** outputs (Influence, Force, Direction…). **Composite Field** adds, masks, blends or picks between Fields; **Procedural Field** is curl noise, a gradient or a radial push with no edge; **Derived Field** clings to the effect's own particle ribbons or topology lines; **Simulation Field** is air that moves by itself, so a push rolls up into swirls and vortex rings. CPU and GPU particles read them in Unity, Unreal Engine and Godot.
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Field kinds](fields.md#field-kinds-combine-formulas-lines-and-moving-air)
+{: .doc-card-title}
+
+What each kind does, how to chain Composites, and the limits of the Simulation grid.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Samples to start from](fields.md#field-kinds-combine-formulas-lines-and-moving-air)
+{: .doc-card-title}
+
+FieldNoiseSphere (turbulence inside a ball), FieldVortexPuff (a puff of air that becomes a vortex ring) and FieldWebLines (particles that cling to lines).
+{: .doc-card-desc}
+
+</div>
+</div>
+
 ## Create Effects (Artists & Designers)
 
 <div class="doc-card-grid" markdown="1">

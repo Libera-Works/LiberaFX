@@ -104,9 +104,17 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
 
     public static PointSetTable Extract(GraphSnapshot root)
     {
-        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return Empty;
+        var derived = WorldFieldTable.DerivedTopologies(root);
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
+        {
+            if (derived.Count == 0) return Empty;
+            graph = new GraphSnapshot([], []);
+        }
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var sets = new List<PointSetDefinition>();
+        // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
+        foreach (var (hiddenName, hiddenTopology, tag) in derived)
+            sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
             var name = Text(output).Trim();
@@ -114,7 +122,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (sets.Any(set => set.Name == name))
                 throw new InvalidDataException($"Two Point Set Outputs are named '{name}'. Point Set names must be unique.");
             var (model, weighting) = Source(graph, output.Id)
-                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model or Particle Points to its Source input.");
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
             var tags = GraphLayers.ReadTags(output);

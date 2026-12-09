@@ -183,6 +183,12 @@ public:
         std::size_t capacity, std::size_t& written) const noexcept;
     std::size_t pendingEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
+    // Live particles an ending scope waits for: all but Direct Draw items (persistent systems), which
+    // exist while their scope does and never hold its end.
+    std::size_t drainCount() const noexcept;
+    // Whether live particles keep an auto-ending (idle) scope running: any non-persistent live particle,
+    // or, in a scope of Direct Draws only, any live item (it lasts until stopped).
+    bool holdsIdle() const noexcept;
     std::size_t reservedCapacity() const noexcept;
     bool canEmit() const noexcept;
     bool hasPendingRoutes() const noexcept;

@@ -262,10 +262,74 @@ void linger()
     }
     assert(grid.size() == 0);
 }
+void primitives()
+{
+    // docs/design/field-kinds.md: Primitive Field capsule, shell, growth and delay.
+    const double origin[3] = {0, 0, 0};
+    auto frame = wf::Frame{};
+    // Capsule: a segment along y (half length 3), reach 2. A point at (1, 2.5, 0) is 1 from the segment.
+    auto capsule = publish();
+    capsule.publishShape = wf::PublishShape::Capsule;
+    capsule.extent = {0.5, 3, 0.5};
+    frame.addAttractor(1, capsule, wf::kIdentity, 0);
+    const double side[3] = {1, 2.5, 0}, above[3] = {0, 4.5, 0}, beyond[3] = {0, 5.5, 0};
+    auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, side);
+    assert(near(s.influence, 0.5) && near(s.force[0], -1.5) && near(s.force[1], 0) && near(s.nearest[1], 2.5));
+    s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, above);
+    assert(near(s.influence, 0.25) && near(s.force[1], -0.75)); // 1.5 above the segment's end
+    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, beyond).inside == 0);
+
+    // Shell 1 inside reach 4: only distances 3..4 push, strongest at 3.5.
+    auto shell = publish();
+    shell.radius = 4;
+    shell.shell = 1;
+    frame.clear();
+    frame.addAttractor(1, shell, wf::kIdentity, 0);
+    const double inner[3] = {2, 0, 0}, band[3] = {3.5, 0, 0}, edge[3] = {3.25, 0, 0};
+    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, inner).count == 0);
+    s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, band);
+    assert(near(s.influence, 1) && near(s.force[0], -3));
+    assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, edge).influence, 0.5));
+
+    // Growth and delay: nothing before 0.5 s; then the reach grows from 2 at 4 m/s.
+    auto blast = publish();
+    blast.growth = 4;
+    blast.delay = 0.5;
+    assert(wf::timeScale(blast, 0.4) == 0 && wf::timeScale(blast, 0.5) == 1);
+    assert(near(wf::reachAt(blast, 0.2), 2) && near(wf::reachAt(blast, 1.0), 4));
+    frame.clear();
+    frame.addAttractor(1, blast, wf::kIdentity, 0.4);
+    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
+    frame.addAttractor(1, blast, wf::kIdentity, 1.0);
+    const double three[3] = {3, 0, 0};
+    assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, three).influence, 0.25));
+    // Shrinking to nothing: not published.
+    auto implode = publish();
+    implode.growth = -4;
+    frame.clear();
+    frame.addAttractor(1, implode, wf::kIdentity, 0.6);
+    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
+
+    // GPU pack: the shell is word 19 of the attractor, the radius already grown.
+    frame.clear();
+    auto packed = shell;
+    packed.growth = 1;
+    frame.addAttractor(1, packed, wf::kIdentity, 1);
+    auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
+    definitions[0].excludeSelf = false;
+    definitions[0].gpu = true;
+    const auto *view = frame.bind(&frame, 2, definitions, wf::kIdentity);
+    auto words = std::vector<std::uint32_t>{};
+    wf::pack(*view, words);
+    const auto data = words[wf::kPackHeaderWords + 5];
+    assert(near(asFloat(words[data + 3]), 5) && near(asFloat(words[data + 19]), 1));
+}
+
 } // namespace
 
 int main()
 {
+    primitives();
     timeShapes();
     pushes();
     combine();

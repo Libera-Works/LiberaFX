@@ -1,4 +1,5 @@
 #include "LiberaFxGodotProcedural.h"
+#include "../Render/LiberaFxGodotWorld.h"
 #include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaFxGodotProceduralGpu.h"
 #include "LiberaFxGodotRenderServer.h"
@@ -602,7 +603,7 @@ void ProceduralPackageRenderer::synchronize(bool visible, bool exiting)
     {
         return;
     }
-    const auto world = owner->get_world_3d();
+    const auto world = worldOf(*owner);
     for (auto& scope : impl_->scopes)
     {
         for (auto& draw : scope->draws)

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 328 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 338 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,16 +53,16 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
   - [Rendering (6)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (8)](#family-group-emitters)
-  - [CPU Particles (57)](#family-group-cpu-particles)
+  - [CPU Particles (58)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (5)](#family-group-field)
+  - [Field (9)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Sets (1)](#family-group-point-sets)
+  - [Point Sets (6)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2353,7 +2353,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 <span id="node-ribbondraw"></span>
 #### Ribbon Draw
 
-`RibbonDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
+`RibbonDraw` — Draws a ribbon from a connected point list or position history, or from a named topology (◆ name), with width, tint, facing, single/cross and UV controls. Its look comes from its material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
@@ -3010,17 +3010,28 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel).
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`
+- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
+
+<span id="node-cpuparticleworldfieldcolor"></span>
+#### World Field (Color)
+
+`CpuParticleWorldFieldColor` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel).
+
+- **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
+- **Outputs:** Value `value`: `Color`
+- **Settings and defaults:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
 
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel).
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -3031,7 +3042,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel).
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
@@ -3209,7 +3220,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 `WorldFieldCollectExternal` — Collects the shapes the game registers with a Libera Field Source component (spheres, capsules and boxes, with tags and velocity), each frame. In a World Field node, Distance is the signed distance to the nearest surface (negative inside), Inside is 1 inside a shape, Direction is the surface normal, Nearest Point the surface point, Velocity the shape's velocity, and Force pushes out with Push strength, fading to 0 at Reach outside the surface. Example: a hand component tagged Hand pushes plasma particles away.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Shapes"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3224,7 +3235,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 `WorldFieldCollectFields` — Collects the Fields other Libera effects publish whose tags match, each frame. Combine: Add sums their forces (Influence is the strongest), Strongest keeps only the strongest and Weakest only the weakest, so the result never depends on who published first. Example: every Field tagged Wind together is the world's wind.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"World"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3238,7 +3249,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 `WorldFieldCollectParticles` — Collects the particles of every Libera effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect Graph. Shape Ribbon joins consecutive particles of each system into ribbons (like a trail) for Along and Tangent. With Remember what comes in, the Field remembers each particle that came within Radius of its center (Offset): when and in which order. It forgets a particle that has been outside for Forget after seconds. World Field reads this as Captured and more, and a World Topology graph Source can use the Field by name. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Nearby"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3250,20 +3261,70 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
   - Center (offset) `offset` (`vector3`): `[0, 0, 0]`
   - Forget after (seconds outside) `forget` (`float`): `0.5`
 
-<span id="node-worldfieldpublishattractor"></span>
-#### Publish Field
+<span id="node-worldfieldcomposite"></span>
+#### Composite Field
 
-`WorldFieldPublishAttractor` — Publishes a Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape is a Point or a Box (Box half size, turned with the effect). The push falls from Strength at the core to 0 at Radius outside it. Push: Pull in draws things to the center, Wind blows along Direction, Swirl turns around Direction. Time: Always keeps it, Burst lasts Duration seconds and Fade weakens to 0 over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it passes the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it. Offset moves the core from the effect's origin. Example: an explosion is a Point with negative Strength, Time Burst and engine physics.
+`WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence: Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
+
+- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Composite"`
+  - Operation `operation` (`WorldFieldCompositeOperation`): Add (0) — Options: Add / Multiply (mask) / Blend / Max / Min
+  - Blend `blend` (`float`): `0.5`
+
+<span id="node-worldfieldderived"></span>
+#### Derived Field
+
+`WorldFieldDerived` — A Field read from lines this effect already has. From Ribbon: the chosen CPU particle system of this effect, its particles joined in birth order like a trail. From Topology: the lines of the chosen topology (◆). Within Radius it gives Distance, Direction, Along and Tangent of the nearest line, and a Force that pulls toward it (Direction × Strength × Influence). Only this effect reads it.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Lines"`
+  - From `source` (`WorldFieldDerivedSource`): Ribbon (particles) (0) — Options: Ribbon (particles) / Topology
+  - CPU Particle system `system` (`string`): `""`
+  - Topology `topology` (`string`): `""`
+  - Radius `radius` (`float`): `1`
+  - Strength `strength` (`float`): `1`
+
+<span id="node-worldfieldprocedural"></span>
+#### Procedural Field
+
+`WorldFieldProcedural` — A Field made by a formula of the position, everywhere. Noise: curl noise (it swirls without piling up) whose Influence is a 0–1 noise; Frequency sets the size of its swirls (per metre), Octaves adds detail, Flow speed makes it drift with time and Seed picks another pattern. Gradient: Influence goes from 0 at Offset to 1 at Offset + End, pushing along End by Strength × Influence. Radial: pushes out from Offset (negative Strength pulls in), fading to 0 at Radius by the Falloff power. Procedural Fields have no edge, so mask them with a Primitive Field in a Composite (Multiply).
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Noise"`
+  - Pattern `mode` (`WorldFieldProceduralPattern`): Noise (0) — Options: Noise / Gradient / Radial
+  - Strength `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Frequency (per metre) `frequency` (`float`): `0.5`
+  - Octaves `octaves` (`int`): `2`
+  - Flow speed `speed` (`float`): `0.2`
+  - Seed `seed` (`int`): `0`
+  - End (from Offset) `end` (`vector3`): `[0, 1, 0]`
+  - Radius `radius` (`float`): `5`
+  - Falloff (power) `falloff` (`float`): `1`
+
+<span id="node-worldfieldpublishattractor"></span>
+#### Primitive Field
+
+`WorldFieldPublishAttractor` — Publishes a shape Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape is a Point (a sphere of Radius), a Box (Half size, turned with the effect) or a Capsule (a segment along the effect's Y, half length = Half size Y). The push falls from Strength at the core to 0 at Radius outside it. Push: Pull in draws things to the center, Wind blows along Direction, Swirl turns around Direction. Time: Always keeps it, Burst lasts Duration seconds and Fade weakens to 0 over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it passes the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it. Offset moves the core from the effect's origin. Shell (metres) pushes only in a band that thick just inside the reach, like a shock wave. Growth (m/s) grows the Radius over time (negative shrinks it). Delay (seconds) starts the Field later. Examples: an explosion is a Point with negative Strength, Time Burst and engine physics; implode then explode is a Pull in Field with Time Burst 0.5 s and a second one with negative Strength, Delay 0.5, Growth 20 and Shell 1.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Pull"`
   - Radius `radius` (`float`): `10`
   - Strength `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
-  - Shape `coreShape` (`WorldFieldShape`): Point (0) — Options: Point / Box
-  - Box half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Shape `coreShape` (`WorldFieldShape`): Point (0) — Options: Point / Box / Capsule
+  - Half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Shell (m) `shell` (`float`): `0`
+  - Growth (m/s) `growth` (`float`): `0`
+  - Delay (seconds) `delay` (`float`): `0`
   - Push `forceMode` (`WorldFieldPush`): Pull in (0) — Options: Pull in / Wind / Swirl
   - Direction `direction` (`vector3`): `[1, 0, 0]`
   - Time `timeShape` (`WorldFieldTime`): Always (0) — Options: Always / Burst / Fade
@@ -3281,6 +3342,23 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Scene"`
   - Thickness `thickness` (`float`): `0.5`
+
+<span id="node-worldfieldsimulation"></span>
+#### Simulation Field
+
+`WorldFieldSimulation` — Wind that moves on its own: a grid of cells (Half size around Offset, Cell size) whose velocity the Field wired to Source pushes every frame. The wind is carried along by itself, spreads by Diffusion and fades over Decay seconds (0 keeps it). Fluid also keeps it from piling up, so pushes roll up into swirls and vortex rings. Readers get Velocity, and Force = Velocity × Strength. At most 64 cells along an axis and 32768 in all; it runs on the CPU and GPU particles read the same grid.
+
+- **Inputs:** Source `source`: `Field`
+- **Outputs:** Field `field`: `Field`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Wind"`
+  - Solver `solver` (`WorldFieldSolver`): Velocity (0) — Options: Velocity / Fluid
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Half size `extent` (`vector3`): `[4, 4, 4]`
+  - Cell size (m) `cell` (`float`): `0.5`
+  - Decay (seconds; 0 keeps) `decay` (`float`): `1`
+  - Diffusion (0–1) `diffusion` (`float`): `0.1`
+  - Strength `strength` (`float`): `1`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3316,15 +3394,69 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 <span id="family-group-point-sets"></span>
 ### Point Sets
 
+<span id="node-pointsetenginemesh"></span>
+#### Engine Mesh
+
+`PointSetEngineMesh` — A static mesh of the game engine, by its asset identity (for example /Game/Rocks/SM_Rock.SM_Rock in Unreal). The engine binds the identity to its mesh like a Model Draw's mesh and supplies its vertices and triangles when the effect starts: Position, Normal, Tangent, UV0, UV1 and Color, in metres on Libera axes. Unreal and Unity read meshes without CPU access from the copy they bake in the editor; Godot reads the mesh directly. The editor shows the table once a connected engine sends the mesh.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Mesh asset `mesh` (`string`): `""`
+
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Names a Point Set: the points of the connected Procedural Model and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body".
+`PointSetOutput` — Names a Point Set: the points of the connected source (Procedural Model, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body". Double-click it to see its points and triangles in a table and a 3D view.
 
-- **Inputs:** Model `model`: `Model`
+- **Inputs:** Source `model`: `Model`
 - **Outputs:** Implicit definition port: `PointSetOutput`
 - **Settings and defaults:**
   - Point Set name `name` (`string`): `"Mesh"`
+
+<span id="node-pointsetparticles"></span>
+#### Particle Points
+
+`PointSetParticles` — The live particles of a CPU particle system in this effect, as a Point Set with no triangles: Position, Normal (the direction of travel), Color and UV0 (age 0 to 1, then the particle's random value). Readers see the particles of the previous frame. Example: Particle Points "Sparks" → Point Set Output "Trail", then emit smoke from Trail.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - CPU Particle system `system` (`string`): `""`
+
+<span id="node-pointsetskeletalmesh"></span>
+#### Skeletal Mesh
+
+`PointSetSkeletalMesh` — A skeletal mesh of the game engine that follows its animation (GPU and CPU particles read it the same way). The engine binds the identity like an Engine Mesh, supplies the reference pose with each vertex's four bone weights once, and the bone pose before every step; each read skins the corners it touches, so particles sampled on it ride the animation. Sampling by area uses the reference pose. Unreal reads the Skeletal Mesh Component of the effect's owner, Unity the Skinned Mesh Renderer on the effect's object or its children, Godot the MeshInstance3D with a skeleton bound to the mesh.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Skeletal mesh asset `mesh` (`string`): `""`
+
+<span id="node-pointsettopology"></span>
+#### Topology Points
+
+`PointSetTopology` — The lines of a topology from the Topology graph, as a Point Set: every strip point is a point (Position, Color, Tangent along the line, UV0 = (along the strip 0 to 1, strip index), UV1 = (width, strip index)) and every segment a primitive, so Surface sampling spreads particles evenly along the lines. The topology's Source may be particles, a remembering Field or another Point Set. Readers see the lines of the previous frame. Example: Point Set "Shell" → Topology Source "Shell" → Spatial → Topology Output "Web"; Topology Points "Web" → Point Set Output "Web Lines", then emit sparks from Web Lines.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Topology `topology` (`string`): `""`
+
+<span id="node-pointsetweight"></span>
+#### Point Set Weight
+
+`PointSetWeight` — Makes some points more likely to be picked than others. Each point's weight is the chosen attribute channel mapped from Low (weight 0) to High (weight 1); a triangle weighs its area times the mean weight of its corners. Set Low and High to the same value for a mask: points at or above it emit, the rest do not. Example: Procedural Model → Point Set Weight (Color, R, 0.5, 0.5) → Point Set Output, so only the red part emits. When every weight is 0, the set is picked as if unweighted. Weights use the rest pose of a Skeletal Mesh. Bones (Skeletal Mesh only): the weight is each point's skin weight on the named bones, for example Hand_L*, so particles come from one part of a character.
+
+- **Inputs:** Source `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Settings and defaults:**
+  - Attribute `attribute` (`string`): `"Color"`
+  - Channel `lane` (`string`): `"x"`
+  - Bones (comma separated; Name* matches by prefix) `bones` (`string`): `""`
+  - Low (weight 0) `low` (`float`): `0`
+  - High (weight 1) `high` (`float`): `1`
 
 <span id="family-group-procedural"></span>
 ### Procedural
@@ -3515,7 +3647,7 @@ This reference covers 328 built-in authoring definitions. Some typed variants ar
 <span id="node-topologysource"></span>
 #### Source
 
-`TopologySource` — Points from the Effect Graph: enter the Source name of a Ribbon Point List, Ribbon Point History or CPU particle system there, or the name of a Field that remembers (what it captured). Connect it to a Topology Output; particles and Fields need a Trail, Chain or Radial in between.
+`TopologySource` — Points from the Effect Graph: enter the Source name of a Ribbon Point List, Ribbon Point History, CPU or GPU particle system, the name of a Point Set, or the name of a Field that remembers (what it captured). Connect it to a Topology Output; particles, Point Sets and Fields need a topology operation (Trail, Chain, Radial, Spatial, …) in between.
 
 - **Inputs:** Implicit definition port: `Topology`
 - **Outputs:** Implicit definition port: `Topology`

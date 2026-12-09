@@ -31,7 +31,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 | Node (World Field graph) | Does |
 |---|---|
 | **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
-| **Publish Field** | Puts a Field into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
+| **Primitive Field** | Puts a shape Field (sphere, box or capsule) into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
 | **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
 | **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags and velocity). See [Fields from the game](#fields-from-the-game). |
 
@@ -39,23 +39,49 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 ## Publish a Field
 
-**Publish Field** pushes what reads it: particles that add Force to Velocity, other effects, and (optionally) rigid bodies in the game.
+**Primitive Field** pushes what reads it: particles that add Force to Velocity, other effects, and (optionally) rigid bodies in the game.
 
 | Setting | Does |
 |---|---|
-| **Shape** | **Point**, or **Box** of **Box half size**, turned with the effect. |
+| **Shape** | **Point** (a sphere of Radius), **Box** of **Half size**, or **Capsule** (a segment along the effect's Y, half length = Half size Y). Box and capsule turn with the effect. |
 | **Radius**, **Strength** | The push is **Strength** at the core (the point, or inside the box) and falls to 0 at **Radius** outside it. A negative Strength pushes the other way. |
 | **Push** | **Pull in** draws things to the center, **Wind** blows along **Direction**, **Swirl** turns around Direction. |
 | **Time** | **Always**; **Burst** lasts **Duration** seconds; **Fade** weakens from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
 | **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration every frame. |
 | **Linger** | Seconds the push stays in the air after it passes (0 off). See below. |
 | **Offset** | Moves the core from the effect's origin. |
+| **Shell** | Metres. Pushes only in a band this thick at the outer edge of the reach, strongest in its middle, like a shock wave (0 = the whole reach). |
+| **Growth** | Metres a second the Radius grows (negative shrinks it; at 0 the Field is gone). |
+| **Delay** | Seconds before the Field starts; Time, Growth and Duration count from then. |
 
 Example: an explosion is a Point with a negative Strength, Time **Burst** and engine physics on; a gust is a Box with Push **Wind** and Time **Fade**.
 
-Settings that do nothing for the current choice are greyed out: Box half size needs Box, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
+**Implode, then explode** (sample **FieldImplodeExplode**): one Point pulls in with Time **Burst** for 0.6 s; a second Point with a negative Strength, **Delay** 0.6, **Growth** 12, **Shell** 1.5 and Time **Fade** sends a shock wave out after it.
+
+Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
 **Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that covers more than 32,768 cells does not linger, and a reader sees at most 64 cells (64 m) along each axis.
+
+## Field kinds: combine, formulas, lines and moving air
+
+Besides collecting and publishing, the World Field graph can build Fields of its own. These are read only by the effect that has them (they carry no tags), with the same **World Field** outputs.
+
+| Node | Does |
+|---|---|
+| **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
+| **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
+| **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), or a topology's lines (**Topology**). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). |
+| **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. At most 64 cells along an axis and 32,768 in all. |
+
+A **Primitive Field** is also a Field of the effect: wire its output into a Composite, or read it with a World Field node, without tags.
+
+Typical uses:
+
+- **Turbulence inside a ball**: Noise × a Primitive sphere (Multiply), then + the same sphere (Add) to pull strays back. Sample **FieldNoiseSphere**.
+- **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
+- **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
+
+The Simulation Field is stepped on the CPU; GPU particles read the same grid, and the other kinds run the same formulas on the GPU. See the design notes in [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md).
 
 ## Read a field in particles
 
@@ -68,7 +94,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Distance**, **Direction**, **Nearest Point** | Where the nearest source is. |
 | **Count** | How many sources are within Radius. |
 | **Force** | The combined push of the collected Fields (and the lingering wind). Add it to Velocity to push particles. |
-| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. |
+| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. |
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
@@ -118,7 +144,11 @@ The **World Topology** card builds points and lines from what a World Field coll
 
 - `CpuRibbonGlow.lfxproj`: a blue stream tagged `Libera.Trail` is collected as a ribbon; sparks glow while they are near it.
 - `FieldExplosion.lfxproj`: **Blast** pushes out for 0.15 s (Time **Burst**), pushes the game's rigid bodies once and lingers for 1.5 s. The dust reads every `Libera.Wind` Field through **Air**, so it keeps drifting after the blast.
+- `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
+- `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
+- `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
+- `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
 - `FluidWind.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
 
 Open one with **File → Open** from `Assets/Samples` in the editor package, then open its World Field card.

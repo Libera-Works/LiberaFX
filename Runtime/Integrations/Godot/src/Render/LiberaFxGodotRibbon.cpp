@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaFxGodotWorld.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -450,7 +451,7 @@ auto RibbonRenderer::create(godot::Node3D& scope,
         return false;
     }
     server->instance_set_base(instance->instance_.get(), instance->mesh_->get_rid());
-    auto world = scope.get_world_3d();
+    auto world = worldOf(scope);
     server->instance_set_scenario(instance->instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(instance->instance_.get(), scope.get_global_transform());
@@ -640,7 +641,7 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
         server->instance_set_scenario(instance_.get(), godot::RID{});
         return;
     }
-    auto world = scope.get_world_3d();
+    auto world = worldOf(scope);
     server->instance_set_scenario(instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(instance_.get(), scope.get_global_transform());
@@ -664,7 +665,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         error = "Godot RenderingServer is unavailable.";
         return false;
     }
-    auto world = scope.get_world_3d();
+    auto world = worldOf(scope);
     server->instance_set_scenario(instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
     const auto scopeTransform = scope.get_global_transform();

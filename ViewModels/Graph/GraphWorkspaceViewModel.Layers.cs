@@ -268,7 +268,7 @@ public sealed partial class GraphWorkspaceViewModel
     public IReadOnlyList<string> WorldFieldNames() =>
         // Outside the World Field graph its container in the root snapshot is current; avoid a full snapshot.
         (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
-            .Where(node => node.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal")
+            .Where(node => LiberaFx.Services.Compilation.WorldFieldTable.IsFieldKind(node.Kind.Value))
             .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
                 ? value.GetString()?.Trim() ?? "" : "")
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();

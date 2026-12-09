@@ -38,7 +38,7 @@ internal static class PointSetGpuTests
 
         var graph = Graph();
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 10, "A GPU-only scope reading Point Sets carries CPU package v10.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "A GPU-only scope reading Point Sets carries CPU package v11.");
         var bound = GpuPointSetBinding.Bind(graph, PointSetTable.Extract(graph));
         var program = GpuParticleEditorService.ReadState(bound.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         Require(program.PointSets?.SequenceEqual([ParticleSamples.MeshSurfacePointSet]) == true, "The GPU program gets the scope's Point Set table.");

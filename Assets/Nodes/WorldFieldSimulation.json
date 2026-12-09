@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c53",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldSimulation",
+  "name": "Simulation Field",
+  "displayNameKey": "Editor.Node.WorldFieldSimulation",
+  "descriptionKey": "Field.Help.Simulation",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "source",
+      "name": "Source",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Source"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Wind",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "solver",
+      "name": "Solver",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e23",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Solver"
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.Offset"
+    },
+    {
+      "id": "extent",
+      "name": "Half size",
+      "type": "vector3",
+      "defaultValue": [
+        4,
+        4,
+        4
+      ],
+      "displayNameKey": "Field.Param.BoxHalfSize"
+    },
+    {
+      "id": "cell",
+      "name": "Cell size (m)",
+      "type": "float",
+      "defaultValue": 0.5,
+      "displayNameKey": "Field.Param.Cell"
+    },
+    {
+      "id": "decay",
+      "name": "Decay (seconds; 0 keeps)",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Decay"
+    },
+    {
+      "id": "diffusion",
+      "name": "Diffusion (0-1)",
+      "type": "float",
+      "defaultValue": 0.1,
+      "displayNameKey": "Field.Param.Diffusion"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    }
+  ]
+}

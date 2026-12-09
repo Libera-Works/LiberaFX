@@ -79,6 +79,10 @@ public static class DirectDrawTests
             DirectDrawSchema.Card(TopologyLayer.DrawKind)?.Name == "Direct Ribbon Renderer" &&
             GraphNodeDefinition.Find(TopologyLayer.DrawKind)!.Card(RendererCardContext.CpuParticle)?.Name == "CPU Ribbon Renderer",
             "Renderer definitions name their cards for each place.");
+        // A new CPU Particle's default renderer carries its card name, not the definition name.
+        Require(CpuParticleSchema.CreateChild(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticle").Kind)
+                .Nodes.Any(node => node.Name == "CPU Sprite Renderer"),
+            "A new CPU Particle names its default sprite renderer by its card.");
 
         // Lowering keeps the id and the renderers and adds one particle that never moves.
         var lowered = DirectDrawSchema.Lower(graph);
@@ -138,6 +142,7 @@ public static class DirectDrawTests
         var added = inside.CreateNode(TopologyLayer.DrawKind);
         Require(inside.Nodes.Contains(added) && RenderGraphSchema.IsRenderer(added.Definition.Kind),
             "A Ribbon card can be added inside a Direct Draw.");
+        DirectDrawLifecycleTests.Run();
         Console.WriteLine("Direct Draw tests passed.");
     }
 

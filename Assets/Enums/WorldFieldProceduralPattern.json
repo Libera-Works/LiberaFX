@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldProceduralPattern",
+  "values": [
+    {
+      "value": 0,
+      "name": "Noise",
+      "displayNameKey": "Field.Pattern.Noise"
+    },
+    {
+      "value": 1,
+      "name": "Gradient",
+      "displayNameKey": "Field.Pattern.Gradient"
+    },
+    {
+      "value": 2,
+      "name": "Radial",
+      "displayNameKey": "Field.Pattern.Radial"
+    }
+  ]
+}

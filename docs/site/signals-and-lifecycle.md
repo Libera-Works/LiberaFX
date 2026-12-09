@@ -92,7 +92,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 | The game or editor stops it (`Stop`, `ForceTerminate`, the preview's Stop) | Immediate. | No |
 
 * **Life Time** goes directly inside a Spawnable Group, at most one per group. Its seconds are read once when the instance starts. Without it, the instance runs until something else ends it. The effect root has no Life Time.
-* **End automatically when idle** is in **Effect settings** (the gear at the top right of the root Effect Graph). Turn it off for a "launcher" effect that sits idle waiting for game signals. An effect whose root keeps emitting never runs out of work, so it does not end by itself.
+* **End automatically when idle** is in **Effect settings** (the gear at the top right of the root Effect Graph). Turn it off for a "launcher" effect that sits idle waiting for game signals. An effect whose root keeps emitting never runs out of work, so it does not end by itself. A [Direct Draw](direct-draw.md) is not work: it is drawn until its scope ends and never holds the end back.
 * **On Destroy** goes directly in the root, at most one. It fires after the root has ended naturally and every instance and waiting job has finished.
 * **Owner Destroy (request)** goes directly inside a Spawnable Group. It fires once when the owner (the parent) ends naturally or is ended on purpose. It does not stop the instance: use it to start a fade-out, enter End, or wire **Force Current** if the instance should stop at once.
 * The End phase does not end anything. Combine Enter End with Life Time or Force Current when the effect should actually go away.

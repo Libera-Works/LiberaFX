@@ -1,12 +1,12 @@
 LIBERA RUNTIME FOR UNREAL - SOURCE INTEGRATION
 
 Prepared/shared simulation
-  Sprite editor sequences/compositions can be applied to CPU/GPU Particle.
-  Source texture dimensions must match the authored cells. CPU Sprite materials
-  still expose Texture and AtlasRect; updated GPU billboards read their prepared
-  timeline buffer on the GPU. Visible parts add geometry, not simulation
-  instances. Particle age includes effect time scale. CPU render metadata 4,
-  GPU executable payload 4 / renderer bindings 2 require matching new sources.
+  Sprite editor sequences/compositions can be applied to CPU/GPU Sprite
+  renderers. Source texture dimensions must match the authored cells. The
+  renderer writes the current/next cell rects and blend into per-instance
+  custom data; the sprite material reads them. Visible parts add quad
+  instances, not simulation instances. Particle age includes effect time scale.
+  Use matching compiler, Core and plugin sources.
   The GPU asset serializes and validates its timeline for standalone playback.
   The package host defaults to capacity 256 per package/options pool and four
   preparation workers. These are runtime defaults, not separate author-facing
@@ -19,7 +19,7 @@ Scope
   Engine-independent CPU bytecode evaluation, project-native nodes, bound values
   and parameters, explicit game-thread signals, and live editor communication.
   Spawnable playback creates bound mesh/sprite renderers and delegates GPU
-  compute/billboards to the separate LiberaGpuRuntime module.
+  compute and GPU sprite/model instances to the separate LiberaGpuRuntime module.
   Source targets UE 5.7 and later. UHT and the Win64 Development Editor build
   succeeded using the local UE 5.7.4 SDK and MyProject28 linked installation.
   Engine task/render snapshot and independent recorder automation passed locally.
@@ -194,6 +194,9 @@ Import and use
   manages the internal `ULiberaSpawnableComponent`, which authors should not add
   separately. Assign required project-local resource bindings as needed;
   `.lfxp` contains compiled effect data, not copies of engine assets.
+  ULiberaFieldSourceComponent and ULiberaFieldReceiverComponent exchange World
+  Field data with the game (docs/site/fields.md). Engine Mesh and Skeletal Mesh
+  Point Sets are supplied by the engine at playback (docs/site/point-sets.md).
 Package asset inspector
   Open the imported `.lfxp` package in the Content Browser. Under LIBERA FX
   Resource Overrides, choose a Static Mesh, Texture2D or Material for a key
@@ -205,7 +208,7 @@ Package asset inspector
   priority; clear a conflicting component binding to use the package's choice.
   Clearing the asset picker restores normal lookup. A replacement must still
   satisfy runtime checks (e.g. mesh slots, material parameter locators and
-  sprite atlas material contract). The editor validates identity and asset
+  instanced static mesh usage for sprite materials). The editor validates identity and asset
   class before recording a change. Overrides are serialized as asset references
   for cooking. Reimport does not overwrite them or change the source project
   link. If export changes a key, refresh the list and clear the old override
@@ -245,10 +248,14 @@ Effect package playback
   and texture bindings match exactly and the materials support Instanced Static
   Mesh usage. The batch is one instanced scene primitive, not a claim that one
   proxy alone reduces draw calls. CPU Sprite emitters use one instanced native
-  primitive each and preserve per-particle RGBA as four instance custom floats.
+  primitive each; per-instance custom data carries the Render Graph colour
+  (0-3) and the sprite system channels (4-19).
   Mesh/material/texture assets remain engine-native.
-  CPU particle billboards require EffectCameraOverride or a current player
-  camera; fail playback explicitly if neither exists. The native descriptor
+  A Direct Draw (one sprite, model or ribbon card) is compiled to a one-particle
+  CPU particle; it has no lifetime of its own, ends with its scope and never
+  keeps the effect from ending.
+  CPU Sprite Render Graphs use EffectCameraOverride, else the first player
+  camera, else (editor worlds) the active level viewport. The native descriptor
   implementation is verified against the public Scene APIs in UE 5.7.4;
   other engine versions still require their own build/automation validation.
   GetRenderObjectCount reports logical render objects;
@@ -281,9 +288,12 @@ Effect package playback
   Shared meshes/materials are never modified. Ordinary Draw dynamic material
   instances are allocated once per Draw scope, not per frame. Exposed material identities,
   associations and texture overrides are validated before playback.
-  Sprites use the engine Plane mesh and a bound builtin:sprite material (or
-  explicit material override) exposing Texture and AtlasRect. Tint/Color are
-  used only when exposed. Frame -1 with playing enabled follows scope-local time.
+  Sprites (CPU, GPU and Direct Draw) are unit quad instances drawn with their
+  material; a renderer takes no texture directly. See CPU particle Sprite
+  billboards below.
+  When the package has an Owner Matrix input, the component writes it every
+  frame from the owning actor's root component. An unconnected Draw or Emitter Matrix is the world
+  origin; wire Owner Matrix to follow the actor. SetOwnerMatrix overrides it.
   Missing/wrong-typed assets, unsupported inputs/material parameters and invalid
   manifests reject playback with LastError instead of a partial visual fallback.
   Executable GPU manifests are required for GPU playback; packages without one
@@ -291,7 +301,13 @@ Effect package playback
   GPU runtime, particle buffers, spawn cursor and seed. GPU ticking
   uses effect-scaled local elapsed time and is driven only by the Spawnable
   owner. GpuSpawnPerSecond controls
-  emission; GPU emitter position follows the owning actor's root transform.
+  emission; GPU emitters are placed by their Emitter Matrix, not implicitly
+  at the actor.
+  GPU Sprite and GPU Model Renderers run their Render Graph on the GPU and
+  write instances of the built-in quad (sprite material) or the engine model
+  (its own or connected materials) into an ISM primitive's GPU Scene
+  instances, without readback. Model renderers send the Render Graph colour as
+  PerInstanceCustomData 0-3.
   Scope Stop terminates its particles; queued GPU work retains shared render
   state until the render thread has consumed it.
   At most 16 emitters/scope, 128 templates, 4096 active mesh objects and 256 MiB
@@ -466,8 +482,9 @@ Profiling and native feedback
   and -tracefile=<absolute-path>. Reproduce the effect across multiple game
   frames on a graphics RHI and open the trace in Unreal Insights. On UE 5.7,
   set r.RDG.Events 2 to include nested scopes, or 3 for pass labels containing
-  the owning runtime path and interpreter kernel ID. Look for LiberaGpu.Simulate
-  and LiberaGpu.Billboards on a GPU track. LiberaGpu_SubmitFrame,
+  the owning runtime path and interpreter kernel ID. Look for LiberaGpu.Simulate,
+  LiberaGpu.RenderGraph and LiberaGpu.RendererInstances (GPU sprites and
+  models) on a GPU track. LiberaGpu_SubmitFrame,
   LiberaGpu_SetDrawTransform (validation and rebasing) and
   LiberaGpu_ApplyDrawTransform (render-thread handoff) are CPU scopes, not GPU
   timings. Compare the same emitter, camera and spawn settings with and without
@@ -554,36 +571,30 @@ CPU particle Sprite billboards
   CPU packages use LFXP format 4/package 12 with `cpuParticleVersion: 1`.
   Template CPU systems or nested Spawnables use format 5/package 13.
   Play through the `ULiberaEffectComponent` package path; its internal helper owns one instanced native primitive per
-  emitter and dynamic scope, not an instanced mesh component. Resolve each texture through
-  AssetBindings or package resource overrides, or use `builtin:white`.
+  emitter and dynamic scope, not an instanced mesh component. Each live particle
+  (and each visible composition part) is one instance of the plugin's unit quad.
 
-  Bind a Translucent material as `builtin:cpu-particle-alpha`, or an Additive
-  material as `builtin:cpu-particle-additive` for the legacy default sprite path.
-  Procedural Material uses the bundled v4 Particle master materials directly.
-  Connect EngineMaterial to select an external CPU material explicitly.
-  Use Unlit, Two Sided and Used with Instanced Static Meshes. Use a texture
-  parameter named `Texture` at TexCoord 0. Multiply texture RGB by Vertex Color
-  RGB into Emissive and texture alpha by Vertex Color alpha into Opacity.
-  Render Graph sprites are a per-view dynamic mesh: UV0 is the sprite UV (atlas
-  applied), Vertex Color is the LDR particle colour, UV1.x is the particle index
-  and UV2/UV3 carry linear HDR colour (RG, BA). A material that also multiplies
-  PerInstanceCustomData 0–3 must give those nodes a white/1 default value, which
-  the dynamic mesh then uses. Ordinary sprite Tint is not per-instance color.
-
-  Legacy CPU Flipbook has been removed. Procedural Material's FlipbookUV
-  evaluates per particle in the same batch. Sprite editor sequence/composition
-  materials still use AtlasRect (default 0,0,1,1) for their authored cells.
+  Sprites draw only through a material (docs/design/sprite-materials.md):
+  - No material connected: the built-in `builtin:default-sprite-alpha` or
+    `builtin:default-sprite-additive` (plugin Content M_LiberaSprite_Alpha /
+    M_LiberaSprite_Additive). A binding of that identity replaces it.
+  - Procedural Material: the plugin's generated sprite master material.
+  - Engine Material: exactly one slot, with Used with Instanced Static Meshes.
+    Read the colour with MF_LiberaColor and the flipbook (current/next cell,
+    blend, phase, frame position, age) with MF_LiberaFlipbook. Bind the
+    textures it uses as material texture parameters.
+  Per-instance custom data channels 0-31 are reserved for the system: 0-3 the
+  Render Graph colour, 4-19 the cell rects, blend, frame position/count, phase,
+  age, normalized age, lifetime and random. A material that reads nothing
+  shows its whole texture. Legacy CPU Flipbook has been removed.
   Shared material attributes use an additive 96-byte ABI; the 80-byte particle
   snapshot is unchanged. See source SDK docs/particle-material.md.
 
   Every CPU Sprite draw carries a mandatory compiled Render Graph
-  (`renderGraph`, LFRG). Native snapshots are captured on the game thread; the
-  scene proxy evaluates the Render Graph once per view, so every player camera,
-  split-screen view, scene capture and editor viewport gets its own
-  orientation, position, size and colour. No player camera is required.
+  (`renderGraph`, LFRG). It is evaluated on the game thread for the render
+  camera described above (identity view when there is none).
   `drawScale` multiplies effect-local position and XY size. Transparent sorting
-  is by emitter, not by particle. The private Ribbon-shared Sprite scene still
-  uses the effect camera override or first player camera.
+  is by emitter, not by particle.
 
   Blueprint/C++ callers use `ULiberaEffectComponent`'s `PopCpuParticleEvent` on the game
   thread until `hasEvent` is false. Kind 1 is Property and kind 2 is Signal;
@@ -661,5 +672,5 @@ is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
 Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
 80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
-and engine adapters together, and re-export generated Unity compute artifacts.
+and engine adapters together, and re-export packages.
 See docs/particle-material.md in the source repository for contracts and evidence.

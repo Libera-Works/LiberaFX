@@ -1,6 +1,7 @@
 extends RefCounted
 ## Protocol-3 package receiver. The supplied player is exclusively reserved for preview.
 
+const ResourceAdapter := preload("liberafx_resource_adapter.gd")
 const HEADER_BYTES := 48
 const MAX_SIGNAL_BYTES := 65536
 const MAX_SIGNAL_REQUESTS := 32
@@ -139,7 +140,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		# The dedicated preview player is paused between explicit editor ticks.
 		# Re-evaluate the current time and refresh render adapters without advancing.
 		if int(_player.call("advance", 0.0)) != 0:
-			return _fail("Godot could not refresh the paused parameter delta.", ERR_FAILED)
+			return _fail("Godot could not refresh the paused parameter delta.", FAILED)
 		_sequence = sequence
 		return {"result": 0, "resync": false, "sequence": sequence}
 	if sequence < _sequence:
@@ -158,6 +159,12 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			return _fail("Preview player was replaced externally.", ERR_BUSY)
 		if _generation < 0 and _player.call("is_playing"):
 			return _fail("Preview player is no longer idle.", ERR_BUSY)
+		# The package's res:// meshes, textures and materials: bindings change only on an idle player.
+		var resources := ResourceAdapter.resolve_package_resources(package)
+		if not resources.is_empty():
+			if _player.call("is_playing"):
+				_player.call("stop")
+			ResourceAdapter.bind_resources(_player, resources)
 		var result: int = _player.call("play_package", package, -1.0)
 		if result != 0:
 			return _fail("Godot rejected the preview package (result %d): %s" % [

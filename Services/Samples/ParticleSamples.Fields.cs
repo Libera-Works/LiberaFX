@@ -30,7 +30,7 @@ public static partial class ParticleSamples
                 [.75, .65, .5, .9], 6, .1, .96, glowFromCapture: false),
             ("capacity", "int", 512), ("burst", "int", 360), ("rate", "float", 0d));
         Material(root, dust);
-        root.Comment("FieldExplosion · Publish Field (burst, physics, Linger) → World Field\n" +
+        root.Comment("FieldExplosion · Primitive Field (burst, physics, Linger) → World Field\n" +
             "The World Field graph's Blast pushes out from the center (Strength -50) for 0.15 s. It also pushes the game's rigid bodies once (Also push engine physics) " +
             "and leaves its push in the air for 1.5 s (Linger), so the dust, which reads every Libera.Wind Field through Air, keeps drifting after the blast. " +
             "Other effects that read Libera.Wind are blown too.\nPreview: 60 FPS, frames 0–300.\n" +
@@ -40,6 +40,38 @@ public static partial class ParticleSamples
         fields.Add("WorldFieldPublishAttractor", ExplosionBlast, ("fieldName", "string", ExplosionBlast), ("radius", "float", 6d),
             ("strength", "float", -50d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 1),
             ("duration", "float", .15), ("physics", "bool", true), ("linger", "float", 1.5));
+        fields.Add("WorldFieldCollectFields", ExplosionAir, ("fieldName", "string", ExplosionAir), ("excludeSelf", "bool", false));
+        return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
+    }
+
+    // Implode, then explode (docs/design/field-kinds.md, Primitive Field): Gather pulls the dust on a 4 m sphere
+    // in for 0.6 s; then Shock, a shell 1.5 m thick that starts at 0.5 m and grows 12 m/s, blows it back out and
+    // fades over 0.6 s. The dust reads both through Air (every Libera.Wind Field).
+    public const string ImplodeGather = "Gather";
+    public const string ImplodeShock = "Shock";
+
+    private static GraphSnapshot FieldImplodeExplode()
+    {
+        var root = new Builder();
+        var dust = root.AddChild("CpuParticle", "Dust", Drifting(ExplosionAir, "On a 4 m sphere", [4, 4, 4], [0, 0, 0],
+                [.85, .7, 1, .9], 6, .08, .95, glowFromCapture: false),
+            ("capacity", "int", 512), ("burst", "int", 400), ("rate", "float", 0d));
+        Material(root, dust);
+        root.Comment("FieldImplodeExplode · Primitive Field (Delay, Growth, Shell) → World Field\n" +
+            "Gather pulls the dust toward the center for 0.6 s (Time Burst). Shock waits 0.6 s (Delay), then a 1.5 m shell (Shell) grows from 0.5 m at 12 m/s (Growth) " +
+            "and pushes outward (Strength -80) as it fades over 0.6 s, so the dust first falls in and then is thrown out by the shock wave. " +
+            "It also pushes the game's rigid bodies and leaves its push in the air for 1 s (Linger).\nPreview: 60 FPS, frames 0–180.\n" +
+            "Gather は 0.6 秒だけ砂ぼこりを中心へ引き寄せます（時間: 一瞬）。Shock は 0.6 秒待ってから（Delay）、厚さ 1.5 m の殻（Shell）が 0.5 m から毎秒 12 m で広がり（Growth）、" +
+            "0.6 秒かけて弱まりながら外へ押します（強さ -80）。砂ぼこりは一度吸い込まれてから、衝撃波で外へ飛ばされます。");
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldPublishAttractor", ImplodeGather, ("fieldName", "string", ImplodeGather), ("radius", "float", 6d),
+            ("strength", "float", 40d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 1),
+            ("duration", "float", .6));
+        fields.Add("WorldFieldPublishAttractor", ImplodeShock, ("fieldName", "string", ImplodeShock), ("radius", "float", .5),
+            ("strength", "float", -80d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 2),
+            ("duration", "float", .6), ("delay", "float", .6), ("growth", "float", 12d), ("shell", "float", 1.5),
+            ("physics", "bool", true), ("linger", "float", 1d));
         fields.Add("WorldFieldCollectFields", ExplosionAir, ("fieldName", "string", ExplosionAir), ("excludeSelf", "bool", false));
         return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
     }
@@ -65,7 +97,7 @@ public static partial class ParticleSamples
             }, GpuParticleEditorService.Json)));
         root.Comment("FluidWind · World Field → Fluid 2D World force\n" +
             "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Fluid settings → World Field forces), " +
-            "so it rises and leans to the right. Wind other effects leave in the air (Publish Field → Linger, as in FieldExplosion) blows it too.\n" +
+            "so it rises and leans to the right. Wind other effects leave in the air (Primitive Field → Linger, as in FieldExplosion) blows it too.\n" +
             "Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
             "Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。");
         var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var fieldLayer);

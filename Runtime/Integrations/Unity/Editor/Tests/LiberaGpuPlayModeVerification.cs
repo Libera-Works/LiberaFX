@@ -264,7 +264,7 @@ namespace LiberaFx.Unity.Editor
                             SystemInfo.supportsAsyncCompute, "Selected verification needs real async readback and fences");
                         emitter = new GameObject("GPU selected-frame verification") {layer = 8};
                         runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
-                        runtime.Configure(blueProgram, material, bindings);
+                        runtime.Configure(blueProgram, null, bindings); // the built-in default sprite
                         PrivateCall("BeginSelectedVerification");
                         selectedBefore = PrivateField("selectedFrame");
                         Require(HostState<ulong>(selectedBefore, "generation") != 0 &&

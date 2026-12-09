@@ -107,7 +107,8 @@ public sealed record Fluid3DResource(string Id, string Format, uint Width, uint 
 
 public static class Fluid3DCompiler
 {
-    public const uint MaximumCells = 4_194_304;
+    // The 256 MiB owned-buffer budget at 144 bytes per cell (nine Float4 fields, Published doubled).
+    public const uint MaximumCells = 256u * 1024 * 1024 / 144; // 1,864,135
     public const int MaximumForceNodes = 8;
     public const int MaximumWorldForces = FluidWorldForces.Maximum;
     // Nodes buffer: four float4 per force node, then one float4 per World force.

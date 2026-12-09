@@ -47,6 +47,67 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 </div>
 </div>
 
+## Point Set：どんな形からでも出す
+
+**Point Set** は、形を名前付きの点の集まりにして、どのグラフからも使えるようにします。パーティクルを表面から生み、World Field で集め、Topology で線につなげます。**Attribute Graph** で、**Procedural Model**、エンジンの **スタティックメッシュ** や **スキンメッシュ**（ボーン・ボーングループ・モーフも）、CPU パーティクルの今の粒（**パーティクルの点**）、Topology の線（**Topology Points**）から作り、**Point Set Output** で名前を付けます。点は Position・Normal・Tangent・UV0・UV1・Color を持ち、メッシュは三角形も持つので、面積どおりに、または塗った **重み** どおりに均等に出せます。
+
+[![Point Set の経路：Attribute Graph から Emission・World Field・Topology へ](../images/editor/point-set-route-topology-ja.png)](../images/editor/point-set-route-topology-ja.png)
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[5 分で形からパーティクルを出す](point-sets.md)
+{: .doc-card-title}
+
+CpuMeshSurface サンプルを開き、Point Set ビューアで点を確かめ、球の表面から法線の向きへパーティクルを飛ばします。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[4 つの経路](point-sets.md)
+{: .doc-card-title}
+
+Attribute → Emission、→ Field、→ Topology、Field → Topology。同じ点で、生成・力・リボンを動かします。サンプルは CpuPointSetField・CpuPointSetTopology・CpuPointSetFieldTopology。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[エンジンのメッシュとスキンメッシュ](point-sets.md)
+{: .doc-card-title}
+
+ゲームのメッシュや、アニメーションするキャラクターのスキンメッシュから出します。ボーンやボーングループを選び、モーフに追従し、表面に重みを付けられます。
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## World Field の種類：合成・式・線・動く空気
+
+World Field グラフの中で Field そのものを作れるようになりました。持っているエフェクトが、いつもの **World Field** の出力（影響度・力・方向など）で読みます。**Composite Field** は Field を足す・マスクする・混ぜる・強い方を選ぶ。**Procedural Field** は端のないカールノイズ・グラデーション・放射状の押し出し。**Derived Field** はエフェクト自身のパーティクルのリボンや Topology の線にまとわりつく Field。**Simulation Field** は自分で動く空気で、押すと渦や渦輪になります。CPU パーティクルと GPU パーティクルが、Unity・Unreal Engine・Godot で読めます。
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Field の種類](fields.md)
+{: .doc-card-title}
+
+それぞれの種類のはたらき、Composite のつなぎ方、Simulation の格子の上限。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[最初に開くサンプル](fields.md)
+{: .doc-card-title}
+
+FieldNoiseSphere（球の中の乱流）、FieldVortexPuff（渦輪になる空気のひと吹き）、FieldWebLines（線にまとわりつくパーティクル）。
+{: .doc-card-desc}
+
+</div>
+</div>
+
 ## エフェクトを作る（アーティスト・デザイナー向け）
 
 <div class="doc-card-grid" markdown="1">

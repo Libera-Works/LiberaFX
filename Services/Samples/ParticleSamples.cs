@@ -14,7 +14,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
@@ -29,7 +29,11 @@ public static partial class ParticleSamples
         if (name == "CpuTopologyRibbons") return TopologyRibbons();
         if (name == "AkiraField") return AkiraField();
         if (name == "FieldExplosion") return FieldExplosion();
+        if (name == "FieldImplodeExplode") return FieldImplodeExplode();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
+        if (name == "FieldNoiseSphere") return FieldNoiseSphere();
+        if (name == "FieldVortexPuff") return FieldVortexPuff();
+        if (name == "FieldWebLines") return FieldWebLines();
         if (name == "FluidWind") return FluidWind();
         if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointSetTopology") return PointSetTopology();
@@ -189,14 +193,16 @@ public static partial class ParticleSamples
     // Attribute → Topology → particles (#103): the sphere's points (Point Set "Shell") are joined to their nearest
     // neighbours by a Spatial rule (topology "Web", drawn by a Ribbon Draw); Topology Points turn those lines back
     // into a Point Set ("Web Lines"), and the sparks are born evenly along them.
-    private static GraphSnapshot PointSetTopology()
+    // more: FieldWebLines adds its dust and its own guide in place of this guide.
+    private static GraphSnapshot PointSetTopology(Action<Builder>? more = null)
     {
         var root = new Builder();
         root.System(false, 0, 120, 1.2, [.55, .85, 1, 1], pointSet: PointSetTopologyLines, name: "Sparks", size: .06);
         root.Add("RibbonDraw", PointSetTopologyName, (TopologyLayer.DrawParameter, "string", PointSetTopologyName),
             ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .02d),
             ("tint", "vector4", new[] { .35, .6, 1, .8 }));
-        root.Comment("CpuPointSetTopology · Attribute Graph → Topology → CPU particles\n" +
+        if (more is not null) more(root);
+        else root.Comment("CpuPointSetTopology · Attribute Graph → Topology → CPU particles\n" +
             "The Attribute Graph names a procedural sphere as the Point Set Shell. The Topology graph joins each Shell point to its nearest neighbours (Spatial) as the topology Web, which the Ribbon Draw draws. Topology Points turn Web back into the Point Set Web Lines, and the sparks are born evenly along those lines.\n" +
             "Attribute Graph の球を Point Set「Shell」にします。Topology グラフが Shell の各点を近い点とつなぎ（Spatial）、トポロジー「Web」として Ribbon Draw が描きます。Topology Points が Web を Point Set「Web Lines」に戻し、火花はその線に沿って均等に生まれます。");
         var attributes = new Builder();

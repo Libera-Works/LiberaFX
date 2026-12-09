@@ -72,7 +72,7 @@ Each point's width and color come from the topology (for particles, from their s
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
 
-The **Draw Matrix** input moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of a Direct Ribbon Renderer's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
+The **Draw Matrix** input places a ribbon wired to a Point List or History (its points are in the matrix's space), moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of a Direct Ribbon Renderer's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
 
 ## Ribbons of GPU particles
 

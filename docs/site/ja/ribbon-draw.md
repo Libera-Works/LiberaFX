@@ -72,7 +72,7 @@ title: リボン描画
 
 幅は全幅で、位置と同じ単位です。色はリニアの RGBA です。
 
-**描画行列** 入力は、◆ トポロジーのリボンを、元のパーティクルシステム自身の描画行列の上からさらに動かします。Direct Ribbon Renderer では Render Graph のコンテキストになります。つながないとワールド原点です。[エフェクトをワールドに置く](authoring.md#world-placement)を参照してください。
+**描画行列** 入力は、Point List や History につないだリボンを置く位置を決め（点はその行列の空間にあります）、◆ トポロジーのリボンを元のパーティクルシステム自身の描画行列の上からさらに動かします。Direct Ribbon Renderer では Render Graph のコンテキストになります。つながないとワールド原点です。[エフェクトをワールドに置く](authoring.md#world-placement)を参照してください。
 
 <a id="ribbons-of-gpu-particles"></a>
 ## GPU パーティクルのリボン

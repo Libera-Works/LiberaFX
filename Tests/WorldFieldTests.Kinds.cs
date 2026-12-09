@@ -1,0 +1,201 @@
+using System.Runtime.InteropServices;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+
+namespace LiberaFx.Tests;
+
+// Field kinds (docs/design/field-kinds.md): Composite, Procedural, Derived and Simulation Fields — how the
+// Field Graph reads them (wires, chains, errors) and what particles read from them in the native runtime.
+internal static partial class WorldFieldTests
+{
+    public static void Kinds()
+    {
+        foreach (var kind in new[] { "WorldFieldComposite", "WorldFieldProcedural", "WorldFieldDerived", "WorldFieldSimulation" })
+            Require(Definition(kind).Layers.SequenceEqual(["field"]) && Definition(kind).OutputPorts!.Single().PortType == "Field" &&
+                Definition(kind).Parameters.All(item => item.DisplayNameKey is not null), $"{kind} lives in the Field Graph with a Field output.");
+        Require(Definition("WorldFieldPublishAttractor").OutputPorts!.Single().Id == "field", "Primitive Field has a Field output to wire.");
+        Require(LiberaTag.Error("_libera.derived.d0") is not null && LiberaTag.Error("_liberaX") is null, "Authors cannot choose internal tags.");
+
+        // Composite chains through A flatten into one row: ((Ball + Push) masked by Ball).
+        var ball = Kind("WorldFieldPublishAttractor", "Ball", ("radius", 2d), ("strength", 3d));
+        var push = Kind("WorldFieldProcedural", "Push", ("mode", 2d), ("radius", 4d), ("strength", 4d));
+        var mix = Kind("WorldFieldComposite", "Mix", ("operation", 0d));
+        var masked = Kind("WorldFieldComposite", "Masked", ("operation", 1d));
+        var graph = Fields([ball, push, mix, masked], Wire(ball, mix, "a"), Wire(push, mix, "b"), Wire(mix, masked, "a"), Wire(ball, masked, "b"));
+        var table = WorldFieldTable.Extract(graph);
+        var maskedRow = table.Fields[table.Find("Masked")].Composite!;
+        Require(maskedRow.First == table.Find("Ball") && maskedRow.Steps.Count == 2 &&
+            maskedRow.Steps[0] == new WorldFieldCompositeStep(WorldFieldCompositeOperation.Add, table.Find("Push"), -1, .5) &&
+            maskedRow.Steps[1].Operation == WorldFieldCompositeOperation.Multiply && maskedRow.Steps[1].B == table.Find("Ball"),
+            "A Composite chained through A flattens into first + folds.");
+        var radial = table.Fields[table.Find("Push")].Procedural!;
+        Require(radial.Pattern == WorldFieldPattern.Radial && table.Fields[table.Find("Push")].Radius == 4 && radial.Octaves == 2, "Procedural Field reads its pattern.");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix], Wire(ball, mix, "a"))), "needs a Field wired to B");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix, masked], Wire(ball, mix, "a"), Wire(push, mix, "b"), Wire(ball, masked, "a"), Wire(mix, masked, "b"))),
+            "Chain Composites through A");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix], Wire(ball, mix, "a"), Wire(push, mix, "b"), Wire(push, mix, "weight"))), "Weight is used only by Blend");
+        var loopA = Kind("WorldFieldComposite", "LoopA");
+        var loopB = Kind("WorldFieldComposite", "LoopB");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, loopA, loopB], Wire(loopB, loopA, "a"), Wire(ball, loopA, "b"), Wire(loopA, loopB, "a"), Wire(ball, loopB, "b"))),
+            "feeds back into itself");
+        Expect(() => WorldFieldTable.Extract(Fields([Kind("WorldFieldProcedural", "N", ("octaves", 9d))])), "Octaves must be a whole number from 1 to 8");
+        Expect(() => WorldFieldTable.Extract(Fields([Kind("WorldFieldProcedural", "G", ("mode", 1d), ("end", new[] { 0d, 0, 0 }))])), "End must not be zero");
+        Expect(() => WorldFieldTable.Extract(Fields([Kind("WorldFieldSimulation", "S", ("extent", new[] { 20d, 20, 20 }), ("cell", .5))])), "at most 64 along an axis");
+        var simA = Kind("WorldFieldSimulation", "SimA");
+        var simB = Kind("WorldFieldSimulation", "SimB");
+        Expect(() => WorldFieldTable.Extract(Fields([simA, simB], Wire(simA, simB, "source"))), "its Source is another Simulation Field");
+        Expect(() => WorldFieldTable.Extract(Fields([Kind("WorldFieldDerived", "D", ("source", 1d))])), "choose the topology whose lines it reads");
+
+        // Derived Fields lower to self-only ribbons over an internal tag; from a topology, through a hidden Point Set.
+        var derivedGraph = Fields([Kind("WorldFieldDerived", "Trail", ("system", "Leaf")), Kind("WorldFieldDerived", "Lines", ("source", 1d), ("topology", "Web"))]);
+        var derived = WorldFieldTable.Extract(derivedGraph);
+        var trail = derived.Fields[0];
+        Require(trail.Kind == WorldFieldKind.CollectParticles && trail.Shape == WorldFieldShape.Ribbon && trail.SelfOnly && !trail.ExcludeSelf &&
+            trail.QueryTags.SequenceEqual([WorldFieldTable.DerivedTag(0)]) && trail.DerivedSystem == "Leaf" &&
+            derived.Fields[1].QueryTags.SequenceEqual([WorldFieldTable.DerivedTag(1)]), "Derived Fields read their own internal tags.");
+        Require(derived.SystemTags(Node("CpuParticle") with { Name = "Leaf" }).SequenceEqual([WorldFieldTable.DerivedTag(0)]),
+            "The system a ribbon follows carries its Derived Field's tag.");
+        var hidden = WorldFieldTable.DerivedTopologies(derivedGraph).Single();
+        Require(hidden.Name == WorldFieldTable.DerivedPointSetName("Lines") && hidden.Topology == "Web" && hidden.Tag == WorldFieldTable.DerivedTag(1),
+            "A Derived Field from a topology asks for a hidden Topology Points set.");
+
+        static bool Close(double value, double expected, double tolerance = 1e-6) => Math.Abs(value - expected) <= tolerance;
+
+        // Mix = Ball (attract, reach 2, strength 3) + Push (radial, 4 m, strength 4). At x = 1: -1.5 + 3, influence
+        // max(0.5, 0.75); at x = 2 only Push (2, 0.5). Masked keeps Mix where the Ball reaches: (1.5 * 0.5) and 0.
+        var (mixOne, mixTwo) = Leaves(Reader("Leaf", graph, "Mix", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3);
+        Require(Close(mixOne[0], 1.5) && Close(mixOne[2], .75) && Close(mixTwo[0], 2) && Close(mixTwo[2], .5),
+            $"Composite Add sums a Primitive and a Procedural Field: {string.Join(", ", mixOne)} / {string.Join(", ", mixTwo)}");
+        var (maskOne, maskTwo) = Leaves(Reader("Leaf", graph, "Masked", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3);
+        Require(Close(maskOne[0], .75) && Close(maskTwo[0], 0) && Close(maskTwo[2], 0),
+            $"Composite Multiply masks by the Primitive's influence: {string.Join(", ", maskOne)} / {string.Join(", ", maskTwo)}");
+        // A Primitive Field is read by its own effect without tags.
+        var (ballOne, _) = Leaves(Reader("Leaf", graph, "Ball", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3);
+        Require(Close(ballOne[0], -1.5) && Close(ballOne[2], .5), $"A Primitive Field is read locally: {string.Join(", ", ballOne)}");
+
+        // Simulation: a uniform push of 4 along +x (a Gradient far behind) accelerates the grid 0.2 m/s a frame;
+        // particles read the grid as it was at the start of their frame, so 12 frames give 10 steps.
+        var wind = Kind("WorldFieldProcedural", "Push", ("mode", 1d), ("offset", new[] { -100d, 0, 0 }), ("end", new[] { .001, 0, 0 }), ("strength", 4d));
+        var air = Kind("WorldFieldSimulation", "Air", ("extent", new[] { 4d, 2, 2 }), ("decay", 0d), ("diffusion", 0d));
+        var (airOne, airTwo) = Leaves(Reader("Leaf", Fields([wind, air], Wire(wind, air, "source")), "Air",
+            ("velocity", "x"), ("velocity", "y"), ("inside", null), ("influence", null)), 12);
+        Require(Close(airOne[0], 2, 1e-3) && Close(airTwo[0], 2, 1e-3) && airOne[2] == 1 && Close(airOne[3], 1),
+            $"Simulation Field gathers its Source's push over time: {string.Join(", ", airOne)}");
+
+        // The engine fixture's Kinds: noise contributes (not only Slope's 1), and the GPU reader compiles with it.
+        var expected = KindsExpected();
+        Require(double.IsFinite(expected) && Math.Abs(expected - 1) > 1e-3, $"The fixture's Kinds reads noise plus the slope: {expected}");
+        var fixture = WithGpuReader(WithKindFields(Crystal(), 0), kinds: true);
+        var fixtureTable = WorldFieldTable.Extract(fixture);
+        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 2 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
+            "The engine fixture's Crystal carries Kinds for its GPU particle.");
+
+        // Derived Ribbon: the Leaf's own particles as a ribbon from x = 1 to 2 (Along 0 and 1).
+        var (trailOne, trailTwo) = Leaves(Reader("Leaf", Fields([Kind("WorldFieldDerived", "Trail", ("system", "Leaf"), ("radius", .5))]), "Trail",
+            ("inside", null), ("distance", null), ("along", null), ("count", null)), 3);
+        Require(trailOne[0] == 1 && Close(trailOne[1], 0) && Close(trailOne[2], 0) && trailTwo[0] == 1 && Close(trailTwo[2], 1),
+            $"Derived Field follows the effect's own particles as a ribbon: {string.Join(", ", trailOne)} / {string.Join(", ", trailTwo)}");
+    }
+
+    // Runs one Leaf reader (particles at x = 1 and 2) in an EffectWorld for the given frames and returns what each recorded.
+    private static (double[] One, double[] Two) Leaves(GraphSnapshot effect, int frames, double delta = .05)
+    {
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var memory = Marshal.AllocHGlobal(80);
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var create = Export<CreateHost>("libera_spawnable_host_create");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+            var createWorld = Export<CreateWorld>("libera_effect_world_create");
+            var advanceWorld = Export<AdvanceWorld>("libera_effect_world_advance");
+            var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
+            GraphValidator.ValidateDocument(effect);
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect));
+            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            Check(createWorld(4, 1, out var world));
+            try
+            {
+                var step = new EffectFrame[1];
+                for (var frame = 0; frame < frames; ++frame)
+                {
+                    step[0] = new EffectFrame { Host = host, Time = frame * delta, Delta = frame == 0 ? 0 : delta };
+                    Check(advanceWorld(world, step, 1));
+                    Check(step[0].Result);
+                }
+                var key = effect.Nodes.Single(node => node.Name == "Leaf").Id.ToByteArray(true);
+                Check(count(host, key, out var alive));
+                var seen = new Dictionary<long, double[]>();
+                for (uint index = 0; index < alive; ++index)
+                {
+                    Check(particle(host, key, index, memory));
+                    seen[Marshal.ReadInt64(memory)] = Enumerable.Range(0, 4)
+                        .Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                }
+                return (seen[1], seen[2]);
+            }
+            finally
+            {
+                Check(releaseWorld(world));
+                Check(release(host));
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+            NativeLibrary.Free(library);
+        }
+    }
+
+    // Field kinds on the GPU (engine fixture): Kinds = (Noise × Bounds) + Slope, around the effect origin shifted by
+    // shift along x. The fixture Crystal's GPU particle (at the origin) reads Kinds' Force x into Size y; the expected
+    // value comes from a CPU Leaf at x = 1 reading the same Fields shifted by 1 (KindsExpected). Noise does not flow.
+    internal static GraphSnapshot WithKindFields(GraphSnapshot graph, double shift)
+    {
+        var noise = Kind("WorldFieldProcedural", "Noise", ("mode", 0d), ("strength", 2d), ("frequency", .7), ("octaves", 2d), ("speed", 0d),
+            ("seed", 5d), ("offset", new[] { .3 + shift, .2, .1 }));
+        var bounds = Kind("WorldFieldPublishAttractor", "Bounds", ("radius", 3d), ("strength", 1d), ("offset", new[] { shift, 0, 0 }));
+        var slope = Kind("WorldFieldProcedural", "Slope", ("mode", 1d), ("strength", 2d), ("offset", new[] { shift - 2, 0, 0 }), ("end", new[] { 4d, 0, 0 }));
+        var masked = Kind("WorldFieldComposite", "Masked", ("operation", 1d));
+        var kinds = Kind("WorldFieldComposite", "Kinds", ("operation", 0d));
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
+        var child = container.ChildGraph ?? new GraphSnapshot([], []);
+        var updated = container with
+        {
+            ChildGraph = child with
+            {
+                Nodes = [.. child.Nodes, noise, bounds, slope, masked, kinds],
+                Connections = [.. child.Connections, Wire(noise, masked, "a"), Wire(bounds, masked, "b"), Wire(masked, kinds, "a"), Wire(slope, kinds, "b")]
+            }
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+    }
+
+    internal static double KindsExpected() =>
+        Leaves(Reader("Leaf", WithKindFields(new GraphSnapshot([], []), 1), "Kinds", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3).One[0];
+
+    private static GraphNodeSnapshot Kind(string kind, string name, params (string Id, object Value)[] values)
+    {
+        var parameters = new List<NodeParameterSnapshot> { Parameter("fieldName", "string", name) };
+        foreach (var (id, value) in values)
+            parameters.Add(value switch
+            {
+                double[] vector => Parameter(id, "vector3", vector),
+                string text => Parameter(id, "string", text),
+                _ => Parameter(id, "float", value)
+            });
+        return Node(kind) with { Parameters = parameters };
+    }
+
+    private static GraphConnectionSnapshot Wire(GraphNodeSnapshot from, GraphNodeSnapshot to, string port) => new(from.Id, to.Id, port, "field");
+
+    private static GraphSnapshot Fields(GraphNodeSnapshot[] nodes, params GraphConnectionSnapshot[] wires)
+    {
+        var graph = GraphLayers.Ensure(new GraphSnapshot([], []), GraphLayer.Field, out var container);
+        var updated = container with { ChildGraph = new GraphSnapshot(nodes, wires) };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+    }
+}

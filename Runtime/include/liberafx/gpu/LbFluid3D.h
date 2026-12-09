@@ -86,7 +86,8 @@ struct alignas(16) Fluid3DConstants {
 };
 static_assert(sizeof(Fluid3DConstants) == 68 * 4, "Fluid3D constants are 9 float4 and two float4x4.");
 
-inline constexpr std::uint32_t fluid3DMaximumCells = 4194304;
+// The 256 MiB owned-buffer budget at 144 bytes per cell (Fluid3DCompiler.MaximumCells).
+inline constexpr std::uint32_t fluid3DMaximumCells = 256u * 1024u * 1024u / 144u; // 1864135
 inline constexpr std::uint32_t fluid3DNodeVectors = 8 * 4 + 4;
 using Fluid3DNodes = std::array<std::array<float, 4>, fluid3DNodeVectors>;
 

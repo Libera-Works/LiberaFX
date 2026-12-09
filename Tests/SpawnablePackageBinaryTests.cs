@@ -32,8 +32,11 @@ internal static class SpawnablePackageBinaryTests
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-gpu.lfxp"),
             Verify(SpawnableGroupPackage.Compile(godotGpu.CreateSnapshot())));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-flow-map.lfxp"), Verify(CreateGodotFlowMapFixture()));
-        var adapter = CreateAdapterFixture(includeGpu: false);
+        var batchVariants = new List<(string Name, SpawnableGroupPackage Package)>();
+        var adapter = CreateAdapterFixture(includeGpu: false, batchVariants: batchVariants);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".adapter.lfxp"), Verify(adapter.Package));
+        foreach (var (name, variant) in batchVariants)
+            File.WriteAllBytes(Path.ChangeExtension(outputPath, "." + name + ".lfxp"), Verify(variant));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".adapter.ids.json"), adapter.Identities);
         var godotMaterial = CreateAdapterFixture(includeGpu: false, includeMaterials: true);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-material.lfxp"), Verify(godotMaterial.Package));
@@ -296,16 +299,7 @@ internal static class SpawnablePackageBinaryTests
                 "GpuParticle", GraphPortCategory.Parameter)).ToArray(), []);
         Reject(() => _ = GpuProgramDeliveryService.CreateExecutablePayload(overLimit),
             "more than 16 executable GPU programs in one scope");
-        var unboundGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var unboundNode = unboundGraph.CreateNode(new("GpuParticle"));
-        var unboundState = GpuParticleEditorService.ReadState(unboundNode) with
-        {
-            ResourceAssetPaths = []
-        };
-        unboundGraph.SetParameter(unboundNode, GpuParticleEditorService.ParameterId,
-            JsonSerializer.SerializeToElement(unboundState, GpuParticleEditorService.Json));
-        Reject(() => SpawnableGroupPackage.Compile(unboundGraph.CreateSnapshot()),
-            "GPU programs with missing engine resource references");
+        // A GPU particle with no engine resource references is valid: textures reach particles through materials.
 
         foreach (var item in rootPrograms.Concat(templatePrograms))
         {
@@ -323,7 +317,7 @@ internal static class SpawnablePackageBinaryTests
     }
 
     private static (SpawnableGroupPackage Package, byte[] Identities) CreateAdapterFixture(bool includeGpu,
-        bool includeMaterials = false)
+        bool includeMaterials = false, List<(string Name, SpawnableGroupPackage Package)>? batchVariants = null)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var signal = graph.CreateNode(GraphNodeKind.Signal);
@@ -365,6 +359,20 @@ internal static class SpawnablePackageBinaryTests
         graph.NavigateToGraph(0);
 
         var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+        if (batchVariants is not null)
+        {
+            // Godot batching smokes (same identities as adapter.lfxp): a second root model with its own
+            // mesh at x = 3.5, then the root Cube mirrored by a draw-local scale of (-1, 1, 1).
+            var (_, _, extraPlacement) = DrawJson.PlacedModel(graph, "/Game/Tests/Transparent");
+            graph.SetParameter(extraPlacement, "position", JsonSerializer.SerializeToElement(new[] { 3.5, 0, 0 }));
+            batchVariants.Add(("opaque-batch", SpawnableGroupPackage.Compile(graph.CreateSnapshot())));
+            graph.SetParameter(rootPlacement, "scale", JsonSerializer.SerializeToElement(new[] { -1d, 1, 1 }));
+            batchVariants.Add(("opaque-mirrored-local", SpawnableGroupPackage.Compile(graph.CreateSnapshot())));
+            graph.SetParameter(rootPlacement, "scale", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1 }));
+            // Per-particle mirroring: the root Cube's Render Graph scales its model by (-1, 1, 1), so its
+            // placement inside the Direct Draw's MultiMesh has a negative determinant.
+            batchVariants.Add(("model-mirrored-render", SpawnableGroupPackage.Compile(MirrorRenderScale(graph.CreateSnapshot(), DrawJson.DirectDrawOf(graph, rootDraw).Id))));
+        }
         var identities = JsonSerializer.SerializeToUtf8Bytes(new
         {
             rootSignalNodeId = signal.Id,
@@ -377,6 +385,34 @@ internal static class SpawnablePackageBinaryTests
             gpuNodeId
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return (package, identities);
+    }
+
+    // The Direct Draw drawId's model renderer gets a Render Graph scale of (-1, 1, 1).
+    private static GraphSnapshot MirrorRenderScale(GraphSnapshot graph, Guid drawId)
+    {
+        var vector = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3);
+        GraphNodeSnapshot Renderer(GraphNodeSnapshot renderer)
+        {
+            if (renderer.ChildGraph is not { } render || render.Nodes.All(node => node.Kind.Value != RenderGraphSchema.OutputKind)) return renderer;
+            var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            var scale = new GraphNodeSnapshot(Guid.NewGuid(), vector.Kind, "Mirror scale", 400, 600, vector.PortType, vector.PortCategory,
+                Parameters: [new("value", "vector3", JsonSerializer.SerializeToElement(new[] { -1d, 1, 1 }))]);
+            return renderer with { ChildGraph = render with
+            {
+                Nodes = [.. render.Nodes, scale],
+                Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "scale")),
+                    new(scale.Id, output.Id, "scale")]
+            } };
+        }
+        var mirrored = 0;
+        var nodes = graph.Nodes.Select(node =>
+        {
+            if (node.Id != drawId || node.ChildGraph is not { } child) return node;
+            mirrored++;
+            return node with { ChildGraph = child with { Nodes = child.Nodes.Select(Renderer).ToArray() } };
+        }).ToArray();
+        Require(mirrored == 1, "The mirrored-render fixture needs the root Direct Draw.");
+        return graph with { Nodes = nodes };
     }
 
     private static byte[] CreateTemplateGameIoFixture()

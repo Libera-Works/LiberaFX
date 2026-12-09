@@ -8,10 +8,14 @@ namespace LiberaFx.Services.Compilation;
 // reduced to the table every CPU particle world of the effect carries. Each
 // row is one named Field; World Field nodes in the Effect Graph refer to a row
 // by name and lower to its index.
-public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4 }
+// Field kinds (docs/design/field-kinds.md): Composite, Procedural and Simulation are rows of their own;
+// a Derived Field lowers to a self-only Collect Libera Particles ribbon.
+public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4, Composite = 5, Procedural = 6, Simulation = 7 }
 
 // Published Fields (world-layers.md §4.6) and how readers combine them (package v8).
-public enum WorldFieldPublishShape : byte { Sphere = 0, Box = 1 }
+// Primitive Field (docs/design/field-kinds.md): a point (sphere), box or capsule core (a segment along the
+// effect's Y, half length Extent.Y), reaching Radius beyond it.
+public enum WorldFieldPublishShape : byte { Sphere = 0, Box = 1, Capsule = 2 }
 public enum WorldFieldForceMode : byte { Attract = 0, Direction = 1, Vortex = 2 }
 public enum WorldFieldTimeShape : byte { Always = 0, Burst = 1, Fade = 2 }
 public enum WorldFieldCombine : byte { Add = 0, Max = 1, Min = 2 }
@@ -31,6 +35,20 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public bool Physics { get; init; }
     // Seconds the push stays in the world's shared wind grid (lingering wind); 0 = off.
     public double Linger { get; init; }
+    // Primitive Field (package v11): a shell of this thickness just inside the reach (0 = the whole reach),
+    // the reach growing (or shrinking) by Growth metres a second, and Delay seconds before the Field starts.
+    public double Shell { get; init; }
+    public double Growth { get; init; }
+    public double Delay { get; init; }
+    // Collect Libera Particles: only this instance's own sources (a Derived Field).
+    public bool SelfOnly { get; init; }
+    public WorldFieldComposite? Composite { get; init; }
+    public WorldFieldProcedural? Procedural { get; init; }
+    public WorldFieldSimulation? Simulation { get; init; }
+    // Derived Field: the CPU particle system its ribbon follows, or the topology whose lines it reads
+    // (through a hidden Point Set, PointSetTable.Extract).
+    public string? DerivedSystem { get; init; }
+    public string? DerivedTopology { get; init; }
 }
 
 // How collected particles are read: separate points, or ribbons joining
@@ -42,7 +60,7 @@ public enum WorldFieldShape : byte { Points = 0, Ribbon = 1 }
 // table: the engine binds its depth texture, nothing is collected or packed.
 public sealed record SceneDepthDefinition(string Name, double Thickness);
 
-public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnlyList<WorldFieldDefinition> Fields)
+public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnlyList<WorldFieldDefinition> Fields)
 {
     public static WorldFieldTable Empty { get; } = new([], []);
     public IReadOnlyList<SceneDepthDefinition> SceneDepths { get; init; } = [];
@@ -77,8 +95,20 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
         var effectTags = Normalize(GraphLayers.ReadTags(container), "the effect");
         var fields = new List<WorldFieldDefinition>();
         var depths = new List<SceneDepthDefinition>();
+        var rows = new Dictionary<Guid, int>();
+        var derived = 0;
         foreach (var node in container.ChildGraph?.Nodes ?? [])
         {
+            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind)
+            {
+                var kindName = Text(node, "fieldName").Trim();
+                if (kindName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
+                if (fields.Any(field => field.Name == kindName) || depths.Any(depth => depth.Name == kindName))
+                    throw new InvalidDataException($"Two Field nodes are named '{kindName}'. Field names must be unique.");
+                rows[node.Id] = fields.Count;
+                fields.Add(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? derived++ : -1));
+                continue;
+            }
             if (node.Kind.Value == "WorldFieldSceneDepth")
             {
                 var depthName = Text(node, "fieldName").Trim();
@@ -124,10 +154,16 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             if (memory && (!double.IsFinite(forget) || forget is < 0 or > 1e6))
                 throw new InvalidDataException($"Field '{name}' Forget after must be 0 to 1000000 seconds.");
             var publish = kind == WorldFieldKind.PublishAttractor;
-            var publishShape = publish ? Choice(node, "coreShape", 1, name, "Shape must be 0 (sphere) or 1 (box)") : 0;
-            var extent = publish && publishShape == 1 ? Vector(node, "extent", (0.5, 0.5, 0.5)) : (0.5, 0.5, 0.5);
+            var publishShape = publish ? Choice(node, "coreShape", 2, name, "Shape must be 0 (sphere), 1 (box) or 2 (capsule)") : 0;
+            var extent = publish && publishShape != 0 ? Vector(node, "extent", (0.5, 0.5, 0.5)) : (0.5, 0.5, 0.5);
             if (extent.Item1 < 0 || extent.Item2 < 0 || extent.Item3 < 0 || Math.Max(extent.Item1, Math.Max(extent.Item2, extent.Item3)) > 1e6)
-                throw new InvalidDataException($"Field '{name}' Box half size must be 0 to 1000000.");
+                throw new InvalidDataException($"Field '{name}' Half size must be 0 to 1000000.");
+            var shell = publish ? Number(node, "shell", 0) : 0;
+            if (!double.IsFinite(shell) || shell < 0 || shell > 1e6) throw new InvalidDataException($"Field '{name}' Shell must be 0 to 1000000 metres.");
+            var growth = publish ? Number(node, "growth", 0) : 0;
+            if (!double.IsFinite(growth) || Math.Abs(growth) > 1e6) throw new InvalidDataException($"Field '{name}' Growth must be -1000000 to 1000000 metres a second.");
+            var delay = publish ? Number(node, "delay", 0) : 0;
+            if (!double.IsFinite(delay) || delay is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Delay must be 0 to 1000000 seconds.");
             var forceMode = publish ? Choice(node, "forceMode", 2, name, "Push must be 0 (toward the center), 1 (along Direction) or 2 (swirl)") : 0;
             var direction = publish && forceMode != 0 ? Vector(node, "direction", (1, 0, 0)) : (1, 0, 0);
             if (forceMode != 0 && direction is (0, 0, 0)) throw new InvalidDataException($"Field '{name}' Direction must not be zero.");
@@ -138,6 +174,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             if (!double.IsFinite(linger) || linger is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Linger must be 0 to 1000000 seconds.");
             var combine = kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal
                 ? Choice(node, "combine", 2, name, "Combine must be 0 (add), 1 (strongest) or 2 (weakest)") : 0;
+            rows[node.Id] = fields.Count;
             fields.Add(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
                 publish ? tags : [], publish ? [] : tags,
                 radius, strength, kind != WorldFieldKind.CollectExternal && Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
@@ -145,18 +182,26 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             {
                 PublishShape = (WorldFieldPublishShape)publishShape, Extent = extent, ForceMode = (WorldFieldForceMode)forceMode,
                 Direction = direction, TimeShape = (WorldFieldTimeShape)timeShape, Duration = duration,
-                Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false), Linger = linger
+                Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false), Linger = linger,
+                Shell = shell, Growth = growth, Delay = delay
             });
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
+        ResolveWires(container.ChildGraph!, fields, rows);
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
     }
 
     // Tags an effect-graph particle system publishes: effect tags ∪ its own. Only a system with
     // Write to World Field on publishes; any other has no tags, so no Collect Libera Particles sees it.
-    public IReadOnlyList<string> SystemTags(GraphNodeSnapshot system) => !WritesToWorldField(system) ? [] :
-        EffectTags.Concat(Normalize(GraphLayers.ReadTags(system), $"CPU Particle '{system.Name}'"))
-            .Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).Take(GraphLayers.MaxTags).ToArray();
+    // A system a Derived Field draws its ribbon from also carries that Field's internal tag.
+    public IReadOnlyList<string> SystemTags(GraphNodeSnapshot system)
+    {
+        var tags = !WritesToWorldField(system) ? [] :
+            EffectTags.Concat(Normalize(GraphLayers.ReadTags(system), $"CPU Particle '{system.Name}'"))
+                .Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).Take(GraphLayers.MaxTags).ToArray();
+        var derived = Fields.Where(field => field.DerivedSystem == system.Name).SelectMany(field => field.QueryTags).ToArray();
+        return derived.Length == 0 ? tags : derived.Concat(tags).Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
+    }
 
     public const string WriteParameter = "fieldWrite";
 
@@ -209,6 +254,11 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write((byte)field.Combine);
             writer.Write(field.Physics ? (byte)1 : (byte)0);
             writer.Write(field.Linger);
+            // v11: Primitive Field shell, growth and delay.
+            writer.Write(field.Shell);
+            writer.Write(field.Growth);
+            writer.Write(field.Delay);
+            WriteKind(writer, field);
         }
     }
 

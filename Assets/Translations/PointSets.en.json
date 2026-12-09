@@ -22,7 +22,7 @@
   "PointSet.Attribute.UV0": "UV0",
   "PointSet.Attribute.UV1": "UV1",
   "PointSet.Attribute.Color": "Color",
-  "PointSet.Help.Output": "Names a Point Set: the points of the connected Procedural Model or Particle Points and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output \"Body\". Double-click it to see its points and triangles in a table and a 3D view.",
+  "PointSet.Help.Output": "Names a Point Set: the points of the connected source (Procedural Model, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output \"Body\". Double-click it to see its points and triangles in a table and a 3D view.",
   "PointSet.Help.Sample": "Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it; Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later.",
   "PointSet.Help.Read": "Reads the attributes of a Point Set at a Location: Position, Normal, UV0 and Color (Tangent and UV1 under advanced). On a triangle they are blended from its corners, so a particle stays on the surface while the model animates. Positions are in the model's own space; move them with the Emitter Input matrix.",
   "PointSet.Help.Info": "The number of points (vertices) and triangles in a Point Set.",

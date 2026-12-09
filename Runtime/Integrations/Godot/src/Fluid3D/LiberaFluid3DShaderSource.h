@@ -93,17 +93,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -118,7 +253,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -144,7 +278,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -259,8 +394,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -275,18 +409,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -309,28 +449,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -414,22 +533,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -537,9 +819,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -813,9 +1095,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -1055,17 +1337,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -1080,7 +1497,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -1106,7 +1522,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -1221,8 +1638,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -1237,18 +1653,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -1271,28 +1693,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -1376,22 +1777,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -1499,9 +2063,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -1775,9 +2339,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -2017,17 +2581,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -2042,7 +2741,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -2068,7 +2766,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -2183,8 +2882,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -2199,18 +2897,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -2233,28 +2937,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -2338,22 +3021,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -2461,9 +3307,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -2737,9 +3583,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -2979,17 +3825,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -3004,7 +3985,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -3030,7 +4010,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -3145,8 +4126,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -3161,18 +4141,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -3195,28 +4181,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -3300,22 +4265,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -3423,9 +4551,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -3699,9 +4827,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -3941,17 +5069,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -3966,7 +5229,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -3992,7 +5254,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -4107,8 +5370,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -4123,18 +5385,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -4157,28 +5425,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -4262,22 +5509,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -4385,9 +5795,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -4661,9 +6071,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -4903,17 +6313,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -4928,7 +6473,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -4954,7 +6498,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -5069,8 +6614,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -5085,18 +6629,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -5119,28 +6669,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -5224,22 +6753,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -5347,9 +7039,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -5623,9 +7315,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -5865,17 +7557,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -5890,7 +7717,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -5916,7 +7742,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -6031,8 +7858,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -6047,18 +7873,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -6081,28 +7913,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -6186,22 +7997,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -6309,9 +8283,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -6585,9 +8559,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -6827,17 +8801,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -6852,7 +8961,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -6878,7 +8986,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -6993,8 +9102,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -7009,18 +9117,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -7043,28 +9157,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -7148,22 +9241,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -7271,9 +9527,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -7547,9 +9803,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -7789,17 +10045,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -7814,7 +10205,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -7840,7 +10230,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -7955,8 +10346,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -7971,18 +10361,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -8005,28 +10401,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -8110,22 +10485,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -8233,9 +10771,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -8509,9 +11047,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -8751,17 +11289,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -8776,7 +11449,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -8802,7 +11474,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -8917,8 +11590,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -8933,18 +11605,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -8967,28 +11645,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -9072,22 +11729,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -9195,9 +12015,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -9471,9 +12291,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
@@ -9713,17 +12533,152 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     return magnitude > 0.0 ? v / magnitude : v;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    float influence;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+};
+
+// Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
+// this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
+uint LiberaWorldFieldHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+vec3 LiberaWorldFieldLatticeGradient(ivec3 c, uint seed)
+{
+    uint h = LiberaWorldFieldHash(uint(c.x) ^ LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u) ^ LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu) ^
+        LiberaWorldFieldHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+bool LiberaWorldFieldNoiseDomain(vec3 p)
+{
+    // NaN fails every comparison, and infinity is beyond the bound.
+    return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0;
+}
+vec4 LiberaWorldFieldNoiseDerivative(vec3 p, uint seed)
+{
+    if (!LiberaWorldFieldNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 c = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 o = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 w = vec3(o.x != 0 ? t.x : 1.0 - t.x, o.y != 0 ? t.y : 1.0 - t.y, o.z != 0 ? t.z : 1.0 - t.z);
+        vec3 dw = vec3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaWorldFieldLatticeGradient(c + o, seed);
+        float v = dot(g, f - vec3(o));
+        float weight = w.x * w.y * w.z;
+        value += weight * v;
+        gradient += weight * g + v * vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
+    }
+    return vec4(value, gradient);
+}
+bool LiberaWorldFieldFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaWorldFieldNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaWorldFieldFbmDerivative(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaWorldFieldNoiseDerivative(p * frequency, LiberaWorldFieldHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
+{
+    return clamp(LiberaWorldFieldFbmDerivative(p, seed, octaves, gain).x, -1.0, 1.0);
+}
+vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
+    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
+    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+{
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
     uint shape = LiberaWorldFieldWord(d + 1u);
@@ -9738,7 +12693,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
-    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
@@ -9764,7 +12718,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
         bool overlaps = count > 0u && radius > 0.0;
         uvec3 lo = uvec3(0u, 0u, 0u);
-        uvec3 hi = uvec3(0u, 0u, 0u);
+)LFX"
+R"LFX(        uvec3 hi = uvec3(0u, 0u, 0u);
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float a = (p[axis] - radius - origin[axis]) / cell;
@@ -9879,8 +12834,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-)LFX"
-R"LFX(    else if (kind == 3u)
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -9895,18 +12849,24 @@ R"LFX(    else if (kind == 3u)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
-            if (coreShape > 0.5)
-            {
-                vec3 r = p - at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
-            }
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
@@ -9929,28 +12889,7 @@ R"LFX(    else if (kind == 3u)
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
-        if (block != 0u)
-        {
-            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
-            float lingerCell = LiberaWorldFieldFloat(block + 3u);
-            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-                int(LiberaWorldFieldWord(block + 6u)));
-            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
-            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
-            {
-                ivec3 i0 = ivec3(floor(u));
-                vec3 f = u - vec3(i0);
-               for (uint corner = 0u; corner < 8u; ++corner)
-                {
-                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
-                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
-                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
-                }
-            }
-        }
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
     }
     else if (kind == 4u)
     {
@@ -10034,22 +12973,185 @@ R"LFX(    else if (kind == 3u)
             inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
+    else if (kind == 6u)
+    {
+)LFX"
+R"LFX(        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
 
-    if (selector == 0u) return vec4(influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(distanceOut, 0.0, 0.0, 0.0);
-    if (selector == 3u) return vec4(found, 0.0, 0.0, 0.0);
-    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldDirection)), 0.0);
-    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, worldNearest), 0.0);
-    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
-    if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
+    // A Derived Field (flag 4) pulls toward its nearest point / line.
+    if (kind == 1u && (flags & 4u) != 0u) worldForce = worldDirection * (LiberaWorldFieldFloat(d + 19u) * influence);
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.color = carried;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
+// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * b.influence;
+        result.velocity = a.velocity * b.influence;
+        result.influence = a.influence * b.influence;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    LiberaWorldFieldSample s;
+    if (LiberaWorldFieldWord(d) == 5u)
+    {
+        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
+        uint steps = LiberaWorldFieldWord(d + 4u);
+        uint stepData = LiberaWorldFieldWord(d + 5u);
+        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
+        for (uint i = 0u; i < steps && i < 8u; ++i)
+        {
+            uint stepWord = stepData + i * 4u;
+            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
+            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
+                : LiberaWorldFieldFloat(stepWord + 3u);
+            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
+                LiberaWorldFieldWord(stepWord), t);
+        }
+    }
+    else s = LiberaWorldFieldEvaluate(field, p);
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
-    if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
-    if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
-    if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
-    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
-    if (selector == 23u) return carried;
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
     return zero;
 }
 
@@ -10157,9 +13259,9 @@ uint LiberaFluid3DModelKind()
     return uint(pc.Model.x + 0.5);
 }
 
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
 )LFX"
-R"LFX(// The value the fluid carries as density: smoke, combustion smoke or water fraction.
-float LiberaFluid3DDensity(vec4 state)
+R"LFX(float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
@@ -10433,9 +13535,9 @@ void JacobiMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
-    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
     float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);

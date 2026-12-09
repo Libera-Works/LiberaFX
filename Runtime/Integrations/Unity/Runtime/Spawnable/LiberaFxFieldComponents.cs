@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     // World Field glue for Unity (world-layers.md §8). Libera effects see a Field Source as a
     // tagged shape (Collect External Shapes); a Field Receiver reads the published Fields
-    // (Publish Field) and pushes its Rigidbody.
+    // (Primitive Field) and pushes its Rigidbody.
     public enum LiberaFieldSourceShape { Sphere, Capsule, Box }
     public enum LiberaFieldMatch { AnyTag, AllTags, NoneOfTheTags }
     public enum LiberaFieldCombine { Add, Strongest, Weakest }

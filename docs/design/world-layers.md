@@ -87,6 +87,8 @@ Assets/Tags/Core.tags.json     Libera が同梱するタグ（例: Libera.Wind�
 
 ## 4. Field Graph
 
+Field の種類（Primitive / Composite / Procedural / Derived / Simulation。ワイヤで合成する Composite、式の Procedural、線から作る Derived、自分で動く Simulation）は [field-kinds.md](field-kinds.md)。
+
 ### 4.1 Field は「位置を渡すと値が返る関数」
 
 中身の保持形式に関係なく、Effect Graph からは同じ形で見える。
@@ -178,7 +180,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 
 **実装（2026-12-08、全エンジン）:**
 
-- ノードは **Publish Field**（旧 Publish Attractor、`WorldFieldPublishAttractor`）。形 `coreShape`（0 点、1 箱 = `extent` の半分の大きさ、エフェクトと一緒に回る）、押し方 `forceMode`（0 中心へ、1 `direction` の向き = 風、2 `direction` を軸に渦）、時間の形 `timeShape`（0 ずっと、1 `duration` 秒の一瞬、2 `duration` 秒かけて 1 → 0）、`physics`（送り先にエンジンの物理を足す）、`linger`（残る風の秒数）。強さは芯の外へ Radius 離れると 0 になる。時間はエフェクトの年齢（子は子の開始から）で数え、公開だけのエフェクトは `publishesFields` が真の間は自動で終わらない。
+- ノードは **Primitive Field**（旧 Publish Field / Publish Attractor、`WorldFieldPublishAttractor`。カプセル・Shell・Growth・Delay は [field-kinds.md](field-kinds.md)）。形 `coreShape`（0 点、1 箱 = `extent` の半分の大きさ、エフェクトと一緒に回る）、押し方 `forceMode`（0 中心へ、1 `direction` の向き = 風、2 `direction` を軸に渦）、時間の形 `timeShape`（0 ずっと、1 `duration` 秒の一瞬、2 `duration` 秒かけて 1 → 0）、`physics`（送り先にエンジンの物理を足す）、`linger`（残る風の秒数）。強さは芯の外へ Radius 離れると 0 になる。時間はエフェクトの年齢（子は子の開始から）で数え、公開だけのエフェクトは `publishesFields` が真の間は自動で終わらない。
 - 合成は Collect Libera Fields の `combine`: 0 加算（Influence は最大）、1 最大、2 最小。最大 / 最小は weight × |strength| がいちばん大きい / 小さい Field 1 つだけを使う。どれも順番に依存しない。
 - 送り先「エンジンの物理」は物理イベント（§8 の 3）。一瞬の形は Field ごとに 1 回だけ衝撃を送り（時間が戻ると送り直す）、ずっと / 減衰は毎フレーム加速度を送る。
 - 残る風（`LbWorldFieldLinger.cpp`）: EffectWorld が 1 m のセルの疎なグリッドを持つ（キーはタグの組 + セルの座標）。Linger が正の Field は、吹いている間、届く範囲のセルを約 0.1 秒で自分の押す力に寄せ、そのセルはそのフレームは弱まらない。通り過ぎた後は e^{-dt / Linger} で弱まり、隣の 6 セルへ広がる（1 ステップに最大 1/6）。ほぼ 0 のセルは消す。Collect Libera Fields は、タグが合うセルを密なブロック（各軸最大 64 セル、65,536 セル）にして Force に 3 線形補間で足す。GPU ではブロックを Field の見出しの 20 語目から読む。エンジンの問い合わせ（Receiver）も足す。1 つの Field が触れるセルが 32,768 を超えると残さない。

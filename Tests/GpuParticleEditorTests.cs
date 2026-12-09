@@ -95,6 +95,10 @@ internal static class GpuParticleEditorTests
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void VerifyFlowVisualization()
     {
+        // The bundled GPU samples show no unsupported-relationship warnings (sprites take their look from a material).
+        foreach (var sample in new[] { GpuSamples.CreateCurlTurbulence(), GpuSamples.CreateCurlCloud() })
+            Check(GpuFlowVisualization.Create(new() { Program = sample }).Steps.All(step => step.UnsupportedReasons.Count == 0),
+                "GPU samples have no unsupported relationships");
         var program = GpuSamples.CreateEmitter();
         var map = GpuFlowVisualization.Create(new() { Program = program });
         Check(map.SourceCompiled && map.Steps.Count == program.Flow.Count &&

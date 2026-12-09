@@ -23,14 +23,20 @@ func run() -> void:
 		quit(1)
 		return
 	# The shader SDK's generated Godot header (gpu-particle); the GLSL sits in one raw string.
+	# The SDK splits long sources into adjacent raw string chunks (MSVC limits one literal's length).
 	var header_text := FileAccess.get_file_as_string("res://LiberaGpuParticle.h")
+	var source_text := ""
 	var begin := header_text.find("R\"LFX(")
-	var end := header_text.rfind(")LFX\"")
-	if begin < 0 or end <= begin:
+	while begin >= 0:
+		var end := header_text.find(")LFX\"", begin + 6)
+		if end < 0:
+			break
+		source_text += header_text.substr(begin + 6, end - begin - 6)
+		begin = header_text.find("R\"LFX(", end + 5)
+	if source_text.is_empty():
 		fail("Unexpected generated shader header format")
 		quit(1)
 		return
-	var source_text := header_text.substr(begin + 6, end - begin - 6)
 	var source := RDShaderSource.new()
 	source.source_compute = source_text
 	var spirv := device.shader_compile_spirv_from_source(source)

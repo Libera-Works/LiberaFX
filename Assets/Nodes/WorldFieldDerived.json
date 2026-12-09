@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c52",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldDerived",
+  "name": "Derived Field",
+  "displayNameKey": "Editor.Node.WorldFieldDerived",
+  "descriptionKey": "Field.Help.Derived",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Lines",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "source",
+      "name": "From",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e22",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.DerivedFrom"
+    },
+    {
+      "id": "system",
+      "name": "CPU Particle system",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "PointSet.ParticleSystem",
+      "enabledWhen": {
+        "parameter": "source",
+        "equals": 0
+      }
+    },
+    {
+      "id": "topology",
+      "name": "Topology",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "PointSet.Topology",
+      "enabledWhen": {
+        "parameter": "source",
+        "equals": 1
+      }
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Radius"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    }
+  ]
+}

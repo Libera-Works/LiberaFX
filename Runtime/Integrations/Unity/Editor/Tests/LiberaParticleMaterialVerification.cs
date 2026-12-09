@@ -40,8 +40,10 @@ namespace LiberaFx.Unity.Editor
                 var gpu = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1";
                 var gpuPair = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1";
                 Directory.CreateDirectory("Assets/ParticleMaterialFixtures"); Directory.CreateDirectory(output);
-                // GPU mode plays the GPU Particle whose sprite renderer links the Material (GpuRendererLinked).
-                var packageName = gpu ? "GpuRendererLinked.lfxp" : "TwoParticles.lfxp";
+                // GPU mode plays the GPU Particle whose sprite renderer links the Material (GpuRendererLinked);
+                // the pair mode plays the two-particle GPU fixture with distinct per-particle values (GpuDynamic).
+                var gpuFixture = gpuPair ? "GpuDynamic" : "GpuRendererLinked";
+                var packageName = gpu ? gpuFixture + ".lfxp" : "TwoParticles.lfxp";
                 File.Copy(Path.Combine(directory, packageName), "Assets/ParticleMaterialFixtures/" + packageName, true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var shaders = new[] { Resources.Load<Shader>("LiberaSprite"), Resources.Load<Shader>("LiberaProcedural") };
@@ -59,7 +61,7 @@ namespace LiberaFx.Unity.Editor
                     var data = new SerializedObject(bindings);
                     var programs = data.FindProperty("gpuPrograms"); programs.arraySize = 1;
                     var entry = programs.GetArrayElementAtIndex(0);
-                    entry.FindPropertyRelative("nodeId").stringValue = File.ReadAllText(Path.Combine(directory, "GpuRendererLinked.node.txt")).Trim();
+                    entry.FindPropertyRelative("nodeId").stringValue = File.ReadAllText(Path.Combine(directory, gpuFixture + ".node.txt")).Trim();
                     entry.FindPropertyRelative("spawnRate").floatValue = 0;
                     entry.FindPropertyRelative("sizeScale").floatValue = 1;
                     entry.FindPropertyRelative("textures").arraySize = 0;

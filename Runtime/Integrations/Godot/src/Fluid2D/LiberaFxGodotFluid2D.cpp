@@ -1,5 +1,6 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
+#include "../Render/LiberaFxGodotWorld.h"
 #include <cstring>
 
 namespace liberafx::godot_adapter {
@@ -245,7 +246,7 @@ struct PackageFluid2DRenderer::Impl {
             return error(detail, "Godot could not create a Fluid2D 3D rendering instance");
         }
         server->instance_set_base(state.drawItem, state.mesh->get_rid());
-        const auto world = root.get_world_3d();
+        const auto world = worldOf(root);
         server->instance_set_scenario(state.drawItem,
             world.is_valid() ? world->get_scenario() : RID{});
         server->instance_set_transform(state.drawItem, state.drawTransform);
@@ -409,7 +410,7 @@ auto PackageFluid2DRenderer::attach(Node& owner, String& detail) -> Result
         }
         return error(detail, "Godot could not attach the Fluid2D 3D scope");
     }
-    const auto world = attached->get_world_3d();
+    const auto world = worldOf(*attached);
     if (!world.is_valid() || !world->get_scenario().is_valid()) {
         if (auto* parent = attached->get_parent()) {
             parent->remove_child(attached);
@@ -618,7 +619,7 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
             impl_->server->instance_set_scenario(state->drawItem, RID{});
             continue;
         }
-        const auto world = scope->get_world_3d();
+        const auto world = worldOf(*scope);
         impl_->server->instance_set_scenario(state->drawItem,
             world.is_valid() ? world->get_scenario() : RID{});
         impl_->server->instance_set_transform(state->drawItem, state->drawTransform);

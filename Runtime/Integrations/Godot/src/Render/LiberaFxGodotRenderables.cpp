@@ -1,5 +1,6 @@
 // Direct RenderingServer instances of draws and CPU particle batches, and their materials.
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
@@ -94,33 +95,8 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         }
         return Result::Ok;
     }
-    {
-        auto mesh = meshBindings_.find(draw.assetIdentity);
-        if (mesh == meshBindings_.end() || !mesh->second.is_valid()) {
-            return Result::InvalidArgument;
-        }
-        out.mesh = mesh->second;
-        out.modelBatchCandidate = draw.materials.empty() && draw.parameters.empty();
-        auto result = applyMaterials(out.mesh, draw, out);
-        if (result != Result::Ok) {
-            return result;
-        }
-    }
-    auto* server = godot::RenderingServer::get_singleton();
-    if (!server || out.mesh.is_null()) {
-        return Result::InvalidArgument;
-    }
-    out.instance = OwnedRenderingRid(server->instance_create());
-    if (!out.instance.isValid()) {
-        return Result::InsufficientWork;
-    }
-    server->instance_set_base(out.instance.get(), out.mesh->get_rid());
-    auto world = parent.get_world_3d();
-    server->instance_set_scenario(out.instance.get(),
-        world.is_valid() ? world->get_scenario() : godot::RID{});
-    server->instance_set_transform(out.instance.get(), parent.get_global_transform());
-    server->instance_set_visible(out.instance.get(), false);
-    return Result::Ok;
+    // Models draw through their CPU renderers (makeCpuModelRenderable); only ribbons are scope draws.
+    return Result::UnsupportedBinary;
 }
 
 // A CPU sprite: one MultiMesh of the built-in unit quad drawn with the sprite's material. Each
@@ -170,7 +146,7 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     out.instance = OwnedRenderingRid(server->instance_create());
     if (!out.instance.isValid()) return Result::InsufficientWork;
     server->instance_set_base(out.instance.get(), out.multiMesh.get());
-    auto world = parent.get_world_3d();
+    auto world = worldOf(parent);
     server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(out.instance.get(), parent.get_global_transform());
     server->instance_geometry_set_cast_shadows_setting(out.instance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
@@ -259,45 +235,6 @@ auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const 
         }
     }
     mesh = duplicate;
-    return Result::Ok;
-}
-
-auto PackageRenderRenderer::updateMaterials(SpawnableHost& host, const Draw& draw,
-    const RenderInstance& renderable, const VisualScope* child) const -> Result
-{
-    for (const auto& parameter : draw.parameters) {
-        if (parameter.texture.is_valid()) {
-            continue;
-        }
-        auto value = std::array<double, 4>{};
-        auto result = updateInput(host, parameter.input, child, value);
-        if (result != Result::Ok) {
-            return result;
-        }
-        auto formatted = godot::Variant{};
-        if (parameter.type == godot::Variant::FLOAT) {
-            if (std::abs(value[0]) > std::numeric_limits<float>::max()) {
-                return Result::NonFinite;
-            }
-            formatted = value[0];
-        } else if (parameter.type == godot::Variant::COLOR) {
-            if (std::any_of(value.begin(), value.end(), [](auto lane) {
-                return std::abs(lane) > std::numeric_limits<float>::max();
-            })) {
-                return Result::NonFinite;
-            }
-            formatted = godot::Color(static_cast<float>(value[0]), static_cast<float>(value[1]),
-                static_cast<float>(value[2]), static_cast<float>(value[3]));
-        } else {
-            auto vector = godot::Vector4{};
-            if (!toReal(value[0], vector.x) || !toReal(value[1], vector.y) ||
-                !toReal(value[2], vector.z) || !toReal(value[3], vector.w)) {
-                return Result::NonFinite;
-            }
-            formatted = vector;
-        }
-        renderable.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, formatted);
-    }
     return Result::Ok;
 }
 

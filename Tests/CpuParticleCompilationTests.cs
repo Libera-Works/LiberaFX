@@ -70,8 +70,8 @@ public static class CpuParticleCompilationTests
         Require(BinaryPrimitives.ReadUInt32LittleEndian(fountain.CpuPrograms) == 2,
             "CpuFountain must compile to v2.");
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 10,
-            "CPU payloads that read a Point Set carry the scope table (version 10).");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 11,
+            "CPU payloads that read a Point Set carry the scope table (version 11).");
         VerifyPointSetVertexAndCounts();
         var oldPayload = original.CpuPrograms.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 1);
@@ -913,8 +913,8 @@ public static class CpuParticleCompilationTests
         spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, info, vertex, read], Connections = updatedConnections } };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
         var compiled = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() });
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 10,
-            "CPU payloads with Point Set vertex and count nodes compile to v10.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 11,
+            "CPU payloads with Point Set vertex and count nodes compile to v11.");
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);

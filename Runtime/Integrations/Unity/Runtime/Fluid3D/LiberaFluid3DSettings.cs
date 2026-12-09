@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
                     !Range(force.strength, -1000, 1000))
                     throw new InvalidOperationException("Invalid Fluid 3D World force.");
             if (model < 0 || model > 2 || width < 8 || width > 256 || height < 8 || height > 256 || depth < 8 || depth > 256 ||
-                CellCount > 4194304 || pressureIterations < 1 || pressureIterations > 128 || maximumSubsteps < 1 || maximumSubsteps > 64 ||
+                CellCount > 1864135 || pressureIterations < 1 || pressureIterations > 128 || maximumSubsteps < 1 || maximumSubsteps > 64 ||
                 marchSteps < 8 || marchSteps > 512 || !Range(maximumStep, .0001f, .05f) ||
                 !Range(domainWidth, .001f, 10000) || !Range(domainHeight, .001f, 10000) || !Range(domainDepth, .001f, 10000) ||
                 !Range(velocityDissipation, 0, 100) || !Range(densityDissipation, 0, 100) || !Range(buoyancy, -100, 100) ||

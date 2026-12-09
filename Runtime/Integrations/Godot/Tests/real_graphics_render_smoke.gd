@@ -26,11 +26,11 @@ func run() -> void:
 		return
 	if not await exercise("cpu", "res://cpu-particles.lfxp", false):
 		return
-	if not await exercise_model_batch():
+	if not await exercise_models():
 		return
 	if not await exercise_failure():
 		return
-	print("PASS: real rendered CPU Sprite and fixed-point Ribbon lifecycle")
+	print("PASS: real rendered CPU Sprite, fixed-point Ribbon and Direct Draw model lifecycle")
 	quit(0)
 
 
@@ -161,7 +161,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 		return false
 	player.stop()
 	var stopped := await capture(viewport, label + "-stopped")
-	if not check(stopped.count == 0 and player.get_render_stats().is_empty(),
+	if not check(stopped.count == 0 and not player.get_render_stats().has("render_server_instances"),
 			label + ": Stop removes the submitted pixels"):
 		return false
 	paused = false
@@ -171,7 +171,9 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 	return true
 
 
-func exercise_model_batch() -> bool:
+func exercise_models() -> bool:
+	# Direct Draw models (opaque-batch.lfxp: a root Cube, a root "Transparent" model and a spawned
+	# child Cube): each Direct Draw is one MultiMesh, held while paused, hidden with its owner.
 	var viewport := SubViewport.new()
 	viewport.size = SIZE
 	viewport.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -184,7 +186,7 @@ func exercise_model_batch() -> bool:
 	root.add_child(viewport)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 6.0
+	camera.size = 10.0
 	camera.position = Vector3(1.0, 0.0, 10.0)
 	viewport.add_child(camera)
 	camera.make_current()
@@ -204,9 +206,9 @@ func exercise_model_batch() -> bool:
 	other_mesh.material = other_material
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
-			player.set_mesh_binding("/Tests/Transparent", other_mesh) == 0 and
+			player.set_mesh_binding("/Game/Tests/Transparent", other_mesh) == 0 and
 			player.play_package(FileAccess.get_file_as_bytes("res://opaque-batch.lfxp")) == 0,
-			"model: opaque fixture loads"):
+			"model: Direct Draw model fixture loads"):
 		return false
 	player.set_process(false)
 	if not check(player.advance(0.01) == 0 and
@@ -216,49 +218,34 @@ func exercise_model_batch() -> bool:
 	var scope: Node3D = player.get_child(0)
 	if not check(scope.get_child_count() == 1, "model: child scope exists"):
 		return false
-	var child_scope: Node3D = scope.get_child(0)
-	child_scope.position.x = 2.0
 	paused = true
-	var batched := await capture(viewport, "model-batched")
+	var drawn := await capture(viewport, "model-drawn")
 	var stats: Dictionary = player.get_render_stats()
-	if not check(stats.get("opaque_model_multimesh_batches") == 1 and
-			stats.get("opaque_model_multimesh_members") == 2 and
-			stats.get("render_server_instances") == 2 and
-			stats.get("allocated_render_server_instances") == 2 and
-			stats.get("allocated_draw_instances") == 1 and
-			stats.get("allocated_opaque_model_batch_instances") == 1 and batched.count > 4000,
-			"model: one opaque batch and one incompatible draw render separately"):
+	print("OBS model stats: ", stats)
+	if not check(stats.get("cpu_multimesh_batches") == 3 and stats.get("render_server_instances") == 3 and
+			drawn.count > 1000,
+			"model: three Direct Draws render as three MultiMeshes"):
 		return false
-	print("OBS model batch stats: ", stats)
 	owner.position.x = 1.0
-	var moved_batch := await capture(viewport, "model-batched-moved")
-	if not check(moved_batch.count > 3500 and abs(moved_batch.x - batched.x) < 1.0,
-			"model: held opaque batch ignores the owner's transform"):
+	var moved := await capture(viewport, "model-moved")
+	if not check(moved.count == drawn.count and abs(moved.x - drawn.x) < 1.0,
+			"model: held Direct Draws ignore the owner's transform"):
 		return false
 	owner.hide()
-	var hidden_batch := await capture(viewport, "model-batched-hidden")
-	if not check(hidden_batch.count == 0, "model: owner hides held opaque batch"):
+	var hidden := await capture(viewport, "model-hidden")
+	if not check(hidden.count == 0, "model: owner hides held Direct Draws"):
 		return false
 	owner.show()
 	owner.position.x = 0.0
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var separate := await capture(viewport, "model-transparent")
-	stats = player.get_render_stats()
-	if not check(stats.get("opaque_model_multimesh_batches") == 0 and
-			stats.get("render_server_instances") == 3 and
-			stats.get("allocated_render_server_instances") == 3 and
-			stats.get("allocated_draw_instances") == 3 and separate.count > 4000,
-			"model: transparent material switches to three rendered direct instances"):
-		return false
-	print("OBS model transparent stats: ", stats)
-	owner.position.x = 1.0
-	var moved := await capture(viewport, "model-moved")
-	if not check(moved.count > 3500 and abs(moved.x - separate.x) < 1.0,
-			"model: held direct instances ignore the owner's transform"):
+	var transparent := await capture(viewport, "model-transparent")
+	if not check(transparent.count > 1000 and mesh.material == material,
+			"model: a source material change reaches the drawn model without replacing the bound mesh"):
 		return false
 	player.stop()
 	var stopped := await capture(viewport, "model-stopped")
-	if not check(stopped.count == 0, "model: Stop removes all pixels"):
+	if not check(stopped.count == 0 and not player.get_render_stats().has("render_server_instances"),
+			"model: Stop removes all pixels"):
 		return false
 	paused = false
 	viewport.queue_free()
@@ -298,15 +285,14 @@ func exercise_failure() -> bool:
 	if not check(player.set_texture_binding(TEXTURE_IDENTITY, ImageTexture.create_from_image(texture_image)) == 0 and
 			player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
 			player.play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
-			"failure: mixed ModelDraw and camera-facing plane loads"):
+			"failure: Direct Draw models and a camera-facing plane load"):
 		return false
 	player.set_process(false)
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
-	if not check(player.advance(0.0) == 0 and
-			player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
-			player.advance(0.1) == 0 and
-			player.get_render_stats().get("render_server_instances") == 3,
-			"failure: root plane, root ModelDraw, and child ModelDraw were submitted"):
+	var advanced: bool = player.advance(0.0) == 0 and 			player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and player.advance(0.1) == 0
+	print("OBS failure stats: ", player.get_render_stats())
+	if not check(advanced and player.get_render_stats().get("render_server_instances") == 3,
+			"failure: root plane, root Direct Draw and child Direct Draw were submitted"):
 		return false
 	var scope: Node3D = player.get_child(0)
 	var child_scope: Node3D = scope.get_child(0)

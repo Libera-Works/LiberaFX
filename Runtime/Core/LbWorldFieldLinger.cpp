@@ -58,6 +58,8 @@ void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
         reach[k] = attractor.radius;
         if (attractor.shape == PublishShape::Box)
             for (auto axis = 0; axis < 3; ++axis) reach[k] += std::abs(attractor.axes[axis][k]) * attractor.extent[axis];
+        else if (attractor.shape == PublishShape::Capsule)
+            reach[k] += std::abs(attractor.axes[1][k]) * attractor.extent[1];
     }
     std::int64_t lo[3], hi[3];
     auto cells = 1.0;

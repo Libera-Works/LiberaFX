@@ -28,7 +28,7 @@ A Direct Draw holds **renderer cards**, the same renderers a CPU Particle uses:
 
 Every card has its own [Render Graph](render-graph.md), which decides where, how big and in what colour the item is drawn. One Direct Draw can hold several cards, for example a model and a glow sprite at the same place.
 
-When the effect is compiled, a Direct Draw becomes a CPU Particle with exactly one particle at the origin of the Draw Matrix: at rest, 1 m wide, white, and never dying on its own. That is why the same renderers, materials and engine support apply, and why a Direct Draw can be published to a [World Field](fields.md) like a particle.
+When the effect is compiled, a Direct Draw becomes a CPU Particle with exactly one particle at the origin of the Draw Matrix: at rest, 1 m wide and white. It has no lifetime of its own: it lasts as long as its scope. That is why the same renderers, materials and engine support apply, and why a Direct Draw can be published to a [World Field](fields.md) like a particle.
 
 ## 1. Draw a model (5 minutes)
 
@@ -71,7 +71,7 @@ A Render Graph has no inputs from the Effect Graph. To drive the item from graph
 ## Limits
 
 * A Direct Draw holds only renderer cards, their Material/Model inputs and comments. It has no Emission, Spawn or Update; use a [CPU](cpu-particles.md) or [GPU Particle](gpu-particles.md) for many items.
-* The item has no lifetime of its own; it is drawn while its scope runs. At the root it therefore counts as live work, so an effect with a root Direct Draw does not end on its own through **End automatically when idle**; stop it from the game or with **Force Effect** ([How an effect ends](signals-and-lifecycle.md#how-an-effect-ends)). To make an item vanish earlier, fade it out in its Render Graph or put it in a Spawnable Group.
+* The item has no lifetime of its own; it is drawn while its scope runs and follows that scope's end. A Spawnable instance ends at its **Lifetime** and takes its Direct Draws with it. At the root, Direct Draws never keep the effect alive: with **End automatically when idle** the effect ends once its particles and Spawnables are done, and a natural end or Stop removes the items at once ([How an effect ends](signals-and-lifecycle.md#how-an-effect-ends)). An effect made only of Direct Draws has nothing that ends by itself, so it stays until the game stops it. To make an item vanish earlier, fade it out in its Render Graph or put it in a Spawnable Group with a Lifetime.
 * It can sit at the root, in Graph Groups and in Spawnable Groups, but not inside a particle stage.
 * Model and Ribbon cards are covered by automated tests in Unity, Unreal Engine 5 and Godot 4 on Windows; the Sprite card uses the CPU Sprite Renderer of CPU particles. In Godot, engine meshes and textures are bound explicitly with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
 

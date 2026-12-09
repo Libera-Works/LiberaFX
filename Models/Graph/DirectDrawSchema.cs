@@ -17,6 +17,8 @@ public static class DirectDrawSchema
     public static readonly GraphNodeKind Kind = new(KindName);
     // The particle never dies while the effect plays (about 31 years).
     private const double Life = 1e9;
+    /// <summary>Marks a lowered Direct Draw: the CPU package writes it as a persistent system (emission byte 2).</summary>
+    public const string DirectDrawParameter = "liberafxDirectDraw";
 
     public static bool IsNode(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == KindName;
 
@@ -139,7 +141,9 @@ public static class DirectDrawSchema
             {
                 Nodes = [emission, Stage("CpuParticleSpawn", Spawn(node.Id)), Stage("CpuParticleUpdate", Update(node.Id)), .. child.Nodes]
             },
+            // DirectDrawParameter: the item has no lifetime of its own; it ends with its scope (Lifetime, stop).
             Parameters: [new("capacity", "int", JsonSerializer.SerializeToElement(1)),
+                new(DirectDrawParameter, "bool", JsonSerializer.SerializeToElement(true)),
                 .. node.Parameters?.Where(parameter => parameter.Id == "fieldWrite") ?? []]);
     }
 

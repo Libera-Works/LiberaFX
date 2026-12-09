@@ -49,7 +49,31 @@ func run() -> void:
 	preview.close()
 	if not check(not player.is_playing(), "Preview detaches its package"):
 		return
-	print("PASS: Godot package preview scene, seek, resync and Editor Send")
+	# A package that names a Godot resource by res:// path (a mapped Godot export) previews without bindings:
+	# the dock preview loads and binds it. Here the cube identity is swapped for a same-length res:// mesh.
+	const MESH_PATH := "res://liberafx_preview_c.tres"
+	if not check(ResourceSaver.save(BoxMesh.new(), MESH_PATH) == OK, "Save the res:// mesh"):
+		return
+	var mapped := package.duplicate()
+	var cube := "/Engine/BasicShapes/Cube.Cube".to_utf8_buffer()
+	var replacement := MESH_PATH.to_utf8_buffer()
+	var swapped := 0
+	for index in range(mapped.size() - cube.size()):
+		if mapped.slice(index, index + cube.size()) == cube:
+			for offset in cube.size():
+				mapped[index + offset] = replacement[offset]
+			swapped += 1
+	var bare: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(bare)
+	var mapped_preview: Variant = load("res://liberafx_package_preview.gd").new()
+	mapped_preview.initialize(bare)
+	var mapped_result: Dictionary = mapped_preview.consume(frame(1, 1, 0, 0.1, mapped))
+	var mapped_ok: bool = swapped > 0 and mapped_result["result"] == 0 and mapped_preview.tick() == 0 			and bare.get_render_stats().get("cpu_multimesh_batches", 0) >= 1
+	mapped_preview.close()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MESH_PATH))
+	if not check(mapped_ok, "The preview binds the package's res:// resources (%d swapped): %s" % [swapped, mapped_result]):
+		return
+	print("PASS: Godot package preview scene, seek, resync, Editor Send and res:// resources")
 	quit(0)
 
 

@@ -89,6 +89,78 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
     return true;
 }
 
+// v11 Field kinds (docs/design/field-kinds.md): u8 selfOnly, then by kind — Composite: u32 first, u32 step
+// count (1..8), steps (u8 op, u32 b, u32 weight or kNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
+// u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
+// u32 source or kNoField.
+static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t fieldCount) -> bool
+{
+    auto selfOnly = std::uint8_t{};
+    if (!reader.u8(selfOnly) || selfOnly > 1 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
+    field.selfOnly = selfOnly != 0;
+    auto finite = [&](double& value, double low, double high) { return reader.number(value) && std::isfinite(value) && value >= low && value <= high; };
+    if (field.kind == world_field::Kind::Composite)
+    {
+        auto steps = std::uint32_t{};
+        if (!reader.u32(field.first) || field.first >= fieldCount || !reader.u32(steps) || steps < 1 || steps > 8) return false;
+        field.steps.resize(steps);
+        for (auto& step : field.steps)
+        {
+            auto op = std::uint8_t{};
+            if (!reader.u8(op) || op > 4 || !reader.u32(step.b) || step.b >= fieldCount || !reader.u32(step.weight) ||
+                (step.weight != world_field::kNoField && step.weight >= fieldCount) || !finite(step.blend, 0, 1))
+                return false;
+            step.op = static_cast<world_field::CompositeOp>(op);
+        }
+    }
+    else if (field.kind == world_field::Kind::Procedural)
+    {
+        auto pattern = std::uint8_t{};
+        if (!reader.u8(pattern) || pattern > 2 || !finite(field.frequency, 1e-6, 1e3) || !reader.u32(field.octaves) ||
+            field.octaves < 1 || field.octaves > 8 || !finite(field.speed, -1e6, 1e6) || !reader.u32(field.seed) ||
+            !finite(field.end[0], -1e6, 1e6) || !finite(field.end[1], -1e6, 1e6) || !finite(field.end[2], -1e6, 1e6) ||
+            !finite(field.falloff, 1e-3, 64))
+            return false;
+        field.pattern = static_cast<world_field::Pattern>(pattern);
+    }
+    else if (field.kind == world_field::Kind::Simulation)
+    {
+        auto solver = std::uint8_t{};
+        if (!reader.u8(solver) || solver > 1 || !finite(field.cell, 1e-3, 1e3) || !finite(field.decay, 0, 1e6) ||
+            !finite(field.diffusion, 0, 1) || !reader.u32(field.source) ||
+            (field.source != world_field::kNoField && field.source >= fieldCount))
+            return false;
+        field.solver = static_cast<world_field::Solver>(solver);
+        auto cells = 1.0;
+        for (auto axis = 0; axis < 3; ++axis) cells *= std::max(1.0, std::ceil(2 * field.extent[axis] / field.cell));
+        if (cells > 32768) return false;
+    }
+    return true;
+}
+
+// Composite inputs and Simulation sources name other Fields: never themselves, a Composite never feeds a
+// Composite (chains are flattened), and a Simulation never feeds a Simulation.
+static auto fieldReferencesValid(const std::vector<world_field::Definition>& fields) -> bool
+{
+    auto leaf = [&](std::uint32_t index, std::size_t self) {
+        return index < fields.size() && index != self && fields[index].kind != world_field::Kind::Composite;
+    };
+    for (std::size_t index = 0; index < fields.size(); ++index)
+    {
+        const auto& field = fields[index];
+        if (field.kind == world_field::Kind::Composite)
+        {
+            if (!leaf(field.first, index)) return false;
+            for (const auto& step : field.steps)
+                if (!leaf(step.b, index) || (step.weight != world_field::kNoField && !leaf(step.weight, index))) return false;
+        }
+        if (field.kind == world_field::Kind::Simulation && field.source != world_field::kNoField &&
+            (field.source == index || fields[field.source].kind == world_field::Kind::Simulation))
+            return false;
+    }
+    return true;
+}
+
 auto parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
     std::vector<world_field::Definition>* worldFields, std::vector<std::uint8_t>* pointSetTable) -> Result
@@ -96,7 +168,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 10) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 11) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -124,9 +196,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         }
         if (version >= 4)
         {
+            // 0 / 1: whether emission can continue; 2: a Direct Draw item (no further emission, persistent).
             auto active = std::uint8_t{};
-            if (!reader.u8(active) || active > 1) return Result::InvalidBinary;
-            system->emissionCanContinue = active != 0;
+            if (!reader.u8(active) || active > 2) return Result::InvalidBinary;
+            system->emissionCanContinue = active == 1;
+            system->persistent = active == 2;
         }
         for (const auto& previous : systems)
         {
@@ -180,7 +254,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > 4 || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > (version >= 11 ? 7 : 4) || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||
@@ -218,7 +292,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     return reader.number(v[0]) && reader.number(v[1]) && reader.number(v[2]) && std::isfinite(v[0]) &&
                         std::isfinite(v[1]) && std::isfinite(v[2]);
                 };
-                if (!reader.u8(publishShape) || publishShape > 1 || !finite3(field.extent) || field.extent[0] < 0 ||
+                if (!reader.u8(publishShape) || publishShape > 2 || !finite3(field.extent) || field.extent[0] < 0 ||
                     field.extent[1] < 0 || field.extent[2] < 0 || !reader.u8(forceMode) || forceMode > 2 ||
                     !finite3(field.direction) || !reader.u8(timeShape) || timeShape > 2 || !reader.number(field.duration) ||
                     !std::isfinite(field.duration) || field.duration < 0 || field.duration > 1e6 || !reader.u8(combine) ||
@@ -232,7 +306,17 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 field.combine = static_cast<world_field::Combine>(combine);
                 field.physics = physics != 0;
             }
+            if (version >= 11)
+            {
+                // Primitive Field (docs/design/field-kinds.md): shell, growth and delay.
+                if (!reader.number(field.shell) || !std::isfinite(field.shell) || field.shell < 0 || field.shell > 1e6 ||
+                    !reader.number(field.growth) || !std::isfinite(field.growth) || std::abs(field.growth) > 1e6 ||
+                    !reader.number(field.delay) || !std::isfinite(field.delay) || field.delay < 0 || field.delay > 1e6)
+                    return Result::InvalidBinary;
+                if (!readFieldKind(reader, field, fieldCount)) return Result::InvalidBinary;
+            }
         }
+        if (!fieldReferencesValid(fields)) return Result::InvalidBinary;
         if (worldFields) *worldFields = std::move(fields);
     }
     // v10: the scope's Point Set table (docs/design/point-sets-attributes.md), shared by its

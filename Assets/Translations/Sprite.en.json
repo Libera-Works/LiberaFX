@@ -51,7 +51,7 @@
   "Sprite.Playing": "Animate (from frame 0)",
   "Sprite.ThumbnailNotice": "Engine-generated 128 px thumbnail; framing or padding may differ from the texture. Click a cell to select a static frame.",
   "Sprite.FrameBindingNotice": "A connected Frame input overrides these settings. Local files cannot be transferred to the engine; select an engine texture.",
-  "Sprite.MaterialNotice": "The Unreal sprite preview uses a generated material. Custom sprite materials are not supported.",
+  "Sprite.MaterialNotice": "Loads the selected node's sprite settings into this editor. The texture and flipbook are read through the renderer's material (current/next frame and blend), so any material that reads them works.",
   "Sprite.TextureDimensions": "Source dimensions:",
   "Sprite.TextureSizeUnknown": "Unknown — open the source image to edit exact pixel rectangles.",
   "Sprite.Cells": "Texture cells",

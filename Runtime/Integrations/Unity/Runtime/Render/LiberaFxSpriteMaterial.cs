@@ -43,9 +43,13 @@ namespace LiberaFx.Unity
             if (prepared.engineMaterial)
             {
                 material = prepared.engineMaterial;
-                if (!material.enableInstancing)
+                // A Libera sprite material given as the Engine Material of a GPU particle needs the GPU variant.
+                var gpuVariant = gpu && material.shader == Resources.Load<Shader>("LiberaSprite") &&
+                    !material.IsKeywordEnabled("LIBERA_GPU_SPRITE");
+                if (!material.enableInstancing || gpuVariant)
                 {
                     material = new Material(material) { hideFlags = HideFlags.DontSave, enableInstancing = true };
+                    if (gpuVariant) material.EnableKeyword("LIBERA_GPU_SPRITE");
                     owns = true;
                 }
                 return;

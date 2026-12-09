@@ -32,7 +32,7 @@ translation_url: /fields/
 | ノード（World Field グラフ） | すること |
 |---|---|
 | **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
-| **Publish Field** | 近くのものを押す Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
+| **Primitive Field** | 近くのものを押す形（球・箱・カプセル）の Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
 | **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**合成**で複数の Field の混ぜ方を選びます。**足す**は力を足し合わせ（Influence は最も強いもの）、**最も強いもの**・**最も弱いもの**はそれだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
 | **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグと速度つき）を集めます。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
 
@@ -42,23 +42,49 @@ translation_url: /fields/
 
 ## Field を公開する
 
-**Publish Field** は、それを読むものを押します。Force を Velocity に足すパーティクル、ほかのエフェクト、そして（オンにすれば）ゲームの剛体です。
+**Primitive Field** は、それを読むものを押します。Force を Velocity に足すパーティクル、ほかのエフェクト、そして（オンにすれば）ゲームの剛体です。
 
 | 設定 | すること |
 |---|---|
-| **形** | **点**か、**箱の半分の大きさ**で決まる**箱**です。箱はエフェクトと一緒に回ります。 |
+| **形** | **点**（半径の球）、**半分の大きさ**で決まる**箱**、**カプセル**（エフェクトの Y に沿った線分。半分の長さ = 半分の大きさの Y）です。箱とカプセルはエフェクトと一緒に回ります。 |
 | **半径**・**強さ** | 押す強さは芯（点、または箱の内側）で**強さ**、芯の外へ**半径**離れると 0 になります。強さを負にすると逆向きに押します。 |
 | **押し方** | **引き寄せ**は中心へ引き、**風**は **Direction** の向きに吹き、**渦**は Direction を軸に渦を巻きます。 |
 | **時間** | **ずっと**、**一瞬**は **Duration** 秒だけ、**弱まる**は Duration 秒かけて強さから 0 へ弱まります。時間はエフェクトの開始から数えます。公開するだけのエフェクトは、Field が続いている間は終わりません。 |
 | **エンジンの物理も押す** | 範囲内の剛体も押します。一瞬のものは 1 回の押し（速度の変化）、それ以外は毎フレームの加速度です。 |
 | **Linger** | 通り過ぎた後も押す力が空気に残る秒数（0 でオフ）。下を参照してください。 |
 | **Offset** | 芯をエフェクトの原点から動かします。 |
+| **Shell** | メートル。届く範囲のいちばん外側の、この厚さの帯だけを押します。帯の真ん中がいちばん強く、衝撃波のようになります（0 で範囲全体）。 |
+| **Growth** | 半径が 1 秒に広がるメートル数です（負なら縮み、0 になると Field は消えます）。 |
+| **Delay** | Field が始まるまでの秒数です。時間・Growth・Duration はそこから数えます。 |
 
 例: 爆発は、強さを負にした点で、時間は**一瞬**、エンジンの物理をオンにします。突風は、押し方が**風**、時間が**弱まる**の箱です。
 
-今の選択では効かない設定は灰色になります。箱の半分の大きさは形が箱のとき、Direction は押し方が「引き寄せ」以外のとき、Duration は時間が「ずっと」以外のときだけ使えます。
+**収縮してから爆発**（サンプル **FieldImplodeExplode**）: 1 つ目の点は時間**一瞬**で 0.6 秒引き寄せます。2 つ目の点は強さを負にして、**Delay** 0.6、**Growth** 12、**Shell** 1.5、時間**弱まる**にすると、その後に衝撃波が外へ広がります。
+
+今の選択では効かない設定は灰色になります。半分の大きさは形が箱かカプセルのとき、Direction は押し方が「引き寄せ」以外のとき、Duration は時間が「ずっと」以外のときだけ使えます。
 
 **残る風。** **Linger** を使うと、Field が吹いている間、押す力が世界で共有する風のグリッドにもたまります。Field が移動したり終わったりした後も、力は各セルに残り、Linger 秒かけて弱まりながら隣のセルへ広がります。Collect Libera Fields は、タグが合う残った力を **Force** に足します（CPU と GPU のどちらのパーティクルでも）。Libera Field Receiver もこの力を受けます。セルは 1 m なので、通り過ぎた車の後に残る風のような、大きくてゆるやかな動きに向いています。32,768 セルより広い Field は残りません。読む側が見られるのは、各軸 64 セル（64 m）までです。
+
+## Field の種類: 合成・式・線・動く空気
+
+集める・公開するだけでなく、World Field グラフの中で Field そのものを作れます。タグを持たず、そのエフェクトだけが同じ **World Field** の出力で読みます。
+
+| ノード | はたらき |
+|---|---|
+| **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
+| **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カール ノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
+| **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクル システムの粒を生まれた順につないだ線（**Ribbon**）か、トポロジーの線（**Topology**）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。 |
+| **Simulation Field** | 自分で動く空気です。**Offset** のまわりの箱（**半分の大きさ**）を **セルの大きさ** で分けた格子を、**Source** につないだ Field が毎フレーム押します。空気は自分の流れに乗って運ばれ、**拡散** で広がり、**減衰** の秒数で弱まります。**Fluid** は空気がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は **Velocity** と、**Force** = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32,768 セルまで。 |
+
+**Primitive Field** もエフェクトの Field として読めます。出力を Composite につなぐか、World Field ノードで読みます（タグ不要）。
+
+よく使う形:
+
+- **球の中だけの乱流**: Noise × Primitive の球（Multiply）に、同じ球を足して（Add）外へ出たものを戻す。サンプル **FieldNoiseSphere**。
+- **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
+- **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **FieldWebLines**。
+
+Simulation Field の計算は CPU で行い、GPU パーティクルも同じ格子を読みます。ほかの種類は GPU でも同じ式で計算します。設計メモは [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md) にあります。
 
 ## パーティクルでフィールドを読む
 
@@ -71,7 +97,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Distance**・**Direction**・**Nearest Point** | 一番近い元の場所。 |
 | **Count** | Radius 以内にある元の数。 |
 | **Force** | 集めた Field（と残る風）の押す力を合わせたもの。Velocity に足すとパーティクルが押されます。 |
-| **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。 |
+| **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。Simulation Field では、その場所の空気の速度。 |
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
@@ -125,7 +151,11 @@ GPU Particle のカーネルで次のように使います。
 
 - `CpuRibbonGlow.lfxproj`：`Libera.Trail` タグの付いた青い流れをリボンとして集め、火花はその近くにいる間だけ光ります。
 - `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
+- `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
+- `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
+- `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
+- `FieldWebLines.lfxproj`：CpuPointSetTopology のトポロジー **Web** から作る Derived Field **Pull** が、砂ぼこりをクモの巣の線に集めます。
 - `FluidWind.lfxproj`：**Breeze** が +X 方向に風を吹かせます。煙は **Air** で `Libera.Wind` の Field をすべて World の力として読むので、右へなびきます。他のエフェクトが残した風（**Linger**）でも流れます。
 
 エディターのパッケージの `Assets/Samples` から **ファイル → 開く** で開き、World Field カードを開いてください。

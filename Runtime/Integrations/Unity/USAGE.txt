@@ -11,28 +11,21 @@ Prepared Host Capacity defaults to 256 per package/options pool; preparation
 workers remain 4. Existing serialized capacities keep their saved values.
 
 Sprite editor animations (updated sources)
-  Select CPU Particle/its Draw or GPU Particle, then use Sprite Animation's
+  Select a CPU, GPU or Direct Sprite renderer, then use Sprite Animation's
   Apply to selected node. Sequences retain arbitrary cells, per-frame durations,
   range and loop. Compositions retain visible part order and 2D transform keys.
   Each particle starts at age zero and follows the effect's time scale.
-  CPU Sprite Animation Draw and GPU renderer settings retain authored timelines.
-  CPU metadata version 4 / GPU executable payload 4, renderer
-  bindings 2, require matching updated adapters and billboard shaders.
-  Source Texture dimensions must match the authored sheet. GPU samples the
-  timeline in its vertex shader without particle readback; parts add geometry.
-  Legacy CPU Flipbook has been removed. Use Procedural Material's FlipbookUV.
-  The base particle snapshot and compute packets are unchanged; material
-  attributes use an additive 96-byte ABI. Sprite timing uses FPS.
-    All billboard steps in one Unity GPU program must share the same animation.
-    GPU compute updates prepare retained output; Built-In pre-cull and SRP
-    beginCameraRendering callbacks submit billboards for each eligible camera.
-    Camera rendering does not dispatch compute or advance particle age. Stop,
-    reset and disposal withdraw retained output; disposal removes callbacks.
+  Source Texture dimensions must match the authored sheet. The renderer writes
+  the current/next cell rects and blend into per-instance custom data (CPU on
+  the main thread, GPU in a compute kernel without readback); the sprite
+  material reads them. Visible parts add quad instances.
+  Legacy CPU Flipbook has been removed. The base particle snapshot and compute
+  packets are unchanged; material attributes use an additive 96-byte ABI.
+  Sprite timing uses FPS. Use matching compiler, native plugin and package.
     Local Windows/D3D11 Play Mode acceptance used Unity 7000.0.0a16, Built-In
-    and an isolated SRP, with ordinary camera submission and no test-side GPU
-    draws. Unity 7 alpha requires -enable-builtin-rp-fallback for these shaders.
-    URP/HDRP, IL2CPP and other platforms are not certified by that check; see
-    docs/particle-sprite-animation.md and Editor/Tests/VALIDATION.txt.
+    and an isolated SRP. Unity 7 alpha requires -enable-builtin-rp-fallback for
+    Built-In RP shaders. URP/HDRP, IL2CPP and other platforms are not certified
+    by that check; see Editor/Tests/VALIDATION.txt.
 Nested Spawnables and Core procedural mesh emitters support prepared/shared
 playback. Project native nodes declare independent reusable, workerSafe and
 parallelPreparation flags through ProjectNodeRegistry policies. Undeclared
@@ -45,9 +38,7 @@ Separation (no Unity APIs in the C++ Core):
        -> MonoBehaviour.LateUpdate applies effect-owned render data and matrices.
        -> one selected Built-in/SRP camera callback submits direct Graphics draws.
 The C++ work/default buffers are NOT Unity GPU buffers. The engine adapter owns
-Mesh allocation, capacity and upload on its main thread. Dynamic quad mode
-reuses a four-vertex array and Mesh vertex buffer, changing it through
-Mesh.SetVertexBufferData. Static atlas mode changes only MaterialPropertyBlock.
+Mesh/buffer allocation, capacity and upload on its main thread.
 No managed callbacks per node, engine pointers, per-frame material clones or
 native buffer pointers retained by C# are involved. Serialized Mesh, Material
 and Texture references are the engine asset handles in this sample.
@@ -121,31 +112,41 @@ Cube path, /Engine/BasicShapes/Cube.Cube, so it can also be transferred directly
 to the Unreal preview window in that project. Unity explicitly binds this key
 to its own built-in mesh; no Unreal-to-Unity lookup inference is performed.
 
-Unity installation (Unity 6000.0 package minimum; tested package reference baseline 6000.2.6f1)
+Unity installation (package minimum Unity 6000.0; release targets Unity 6.3 LTS and Unity 7.0)
 ----------------------------------------------------------------------------
-Unity 7 alpha verification of these Built-In RP sample shaders requires
+Unity 7 alpha verification of Built-In RP shaders requires
 -enable-builtin-rp-fallback on the isolated Editor command line. A successful
 shader compile without that fallback does not prove that Camera.Render drew.
 
-1. Copy Runtime and Editor folders from this directory into Assets\LiberaFx.
-   Keep both asmdef files: the runtime asmdef enables unsafe pointer pinning.
-   No third-party packages, network service, scene synchronization or reverse
-   P/Invoke needed. Minimal projects need the built-in
-   com.unity.modules.jsonserialize module for the adapter's GPU metadata code.
-2. Copy the native artifact into the appropriate Assets\Plugins folder:
-     Windows x64: liberafx_native.dll (Release), e.g. Plugins\x86_64
-     macOS: libliberafx_native.dylib, built for the target architecture(s)
-     Linux: libliberafx_native.so, built for the target architecture
-   In Plugin Inspector disable Any Platform and select matching platform/CPU,
-   including Editor when desired. Do not import a Windows DLL as a macOS plugin.
+1. This directory is the `works.libera.liberafx` package (package.json). Close
+   Unity and copy the SDK's `works.libera.liberafx` folder to
+   <Project>\Packages\works.libera.liberafx. Do not install a second copy under
+   Assets. Keep both asmdef files: the runtime asmdef enables unsafe pointer
+   pinning. The package declares its only dependency, the built-in
+   com.unity.modules.jsonserialize module.
+2. The SDK package already contains the native plugin under Runtime\Plugins
+   (Windows x64, Linux x64, macOS arm64) with matching import settings. When
+   installing from source, build liberafx_native and place it the same way:
+     Windows x64: Runtime\Plugins\x86_64\liberafx_native.dll (Release)
+     Linux x64: Runtime\Plugins\Linux\x86_64\libliberafx_native.so
+     macOS arm64: Runtime\Plugins\macOS\libliberafx_native.dylib
+   Other OS/CPU targets need matching native binaries and Plugin Inspector
+   platform/CPU selection. Do not import a Windows DLL as a macOS plugin.
    Windows requires the matching Visual C++ Redistributable; do not deploy Debug.
    Restart the Editor after replacing a loaded native plugin.
 3. Import a compiler-produced `.lfxp` package created from an editable `.lfxproj` with the matching Converter. Add `LiberaFxSpawnableComponent`, assign the imported package and required Unity bindings, then enter Play Mode. Use a package with visible draw outputs to verify rendering; successful import alone proves only package validation.
-The supplied Atlas Unlit shader is a built-in-pipeline example. For URP/HDRP use
-an appropriate unlit shader/Shader Graph with _Color, _MainTex and _AtlasRect:
-  textureUV = _AtlasRect.xy + meshUV * _AtlasRect.zw
-The adapter converts Core top-left-origin atlas rows to Unity bottom-left UVs.
-It assigns sharedMaterial and a cached MaterialPropertyBlock, never .material.
+Sprites (CPU, GPU and Direct Draw) are instances of a built-in unit quad drawn
+with their material; a renderer takes no texture directly. With no material
+connected the built-in default sprite shader (Resources/LiberaSprite.shader)
+is used. An Engine Material's shader uses #pragma multi_compile_instancing and
+#pragma instancing_options procedural:LiberaSpriteSetup, includes
+LiberaSprite.hlsl after the pipeline include, and reads LiberaColor() /
+LiberaFlipbookSample(...). Custom-data channels 0-31 are reserved for the
+system: 0-3 the Render Graph colour, 4-19 the cell rects, blend, frame
+position/count, phase, age, normalized age, lifetime and random.
+Model renderers send the Render Graph colour as per-instance custom data
+(_LiberaCustomData); GPU model shaders include LiberaGpuModel.hlsl.
+The adapter assigns sharedMaterial and a cached MaterialPropertyBlock, never .material.
 Model meshes/materials are borrowed serialized Unity assets, not destroyed.
 Owned quad meshes are destroyed on disable; native instances are released on
 disable. Configure the Spawnable component and its package before activation.
@@ -198,9 +199,12 @@ Spawnable package playback
 --------------------------
 The Unity `LiberaFxSpawnableImporter` imports `.lfxp` packages and validates them with the installed native runtime before creating an asset. The imported asset is a `LiberaFxSpawnableAsset`. Corrupt or unsupported package data, or a missing/incompatible native plugin, produces an import error rather than a placeholder asset.
 
-Add `LiberaFxSpawnableComponent` to an object and
-assign that asset, and assign a `LiberaFxUnityBindingAsset` created from
-Assets > Create > LiberaFx > Unity Bindings. The binding asset maps opaque
+The importer resolves package references that are `Assets/` or `Packages/`
+paths or Unity GUIDs; its Resource Overrides and Material Overrides import
+settings replace or add others. Add `LiberaFxSpawnableComponent` to an object
+and assign that asset to Effect. For other keys, and for GPU program bindings,
+assign a `LiberaFxUnityBindingAsset` created from Assets > Create > LiberaFx >
+Unity Bindings to Engine Bindings; it wins over the importer's values. It maps opaque
 render/material identities and GPU node GUIDs to project-local Unity Mesh,
 Texture, Material, ComputeShader and metadata TextAsset references. Do not put
 Unity paths into the effect package or infer Unity assets from Unreal paths.
@@ -220,20 +224,24 @@ delta unchanged. Setting playRate to zero or pausing Unity time holds lifecycle
 time. Natural root completion follows `AutoDestroyWhenIdle`; explicit Stop
 retires instances without natural Destroy.
 
-Model Draw, grid/sequence Sprite Draw, every layered Sprite composition layer,
-CPU particles and Ribbon use direct draws without MeshFilter,
-MeshRenderer or rendering GameObjects. Meshes, materials and textures from
-Unity bindings are borrowed; sprite quads, CPU particle geometry, ribbon
-plane geometry and GPU buffers are owned and released on finish/Stop/restart/
-disable/destroy. Material parameters, texture bindings, per-effect tint and
-atlas rectangles use MaterialPropertyBlock state; shared Material assets are
-never mutated or cloned by the ordinary Draw/Ribbon paths. CPU particle
+Direct Draw, CPU and GPU particles (sprites and models) and Ribbon use direct
+draws without MeshFilter, MeshRenderer or rendering GameObjects. A Direct Draw
+(one sprite, model or ribbon card) is compiled to a one-particle CPU particle;
+it has no lifetime of its own, ends with its scope and never keeps the
+effect from ending. Meshes, materials and
+textures from Unity bindings are borrowed; sprite quads, instance buffers,
+ribbon geometry and GPU buffers are owned and released on finish/Stop/restart/
+disable/destroy. Material parameters and texture bindings use
+MaterialPropertyBlock state; shared Material assets are never mutated by the
+ordinary Draw/Ribbon paths. CPU particle
 snapshots come from the same native root/template instance that drives
 lifecycle (no second CPU effect is created). Model material slots and exposed
 scalar/vector properties are checked against the selected Unity Materials.
-Sprite rendering requires the supported atlas properties; billboard sprites
-require an enabled MainCamera before Play. Unsupported render features,
-material associations or missing shader properties are rejected, not ignored.
+CPU sprite Render Graphs are evaluated on the main thread for Camera.main
+(identity view when there is none). GPU sprites and models run their Render
+Graph on the GPU when a camera callback submits them. Unsupported render
+features, material associations or missing shader properties are rejected,
+not ignored.
 
 Direct draws are submitted once per camera by `Camera.onPreCull` for Built-in
 RP (`Graphics.DrawMesh`/`DrawMeshInstanced`), or
@@ -269,13 +277,15 @@ shader properties, and scalar/vector/texture type mismatches fail preflight
 before native OnStart. The package's authored parameter name remains unchanged;
 the mapping only selects the Unity property used by MaterialPropertyBlock.
 
-GPU nodes require the package's executable `GpuPrograms` payload and an
-explicit GPU program binding by node GUID: imported Unity ComputeShader,
-matching Unity metadata TextAsset, billboard Material, every declared texture
-resource, and spawn rate. Export/import the UnityCompute shader and metadata
-together; runtime shader compilation and filesystem-path loading are not used.
-The Unity payload's program/content/source hashes are checked against the
-imported binding. GPU buffers and simulation age are per root/Spawnable scope. Root seed comes
+GPU nodes require the package's executable `GpuPrograms` payload and a GPU
+program binding by node GUID: every declared simulation texture, spawn rate and
+size scale. The package carries the program (register packets for the shared
+interpreter in Resources), the Render Graph and the sprite or model material
+choice (resolved through the material bindings); there is no per-effect
+ComputeShader, and runtime shader compilation and filesystem-path loading are
+not used. GPU sprites and models use renderer bindings version 6 with a
+compiled Render Graph; older packages must be re-exported.
+GPU buffers and simulation age are per root/Spawnable scope. Root seed comes
 from the binding asset; a Spawnable scope starts from its native instance seed.
 Each GPU node GUID is mixed into that scope seed. GPU resources
 end with their CPU owner on Stop/natural finalization. Root GPU together with
@@ -303,6 +313,10 @@ The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
 Matrix is the world origin, so an effect follows its owner only through a
 wired Owner Matrix.
+The Libera Field Source and Libera Field Receiver components
+(LiberaFxFieldSource, LiberaFxFieldReceiver) exchange World Field data with the
+game (docs/site/fields.md). Engine Mesh and Skeletal Mesh Point Sets are
+supplied by Unity at playback (docs/site/point-sets.md).
 
 `GetTemplateCount`, `GetTemplateId` and `GetTemplatePayload` are available on
 the native host wrapper and component. Use the big-endian container ID from
@@ -366,12 +380,10 @@ MSVC x64 Debug/Release actual DLL + linked ABI tests: v1 scalar, v2 Unity fixtur
 builtin Abs, bind/default mutation, copied-bytecode and program retention,
 invalid handles/binary/grid, atlas wrapping/quad generation and allocation hook.
 C11 header compile smoke passed with MSVC and Clang; DLL exports only the C bridge API.
-Runtime + editor scripts compiled against installed Unity 6000.2.6f1 assemblies.
 Real .NET forward P/Invoke into the DLL exercised the C#-generated sample,
 GUID bindings, default mutation, atlas/quad and 10,000 no-GC evaluate calls.
-Unity 6000.2.6f1 synchronous Editor lifecycle checks also passed on Direct3D11:
-shader compilation, cube/atlas framebuffer readback, dynamic buffer reuse and
-zero managed GC across 1,000 updates per mode. See Editor\Tests\VALIDATION.txt.
+Release targets are Unity 6.3 LTS and Unity 7.0; recorded Editor checks and
+their Unity versions are listed in Editor\Tests\VALIDATION.txt.
 The Spawnable component's CPU and D3D11 GPU integration is verified separately
 as described above. Player builds/IL2CPP, consoles, non-Windows plugins and
 other graphics devices were not exercised. The explicit binding asset is
@@ -382,16 +394,16 @@ CPU particle Sprite billboards
 Whole-effect CPU packages use LFXP format 4/package 12 with
 `cpuParticleVersion: 1` and a `cpuParticles` render-configuration array.
 Template CPU systems or nested Spawnables use format 5/package 13 instead.
-Unity resolves each `assetPath` through the existing project-local render asset
-bindings (or the explicit `builtin:white` token). One reusable dynamic mesh,
-owned material and direct draw submission per CPU emitter carry the particles'
-individual RGBA and XY size; no particle or renderer GameObjects are created.
-The bundled `LiberaFx/CPU Particle` shader must be present in Resources; it
-billboards in the rendering camera's view, including when that camera moves
-after the host update. No MainCamera tag is required. The adapter requires
-32-bit mesh index support and handles Alpha or Additive blending. Transparent
-sorting is by emitter, not by particle. `drawScale` multiplies effect-local
-position and XY particle size. Native snapshots are read on the main thread.
+Each CPU Sprite renderer draws every live particle (and composition part) as
+one instance of the built-in unit quad by procedural instancing with its
+material (see Unity installation above). Instance rows and colour go to
+_LiberaSpriteInstances, the system channels 4-19 to _LiberaSpriteCustom; no
+particle or renderer GameObjects are created. Without a connected material the
+built-in default sprite shader of the renderer's blend mode (Alpha or
+Additive) is used. The Render Graph gives position, right, up, size and
+colour. Transparent sorting is by emitter, not by particle. `drawScale`
+multiplies effect-local position and XY particle size. Native snapshots are
+read on the main thread.
 
 The managed C ABI wrapper requires a native SDK/plugin that exports
 `libera_spawnable_host_cpu_particle_count`, `libera_spawnable_host_cpu_particle_at`,
@@ -422,12 +434,11 @@ Particle material custom links
 -----------------------------
 CPU renderer cards select the authored custom output names, including high slots.
 Direct links use a variable-length renderer stream with no fixed 16-value limit.
-GPU sprite Render Graphs (renderer bindings v5) are not supported by
-the Unity GPU backend yet and are rejected. GPU RenderSprite cards also select declared typed custom attributes and source
+GPU RenderSprite cards also select declared typed custom attributes and source
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
 Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
 80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
-and engine adapters together, and re-export generated Unity compute artifacts.
+and engine adapters together, and re-export packages.
 See docs/particle-material.md in the source repository for contracts and evidence.

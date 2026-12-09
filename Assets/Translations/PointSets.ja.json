@@ -22,7 +22,7 @@
   "PointSet.Attribute.UV0": "UV0",
   "PointSet.Attribute.UV1": "UV1",
   "PointSet.Attribute.Color": "色",
-  "PointSet.Help.Output": "Point Set に名前を付けます。中身は、つないだ Procedural Model またはパーティクルの点の、点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。",
+  "PointSet.Help.Output": "Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。",
   "PointSet.Help.Sample": "パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。",
   "PointSet.Help.Read": "Location にある Point Set のアトリビュート（位置・法線・UV0・色。接線と UV1 は詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。",
   "PointSet.Help.Info": "Point Set の点（頂点）の数と、三角形の数です。",

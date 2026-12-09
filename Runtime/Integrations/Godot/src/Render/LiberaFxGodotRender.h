@@ -102,15 +102,10 @@ private:
         std::vector<GeneratedGpuDrawTexture> generatedTextures;
     };
     struct RenderInstance final {
-        godot::Ref<godot::Mesh> mesh;
         std::unique_ptr<RibbonRenderer> ribbon;
         godot::Ref<godot::QuadMesh> quad;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
         OwnedRenderingRid instance;
-        godot::Transform3D localTransform;
-        bool submitted = false;
-        bool modelBatchCandidate = false;
-        bool batched = false;
     };
     struct CpuParticleDraw final {
         std::vector<std::uint32_t> materialCustomSlots;
@@ -134,22 +129,6 @@ private:
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
-    };
-    struct ModelBatchMember final {
-        RenderInstance* renderable = nullptr;
-        godot::Node3D* scope = nullptr;
-        bool enabled = false;
-    };
-    struct ModelBatch final {
-        godot::Ref<godot::Mesh> mesh;
-        godot::PackedFloat32Array buffer;
-        std::vector<ModelBatchMember> members;
-        std::vector<godot::Transform3D> transforms;
-        std::vector<godot::Transform3D> previous;
-        std::uint32_t capacity = 0;
-        bool uploaded = false;
-        OwnedRenderingRid multiMesh;
-        OwnedRenderingRid instance;
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -185,7 +164,17 @@ private:
         godot::Vector3 modelPivot;
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
+        // Model particles placed with a mirrored (negative-determinant) axis set. Godot reverses
+        // culling per instance, not per MultiMesh member, so these draw from a second MultiMesh
+        // whose instance is mirrored by kMirror and whose members are kMirror * their placement.
+        godot::PackedFloat32Array mirrorBuffer;
+        std::uint32_t mirrorCapacity = 0;
+        std::uint32_t mirrorCount = 0;
+        OwnedRenderingRid mirrorMultiMesh;
+        OwnedRenderingRid mirrorInstance;
     };
+    // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
+    static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
     struct TemplateDraws final {
         std::array<std::uint8_t, 16> containerId{};
         std::vector<Draw> draws;
@@ -232,8 +221,6 @@ public:
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         godot::Ref<godot::Mesh>& mesh) -> Result;
 private:
-    auto updateMaterials(SpawnableHost& host, const Draw& draw, const RenderInstance& renderable,
-                         const VisualScope* child) const -> Result;
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
     static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
     static auto readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
@@ -266,6 +253,7 @@ private:
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
+    static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     static auto updateCpuBounds(CpuParticleRenderInstance& renderable,
                                 const godot::Basis& basis) -> bool;
     static void updateInstance(const OwnedRenderingRid& instance, godot::Node3D& scope,
@@ -276,8 +264,6 @@ private:
                           bool enabled, bool exiting = false);
     void synchronizeCpuScope(godot::Node3D& scope,
         std::vector<CpuParticleRenderInstance>& renderables, bool enabled, bool exiting);
-    void synchronizeModelBatches(bool exiting);
-    static auto opaqueBatchable(const godot::Ref<godot::Mesh>& mesh) -> bool;
     auto updateInput(SpawnableHost& host, const Input& input, const VisualScope* child,
                      std::array<double, 4>& values) const -> Result;
     auto handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result;
@@ -297,7 +283,6 @@ private:
     std::vector<RenderInstance> rootRenderables_;
     std::vector<CpuParticleRenderInstance> rootCpuRenderables_;
     std::vector<VisualScope> children_;
-    std::vector<ModelBatch> modelBatches_;
     ribbon_adapter::HistoryScope rootRibbonHistory_;
     double rootLastRibbonTime_ = 0;
     bool rootHasRibbonTime_ = false;

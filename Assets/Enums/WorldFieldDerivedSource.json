@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e22",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldDerivedSource",
+  "values": [
+    {
+      "value": 0,
+      "name": "Ribbon",
+      "displayNameKey": "Field.Derived.Ribbon"
+    },
+    {
+      "value": 1,
+      "name": "Topology",
+      "displayNameKey": "Field.Derived.Topology"
+    }
+  ]
+}

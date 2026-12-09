@@ -218,6 +218,16 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
                 TestTrue(TEXT("GPU and CPU read the same Ki"), gpuClose(gpuColor.X, ki.X) && gpuClose(gpuColor.Y, ki.Y) &&
                                                                   gpuClose(gpuColor.Z, ki.Z) && gpuClose(gpuColor.W, ki.W));
                 TestTrue(TEXT("GPU Ki nearest point is the Aura particle at x = 4"), gpuClose(particle[12], 4));
+                // Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope,
+                // as the CPU computes it (world-field-kinds.txt). Noise is float on both sides: 1e-3.
+                FString kindsText;
+                if (TestTrue(TEXT("Read world-field-kinds.txt"),
+                        FFileHelper::LoadFileToString(kindsText, *FPaths::Combine(directory, TEXT("world-field-kinds.txt")))))
+                {
+                    const auto kindsExpected = FCString::Atod(*kindsText.TrimStartAndEnd());
+                    AddInfo(FString::Printf(TEXT("GPU Kinds force x %f; CPU %f"), particle[13], kindsExpected));
+                    TestTrue(TEXT("GPU reads the Field kinds as the CPU does"), FMath::Abs(particle[13] - kindsExpected) < 1e-3);
+                }
                 break;
             }
             TestTrue(TEXT("A GPU particle is alive"), found);

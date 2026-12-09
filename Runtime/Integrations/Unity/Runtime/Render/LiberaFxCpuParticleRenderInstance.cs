@@ -15,6 +15,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxCpuParticleRenderInstance : IDisposable
     {
         internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
+        private static readonly int OperationsId = Shader.PropertyToID("_Operations");
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly NativeCpuParticleMaterialValues[] materialBatch = new NativeCpuParticleMaterialValues[256];
         private uint[] extraSlots;
@@ -26,7 +27,7 @@ namespace LiberaFx.Unity
         private LiberaFxDrawPropertyState propertyState;
         private LiberaFxSpriteMaterialInstance spriteMaterial;
         private Mesh quad;
-        private ComputeBuffer instanceBuffer, customBuffer, materialBuffer;
+        private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, operationsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
         private readonly float[] flipbook = new float[12];
         private bool disposed;
@@ -263,10 +264,17 @@ namespace LiberaFx.Unity
             var block = propertyState.block;
             block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, instanceBuffer);
             block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, customBuffer);
+            block.SetBuffer(MaterialValuesId, materialBuffer);
+            if (!procedural)
+            {
+                // The default sprite's fragment declares the pixel program's _Operations; a Procedural
+                // Material sets its own on the material, which a block value would override.
+                operationsStandIn ??= new ComputeBuffer(1, 64);
+                block.SetBuffer(OperationsId, operationsStandIn);
+            }
             if (procedural)
             {
                 materialBuffer.SetData(materialData, 0, 0, instanceCount * 5);
-                block.SetBuffer(MaterialValuesId, materialBuffer);
                 material.SetInt("_ParticleExtraCount", extraCount);
                 if (extraCount > 0)
                 {
@@ -296,9 +304,11 @@ namespace LiberaFx.Unity
                 instances = new Vector4[capacity * 4];
                 custom = new Vector4[capacity * 4];
             }
-            if (procedural && (materialBuffer == null || materialBuffer.count < count * 5))
+            // The sprite shader declares _LiberaSpriteMaterial in every variant; D3D12 skips a draw whose
+            // declared buffer is unbound, so a non-procedural sprite still binds a minimal one.
+            if (materialBuffer == null || procedural && materialBuffer.count < count * 5)
             {
-                var capacity = Mathf.NextPowerOfTwo(Math.Max(64, count));
+                var capacity = procedural ? Mathf.NextPowerOfTwo(Math.Max(64, count)) : 1;
                 materialBuffer?.Release();
                 materialBuffer = new ComputeBuffer(capacity * 5, 16);
                 materialData = new Vector4[capacity * 5];
@@ -349,7 +359,8 @@ namespace LiberaFx.Unity
             instanceBuffer?.Release();
             customBuffer?.Release();
             materialBuffer?.Release();
-            instanceBuffer = customBuffer = materialBuffer = null;
+            operationsStandIn?.Release();
+            instanceBuffer = customBuffer = materialBuffer = operationsStandIn = null;
             spriteMaterial?.Dispose();
             spriteMaterial = null;
             if (quad) DestroyOwned(quad);

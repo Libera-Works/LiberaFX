@@ -283,7 +283,9 @@ and refreshes the graph context before the next shared message.
   simulation nodes, because drawing never changes simulation state.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, ribbon; the available cards come from the node definitions). Use
-  **Direct Draw** to draw without particles (sprite, model or ribbon card).
+  **Direct Draw** to draw without particles (sprite, model or ribbon card). A
+  Direct Draw has no lifetime: it lasts as long as its scope and never keeps
+  the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Textures go through materials only.** Renderers have no texture pins.
   Connect Procedural Texture outputs to Procedural Material `texture0`–`texture3`
   (sampled inside the material), or use an engine material, and connect the

@@ -32,7 +32,8 @@ Production cannot enter this private coordinator; no UI/MCP/runtime toggle exist
 The three billboard passes have a local shader variant which gates submission
 on the candidate's immutable Ready/selector descriptor.
 
-Added assertions (all UNRUN): completed receipt/fence before CPU commit; abort
+2026-12-09: the selected run passed on D3D12 (Unity 7000.0.0a16, -batchmode -force-d3d12)
+with the built-in default sprite. The assertions below were originally added UNRUN: completed receipt/fence before CPU commit; abort
 retains pending burst and old snapshot; sibling rejection; two concurrent leases;
 old bytes retained until the final lease and then a real retirement fence;
 input cancellation, Stop and fresh-resource Reset followed by legacy playback.

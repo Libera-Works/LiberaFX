@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e20",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldCompositeOperation",
+  "values": [
+    {
+      "value": 0,
+      "name": "Add",
+      "displayNameKey": "Field.Operation.Add"
+    },
+    {
+      "value": 1,
+      "name": "Multiply",
+      "displayNameKey": "Field.Operation.Multiply"
+    },
+    {
+      "value": 2,
+      "name": "Blend",
+      "displayNameKey": "Field.Operation.Blend"
+    },
+    {
+      "value": 3,
+      "name": "Max",
+      "displayNameKey": "Field.Operation.Max"
+    },
+    {
+      "value": 4,
+      "name": "Min",
+      "displayNameKey": "Field.Operation.Min"
+    }
+  ]
+}

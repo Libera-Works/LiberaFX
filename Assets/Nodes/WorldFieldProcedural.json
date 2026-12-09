@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c51",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldProcedural",
+  "name": "Procedural Field",
+  "displayNameKey": "Editor.Node.WorldFieldProcedural",
+  "descriptionKey": "Field.Help.Procedural",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Noise",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "mode",
+      "name": "Pattern",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Pattern"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.Offset"
+    },
+    {
+      "id": "frequency",
+      "name": "Frequency (per metre)",
+      "type": "float",
+      "defaultValue": 0.5,
+      "displayNameKey": "Field.Param.Frequency",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 0
+      }
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "type": "int",
+      "defaultValue": 2,
+      "displayNameKey": "Field.Param.Octaves",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 0
+      }
+    },
+    {
+      "id": "speed",
+      "name": "Flow speed (per second)",
+      "type": "float",
+      "defaultValue": 0.2,
+      "displayNameKey": "Field.Param.Speed",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 0
+      }
+    },
+    {
+      "id": "seed",
+      "name": "Seed",
+      "type": "int",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Seed",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 0
+      }
+    },
+    {
+      "id": "end",
+      "name": "End (from Offset)",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        1,
+        0
+      ],
+      "displayNameKey": "Field.Param.End",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 1
+      }
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 5,
+      "displayNameKey": "Field.Param.Radius",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 2
+      }
+    },
+    {
+      "id": "falloff",
+      "name": "Falloff (power)",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Falloff",
+      "enabledWhen": {
+        "parameter": "mode",
+        "equals": 2
+      }
+    }
+  ]
+}

@@ -114,9 +114,14 @@ public static class CpuParticleSchema
         if (DirectDrawSchema.IsNode(kind)) return DirectDrawSchema.CreateChild();
         if (IsContainer(kind))
         {
+            // The default renderer is named by its CPU particle card, as + Add Renderer names it.
+            var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
             var draw = Node("CpuParticleSpriteDraw", 720, 80,
-                RenderGraphSchema.CreateDefault(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind),
-                ("blendMode", "string", "Alpha"));
+                RenderGraphSchema.CreateDefault(spriteDefinition.Kind),
+                ("blendMode", "string", "Alpha")) with
+            {
+                Name = spriteDefinition.Card(RendererCardContext.CpuParticle)?.Name ?? spriteDefinition.Name
+            };
             var inputMat = Node("CpuParticleInputMaterial", 480, 220);
             return new([Node("CpuParticleSpawn", 80, 80, CreateChild(new("CpuParticleSpawn"))),
                 Node("CpuParticleUpdate", 400, 80, CreateChild(new("CpuParticleUpdate"))),

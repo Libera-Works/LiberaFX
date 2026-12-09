@@ -262,7 +262,7 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
       (templates.empty() && packageData.cpuPrograms.empty())) {
     return Result::Ok;
   }
-  if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->activeCount() != 0 ||
+  if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->holdsIdle() ||
       cpuParticles->hasPendingRoutes() || cpuParticles->publishesFields(at)))
   {
     return Result::Ok;
@@ -359,7 +359,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckIdle:
-      cursor.phase = !rootEnding || rootFinished || activeCount() != 0 ||
+      cursor.phase = !rootEnding || rootFinished || drainCount() != 0 ||
                              !scheduledRoutes.empty() ||
                              (cpuParticles && cpuParticles->hasPendingRoutes())
                          ? Phase::Done : Phase::ReadDue;
@@ -410,7 +410,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckAfterDestroy:
-      cursor.phase = activeCount() != 0 || !scheduledRoutes.empty()
+      cursor.phase = drainCount() != 0 || !scheduledRoutes.empty()
                          ? Phase::Done : Phase::ReadDueAfterDestroy;
       break;
     case Phase::ReadDueAfterDestroy: {
@@ -471,7 +471,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
       [&](const auto &route) { return route.ownerTag == instance.scopeTag; });
   if (hasDescendants || hasContinuations ||
       (instance.cpuParticles &&
-       (instance.cpuParticles->activeCount() != 0 ||
+       (instance.cpuParticles->drainCount() != 0 ||
         instance.cpuParticles->hasPendingRoutes()))) {
     return Result::Ok;
   }

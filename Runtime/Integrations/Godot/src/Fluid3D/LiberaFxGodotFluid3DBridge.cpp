@@ -330,7 +330,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     if (slot < 0) return;
     const auto filled = device_->buffer_clear(resources.readback->cells, 0, gpu_detail::GpuFieldReadbackState::Words * 4) == OK &&
         upload(frame.stepDelta, true) && run(&collectDispatch, 1, true);
-    if (!filled || !gpu_detail::queueFieldReadback(*device_, *resources.readback, slot))
+    if (!filled || !gpu_detail::queueFieldReadback(*device_, resources.readback, slot))
     {
         std::lock_guard<std::mutex> guard(resources.readback->lock);
         resources.readback->pending[slot] = false;

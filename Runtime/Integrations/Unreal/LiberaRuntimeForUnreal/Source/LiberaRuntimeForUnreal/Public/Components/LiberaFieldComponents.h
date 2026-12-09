@@ -7,7 +7,7 @@
 
 // World Field glue for Unreal (world-layers.md §8). Libera effects in this world
 // see a Field Source as a tagged shape (Collect External Shapes); a Field Receiver
-// reads the published Fields (Publish Field) and pushes its rigid body.
+// reads the published Fields (Primitive Field) and pushes its rigid body.
 
 UENUM(BlueprintType)
 enum class ELiberaFieldSourceShape : uint8

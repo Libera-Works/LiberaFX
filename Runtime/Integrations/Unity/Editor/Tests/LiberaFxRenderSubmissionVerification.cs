@@ -11,6 +11,14 @@ namespace LiberaFx.Unity.Editor
         [MenuItem("LiberaFx/Verify direct renderer batching and lifecycle")]
         public static void Run()
         {
+            // In batch mode (-executeMethod) the editor exits with the result, like the other verifications.
+            var passed = false;
+            try { Verify(); passed = true; }
+            finally { if (Application.isBatchMode) EditorApplication.Exit(passed ? 0 : 1); }
+        }
+
+        private static void Verify()
+        {
             GameObject cameraObject = null;
             Mesh mesh = null;
             Material opaque = null;

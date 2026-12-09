@@ -3,6 +3,7 @@ extends EditorImportPlugin
 ## Imports .lfxp compiled effect packages as LiberaFxPackage resources.
 
 const PackageScript := preload("liberafx_package.gd")
+const ResourceAdapter := preload("liberafx_resource_adapter.gd")
 
 
 func _get_importer_name() -> String:
@@ -52,30 +53,5 @@ func _import(source_file: String, save_path: String, _options: Dictionary,
 	var pkg: Resource = PackageScript.new()
 	pkg.set("package_bytes", bytes)
 	pkg.set("source_file", source_file)
-	pkg.set("auto_resolved_resources", _resolve_res_paths(bytes))
+	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])
-
-
-func _resolve_res_paths(bytes: PackedByteArray) -> Dictionary:
-	var resolved: Dictionary = {}
-	var size := bytes.size()
-	var i := 0
-	while i + 6 < size:
-		if bytes[i] == 114 and bytes[i + 1] == 101 and bytes[i + 2] == 115 and bytes[i + 3] == 58 and bytes[i + 4] == 47 and bytes[i + 5] == 47:
-			var j := i + 6
-			while j < size:
-				var b := bytes[j]
-				var ok := (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95 or b == 46 or b == 47 or b == 45
-				if not ok:
-					break
-				j += 1
-			if j > i + 6:
-				var path := bytes.slice(i, j).get_string_from_ascii()
-				if not resolved.has(path) and ResourceLoader.exists(path):
-					var res := ResourceLoader.load(path)
-					if res is Mesh or res is Texture2D or res is Material:
-						resolved[path] = res
-			i = j
-			continue
-		i += 1
-	return resolved

@@ -387,15 +387,17 @@ public static class RibbonDrawSchema
         // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
         string? renderGraph = null;
         Guid[]? drawMatrixRowNodeIds = null;
-        if (node.ChildGraph is not null && particles is null)
-            renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(node, resources).Binary);
         // The Ribbon Draw's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
         // list / history ribbon; on a particle or Field topology it applies on top of the producer's (#92).
-        if (renderGraph is not null || particles is not null)
-        {
-            var rows = CpuEmitterMatrixLowering.RowIds(node.Id, "draw");
-            if (nodes.ContainsKey(rows[0])) drawMatrixRowNodeIds = rows;
-        }
+        var drawRows = CpuEmitterMatrixLowering.RowIds(node.Id, "draw");
+        var hasDrawMatrix = nodes.ContainsKey(drawRows[0]);
+        // A plain list / history Ribbon Draw with a connected Draw Matrix gets the default Render Graph, whose
+        // world-space point position is the Draw Matrix x the point: the matrix places the ribbon.
+        if (particles is null && (node.ChildGraph is not null || hasDrawMatrix))
+            renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(
+                node.ChildGraph is null ? node with { ChildGraph = RenderGraphSchema.CreateDefault(node.Kind) } : node,
+                resources).Binary);
+        if ((renderGraph is not null || particles is not null) && hasDrawMatrix) drawMatrixRowNodeIds = drawRows;
         // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by
         // CpuParticleCompilation when its Draw Matrix is connected; identity otherwise) place its particles first.
         Guid[]? sourceDrawMatrixRowNodeIds = null;

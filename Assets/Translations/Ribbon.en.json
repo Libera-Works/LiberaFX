@@ -1,6 +1,6 @@
 {
   "Ribbon.Draw": "Ribbon Draw",
-  "Ribbon.DrawDescription": "Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.",
+  "Ribbon.DrawDescription": "Draws a ribbon from a connected point list or position history, or from a named topology (◆ name), with width, tint, facing, single/cross and UV controls. Its look comes from its material.",
   "Ribbon.Group": "Ribbon",
   "Ribbon.List": "Ribbon Point List",
   "Ribbon.ListDescription": "Provides an ordered list of positions for a Ribbon Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.",

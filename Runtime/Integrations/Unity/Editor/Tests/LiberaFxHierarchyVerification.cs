@@ -95,6 +95,8 @@ namespace LiberaFx.Unity.Editor
                         "The retained child must own exactly one populated direct CPU batch.");
                     Require(owner.GetComponentsInChildren<Renderer>(true).Length == 0,
                         "CPU particles must not create renderer components.");
+                    // The default Update stage has gravity, so aim the camera at the inspected particle.
+                    camera.transform.position = new Vector3((float)snapshot.PositionX, (float)snapshot.PositionY, (float)snapshot.PositionZ - 10);
                     Require(Capture(camera, target, pixels) > 0, "Retained CPU particles produced no pixels.");
                     if (!string.IsNullOrEmpty(output))
                     {

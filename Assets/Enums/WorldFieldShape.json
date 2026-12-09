@@ -13,6 +13,11 @@
       "value": 1,
       "name": "Box",
       "displayNameKey": "Field.Shape.Box"
+    },
+    {
+      "value": 2,
+      "name": "Capsule",
+      "displayNameKey": "Field.Shape.Capsule"
     }
   ]
 }

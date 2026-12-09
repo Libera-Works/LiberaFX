@@ -886,7 +886,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not build GPU topologies", Result::NotReady);
             }
-            if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, *emitter.fieldReadback))
+            if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
             {
                 return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
             }

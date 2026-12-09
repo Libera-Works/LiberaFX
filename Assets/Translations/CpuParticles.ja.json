@@ -222,6 +222,8 @@
   "Cpu.Help.Boundary": "コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。",
   "Cpu.Help.Draw": "生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければ組み込みのソフトな点（Alpha / Additive）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。",
   "Cpu.Help.Rate": "毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。",
+  "Cpu.Param.ParticlesPerSecond": "毎秒の生成数",
+  "Cpu.Port.EmittedTotal": "累積生成数",
   "Cpu.Help.Burst": "Signal が届くたびに固定の生成数を累積出力へ加算する旧ノードです。Emission 内の Spawn requests に出力を加算します。個数を外部接続したい場合は Emission の Burst ノードを使ってください。",
   "Cpu.Help.Shape": "システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。",
   "Cpu.Parameter.Blend": "合成方式",

@@ -89,11 +89,6 @@ $node = [ordered]@{
     }
     inputs = $inputs
 }
-$configuration = [ordered]@{
-    type = 'render_config'
-    programSequence = 0
-    nodes = @($node)
-}
 $needle = [System.Text.Encoding]::UTF8.GetBytes('{"type":"render_config"')
 $renderIndex = -1
 $renderCount = 0
@@ -119,13 +114,12 @@ $oldEnd = $renderIndex + $oldSize
 if ($oldSize -le 0 -or $oldEnd -gt $package.Length) {
     throw 'Root render configuration has an invalid blob length.'
 }
-if ($IncludeModel) {
-    $oldConfig = [System.Text.Encoding]::UTF8.GetString($package, $renderIndex, $oldSize) |
-        ConvertFrom-Json
-    if ($oldConfig.nodes.Count -ne 1 -or $oldConfig.nodes[0].kind -ne 'model') {
-        throw 'Expected the base fixture to contain exactly one root ModelDraw.'
-    }
-    $configuration.nodes = @($oldConfig.nodes[0], $node)
+# The root scope's configuration gets the Ribbon draw; -IncludeModel keeps its Direct Draw model
+# (a CPU renderer), otherwise the Ribbon is the scope's only draw.
+$configuration = [System.Text.Encoding]::UTF8.GetString($package, $renderIndex, $oldSize) | ConvertFrom-Json
+$configuration.nodes = @($node)
+if (-not $IncludeModel) {
+    $configuration.cpuParticles = @()
 }
 $renderBytes = [System.Text.Encoding]::UTF8.GetBytes(
     (ConvertTo-Json -InputObject $configuration -Depth 32 -Compress))

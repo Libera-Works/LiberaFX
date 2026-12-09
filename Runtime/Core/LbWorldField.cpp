@@ -1,4 +1,5 @@
 #include "LbWorldField.h"
+#include "LbWorldFieldKinds.h"
 #include "LbWorldFieldInternal.h"
 #include "liberafx/math/LbMatrixMath.h"
 
@@ -93,10 +94,15 @@ void Memory::clear() noexcept
     capturedPoints.clear();
     capturedAt.clear();
     capturedOrder.clear();
+    velocity.clear();
+    velocityDims = {};
+    velocityTime = 0;
 }
 
 double timeScale(const Definition &definition, double time) noexcept
 {
+    time -= definition.delay;
+    if (time < 0) return 0.0;
     switch (definition.timeShape)
     {
     case TimeShape::Burst: return time >= 0 && time < definition.duration ? 1.0 : 0.0;
@@ -106,12 +112,20 @@ double timeScale(const Definition &definition, double time) noexcept
     }
 }
 
+double reachAt(const Definition &definition, double time) noexcept
+{
+    return std::max(0.0, definition.radius + definition.growth * std::max(0.0, time - definition.delay));
+}
+
 void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time, bool firstBurst)
 {
     const auto scale = timeScale(definition, time);
-    if (!(scale > 0)) return;
+    const auto reach = reachAt(definition, time);
+    if (!(scale > 0) || !(reach > 0)) return;
     tagStore_.push_back(definition.publishTags);
-    auto attractor = Attractor{instance, &tagStore_.back(), {}, definition.radius, definition.strength * scale};
+    auto attractor = Attractor{instance, &tagStore_.back(), {}, reach, definition.strength * scale};
+    attractor.shell = definition.shell;
+    attractor.definition = &definition;
     transformPoint(world, definition.offset.data(), attractor.position.data());
     attractor.shape = definition.publishShape;
     attractor.forceMode = definition.forceMode;
@@ -137,6 +151,8 @@ void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, 
     if (attractor.shape == PublishShape::Box)
         event.radius += std::sqrt(attractor.extent[0] * attractor.extent[0] + attractor.extent[1] * attractor.extent[1] +
                                   attractor.extent[2] * attractor.extent[2]);
+    else if (attractor.shape == PublishShape::Capsule)
+        event.radius += attractor.extent[1];
     physics_.push_back(event);
 }
 
@@ -349,6 +365,11 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
 static bool collects(const Definition &definition, const SourceSet &source, std::uintptr_t instance) noexcept
 {
     if (definition.excludeSelf && source.instance == instance) return false;
+    if (definition.selfOnly && source.instance != instance) return false;
+    // Sources only a Derived Field reads (tags under kInternalTag) stay out of every other query, Match none included.
+    if (!definition.selfOnly && !source.tags->empty() &&
+        std::all_of(source.tags->begin(), source.tags->end(), [](const std::string &tag) { return tagMatches(tag, kInternalTag); }))
+        return false;
     if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
     if (source.collected) *source.collected = true;
     return true;
@@ -371,6 +392,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         binding.time = time;
         binding.strength = definition.strength;
         binding.combine = definition.combine;
+        binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly;
         auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
         const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
         if (remembers)
@@ -426,6 +448,24 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             }
             if (linger_ && linger_->size() != 0) linger_->block(definition.mode, definition.queryTags, binding);
         }
+        else if (definition.kind == Kind::PublishAttractor)
+        {
+            // Its own published shape, so a Composite (or a World Field node) can read it without tags.
+            for (const auto &attractor : attractors_)
+                if (attractor.instance == instance && attractor.definition == &definition) binding.attractors.push_back(attractor);
+        }
+        else if (definition.kind == Kind::Composite)
+        {
+            binding.first = definition.first;
+            binding.steps = definition.steps;
+        }
+        else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, world, binding);
+        else if (definition.kind == Kind::Simulation)
+        {
+            double offset[3] = {definition.offset[0], definition.offset[1], definition.offset[2]}, center[3];
+            transformPoint(world, offset, center);
+            for (auto k = 0; k < 3; ++k) binding.origin[k] = center[k];
+        }
         else if (definition.kind == Kind::CollectExternal)
         {
             for (const auto &shape : externals_)
@@ -443,6 +483,13 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
     state.view.bindings = &state.bindings;
     state.view.world = world;
     state.view.inverse = inverse;
+    // Simulation Fields step after every other binding is ready: their source is sampled in the bind's world.
+    auto inWorld = View{};
+    inWorld.bindings = &state.bindings;
+    for (std::size_t index = 0; index < definitions.size(); ++index)
+        if (definitions[index].kind == Kind::Simulation)
+            detail::stepSimulation(definitions[index], state.bindings[index],
+                memory && index < memory->size() ? &(*memory)[index] : nullptr, inWorld, time);
     return &state.view;
 }
 
@@ -484,7 +531,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         const auto base = kPackHeaderWords + kPackFieldWords * index;
         out[base + 0] = static_cast<std::uint32_t>(binding.kind);
         out[base + 1] = static_cast<std::uint32_t>(binding.shape);
-        out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u);
+        out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u) | (binding.pulls ? 4u : 0u);
         out[base + 3] = bits(binding.radius);
         out[base + 17] = bits(binding.time);
         out[base + 18] = static_cast<std::uint32_t>(binding.combine);
@@ -539,7 +586,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
                 out[base + 16] = append(capture);
             }
         }
-        else if (binding.kind == Kind::CollectFields)
+        else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
         {
             auto attractors = std::vector<float>{};
             for (const auto &a : binding.attractors)
@@ -547,21 +594,44 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
                     float(a.axes[0][0]), float(a.axes[0][1]), float(a.axes[0][2]), float(a.strength),
                     float(a.axes[1][0]), float(a.axes[1][1]), float(a.axes[1][2]), float(static_cast<int>(a.shape)),
                     float(a.axes[2][0]), float(a.axes[2][1]), float(a.axes[2][2]), float(static_cast<int>(a.forceMode)),
-                    float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), 0.0f,
+                    float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), float(a.shell),
                     float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f});
             out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
             out[base + 5] = append(attractors);
-            if (!binding.linger.empty())
+        }
+        if ((binding.kind == Kind::CollectFields || binding.kind == Kind::Simulation) && !binding.linger.empty())
+        {
+            auto block = std::vector<float>{float(binding.lingerOrigin[0]), float(binding.lingerOrigin[1]),
+                                            float(binding.lingerOrigin[2]), float(binding.lingerCell)};
+            const auto offset = append(block);
+            for (auto axis = 0; axis < 3; ++axis) out.push_back(static_cast<std::uint32_t>(binding.lingerDims[axis]));
+            out.push_back(0);
+            for (std::size_t i = 0; i + 2 < binding.linger.size(); i += 3)
+                out.insert(out.end(), {bits(binding.linger[i]), bits(binding.linger[i + 1]), bits(binding.linger[i + 2]), 0u});
+            out[base + 20] = offset;
+        }
+        else if (binding.kind == Kind::Composite)
+        {
+            auto steps = std::vector<std::uint32_t>{};
+            for (const auto &step : binding.steps)
+                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op), step.b, step.weight, bits(step.blend)});
+            out[base + 4] = static_cast<std::uint32_t>(binding.steps.size());
+            out[base + 5] = append(steps);
+            out[base + 6] = binding.first;
+        }
+        else if (binding.kind == Kind::Procedural)
+        {
+            out[base + 1] = static_cast<std::uint32_t>(binding.pattern);
+            for (auto axis = 0; axis < 3; ++axis)
             {
-                auto block = std::vector<float>{float(binding.lingerOrigin[0]), float(binding.lingerOrigin[1]),
-                                                float(binding.lingerOrigin[2]), float(binding.lingerCell)};
-                const auto offset = append(block);
-                for (auto axis = 0; axis < 3; ++axis) out.push_back(static_cast<std::uint32_t>(binding.lingerDims[axis]));
-                out.push_back(0);
-                for (std::size_t i = 0; i + 2 < binding.linger.size(); i += 3)
-                    out.insert(out.end(), {bits(binding.linger[i]), bits(binding.linger[i + 1]), bits(binding.linger[i + 2]), 0u});
-                out[base + 20] = offset;
+                out[base + 4 + axis] = bits(binding.end[axis]);
+                out[base + 8 + axis] = bits(binding.origin[axis]);
             }
+            out[base + 11] = bits(binding.frequency);
+            out[base + 12] = binding.octaves;
+            out[base + 13] = binding.seed;
+            out[base + 14] = bits(binding.speed);
+            out[base + 15] = bits(binding.falloff);
         }
         else if (binding.kind == Kind::CollectExternal)
         {
@@ -611,11 +681,13 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
     for (const auto &a : attractors)
     {
         double core[3] = {a.position[0], a.position[1], a.position[2]};
-        if (a.shape == PublishShape::Box)
+        if (a.shape != PublishShape::Sphere)
         {
+            // Box: the nearest point of the box; Capsule: of the segment along axis 1 (Y).
             const double d[3] = {p[0] - a.position[0], p[1] - a.position[1], p[2] - a.position[2]};
             for (auto axis = 0; axis < 3; ++axis)
             {
+                if (a.shape == PublishShape::Capsule && axis != 1) continue;
                 const auto l = std::clamp(d[0] * a.axes[axis][0] + d[1] * a.axes[axis][1] + d[2] * a.axes[axis][2], -a.extent[axis], a.extent[axis]);
                 for (auto k = 0; k < 3; ++k) core[k] += a.axes[axis][k] * l;
             }
@@ -623,7 +695,14 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
         const double d[3] = {core[0] - p[0], core[1] - p[1], core[2] - p[2]};
         const auto distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (!(distance < a.radius)) continue;
-        const auto weight = 1.0 - distance / a.radius;
+        auto weight = 1.0 - distance / a.radius;
+        if (a.shell > 0 && a.shell < a.radius)
+        {
+            // A shell: strongest halfway through the band [radius - shell, radius], 0 at its edges and inside it.
+            const auto half = a.shell * 0.5;
+            weight = 1.0 - std::abs(distance - (a.radius - half)) / half;
+            if (!(weight > 0)) continue;
+        }
         double force[3]{};
         if (a.forceMode == ForceMode::Direction)
             for (auto k = 0; k < 3; ++k) force[k] = a.direction[k];
@@ -755,6 +834,22 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     auto result = Sample{};
     if (!view.bindings || definition >= view.bindings->size()) return result;
     const auto &binding = (*view.bindings)[definition];
+    if (binding.kind == Kind::Composite)
+    {
+        // The compiler never puts a Composite in first, b or weight, so this goes one level deep.
+        auto isLeaf = [&](std::uint32_t index) {
+            return index < view.bindings->size() && index != definition && (*view.bindings)[index].kind != Kind::Composite;
+        };
+        if (!isLeaf(binding.first)) return result;
+        result = sample(view, binding.first, effectPosition);
+        for (const auto &step : binding.steps)
+        {
+            if (!isLeaf(step.b)) continue;
+            const auto t = isLeaf(step.weight) ? sample(view, step.weight, effectPosition).influence : step.blend;
+            detail::combine(result, sample(view, step.b, effectPosition), step.op, t);
+        }
+        return result;
+    }
     double p[3];
     transformPoint(view.world, effectPosition, p);
     double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]};
@@ -846,10 +941,27 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
                 for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / distance;
         }
     }
-    else if (binding.kind == Kind::CollectFields)
+    else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
     {
         sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
         lingerLookup(binding, p, worldForce);
+    }
+    else if (binding.kind == Kind::Procedural)
+    {
+        double worldTangent[3]{};
+        auto hasTangent = false;
+        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent);
+        if (hasTangent)
+        {
+            transformVector(view.inverse, worldTangent, result.tangent);
+            normalize(result.tangent);
+        }
+    }
+    else if (binding.kind == Kind::Simulation)
+    {
+        double worldVelocity[3]{};
+        detail::sampleSimulation(binding, p, result, worldDirection, worldForce, worldVelocity);
+        transformVector(view.inverse, worldVelocity, result.velocity);
     }
     else if (binding.kind == Kind::CollectExternal)
     {
@@ -857,6 +969,8 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
+    if (binding.pulls)
+        for (auto axis = 0; axis < 3; ++axis) worldForce[axis] = worldDirection[axis] * binding.strength * result.influence;
     transformVector(view.inverse, worldDirection, result.direction);
     normalize(result.direction);
     transformVector(view.inverse, worldForce, result.force);

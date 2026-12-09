@@ -222,6 +222,8 @@
   "Cpu.Help.Boundary": "Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.",
   "Cpu.Help.Draw": "Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a built-in soft dot (Alpha or Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.",
   "Cpu.Help.Rate": "Integrates particles per second into a cumulative requested count. Fractional counts accumulate per emitter instance; repeated evaluation at the same time does not emit twice. Add the output to Spawn requests inside Emission. No update Signal is required.",
+  "Cpu.Param.ParticlesPerSecond": "Particles / second",
+  "Cpu.Port.EmittedTotal": "Emitted total",
   "Cpu.Help.Burst": "Each incoming Signal adds a fixed particle count to this legacy node's cumulative output. Add the output to Spawn requests inside Emission. Use the Emission Burst node for a dynamically connected Count.",
   "Cpu.Help.Shape": "Samples an emitter position deterministically from the system Seed and the current particle ID. Connect to Set Particle Position in Spawn. Box uses half extents, Sphere samples volume, Circle samples its XY circumference.",
   "Cpu.Parameter.Blend": "Blend mode",

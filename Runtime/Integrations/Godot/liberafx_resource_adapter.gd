@@ -421,3 +421,42 @@ static func _generate_project_uuid() -> String:
 	bytes[8] = (bytes[8] & 0x3f) | 0x80
 	var hex := bytes.hex_encode()
 	return "%s-%s-%s-%s-%s" % [hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20, 12)]
+
+
+## The Godot resources a package names by res:// path (meshes, textures, materials), loaded and keyed
+## by that path: the importer stores them, the dock preview binds them before it plays.
+static func resolve_package_resources(bytes: PackedByteArray) -> Dictionary:
+	var resolved: Dictionary = {}
+	var size := bytes.size()
+	var i := 0
+	while i + 6 < size:
+		if bytes[i] == 114 and bytes[i + 1] == 101 and bytes[i + 2] == 115 and bytes[i + 3] == 58 and bytes[i + 4] == 47 and bytes[i + 5] == 47:
+			var j := i + 6
+			while j < size:
+				var b := bytes[j]
+				var ok := (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95 or b == 46 or b == 47 or b == 45
+				if not ok:
+					break
+				j += 1
+			if j > i + 6:
+				var path := bytes.slice(i, j).get_string_from_ascii()
+				if not resolved.has(path) and ResourceLoader.exists(path):
+					var res := ResourceLoader.load(path)
+					if res is Mesh or res is Texture2D or res is Material:
+						resolved[path] = res
+			i = j
+			continue
+		i += 1
+	return resolved
+
+
+## Binds resolve_package_resources entries on an idle LiberaEffectPlayer.
+static func bind_resources(player: Node, entries: Dictionary) -> void:
+	for key in entries:
+		var res: Variant = entries[key]
+		if res is Mesh:
+			player.call("set_mesh_binding", str(key), res)
+		elif res is Texture2D:
+			player.call("set_texture_binding", str(key), res)
+		elif res is Material:
+			player.call("set_material_binding", str(key), res)

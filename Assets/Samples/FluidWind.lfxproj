@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
+      "Id": "98898783-a4a7-4511-aea2-3fae939cbd6c",
       "Name": "Smoke in the wind",
       "Kind": "Fluid2D",
       "X": 0,
@@ -713,7 +713,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "846f4dc9-b1f2-43d9-96ee-c35b1c7cdd9f",
+      "Id": "cd2453ff-b7fc-422c-9d82-ebd744c43873",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 460,
@@ -724,7 +724,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "FluidWind \u00B7 World Field \u2192 Fluid 2D World force\nThe World Field graph\u0027s Breeze blows along \u002BX. The smoke reads every Libera.Wind Field through Air (Fluid settings \u2192 World Field forces), so it rises and leans to the right. Wind other effects leave in the air (Publish Field \u2192 Linger, as in FieldExplosion) blows it too.\nPreview: 60 FPS, frames 0\u2013600. Plays on Unreal, Unity and Godot.\nBreeze \u304C \u002BX \u65B9\u5411\u306B\u98A8\u3092\u5439\u304B\u305B\u3001\u7159\u306F Air \u3067 Libera.Wind \u3092\u8AAD\u3093\u3067\u53F3\u3078\u306A\u3073\u304D\u307E\u3059\u3002\u4ED6\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u6B8B\u3057\u305F\u98A8\uFF08Linger\uFF09\u3067\u3082\u6D41\u308C\u307E\u3059\u3002"
+          "Value": "FluidWind \u00B7 World Field \u2192 Fluid 2D World force\nThe World Field graph\u0027s Breeze blows along \u002BX. The smoke reads every Libera.Wind Field through Air (Fluid settings \u2192 World Field forces), so it rises and leans to the right. Wind other effects leave in the air (Primitive Field \u2192 Linger, as in FieldExplosion) blows it too.\nPreview: 60 FPS, frames 0\u2013600. Plays on Unreal, Unity and Godot.\nBreeze \u304C \u002BX \u65B9\u5411\u306B\u98A8\u3092\u5439\u304B\u305B\u3001\u7159\u306F Air \u3067 Libera.Wind \u3092\u8AAD\u3093\u3067\u53F3\u3078\u306A\u3073\u304D\u307E\u3059\u3002\u4ED6\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u6B8B\u3057\u305F\u98A8\uFF08Linger\uFF09\u3067\u3082\u6D41\u308C\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -743,7 +743,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "50ab2df9-1ae4-4f15-9c1a-34b80ed5719d",
+      "Id": "d4cc16ae-ea76-4d52-885a-44f2151e562c",
       "Name": "World Field",
       "Kind": "FieldLayer",
       "X": 0,
@@ -752,7 +752,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "03b4175f-e310-46b7-963c-9f043ef10572",
+            "Id": "f21c62e8-7618-4b58-b0f6-f0748a2009b5",
             "Kind": "WorldFieldPublishAttractor",
             "Name": "Breeze",
             "X": 0,
@@ -816,7 +816,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "de975cbe-6edd-420b-a90a-1c4c74d5237d",
+            "Id": "00b4ced4-ea3e-4e8f-8c07-67bc37f67463",
             "Kind": "WorldFieldCollectFields",
             "Name": "Air",
             "X": 0,
@@ -882,19 +882,19 @@
   "Connections": [
     {
       "SourceNodeId": "5c96d310-1fa4-f5e1-3425-e41e45dae844",
-      "TargetNodeId": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
+      "TargetNodeId": "98898783-a4a7-4511-aea2-3fae939cbd6c",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
-    "CurrentNodeId": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
-    "TimelineRevisionId": "921edd40-811e-4c50-8eaa-e7ae09c1388b",
+    "RootId": "7ff7d7bb-bc0d-41d8-8a96-02c3033d0d9f",
+    "CurrentNodeId": "7ff7d7bb-bc0d-41d8-8a96-02c3033d0d9f",
+    "TimelineRevisionId": "dfd09050-5b34-4873-b72e-972366f990f8",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "37e18c2e-6974-4e44-a8ca-e91c4ca6ea7b",
+        "Id": "7ff7d7bb-bc0d-41d8-8a96-02c3033d0d9f",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "FluidWind",
@@ -903,7 +903,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
+              "Id": "98898783-a4a7-4511-aea2-3fae939cbd6c",
               "Kind": "Fluid2D",
               "Name": "Smoke in the wind",
               "X": 0,
@@ -1614,7 +1614,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "846f4dc9-b1f2-43d9-96ee-c35b1c7cdd9f",
+              "Id": "cd2453ff-b7fc-422c-9d82-ebd744c43873",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 460,
@@ -1627,7 +1627,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "FluidWind \u00B7 World Field \u2192 Fluid 2D World force\nThe World Field graph\u0027s Breeze blows along \u002BX. The smoke reads every Libera.Wind Field through Air (Fluid settings \u2192 World Field forces), so it rises and leans to the right. Wind other effects leave in the air (Publish Field \u2192 Linger, as in FieldExplosion) blows it too.\nPreview: 60 FPS, frames 0\u2013600. Plays on Unreal, Unity and Godot.\nBreeze \u304C \u002BX \u65B9\u5411\u306B\u98A8\u3092\u5439\u304B\u305B\u3001\u7159\u306F Air \u3067 Libera.Wind \u3092\u8AAD\u3093\u3067\u53F3\u3078\u306A\u3073\u304D\u307E\u3059\u3002\u4ED6\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u6B8B\u3057\u305F\u98A8\uFF08Linger\uFF09\u3067\u3082\u6D41\u308C\u307E\u3059\u3002"
+                  "Value": "FluidWind \u00B7 World Field \u2192 Fluid 2D World force\nThe World Field graph\u0027s Breeze blows along \u002BX. The smoke reads every Libera.Wind Field through Air (Fluid settings \u2192 World Field forces), so it rises and leans to the right. Wind other effects leave in the air (Primitive Field \u2192 Linger, as in FieldExplosion) blows it too.\nPreview: 60 FPS, frames 0\u2013600. Plays on Unreal, Unity and Godot.\nBreeze \u304C \u002BX \u65B9\u5411\u306B\u98A8\u3092\u5439\u304B\u305B\u3001\u7159\u306F Air \u3067 Libera.Wind \u3092\u8AAD\u3093\u3067\u53F3\u3078\u306A\u3073\u304D\u307E\u3059\u3002\u4ED6\u306E\u30A8\u30D5\u30A7\u30AF\u30C8\u304C\u6B8B\u3057\u305F\u98A8\uFF08Linger\uFF09\u3067\u3082\u6D41\u308C\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -1647,7 +1647,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "50ab2df9-1ae4-4f15-9c1a-34b80ed5719d",
+              "Id": "d4cc16ae-ea76-4d52-885a-44f2151e562c",
               "Kind": "FieldLayer",
               "Name": "World Field",
               "X": 0,
@@ -1658,7 +1658,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "03b4175f-e310-46b7-963c-9f043ef10572",
+                    "Id": "f21c62e8-7618-4b58-b0f6-f0748a2009b5",
                     "Kind": "WorldFieldPublishAttractor",
                     "Name": "Breeze",
                     "X": 0,
@@ -1722,7 +1722,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "de975cbe-6edd-420b-a90a-1c4c74d5237d",
+                    "Id": "00b4ced4-ea3e-4e8f-8c07-67bc37f67463",
                     "Kind": "WorldFieldCollectFields",
                     "Name": "Air",
                     "X": 0,
@@ -1792,7 +1792,7 @@
           "Connections": [
             {
               "SourceNodeId": "5c96d310-1fa4-f5e1-3425-e41e45dae844",
-              "TargetNodeId": "f5effb95-df26-4d66-ba9e-d9a2144f7ee9",
+              "TargetNodeId": "98898783-a4a7-4511-aea2-3fae939cbd6c",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             }

@@ -1,0 +1,235 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Compilation;
+
+// Field kinds (docs/design/field-kinds.md): Composite, Procedural, Derived and Simulation Fields.
+public enum WorldFieldCompositeOperation : byte { Add = 0, Multiply = 1, Blend = 2, Max = 3, Min = 4 }
+public enum WorldFieldPattern : byte { Noise = 0, Gradient = 1, Radial = 2 }
+public enum WorldFieldSolver : byte { Velocity = 0, Fluid = 1 }
+
+// One fold: result = Operation(result, Field B), Blend at Weight's influence (or Blend when Weight is -1).
+public readonly record struct WorldFieldCompositeStep(WorldFieldCompositeOperation Operation, int B, int Weight, double Blend);
+
+// First, then up to 8 folds; chains through input A are flattened, so First, B and Weight are never Composite.
+public sealed record WorldFieldComposite(int First, IReadOnlyList<WorldFieldCompositeStep> Steps);
+
+public sealed record WorldFieldProcedural(WorldFieldPattern Pattern, double Frequency, int Octaves, double Speed, uint Seed,
+    (double X, double Y, double Z) End, double Falloff);
+
+// Source: the Field whose force drives the grid, or -1.
+public sealed record WorldFieldSimulation(WorldFieldSolver Solver, double Cell, double Decay, double Diffusion, int Source);
+
+public sealed partial record WorldFieldTable
+{
+    public const string CompositeKind = "WorldFieldComposite";
+    public const string ProceduralKind = "WorldFieldProcedural";
+    public const string DerivedKind = "WorldFieldDerived";
+    public const string SimulationKind = "WorldFieldSimulation";
+    public const int MaxCompositeSteps = 8;
+    public const int MaxSimulationCells = 32768;
+
+    public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
+        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or CompositeKind or ProceduralKind or
+        DerivedKind or SimulationKind;
+
+    // A Derived Field's internal tag: the k-th Derived Field node of the Field graph. Under LiberaTag.InternalRoot,
+    // which authors cannot type, so only the Field itself (self-only) collects it.
+    public static string DerivedTag(int k) => $"{LiberaTag.InternalRoot}.derived.d{k}";
+    public static string DerivedPointSetName(string field) => $"{LiberaTag.InternalRoot}.derived.{field}";
+
+    // The hidden Topology Points sets Derived Fields from a topology need, in the order Extract numbers them.
+    public static IReadOnlyList<(string Name, string Topology, string Tag)> DerivedTopologies(GraphSnapshot root)
+    {
+        var sets = new List<(string, string, string)>();
+        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is not { } graph) return sets;
+        var k = 0;
+        foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+        {
+            var index = k++;
+            if (Number(node, "source", 0) != 1) continue;
+            var topology = Text(node, "topology").Trim();
+            if (topology.Length == 0) continue; // Extract reports it
+            sets.Add((DerivedPointSetName(Text(node, "fieldName").Trim()), topology, DerivedTag(index)));
+        }
+        return sets;
+    }
+
+    private static WorldFieldDefinition ReadKind(GraphNodeSnapshot node, string name, int derivedIndex)
+    {
+        var strength = Number(node, "strength", 1);
+        if (!double.IsFinite(strength)) throw new InvalidDataException($"Field '{name}' Strength must be finite.");
+        var offset = Vector(node, "offset");
+        switch (node.Kind.Value)
+        {
+            case CompositeKind:
+            {
+                var operation = Choice(node, "operation", 4, name, "Operation must be 0 (add), 1 (multiply), 2 (blend), 3 (max) or 4 (min)");
+                var blend = Number(node, "blend", 0.5);
+                if (!(blend >= 0 && blend <= 1)) throw new InvalidDataException($"Field '{name}' Blend must be 0 to 1.");
+                // The wires are resolved once every row exists (ResolveWires); B = -2 marks "not yet".
+                return Row(name, WorldFieldKind.Composite, 1, strength, offset) with
+                {
+                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep((WorldFieldCompositeOperation)operation, -2, -1, blend)])
+                };
+            }
+            case ProceduralKind:
+            {
+                var pattern = Choice(node, "mode", 2, name, "Pattern must be 0 (noise), 1 (gradient) or 2 (radial)");
+                var frequency = Number(node, "frequency", 0.5);
+                if (!(frequency >= 1e-6 && frequency <= 1000)) throw new InvalidDataException($"Field '{name}' Frequency must be more than 0 and at most 1000 a metre.");
+                var octaves = Number(node, "octaves", 2);
+                if (octaves is < 1 or > 8 || Math.Truncate(octaves) != octaves) throw new InvalidDataException($"Field '{name}' Octaves must be a whole number from 1 to 8.");
+                var speed = Number(node, "speed", 0.2);
+                if (!double.IsFinite(speed) || Math.Abs(speed) > 1e6) throw new InvalidDataException($"Field '{name}' Flow speed must be -1000000 to 1000000.");
+                var seed = Number(node, "seed", 0);
+                if (seed is < 0 or > uint.MaxValue || Math.Truncate(seed) != seed) throw new InvalidDataException($"Field '{name}' Seed must be a whole number from 0 to 4294967295.");
+                var end = Vector(node, "end", (0, 1, 0));
+                if (pattern == 1 && end is (0, 0, 0)) throw new InvalidDataException($"Field '{name}' End must not be zero.");
+                if (Math.Max(Math.Abs(end.Item1), Math.Max(Math.Abs(end.Item2), Math.Abs(end.Item3))) > 1e6)
+                    throw new InvalidDataException($"Field '{name}' End must be within 1000000 metres.");
+                var radius = Number(node, "radius", 5);
+                if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
+                var falloff = Number(node, "falloff", 1);
+                if (!(falloff >= 1e-3 && falloff <= 64)) throw new InvalidDataException($"Field '{name}' Falloff must be 0.001 to 64.");
+                return Row(name, WorldFieldKind.Procedural, radius, strength, offset) with
+                {
+                    Procedural = new WorldFieldProcedural((WorldFieldPattern)pattern, frequency, (int)octaves, speed, (uint)seed, end, falloff)
+                };
+            }
+            case DerivedKind:
+            {
+                var source = Choice(node, "source", 1, name, "From must be 0 (a ribbon of particles) or 1 (a topology)");
+                var radius = Number(node, "radius", 1);
+                if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
+                var target = Text(node, source == 0 ? "system" : "topology").Trim();
+                if (target.Length == 0)
+                    throw new InvalidDataException(source == 0
+                        ? $"Derived Field '{name}': choose the CPU particle system its ribbon follows."
+                        : $"Derived Field '{name}': choose the topology whose lines it reads.");
+                return new WorldFieldDefinition(name, WorldFieldKind.CollectParticles, LiberaTagQueryMode.Any, [], [DerivedTag(derivedIndex)],
+                    radius, strength, false, 4096, (0, 0, 0), WorldFieldShape.Ribbon)
+                {
+                    SelfOnly = true, DerivedSystem = source == 0 ? target : null, DerivedTopology = source == 1 ? target : null
+                };
+            }
+            default:
+            {
+                var solver = Choice(node, "solver", 1, name, "Solver must be 0 (velocity) or 1 (fluid)");
+                var extent = Vector(node, "extent", (4, 4, 4));
+                if (!(extent.Item1 > 0 && extent.Item2 > 0 && extent.Item3 > 0) || Math.Max(extent.Item1, Math.Max(extent.Item2, extent.Item3)) > 1e6)
+                    throw new InvalidDataException($"Field '{name}' Half size must be more than 0 and at most 1000000.");
+                var cell = Number(node, "cell", 0.5);
+                if (!(cell >= 1e-3 && cell <= 1000)) throw new InvalidDataException($"Field '{name}' Cell size must be 0.001 to 1000 metres.");
+                double Count(double half) => Math.Max(1, Math.Ceiling(2 * half / cell));
+                var cells = Count(extent.Item1) * Count(extent.Item2) * Count(extent.Item3);
+                if (Math.Max(Count(extent.Item1), Math.Max(Count(extent.Item2), Count(extent.Item3))) > 64 || cells > MaxSimulationCells)
+                    throw new InvalidDataException($"Simulation Field '{name}' would have {cells:0} cells; at most 64 along an axis and {MaxSimulationCells} in all. Make the cells larger or the box smaller.");
+                var decay = Number(node, "decay", 1);
+                if (!(decay >= 0 && decay <= 1e6)) throw new InvalidDataException($"Field '{name}' Decay must be 0 to 1000000 seconds.");
+                var diffusion = Number(node, "diffusion", 0.1);
+                if (!(diffusion >= 0 && diffusion <= 1)) throw new InvalidDataException($"Field '{name}' Diffusion must be 0 to 1.");
+                return Row(name, WorldFieldKind.Simulation, 1, strength, offset) with
+                {
+                    Extent = extent, Simulation = new WorldFieldSimulation((WorldFieldSolver)solver, cell, decay, diffusion, -1)
+                };
+            }
+        }
+    }
+
+    private static WorldFieldDefinition Row(string name, WorldFieldKind kind, double radius, double strength, (double, double, double) offset) =>
+        new(name, kind, LiberaTagQueryMode.Any, [], [], radius, strength, false, 1, offset);
+
+    // Composite inputs (A, B, Weight) and Simulation sources are wires from other Field nodes' outputs.
+    private static void ResolveWires(GraphSnapshot graph, List<WorldFieldDefinition> fields, IReadOnlyDictionary<Guid, int> rows)
+    {
+        var nodes = graph.Nodes.ToDictionary(node => node.Id);
+        int? Input(Guid node, string port)
+        {
+            var edge = graph.Connections.FirstOrDefault(edge => edge.TargetNodeId == node && edge.TargetPortId == port);
+            if (edge is null) return null;
+            if (!rows.TryGetValue(edge.SourceNodeId, out var row))
+                throw new InvalidDataException($"Field '{fields[rows[node]].Name}': its {port} input is wired from '{(nodes.TryGetValue(edge.SourceNodeId, out var source) ? source.Name : "?")}', which is not a Field that can be read here.");
+            return row;
+        }
+        var resolved = new Dictionary<int, WorldFieldComposite>();
+        var visiting = new HashSet<int>();
+        WorldFieldComposite Resolve(int row)
+        {
+            if (resolved.TryGetValue(row, out var done)) return done;
+            var field = fields[row];
+            if (!visiting.Add(row)) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
+            var node = rows.First(pair => pair.Value == row).Key;
+            var a = Input(node, "a") ?? throw new InvalidDataException($"Composite Field '{field.Name}' needs a Field wired to A.");
+            var b = Input(node, "b") ?? throw new InvalidDataException($"Composite Field '{field.Name}' needs a Field wired to B.");
+            var weight = Input(node, "weight");
+            var step = field.Composite!.Steps[0];
+            if (weight is not null && step.Operation != WorldFieldCompositeOperation.Blend)
+                throw new InvalidDataException($"Composite Field '{field.Name}': Weight is used only by Blend. Disconnect it or choose Blend.");
+            if (fields[b].Kind == WorldFieldKind.Composite)
+                throw new InvalidDataException($"Composite Field '{field.Name}': B is the Composite Field '{fields[b].Name}'. Chain Composites through A.");
+            if (weight is { } w && fields[w].Kind == WorldFieldKind.Composite)
+                throw new InvalidDataException($"Composite Field '{field.Name}': Weight is the Composite Field '{fields[w].Name}'. Wire a plain Field.");
+            if (a == row || b == row || weight == row) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
+            var own = step with { B = b, Weight = weight ?? -1 };
+            var result = fields[a].Kind == WorldFieldKind.Composite
+                ? Resolve(a) is var inner ? new WorldFieldComposite(inner.First, [.. inner.Steps, own]) : null!
+                : new WorldFieldComposite(a, [own]);
+            if (result.Steps.Count > MaxCompositeSteps)
+                throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}.");
+            visiting.Remove(row);
+            resolved[row] = result;
+            return result;
+        }
+        for (var row = 0; row < fields.Count; row++)
+        {
+            if (fields[row].Kind == WorldFieldKind.Composite) fields[row] = fields[row] with { Composite = Resolve(row) };
+            else if (fields[row].Kind == WorldFieldKind.Simulation)
+            {
+                var node = rows.First(pair => pair.Value == row).Key;
+                var source = Input(node, "source") ?? -1;
+                if (source >= 0 && (source == row || fields[source].Kind == WorldFieldKind.Simulation))
+                    throw new InvalidDataException($"Simulation Field '{fields[row].Name}': its Source is another Simulation Field. Wire a Field that pushes (Primitive, Procedural, Composite…).");
+                fields[row] = fields[row] with { Simulation = fields[row].Simulation! with { Source = source } };
+            }
+        }
+    }
+
+    // v11 per-Field tail (LbCpuParticlePackage.cpp readFieldKind).
+    private static void WriteKind(BinaryWriter writer, WorldFieldDefinition field)
+    {
+        writer.Write(field.SelfOnly ? (byte)1 : (byte)0);
+        if (field.Composite is { } composite)
+        {
+            writer.Write((uint)composite.First);
+            writer.Write((uint)composite.Steps.Count);
+            foreach (var step in composite.Steps)
+            {
+                writer.Write((byte)step.Operation);
+                writer.Write((uint)step.B);
+                writer.Write(step.Weight < 0 ? uint.MaxValue : (uint)step.Weight);
+                writer.Write(step.Blend);
+            }
+        }
+        else if (field.Procedural is { } procedural)
+        {
+            writer.Write((byte)procedural.Pattern);
+            writer.Write(procedural.Frequency);
+            writer.Write((uint)procedural.Octaves);
+            writer.Write(procedural.Speed);
+            writer.Write(procedural.Seed);
+            writer.Write(procedural.End.X);
+            writer.Write(procedural.End.Y);
+            writer.Write(procedural.End.Z);
+            writer.Write(procedural.Falloff);
+        }
+        else if (field.Simulation is { } simulation)
+        {
+            writer.Write((byte)simulation.Solver);
+            writer.Write(simulation.Cell);
+            writer.Write(simulation.Decay);
+            writer.Write(simulation.Diffusion);
+            writer.Write(simulation.Source < 0 ? uint.MaxValue : (uint)simulation.Source);
+        }
+    }
+}

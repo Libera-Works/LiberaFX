@@ -1,5 +1,6 @@
 // CPU particle batches: Render Graph evaluation into MultiMesh instance data and bounds.
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
@@ -49,9 +50,11 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     if (!std::isfinite(determinant) || determinant == 0) {
         return false;
     }
+    // Each MultiMesh's bounds in its own instance space (the mirrored one's members are mirrored too).
+    const auto fit = [&renderable](const godot::PackedFloat32Array& buffer, std::uint32_t count, const OwnedRenderingRid& multiMesh) {
     auto bounds = godot::AABB{};
-    const auto* values = renderable.buffer.ptr();
-    for (auto index = std::uint32_t{}; index < renderable.activeCount; ++index) {
+    const auto* values = buffer.ptr();
+    for (auto index = std::uint32_t{}; index < count; ++index) {
         const auto* data = values + static_cast<std::size_t>(index) * renderable.instanceStride;
         const auto center = godot::Vector3(data[3], data[7], data[11]);
         // The quad spans +-0.5 along its X and Y columns, all in the instance's local space.
@@ -70,15 +73,54 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
         const auto particleBounds = godot::AABB(center - padding, padding * 2);
         bounds = index == 0 ? particleBounds : bounds.merge(particleBounds);
     }
-    if (renderable.activeCount > 0) {
+    if (count > 0) {
         auto* server = godot::RenderingServer::get_singleton();
         if (!server) {
             return false;
         }
-        server->multimesh_set_custom_aabb(renderable.multiMesh.get(), bounds);
+        server->multimesh_set_custom_aabb(multiMesh.get(), bounds);
+    }
+    return true;
+    };
+    if (!fit(renderable.buffer, renderable.activeCount, renderable.multiMesh) ||
+        (renderable.mirrorMultiMesh.isValid() && !fit(renderable.mirrorBuffer, renderable.mirrorCount, renderable.mirrorMultiMesh)))
+    {
+        return false;
     }
     renderable.boundsBasis = basis;
     return true;
+}
+
+// The mirrored MultiMesh of a model batch, created with the model's mesh and material the first
+// time a particle's placement is mirrored, and grown with the batch.
+auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) return Result::InvalidArgument;
+    if (!renderable.mirrorMultiMesh.isValid())
+    {
+        renderable.mirrorMultiMesh = OwnedRenderingRid(server->multimesh_create());
+        renderable.mirrorInstance = OwnedRenderingRid(server->instance_create());
+        if (!renderable.mirrorMultiMesh.isValid() || !renderable.mirrorInstance.isValid()) return Result::InsufficientWork;
+        if (renderable.modelMesh.is_valid()) server->multimesh_set_mesh(renderable.mirrorMultiMesh.get(), renderable.modelMesh->get_rid());
+        server->instance_set_base(renderable.mirrorInstance.get(), renderable.mirrorMultiMesh.get());
+        auto world = worldOf(node);
+        server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
+        server->instance_geometry_set_cast_shadows_setting(renderable.mirrorInstance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        if (renderable.spriteMaterial.is_valid())
+            server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.spriteMaterial->get_rid());
+        renderable.mirrorCapacity = 0;
+    }
+    if (renderable.mirrorCapacity < renderable.capacity)
+    {
+        const auto size = static_cast<std::int64_t>(renderable.capacity * renderable.instanceStride);
+        renderable.mirrorBuffer.resize(size);
+        if (renderable.mirrorBuffer.size() != size) return Result::InsufficientWork;
+        server->multimesh_allocate_data(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(renderable.capacity),
+            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+        renderable.mirrorCapacity = renderable.capacity;
+    }
+    return Result::Ok;
 }
 
 auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
@@ -114,6 +156,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (converted != Result::Ok) return converted;
         }
         godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), drawTransform);
+        if (renderable.mirrorInstance.isValid())
+            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), drawTransform * kMirror);
         renderable.drawWorld = drawTransform;
         renderable.hasDrawWorld = !draw.drawRows.empty();
         const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
@@ -191,7 +235,10 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (count == 0) {
             godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(
                 renderable.multiMesh.get(), 0);
+            if (renderable.mirrorMultiMesh.isValid())
+                godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), 0);
             renderable.activeCount = 0;
+            renderable.mirrorCount = 0;
             renderable.boundsValid = false;
             continue;
         }
@@ -301,6 +348,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 }
             }
         }
+        // Model particles: plain placements fill the MultiMesh in order, mirrored ones the mirror's.
+        auto plainCount = std::uint32_t{};
+        auto mirrorCount = std::uint32_t{};
         for (auto part = std::size_t{}; part < parts; ++part)
         {
             for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
@@ -325,11 +375,22 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     // A procedural mesh is placed around its pivot, as the procedural model draw places it.
                     const auto& pivot = renderable.modelPivot;
                     const auto origin = vector(slots[0]) - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
-                    const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
+                    // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
+                    const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
+                    const auto flip = mirrored ? -1.0 : 1.0;
+                    const auto values = std::array<double, 16>{flip * axisX.x, flip * axisY.x, flip * axisZ.x, flip * origin.x,
                                                                axisX.y, axisY.y, axisZ.y, origin.y,
                                                                axisX.z, axisY.z, axisZ.z, origin.z,
                                                                row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]};
-                    auto *data = buffer + particleIndex * instanceStride;
+                    if (mirrored)
+                    {
+                        const auto reserved = reserveMirror(renderable, node);
+                        if (reserved != Result::Ok) return reserved;
+                        if (renderable.mirrorInstance.isValid())
+                            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), drawTransform * kMirror);
+                    }
+                    auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
+                        : buffer + std::size_t{plainCount++} * instanceStride;
                     for (auto field = std::size_t{}; field < values.size(); ++field)
                     {
                         if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
@@ -396,7 +457,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (!server) {
             return Result::InvalidArgument;
         }
-        renderable.activeCount = static_cast<std::uint32_t>(count);
+        renderable.activeCount = draw.model ? plainCount : static_cast<std::uint32_t>(count);
+        renderable.mirrorCount = mirrorCount;
         if (!draw.model)
         {
             if (!sprites::uploadChannels(renderable.channels.data(), static_cast<std::uint32_t>(count), renderable.channelBytes,
@@ -440,7 +502,12 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         server->multimesh_set_buffer(renderable.multiMesh.get(), renderable.buffer);
         server->multimesh_set_visible_instances(renderable.multiMesh.get(),
-            static_cast<std::int32_t>(count));
+            static_cast<std::int32_t>(renderable.activeCount));
+        if (renderable.mirrorMultiMesh.isValid())
+        {
+            if (mirrorCount) server->multimesh_set_buffer(renderable.mirrorMultiMesh.get(), renderable.mirrorBuffer);
+            server->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(mirrorCount));
+        }
         ++cpuBufferUploads_;
         cpuActiveRecords_ += count;
         cpuRecordsTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) / instanceStride;

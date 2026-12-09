@@ -25,6 +25,47 @@ enum class Kind : std::uint8_t
     // W7a: shapes the engine registers (Libera Field Source components): spheres,
     // capsules and boxes with tags and velocity, read by signed distance.
     CollectExternal = 4,
+    // Field kinds (docs/design/field-kinds.md, package v11). Derived Fields lower to CollectParticles
+    // (a Ribbon over the effect's own particles or Topology Points), so they need no kind of their own.
+    Composite = 5,  // other Fields of the table combined: first, then each step folds one more in
+    Procedural = 6, // a formula of the position: noise, a gradient between two points, or radial
+    Simulation = 7, // a velocity grid the consumer steps every bind (advected, diffused; Fluid also projects)
+};
+
+enum class CompositeOp : std::uint8_t
+{
+    Add = 0,      // forces add up; influence is the strongest
+    Multiply = 1, // A masked by B's influence
+    Blend = 2,    // A to B by the blend (or the weight Field's influence)
+    Max = 3,      // the sample with the stronger influence
+    Min = 4,      // the sample with the weaker influence
+};
+
+inline constexpr std::uint32_t kNoField = 0xffffffffu;
+// Tags under this one belong to Derived Fields (their hidden Point Sets and particle systems): only a
+// selfOnly Collect Libera Particles of the same instance reads such a source. Authors cannot type it.
+inline const std::string kInternalTag{"_libera"};
+
+// One fold of a Composite Field: result = op(result, sample of b), at weight's influence (Blend) when
+// weight is a Field, else at blend. b and weight are never Composite (the compiler flattens chains through A).
+struct CompositeStep final
+{
+    CompositeOp op = CompositeOp::Add;
+    std::uint32_t b = 0, weight = kNoField;
+    double blend = 0.5;
+};
+
+enum class Pattern : std::uint8_t
+{
+    Noise = 0,    // curl noise force (divergence-free), FBM influence
+    Gradient = 1, // 0 at offset to 1 at offset + end, pushing along end
+    Radial = 2,   // from offset outward, (1 - d / radius)^falloff
+};
+
+enum class Solver : std::uint8_t
+{
+    Velocity = 0, // advected and diffused wind that decays
+    Fluid = 1,    // also made divergence-free each step (swirls instead of piling up)
 };
 
 // Published Fields (world-layers.md §4.6): the core of the Field and how it pushes.
@@ -32,6 +73,7 @@ enum class PublishShape : std::uint8_t
 {
     Sphere = 0, // a point core: the reach is the radius around it
     Box = 1,    // a box core (half size = extent): the reach is the radius outside it
+    Capsule = 2, // a segment core along the effect's Y (half length = extent[1]): the reach is the radius around it
 };
 
 enum class ForceMode : std::uint8_t
@@ -117,10 +159,31 @@ struct Definition final
     // Publish: seconds the push stays in the world's shared wind grid after it
     // passes (lingering wind, §4.6); 0 = off.
     double linger = 0;
+    // Primitive Field (docs/design/field-kinds.md, package v11): a shell this thick just inside the reach
+    // (0 = the whole reach), the reach growing by growth m/s, and delay seconds before the Field starts.
+    double shell = 0, growth = 0, delay = 0;
+    // Collect Libera Particles: only this instance's own sources (Derived Fields read the effect's own lines).
+    bool selfOnly = false;
+    // Composite: the first Field, then the folds.
+    std::uint32_t first = 0;
+    std::vector<CompositeStep> steps;
+    // Procedural (offset, radius and strength above): the pattern, noise frequency per metre, octaves,
+    // flow speed and seed; the gradient's end (from offset); the radial falloff power.
+    Pattern pattern = Pattern::Noise;
+    double frequency = 0.5, speed = 0.2, falloff = 1;
+    std::uint32_t octaves = 2, seed = 0;
+    std::array<double, 3> end{0, 1, 0};
+    // Simulation (offset, extent and strength above): the grid of cells this size, how its velocity fades
+    // (seconds; 0 keeps it) and spreads (0..1 a step), and the Field whose force drives it (kNoField: none).
+    Solver solver = Solver::Velocity;
+    double cell = 0.5, decay = 1, diffusion = 0.1;
+    std::uint32_t source = kNoField;
 };
 
-// Strength factor of a published Field at effect time `time` (0 when it is gone).
+// Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
 double timeScale(const Definition &definition, double time) noexcept;
+// Its reach at effect time `time`: radius + growth * (time - delay), never below 0.
+double reachAt(const Definition &definition, double time) noexcept;
 
 bool tagMatches(const std::string &tag, const std::string &query) noexcept;
 bool queryMatches(QueryMode mode, const std::vector<std::string> &query, const std::vector<std::string> &tags) noexcept;
@@ -156,6 +219,9 @@ struct Attractor final
     ForceMode forceMode = ForceMode::Attract;
     std::array<double, 3> direction{1, 0, 0};
     double linger = 0;
+    double shell = 0; // 0 = the whole reach
+    // The definition that published it: a Composite of the same effect reads its own Primitive Fields directly.
+    const Definition *definition = nullptr;
 };
 
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
@@ -215,6 +281,18 @@ struct Binding final
     std::vector<External> externals;
     double strength = 1;
     Combine combine = Combine::Add;
+    // Derived Field (selfOnly Collect Libera Particles): Force pulls toward the nearest point / line,
+    // direction * strength * influence (pack flag 4). Other collects leave Force at 0.
+    bool pulls = false;
+    // Composite: copied from the definition.
+    std::uint32_t first = 0;
+    std::vector<CompositeStep> steps;
+    // Procedural: origin = offset in the bind's world; end = the gradient vector there.
+    Pattern pattern = Pattern::Noise;
+    std::array<double, 3> end{};
+    double frequency = 0.5, speed = 0.2, falloff = 1;
+    std::uint32_t octaves = 2, seed = 0;
+    // Simulation: the velocity grid as the linger block above (lingerOrigin / lingerCell / lingerDims / linger).
 };
 
 inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;
@@ -258,6 +336,10 @@ struct Memory final
     std::vector<double> capturedAt;
     std::vector<std::uint64_t> capturedOrder; // stable, increasing with capture order
     std::array<double, 3> center{};          // effect space
+    // Simulation Field: the velocity grid (xyz per cell, x fastest) and the time it was last stepped.
+    std::vector<float> velocity;
+    std::array<std::int64_t, 3> velocityDims{};
+    double velocityTime = 0;
     void clear() noexcept;
 };
 
@@ -295,16 +377,20 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   0 kPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26..31 reserved,
 //   32 + 24 * i: field i —
-//     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated), 3 radius,
+//     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,
 //     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
 //     18 combine, 19 strength, 20 lingering wind block offset (0 none):
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
+//   Composite: 4 step count, 5 steps (4 words: op, b, weight or kNoField, blend), 6 first.
+//   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
+//     14 speed, 15 falloff, 17 time, 19 strength.
+//   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
-//   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, 0, direction.xyz, 0
-//   — strength already scaled by time); externals 20 floats (center.xyz, type,
+//   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0
+//   — strength already scaled by time, radius already grown); externals 20 floats (center.xyz, type,
 //   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
 //   velocity.xyz, 0); capture 2 words per point (rank or kNotCaptured, time).
 inline constexpr std::uint32_t kPackMagic = 0x3146574Cu; // "LWF1"

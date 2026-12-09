@@ -65,7 +65,10 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                     double placedPosition[3];
                     world_field::transformPoint(impl_->pointSets.placement, position, placedPosition);
                     points.insert(points.end(), placedPosition, placedPosition + 3);
-                    ids.push_back(std::uint64_t{index} + 1);
+                    // Topology Points skip one id between strips, so a ribbon read (a Derived Field) never joins two lines.
+                    const auto strip = source->topology && index < source->topologyVertices.size()
+                        ? static_cast<std::uint64_t>(source->topologyVertices[index].uv2[1]) : 0;
+                    ids.push_back(std::uint64_t{index} + 1 + strip);
                     double color[4] = {1, 1, 1, 1};
                     source->set->read({0, point_set::Domain::Point, index, 0, 0}, 5, color);
                     colors.push_back(world_field::packColor(color));
@@ -988,6 +991,29 @@ auto CpuParticleWorld::activeCount() const noexcept -> std::size_t
         count += system->live;
     }
     return count;
+}
+auto CpuParticleWorld::drainCount() const noexcept -> std::size_t
+{
+    auto count = std::size_t{};
+    for (auto& system : impl_->systems)
+    {
+        if (!system->persistent) count += system->live;
+    }
+    return count;
+}
+auto CpuParticleWorld::holdsIdle() const noexcept -> bool
+{
+    auto transient = false, persistentLive = false;
+    for (auto& system : impl_->systems)
+    {
+        if (!system->persistent)
+        {
+            transient = true;
+            if (system->live != 0) return true;
+        }
+        else persistentLive = persistentLive || system->live != 0;
+    }
+    return !transient && persistentLive;
 }
 auto CpuParticleWorld::canEmit() const noexcept -> bool
 {

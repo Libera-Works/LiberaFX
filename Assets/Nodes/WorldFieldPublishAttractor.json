@@ -3,7 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11",
   "namespace": "LiberaFx",
   "kind": "WorldFieldPublishAttractor",
-  "name": "Publish Field",
+  "name": "Primitive Field",
   "displayNameKey": "Editor.Node.WorldFieldPublishAttractor",
   "descriptionKey": "Field.Help.PublishAttractor",
   "group": "Field",
@@ -13,6 +13,15 @@
   ],
   "portType": "Float",
   "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
   "parameters": [
     {
       "id": "fieldName",
@@ -55,7 +64,7 @@
     },
     {
       "id": "extent",
-      "name": "Box half size",
+      "name": "Half size",
       "type": "vector3",
       "defaultValue": [
         0.5,
@@ -65,8 +74,29 @@
       "displayNameKey": "Field.Param.BoxHalfSize",
       "enabledWhen": {
         "parameter": "coreShape",
-        "equals": 1
+        "notEquals": 0
       }
+    },
+    {
+      "id": "shell",
+      "name": "Shell (metres; 0 = the whole reach)",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Shell"
+    },
+    {
+      "id": "growth",
+      "name": "Growth (metres a second)",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Growth"
+    },
+    {
+      "id": "delay",
+      "name": "Delay (seconds)",
+      "type": "float",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Delay"
     },
     {
       "id": "forceMode",

@@ -101,7 +101,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
-        if (options?.PointSets is null && GraphLayers.Find(graph, GraphLayer.Attribute) is not null)
+        if (options?.PointSets is null && (GraphLayers.Find(graph, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(graph).Count > 0))
             options = (options ?? VfxCompileOptions.Distribution) with { PointSets = PointSetTable.Extract(graph) };
         // GPU particles reading Fields (W6-1); a read with no World Field graph fails here with the Field's name.
         var (gpuBound, gpuTable) = GpuWorldFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);

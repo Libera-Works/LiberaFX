@@ -112,6 +112,22 @@ internal static class TopologyDrawMatrixTests
         gpu = gpu with { Nodes = [.. gpu.Nodes, lift], Connections = [.. gpu.Connections, new(lift.Id, draw.Id, "drawMatrix", "value")] };
         Require(TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "A connected GPU Ribbon Draw Matrix reaches the program (applied on top of the system's).");
+        // A Ribbon Draw wired straight to a Point List: a connected Draw Matrix places it through the default
+        // Render Graph (world position = Draw Matrix x point); unconnected, no Render Graph and no rows.
+        foreach (var connected in new[] { false, true })
+        {
+            var list = Node("RibbonPointList");
+            var plain = Node(TopologyLayer.DrawKind, Parameter("assetPath", "string", "/Game/FX/T_Ribbon.T_Ribbon"));
+            var move = Node("Transform", Parameter("position", "vector3", new[] { 0d, 50, 0 }));
+            var plainGraph = new GraphSnapshot([list, plain, move],
+                [new(list.Id, plain.Id, "points", null), .. connected ? new GraphConnectionSnapshot[] { new(move.Id, plain.Id, "drawMatrix", "value") } : []]);
+            using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(plainGraph).RootRenderConfiguration);
+            var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon");
+            Require(connected
+                    ? ribbon.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4 && ribbon.GetProperty("renderGraph").GetString()!.Length > 0
+                    : ribbon.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null && ribbon.GetProperty("renderGraph").ValueKind == JsonValueKind.Null,
+                $"A Point List Ribbon Draw follows its Draw Matrix only when connected ({connected}).");
+        }
         Console.WriteLine("Topology Draw Matrix: merged producers in effect world, own Draw Matrix on top, GPU rows passed.");
     }
 

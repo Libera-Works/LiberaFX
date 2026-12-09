@@ -30,8 +30,8 @@ internal static partial class WorldFieldTests
         var crystalPackage = SpawnableGroupPackage.Compile(crystal);
         var auraPackage = SpawnableGroupPackage.Compile(aura);
         Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
-        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 9 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 9,
-            "Effects with Fields or tags carry CPU package v9.");
+        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 11 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 11,
+            "Effects with Fields or tags carry CPU package v11.");
 
         // Zero cost when unused: no Field Graph and no tags keep the old payload.
         var plain = GraphLayers.StripLayers(crystal);
@@ -173,8 +173,9 @@ internal static partial class WorldFieldTests
         VerifyCatalog(crystal);
         Akira();
         Writes();
+        Kinds();
         FieldSamples();
-        Console.WriteLine("World Field: Field table, lowering, v9 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries and the explosion and plasma ball samples passed.");
+        Console.WriteLine("World Field: Field table, lowering, v11 payload (systems placed by their Draw Matrix), zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff and web lines samples passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -187,7 +188,7 @@ internal static partial class WorldFieldTests
         var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 9, "Field memory travels in CPU package v9.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "Field memory travels in CPU package v11.");
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
         {
             var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
@@ -285,7 +286,7 @@ internal static partial class WorldFieldTests
         Directory.CreateDirectory(directory);
         var lines = new List<string>();
         // The Crystal also carries GPU particles reading Ki (W6-1): Unreal compares them with the CPU read.
-        foreach (var (name, graph, system) in new[] { ("crystal", OwnerPlaced(WithGpuReader(Crystal())), "Crystal"), ("aura", OwnerPlaced(Aura()), "Aura") })
+        foreach (var (name, graph, system) in new[] { ("crystal", OwnerPlaced(WithGpuReader(WithKindFields(Crystal(), 0), kinds: true)), "Crystal"), ("aura", OwnerPlaced(Aura()), "Aura") })
         {
             // Unity binds each GPU Particle node by id (its billboard material).
             foreach (var gpu in graph.Nodes.Where(node => node.Kind.Value == "GpuParticle"))
@@ -295,6 +296,9 @@ internal static partial class WorldFieldTests
             lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
         }
         File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
+        // Field kinds on the GPU (docs/design/field-kinds.md): the Crystal's GPU particle Size y should read this Force x.
+        File.WriteAllText(Path.Combine(directory, "world-field-kinds.txt"),
+            KindsExpected().ToString("R", global::System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine);
         // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = OwnerPlaced(Crystal());
@@ -374,7 +378,7 @@ internal static partial class WorldFieldTests
 
         var graph = WithGpuReader(Crystal());
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 9, "GPU Field reads carry CPU package v9 (Field flags).");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "GPU Field reads carry CPU package v11 (Field flags).");
         var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
         var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
@@ -403,7 +407,7 @@ internal static partial class WorldFieldTests
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
-        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 9 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
+        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 11 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
     }
 
@@ -459,7 +463,8 @@ internal static partial class WorldFieldTests
 
     // GPU particles at the effect origin write Ki's influence, inside, distance and count to Color,
     // as the Crystal's CPU particle does, and Ki's nearest point x to Size.x.
-    private static GraphSnapshot WithGpuReader(GraphSnapshot graph)
+    // kinds: Size y also records Kinds' Force x (WithKindFields, the engine fixture).
+    private static GraphSnapshot WithGpuReader(GraphSnapshot graph, bool kinds = false)
     {
         var spawn = GpuDsl.Compile("""
             @Position = float3(0, 0, 0);
@@ -470,8 +475,8 @@ internal static partial class WorldFieldTests
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
             @Color = float4(worldField("Ki", @Position), worldField("Ki:inside", @Position), worldField("Ki:distance", @Position), worldField("Ki:count", @Position));
-            @Size = float2(worldField("Ki:nearest", @Position).x, 1);
-            """, "update", KernelStage.Update);
+            """ + (kinds ? "@Size = float2(worldField(\"Ki:nearest\", @Position).x, worldField(\"Kinds:force\", @Position).x);"
+                : "@Size = float2(worldField(\"Ki:nearest\", @Position).x, 1);"), "update", KernelStage.Update);
         var state = new GpuEditorState();
         state = state with
         {

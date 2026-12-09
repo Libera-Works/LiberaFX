@@ -15,7 +15,7 @@ func run() -> void:
 	root.add_child(player)
 	var package := FileAccess.get_file_as_bytes("res://adapter.lfxp")
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
-	if not check(ids is Dictionary and not package.is_empty(), "ModelDraw fixture exists"):
+	if not check(ids is Dictionary and not package.is_empty(), "Direct Draw model fixture exists"):
 		return
 	if not check(player.load_package(package) != 0 and player.get_child_count() == 0,
 			"Missing mesh binding fails without leaving a partial scene"):
@@ -38,12 +38,11 @@ func run() -> void:
 			and status["render_result"] == 0, "Initial worker publishes the scene: %s" % status):
 		return
 	var root_scope := player.get_node_or_null("LiberaFxRootScope") as Node3D
-	var root_draw: MeshInstance3D
-	if root_scope != null:
-		root_draw = root_scope.get_node_or_null(str(ids["rootDrawNodeId"])) as MeshInstance3D
-	if not check(root_draw != null and root_draw.mesh == mesh
-			and root_draw.position == Vector3.ZERO and root_draw.scale == Vector3.ONE,
-			"Root debug draw uses authored transform and explicitly bound mesh"):
+	# The root Cube is a Direct Draw: one MultiMesh of the bound mesh, submitted through the RenderingServer.
+	var stats: Dictionary = player.get_render_stats()
+	if not check(root_scope != null and stats.get("cpu_multimesh_batches") == 1
+			and stats.get("render_server_instances") == 1 and root_scope.get_child_count() == 0,
+			"Root Direct Draw renders the explicitly bound mesh without scene nodes: %s" % stats):
 		return
 	if not check(player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0, "Spawn signal submitted"):
 		return
@@ -55,12 +54,14 @@ func run() -> void:
 			and spawn["container_id"] == ids["spawnableContainerId"],
 			"Rendering preserves the child-selection Spawn event"):
 		return
-	var child_path := "%s_%d/%s" % [spawn["container_id"], spawn["instance_id"], ids["templateDrawNodeId"]]
-	var child_draw := root_scope.get_node_or_null(child_path) as MeshInstance3D
-	if not check(child_draw != null and child_draw.mesh == mesh, "Spawn created a separate child draw"):
+	var child_path := "%s_%d" % [spawn["container_id"], spawn["instance_id"]]
+	stats = player.get_render_stats()
+	if not check(root_scope.get_node_or_null(child_path) != null and stats.get("cpu_multimesh_batches") == 2,
+			"Spawn created a separate child scope with its own Direct Draw"):
 		return
-	var last_transform := child_draw.transform
-	if not check(player.advance(0.25) == 0 and child_draw.transform == last_transform,
+	var uploads: int = stats.get("cpu_multimesh_buffer_uploads", 0)
+	if not check(player.advance(0.25) == 0 and
+			player.get_render_stats().get("cpu_multimesh_buffer_uploads") == uploads,
 			"Submitting work does not update the scene before completion is acquired"):
 		return
 	var busy_value: Dictionary = player.read_package_value(ids["timeNodeId"],
@@ -68,15 +69,19 @@ func run() -> void:
 	if not check(busy_value["result"] != 0, "Unacquired worker values are inaccessible"):
 		return
 	status = await completed(player)
-	if not check(status["result"] == 0 and child_draw.position.x > 0.0
-			and is_equal_approx(child_draw.position.x, child_draw.position.y)
-			and is_equal_approx(child_draw.position.y, child_draw.position.z),
-			"Idle completion applies the child runtime Time-driven position"):
+	var position: Dictionary = player.read_package_value(ids["vectorNodeId"],
+		spawn["container_id"], spawn["instance_id"])
+	var values: Array = position.get("values", [])
+	if not check(status["result"] == 0 and player.get_render_stats().get("cpu_multimesh_buffer_uploads") > uploads
+			and position.get("result", -1) == 0 and values.size() >= 3 and values[0] > 0.0
+			and is_equal_approx(values[0], values[1]) and is_equal_approx(values[1], values[2]),
+			"Idle completion applies the child runtime Time-driven position: %s" % position):
 		return
-	last_transform = child_draw.transform
+	uploads = player.get_render_stats().get("cpu_multimesh_buffer_uploads")
 	for _poll in range(4):
 		player.poll()
-	if not check(child_draw.transform == last_transform, "Idle polling does not advance the last frame"):
+	if not check(player.get_render_stats().get("cpu_multimesh_buffer_uploads") == uploads,
+			"Idle polling does not advance the last frame"):
 		return
 	if OS.get_cmdline_user_args().has("--pixels"):
 		var camera := Camera3D.new()
@@ -96,7 +101,8 @@ func run() -> void:
 				"Completed CPU debug frame produced red center pixels: %s" % center):
 			return
 	if not check(player.force_terminate(spawn["container_id"], spawn["instance_id"]) == 0
-			and root_scope.get_node_or_null(child_path) == null,
+			and root_scope.get_node_or_null(child_path) == null
+			and player.get_render_stats().get("cpu_multimesh_batches") == 1,
 			"Idle force termination removes the child scene immediately"):
 		return
 	var retired := find_event(player, 5)

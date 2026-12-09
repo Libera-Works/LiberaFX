@@ -106,6 +106,11 @@ namespace LiberaFx.Unity.Editor
                 Require(Mathf.Abs(color.x - (float)ki.x) < 1e-4f && Mathf.Abs(color.y - (float)ki.y) < 1e-4f &&
                     Mathf.Abs(color.z - (float)ki.z) < 1e-4f && Mathf.Abs(color.w - (float)ki.w) < 1e-4f &&
                     Mathf.Abs(alive[0].sizeRotation.x - 4) < 1e-4f, "GPU and CPU read the same Ki: " + report);
+                // Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope, as the CPU computes it.
+                var kindsExpected = double.Parse(File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_WORLD_FIELD_FIXTURES"), "world-field-kinds.txt")).Trim(),
+                    System.Globalization.CultureInfo.InvariantCulture);
+                report += $"GPU Kinds force x {alive[0].sizeRotation.y}, CPU {kindsExpected}\n";
+                Require(Math.Abs(alive[0].sizeRotation.y - kindsExpected) < 1e-3, "GPU reads the Field kinds as the CPU does: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity World Field shared frame, Crystal/Aura reads and GPU Ki match Unreal\n");
                 Finish(null);
             }

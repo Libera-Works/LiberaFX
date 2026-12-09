@@ -29,7 +29,9 @@ func run() -> void:
 	player.camera_path = NodePath("../Camera3D")
 	player.game_io_event.connect(_on_game_io_event)
 
-	var package := FileAccess.get_file_as_bytes("res://spawnable.lfxp")
+	# RootGameIo.lfxp (LIBERAFX_INSTANCE_GAMEIO_FIXTURES with --game-io): a named input property and
+	# input signal, the signal re-emitted as a named output signal; the root stays alive between inputs.
+	var package := FileAccess.get_file_as_bytes("res://RootGameIo.lfxp")
 	var package_result: int = player.play_package(package)
 	if not check(package_result == 0, "CPU Spawnable package loads (result %d)" % package_result):
 		return
@@ -91,6 +93,7 @@ func run() -> void:
 		return
 
 	var camera_package := FileAccess.get_file_as_bytes("res://CurrentCamera.lfxp")
+	# Camera outputs are in effect space: the player's default basis turns Godot's +Z into effect -Z.
 	if not check(not camera_package.is_empty() and player.play_package(camera_package) == 0,
 			"Compiler-produced CurrentCamera package loads"):
 		return
@@ -98,7 +101,7 @@ func run() -> void:
 	received_events.clear()
 	if not check(player.advance(0.01) == 0, "Explicit Camera3D snapshot advances"):
 		return
-	if not check(has_event("cameraPosition", "output_property", [10.0, 20.0, 30.0]) and
+	if not check(has_event("cameraPosition", "output_property", [10.0, 20.0, -30.0]) and
 			has_event("cameraValid", "output_property", [1.0]),
 			"CurrentCamera outputs position and validity on separate named ports"):
 		return
@@ -108,7 +111,7 @@ func run() -> void:
 	player.camera_path = NodePath("../DeletedCamera")
 	if not check(player.advance(0.01) == 0, "Invalid override falls back to viewport camera"):
 		return
-	if not check(has_event("cameraPosition", "output_property", [40.0, 50.0, 60.0]) and
+	if not check(has_event("cameraPosition", "output_property", [40.0, 50.0, -60.0]) and
 			has_event("cameraValid", "output_property", [1.0]),
 			"Viewport camera is used when the explicit path is invalid"):
 		return

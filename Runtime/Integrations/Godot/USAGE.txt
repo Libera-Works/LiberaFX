@@ -60,6 +60,16 @@ with that relative layout; open the project in Godot to discover the
 extension. Add a LiberaEffectPlayer node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
 a copy of godot-cpp.
 
+Editor plugin: copy the folder to `res://addons/liberafx` and enable "LIBERA FX" in
+Project Settings > Plugins. It adds a `.lfxp` importer (each package becomes a
+`LiberaFxPackage` resource; the meshes, textures and materials it names by
+`res://` path are loaded and bound automatically), the `LiberaFxEffect` Node3D
+(assign the imported package, `autoplay`, `duration_seconds`, plus
+`mesh_bindings` / `texture_bindings` / `material_bindings` dictionaries for
+identities that are not `res://` paths), and the LIBERA FX bottom-panel dock,
+which connects to the editor's Preview Connections window and previews the
+effect in its own viewport, binding the package's `res://` resources the same way.
+
 Convert graphs offline using the authoring repository:
 
   dotnet run --project Tools\Converter -- convert path\input.lfxproj path\effect.lfxp
@@ -116,19 +126,16 @@ Named Game I/O is available for packages:
 * read_value(node_uuid) reads root-program node values for either playback
   mode. Spawned child instance values are not currently exposed by this node.
 * get_render_stats() reports this player's current CPU package submissions:
-  render_server_instances, cpu_multimesh_batches, opaque_model_multimesh_batches,
-  opaque_model_multimesh_members, effect_scope_nodes and
+  render_server_instances, cpu_multimesh_batches, cpu_mirrored_model_batches,
+  cpu_mirrored_model_members, effect_scope_nodes and
   ribbon_surface_updates. `render_server_instances` counts the current
   direct/batched submission slots, including hidden or not-yet-populated
   entries; it is not a visible-pixel count. `allocated_render_server_instances`
   counts every currently owned valid instance RID, including any hidden or
   fallback RIDs. Its breakdown is `allocated_draw_instances`,
-  `allocated_ribbon_instances`, `allocated_cpu_particle_instances`,
-  and `allocated_opaque_model_batch_instances`. The separate
+  `allocated_ribbon_instances` and `allocated_cpu_particle_instances`. The separate
   `allocated_render_server_multimeshes` counts owned MultiMesh RIDs, not
   instances. These CPU-renderer counters exclude GPU adapter resources.
-  At present, batching releases the individual fallback instance RIDs; the
-  counters are measured separately rather than assuming this is always true.
   The cumulative CPU transfer counters are
   cpu_multimesh_buffer_uploads, cpu_particle_active_records,
   cpu_particle_records_transferred and cpu_particle_bytes_transferred.
@@ -149,23 +156,13 @@ must be set while stopped; a missing/invalid resource rejects play_package and
 preserves current playback. Godot does not load assetPath values or substitute
 placeholder resources. Root and spawned-child draws retain separate Node3D
 effect scopes and use owned direct RenderingServer RIDs rather than per-draw
-MeshInstance3D Nodes. Compatible opaque ModelDraws sharing the same Mesh
-resource can share one MultiMesh across root and child scopes. Eligibility is
-conservative: all surfaces must have opaque, non-billboard StandardMaterial3D
-materials without next passes; per-draw overrides and parameters are excluded.
-Special depth, refraction, alpha-antialiasing, render-priority, fixed-size,
-particle-trail and opacity-producing flags are also excluded.
-Transparent, unknown and custom-shader state stays in separate instances.
-Each member must also have a finite, positive effective world-transform
-determinant. Mirrored, singular and nonfinite transforms stay on separate
-instance RIDs so Godot can apply per-instance culling behavior. Materials and
-transforms are rechecked while held, so incompatible changes fall back to
-separate RIDs. A ModelDraw retains its
-bound Mesh resource and makes an effect-owned Mesh copy only when surface
-material overrides/uniforms need isolation. Surface slots, texture uniforms,
-per-draw shader parameters, and the bound asset remain separate.
-Draws are not merged across material or uniform state, and transparent order
-is not changed by a custom batching step.
+MeshInstance3D Nodes. Each Direct Draw model (and each CPU particle model
+renderer) is one MultiMesh of its bound Mesh with the draw's material. Godot
+chooses face culling per instance, not per MultiMesh member, so members whose
+transform is mirrored (negative determinant, including the effect-to-Godot axis
+conversion) go to a second MultiMesh whose instance transform carries one
+mirror; both stay in the same scope. Draws are not merged across Direct Draws,
+materials or uniform state, and transparent order is not changed by batching.
 Position, rotation, scale and other numeric draw inputs are read from the root
 or matching child instance, not from shared/root values. Rotation is applied
 as Godot-local Euler degrees. Direct instances synchronize their composed scope
@@ -200,7 +197,7 @@ Geometry and byte buffers are reserved once per effect instance and stay
 bounded by the descriptor's list (up to 64 points) or history capacity (up to
 4096 points); one dynamic ArrayMesh surface is updated in place.
 
-ModelDraw supports surface overrides bound while stopped with
+A Direct Draw model supports surface overrides bound while stopped with
 set_material_binding(compiled_identity, Material). clear_material_binding
 removes the registration. Each material slot addresses the zero-based mesh
 surface. Global scalar/vector/texture parameters require a ShaderMaterial with
@@ -292,10 +289,11 @@ to check consumer pixels, orientation, independent retirement and clear replay.
 Each spawned instance owns its particle state and advances on its local time.
 GPU particles run the shared interpreter generated by the shader SDK
 (GpuParticle) and draw through each sprite's compiled Render Graph
-(GpuRenderGraph, renderer bindings v5), the same as the other engines. The
+(GpuRenderGraph, renderer bindings v6), the same as the other engines. The
 Render Graph sees the current viewport camera and the Draw Matrix rows from
-that same scope; Simulation remains emitter-local. Sample Field / Field Inside
-are rejected until Fields reach Godot. The initial limits
+that same scope; Simulation remains emitter-local. World Field reads (Sample
+Field, Field Inside, field kinds) and GPU particles as Field sources (through
+asynchronous readback) work as in the other engines. The initial limits
 are 16 emitters per scope and 16,384 active particles per player. The default
 emission rate is 100 particles/second; set gpu_spawn_per_second to change it.
 FlowMap2D uses the same explicit set_texture_binding API. Supply readable
@@ -384,9 +382,6 @@ get_viewport().get_camera_3d() is used. A deleted, unresolved or non-Camera3D
 override falls back to the viewport camera. Packages without those reserved
 ports are not camera-probed or modified.
 
-Render Graph renderers (#94) are not implemented in Godot yet; packages whose
-CPU renderers carry a Render Graph are rejected.
-
 Headless .lfxp smoke test:
 
 1. Copy Tests\project.godot and Tests\smoke.gd to a new scratch Godot project.
@@ -399,30 +394,29 @@ Headless .lfxp smoke test:
 
 CPU Spawnable / Game I/O regression:
 
-1. Prepare a converter-produced CPU-only `spawnable.lfxp` with a named input
-   property, named input signal and output signal emitted by that input. Keep
-   its root alive between inputs.
+1. Set `LIBERAFX_INSTANCE_GAMEIO_FIXTURES` to an isolated output directory and
+   run `dotnet run --project Tests\CommentImageSmokeTests.csproj -- --game-io`.
+   Copy its `RootGameIo.lfxp` (a named input property, a named input signal
+   re-emitted as an output signal; the root stays alive between inputs),
+   `CurrentCamera.lfxp` and `ScriptAction.lfxp` into the scratch project.
 2. Convert `Tests\clock.lfxproj` to `clock.lfxp` in the scratch project; the
    smoke script uses it to verify reentrant package replacement from an
    output-signal callback.
-3. Set `LIBERAFX_INSTANCE_GAMEIO_FIXTURES` to an isolated output directory
-   while running the existing `Tests\GameIoCompilationTests` fixture, then
-   copy its compiler-produced `CurrentCamera.lfxp` and `ScriptAction.lfxp`
-   into the scratch project.
-   Also put a valid package containing a non-empty GPU payload at
-   `res://unsupported_gpu.lfxp`. Copy the extension DLL layout above.
+3. Put a package that this player must reject at `res://unsupported_gpu.lfxp`
+   (for example `RootGpu.legacy.lfxp`, written by the GPU package tests with
+   an old GPU payload). Copy the extension DLL layout above.
 4. Run Godot 4.7 with:
    --headless --path C:\LiberaBuild\Smoke --script res://package_smoke.gd --quit-after 120
    Expect "PASS: Godot played CPU .lfxp and routed named Game I/O".
-5. The script checks the fixture's separate `cameraPosition` (3 lanes) and
-   `cameraValid` (1 lane) outputs. It tests a valid explicit Camera3D path,
+5. The script checks the fixture's separate `cameraPosition` (3 lanes, in
+   effect space: Godot's +Z is effect -Z) and `cameraValid` (1 lane) outputs. It tests a valid explicit Camera3D path,
    then an invalid path with a current viewport camera (fallback), and then
    no camera (zero position, validity 0). The camera fixture does not need
    render or GPU payloads. A GPU package outside the supported subset or
    lacking a RenderingDevice must not replace a running effect; the script
    checks UnsupportedBinary (3) or NotReady (7) against unsupported_gpu.lfxp.
 
-Root/child ModelDraw regression:
+Root/child Direct Draw model regression:
 
 1. Use an isolated absolute `LIBERAFX_DATA_ROOT` and generate the existing
    adapter fixture:
@@ -455,7 +449,7 @@ Sprite Composition smoke test:
    pixels.
 
 Existing Windows x86-64 Godot 4.7.2 smokes cover package Game I/O, SpriteDraw and SpriteAnimation. The migration smokes exercise root/child
-ModelDraw and material fixture admission through direct instances, plus
+Direct Draw model and material fixture admission through direct instances, plus
 SpriteComposition playback and direct-instance counts. They do not assert
 shader uniform values, sprite UVs, transforms, or rendered pixels. The Vulkan
 GPU scope smoke checks Matrix placement in the framebuffer, FlowMap sampling
@@ -463,7 +457,7 @@ and emitter retirement; the GPU renderer was not changed or rerun for this
 migration. Exported games, a sprite-specific child fixture and other Godot
 platforms remain unverified.
 
-ModelDraw material binding smoke:
+Direct Draw model material binding smoke:
 run CommentImageSmokeTests with --spawnable-package-binary in an isolated
 directory, copy the resulting .godot-material.lfxp and .godot-material.ids.json
 as material.lfxp and material.ids.json, and run Tests\material_smoke.gd with
@@ -475,7 +469,7 @@ surface and uniform output.
 Ribbon dynamic-mesh smoke:
 
 1. Generate `spawnable.adapter.lfxp` as described in the root/child
-   ModelDraw regression above.
+   Direct Draw model regression above.
 2. Create an isolated synthetic Ribbon package:
    pwsh -File Runtime\Integrations\Godot\Tests\CreateRibbonSmokeFixture.ps1 `
      -BasePackage C:\LiberaBuild\Fixtures\spawnable.adapter.lfxp `
@@ -554,31 +548,27 @@ The world-swap test retains the prior World3D while switching. On this Godot
 4.7.2 build, dropping the only old World3D reference during a SubViewport swap
 also emitted `scenario_remove_viewport_visibility_mask: scenario is null` in
 `Tests\world_swap_control_smoke.gd`, which does not load the extension.
-The real graphics test also checks an opaque root/child batch alongside a
-separate transparent draw, and verifies that a deliberate camera-facing
-plane failure hides all scope entries until a valid update recovers.
-The determinant regression uses an actual one-sided triangle and compares the
-framebuffer against separate direct instances. On that same OpenGL setup, the
-old mixed-parity batch dropped 820 mirrored pixels; the conservative fallback
-matches the direct image pixel-for-pixel. Positive-parity batching also matches
-its direct baseline. The headless determinant check additionally covers zero
-determinants, mixed batches, draw-local scale and double reflections.
+The real graphics test also draws two Direct Draw models (one opaque, one
+with a transparent material) and checks owner movement, hide, material change
+and Stop, and verifies that a deliberate camera-facing plane failure hides all
+scope entries until a valid update recovers.
 
 To run `Tests\real_graphics_render_smoke.gd`, supply the CPU fixture,
 `adapter.lfxp` and IDs, a root `ribbon.lfxp` generated as above,
-`opaque-batch.lfxp` generated by `Tests\CreateOpaqueBatchSmokeFixture.ps1`,
-and `camera-failure-plane.lfxp` generated by the Ribbon helper with
-`-CameraFacing -IncludeModel`. Set absolute `LIBERAFX_PIXEL_ARTIFACTS`,
+`opaque-batch.lfxp` (from `--spawnable-package-binary`, written as
+`spawnable.opaque-batch.lfxp`), and `camera-failure-plane.lfxp` generated by the
+Ribbon helper with `-CameraFacing -IncludeModel` (keeps the base package's
+Direct Draw model beside the Ribbon). Set absolute `LIBERAFX_PIXEL_ARTIFACTS`,
 APPDATA, LOCALAPPDATA and LIBERAFX_DATA_ROOT to isolated directories; use a
 real display and graphics renderer, not --headless. The failure test
 intentionally logs a singular-camera-transform error. Screenshots are
 synthetic test artifacts, not authoring-project data.
 
-For `Tests\determinant_batch_smoke.gd`, also generate
-`opaque-mirrored-local.lfxp` with `CreateOpaqueBatchSmokeFixture.ps1
--MirrorRootDraw`; the test expects this file, `adapter.lfxp` and its IDs in
-the scratch project. `Tests\mirrored_model_batch_smoke.gd` uses `adapter.lfxp`
-and its IDs, and requires a real display plus `LIBERAFX_PIXEL_ARTIFACTS`.
+`Tests\direct_model_mirror_smoke.gd` checks face culling of Direct Draw models
+with a one-sided shader (front red, back green) seen from both sides: it plays
+`adapter.lfxp`, `opaque-mirrored-local.lfxp` (the root placement scaled -1 in X)
+and `model-mirrored-render.lfxp` (the Render Graph scale -1 in X), all written by
+`--spawnable-package-binary` as `spawnable.<name>.lfxp`. It needs a real display.
 
 This is not coverage of all shader uniforms, transparent ordering, UVs,
 history ribbons, camera-facing visual correctness, graphics backends or
@@ -640,8 +630,8 @@ Particle material custom links
 -----------------------------
 CPU renderer cards select the authored custom output names, including high slots.
 Direct links use a variable-length renderer stream with no fixed 16-value limit.
-GPU sprite Render Graphs (renderer bindings v5) are not supported by
-the Godot GPU backend yet and are rejected. GPU RenderSprite cards also select declared typed custom attributes and source
+GPU sprite and model Render Graphs (renderer bindings v6) run in the Godot
+GPU backend. GPU RenderSprite cards also select declared typed custom attributes and source
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
 Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared

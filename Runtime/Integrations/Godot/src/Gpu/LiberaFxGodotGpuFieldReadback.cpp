@@ -5,7 +5,7 @@
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/variant/callable_method_pointer.hpp>
+#include <godot_cpp/variant/callable_custom.hpp>
 
 #include <cstring>
 
@@ -57,10 +57,40 @@ auto GpuFieldReadbackState::consume(std::vector<double>& outPoints, std::vector<
     return true;
 }
 
-void GpuFieldReadbackSink::received(const PackedByteArray& bytes)
-{
-    if (const auto state = state_.lock())
-        state->received(slot_, reinterpret_cast<const std::uint32_t*>(bytes.ptr()), static_cast<std::size_t>(bytes.size()) / 4u);
+namespace {
+// One ring slot's download callback. Godot owns it with the Callable, so it outlives a released
+// state: a download that finishes after its emitter stopped (or during shutdown) finds no state
+// and is dropped. No Godot object is involved, so nothing can be called after it is freed.
+class ReadbackCallable final : public CallableCustom {
+public:
+    ReadbackCallable(const std::shared_ptr<GpuFieldReadbackState>& state, std::uint32_t slot)
+        : state_(state), slot_(slot) {}
+    uint32_t hash() const override { return static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this)); }
+    String get_as_text() const override { return "LiberaFX GPU Field readback"; }
+    CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
+    CompareLessFunc get_compare_less_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a < b; }; }
+    bool is_valid() const override { return true; }
+    ObjectID get_object() const override { return ObjectID{}; }
+    int get_argument_count(bool& valid) const override
+    {
+        valid = true;
+        return 1;
+    }
+    void call(const Variant** arguments, int count, Variant&, GDExtensionCallError& error) const override
+    {
+        error.error = GDEXTENSION_CALL_OK;
+        if (count < 1 || arguments[0]->get_type() != Variant::PACKED_BYTE_ARRAY) return;
+        if (const auto state = state_.lock())
+        {
+            const auto bytes = PackedByteArray(*arguments[0]);
+            state->received(slot_, reinterpret_cast<const std::uint32_t*>(bytes.ptr()), static_cast<std::size_t>(bytes.size()) / 4u);
+        }
+    }
+
+private:
+    std::weak_ptr<GpuFieldReadbackState> state_;
+    std::uint32_t slot_;
+};
 }
 
 auto GpuFieldReducePipeline::create(RenderingDevice& device, String& error) -> Result
@@ -94,13 +124,6 @@ auto createFieldReadback(RenderingDevice& device, const GpuFieldSourceConfig& co
     zero.fill(0);
     state->cells = device.storage_buffer_create(GpuFieldReadbackState::Words * 4, zero);
     if (!state->cells.is_valid()) return fail(error, "Could not allocate the GPU Field cell table", Result::InsufficientWork);
-    for (auto slot = 0u; slot < GpuFieldReadbackState::Ring; ++slot)
-    {
-        auto sink = Ref<GpuFieldReadbackSink>{};
-        sink.instantiate();
-        sink->bind(state, slot);
-        state->sinks[slot] = sink;
-    }
     out = std::move(state);
     return Result::Ok;
 }
@@ -120,16 +143,15 @@ auto beginFieldReadback(GpuFieldReadbackState& state) -> int
     return -1; // every download in flight: skip, never wait
 }
 
-auto queueFieldReadback(RenderingDevice& device, GpuFieldReadbackState& state, int slot) -> bool
+auto queueFieldReadback(RenderingDevice& device, const std::shared_ptr<GpuFieldReadbackState>& state, int slot) -> bool
 {
-    auto* sink = slot >= 0 && slot < static_cast<int>(GpuFieldReadbackState::Ring)
-        ? Object::cast_to<GpuFieldReadbackSink>(state.sinks[slot].ptr()) : nullptr;
-    const auto queued = sink && device.buffer_get_data_async(state.cells,
-        create_custom_callable_function_pointer(sink, &GpuFieldReadbackSink::received), 0, GpuFieldReadbackState::Words * 4) == OK;
-    if (!queued && slot >= 0 && slot < static_cast<int>(GpuFieldReadbackState::Ring))
+    const auto valid = state && slot >= 0 && slot < static_cast<int>(GpuFieldReadbackState::Ring);
+    const auto queued = valid && device.buffer_get_data_async(state->cells,
+        Callable(memnew(ReadbackCallable(state, static_cast<std::uint32_t>(slot)))), 0, GpuFieldReadbackState::Words * 4) == OK;
+    if (!queued && valid)
     {
-        std::lock_guard<std::mutex> guard(state.lock);
-        state.pending[slot] = false;
+        std::lock_guard<std::mutex> guard(state->lock);
+        state->pending[slot] = false;
     }
     return queued;
 }
@@ -157,8 +179,9 @@ auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& p
 }
 
 auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
-    GpuFieldReadbackState& state) -> bool
+    const std::shared_ptr<GpuFieldReadbackState>& shared) -> bool
 {
+    auto& state = *shared;
     const auto free = beginFieldReadback(state);
     if (free < 0) return true;
     auto push = PackedByteArray{};
@@ -180,7 +203,7 @@ auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& 
     device.compute_list_set_push_constant(list, push, reducePushBytes);
     device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
     device.compute_list_end();
-    return queueFieldReadback(device, state, free);
+    return queueFieldReadback(device, shared, free);
 }
 
 void releaseFieldReadback(RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state)

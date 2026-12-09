@@ -29,11 +29,11 @@ internal static partial class WorldFieldTests
             "Field settings are choices.");
         NodeParameterCondition When(string id) => publish.Parameters.Single(item => item.Id == id).EnabledWhen!;
         var number = (int value) => JsonSerializer.SerializeToElement(value);
-        Require(When("extent").IsMet(number(1)) && !When("extent").IsMet(number(0)) &&
+        Require(When("extent").IsMet(number(1)) && When("extent").IsMet(number(2)) && !When("extent").IsMet(number(0)) &&
                 When("direction").IsMet(number(1)) && When("direction").IsMet(number(2)) && !When("direction").IsMet(number(0)) &&
                 When("duration").IsMet(number(2)) && !When("duration").IsMet(number(0)) &&
                 publish.Parameters.All(item => item.DisplayNameKey is not null),
-            "Box half size, Direction and Duration are enabled only when they matter.");
+            "Half size, Direction and Duration are enabled only when they matter.");
     }
 
     public static void Writes()
@@ -49,7 +49,14 @@ internal static partial class WorldFieldTests
         var shapes = WorldFieldTable.Extract(Pebble()).Fields.Single();
         Require(shapes.Kind == WorldFieldKind.CollectExternal && !shapes.ExcludeSelf && shapes.MaxSources == 64 && shapes.Combine == WorldFieldCombine.Add,
             "Collect External Shapes collects by tag from the engine.");
-        Expect(() => WorldFieldTable.Extract(WithPublish(("coreShape", 2))), "Shape must be 0 (sphere) or 1 (box)");
+        Expect(() => WorldFieldTable.Extract(WithPublish(("coreShape", 3))), "Shape must be 0 (sphere), 1 (box) or 2 (capsule)");
+        // Primitive Field (docs/design/field-kinds.md): capsule, shell, growth and delay.
+        var primitive = WorldFieldTable.Extract(WithPublish(("coreShape", 2), ("extent", new[] { .5, 3, .5 }), ("shell", 1d), ("growth", -2d), ("delay", .5))).Fields.Single();
+        Require(primitive.PublishShape == WorldFieldPublishShape.Capsule && primitive.Extent == (.5, 3, .5) && primitive.Shell == 1 &&
+            primitive.Growth == -2 && primitive.Delay == .5, "Primitive Field reads its capsule, shell, growth and delay.");
+        Expect(() => WorldFieldTable.Extract(WithPublish(("shell", -1d))), "Shell must be 0 to 1000000 metres");
+        Expect(() => WorldFieldTable.Extract(WithPublish(("delay", -1d))), "Delay must be 0 to 1000000 seconds");
+        Expect(() => WorldFieldTable.Extract(WithPublish(("growth", 2e6))), "Growth must be");
         Expect(() => WorldFieldTable.Extract(WithPublish(("forceMode", 1), ("direction", new[] { 0d, 0, 0 }))), "Direction must not be zero");
         Expect(() => WorldFieldTable.Extract(WithPublish(("timeShape", 2), ("duration", 0d))), "Duration must be more than 0");
         Require(WorldFieldTable.Extract(WithPublish(("linger", 1.5))).Fields.Single().Linger == 1.5, "Publish Field reads Linger.");
@@ -59,7 +66,7 @@ internal static partial class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectExternal", "S", []))), "choose at least one tag");
 
         var gustPackage = SpawnableGroupPackage.Compile(gust);
-        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == 9 &&
+        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == 11 &&
             BitConverter.ToInt32(gustPackage.CpuPrograms.AsSpan(4, 4)) == 0, "An effect that only publishes still carries its Field in a CPU world.");
         var leaf = Leaf();
         var pebble = Placed(Pebble(), "Pebble", 4);

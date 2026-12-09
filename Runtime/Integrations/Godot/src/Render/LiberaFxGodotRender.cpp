@@ -288,6 +288,8 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto cpuBatchCount = rootCpuRenderables_.size();
     auto allocatedCpuInstances = std::uint64_t{};
     auto allocatedMultiMeshes = std::uint64_t{};
+    auto mirroredBatches = std::uint64_t{};
+    auto mirroredMembers = std::uint64_t{};
     const auto countCpuInstances = [&](const auto& renderables)
     {
         for (const auto& renderable : renderables)
@@ -300,6 +302,14 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
             {
                 ++allocatedMultiMeshes;
             }
+            // A model batch's mirrored MultiMesh (CpuParticleRenderInstance::mirrorMultiMesh).
+            if (renderable.mirrorInstance.isValid()) ++allocatedCpuInstances;
+            if (renderable.mirrorMultiMesh.isValid()) ++allocatedMultiMeshes;
+            if (renderable.mirrorCount > 0)
+            {
+                ++mirroredBatches;
+                mirroredMembers += renderable.mirrorCount;
+            }
         }
     };
     countCpuInstances(rootCpuRenderables_);
@@ -309,20 +319,8 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
         countCpuInstances(child.cpuRenderables);
     }
     renderInstances += cpuBatchCount;
-    auto modelBatchCount = std::uint64_t{};
-    auto modelBatchMembers = std::uint64_t{};
-    for (const auto& batch : modelBatches_) {
-        if (batch.instance.isValid()) {
-            ++renderInstances;
-            ++modelBatchCount;
-            modelBatchMembers += batch.members.size();
-        }
-        if (batch.multiMesh.isValid()) {
-            ++allocatedMultiMeshes;
-        }
-    }
     const auto allocatedInstances = allocatedDrawInstances + allocatedRibbonInstances +
-        allocatedCpuInstances + modelBatchCount;
+        allocatedCpuInstances;
     auto scopeNodes = static_cast<std::uint64_t>(root_ ? 1 : 0) + children_.size();
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
@@ -330,11 +328,10 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["allocated_draw_instances"] = static_cast<std::int64_t>(allocatedDrawInstances);
     stats["allocated_ribbon_instances"] = static_cast<std::int64_t>(allocatedRibbonInstances);
     stats["allocated_cpu_particle_instances"] = static_cast<std::int64_t>(allocatedCpuInstances);
-    stats["allocated_opaque_model_batch_instances"] = static_cast<std::int64_t>(modelBatchCount);
     stats["allocated_render_server_multimeshes"] = static_cast<std::int64_t>(allocatedMultiMeshes);
     stats["cpu_multimesh_batches"] = static_cast<std::int64_t>(cpuBatchCount);
-    stats["opaque_model_multimesh_batches"] = static_cast<std::int64_t>(modelBatchCount);
-    stats["opaque_model_multimesh_members"] = static_cast<std::int64_t>(modelBatchMembers);
+    stats["cpu_mirrored_model_batches"] = static_cast<std::int64_t>(mirroredBatches);
+    stats["cpu_mirrored_model_members"] = static_cast<std::int64_t>(mirroredMembers);
     stats["ribbon_surface_updates"] = static_cast<std::int64_t>(ribbonUpdates);
     stats["ribbon_vertices"] = static_cast<std::int64_t>(ribbonVertices);
     // Scope-local bounds of all drawn ribbons (for tests).
@@ -513,7 +510,6 @@ auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, Package
                 }
             }
             children_.clear();
-            modelBatches_.clear();
         } else {
             auto child = findChild(event.containerId, event.instanceId);
             if (child != children_.end()) {
@@ -559,7 +555,6 @@ void PackageRenderRenderer::clear() noexcept
         root_->setRenderer(nullptr);
     }
     resetRibbonHistories();
-    modelBatches_.clear();
     children_.clear();
     rootRenderables_.clear();
     rootCpuRenderables_.clear();
