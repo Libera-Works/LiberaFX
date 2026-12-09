@@ -63,7 +63,13 @@ public static class ParticleGoalTests
         {
             var output = Single(stage, "CpuParticleAttributesOutput");
             var value = Node("Float", ("value", "float", 0.5));
-            return stage with { Nodes = [.. stage.Nodes, value], Connections = [.. stage.Connections, new(value.Id, output.Id, "custom1", null)] };
+            // custom1 exists once the output declares two custom channels.
+            var declared = output with { Parameters = [.. (output.Parameters ?? []).Where(p => p.Id != "customCount"), Parameter("customCount", "int", 2)] };
+            return stage with
+            {
+                Nodes = [.. stage.Nodes.Select(node => node.Id == output.Id ? declared : node), value],
+                Connections = [.. stage.Connections, new(value.Id, output.Id, "custom1", null)]
+            };
         });
         Require(CustomCount(withCustom) == 12, "Goal channels follow the user's custom channels (2 + 10).");
     }
@@ -119,6 +125,15 @@ public static class ParticleGoalTests
     // GPU: the ops compile through the editor service, a declared Home is written by Spawn, and the packets
     // contain only existing interpreter opcodes.
     private static void VerifyGpuEditor()
+    {
+        try { VerifyGpuEditorCore(); }
+        catch (LiberaGpu.Core.GpuValidationException error)
+        {
+            throw new InvalidOperationException("GPU goal program: " + string.Join("; ", error.Diagnostics.Select(d => d.ToString())), error);
+        }
+    }
+
+    private static void VerifyGpuEditorCore()
     {
         var program = GpuSamples.CreateEmitter() with { Id = "goal" };
         program.Attributes.Add(new AttributeDeclaration(GpuGoalLowering.HomeAttribute, GpuType.Float3));

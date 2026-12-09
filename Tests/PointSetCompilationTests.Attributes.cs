@@ -109,7 +109,7 @@ internal static partial class PointSetCompilationTests
         var newValue = value with
         {
             Nodes = value.Nodes.Select(node => node.Id == output.Id ? declared : node).ToArray(),
-            Connections = [.. value.Connections, new(noise.Id, output.Id, "attr_Glow", "r")]
+            Connections = [.. value.Connections, new(noise.Id, output.Id, "attr_Glow", "value")]
         };
         var newLayer = layer.ChildGraph with { Nodes = layer.ChildGraph.Nodes.Select(node => node.Id == card.Id ? card with { ChildGraph = newValue } : node).ToArray() };
         var withColumn = graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = newLayer } : node).ToArray() };

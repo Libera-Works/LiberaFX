@@ -82,7 +82,7 @@ public static partial class CpuParticleCompilation
     internal static bool GoalReadsHome(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.Name(node.Kind) switch
     {
         "CpuParticleAttributesInput" => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "home"),
-        "CpuParticleSpring" => !HasInput(graph, node, "target") && (int)Math.Round(Number(node, "goal")) == GoalHome,
+        "CpuParticleSpring" => !HasInput(graph, node, "target") && (int)Math.Round(Number(node, "goal")) != GoalTarget, // enum: 0 Target, 1 Home
         "CpuParticleArrive" => !HasInput(graph, node, "start"),
         _ => false
     });

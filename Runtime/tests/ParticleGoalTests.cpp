@@ -30,7 +30,7 @@ Fixture open(const std::filesystem::path& directory, const char* name)
     auto fixture = Fixture{};
     idFile.read(reinterpret_cast<char*>(fixture.id.data()), fixture.id.size());
     assert(idFile.gcount() == 16);
-    assert(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 100000, &fixture.host) == LIBERA_OK);
+    assert(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, &fixture.host) == LIBERA_OK);
     assert(libera_spawnable_host_advance(fixture.host, 0, 0) == LIBERA_OK);
     return fixture;
 }

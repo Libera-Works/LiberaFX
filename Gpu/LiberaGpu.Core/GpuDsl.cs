@@ -207,7 +207,7 @@ public static class GpuDsl
                     }
                     else if (!Take(")"))
                     {
-                        do { args.Add(Expression()); if (args.Count > 4) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
+                        do { args.Add(Expression()); if (args.Count > 5) throw Error("Function arity limit exceeded.", Current.Span); /* spring, arrive take five */ } while (Take(","));
                         Require(")");
                     }
                     left = new DslCall(name, args.AsReadOnly(), parameter, Through(first.Start, tokens[index - 1]));
