@@ -97,3 +97,16 @@ Notes:
 - Unsupported combinations are compile errors (for example Grid without a width, more than 8 links).
 - The editor shows the solver cost (particles × links × iterations × substeps).
 - NaN guard: a particle whose position becomes non-finite drops its corrections for that step.
+
+## GPU progress (stage 1)
+
+Done on GPU particles (compiler, Shader SDK, three engines, editor, MCP); engine runs pending.
+
+- **Program:** `GpuProgram.Constraints` (`GpuConstraintSettings`, `Gpu/LiberaGpu.Core/GpuConstraints.cs`). Validation codes `ConstraintAttribute`, `ConstraintPattern`, `ConstraintSize`, `ConstraintIterations`, `ConstraintSubsteps`, `ConstraintCompliance`, `ConstraintDamping`, `ConstraintBreak`, `ConstraintFlow`. Grid ignores `strand`; Chain ignores `width`.
+- **Lowering:** declares `InvMass` (Float; Spawn writes 1 unless the author writes it) and hidden custom attributes `__ConstraintId` (UInt, spawn id + 1, 0 = unbound), `__ConstraintPrev` (Float3), `__ConstraintRest0/1` (Float4 × 2 = 8 rest lengths, −1 not captured, −2 broken). The `__Constraint` prefix is reserved. Engines size the storage through `customFloatStride`; the only extra buffer is a transient scratch of 2 × capacity float4.
+- **Metadata:** `metadata.constraints` = settings + custom word offsets (`idOffset`, `prevOffset`, `restOffset`, `invMassOffset`) + `scratchFloat4PerParticle` = 2.
+- **Link slots:** 0 k−1, 1 k+1, 2 k−W, 3 k+W, 4 k−2, 5 k+2, 6 k−2W, 7 k+2W (4–7 bend, `bendCompliance`). Break applies to bend links too.
+- **Kernels** (`Runtime/Shared/Shaders/GpuConstraint`, 64 threads, one per slot): **Begin** after Spawn and before Update binds spawn ids from the absolute spawn count (`k = T−1 − ((T−1−i) mod capacity)`, a host counter realigned to the ring cursor), resets rests of new particles and stores x0. **Solve** runs Pass 0..S·N−1 (Pass 0 reads Particles, later passes read scratch half (Pass−1)&1 and write Pass&1); α̃ = compliance / h², h = dt / S; corrections are averaged over the links that produced a finite correction; rest is captured in the first pass both ends are alive (positions after that step's Update); pinned particles still capture and break links. **Finish** (Pass = S·N) writes positions and v = (x − x0) / dt × (1 − damping); a non-finite result keeps the Update position.
+- **Engines:** Unreal (`LiberaGpuConstraints.cpp`, RDG passes in `LiberaGpuParticleDispatch.cpp`, including the copy paths), Godot (`LiberaFxGodotGpuConstraints.cpp`, recorded in `recordParticleSimulation`), Unity (`LiberaGpuConstraints.cs`, `LiberaGpuParticleRuntime.Constraints.cs`). Godot recorded/selected/test-replay copies do not run the solver; Unity refuses recorded frames for constraint programs.
+- **Editor / MCP:** the Flow's Constraints card (after Update) with the cost line; edits `constraints` / `constraints-remove`; `gpu_describe` → `constraints`.
+- **Tests:** `Gpu/LiberaGpu.Core.Tests` (`VerifyConstraintModel`, and `VerifyConstraintSolve`, a managed twin of the kernels: rope worst stretch 3.0 %, cloth 5.7 %, pins, substeps, break, recycled slots); `--gpu-constraints` (editor service, card, package metadata); fixtures `--gpu-constraint-fixtures` (rope, cloth, break) for `Libera.Runtime.GpuConstraints` (Unreal), `gpu_constraint_smoke.gd` (Godot) and `LiberaGpuConstraintVerification` (Unity), written, not run.

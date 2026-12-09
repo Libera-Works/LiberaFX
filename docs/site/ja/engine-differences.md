@@ -21,6 +21,7 @@ title: エンジンごとの違い
 | Metaball Renderer（CPU と GPU） | ? | ? | ? |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | ✗ |
+| [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ? | ? | ? |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -37,6 +38,7 @@ title: エンジンごとの違い
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置きます。
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
+* **GPU パーティクルのコンストレイント（全エンジン）：** Shader SDK モジュール（`GpuConstraint`）の DXC コンパイルと、カーネルを C# で再現したテストは通っています。エンジン側の処理とエンジンのテストは書きましたが、まだエンジンで実行していません。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 
 ## 同じ機能で、呼び方が違うもの
 

@@ -395,6 +395,15 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   and add to Velocity with other forces), `Arrive` (position) and
   `ArriveProgress` (eased 0..1). Their unconnected inputs are constants, so
   wire Position, Velocity, Age and the attribute reads explicitly in a plan.
+- Ropes and cloth on GPU (see `gpu_describe` → `constraints`): one
+  `constraints` edit with full settings (`pattern` Chain or Grid, `strand` or
+  `width`, `bend`, `iterations` 1-32, `substeps` 1-8, `compliance`,
+  `bendCompliance`, `damping`, `breakStretch`) adds an XPBD solver after
+  Update and declares `InvMass`; `constraints-remove` removes it. Links follow
+  spawn order, so spawn each strand or grid in order (one burst is simplest).
+  Write `@InvMass = 0` in Spawn to pin a particle, and scale forces by
+  `@InvMass`. Rest lengths come from the first step both ends are alive.
+  Attributes starting with `__Constraint` are reserved.
 
 ## Optimize an effect without changing its design
 

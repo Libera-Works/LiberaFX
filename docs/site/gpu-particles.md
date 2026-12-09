@@ -142,6 +142,38 @@ In text the same kernel reads:
 
 A Point Set name that is not in the Attribute Graph stops the compile with a message that names it.
 
+### Ropes and cloth (Constraints)
+
+The **Constraints** card in a GPU particle's Flow (after Update) keeps the distance between particles
+that are linked by spawn order. It runs after Update and before rendering, so renderers and topology
+see the constrained positions.
+
+1. Click **Add Constraints**. This also declares the `InvMass` attribute.
+2. Choose how particles link:
+   * **Chain:** each particle links to the particles spawned just before and after it, inside strands
+     of **Particles per strand**. Use this for ropes, chains and hair.
+   * **Grid:** each particle also links to the particles one row above and below, in rows of
+     **Particles per row**. Use this for cloth and nets.
+
+   Spawn the particles in that order, for example in one burst.
+3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
+   move. Scale forces by `@InvMass` so they do not push pinned particles. This line pins the first
+   particle of every 8:
+
+       @InvMass = min(mod(particleId, 8), 1);
+
+4. Tune the solver:
+   * **Iterations** (1–32) and **Substeps** (1–8): higher values give stiffer links and cost more.
+   * **Compliance:** 0 is rigid. Larger values let links stretch.
+   * **Bend:** also links particles two apart, with **Bend compliance**, so strands and cloth resist
+     folding.
+   * **Damping** (0–1): removes this fraction of the velocity each step.
+   * **Break stretch:** 0 never breaks. Above 1, a link breaks for good once it is longer than its
+     rest length × the value.
+
+Each link takes its rest length in the first step in which both of its particles are alive. The card
+shows the cost as particles × links × iterations × substeps.
+
 ## Open the particle program
 
 1. In **Node List → Core / GPU**, add **GPU Particle** to the main graph.

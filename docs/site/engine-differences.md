@@ -22,6 +22,7 @@ checked in all three engines.
 | Metaball Renderer (CPU and GPU) | ? | ? | ? |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
+| [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -60,6 +61,12 @@ checked in all three engines.
   GPU and fetched by its own vertex shader, which an Engine Material does not
   have, so Godot draws the built-in surface and logs a warning. Procedural
   Materials and the CPU Metaball Renderer take materials as usual.
+* **GPU particle Constraints, all engines:** the Shader SDK module
+  (`GpuConstraint`) compiles with DXC and a managed copy of its kernels is
+  tested. The engine glue and the engine tests are written but have not run in
+  an engine yet. In Unity and Godot, the debugger's recorded and selected
+  frames do not run the solver yet: Unity refuses them for a program with
+  Constraints, and Godot shows them unconstrained.
 
 ## Same feature, different call
 
