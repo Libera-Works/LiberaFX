@@ -12,6 +12,9 @@ public static partial class ParticleSamples
     public const string VortexAir = "Air";
     public const string WebPull = "Pull";
     public const string FluidCarryWind = "Wind";
+    public const string SdfCrawlSurface = "Surface";
+    private const string SdfForceEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e32";
+    private const string SdfPrimitiveEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e33";
 
     private const string PatternEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21";
     private const string OperationEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e20";
@@ -45,6 +48,36 @@ public static partial class ParticleSamples
         fields.Wire(bounds, masked, "b", "field");
         fields.Wire(masked, swirl, "a", "field");
         fields.Wire(bounds, swirl, "b", "field");
+        return WithChild(graph, fieldLayer.Id, fields.Graph);
+    }
+
+    // #111: dust that crawls over a ring. Ring is an SDF torus; Stick (Attract) holds the dust just outside its surface
+    // and Crawl (Flow) slides it along the surface; Surface adds them, and the dust reads Surface.
+    private static GraphSnapshot FieldSdfCrawl()
+    {
+        var root = new Builder();
+        var dust = root.AddChild("CpuParticle", "Dust", Drifting(SdfCrawlSurface, "In a 3 m ball", [3, 3, 3], [0, 0, 0],
+                [1, .75, .35, .9], 12, .05, .9, glowFromCapture: false),
+            ("capacity", "int", 1024), ("burst", "int", 800), ("rate", "float", 0d));
+        Material(root, dust);
+        root.Comment("FieldSdfCrawl · SDF Field\n" +
+            "Ring is an SDF Shape torus (1.5 m ring, 0.4 m tube). Stick is an SDF Field on it in Attract mode (hover 0.05 m), Crawl the same ring in Flow mode; " +
+            "Surface adds them (Composite Add). The dust falls onto the ring and slides over it. Press Bake on Stick to turn the torus into a distance grid.\n" +
+            "Preview: 60 FPS, frames 0–600.\n" +
+            "Ring は SDF Shape のトーラス（輪 1.5 m、管 0.4 m）です。Stick は吸着モードの SDF Field（浮かせる距離 0.05 m）、Crawl は同じ輪の流れモードで、" +
+            "Surface がそれらを足します（Composite Add）。砂ぼこりは輪に落ちて表面をはいます。Stick の「焼き込み」でトーラスを距離の格子にできます。");
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        var ring = fields.Add("WorldFieldSdfShape", "Ring", ("primitive", SdfPrimitiveEnum, 3), ("size", "vector3", new double[] { 1.5, .4, 0 }));
+        var stick = fields.Add("WorldFieldSdf", "Stick", ("fieldName", "string", "Stick"), ("forceMode", SdfForceEnum, 1), ("radius", "float", 3d),
+            ("strength", "float", 60d), ("hover", "float", .05));
+        var crawl = fields.Add("WorldFieldSdf", "Crawl", ("fieldName", "string", "Crawl"), ("forceMode", SdfForceEnum, 2), ("radius", "float", .5),
+            ("strength", "float", 3d), ("direction", "vector3", new double[] { 1, .3, 0 }));
+        var surface = fields.Add("WorldFieldComposite", SdfCrawlSurface, ("fieldName", "string", SdfCrawlSurface), ("operation", OperationEnum, 0));
+        fields.Wire(ring, stick, "shapes", "shape");
+        fields.Wire(ring, crawl, "shapes", "shape");
+        fields.Wire(stick, surface, "a", "field");
+        fields.Wire(crawl, surface, "b", "field");
         return WithChild(graph, fieldLayer.Id, fields.Graph);
     }
 

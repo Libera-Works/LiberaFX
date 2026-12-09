@@ -134,6 +134,11 @@ internal static partial class WorldFieldTests
                 var puff = Track("FieldVortexPuff", "Smoke", [1, 120], points => points.Average(p => p.X));
                 Require(puff[1] > puff[0] + .3, $"The vortex puff travels along +X: mean x {string.Join(" → ", puff)}.");
                 // Pull gathers the dust from the 2 m sphere onto the web (on the 1 m Shell, chords inside it).
+                // #111: the dust gathers onto the SDF torus (1.5 m ring, 0.4 m tube) and stays near its surface.
+                static double Torus((double X, double Y, double Z) p) =>
+                    Math.Abs(Math.Sqrt(Math.Pow(Math.Sqrt(p.X * p.X + p.Z * p.Z) - 1.5, 2) + p.Y * p.Y) - .4);
+                var crawl = Track("FieldSdfCrawl", "Dust", [1, 240], points => points.Average(Torus));
+                Require(crawl[0] > .5 && crawl[1] < .2, $"The SDF Field gathers the dust onto the ring: mean distance {string.Join(" → ", crawl)}.");
                 var web = Track("FieldWebLines", "Dust", [1, 180], points => points.Average(Radius));
                 Require(web[1] < web[0] - .4, $"The Derived Field pulls the dust onto the web: mean radius {string.Join(" → ", web)}.");
 

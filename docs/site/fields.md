@@ -181,6 +181,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
+- `FieldSdfCrawl.lfxproj`: **Surface** = **Stick** + **Crawl**, two SDF Fields on one SDF Shape torus: Attract holds the dust just outside the ring and Flow slides it over the surface.
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
 - `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
 - `FluidWind.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.

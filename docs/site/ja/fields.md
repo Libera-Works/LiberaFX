@@ -190,6 +190,7 @@ GPU Particle のカーネルで次のように使います。
 - `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
+- `FieldSdfCrawl.lfxproj`：**Surface** = **Stick** + **Crawl**。1 つの SDF Shape のトーラスに 2 つの SDF Field を作り、吸着で砂ぼこりを輪のすぐ外に保ち、流れで表面をはわせます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldWebLines.lfxproj`：CpuPointSetTopology のトポロジー **Web** から作る Derived Field **Pull** が、砂ぼこりをクモの巣の線に集めます。
 - `FluidWind.lfxproj`：**Breeze** が +X 方向に風を吹かせます。煙は **Air** で `Libera.Wind` の Field をすべて World の力として読むので、右へなびきます。他のエフェクトが残した風（**Linger**）でも流れます。
