@@ -22,7 +22,13 @@ internal static class ParticleSamplesTests
             var package = SpawnableGroupPackage.Compile(graph);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length == 0) throw new InvalidOperationException(name + " did not compile.");
-            if (name.StartsWith("Cpu", StringComparison.Ordinal))
+            if (name is "CpuCurveRibbon" or "CpuCurveOrbit")
+            {
+                // Ribbon-only samples (#105): the particles are drawn by a CPU Ribbon Renderer, not a glow sprite.
+                if (!System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains("\"rule\":\"chain\"", StringComparison.Ordinal))
+                    throw new InvalidOperationException(name + " must draw its particles as a Chain ribbon.");
+            }
+            else if (name.StartsWith("Cpu", StringComparison.Ordinal))
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 var cpuDraw = render.RootElement.GetProperty("cpuParticles")[0];

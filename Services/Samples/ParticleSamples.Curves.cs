@@ -6,7 +6,7 @@ namespace LiberaFx.Services.Samples;
 
 // #105 curve samples (docs/site/point-sets.md, Use a curve): a Procedural Spline "Loop" in the Attribute Graph and
 //   CpuCurveSweep: sparks emitted from a point that runs round the loop in 2 s (Point Set Sample, Curve sweep);
-//   CpuCurveRibbon: 96 particles spread evenly along the loop (Curve uniform), joined by a Trail and drawn as a ribbon;
+//   CpuCurveRibbon: 96 particles spread evenly along the loop (Curve uniform), joined by a Chain and drawn as a ribbon;
 //   CpuCurveOrbit: the same particles circle the loop as they ride it (Follow Curve), so the ribbon is a turning spiral.
 public static partial class ParticleSamples
 {
@@ -31,15 +31,15 @@ public static partial class ParticleSamples
             particle = CurveRibbonSystem(root, orbit);
             root.Comment(orbit
                 ? "CpuCurveOrbit · Procedural Spline → Follow Curve → Ribbon\n" +
-                  "96 particles are born evenly along the Point Set Loop (Curve uniform) and keep their Location. In Update, Follow Curve moves each one along the loop from its own u (Speed 0.05) while it circles the curve (Radius 0.35, 240 degrees a second). The Topology graph joins the particles in birth order (Trail ◆ Rail) and the CPU Ribbon Renderer draws it: a spiral turning round the loop.\n" +
-                  "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（曲線に等間隔）、Location を覚えます。Update の Follow Curve が、それぞれの u から曲線に沿って進めながら（速さ 0.05）、曲線のまわりを回します（半径 0.35、毎秒 240 度）。Topology グラフが生まれた順につなぎ（Trail ◆ Rail）、CPU Ribbon Renderer が描きます。曲線のまわりを回るらせんになります。"
+                  "96 particles are born evenly along the Point Set Loop (Curve uniform) and keep their Location. In Update, Follow Curve moves each one along the loop from its own u (Speed 0.05) while it circles the curve (Radius 0.35, 240 degrees a second). The Topology graph joins the particles in birth order (Chain ◆ Rail) and the CPU Ribbon Renderer draws it: a spiral turning round the loop.\n" +
+                  "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（曲線に等間隔）、Location を覚えます。Update の Follow Curve が、それぞれの u から曲線に沿って進めながら（速さ 0.05）、曲線のまわりを回します（半径 0.35、毎秒 240 度）。Topology グラフが生まれた順につなぎ（Chain ◆ Rail）、CPU Ribbon Renderer が描きます。曲線のまわりを回るらせんになります。"
                 : "CpuCurveRibbon · Procedural Spline → Ribbon\n" +
-                  "96 particles are born evenly along the Point Set Loop (Point Set Sample: Curve uniform) and stay there. The Topology graph joins them in birth order (Trail ◆ Rail) and the CPU Ribbon Renderer draws the curve as a ribbon. Edit the knots (double-click the Point Set Output) and the ribbon follows.\n" +
-                  "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（Point Set Sample：曲線に等間隔）、そこにとどまります。Topology グラフが生まれた順につなぎ（Trail ◆ Rail）、CPU Ribbon Renderer が曲線をリボンとして描きます。knot を編集すると（Point Set Output をダブルクリック）リボンも追従します。");
+                  "96 particles are born evenly along the Point Set Loop (Point Set Sample: Curve uniform) and stay there. The Topology graph joins them in birth order (Chain ◆ Rail) and the CPU Ribbon Renderer draws the curve as a ribbon. Edit the knots (double-click the Point Set Output) and the ribbon follows.\n" +
+                  "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（Point Set Sample：曲線に等間隔）、そこにとどまります。Topology グラフが生まれた順につなぎ（Chain ◆ Rail）、CPU Ribbon Renderer が曲線をリボンとして描きます。knot を編集すると（Point Set Output をダブルクリック）リボンも追従します。");
         }
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
         var graph = root.Graph;
-        return name == "CpuCurveSweep" ? graph : WithTrailRibbon(graph, particle, CurveTopology, .06);
+        return name == "CpuCurveSweep" ? graph : WithChainRibbon(graph, particle, CurveTopology, .06);
     }
 
     // A closed Catmull-Rom loop, radius 2 in the XZ plane, rising and falling twice.
@@ -104,17 +104,17 @@ public static partial class ParticleSamples
             ("capacity", "int", 256), ("burst", "int", 96), ("rate", "float", 0d));
     }
 
-    // The particle's Topology Graph joins its particles in birth order (Trail, named `topology`), and a CPU Ribbon
+    // The particle's Topology Graph joins its particles in birth order (Chain, named `topology`), and a CPU Ribbon
     // Renderer in its Flow draws it.
-    private static GraphSnapshot WithTrailRibbon(GraphSnapshot graph, Guid particleId, string topology, double width)
+    private static GraphSnapshot WithChainRibbon(GraphSnapshot graph, Guid particleId, string topology, double width)
     {
         var particle = graph.Nodes.Single(node => node.Id == particleId);
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
-        var trail = rules.Add(TopologyLayer.TrailKind.Value, "Join in birth order");
+        var trail = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
         var output = rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", topology));
-        rules.Wire(trail, output, TopologyLayer.DrawPort, TopologyLayer.DrawPort);
+        rules.Wire(trail, output, TopologyLayer.DrawPort);
         var ruleGraph = rules.Graph;
         var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, trail, TopologyLayer.DrawPort), .. ruleGraph.Connections]);
