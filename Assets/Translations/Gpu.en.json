@@ -213,5 +213,8 @@
   "Gpu.OpDesc.Turbulence": "Samples multi-octave turbulence (absolute value) noise.",
   "Gpu.OpDesc.CurlNoise": "Computes divergence-free 3D curl noise for swirling motion.",
   "Gpu.OpDesc.SampleFlowMap": "Samples a 2D FlowMap texture using UV or world coordinates.",
-  "Gpu.ModelInspect": "Model and materials"
+  "Gpu.ModelInspect": "Model and materials",
+  "Gpu.OpDesc.Spring": "Returns the Float3 acceleration of a damped spring pulling toward Target. Multiply by deltaTime and add it to Velocity with your other forces. Damping Ratio 1 arrives without overshooting. When placed it is wired to Position, Velocity and the Home attribute (else Target) if declared.",
+  "Gpu.OpDesc.Arrive": "Returns the Float3 position from Start to Target that arrives exactly at Arrival Time, driven by Time (wired to Age when placed) and shaped by Easing. Writing it to Position overrides forces while you write it.",
+  "Gpu.OpDesc.ArriveProgress": "Returns the same eased arrival progress (0 to 1) as Arrive, for blending colour and other values."
 }

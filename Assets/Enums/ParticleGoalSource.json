@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "d39718f6-2089-493a-90b6-b9cab4dafad2",
+  "namespace": "LiberaFx",
+  "name": "ParticleGoalSource",
+  "values": [
+    { "value": 0, "name": "Target", "displayNameKey": "Goal.Source.Target" },
+    { "value": 1, "name": "Home", "displayNameKey": "Goal.Source.Home" }
+  ]
+}

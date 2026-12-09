@@ -12,6 +12,7 @@ run() { echo "== $*"; timeout 900 "$B" "$@" 2>&1 | grep -v "^\s*at System\.\|^\s
 run --particle-sprite "$S/particle-sprite"
 run --real-rhi-fixtures "$S/rhi"
 run --cpu-particle-fixture "$S/cpu"
+run --particle-goal-fixtures "$S/goal"
 run --procedural-fixtures "$S/procedural"
 run --topology-fixtures "$S/topo"
 run --scene-depth-fixtures "$S/sd"

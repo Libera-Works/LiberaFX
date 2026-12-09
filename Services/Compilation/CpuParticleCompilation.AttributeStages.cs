@@ -302,6 +302,13 @@ public static partial class CpuParticleCompilation
                 {
                     readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageInput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
                     portMap[portId] = readerId;
+                    // Particle Goal: Target, Target Color and Home read custom channels placed after the Location (AssignGoalSlots).
+                    if (GoalIndex(portId) is var goal and >= 0)
+                    {
+                        nodes.Add(GoalPlaceholder(false, readerId, inputNode, goal));
+                        connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
+                        continue;
+                    }
                     var (kindName, customSlot) = portId switch
                     {
                         "position" => ("CpuParticlePosition", -1),
@@ -340,7 +347,10 @@ public static partial class CpuParticleCompilation
             ("size", "CpuParticleSetSize", -1),
             ("life", "CpuParticleSetLife", -1),
             ("age", "CpuParticleSetAge", -1),
-            ("location", "CpuParticleLocationRuntimeWrite", LocationSlotPending)
+            ("location", "CpuParticleLocationRuntimeWrite", LocationSlotPending),
+            ("target", GoalWriteKind, GoalTarget),
+            ("targetColor", GoalWriteKind, GoalTargetColor),
+            ("home", GoalWriteKind, GoalHome)
         };
 
         foreach (var (nodeId, outputNode) in outputStageNodes)
@@ -374,8 +384,16 @@ public static partial class CpuParticleCompilation
                 var paramEdge = connections.SingleOrDefault(edge =>
                     edge.TargetNodeId == nodeId && edge.TargetPortId == portId);
                 if (paramEdge is null) continue;
-                var def = GraphNodeDefinition.Find(new(kindName))!;
                 var setterId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageOutput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
+                if (kindName == GoalWriteKind)
+                {
+                    // customSlot carries the goal; the channels are placed later (AssignGoalSlots).
+                    nodes.Add(GoalPlaceholder(true, setterId, outputNode, customSlot));
+                    connections[connections.IndexOf(paramEdge)] = paramEdge with { TargetNodeId = setterId, TargetPortId = "value" };
+                    chainIds.Add(setterId);
+                    continue;
+                }
+                var def = GraphNodeDefinition.Find(new(kindName))!;
                 var parameters = customSlot >= 0 || customSlot == LocationSlotPending
                     ? new[] { new NodeParameterSnapshot("slot", "int", JsonSerializer.SerializeToElement(customSlot)) }
                     : null;

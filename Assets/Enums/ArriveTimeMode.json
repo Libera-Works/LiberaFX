@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "f83d512a-1a0f-4715-8d02-014aa0fe0a60",
+  "namespace": "LiberaFx",
+  "name": "ArriveTimeMode",
+  "values": [
+    { "value": 0, "name": "Age", "displayNameKey": "Goal.Time.Age" },
+    { "value": 1, "name": "NormalizedAge", "displayNameKey": "Goal.Time.NormalizedAge" }
+  ]
+}

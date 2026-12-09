@@ -315,6 +315,18 @@ internal static class Program
             LiberaFx.Tests.RibbonFieldTests.Run();
             return;
         }
+        if (args is ["--particle-goal"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleGoalTests.Run();
+            return;
+        }
+        if (args is ["--particle-goal-fixtures", var goalDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleGoalTests.WriteFixtures(goalDirectory);
+            return;
+        }
         if (args is ["--cpu-particle-fixture", var directory])
         {
             InitializeIsolatedUi();

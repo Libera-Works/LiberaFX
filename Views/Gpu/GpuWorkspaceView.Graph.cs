@@ -125,7 +125,7 @@ public partial class GpuWorkspaceView : UserControl
                     row.Children.Add(inputLabels[i]);
                     if (n.Op != GpuOp.Reroute && n.Op != GpuOp.Constant &&
                         string.IsNullOrEmpty(n.Inputs.ElementAtOrDefault(i)) &&
-                        !(n.Op == GpuOp.Ease && i == 1) &&
+                        i != GpuGoalLowering.EaseInput(n.Op) &&
                         GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type).ElementAtOrDefault(i) is { DefaultType: GpuType.Float } inputDef)
                     {
                         var initialVal = n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i].Count > 0
@@ -199,17 +199,18 @@ public partial class GpuWorkspaceView : UserControl
                         panel.Children.Add(box);
                     }
                 }
-                else if (n.Op == GpuOp.Ease && n.Inputs.Count >= 2 &&
+                // Ease, Arrive and Arrive Progress pick their easing type from the EasingType enum.
+                else if (GpuGoalLowering.EaseInput(n.Op) is var easeInput and >= 0 && n.Inputs.Count > easeInput &&
                          LiberaFx.Models.Graph.GraphEnumDefinition.All.TryGetValue(
                              Guid.Parse("74305ac1-91b2-4c33-8d44-00000000013a"), out var easingEnum))
                 {
-                    var easeTypeNode = k.Nodes.FirstOrDefault(src => src.Id == n.Inputs[1] && src.Op == GpuOp.Constant);
-                    if (string.IsNullOrEmpty(n.Inputs[1]) || easeTypeNode is not null)
+                    var easeTypeNode = k.Nodes.FirstOrDefault(src => src.Id == n.Inputs[easeInput] && src.Op == GpuOp.Constant);
+                    if (string.IsNullOrEmpty(n.Inputs[easeInput]) || easeTypeNode is not null)
                     {
                         var currentType = easeTypeNode is not null
                             ? (easeTypeNode.Value.Count > 0 ? (int)Math.Round(easeTypeNode.Value[0]) : 0)
-                            : (n.InputDefaults is not null && n.InputDefaults.Count > 1 && n.InputDefaults[1].Count > 0
-                                ? (int)Math.Round(n.InputDefaults[1][0]) : 0);
+                            : (n.InputDefaults is not null && n.InputDefaults.Count > easeInput && n.InputDefaults[easeInput].Count > 0
+                                ? (int)Math.Round(n.InputDefaults[easeInput][0]) : 0);
                         var combo = new ComboBox
                         {
                             ItemsSource = easingEnum.Values.Select(v => v.Name).ToArray(),
@@ -230,7 +231,7 @@ public partial class GpuWorkspaceView : UserControl
                             }
                             else
                             {
-                                Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, 1, [nextVal]) }));
+                                Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, easeInput, [nextVal]) }));
                             }
                         };
                         panel.Children.Add(combo);

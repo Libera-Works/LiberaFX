@@ -159,7 +159,7 @@ public static partial class CpuParticleCompilation
             var emission = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitted");
             GuidId(writer, emission?.SourceNodeId ?? Guid.Empty);
             writer.Write(emission is null ? 0 : Component(graph, emission));
-            var stageEntries = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(stageName =>
+            var stageGraphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(stageName =>
             {
                 var stage = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == stageName);
                 var stageGraph = RerouteLowering.Lower(stage.ChildGraph!);
@@ -179,8 +179,15 @@ public static partial class CpuParticleCompilation
                     // A spawning particle is not on the start-of-step path yet.
                     throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(flattened, world), pointSetTable, pointSetsUsed));
-                return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
+                return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: flattened);
+            }).ToArray();
+            // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
+            var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
+            var stageEntries = stageGraphs.Select((item, index) =>
+            {
+                var goals = LowerGoalNodes(recordHome && index == 0 ? RecordGoalHome(item.Flattened) : item.Flattened);
+                var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(goals, world), pointSetTable, pointSetsUsed));
+                return (item.Stage, item.StageGraph, item.Entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
             foreach (var entryItem in stageEntries)
@@ -202,6 +209,9 @@ public static partial class CpuParticleCompilation
                 stageEntries = stageEntries.Select(entry => entry with { LoweredAttrs = AssignLocationSlots(entry.LoweredAttrs, customCount) }).ToArray();
                 customCount += 4;
             }
+            // Particle Goal channels follow the Location's (Target 3, Target Color 4, Home 3; only those used).
+            var goalGraphs = AssignGoalSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
+            stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = goalGraphs[index] }).ToArray();
             writer.Write((uint)customCount);
             if (dynamicRate || hostEmission)
             {

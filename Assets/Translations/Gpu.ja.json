@@ -213,5 +213,8 @@
   "Gpu.OpDesc.Turbulence": "複数オクターブのタービュランス（絶対値）ノイズを生成します。",
   "Gpu.OpDesc.CurlNoise": "渦のような動きを作る発散なしの 3D カールノイズを計算します。",
   "Gpu.OpDesc.SampleFlowMap": "UV またはワールド座標で 2D FlowMap テクスチャをサンプリングします。",
-  "Gpu.ModelInspect": "モデルとマテリアル"
+  "Gpu.ModelInspect": "モデルとマテリアル",
+  "Gpu.OpDesc.Spring": "減衰付きのばねで Target へ引く加速度（Float3）を返します。Velocity に deltaTime を掛けて足し、他の力と合計できます。Damping Ratio 1 で行き過ぎずに止まります。置くと Position・Velocity と、宣言済みなら Home（なければ Target）属性がつながります。",
+  "Gpu.OpDesc.Arrive": "Start から Target へ、Arrival Time ちょうどに着く位置（Float3）を返します。Time（置くと Age がつながる）と Easing で進み方を決めます。Position に書き込むと、その間は力より優先されます。",
+  "Gpu.OpDesc.ArriveProgress": "Arrive と同じ到着の進み具合（0〜1、イージング後）を返します。色の補間などに使います。"
 }

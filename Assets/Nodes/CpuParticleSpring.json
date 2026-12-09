@@ -1,0 +1,30 @@
+{
+  "descriptionKey": "Goal.Help.Spring",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000b0",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleSpring",
+  "name": "Spring",
+  "displayNameKey": "Goal.Node.Spring",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "target", "name": "Target", "displayNameKey": "Goal.Port.Target", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "stiffness", "name": "Stiffness", "displayNameKey": "Goal.Port.Stiffness", "portType": "Float", "category": "Parameter" },
+    { "id": "dampingRatio", "name": "Damping Ratio", "displayNameKey": "Goal.Port.DampingRatio", "portType": "Float", "category": "Parameter" },
+    { "id": "position", "name": "Position", "displayNameKey": "Goal.Port.Position", "portType": "FloatX3", "category": "Parameter", "advanced": true },
+    { "id": "velocity", "name": "Velocity", "displayNameKey": "Goal.Port.Velocity", "portType": "FloatX3", "category": "Parameter", "advanced": true },
+    { "id": "delta", "name": "Delta", "displayNameKey": "Goal.Port.Delta", "portType": "Float", "category": "Parameter", "advanced": true }
+  ],
+  "outputPorts": [
+    { "id": "acceleration", "name": "Acceleration", "displayNameKey": "Goal.Port.Acceleration", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "velocity", "name": "Velocity", "displayNameKey": "Goal.Port.NewVelocity", "portType": "FloatX3", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "goal", "name": "Goal", "displayNameKey": "Goal.Parameter.Goal", "type": "enum:d39718f6-2089-493a-90b6-b9cab4dafad2", "defaultValue": 1 },
+    { "id": "stiffness", "name": "Stiffness", "displayNameKey": "Goal.Port.Stiffness", "type": "float", "defaultValue": 20 },
+    { "id": "dampingRatio", "name": "Damping Ratio", "displayNameKey": "Goal.Port.DampingRatio", "type": "float", "defaultValue": 1 }
+  ]
+}

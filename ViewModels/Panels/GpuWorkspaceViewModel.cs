@@ -246,10 +246,50 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         };
         position ??= new(350, k.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node)).Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
             .DefaultIfEmpty(0).Max() + 60);
-        Edit(
+        // Particle Goal (#99): Spring and Arrive start wired to the particle's own values, so they work as placed.
+        var helpers = GoalInputs(n, position);
+        if (helpers.Count > 0) n = n with { Inputs = n.Inputs.Select((input, index) => helpers.TryGetValue(index, out var helper) ? helper.Node.Id : input).ToList() };
+        var edits = helpers.Values.SelectMany(helper => new[]
+        {
+            new GpuEdit { Action = "add", KernelId = k.Id, Node = helper.Node },
+            new GpuEdit { Action = "move", KernelId = k.Id, NodeId = helper.Node.Id, Position = helper.Position }
+        }).Concat([
             new GpuEdit { Action = "add", KernelId = k.Id, Node = n },
-            new GpuEdit { Action = "move", KernelId = k.Id, NodeId = n.Id, Position = position });
+            new GpuEdit { Action = "move", KernelId = k.Id, NodeId = n.Id, Position = position }]).ToArray();
+        Edit(edits[0], edits[1..]);
         return n;
+    }
+    // Spring reads Position and Velocity and pulls toward Home (else Target) when declared; Arrive goes from Home
+    // to Target over the particle's Age. Inputs left unconnected keep their inline defaults.
+    private Dictionary<int, (GpuNode Node, GpuPosition Position)> GoalInputs(GpuNode node, GpuPosition at)
+    {
+        var result = new Dictionary<int, (GpuNode, GpuPosition)>();
+        if (!GpuGoalLowering.IsGoalOp(node.Op)) return result;
+        string? Declared(params string[] names) => names.FirstOrDefault(name =>
+            State.Program.Attributes.Any(attribute => attribute.Id == name && attribute.Type == GpuType.Float3));
+        void Read(int input, string? attribute, GpuType type)
+        {
+            if (attribute is null) return;
+            result[input] = (new GpuNode { Id = "n_" + Guid.NewGuid().ToString("N"), Op = GpuOp.ReadAttribute, Type = type, Attribute = attribute },
+                new(Math.Max(0, at.X - 220), at.Y + result.Count * 70));
+        }
+        switch (node.Op)
+        {
+            case GpuOp.Spring:
+                Read(0, "Position", GpuType.Float3);
+                Read(1, "Velocity", GpuType.Float3);
+                Read(2, Declared(GpuGoalLowering.HomeAttribute, GpuGoalLowering.TargetAttribute), GpuType.Float3);
+                break;
+            case GpuOp.Arrive:
+                Read(0, Declared(GpuGoalLowering.HomeAttribute), GpuType.Float3);
+                Read(1, Declared(GpuGoalLowering.TargetAttribute), GpuType.Float3);
+                Read(2, "Age", GpuType.Float);
+                break;
+            case GpuOp.ArriveProgress:
+                Read(0, "Age", GpuType.Float);
+                break;
+        }
+        return result;
     }
     public GpuPosition GetPosition(GpuNode node)
     {

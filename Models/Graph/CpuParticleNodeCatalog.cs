@@ -47,7 +47,9 @@ public static class CpuParticleNodeCatalog
             ("097", "CpuParticleLocationRuntimeRead"), ("098", "CpuParticleLocationRuntimeWrite"),
             ("099", "CpuParticlePointSetRuntimeCurveLocation"), ("09a", "CpuParticlePointSetRuntimeRead1"),
             ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3"),
-            ("075", "CpuParticleWorldFieldColor")
+            ("075", "CpuParticleWorldFieldColor"),
+            // Particle Goal (#99, docs/design/particle-goal.md): compile-time nodes lowered to math and custom channels.
+            ("0b0", "CpuParticleSpring"), ("0b1", "CpuParticleArrive")
         };
         foreach (var (suffix, name) in entries)
         {

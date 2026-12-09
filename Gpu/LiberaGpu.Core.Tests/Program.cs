@@ -75,6 +75,7 @@ internal static partial class Program
                 Check(c.ExportMetadataJson() == before, "Compiled object must snapshot frontend lists");
             });
             Run("GPU Spawn emitter shapes", VerifyEmitterShapes);
+            Run("Particle Goal spring and arrive lowering", VerifyGoals);
             Run("strict JSON", () =>
             {
                 var json = GpuCompiler.Serialize(GpuSamples.CreateEmitter());

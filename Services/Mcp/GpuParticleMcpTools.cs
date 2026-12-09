@@ -22,7 +22,7 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
-    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits and source-export capability. No CPU Signal/host nodes.")]
+    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) conventions and source-export capability. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
@@ -32,6 +32,18 @@ public sealed class GpuParticleMcpTools
         trailChain = ParticleAuthoringCapabilities.TrailChain,
         gpuRibbons = "Draw a GPU Particle's particles as a ribbon from a Topology: put its Source name in a Trail, Chain or Radial and draw it with Ribbon Draw.",
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
+        goal = new
+        {
+            summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. Declare custom attributes with attribute-add: " +
+                $"{GpuGoalLowering.TargetAttribute} (Float3) and {GpuGoalLowering.TargetColorAttribute} (Float4) are written by your Spawn kernel from any value; " +
+                $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it.",
+            spring = "spring(position, velocity, target, stiffness, dampingRatio) -> Float3 acceleration (implicit damped spring; ratio 1 = critical). " +
+                "Add acceleration * deltaTime to Velocity with other forces (World Field, Local Field), then integrate Position.",
+            arrive = "arrive(start, target, time, arrivalTime, ease) -> Float3 position reaching target exactly at arrivalTime; writing it to Position overrides forces. " +
+                "arriveProgress(time, arrivalTime, ease) -> eased 0..1 for colour blends. ease is an EasingType value (0 Linear .. 30 InOutBounce).",
+            unconnectedInputs = "Inputs left unconnected are their inline constants; the editor wires Position, Velocity, Age and Home/Target reads when a node is placed.",
+            lowering = "Compile-time: lowered to existing math, so engines run them on the shared interpreter without a new opcode."
+        },
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",
@@ -41,7 +53,7 @@ public sealed class GpuParticleMcpTools
             "text", "draft", "discard-draft", "capacity", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
             "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
-            "fluid3d-settings", "resource-plan", "resource-plan-reset" },
+            "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove" },
         billboardMaterials = new[] { "builtin:default-sprite-alpha", "builtin:default-sprite-additive" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
@@ -51,6 +63,7 @@ public sealed class GpuParticleMcpTools
             nodeId = "node / write / flow ID", sourceId = "connection source node ID", input = "zero-based input / flow index",
             position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
             flow = "{id,kind,kernel?,resource?}", capacity = "uint",
+            attribute = "{id,type} for attribute-add (custom per-particle attribute, e.g. Home Float3); attribute-rename: nodeId = old id, text = new id; attribute-remove: nodeId",
             resource = "{id,kind,width,height,flowMap?}", assetPath = "Engine asset reference or builtin:white for billboards. For FlowMap2D select a Texture2D; linear RG data is recommended.",
             material = "Built-in sprite material for renderer when no material is wired (default-sprite-alpha/additive), or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
             spriteRenderer = "Sprite or Model, for flow-add of a RenderSprite step or renderer. A Sprite draws a quad with the GPU Particle's material (its Sprite editor animation plays in the material); render steps take no texture resource",

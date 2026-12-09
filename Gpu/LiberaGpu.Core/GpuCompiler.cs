@@ -99,7 +99,8 @@ public static class GpuCompiler
         // Snapshot frontend-owned lists before publishing immutable compiled metadata.
         var canonicalJson = Serialize(program, limits);
         var snapshot = Parse(canonicalJson, limits);
-        var lowered = GpuEmitterShapeLowering.Lower(snapshot);
+        // Emitter shapes first: Home (Particle Goal) records the final Spawn position.
+        var lowered = GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot));
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
         return new CompiledGpuProgram(lowered, canonicalJson);
@@ -396,6 +397,8 @@ public static class GpuCompiler
                 if (k.Stage == KernelStage.Render)
                     Add("SceneDepthStage", "Scene Depth is read in Spawn and Update kernels, not in render kernels.", n.Id);
             }
+            if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
+                Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.FCurve)
             {
                 if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||

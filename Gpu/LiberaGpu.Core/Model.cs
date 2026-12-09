@@ -33,7 +33,13 @@ public enum GpuOp
     //   Value = [random stream]; curve sets also 2 curve (input = global u), 3 sweep (Value = [duration]), 4 uniform; the result is a Float4 Location (set * 4 + domain, index, u, v), as on the CPU.
     // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale).
     // PointSetCount: no input; ComponentIndex 0 points, 1 triangles.
-    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59
+    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
+    // Particle Goal (#99, docs/design/particle-goal.md): authoring ops lowered to existing math before packets
+    // (GpuGoalLowering), so no interpreter opcode exists for them.
+    // Spring: inputs position, velocity, target (Float3), stiffness, damping ratio; the Float3 acceleration.
+    // Arrive: inputs start, target (Float3), time, arrival time, easing type; the Float3 position.
+    // ArriveProgress: inputs time, arrival time, easing type; the eased progress 0..1.
+    Spring = 60, Arrive = 61, ArriveProgress = 62
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
