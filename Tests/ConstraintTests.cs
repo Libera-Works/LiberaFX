@@ -1,0 +1,329 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
+
+namespace LiberaFx.Tests;
+
+// Constraint System stage 1 for CPU particles (#108, docs/design/constraints.md): the Constraint Solver's
+// compile rules and channel layout, then compiled packages run in the native CPU runtime (rope length, pin,
+// break, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
+// `--constraint-fixtures <dir>` in ctest.
+public static class ConstraintTests
+{
+    // The first system's custom channel count in a CPU payload (see ParticleGoalTests).
+    private const int FirstCustomCountOffset = 8 + 16 + 4 + 4 + 4 + 8 + 4 + 8 + 16 + 4;
+    private const string PatternType = "enum:f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4";
+    internal const int RopeParticles = 8;
+    internal const double RopeSpacing = .25;
+
+    public static void Run()
+    {
+        VerifyChannelLayout();
+        VerifyCompileErrors();
+        VerifyRuntime();
+        Console.WriteLine("Constraint Solver checks passed.");
+    }
+
+    /// <summary>Fixtures for liberafx_constraint_tests: constraint-rope and constraint-break (.lfxp + .id).</summary>
+    public static void WriteFixtures(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Supply an absolute NEW isolated temporary directory.");
+        Directory.CreateDirectory(directory);
+        Write(directory, "constraint-rope", Rope());
+        Write(directory, "constraint-break", Rope(breakStretch: 1.5, spread: 12));
+    }
+
+    private static void Write(string directory, string name, GraphSnapshot graph)
+    {
+        File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllBytes(Path.Combine(directory, name + ".id"), SystemId(graph));
+    }
+
+    private static byte[] SystemId(GraphSnapshot graph) =>
+        graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
+
+    private static uint CustomCount(GraphSnapshot graph)
+    {
+        var payload = SpawnableGroupPackage.Compile(graph).CpuPrograms;
+        Require(payload.Length > FirstCustomCountOffset + 4, "A CPU payload is written.");
+        return BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(FirstCustomCountOffset));
+    }
+
+    // PrevPosition 3 + InvMass 1 + 8 rest lengths after the user's channels.
+    private static void VerifyChannelLayout()
+    {
+        Require(CustomCount(Rope()) == 12, "The solver reserves twelve custom channels.");
+        var withCustom = EditStage(Rope(), "CpuParticleSpawn", stage =>
+        {
+            var output = Single(stage, "CpuParticleAttributesOutput");
+            var value = Node("Float", ("value", "float", .5));
+            var wider = output with { Parameters = [.. output.Parameters ?? [], Parameter("customCount", "int", 3)] };
+            return stage with
+            {
+                Nodes = [.. stage.Nodes.Select(node => node.Id == output.Id ? wider : node), value],
+                Connections = [.. stage.Connections, new(value.Id, output.Id, "custom2", null)]
+            };
+        });
+        Require(CustomCount(withCustom) == 15, "The solver's channels follow the user's custom channels (3 + 12).");
+        Require(CustomCount(CpuParticleCompilationTests.Fixture()) == 0, "A particle without a solver reserves nothing.");
+    }
+
+    private static void VerifyCompileErrors()
+    {
+        Reject(EditSolver(Rope(), ("strand", "int", 1)), "Strand");
+        Reject(EditSolver(Rope(), ("pattern", PatternType, 1), ("width", "int", 1)), "Width");
+        Reject(EditSolver(Rope(), ("iterations", "int", 0)), "Iterations");
+        Reject(EditSolver(Rope(), ("substeps", "int", 9)), "Substeps");
+        Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
+        Reject(EditSolver(Rope(), ("compliance", "float", -1d)), "Compliance");
+        Reject(EditSolver(Rope(), ("breakStretch", "float", .5)), "Break Stretch");
+        // Two solvers in one system.
+        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
+        {
+            var first = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
+            var second = Node(CpuParticleCompilation.ConstraintSolverKind);
+            return stage with { Nodes = [.. stage.Nodes, second], Connections = [.. stage.Connections, new(first.Id, second.Id, "signal", "then")] };
+        }), "one Constraint Solver");
+        // A solver in Spawn.
+        Reject(EditStage(Rope(), "CpuParticleSpawn", stage =>
+        {
+            var output = Single(stage, "CpuParticleAttributesOutput");
+            var solver = Node(CpuParticleCompilation.ConstraintSolverKind);
+            return stage with { Nodes = [.. stage.Nodes, solver], Connections = [.. stage.Connections, new(output.Id, solver.Id, "signal", "then")] };
+        }), "Update only");
+        // A solver outside the chain.
+        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
+        {
+            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
+            return stage with { Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray() };
+        }), "Connect the Constraint Solver");
+        // InvMass with no solver.
+        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
+        {
+            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
+            return stage with
+            {
+                Nodes = stage.Nodes.Where(node => node.Id != solver.Id).ToArray(),
+                Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray()
+            };
+        }), "InvMass is read by the Constraint Solver");
+    }
+
+    // ---- native runtime ----
+
+    private static void VerifyRuntime()
+    {
+        using var native = new Native();
+        // The rope hangs and swings: every link stays near its rest length, the pin never moves.
+        var rope = Rope();
+        var frames = native.Run(rope, 120);
+        var last = frames[^1];
+        Require(last.Count == RopeParticles, "All rope particles are alive.");
+        for (var frame = 0; frame < frames.Count; frame++)
+        {
+            var positions = frames[frame];
+            Require(positions[1].All(value => value == 0), $"The pinned particle stays at the origin (frame {frame}).");
+            for (ulong particle = 1; particle < RopeParticles; particle++)
+            {
+                var length = Distance(positions[particle], positions[particle + 1]);
+                Require(Math.Abs(length - RopeSpacing) < RopeSpacing * .05,
+                    $"Link {particle}-{particle + 1} stays within 5% of its rest length (frame {frame}: {length:F4}).");
+            }
+        }
+        Require(last[RopeParticles][1] < -RopeSpacing * 2, "The rope swings down under gravity.");
+        // Determinism: two runs agree bit for bit.
+        var again = native.Run(rope, 120)[^1];
+        foreach (var (key, value) in last)
+            Require(value.SequenceEqual(again[key]), "Two runs of the same rope agree exactly.");
+        // Break: particles launched apart at increasing speed snap their links at 1.5 x rest and then fly free;
+        // with no break stretch the same launch is held together.
+        var broken = native.Run(Rope(breakStretch: 1.5, spread: 12), 30)[^1];
+        Require(Distance(broken[RopeParticles - 1], broken[RopeParticles]) > RopeSpacing * 3, "Links past Break Stretch break for good.");
+        var held = native.Run(Rope(spread: 12), 30)[^1];
+        Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < RopeSpacing * 1.5, "Without Break Stretch the launch is held together.");
+        // The samples run: finite positions, and their pins hold.
+        foreach (var (name, count, pinned) in new[] { ("CpuConstraintRope", 24, 1), ("CpuConstraintCloth", 140, 14) })
+        {
+            var sample = ParticleSamples.Create(name);
+            var sampleFrames = native.Run(sample, 90);
+            var first = sampleFrames[0];
+            var end = sampleFrames[^1];
+            Require(end.Count == count && end.Values.All(value => value.All(double.IsFinite)), $"{name} keeps {count} finite particles.");
+            for (ulong particle = 1; particle <= (ulong)pinned; particle++)
+                Require(Distance(first[particle], end[particle]) < 1e-9, $"{name} keeps its pinned particle {particle} in place.");
+            var moved = end.Keys.Where(key => key > (ulong)pinned).Max(key => Distance(first[key], end[key]));
+            Require(moved > .1, $"{name} moves its free particles.");
+        }
+    }
+
+    private static double Distance(double[] a, double[] b) =>
+        Math.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+
+    private sealed class Native : IDisposable
+    {
+        private readonly IntPtr _library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path
+            ? path : PreviewNativeLibrary.ResolveLibraryPath());
+        private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
+
+        /// <summary>Steps the graph at 60 FPS and returns each frame's positions by particle id.</summary>
+        public List<Dictionary<ulong, double[]>> Run(GraphSnapshot graph, int frames)
+        {
+            var create = Export<Create>("libera_spawnable_host_create");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            var id = SystemId(graph);
+            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
+            var memory = Marshal.AllocHGlobal(80);
+            var result = new List<Dictionary<ulong, double[]>>();
+            try
+            {
+                Check(advance(host, 0, 0), "first advance");
+                for (var frame = 1; frame <= frames; frame++)
+                {
+                    Check(advance(host, frame / 60.0, 1 / 60.0), "advance " + frame);
+                    Check(count(host, id, out var alive));
+                    var positions = new Dictionary<ulong, double[]>();
+                    for (uint index = 0; index < alive; index++)
+                    {
+                        Check(particle(host, id, index, memory));
+                        positions[(ulong)Marshal.ReadInt64(memory)] = Enumerable.Range(0, 3)
+                            .Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray();
+                    }
+                    result.Add(positions);
+                }
+            }
+            finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+            return result;
+        }
+
+        public void Dispose() => NativeLibrary.Free(_library);
+        private static void Check(int status, string step = "") => Require(status == 0, $"Native CPU particle operation {step} failed: {status}");
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+    }
+
+    // ---- graphs ----
+
+    /// <summary>
+    /// A rope of <see cref="RopeParticles"/> burst particles in a line along +X, <see cref="RopeSpacing"/> apart,
+    /// the first pinned (InvMass = min(index, 1)); gravity scaled by InvMass; a Chain solver after the Update output.
+    /// <paramref name="spread"/> launches particle k at k × spread m/s along +X.
+    /// </summary>
+    internal static GraphSnapshot Rope(double breakStretch = 0, double spread = 0)
+    {
+        var entry = Node("CpuParticleStageEvent");
+        var input = Node("CpuParticleAttributesInput");
+        var output = Node("CpuParticleAttributesOutput");
+        var index = Node("Subtract", ("b", "float", 1d));
+        var x = Node("Multiply", ("b", "float", RopeSpacing));
+        var place = Node("ComposeVector4", ("g", "float", 0d), ("b", "float", 0d));
+        var point = Node("Vector4ToVector3");
+        var pin = Node("Min", ("b", "float", 1d));
+        var speed = Node("Multiply", ("b", "float", spread));
+        var launch = Node("ComposeVector4", ("g", "float", 0d), ("b", "float", 0d));
+        var velocity = Node("Vector4ToVector3");
+        var life = Node("Float", ("value", "float", 100d));
+        var spawn = new GraphSnapshot([entry, input, output, index, x, place, point, pin, speed, launch, velocity, life],
+        [
+            new(entry.Id, output.Id, "signal", "then"),
+            new(input.Id, index.Id, "a", "id"),
+            new(index.Id, x.Id, "a"), new(x.Id, place.Id, "r"), new(place.Id, point.Id, "a", "value"),
+            new(point.Id, output.Id, "position"),
+            new(index.Id, pin.Id, "a"), new(pin.Id, output.Id, "invMass", "value"),
+            new(index.Id, speed.Id, "a"), new(speed.Id, launch.Id, "r"), new(launch.Id, velocity.Id, "a", "value"),
+            new(velocity.Id, output.Id, "velocity"),
+            new(life.Id, output.Id, "life")
+        ]);
+        var tick = Node("CpuParticleStageEvent");
+        var attributes = Node("CpuParticleAttributesInput");
+        var mass = Node("ScalarToVector3");
+        var gravity = Node("MultiplyVector3", ("a", "vector3", new[] { 0d, -9.81, 0 }));
+        var motion = Node("CpuParticleIntegrateMotion");
+        var update = Node("CpuParticleAttributesOutput");
+        var solver = Node(CpuParticleCompilation.ConstraintSolverKind, ("pattern", PatternType, 0), ("strand", "int", RopeParticles),
+            ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch));
+        var updateGraph = new GraphSnapshot([tick, attributes, mass, gravity, motion, update, solver],
+        [
+            new(tick.Id, update.Id, "signal", "then"),
+            new(update.Id, solver.Id, "signal", "then"),
+            new(attributes.Id, mass.Id, "a", "invMass"), new(mass.Id, gravity.Id, "b"),
+            new(gravity.Id, motion.Id, "acceleration"),
+            new(attributes.Id, motion.Id, "position", "position"), new(attributes.Id, motion.Id, "velocity", "velocity"),
+            new(attributes.Id, motion.Id, "delta", "stepDelta"),
+            new(motion.Id, update.Id, "position", "position"), new(motion.Id, update.Id, "velocity", "velocity")
+        ]);
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticle");
+        var child = CpuParticleSchema.CreateChild(definition.Kind);
+        child = child with
+        {
+            Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) switch
+            {
+                "CpuParticleSpawn" => node with { ChildGraph = spawn },
+                "CpuParticleUpdate" => node with { ChildGraph = updateGraph },
+                _ => node
+            }).ToArray()
+        };
+        var system = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
+            ChildGraph: child,
+            Parameters: [Parameter("rate", "float", 0d), Parameter("burst", "int", RopeParticles), Parameter("capacity", "int", 16)]);
+        return new GraphSnapshot([system], []);
+    }
+
+    private static GraphSnapshot EditSolver(GraphSnapshot graph, params (string Id, string Type, object Value)[] values) =>
+        EditStage(graph, "CpuParticleUpdate", stage => stage with
+        {
+            Nodes = stage.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) != CpuParticleCompilation.ConstraintSolverKind ? node : node with
+            {
+                Parameters = [.. (node.Parameters ?? []).Where(p => values.All(v => v.Id != p.Id)), .. values.Select(v => Parameter(v.Id, v.Type, v.Value))]
+            }).ToArray()
+        });
+
+    private static GraphSnapshot EditStage(GraphSnapshot graph, string stageName, Func<GraphSnapshot, GraphSnapshot> edit)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var child = system.ChildGraph!;
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) == stageName ? node with { ChildGraph = edit(node.ChildGraph!) } : node).ToArray()
+            }
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    private static void Reject(GraphSnapshot graph, string message)
+    {
+        try { SpawnableGroupPackage.Compile(graph); }
+        catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException($"A Constraint Solver error mentioning \"{message}\" was expected.");
+    }
+
+    private static GraphNodeSnapshot Single(GraphSnapshot graph, string name) =>
+        graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name);
+
+    private static GraphNodeSnapshot Node(string name, params (string Id, string Type, object Value)[] parameters)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == name);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters.Select(p => Parameter(p.Id, p.Type, p.Value)).ToArray());
+    }
+
+    private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

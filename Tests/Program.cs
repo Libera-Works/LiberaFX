@@ -323,6 +323,18 @@ internal static class Program
             LiberaFx.Tests.ParticleGoalTests.Run();
             return;
         }
+        if (args is ["--constraints"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ConstraintTests.Run();
+            return;
+        }
+        if (args is ["--constraint-fixtures", var constraintDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ConstraintTests.WriteFixtures(constraintDirectory);
+            return;
+        }
         if (args is ["--particle-goal-fixtures", var goalDirectory])
         {
             InitializeIsolatedUi();
