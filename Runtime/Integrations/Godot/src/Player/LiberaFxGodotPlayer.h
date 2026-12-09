@@ -273,6 +273,13 @@ public:
     }
 
     NodePath get_camera_path() const { return cameraPath_; }
+    // #94 named camera views: "Game" is camera_path (or the viewport camera), "Menu" is menu_camera_path, other
+    // names come from set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
+    void set_menu_camera_path(const NodePath& path) { menuCameraPath_ = path; }
+    NodePath get_menu_camera_path() const { return menuCameraPath_; }
+    void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
+    double get_camera_cut_distance() const { return cameraCutDistance_; }
+    void set_camera_view(const String& view, const NodePath& camera);
 
     godot::Dictionary get_render_stats() const;
 
@@ -346,6 +353,10 @@ private:
     MaterialBindings materialBindings_;
     String gpuError_;
     uint64_t hostQualitySerial_ = 0;
+    NodePath menuCameraPath_;
+    double cameraCutDistance_ = 10;
+    std::map<std::string, NodePath> cameraViews_;
+    mutable std::map<std::string, godot::Vector3> lastViewPositions_;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;

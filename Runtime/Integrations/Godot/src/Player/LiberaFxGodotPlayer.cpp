@@ -453,7 +453,13 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
             camera = viewport->get_camera_3d();
         }
     }
-    auto result = publishLiberaCurrentCamera(host, camera);
+    auto result = publishLiberaCameraViews(host, [&](const std::string& view) -> Camera3D* {
+        if (view == "Game") return camera;
+        if (view == "Menu" && !menuCameraPath_.is_empty())
+            return godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_));
+        const auto found = cameraViews_.find(view);
+        return found == cameraViews_.end() ? nullptr : godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
+    }, &lastViewPositions_, cameraCutDistance_);
     if (result == Result::Ok) result = publishOwnerMatrix(host);
     return result == Result::Ok ? publishPointSetPoses(host) : result;
 }
@@ -497,6 +503,14 @@ bool LiberaEffectPlayer::parse_node_id(const String& text, std::array<std::uint8
         ++digit;
     }
     return true;
+}
+
+void LiberaEffectPlayer::set_camera_view(const String& view, const NodePath& camera)
+{
+    const auto name = std::string(view.utf8().get_data());
+    if (name.empty()) return;
+    if (camera.is_empty()) cameraViews_.erase(name);
+    else cameraViews_[name] = camera;
 }
 
 } // namespace liberafx::godot_adapter

@@ -851,3 +851,11 @@ void ULiberaSpawnableComponent::ReleaseHost()
     bIsPlaying = false;
     SetComponentTickEnabled(false);
 }
+
+void ULiberaSpawnableComponent::SetCameraView(const FString& View, UCameraComponent* Camera)
+{
+    // #94 named views: "Game" follows the player's camera and "Menu" uses MenuCamera; other names are set here.
+    if (View.IsEmpty()) return;
+    if (IsValid(Camera)) CameraViews.Add(View, Camera);
+    else CameraViews.Remove(View);
+}

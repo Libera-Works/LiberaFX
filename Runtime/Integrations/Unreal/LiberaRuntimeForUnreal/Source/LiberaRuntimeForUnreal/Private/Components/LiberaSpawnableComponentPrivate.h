@@ -64,77 +64,134 @@ inline auto PublishLiberaQuality(liberafx::SpawnableHost& host) -> liberafx::Res
     return host.setHostQuality(snapshot);
 }
 
-// Current Camera (Game I/O V2): the effect camera as a Matrix in effect space
-// (columns Right, Up, Forward, Position) plus a separate Valid value.
-inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, const ULiberaSpawnableComponent& effect)
+// Named camera views (#94, docs/design/camera-views.md). Per view the package may declare the world transform
+// (Matrix in effect space, columns Right, Up, Forward, Position), Valid, Projection (mode 0 perspective /
+// 1 orthographic, vertical FOV in radians or orthographic height in metres, aspect, near) and Cut. The Game view
+// uses the base names; another view V appends ".V".
+struct FLiberaCameraViewSample
+{
+    FTransform Transform = FTransform::Identity;
+    bool bValid = false, bOrthographic = false, bCut = false;
+    double Fov = 0, OrthoHeight = 0, Aspect = 0, Near = 0;
+};
+
+inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponent* Camera)
+{
+    auto Sample = FLiberaCameraViewSample{};
+    if (!IsValid(Camera)) return Sample;
+    Sample.Transform = FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation());
+    Sample.bValid = true;
+    Sample.bOrthographic = Camera->ProjectionMode == ECameraProjectionMode::Orthographic;
+    Sample.Fov = FMath::DegreesToRadians(static_cast<double>(Camera->FieldOfView));
+    Sample.Aspect = Camera->AspectRatio;
+    Sample.OrthoHeight = Camera->AspectRatio > 0 ? Camera->OrthoWidth / Camera->AspectRatio : Camera->OrthoWidth;
+    Sample.Near = Sample.bOrthographic ? Camera->OrthoNearClipPlane : GNearClippingPlane;
+    return Sample;
+}
+
+inline FLiberaCameraViewSample SampleLiberaGameView(const ULiberaSpawnableComponent& effect)
+{
+    if (auto* overrideCamera = effect.EffectCameraOverride.Get(); IsValid(overrideCamera))
+        return SampleLiberaCameraComponent(overrideCamera);
+    auto Sample = FLiberaCameraViewSample{};
+    auto* world = effect.GetWorld();
+    if (!world || !world->IsGameWorld()) return Sample;
+    auto* owner = effect.GetOwner();
+    auto* player = Cast<APlayerController>(owner);
+    if (!player && owner) player = Cast<APlayerController>(owner->GetInstigatorController());
+    if (!player || !player->IsLocalController())
+    {
+        player = nullptr;
+        for (auto iter = world->GetPlayerControllerIterator(); iter; ++iter)
+        {
+            if (auto* candidate = iter->Get(); candidate && candidate->IsLocalController())
+            {
+                player = candidate;
+                break;
+            }
+        }
+    }
+    if (!player || !player->PlayerCameraManager || !player->GetViewTarget()) return Sample;
+    auto* manager = player->PlayerCameraManager.Get();
+    const auto& pov = manager->GetCameraCacheView();
+    Sample.Transform = FTransform(manager->GetCameraRotation(), manager->GetCameraLocation());
+    Sample.bValid = true;
+    Sample.bOrthographic = pov.ProjectionMode == ECameraProjectionMode::Orthographic;
+    Sample.Fov = FMath::DegreesToRadians(static_cast<double>(manager->GetFOVAngle()));
+    Sample.Aspect = pov.AspectRatio;
+    Sample.OrthoHeight = pov.AspectRatio > 0 ? pov.OrthoWidth / pov.AspectRatio : pov.OrthoWidth;
+    Sample.Near = Sample.bOrthographic ? pov.OrthoNearClipPlane : GNearClippingPlane;
+    Sample.bCut = manager->bGameCameraCutThisFrame;
+    return Sample;
+}
+
+inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawnableComponent& effect)
     -> liberafx::Result
 {
-    constexpr auto matrixName = "__LFX_CAMERA";
-    constexpr auto validName = "__LFX_CAMERA_VALID";
-    auto usesMatrix = false, usesValid = false, usesOwner = false;
+    static const std::string prefix = "__LFX_CAMERA";
+    auto usesOwner = false;
+    FString sampledView;
+    auto sample = FLiberaCameraViewSample{};
+    TSet<FString> seenViews;
+    const auto unitsPerMetre = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
     for (const auto& port : host.package().gameIoPorts)
     {
         usesOwner = usesOwner || port.kind == static_cast<uint8>(liberafx::NamedIoKind::OwnerMatrix);
         if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
-        usesMatrix = usesMatrix || port.name == matrixName;
-        usesValid = usesValid || port.name == validName;
-    }
-    if (usesMatrix || usesValid)
-    {
-        auto camera = FTransform::Identity;
-        auto valid = false;
-        if (auto* overrideCamera = effect.EffectCameraOverride.Get(); IsValid(overrideCamera))
+        if (port.name.compare(0, prefix.size(), prefix) != 0) continue;
+        const auto dot = port.name.find('.');
+        const auto base = port.name.substr(0, dot);
+        const auto view = dot == std::string::npos ? FString(TEXT("Game")) : FString(UTF8_TO_TCHAR(port.name.substr(dot + 1).c_str()));
+        if (view != sampledView)
         {
-            camera = FTransform(overrideCamera->GetComponentQuat(), overrideCamera->GetComponentLocation());
-            valid = true;
+            sampledView = view;
+            if (view == TEXT("Game")) sample = SampleLiberaGameView(effect);
+            else if (view == TEXT("Menu") && IsValid(effect.MenuCamera.Get())) sample = SampleLiberaCameraComponent(effect.MenuCamera.Get());
+            else if (const auto* named = effect.CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
+            else sample = FLiberaCameraViewSample{};
+            if (sample.bValid)
+            {
+                const auto location = sample.Transform.GetLocation();
+                if (const auto* last = effect.LastViewPositions.Find(view);
+                    last && FVector::Distance(*last, location) / unitsPerMetre > effect.CameraCutDistance)
+                    sample.bCut = true;
+                if (!seenViews.Contains(view)) effect.LastViewPositions.Add(view, location);
+            }
+            else
+            {
+                effect.LastViewPositions.Remove(view);
+            }
+            seenViews.Add(view);
         }
-        else if (auto* world = effect.GetWorld(); world && world->IsGameWorld())
+        auto result = liberafx::Result::Ok;
+        if (base == prefix)
         {
-            auto* owner = effect.GetOwner();
-            auto* player = Cast<APlayerController>(owner);
-            if (!player && owner)
-            {
-                player = Cast<APlayerController>(owner->GetInstigatorController());
-            }
-            if (!player || !player->IsLocalController())
-            {
-                player = nullptr;
-                for (auto iter = world->GetPlayerControllerIterator(); iter; ++iter)
-                {
-                    if (auto* candidate = iter->Get(); candidate && candidate->IsLocalController())
-                    {
-                        player = candidate;
-                        break;
-                    }
-                }
-            }
-            if (player && player->PlayerCameraManager && player->GetViewTarget())
-            {
-                camera = FTransform(player->PlayerCameraManager->GetCameraRotation(),
-                    player->PlayerCameraManager->GetCameraLocation());
-                valid = true;
-            }
-        }
-        if (usesMatrix)
-        {
-            // FMatrix is row-vector (row = axis); effect matrices are row-major column-vector.
-            const auto matrix = camera.ToMatrixNoScale();
+            // FMatrix is row-vector (row = axis); effect matrices are row-major column-vector. No camera = all zero.
             auto lanes = std::array<double, 16>{};
-            for (auto row = 0; row < 4; ++row)
-                for (auto column = 0; column < 4; ++column)
-                    lanes[row * 4 + column] = matrix.M[column][row];
-            const auto converted = liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
-                false, lanes.data(), lanes.size(), lanes.data());
-            if (converted != liberafx::Result::Ok) return converted;
-            const auto result = host.setGameProperty(matrixName, lanes.data(), lanes.size());
-            if (result != liberafx::Result::Ok) return result;
+            if (sample.bValid)
+            {
+                const auto matrix = sample.Transform.ToMatrixNoScale();
+                for (auto row = 0; row < 4; ++row)
+                    for (auto column = 0; column < 4; ++column)
+                        lanes[row * 4 + column] = matrix.M[column][row];
+                result = liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
+                    false, lanes.data(), lanes.size(), lanes.data());
+                if (result != liberafx::Result::Ok) return result;
+            }
+            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
         }
-        if (usesValid)
+        else if (base == prefix + "_PROJECTION")
         {
-            const auto value = valid ? 1.0 : 0.0;
-            const auto result = host.setGameProperty(validName, &value, 1);
-            if (result != liberafx::Result::Ok) return result;
+            const double values[4] = { sample.bOrthographic ? 1.0 : 0.0,
+                sample.bOrthographic ? sample.OrthoHeight / unitsPerMetre : sample.Fov, sample.Aspect, sample.Near / unitsPerMetre };
+            result = host.setGameProperty(port.name.c_str(), values, 4);
         }
+        else if (base == prefix + "_VALID" || base == prefix + "_CUT")
+        {
+            const auto value = (base == prefix + "_VALID" ? sample.bValid : sample.bCut) ? 1.0 : 0.0;
+            result = host.setGameProperty(port.name.c_str(), &value, 1);
+        }
+        if (result != liberafx::Result::Ok) return result;
     }
     // Owner Matrix: the owning actor's transform, written before every advance (#92). It is the only
     // way an effect follows its actor; nothing applies the actor transform implicitly.

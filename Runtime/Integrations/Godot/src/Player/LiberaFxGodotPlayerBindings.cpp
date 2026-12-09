@@ -205,6 +205,13 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_path"), &LiberaEffectPlayer::get_camera_path);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "camera_path"),
         "set_camera_path", "get_camera_path");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_menu_camera_path", "path"), &LiberaEffectPlayer::set_menu_camera_path);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_menu_camera_path"), &LiberaEffectPlayer::get_menu_camera_path);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "menu_camera_path"), "set_menu_camera_path", "get_menu_camera_path");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_camera_cut_distance", "metres"), &LiberaEffectPlayer::set_camera_cut_distance);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_camera_cut_distance"), &LiberaEffectPlayer::get_camera_cut_distance);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "camera_cut_distance"), "set_camera_cut_distance", "get_camera_cut_distance");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_camera_view", "view", "camera"), &LiberaEffectPlayer::set_camera_view);
     ADD_SIGNAL(godot::MethodInfo("game_io_event",
         godot::PropertyInfo(godot::Variant::DICTIONARY, "event")));
     ADD_SIGNAL(godot::MethodInfo("cpu_particle_events_ready"));
