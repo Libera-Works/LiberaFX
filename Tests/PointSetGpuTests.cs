@@ -289,6 +289,11 @@ internal static class PointSetGpuTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpuMesh)));
         File.WriteAllText(Path.Combine(directory, "engine-mesh.system.txt"),
             cpuMesh.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+        // #105 Engine Spline: CPU particles spread along the spline each engine sends to slot Rail.
+        var spline = PointSetCompilationTests.EngineSplineFixture();
+        File.WriteAllBytes(Path.Combine(directory, "engine-spline.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(spline)));
+        File.WriteAllText(Path.Combine(directory, "engine-spline.system.txt"),
+            spline.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
         // #103 phase 5: the same GPU effect on each engine's skeletal test mesh.
         foreach (var (engine, identity) in SkeletalIdentities)
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-mesh-{engine}.lfxp"),

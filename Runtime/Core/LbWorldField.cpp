@@ -865,7 +865,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     }
     double p[3];
     transformPoint(view.world, effectPosition, p);
-    double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, worldTangent[3]{};
+    double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, lineTangent[3]{};
     result.distance = binding.radius;
     if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
     {
@@ -889,7 +889,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
                 worldNearest[axis] = p[axis] + proximity.direction[axis] * proximity.distance;
             }
             double tangent[3] = {proximity.tangent[0], proximity.tangent[1], proximity.tangent[2]};
-            std::copy_n(tangent, 3, worldTangent);
+            std::copy_n(tangent, 3, lineTangent);
             transformVector(view.inverse, tangent, result.tangent);
             normalize(result.tangent);
         }
@@ -991,12 +991,12 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     }
     if (binding.pulls)
     {
-        normalize(worldTangent);
-        const double around[3] = {worldTangent[1] * worldDirection[2] - worldTangent[2] * worldDirection[1],
-            worldTangent[2] * worldDirection[0] - worldTangent[0] * worldDirection[2],
-            worldTangent[0] * worldDirection[1] - worldTangent[1] * worldDirection[0]};
+        normalize(lineTangent);
+        const double around[3] = {lineTangent[1] * worldDirection[2] - lineTangent[2] * worldDirection[1],
+            lineTangent[2] * worldDirection[0] - lineTangent[0] * worldDirection[2],
+            lineTangent[0] * worldDirection[1] - lineTangent[1] * worldDirection[0]};
         for (auto axis = 0; axis < 3; ++axis)
-            worldForce[axis] = (worldDirection[axis] * binding.strength + worldTangent[axis] * binding.flow + around[axis] * binding.swirl) *
+            worldForce[axis] = (worldDirection[axis] * binding.strength + lineTangent[axis] * binding.flow + around[axis] * binding.swirl) *
                 result.influence;
     }
     transformVector(view.inverse, worldDirection, result.direction);

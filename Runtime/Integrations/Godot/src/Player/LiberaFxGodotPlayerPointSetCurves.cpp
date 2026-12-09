@@ -57,7 +57,7 @@ void LiberaEffectPlayer::set_point_set_splines(const String& slot, const godot::
     auto& bound = splineBindings_[std::string(slot.utf8().get_data())];
     bound.clear();
     for (auto index = 0; index < paths.size(); ++index)
-        if (auto* path = godot::Object::cast_to<godot::Path3D>(paths[index].operator godot::Object*())) bound.push_back(path->get_instance_id());
+        if (auto* path = godot::Object::cast_to<godot::Path3D>(paths[index].operator godot::Object*())) bound.push_back(godot::ObjectID(path->get_instance_id()));
 }
 
 void LiberaEffectPlayer::set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors)

@@ -120,6 +120,17 @@ internal static partial class PointSetCompilationTests
         Expect(() => PointSetTable.Extract(WithCurveField(ParticleSamples.Create("CpuMeshSurface"), name)), "is not a curve");
     }
 
+    // Engine fixture (#105): CpuMeshSurface emitting 256 particles evenly along the spline the engine sends to slot Rail
+    // (curve uniform). Unreal, Unity and Godot each send a circle of radius 3 round the owner (XZ plane) and check it.
+    public static GraphSnapshot EngineSplineFixture()
+    {
+        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var model = layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        return Spawn(Source(graph, model.Id, PointSetTable.EngineSplineKind, ("slot", "string", "Rail"), ("count", "int", 1)),
+            stage => Pick(stage, "uniform", 1));
+    }
+
     private readonly record struct Point3(double X, double Y, double Z);
 
     private static Point3[] Positions(ulong host, Guid system, Count count, Particle particle, nint memory)
