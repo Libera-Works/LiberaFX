@@ -166,6 +166,13 @@ LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRi
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
     LiberaRibbonTopologyHandle topology, double time,
     const LiberaCpuParticleSnapshot* particles, uint32_t count);
+/* #103 Topology Points: the strips of the last update, borrowed until the next
+   update, reset or destroy. Strip i is points[starts[i] .. starts[i + 1]) (the
+   last one runs to pointCount). Width and color are the particle's, before the
+   tail multipliers of generate. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint** points, uint32_t* pointCount,
+    const uint32_t** starts, uint32_t* stripCount);
 /* All strips of the last update in one buffer (indices refer to it). Counts are
    returned on insufficient work; storage is never changed on any failure. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(

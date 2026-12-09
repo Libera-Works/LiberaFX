@@ -1,0 +1,103 @@
+---
+title: Point Sets
+---
+
+[Home](index.md) · [Editor reference](editor-reference.md)
+
+# Point Sets: emit from a shape in five minutes
+
+You will make particles that are born on the surface of a sphere and fly out along its normals, look at the sphere's points in the Point Set viewer, then see how the same points feed a World Field and a Topology. Everything uses bundled samples; no imported assets are needed.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## What a Point Set is
+
+A **Point Set** is a named list of points and the values each point carries: **Position**, **Normal**, **Tangent**, **UV0**, **UV1** and **Color**. A mesh's Point Set also has its triangles, so particles can be spread evenly over its surface.
+
+Point Sets live in the **Attribute Graph**, one of the cards of a new document. A **Point Set Output** gives a Point Set its name. Other graphs refer to it by that name:
+
+| Route | What reads the Point Set |
+| --- | --- |
+| Attribute → Emission | **Point Set Sample** in a particle's Spawn stage |
+| Attribute → Field → Emission | a World Field that collects the points (tag the Point Set Output) |
+| Attribute → Topology → Emission | a Topology graph **Source** with the Point Set's name, then **Topology Points** |
+| Attribute → Field → Topology → Emission | a Topology Source that names a remembering World Field |
+
+## 1. Open the sample (1 minute)
+
+1. Open `Assets/Samples/CpuMeshSurface.lfxproj`, then **File → Save As** to keep your own copy.
+2. Open the **Attribute Graph** card. A **Procedural Model** (a sphere) is wired into a **Point Set Output** named **Sphere**.
+
+[![The Attribute Graph: a procedural sphere wired into a Point Set Output named Sphere](images/editor/point-set-attribute-graph-en.png)](images/editor/point-set-attribute-graph-en.png)
+
+Any Procedural Model works: change the sphere to a torus or a knot in its editor, and the particles follow.
+
+## 2. Look at the points (1 minute)
+
+Double-click the **Point Set Output** (or press its ▸ button). The Point Set viewer shows the points in 3D on the left and every point's values in a table on the right. **Show** switches between **Points** and **Triangles**; the line at the top counts the points and triangles and gives the surface area. Selecting rows highlights those points in the 3D view.
+
+[![The Point Set viewer: the sphere's points with normals and UV checker, and the attribute table](images/editor/point-set-viewer-en.png)](images/editor/point-set-viewer-en.png)
+
+## 3. Emit from the surface (2 minutes)
+
+1. Return to the **Effect Graph**, open the particle system **Radial burst**, then open its **Spawn** stage.
+2. **Place on the surface** is a **Point Set Sample**. Its **Point Set** is **Sphere** and its **Domain** is **Surface (by area)**: each new particle gets one place on the surface, larger triangles getting more particles.
+3. **Surface attributes** (**Read Point Attributes**) turns that place into **Position**, **Normal**, **UV0** and **Color**.
+4. **Move with the emitter** (**Transform Point**) moves the position with the emitter's matrix, and the normal sets the outward speed.
+
+[![The particle Spawn stage: Point Set Sample into Read Point Attributes, then Transform Point and Spawn Output](images/editor/point-set-emitter-en.png)](images/editor/point-set-emitter-en.png)
+
+Play the preview: the particles leave the sphere's surface. Set **Domain** to **Vertex** to emit from the points themselves (with **Index** you can pick one point; −1 picks at random).
+
+### Emit from part of the shape
+
+Put a **Point Set Weight** between the source and the **Point Set Output** (Source → Point Set Weight → Point Set Output). It makes some points more likely to be picked:
+
+* **Attribute** and **Channel** choose the value, for example **Color**, **X / R / U** for the red of the vertex colour, or **Position**, **Y / G / V** for the height.
+* **Low (weight 0)** and **High (weight 1)** map that value to a weight between 0 and 1. A triangle weighs its area times the mean weight of its corners.
+* Set **Low** and **High** to the same value for a mask: points at or above it emit, the rest never do. Position Y with Low = High = 0.01 emits from the upper half only.
+
+* For a **Skeletal Mesh**, choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (a name ending in `*` matches by prefix). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
+
+The Point Set viewer then shows a **Weight** column (not for bone groups, which need the engine's skin). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
+
+## 4. Go further: Field and Topology (1 minute)
+
+Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:
+
+1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (select the Point Set Output, then **Tags** at the top right of the graph). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
+2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 m and, with **Remember what comes in**, keeps them.
+3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Ribbon Draw** at the root draws it.
+4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the lattice.
+
+[![The Attribute Graph of the route sample: the torus Point Set and Topology Points for Lattice](images/editor/point-set-route-attribute-en.png)](images/editor/point-set-route-attribute-en.png)
+
+[![The World Field of the route sample: Seeds collects and remembers the Libera.Seeds points](images/editor/point-set-route-field-en.png)](images/editor/point-set-route-field-en.png)
+
+[![The World Topology of the route sample: Source Seeds, Nearest neighbours, output Lattice](images/editor/point-set-route-topology-en.png)](images/editor/point-set-route-topology-en.png)
+
+The shorter routes have their own samples:
+
+* `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
+* `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
+* `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
+
+## Use engine meshes
+
+* **Engine Mesh** names a static mesh in the engine (Unreal static mesh, Unity mesh, Godot mesh resource), bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
+* **Skeletal Mesh** names a skinned mesh. The effect follows the pose of the skinned mesh on the effect's object (Unreal Skeletal or Poseable Mesh component, Unity Skinned Mesh Renderer, Godot MeshInstance3D with a Skeleton3D). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unity and Godot blend shapes) are followed too: their weights move the points before skinning.
+* Meshes without CPU access in a built game: Unreal and Unity bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset) so the built game does not need to read it.
+
+These were verified by automated tests in Unreal Engine 5, Unity 6 and Godot 4.7 on Windows.
+
+## Troubleshooting
+
+* **"Connect a Procedural Model or an Engine Mesh…" in the viewer:** the Point Set Output has nothing wired into **Source**.
+* **"…names both a Field and a Point Set":** a Topology Source looks names up in both; rename one of them.
+* **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is on the effect's object or its children.

@@ -364,7 +364,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         uint4 a = LiberaGpuLoadRegister(i, first.z);
         uint4 b = LiberaGpuLoadRegister(i, first.w);
         uint4 c = LiberaGpuLoadRegister(i, second.x);
-        uint4 d = op == 41u || (op >= 52u && op <= 56u) ? uint4(0u, 0u, 0u, 0u) : LiberaGpuLoadRegister(i, dIndex);
+        uint4 d = op == 41u || (op >= 52u && op <= 59u) ? uint4(0u, 0u, 0u, 0u) : LiberaGpuLoadRegister(i, dIndex);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, i, type);
@@ -386,6 +386,10 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer.x, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
+        // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
+        else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
+        else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
+        else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
         if (op != 18u)
         {
             LIBERA_STORE(Registers, registerBase + first.y, result);

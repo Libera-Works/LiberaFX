@@ -430,9 +430,10 @@ public static class GpuProgramDeliveryService
             var node = item.Node;
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
-            // Fields, World Field reads (W6-1) and Scene Depth (W7c) are checked against the Unreal profile here;
+            // Fields, World Field reads (W6-1), Scene Depth (W7c) and Point Sets are checked against the Unreal profile here;
             // Unity and Godot validate the same packets when they load the package.
-            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0 || GpuSceneDepth.Uses(state.Program)) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0 || GpuSceneDepth.Uses(state.Program) ||
+                GpuPointSets.Reads(state.Program)) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
             else RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
             foreach (var resource in compiled.Resources)
                 if (resource.Kind is not (ResourceKind.Field2D or ResourceKind.SceneDepth) && state.GeneratedResources?.ContainsKey(resource.Id) != true &&

@@ -26,6 +26,8 @@ public static class GraphValueTypeSchema
             "FloatX3" => GraphValueType.Vector3,
             "FloatX4" => GraphValueType.Vector4,
             "Color" => GraphValueType.Color,
+            // A Point Set Location travels as four lanes (point-sets-attributes.md).
+            "Location" => GraphValueType.Vector4,
             _ when portType?.StartsWith("enum:", StringComparison.Ordinal) == true &&
                    GraphEnumDefinition.TryGetTypeId(portType, out _) => GraphValueType.Enum,
             _ => GraphValueType.None

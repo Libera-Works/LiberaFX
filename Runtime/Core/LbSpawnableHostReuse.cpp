@@ -97,6 +97,7 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
                 {
                     return result;
                 }
+                world->usePointSetMeshes(&host.pointSetMeshes);
                 if (host.options.cpuTopologyJournal)
                 {
                     result = world->enableAllLifecycleJournals(host.options.cpuTopologyJournalCapacityPerSystem);

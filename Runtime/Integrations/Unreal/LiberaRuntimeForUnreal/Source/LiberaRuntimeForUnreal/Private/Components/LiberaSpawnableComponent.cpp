@@ -270,6 +270,13 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
         ReleaseHost();
         return Report(ELiberaRuntimeResult::InvalidArgument);
     }
+    if (!SupplyPointSetMeshes())
+    {
+        const auto error = LastError;
+        ReleaseHost();
+        LastError = error;
+        return Report(ELiberaRuntimeResult::InvalidArgument);
+    }
     bSourceInitialAdvancePending = SkeletalPoseState->HasSources();
     if (bSourceInitialAdvancePending || !NativeHost->package().cpuPrograms.empty())
     {

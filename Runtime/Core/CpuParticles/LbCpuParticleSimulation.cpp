@@ -138,7 +138,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         return Result::Ok;
     }
     try {
-        const auto status = refreshEmitter(time);
+        const auto status = pointSets ? pointSets->refresh(time) : Result::Ok;
         if (status != Result::Ok) return status;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     stepDelta = lastTime < 0 ? 0 : time - lastTime;

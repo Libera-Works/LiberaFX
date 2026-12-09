@@ -60,7 +60,6 @@ public static class CpuParticleBinaryOptimizer
                 WriteBlob(ioCount == 0 ? VfxProgram.OptimizeCpuKernelBinary(code) : code);
                 writer.Write(ioCount); writer.Write(io);
             }
-            WriteBlob(Blob(4096));
         }
         if (input.Position != input.Length) throw new InvalidDataException("Unexpected CPU particle payload tail.");
         return output.ToArray();

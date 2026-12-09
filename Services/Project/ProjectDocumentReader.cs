@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Project;
 
 public static class ProjectDocumentReader
 {
-    public const int CurrentFormatVersion = TopologyLayer.ProjectFormatVersion;
+    public const int CurrentFormatVersion = GraphLayers.PointSetFormatVersion;
     private static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() }
@@ -62,6 +62,9 @@ public static class ProjectDocumentReader
         if (document.FormatVersion < TopologyLayer.ProjectFormatVersion && (TopologyLayer.Contains(graph) ||
             document.History?.Entries.Any(e => TopologyLayer.Contains(e.State)) == true))
             throw new InvalidDataException("Named topologies require project format 31 or later.");
+        if (document.FormatVersion < GraphLayers.PointSetFormatVersion && (GraphLayers.ContainsPointSets(graph) ||
+            document.History?.Entries.Any(e => GraphLayers.ContainsPointSets(e.State)) == true))
+            throw new InvalidDataException("Point Sets require project format 32 or later.");
         graph = TopologyLayer.Migrate(ParticleEmission.Migrate(graph));
         if (document.History is { } savedHistory)
         {

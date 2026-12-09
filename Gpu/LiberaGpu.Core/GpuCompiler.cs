@@ -215,7 +215,7 @@ public static class GpuCompiler
             GlobalId(k.Id);
             if (ValidId(k.Id)) kernels.TryAdd(k.Id, k);
             if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
-            ValidateKernel(k, attributes, resources, limits, d, p.WorldFields);
+            ValidateKernel(k, attributes, resources, limits, d, p.WorldFields, p.PointSets);
         }
         bool rendered = false;
         bool updated = false;
@@ -274,7 +274,8 @@ public static class GpuCompiler
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Any(char.IsControl);
     private static void ValidateKernel(KernelGraph k, Dictionary<string, GpuType> attrs,
-        Dictionary<string, ResourceDeclaration> resources, GpuLimits limits, List<GpuDiagnostic> d, IReadOnlyList<string>? worldFields = null)
+        Dictionary<string, ResourceDeclaration> resources, GpuLimits limits, List<GpuDiagnostic> d, IReadOnlyList<string>? worldFields = null,
+        IReadOnlyList<string>? pointSets = null)
     {
         void Add(string c, string m, string? n = null, string? pin = null) => d.Add(new(c, m, k.Id, n, pin,
             k.Nodes?.FirstOrDefault(x => x is not null && x.Id == n)?.SourceSpan ??
@@ -319,11 +320,13 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            if (n.Op != GpuOp.Constant && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide && n.Value.Count == 1) ||
+            if (n.Op != GpuOp.Constant && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
-                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide) && n.Resource is not null ||
-                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide) && n.ComponentIndex is not null ||
+                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
+                    or GpuOp.PointSetSample or GpuOp.PointSetCount) && n.Resource is not null ||
+                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
+                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.WorldField)
@@ -338,6 +341,31 @@ public static class GpuCompiler
                     Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field Graph.", n.Id, "resource");
                 if (k.Stage == KernelStage.Render)
                     Add("WorldFieldStage", "World Field is read in Spawn and Update kernels, not in render kernels.", n.Id);
+            }
+            if (GpuPointSets.IsPointSetOp(n.Op))
+            {
+                // A Point Set of the Attribute Graph, by name (Sample, Count); ComponentIndex: domain or attribute.
+                var selector = n.ComponentIndex ?? -1;
+                if (n.Op == GpuOp.PointSetRead)
+                {
+                    if (selector < 0 || selector >= GpuPointSets.Attributes.Count)
+                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1 or Color.", n.Id, "component");
+                    else if (n.Type != GpuPointSets.AttributeType(selector))
+                        Add("TypeMismatch", $"Point Set attribute {GpuPointSets.Attributes[selector]} is {GpuPointSets.AttributeType(selector)}.", n.Id, "out");
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(n.Resource))
+                        Add("PointSetReference", "Choose a Point Set from the Attribute Graph.", n.Id, "resource");
+                    else if (pointSets is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
+                        Add("PointSetReference", $"Point Set '{n.Resource}' is not in the Attribute Graph.", n.Id, "resource");
+                    if (selector is not (0 or 1))
+                        Add("PointSetDomain", "A Point Set pick is vertex (0) or surface (1).", n.Id, "component");
+                    if (n.Op == GpuOp.PointSetSample && n.Value.Count == 1 && !(n.Value[0] >= 0 && n.Value[0] <= 1000 && Math.Truncate(n.Value[0]) == n.Value[0]))
+                        Add("PointSetStream", "The random stream is a whole number from 0 to 1000.", n.Id);
+                }
+                if (k.Stage == KernelStage.Render)
+                    Add("PointSetStage", "Point Sets are read in Spawn and Update kernels, not in render kernels.", n.Id);
             }
             if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
             {

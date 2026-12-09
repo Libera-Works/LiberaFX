@@ -5,9 +5,11 @@
 #include "LiberaRuntimeTypes.h"
 #include <memory>
 #include <cstddef>
+#include <cstdint>
+#include <string>
 #include "LiberaSpawnableComponent.generated.h"
 
-namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
 class ULiberaSpawnableAsset;
 class UCameraComponent;
 class UMaterialInterface;
@@ -58,6 +60,54 @@ struct FLiberaSpawnableAssetBinding
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
     TObjectPtr<UObject> Asset;
+};
+
+// #103 Engine Mesh Point Sets: a Static Mesh's vertices and triangles, read in the editor and
+// saved with the component so cooked builds need no CPU access to the mesh. Mesh space; 18
+// floats a vertex (position, normal, tangent + sign, UV0, UV1, color).
+USTRUCT()
+struct FLiberaPointSetMeshBake
+{
+    GENERATED_BODY()
+
+    UPROPERTY(VisibleAnywhere, Category = "Libera Runtime")
+    FString Identity;
+
+    UPROPERTY()
+    TArray<float> Vertices;
+
+    UPROPERTY()
+    TArray<uint32> Indices;
+
+    // Skeletal meshes (#103 phase 5): four reference-skeleton bone indices and weights per vertex.
+    UPROPERTY()
+    TArray<uint16> Bones;
+
+    UPROPERTY()
+    TArray<float> Weights;
+
+    UPROPERTY()
+    int32 BoneCount = 0;
+
+    // Reference-skeleton bone names, in bone order (bone groups in Point Set Weight).
+    UPROPERTY()
+    TArray<FString> BoneNames;
+
+    // Morph targets (in the mesh's order, at most 256): 6 floats a vertex a morph (position delta, normal delta).
+    UPROPERTY()
+    TArray<float> Morphs;
+
+    UPROPERTY()
+    int32 MorphCount = 0;
+};
+
+// A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.
+struct FLiberaPointSetSkinBinding
+{
+    FString Identity;
+    TWeakObjectPtr<class USkinnedMeshComponent> Mesh;
+    int32 BoneCount = 0;
+    int32 MorphCount = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -136,6 +186,17 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
     TArray<FLiberaSpawnableAssetBinding> AssetBindings;
+
+    // Engine Mesh Point Sets (#103), baked from the bound Static Meshes whenever the effect plays in the
+    // editor (or with Bake Point Set Meshes). Cooked builds read these when a mesh has no CPU access.
+    UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaPointSetMeshBake> PointSetMeshBakes;
+
+#if WITH_EDITOR
+    // Plays the effect once to learn which Engine Meshes it needs, and bakes them (#103).
+    UFUNCTION(CallInEditor, Category = "Libera Runtime|Rendering")
+    void BakePointSetMeshes();
+#endif
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
     float GpuSpawnPerSecond = 100;
@@ -366,6 +427,8 @@ public:
 
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
+    // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step.
+    liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
     virtual void Deactivate() override;
     virtual void BeginDestroy() override;
 
@@ -388,6 +451,10 @@ private:
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
     void DrainEvents();
     void ReleaseHost();
+    // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).
+    bool SupplyPointSetMeshes();
+    bool SupplySkeletalPointSet(const FString& identity, const std::string& name);
+    TArray<FLiberaPointSetSkinBinding> PointSetSkins;
     bool RefreshRendering();
     bool DebugJobPending() const;
     void TickDebugger(float deltaTime);

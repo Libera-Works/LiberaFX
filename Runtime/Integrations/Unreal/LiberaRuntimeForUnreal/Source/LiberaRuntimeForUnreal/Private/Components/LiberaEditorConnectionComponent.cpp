@@ -370,7 +370,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             QueueEditorMessage(TEXT("{\"type\":\"asset_result\",\"error\":\"Invalid scene request JSON.\"}"));
             return true;
         }
-        if (type == TEXT("asset_catalog") || type == TEXT("asset_details") || type == TEXT("asset_thumbnail") ||
+        if (type == TEXT("asset_catalog") || type == TEXT("asset_details") || type == TEXT("asset_thumbnail") || type == TEXT("asset_mesh") ||
             type == TEXT("resource_identity_project") || type == TEXT("resource_identity_probe") ||
             type == TEXT("resource_identity_schema") ||
             type == TEXT("resource_identity_deliver"))

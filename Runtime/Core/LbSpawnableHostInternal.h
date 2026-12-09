@@ -288,6 +288,8 @@ struct SpawnableHost::Impl final {
   std::optional<Instance> rootInstance;
   std::unique_ptr<CpuParticleWorld> cpuParticles;
   CpuParticleWorld *activeCpuParticles = nullptr;
+  // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
+  std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
   std::unique_ptr<NamedIo> gameIo;
   std::optional<EffectLifecycle> lifecycle;
   std::vector<NamedIoPort> gameIoPorts;

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 336 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 328 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,8 +52,8 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (6)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (15)](#family-group-emitters)
-  - [CPU パーティクル (59)](#family-group-cpu-particles)
+  - [Emitter (8)](#family-group-emitters)
+  - [CPU パーティクル (57)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -62,6 +62,7 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (5)](#family-group-field)
   - [Flow (3)](#family-group-flow)
+  - [Point Set (1)](#family-group-point-sets)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2439,102 +2440,6 @@ title: 標準ノード図鑑
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
 
-<span id="node-cpuparticlemeshcolor"></span>
-#### メッシュ表面の頂点色
-
-`CpuParticleMeshColor` — メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャの色は読み取りません。
-
-- **入力:** Triangle `triangle`: `Float`
-- **出力:** Color `value`: `Color`
-- **設定と既定値:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshnormal"></span>
-#### メッシュ表面の法線
-
-`CpuParticleMeshNormal` — メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。
-
-- **入力:** Triangle `triangle`: `Float`
-- **出力:** Normal `value`: `FloatX3`
-- **設定と既定値:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshposition"></span>
-#### メッシュ表面の位置
-
-`CpuParticleMeshPosition` — メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。
-
-- **入力:** Triangle `triangle`: `Float`
-- **出力:** Position `value`: `FloatX3`
-- **設定と既定値:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshtrianglecount"></span>
-#### メッシュ三角形数
-
-`CpuParticleMeshTriangleCount` — 接続した Emitter Mesh の三角形数を返します（未接続時は 0）。
-
-- **入力:** なし
-- **出力:** Triangle Count `value`: `Float`
-
-<span id="node-cpuparticlemeshuv"></span>
-#### メッシュ表面のUV
-
-`CpuParticleMeshUV` — メッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。
-
-- **入力:** Triangle `triangle`: `Float`
-- **出力:** UV `value`: `FloatX2`
-- **設定と既定値:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexcolor"></span>
-#### メッシュ頂点の色
-
-`CpuParticleMeshVertexColor` — サンプリングまたは指定した頂点番号の線形空間頂点色を読み取ります。
-
-- **入力:** Vertex `vertex`: `Float`
-- **出力:** Color `value`: `Color`
-- **設定と既定値:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexcount"></span>
-#### メッシュ頂点数
-
-`CpuParticleMeshVertexCount` — 接続した Emitter Mesh の頂点数を返します（未接続時は 0）。
-
-- **入力:** なし
-- **出力:** Vertex Count `value`: `Float`
-
-<span id="node-cpuparticlemeshvertexnormal"></span>
-#### メッシュ頂点の法線
-
-`CpuParticleMeshVertexNormal` — サンプリングまたは指定した頂点番号の法線を読み取ります。
-
-- **入力:** Vertex `vertex`: `Float`
-- **出力:** Normal `value`: `FloatX3`
-- **設定と既定値:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexposition"></span>
-#### メッシュ頂点の位置
-
-`CpuParticleMeshVertexPosition` — 接続した Emitter Mesh の頂点位置を取得します（Vertex 入力が -1 ならランダム、0 以上なら指定頂点番号）。
-
-- **入力:** Vertex `vertex`: `Float`
-- **出力:** Position `value`: `FloatX3`
-- **設定と既定値:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexuv"></span>
-#### メッシュ頂点のUV
-
-`CpuParticleMeshVertexUV` — サンプリングまたは指定した頂点番号の UV 座標を読み取ります。
-
-- **入力:** Vertex `vertex`: `Float`
-- **出力:** UV `value`: `FloatX2`
-- **設定と既定値:**
-  - Vertex `vertex` (`float`): `-1`
-
 <span id="node-emitterburst"></span>
 #### バースト Emitter
 
@@ -2554,6 +2459,37 @@ title: 標準ノード図鑑
 - **出力:** Emitted total `value`: `Float`
 - **設定と既定値:**
   - Particles / second `rate` (`float`): `30`
+
+<span id="node-pointsetinfo"></span>
+#### Point Set Info
+
+`PointSetInfo` — Point Set の点（頂点）の数と、三角形の数です。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+
+<span id="node-pointsetread"></span>
+#### Read Point Attributes
+
+`PointSetRead` — Location にある Point Set のアトリビュート（位置・法線・UV0・色。接線と UV1 は詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。
+
+- **入力:** Location `location`: `Location`
+- **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`
+
+<span id="node-pointsetsample"></span>
+#### Point Set Sample
+
+`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。
+
+- **入力:** インデックス `index`: `Float`
+- **出力:** Location `location`: `Location`
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+  - 選び方 `domain` (`string`): `"surface"`
+  - インデックス `index` (`float`): `-1`
+  - 乱数の系列 `stream` (`int`): `0`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU パーティクル
@@ -2586,14 +2522,14 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### パーティクルステージ出力
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 
 <span id="node-cpuparticleburst"></span>
@@ -2683,14 +2619,6 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Emitter 行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
 
-<span id="node-cpuparticlegetmeshinfo"></span>
-#### メッシュ情報取得
-
-`CpuParticleGetMeshInfo` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
-
-- **入力:** Mesh `mesh`: `Model`
-- **出力:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
-
 <span id="node-cpuparticleid"></span>
 #### パーティクル ID
 
@@ -2726,14 +2654,6 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
-
-<span id="node-cpuparticleinputmesh"></span>
-#### パーティクル入力メッシュ
-
-`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
-
-- **入力:** なし
-- **出力:** Mesh `value`: `Model`
 
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
@@ -3392,6 +3312,19 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
+
+<span id="family-group-point-sets"></span>
+### Point Set
+
+<span id="node-pointsetoutput"></span>
+#### Point Set Output
+
+`PointSetOutput` — Point Set に名前を付けます。中身は、つないだ Procedural Model の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。
+
+- **入力:** モデル `model`: `Model`
+- **出力:** 定義上の既定ピン: `PointSetOutput`
+- **設定と既定値:**
+  - Point Set 名 `name` (`string`): `"Mesh"`
 
 <span id="family-group-procedural"></span>
 ### プロシージャル

@@ -8,7 +8,7 @@
   "groupNameKey": "Editor.NodeGroup.Utilities",
   "group": "Utilities",
   "portType": "Comment",
-  "layers": ["effect", "field", "topology"],
+  "layers": ["effect", "field", "topology", "attribute"],
   "portCategory": "Parameter",
   "parameters": [
     { "id": "text", "name": "Text", "displayNameKey": "Editor.Parameter.Text", "type": "string", "defaultValue": "", "editor": { "kind": "multiline" } },

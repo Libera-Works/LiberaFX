@@ -197,9 +197,9 @@ public static class GpuDsl
                         parameter = Current.Text; index++; Require(",");
                         args.Add(Expression()); Require(")");
                     }
-                    else if (name is "sceneDepth" or "collide")
+                    else if (name is "sceneDepth" or "collide" or "pointSetSample" or "pointSetRead" or "pointSetCount")
                     {
-                        // W7c: "Field:output", then the position (and for collide the velocity and settings).
+                        // W7c / Point Sets: "Field:output", then the position (and for collide the velocity and settings).
                         if (!Current.String) throw Error($"{name} requires a fixed Scene Depth Field name string.", Current.Span);
                         parameter = Current.Text; index++;
                         while (Take(",")) { args.Add(Expression()); if (args.Count > 3) throw Error("Function arity limit exceeded.", Current.Span); }
@@ -395,6 +395,38 @@ public static class GpuDsl
                     throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
                 return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id], Resource = fieldName, ComponentIndex = selector }, c.Span);
             }
+            if (c.Name is "pointSetSample" or "pointSetCount")
+            {
+                // pointSetSample("Set:surface[:stream]", index) / pointSetCount("Set:points|triangles").
+                var parts = c.Parameter?.Split(':') ?? [];
+                var set = parts.Length > 0 ? parts[0].Trim() : "";
+                if (c.Name == "pointSetCount")
+                {
+                    var domain = parts.Length == 2 ? parts[1].Trim() switch { "points" => 0, "triangles" => 1, _ => -1 } : -1;
+                    if (c.Arguments.Count != 0 || set.Length == 0 || domain < 0)
+                        throw Error("pointSetCount needs \"Set:points\" or \"Set:triangles\" and no inputs.", c.Span, id);
+                    return New(new() { Op = GpuOp.PointSetCount, Type = GpuType.Float, Resource = set, ComponentIndex = domain }, c.Span);
+                }
+                var pick = parts.Length is 2 or 3 ? GpuPointSets.Domains.ToList().IndexOf(parts[1].Trim()) : -1;
+                var stream = 0d;
+                if (c.Arguments.Count != 1 || set.Length == 0 || pick < 0 ||
+                    parts.Length == 3 && !double.TryParse(parts[2], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out stream))
+                    throw Error("pointSetSample needs \"Set:surface\" or \"Set:vertex\" (optionally \":stream\") and one index (-1 for random).", c.Span, id);
+                var index = Expression(c.Arguments[0]);
+                if (index.Type != GpuType.Float) throw Error("pointSetSample index must be Float.", c.Span, id, index.Id);
+                return New(new() { Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [index.Id], Resource = set, ComponentIndex = pick,
+                    Value = parts.Length == 3 ? [stream] : [] }, c.Span);
+            }
+            if (c.Name == "pointSetRead")
+            {
+                // pointSetRead("Normal", location).
+                var attribute = GpuPointSets.Attributes.ToList().IndexOf(c.Parameter ?? "");
+                if (c.Arguments.Count != 1 || attribute < 0)
+                    throw Error("pointSetRead needs \"Position\", \"Normal\", \"Tangent\", \"UV0\", \"UV1\" or \"Color\" and one Location.", c.Span, id);
+                var location = Expression(c.Arguments[0]);
+                if (location.Type != GpuType.Float4) throw Error("pointSetRead needs a Float4 Location.", c.Span, id, location.Id);
+                return New(new() { Op = GpuOp.PointSetRead, Type = GpuPointSets.AttributeType(attribute), Inputs = [location.Id], ComponentIndex = attribute }, c.Span);
+            }
             if (c.Name is "sceneDepth" or "collide")
             {
                 // W7c: sceneDepth("Field:output", position) / collide("Field:output", position, velocity, settings).
@@ -520,6 +552,9 @@ public static class GpuDsl
                 GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
                 GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
+                GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {args[0]})",
+                GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
+                GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
                 GpuOp.Mul => $"{args[0]} * {args[1]}",

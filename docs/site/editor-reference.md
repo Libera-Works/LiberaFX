@@ -141,7 +141,7 @@ before accepting. Operating-system file pickers vary by platform.
 
 ### A new document: the root cards
 
-![A new Untitled document showing the World Field, Effect Graph, Local Field and World Topology cards](images/editor/new-document-en.png)
+![A new Untitled document showing the World Field, Effect Graph, Local Field, World Topology and Attribute Graph cards](images/editor/new-document-en.png)
 
 A new document opens on its root, not on a graph canvas. Each card is one
 place in the effect, with a short description and a count of what it holds:
@@ -154,6 +154,9 @@ place in the effect, with a short description and a count of what it holds:
   A Spawnable Group sees its own fields and its parents'.
 * **World Topology** builds named points and lines from World Fields. A Ribbon
   Draw in the Effect Graph draws them.
+* **Attribute Graph** holds Point Sets: the points of a model and the values
+  they carry. Point Set Sample in the Effect Graph emits from them by name; see
+  [Emit from a procedural mesh](cpu-particles.md#emit-from-a-procedural-mesh-point-sets).
 
 Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
 returns to the root. With nothing selected, the Inspector shows the effect's

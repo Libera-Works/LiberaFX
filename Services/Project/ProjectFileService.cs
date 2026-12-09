@@ -71,7 +71,8 @@ public sealed class ProjectFileService
     public static int FormatVersionFor(GraphSnapshot snapshot, IEnumerable<GraphSnapshot> historyStates)
     {
         var states = historyStates.ToArray();
-        return TopologyLayer.Contains(snapshot) || states.Any(e => TopologyLayer.Contains(e)) ? CurrentFormatVersion :
+        return GraphLayers.ContainsPointSets(snapshot) || states.Any(e => GraphLayers.ContainsPointSets(e)) ? GraphLayers.PointSetFormatVersion :
+                TopologyLayer.Contains(snapshot) || states.Any(e => TopologyLayer.Contains(e)) ? TopologyLayer.ProjectFormatVersion :
                 GraphLayers.Contains(snapshot) || states.Any(e => GraphLayers.Contains(e)) ? GraphLayers.ProjectFormatVersion :
                 TemporalValueSchema.Contains(snapshot) || states.Any(e => TemporalValueSchema.Contains(e)) ? 29 :
                 ParticleEmission.Contains(snapshot) || states.Any(e => ParticleEmission.Contains(e)) ? 28 :

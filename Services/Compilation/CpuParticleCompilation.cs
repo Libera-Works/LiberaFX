@@ -64,10 +64,26 @@ public static partial class CpuParticleCompilation
         CpuParticleSchema.ValidateContext(original);
         var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
-        // A GPU-only effect still needs the CPU world, which collects and packs the Fields its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true)
+        // Point Sets (v10): one table per scope, read by its CPU systems and packed for its GPU particles.
+        var pointSetTable = options?.PointSets ?? PointSetTable.Empty;
+        var gpuPointSets = Gpu.GpuPointSetBinding.Reads(graph);
+        // A Ribbon Draw of a Point Set topology reads the set through this scope's CPU world.
+        var topologyPointSets = graph.Nodes.Any(node => node.Kind == TopologyLayer.DrawKind && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
+        var pointSets = gpuPointSets || topologyPointSets || pointSetTable.PublishesToWorldField ||
+            systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
+        var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
+        // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !pointSetTable.PublishesToWorldField)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
+        }
+        // Tagged Point Sets publish into the World Field placed by the Owner Matrix.
+        Guid[] pointSetOwnerRows = [];
+        if (pointSetTable.PublishesToWorldField)
+        {
+            var owner = CpuEmitterMatrixLowering.BindOwner(graph, PointSetOwnerKey);
+            graph = owner.Graph;
+            pointSetOwnerRows = owner.Rows;
         }
         var emitterRows = new Dictionary<Guid, Guid[]>();
         var drawRows = new Dictionary<Guid, Guid[]>();
@@ -109,11 +125,12 @@ public static partial class CpuParticleCompilation
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
         var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id == "liberafxEmissionCanContinue") == true);
         var world = options?.WorldFields ?? WorldFieldTable.Empty;
-        var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
+        var worldFields = pointSets || !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
         // v5+ carries tags and the Field table; it implies the v3 and v4 fields. v9 adds each
         // system's Draw Matrix rows: World Fields map the system's space by its Draw Matrix (#92).
         if (worldFields) hostEmission = true;
-        writer.Write(worldFields ? 9u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        // v10 adds the scope's Point Set table after the Field table.
+        writer.Write(pointSets ? 10u : worldFields ? 9u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -159,7 +176,7 @@ public static partial class CpuParticleCompilation
                     // A spawning particle is not on the start-of-step path yet.
                     throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(LowerWorldFields(flattened, world));
+                var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(flattened, world), pointSetTable, pointSetsUsed));
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
@@ -175,6 +192,12 @@ public static partial class CpuParticleCompilation
                         if (slot + 1 > customCount) customCount = slot + 1;
                     }
                 }
+            }
+            // A Location takes four custom channels after the user's.
+            if (stageEntries.Any(entry => entry.LoweredAttrs.Nodes.Any(IsLocationNode)))
+            {
+                stageEntries = stageEntries.Select(entry => entry with { LoweredAttrs = AssignLocationSlots(entry.LoweredAttrs, customCount) }).ToArray();
+                customCount += 4;
             }
             writer.Write((uint)customCount);
             if (dynamicRate || hostEmission)
@@ -198,7 +221,6 @@ public static partial class CpuParticleCompilation
                 var io = new List<Io>();
                 foreach (var boundary in stageGraph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind)))
                 {
-                    if (CpuParticleSchema.Name(boundary.Kind) == "CpuParticleInputMesh") continue;
                     var input = CpuParticleSchema.IsInput(boundary.Kind);
                     var signal = boundary.PortCategory == GraphPortCategory.Signal;
                     var edge = input
@@ -280,46 +302,6 @@ public static partial class CpuParticleCompilation
                     writer.Write(port.Component);
                 }
             }
-            var inputMeshNodes = system.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
-                .SelectMany(stage => stage.ChildGraph!.Nodes)
-                .Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMesh").ToArray();
-            if (inputMeshNodes.Length > 1)
-                throw new InvalidDataException("CPU Particle supports at most one Particle Input Mesh per system.");
-            var meshEdge = inputMeshNodes.Length == 1
-                ? graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id &&
-                    edge.TargetPortId == CpuParticleSchema.PortId(inputMeshNodes[0].Id))
-                : graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitterMesh");
-            bool GraphNeedsMesh(GraphSnapshot g)
-            {
-                var emitterInputIds = g.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput").Select(n => n.Id).ToHashSet();
-                return g.Nodes.Any(n => CpuParticleSchema.Name(n.Kind) is
-                        "CpuParticleGetMeshInfo" or "CpuParticleInputMesh" or
-                        "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor" or
-                        "CpuParticleMeshVertexPosition" or "CpuParticleMeshVertexNormal" or "CpuParticleMeshVertexUV" or "CpuParticleMeshVertexColor" or
-                        "CpuParticleMeshVertexCount" or "CpuParticleMeshTriangleCount" ||
-                        n.ChildGraph is { } cg && GraphNeedsMesh(cg)) ||
-                    g.Connections.Any(e => emitterInputIds.Contains(e.SourceNodeId) && e.SourcePortId is
-                        "vertexCount" or "triangleCount" or "meshPosition" or "meshNormal" or "meshUv" or "meshVertexPosition" or "meshVertexNormal");
-            }
-            var needsMesh = system.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
-                .Any(stage => GraphNeedsMesh(stage.ChildGraph!));
-            if (needsMesh && meshEdge is null)
-                throw new InvalidDataException("Connect a Procedural Model to CPU Particle's Emitter Mesh before using mesh sampling nodes.");
-            byte[] definition = [];
-            if (meshEdge is not null)
-            {
-                var mesh = graph.Nodes.Single(node => node.Id == meshEdge.SourceNodeId);
-                var modelDefinition = GraphNodeDefinition.Find(mesh.Kind)!;
-                if (ProceduralResourceSchema.Name(mesh.Kind) != "ProceduralModel")
-                    throw new InvalidDataException("Emitter Mesh currently requires a Procedural Model.");
-                if (graph.Connections.Any(edge => edge.TargetNodeId == mesh.Id))
-                    throw new InvalidDataException("Mesh emission currently supports procedural Flow settings and time animation; connected Flow parameters are not yet supported.");
-                definition = Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
-                    ProceduralResourceSchema.ReadEffective(modelDefinition, mesh.Parameters), mesh,
-                    graph.Connections.ToLookup(edge => edge.TargetNodeId)));
-            }
-            writer.Write(definition.Length);
-            writer.Write(definition);
             if (worldFields)
             {
                 WorldFieldTable.WriteTags(writer, world.SystemTags(system));
@@ -329,6 +311,7 @@ public static partial class CpuParticleCompilation
             }
         }
         if (worldFields) world.WriteFields(writer);
+        if (pointSets) WritePointSetTable(writer, pointSetTable, true, gpuPointSets, systems, pointSetOwnerRows);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }
@@ -344,6 +327,7 @@ public static partial class CpuParticleCompilation
         var connections = graph.Connections.ToList();
         var scalar = GraphNodeDefinition.Find(new("CpuParticleWorldFieldScalar"))!;
         var vector = GraphNodeDefinition.Find(new("CpuParticleWorldFieldVec3"))!;
+        var color = GraphNodeDefinition.Find(new("CpuParticleWorldFieldColor"))!;
         foreach (var field in fields)
         {
             var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value
@@ -356,7 +340,7 @@ public static partial class CpuParticleCompilation
                 var port = edge.SourcePortId ?? "influence";
                 if (!readers.TryGetValue(port, out var reader))
                 {
-                    var (kind, isVector) = port switch
+                    var (kind, isVector) = port == "color" ? (23, true) : port switch
                     {
                         "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
@@ -365,7 +349,7 @@ public static partial class CpuParticleCompilation
                         "velocity" => (20, true),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
-                    var definition = isVector ? vector : scalar;
+                    var definition = port == "color" ? color : isVector ? vector : scalar;
                     reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
                     readers[port] = reader;
                     nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
@@ -384,8 +368,7 @@ public static partial class CpuParticleCompilation
 
     private static GraphSnapshot LowerBoundaries(GraphSnapshot graph)
     {
-        var boundaries = graph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind) &&
-            CpuParticleSchema.Name(node.Kind) != "CpuParticleInputMesh").Select(node => node.Id).ToHashSet();
+        var boundaries = graph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind)).Select(node => node.Id).ToHashSet();
         return graph with
         {
             Nodes = graph.Nodes.Select(node => boundaries.Contains(node.Id)

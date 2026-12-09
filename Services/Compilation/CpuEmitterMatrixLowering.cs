@@ -38,13 +38,32 @@ internal static class CpuEmitterMatrixLowering
             .Concat(rows.Select((id, i) => new GraphConnectionSnapshot(split.Id, id, SourcePortId: "row" + i))).ToArray();
         return new(graph with { Nodes = nodes, Connections = edges }, rows);
     }
+    // The root Owner Matrix as four FloatX4 rows (added when the root has none: the host feeds it).
+    // Tagged Point Sets publish their points through it, so a mesh Field follows its owner.
+    internal static Binding BindOwner(GraphSnapshot graph, Guid key)
+    {
+        var owner = graph.Nodes.FirstOrDefault(node => OwnerMatrixLowering.IsNode(node.Kind));
+        var nodes = graph.Nodes.ToList();
+        if (owner is null)
+        {
+            owner = Node(OwnerMatrixLowering.KindName, Id(key, "owner"));
+            nodes.Add(owner);
+        }
+        var split = Node("MatrixBreak", Id(key, "owner-matrix"));
+        var rows = RowIds(key, "owner");
+        nodes.Add(split);
+        nodes.AddRange(rows.Select(id => Node("FloatX4", id)));
+        if (nodes.Select(n => n.Id).Distinct().Count() != nodes.Count) throw new InvalidDataException("Owner Matrix row ID collision.");
+        var edges = graph.Connections.Append(new GraphConnectionSnapshot(owner.Id, split.Id, "matrix", "value"))
+            .Concat(rows.Select((id, i) => new GraphConnectionSnapshot(split.Id, id, SourcePortId: "row" + i))).ToArray();
+        return new(graph with { Nodes = nodes, Connections = edges }, rows);
+    }
     internal static GraphSnapshot TransformShapes(GraphSnapshot graph, Guid stage, Guid[] rows,
         out IReadOnlyList<(Guid Inner, Guid Outer)> bindings, GraphNodeSnapshot? system = null)
     {
-        static bool HasEmitterOrMeshNodes(GraphSnapshot g) => g.Nodes.Any(n =>
-            CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterInput" or "CpuParticleInputMesh" or "CpuParticleGetMeshInfo" ||
-            n.ChildGraph is { } cg && HasEmitterOrMeshNodes(cg));
-        var hasEmitterInputs = HasEmitterOrMeshNodes(graph);
+        static bool HasEmitterNodes(GraphSnapshot g) => g.Nodes.Any(n =>
+            CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput" || n.ChildGraph is { } cg && HasEmitterNodes(cg));
+        var hasEmitterInputs = HasEmitterNodes(graph);
         if (rows.Length == 0 && !hasEmitterInputs) { bindings = []; return graph; }
         var compose = Node("MatrixCompose", Id(stage, "matrix"));
         var innerRows = rows.Length > 0 ? Enumerable.Range(0, 4).Select(i => Id(stage, "row" + i)).ToArray() : [];
@@ -139,27 +158,6 @@ internal static class CpuEmitterMatrixLowering
                             case "capacity":
                                 nodes.Add(Node("Float", replacementId, ("value", "float", SystemNumber(system, "capacity", 1024d))));
                                 break;
-                            case "vertexCount":
-                                nodes.Add(Node("CpuParticleMeshVertexCount", replacementId));
-                                break;
-                            case "triangleCount":
-                                nodes.Add(Node("CpuParticleMeshTriangleCount", replacementId));
-                                break;
-                            case "meshPosition":
-                                nodes.Add(Node("CpuParticleMeshPosition", replacementId));
-                                break;
-                            case "meshNormal":
-                                nodes.Add(Node("CpuParticleMeshNormal", replacementId));
-                                break;
-                            case "meshUv":
-                                nodes.Add(Node("CpuParticleMeshUv", replacementId));
-                                break;
-                            case "meshVertexPosition":
-                                nodes.Add(Node("CpuParticleMeshVertexPosition", replacementId));
-                                break;
-                            case "meshVertexNormal":
-                                nodes.Add(Node("CpuParticleMeshVertexNormal", replacementId));
-                                break;
                             default:
                                 throw new InvalidDataException($"Unknown Emitter Input output '{port}'.");
                         }
@@ -172,40 +170,6 @@ internal static class CpuEmitterMatrixLowering
                         _ => "value"
                     };
                     edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = rewrittenPort };
-                }
-            }
-            foreach (var meshIn in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMesh").ToArray())
-            {
-                nodes.RemoveAll(n => n.Id == meshIn.Id);
-                edges.RemoveAll(e => e.SourceNodeId == meshIn.Id);
-            }
-            foreach (var meshInfo in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleGetMeshInfo").ToArray())
-            {
-                nodes.RemoveAll(n => n.Id == meshInfo.Id);
-                edges.RemoveAll(e => e.TargetNodeId == meshInfo.Id);
-                var outgoing = edges.Where(e => e.SourceNodeId == meshInfo.Id).ToArray();
-                var map = new Dictionary<string, Guid>(StringComparer.Ordinal);
-                foreach (var edge in outgoing)
-                {
-                    var port = edge.SourcePortId ?? "surfacePosition";
-                    if (!map.TryGetValue(port, out var replacementId))
-                    {
-                        replacementId = Id(meshInfo.Id, "mesh-info-" + port);
-                        map[port] = replacementId;
-                        var kindName = port switch
-                        {
-                            "vertexCount" => "CpuParticleMeshVertexCount",
-                            "triangleCount" => "CpuParticleMeshTriangleCount",
-                            "surfacePosition" => "CpuParticleMeshPosition",
-                            "surfaceNormal" => "CpuParticleMeshNormal",
-                            "surfaceUv" => "CpuParticleMeshUV",
-                            "vertexPosition" => "CpuParticleMeshVertexPosition",
-                            "vertexNormal" => "CpuParticleMeshVertexNormal",
-                            _ => throw new InvalidDataException($"Unknown Get Mesh Info output '{port}'.")
-                        };
-                        nodes.Add(Node(kindName, replacementId));
-                    }
-                    edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = "value" };
                 }
             }
             if (root && usedCompose && rows.Length > 0)

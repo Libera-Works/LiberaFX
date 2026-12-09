@@ -8,14 +8,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
-INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious")
+INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
+                     # What Point Set nodes lower to.
+                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime")
 INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
                   # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
-                  "FieldLayer", "TopologyLayer", "ParticleTopologyLayer"}
+                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),
@@ -65,16 +67,10 @@ NOTES = {
     "FlowMapField": ("Provide a flow texture as a Local Field that GPU particles read with Sample Field; see Local Field.",
                      "流れのテクスチャを Local Field として提供し、GPU パーティクルが Sample Field で読みます。Local Field のページを参照してください。"),
     "BoolToFloat": ("Convert false to 0 and true to 1 for numeric inputs.", "false を 0、true を 1 に変換し、数値入力へ渡します。"),
-    "CpuParticleMeshPosition": ("Sample a mesh surface position (weighted by triangle area, or a specific Triangle index when >= 0). Connect a Procedural Model to the CPU Particle's Emitter Mesh input.", "メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。"),
-    "CpuParticleMeshNormal": ("Read the interpolated source-space normal at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。"),
-    "CpuParticleMeshUV": ("Read interpolated UV coordinates at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。"),
-    "CpuParticleMeshColor": ("Read the interpolated linear vertex color at the sampled mesh surface point. This does not sample a texture.", "メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャの色は読み取りません。"),
-    "CpuParticleMeshVertexPosition": ("Sample a mesh vertex position (random when Vertex < 0, or a specific Vertex index when >= 0) from the connected Emitter Mesh.", "接続した Emitter Mesh の頂点位置を取得します（Vertex 入力が -1 ならランダム、0 以上なら指定頂点番号）。"),
-    "CpuParticleMeshVertexNormal": ("Read the source-space vertex normal at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の法線を読み取ります。"),
-    "CpuParticleMeshVertexUV": ("Read the vertex UV coordinates at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の UV 座標を読み取ります。"),
-    "CpuParticleMeshVertexColor": ("Read the linear vertex color at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の線形空間頂点色を読み取ります。"),
-    "CpuParticleMeshVertexCount": ("Return the vertex count of the connected Emitter Mesh (0 when unconnected).", "接続した Emitter Mesh の頂点数を返します（未接続時は 0）。"),
-    "CpuParticleMeshTriangleCount": ("Return the triangle count of the connected Emitter Mesh (0 when unconnected).", "接続した Emitter Mesh の三角形数を返します（未接続時は 0）。"),
+    "PointSetSample": ("Pick a place in a Point Set for each particle and output it as a Location. Surface picks a triangle by area; Vertex picks a vertex; Index >= 0 picks that one. The same Random stream gives the same place in Spawn and Update.", "パーティクルごとに Point Set の中の場所を選び、Location として出力します。表面は三角形を面積で、頂点は頂点を選びます。インデックスが 0 以上ならその要素を選びます。乱数の系列が同じなら、生成と更新で同じ場所になります。"),
+    "PointSetRead": ("Read Position, Normal, UV0 and Color (Tangent and UV1 under advanced) at a Location, blended from a triangle's corners. Positions are in the model's own space.", "Location にある位置・法線・UV0・色（接線と UV1 は詳細の中）を読みます。三角形の上では角の値を混ぜます。位置はモデル自身の空間です。"),
+    "PointSetInfo": ("Return the number of points (vertices) and triangles in a Point Set.", "Point Set の点（頂点）の数と三角形の数を返します。"),
+    "PointSetOutput": ("Name a Point Set made from the connected Procedural Model. The Effect Graph uses it by this name.", "つないだ Procedural Model から作る Point Set に名前を付けます。Effect Graph はこの名前で使います。"),
     "ColorToVector4": ("Represent the RGBA lanes as a Vector4.", "RGBA の各成分を Vector4 として扱います。"),
     "Vector4ToColor": ("Represent the four lanes as RGBA.", "4 成分を RGBA として扱います。"),
     "ComposeVector4": ("Assemble four scalar inputs into a Vector4.", "4 個のスカラー入力を Vector4 に組み立てます。"),

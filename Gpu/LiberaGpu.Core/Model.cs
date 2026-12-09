@@ -27,7 +27,13 @@ public enum GpuOp
     // program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness].
     // SceneDepth: ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field).
     // SceneCollide: inputs position, velocity, (radius, bounce, friction); ComponentIndex 0 position, 1 velocity, 2 hit.
-    SceneDepth = 55, SceneCollide = 56
+    SceneDepth = 55, SceneCollide = 56,
+    // Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name.
+    // PointSetSample: input index (< 0 random, from the particle's Seed); ComponentIndex 0 vertex, 1 surface;
+    //   Value = [random stream]; the result is a Float4 Location (set * 4 + domain, index, u, v), as on the CPU.
+    // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color).
+    // PointSetCount: no input; ComponentIndex 0 points, 1 triangles.
+    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
@@ -59,6 +65,12 @@ public sealed record GpuProgram
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? WorldFields { get; init; }
+    /// <summary>
+    /// The scope's Point Set table (Attribute Graph order), set when the effect is compiled: Point Set
+    /// reads lower to an index in it. Null while authoring.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? PointSets { get; init; }
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
 }

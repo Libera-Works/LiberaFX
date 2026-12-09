@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c42",
+  "namespace": "LiberaFx",
+  "kind": "PointSetTopology",
+  "name": "Topology Points",
+  "displayNameKey": "PointSet.Node.Topology",
+  "descriptionKey": "PointSet.Help.Topology",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "topology",
+      "name": "Topology",
+      "displayNameKey": "PointSet.Topology",
+      "type": "string",
+      "defaultValue": ""
+    }
+  ]
+}

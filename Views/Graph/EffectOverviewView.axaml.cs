@@ -8,8 +8,8 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
-// The document root (ui: no graph tabs): cards for World Field, World Topology and
-// the Effect Graph with its Local Field. "Edit Graph" enters a card's graph; the
+// The document root (ui: no graph tabs): cards for World Field, World Topology, the
+// Attribute Graph and the Effect Graph with its Local Field. "Edit Graph" enters a card's graph; the
 // breadcrumb's document crumb comes back here.
 public partial class EffectOverviewView : UserControl
 {
@@ -56,11 +56,13 @@ public partial class EffectOverviewView : UserControl
         TitleText.Text = _graph.DocumentName;
         WorldFieldSummary.Text = text.Get("Layers.FieldCount", _graph.WorldFieldCount);
         WorldTopologySummary.Text = text.Get("Layers.TopologyCount", _graph.WorldTopologyCount);
+        AttributeSummary.Text = text.Get("Layers.PointSetCount", _graph.PointSetCount);
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
         LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
         // Opening World Field / World Topology for the first time adds the layer: an edit.
         EditWorldField.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field);
         EditWorldTopology.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology);
+        EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
     }
 
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
@@ -78,6 +80,7 @@ public partial class EffectOverviewView : UserControl
         if (ReferenceEquals(sender, LocalFieldCard)) { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
         var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology
+            : ReferenceEquals(sender, AttributeCard) ? GraphLayer.Attribute
             : ReferenceEquals(sender, EffectCard) ? GraphLayer.Effect : (GraphLayer?)null;
         if (layer is { } target) _graph.RunAuthoringAction(() => _graph.EnterLayer(target));
     }

@@ -1,0 +1,118 @@
+extends SceneTree
+
+# Engine Mesh Point Sets (#103), as Unreal's Libera.Runtime.PointSetEngineMesh: the CpuMeshSurface sample
+# and the GPU Point Set fixture with their sphere replaced by the Engine Mesh "/Engine/BasicShapes/Cube.Cube",
+# bound here to a 1 m BoxMesh. Every CPU and GPU particle starts on a face of the cube.
+# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy engine-mesh.lfxp, engine-mesh.system.txt
+# and gpu-engine-mesh.lfxp next to this script. Needs a real RenderingDevice (not headless).
+
+const IDENTITY = "/Engine/BasicShapes/Cube.Cube"
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func spawn(path: String, gpu: bool) -> Variant:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if not check(not bytes.is_empty(), "Fixture exists: " + path):
+		return null
+	if gpu:
+		bytes[24] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	if not check(player.set_mesh_binding(IDENTITY, box) == 0, "Bind the cube"):
+		return null
+	if not check(player.play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
+		return null
+	return player
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 1, 10)
+	camera.make_current()
+
+	# Unbound: play refuses.
+	var unbound: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(unbound)
+	if not check(unbound.play_package(FileAccess.get_file_as_bytes("res://engine-mesh.lfxp")) != 0, "Play without the binding fails"):
+		return
+	unbound.queue_free()
+
+	var cpu: Variant = spawn("res://engine-mesh.lfxp", false)
+	if cpu == null:
+		return
+	if not check(cpu.advance(0.0) == 0, "Advance"):
+		return
+	var system := FileAccess.get_file_as_string("res://engine-mesh.system.txt").strip_edges()
+	var values: PackedFloat64Array = cpu.call("_test_read_cpu_particles", system)
+	var count := values.size() / 10
+	var on_face := 0
+	var top := 0
+	var bottom := 0
+	for i in count:
+		var p := Vector3(values[i * 10 + 1], values[i * 10 + 2], values[i * 10 + 3])
+		var extent := maxf(absf(p.x), maxf(absf(p.y), absf(p.z)))
+		if extent > 0.49 and extent < 0.6:
+			on_face += 1
+		if p.y > 0.4:
+			top += 1
+		if p.y < -0.4:
+			bottom += 1
+	print("OBS: CPU ", count, " particles, ", on_face, " on a face, ", top, " top, ", bottom, " bottom")
+	if not check(count == 256 and on_face == count and top > 0 and bottom > 0, "Every CPU particle starts on a face of the cube"):
+		return
+	cpu.stop()
+
+	var gpu: Variant = spawn("res://gpu-engine-mesh.lfxp", true)
+	if gpu == null:
+		return
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 500:
+		await process_frame
+	var read: Dictionary = gpu.call("_test_read_gpu_particles", 0)
+	if not check(read.get("result", -1) == 0, "GPU particle readback: " + str(read.get("error", ""))):
+		return
+	var state: PackedFloat32Array = read["state"]
+	var state_bytes := state.to_byte_array()
+	var alive := 0
+	var gpu_on_face := 0
+	var axis_normal := 0
+	var twelve := 0
+	for index in int(read["capacity"]):
+		if state_bytes.decode_u32(index * 80 + 68) == 0:
+			continue
+		alive += 1
+		var base := index * 20
+		var extent := maxf(absf(state[base]), maxf(absf(state[base + 1]), absf(state[base + 2])))
+		if extent > 0.499 and extent < 0.501:
+			gpu_on_face += 1
+		var normal := Vector3(state[base + 8], state[base + 9], state[base + 10])
+		if absf(maxf(absf(normal.x), maxf(absf(normal.y), absf(normal.z))) - 1.0) < 1e-3 and absf(normal.length() - 1.0) < 1e-3:
+			axis_normal += 1
+		if state[base + 11] == 12:
+			twelve += 1
+		if alive == 1:
+			print("OBS: GPU particle ", Vector3(state[base], state[base + 1], state[base + 2]), ", normal ", normal, ", triangles ", state[base + 11])
+	print("OBS: GPU alive ", alive, ", on a face ", gpu_on_face, ", axis normals ", axis_normal, ", 12 triangles ", twelve)
+	if not check(alive == 64 and gpu_on_face == 64 and axis_normal == 64 and twelve == 64, "Every GPU particle starts on the cube"):
+		return
+	gpu.stop()
+	print("PASS: Godot Engine Mesh Point Sets match Unreal")
+	quit(0)
+
+
+func check(condition: bool, label: String) -> bool:
+	if not condition:
+		push_error(label)
+		quit(1)
+	return condition

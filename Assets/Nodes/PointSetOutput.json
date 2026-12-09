@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c40",
+  "namespace": "LiberaFx",
+  "kind": "PointSetOutput",
+  "name": "Point Set Output",
+  "displayNameKey": "PointSet.Node.Output",
+  "descriptionKey": "PointSet.Help.Output",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "PointSetOutput",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "model",
+      "name": "Source",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Source"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "name",
+      "name": "Point Set name",
+      "displayNameKey": "PointSet.Name",
+      "type": "string",
+      "defaultValue": "Mesh"
+    }
+  ]
+}

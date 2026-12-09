@@ -5,6 +5,7 @@
 #include "liberafx/LbCustomNodePolicy.h"
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
+#include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <cstddef>
 #include <cstdint>
@@ -228,6 +229,29 @@ public:
     // holds now (the Field must remember), in capture order. id = capture
     // order, effect-space position, white, size 1; timings.age = time since
     // captured. Same paging as cpuParticleRead (written < capacity ends).
+    // #103 Engine Mesh Point Sets. pointSetMeshIdentities lists the asset identities this
+    // package's Point Sets need (every scope, first use order, no duplicates). The engine
+    // supplies each mesh with setPointSetMesh, in host space (the mesh's own units and axes;
+    // the coordinate basis converts it to effect space), between steps: vertices as LiberaProceduralModelVertex (position, normal, tangent, uv, uv2,
+    // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
+    // next step of every scope.
+    std::vector<std::string> pointSetMeshIdentities() const;
+    Result setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
+        const std::uint32_t* indices, std::uint32_t indexCount) noexcept;
+    // #103 phase 5, Skeletal Mesh Point Sets (GPU and CPU read them the same way). pointSetSkinnedMeshIdentities
+    // lists the identities above that are skeletal meshes. After setPointSetMesh (the reference pose), the engine
+    // gives the skin once: four bone indices and weights per vertex (bones index the pose matrices). Then before
+    // each step it gives the pose: boneCount row-major 3x4 matrices, reference pose to the current pose, in host
+    // space (the coordinate basis converts them). A new mesh clears the skin. boneNames (optional, for bone groups
+    // in Point Set Weight): boneCount UTF-8 names, each ending in '\0', boneNamesBytes in all.
+    std::vector<std::string> pointSetSkinnedMeshIdentities() const;
+    Result setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights, std::uint32_t vertexCount,
+        std::uint32_t boneCount, const char* boneNames = nullptr, std::uint32_t boneNamesBytes = 0) noexcept;
+    Result setPointSetMeshPose(const char* identity, const float* matrices, std::uint32_t boneCount) noexcept;
+    // Morphs (blend shapes / morph targets) of a mesh above: once, morphCount blocks of vertexCount * 6 floats
+    // (position delta, normal delta; host space), then a weight a morph whenever they change (usually each frame).
+    Result setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount, std::uint32_t morphCount) noexcept;
+    Result setPointSetMeshMorphWeights(const char* identity, const float* weights, std::uint32_t morphCount) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack

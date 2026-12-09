@@ -63,6 +63,9 @@ public static class TopologyLayer
         double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1,
         int Field = -1, double CenterX = 0, double CenterY = 0, double CenterZ = 0, bool Gpu = false)
     {
+        // Point Set topology (#103): the index of a Point Set in the effect's Attribute Graph table, whose points
+        // are the topology's points (System is empty then); -1 for particles and Fields.
+        public int PointSet { get; init; } = -1;
         // Neighbour rules (spatial, shortestPath, propagation) and Filter; zero for the other rules.
         public double Radius { get; init; }
         public int MaxNeighbors { get; init; }
@@ -276,15 +279,17 @@ public static class TopologyLayer
     {
         root = HoistParticleTopologies(HoistParticleRibbons(root));
         var topologies = Resolve(root);
-        if (topologies.Count == 0) return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty);
-        return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root));
+        if (topologies.Count == 0)
+            return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty, LiberaFx.Services.Compilation.PointSetTable.Empty);
+        return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root),
+            LiberaFx.Services.Compilation.PointSetTable.Extract(root));
     }
 
     private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<Route>> topologies,
-        LiberaFx.Services.Compilation.WorldFieldTable fields)
+        LiberaFx.Services.Compilation.WorldFieldTable fields, LiberaFx.Services.Compilation.PointSetTable pointSets)
     {
         var nodes = scope.Nodes.Select(node => node.ChildGraph is { } child && !GraphLayers.IsLayer(node.Kind)
-            ? node with { ChildGraph = LowerScope(child, topologies, fields) } : node).ToList();
+            ? node with { ChildGraph = LowerScope(child, topologies, fields, pointSets) } : node).ToList();
         var added = new List<GraphConnectionSnapshot>();
         foreach (var draw in nodes.Where(node => node.Kind == DrawKind).ToArray())
         {
@@ -299,7 +304,7 @@ public static class TopologyLayer
             for (var branch = 0; branch < routes.Count; branch++)
             {
                 var copy = branch == 0 ? draw : draw with { Id = BranchId(draw.Id, branch) };
-                var lowered = LowerBranch(nodes, copy, name, routes[branch], fields, added);
+                var lowered = LowerBranch(nodes, copy, name, routes[branch], fields, pointSets, added);
                 if (branch == 0) nodes[index] = lowered;
                 else
                 {
@@ -321,14 +326,34 @@ public static class TopologyLayer
 
     // One branch of a named topology on one Ribbon Draw: the lowered draw (and a wire for point lists).
     private static GraphNodeSnapshot LowerBranch(IReadOnlyList<GraphNodeSnapshot> nodes, GraphNodeSnapshot draw, string name, Route route,
-        LiberaFx.Services.Compilation.WorldFieldTable fields, List<GraphConnectionSnapshot> added)
+        LiberaFx.Services.Compilation.WorldFieldTable fields, LiberaFx.Services.Compilation.PointSetTable pointSets,
+        List<GraphConnectionSnapshot> added)
     {
         var sourceName = route.SourceName;
         var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
             Text(node, ProducerParameter) == sourceName).ToArray();
         var fieldIndex = fields.Find(sourceName);
+        var pointSetIndex = pointSets.IndexOf(sourceName);
         var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
         ParticleRoute Filtered(ParticleRoute particle) => particle with { FilterLength = route.FilterLength };
+        if (producers.Length == 0 && fieldIndex >= 0 && pointSetIndex >= 0)
+            throw new InvalidDataException($"Topology '{name}' uses Source '{sourceName}', which names both a Field and a Point Set. Rename one of them.");
+        if (producers.Length == 0 && pointSetIndex >= 0)
+        {
+            // #103: the Point Set topology — the set's points as of the last step, in the set's own space.
+            if (route.Rule is not { } setRule)
+                throw new InvalidDataException($"Topology '{name}' uses Point Set '{sourceName}': put a Chain, Spatial (or another topology rule) between its Source and Output.");
+            var set = pointSets.Sets[pointSetIndex];
+            var points = LIBERA_TOPOLOGY_MAX;
+            if (set.ParticleSystem is { } systemName)
+            {
+                var system = nodes.FirstOrDefault(node => IsParticleProducer(node.Kind) && node.Name == systemName);
+                if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);
+            }
+            var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex };
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Filtered(setRoute).Encode())));
+            return draw with { Parameters = rest };
+        }
         if (producers.Length == 0 && fieldIndex >= 0)
         {
             // W4: the Field topology — what a remembering Field captured.
@@ -354,7 +379,7 @@ public static class TopologyLayer
         }
         if (producers.Length != 1)
             throw new InvalidDataException(producers.Length == 0
-                ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU / GPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
+                ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History, CPU / GPU particle system next to Ribbon Draw '{draw.Name}', Field or Point Set has that Source name."
                 : $"More than one point source is named '{sourceName}'.");
         var producer = producers[0];
         if (IsGpuParticleProducer(producer.Kind))
@@ -383,6 +408,31 @@ public static class TopologyLayer
         }
         // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.
         return draw with { Parameters = rest.Count == 0 ? null : rest };
+    }
+
+    /// <summary>
+    /// #103 Topology Points: the rule a Point Set built from topology <paramref name="topology"/> runs in Core, with the
+    /// same Source lookup as a Ribbon Draw at the root (CPU particles, a remembering Field or another Point Set).
+    /// </summary>
+    public static ParticleRoute PointSetRoute(GraphSnapshot root, string topology, string pointSet,
+        LiberaFx.Services.Compilation.PointSetTable pointSets)
+    {
+        root = HoistParticleTopologies(HoistParticleRibbons(root));
+        if (!Resolve(root).TryGetValue(topology, out var routes))
+            throw new InvalidDataException($"Point Set '{pointSet}' uses topology '{topology}', which is not in this effect's Topology graph.");
+        if (routes.Count != 1)
+            throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' merges {routes.Count} branches. Topology Points take one branch.");
+        var fields = GraphLayers.Find(root, GraphLayer.Field) is null
+            ? LiberaFx.Services.Compilation.WorldFieldTable.Empty : LiberaFx.Services.Compilation.WorldFieldTable.Extract(root);
+        var definition = GraphNodeDefinition.Find(DrawKind)!;
+        var draw = new GraphNodeSnapshot(Guid.Empty, DrawKind, pointSet, 0, 0, definition.PortType, definition.PortCategory, Parameters: []);
+        var lowered = LowerBranch(root.Nodes.ToList(), draw, topology, routes[0], fields, pointSets, []);
+        var route = ParticleRoute.Decode(lowered)
+            ?? throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' draws a Ribbon Point List or Point History. Topology Points need particles, a Field or a Point Set as the Source.");
+        if (route.Gpu) throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' is built by GPU particles. Topology Points read CPU particles, a Field or a Point Set.");
+        if (route.PointSet >= 0 && pointSets.Sets[route.PointSet].Name == pointSet)
+            throw new InvalidDataException($"Point Set '{pointSet}' is built from its own topology.");
+        return route;
     }
 
     /// <summary>GPU neighbour rules search every particle slot: their systems hold at most this many particles.</summary>

@@ -13,6 +13,8 @@ public sealed record VfxCompileOptions
     public IReadOnlySet<Guid>? HiddenPreviewNodeIds { get; init; }
     // World Field (#82 W2): the document's World Field graph, read before layers are stripped.
     public WorldFieldTable? WorldFields { get; init; }
+    // The Attribute Graph's Point Sets, which CPU particles read by name.
+    public PointSetTable? PointSets { get; init; }
     public static VfxCompileOptions Distribution { get; } = new();
     public static VfxCompileOptions LiveTransfer { get; } = new() { IncludePreviewDebugDraw = true };
 }

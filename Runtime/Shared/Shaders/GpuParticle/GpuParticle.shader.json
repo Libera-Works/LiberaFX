@@ -8,7 +8,7 @@
   "version": 1,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
-  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl" ],
+  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Custom attributes: Instructions[3].y words per particle.
@@ -18,7 +18,8 @@
     // Fluid 3D volume fields (docs/design/fluid-3d.md §6.1): the one Fluid3D producer's Published
     // buffer, two float4 per cell: [i] = effect-axis velocity xyz, density w; [cells + i] = temperature, smoke, water.
     { "name": "VolumeFields", "kind": "rwBuffer", "type": "float4" },
-    // World Fields (W6-1): the packed bindings of world_field::pack (Runtime/Core/LbWorldField.h).
+    // World Fields (W6-1): the packed bindings of world_field::pack (Runtime/Core/LbWorldField.h),
+    // then the scope's Point Sets (point_set::packGpu, header word 26).
     { "name": "WorldFieldData", "kind": "rwBuffer", "type": "uint" },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },

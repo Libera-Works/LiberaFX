@@ -1,0 +1,419 @@
+#include "liberafx/LbPointSet.h"
+#include "liberafx/LbProceduralModel.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <new>
+
+namespace liberafx::point_set {
+namespace {
+constexpr std::uint32_t kWidths[] = {3, 3, 4, 2, 2, 4};
+constexpr const char* kNames[] = {"Position", "Normal", "Tangent", "UV0", "UV1", "Color"};
+constexpr std::uint32_t kMaxPoints = 1000000, kMaxIndices = 6000000;
+
+auto unit(double* value) noexcept -> bool {
+    const auto length = std::hypot(value[0], value[1], value[2]);
+    if (!(length > 0) || !std::isfinite(length)) return false;
+    for (auto lane = 0u; lane < 3; ++lane) value[lane] /= length;
+    return true;
+}
+auto inUnit(double value) noexcept { return std::isfinite(value) && value >= 0 && value < 1; }
+}
+
+auto builtInWidth(Attribute attribute) noexcept -> std::uint32_t {
+    const auto index = static_cast<std::uint32_t>(attribute);
+    return index < static_cast<std::uint32_t>(Attribute::BuiltInCount) ? kWidths[index] : 0;
+}
+
+auto findBuiltIn(const char* name, Attribute& attribute) noexcept -> bool {
+    if (!name) return false;
+    for (auto index = 0u; index < static_cast<std::uint32_t>(Attribute::BuiltInCount); ++index)
+        if (std::strcmp(name, kNames[index]) == 0) { attribute = static_cast<Attribute>(index); return true; }
+    return false;
+}
+
+void encode(const Location& location, double* lanes) noexcept {
+    lanes[0] = static_cast<double>(location.set) * 4 + static_cast<double>(location.domain);
+    lanes[1] = location.index;
+    lanes[2] = location.u;
+    lanes[3] = location.v;
+}
+
+auto decode(const double* lanes, Location& location) noexcept -> Result {
+    for (auto lane = 0u; lane < 4; ++lane) if (!std::isfinite(lanes[lane])) return Result::NonFinite;
+    if (lanes[0] < 0 || lanes[0] > 4.0 * UINT32_MAX || lanes[1] < 0 || lanes[1] > UINT32_MAX ||
+        lanes[0] != std::floor(lanes[0]) || lanes[1] != std::floor(lanes[1])) return Result::InvalidArgument;
+    const auto packed = static_cast<std::uint64_t>(lanes[0]);
+    if (packed % 4 >= kDomainCount) return Result::InvalidArgument;
+    location.set = static_cast<std::uint32_t>(packed / 4);
+    location.domain = static_cast<Domain>(packed % 4);
+    location.index = static_cast<std::uint32_t>(lanes[1]);
+    location.u = static_cast<float>(lanes[2]);
+    location.v = static_cast<float>(lanes[3]);
+    return Result::Ok;
+}
+
+auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noexcept -> Result {
+    // A point cloud has no indices; an empty set (no points yet, e.g. particles) is valid too.
+    if ((!view.vertices && view.vertexCount) || (!view.indices && view.indexCount) || view.vertexCount > kMaxPoints ||
+        (view.vertexCount == 0 && view.indexCount) || view.indexCount % 3 != 0 || view.indexCount > kMaxIndices)
+        return Result::InvalidArgument;
+    try {
+        auto candidate = std::make_shared<Geometry>();
+        candidate->points = view.vertexCount;
+        candidate->lines = lines;
+        candidate->columns.resize(static_cast<std::size_t>(Attribute::BuiltInCount));
+        for (auto column = 0u; column < candidate->columns.size(); ++column) {
+            candidate->columns[column].width = kWidths[column];
+            candidate->columns[column].values.resize(std::size_t{kWidths[column]} * view.vertexCount);
+        }
+        for (auto i = 0u; i < view.vertexCount; ++i) {
+            const auto& vertex = view.vertices[i];
+            const float position[3] = {vertex.position[0] - view.pivot[0], vertex.position[1] - view.pivot[1],
+                vertex.position[2] - view.pivot[2]};
+            const float* sources[] = {position, vertex.normal, vertex.tangent, vertex.uv, vertex.uv2, vertex.color};
+            for (auto column = 0u; column < candidate->columns.size(); ++column)
+                for (auto lane = 0u; lane < kWidths[column]; ++lane) {
+                    const auto value = sources[column][lane];
+                    if (!std::isfinite(value)) return Result::NonFinite;
+                    candidate->columns[column].values[std::size_t{i} * kWidths[column] + lane] = value;
+                }
+        }
+        const auto& positions = candidate->columns[0].values;
+        candidate->triangles.reserve(view.indexCount / 3);
+        candidate->areaEnd.reserve(view.indexCount / 3);
+        for (auto i = 0u; i < view.indexCount; i += 3) {
+            const auto triangle = std::array<std::uint32_t, 3>{view.indices[i], view.indices[i + 1], view.indices[i + 2]};
+            if (triangle[0] >= view.vertexCount || triangle[1] >= view.vertexCount || triangle[2] >= view.vertexCount)
+                return Result::InvalidArgument;
+            if (lines && triangle[1] != triangle[2]) return Result::InvalidArgument;
+            double ab[3], ac[3];
+            for (auto lane = 0u; lane < 3; ++lane) {
+                ab[lane] = double(positions[triangle[1] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+                ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+            }
+            const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
+            candidate->area += lines ? std::hypot(ab[0], ab[1], ab[2]) : .5 * std::hypot(normal[0], normal[1], normal[2]);
+            if (!std::isfinite(candidate->area)) return Result::NonFinite;
+            candidate->triangles.push_back(triangle);
+            candidate->areaEnd.push_back(candidate->area);
+        }
+        geometry_ = std::move(candidate);
+        pose_.reset();
+        morphWeights_.reset();
+        weights_.reset();
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
+    const auto& g = *geometry_;
+    const auto bones = weighting.attribute == kBoneWeight;
+    if ((!bones && (weighting.attribute >= g.columns.size() || weighting.lane >= g.columns[weighting.attribute].width)) ||
+        (bones && weighting.bones.empty()) ||
+        !std::isfinite(weighting.low) || !std::isfinite(weighting.high) || weighting.high < weighting.low)
+        return Result::InvalidArgument;
+    // Bone groups need the skin and its names; until the engine gives them the set picks unweighted.
+    if (bones && (!skinned() || g.boneNames.size() != g.boneCount)) { weights_.reset(); return Result::Ok; }
+    try {
+        auto weights = std::make_shared<Weights>();
+        std::vector<char> grouped;
+        if (bones) {
+            grouped.resize(g.boneCount);
+            for (auto bone = std::size_t{}; bone < g.boneCount; ++bone)
+                for (const auto& pattern : weighting.bones) {
+                    const auto& name = g.boneNames[bone];
+                    const auto prefix = !pattern.empty() && pattern.back() == '*';
+                    if (prefix ? name.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1) == 0 &&
+                                     name.size() >= pattern.size() - 1
+                               : name == pattern) { grouped[bone] = 1; break; }
+                }
+        }
+        const auto* column = bones ? nullptr : &g.columns[weighting.attribute];
+        std::vector<double> point(g.points);
+        for (auto i = std::size_t{}; i < g.points; ++i) {
+            double value = 0;
+            if (bones)
+                for (auto lane = 0u; lane < 4; ++lane)
+                    value += grouped[g.bones[i * 4 + lane]] ? g.weights[i * 4 + lane] : 0.0f;
+            else value = column->values[i * column->width + weighting.lane];
+            point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
+                                                       : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
+            weights->points += point[i];
+            weights->pointEnd.push_back(weights->points);
+        }
+        weights->primitiveEnd.reserve(g.triangles.size());
+        for (auto t = std::size_t{}; t < g.triangles.size(); ++t) {
+            const auto& triangle = g.triangles[t];
+            const auto area = g.areaEnd[t] - (t ? g.areaEnd[t - 1] : 0.0);
+            // A segment (a, b, b) weighs its two ends equally.
+            const auto mean = g.lines ? (point[triangle[0]] + point[triangle[1]]) / 2
+                                      : (point[triangle[0]] + point[triangle[1]] + point[triangle[2]]) / 3;
+            weights->primitives += area * mean;
+            weights->primitiveEnd.push_back(weights->primitives);
+        }
+        weights_ = std::move(weights);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::shareWeights(const PointSet& other) noexcept -> bool {
+    if (other.geometry_ != geometry_ || !other.weights_) return false;
+    weights_ = other.weights_;
+    return true;
+}
+
+auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::uint32_t boneCount,
+    const std::vector<std::string>& names) noexcept -> Result {
+    const auto points = geometry_->points;
+    if (boneCount == 0 || boneCount > kMaxSkinBones || (points && (!bones || !weights)) || geometry_->lines ||
+        (!names.empty() && names.size() != boneCount))
+        return Result::InvalidArgument;
+    try {
+        auto candidate = std::make_shared<Geometry>(*geometry_);
+        candidate->boneCount = boneCount;
+        candidate->boneNames = names;
+        candidate->bones.assign(bones, bones + std::size_t{points} * 4);
+        candidate->weights.resize(std::size_t{points} * 4);
+        for (auto point = std::size_t{}; point < points; ++point) {
+            auto total = 0.0;
+            for (auto lane = 0u; lane < 4; ++lane) {
+                const auto weight = weights[point * 4 + lane];
+                if (!std::isfinite(weight) || weight < 0 || bones[point * 4 + lane] >= boneCount) return Result::InvalidArgument;
+                total += weight;
+            }
+            for (auto lane = 0u; lane < 4; ++lane)
+                candidate->weights[point * 4 + lane] = total > 0 ? static_cast<float>(weights[point * 4 + lane] / total) : 0.0f;
+        }
+        auto identity = std::make_shared<std::vector<float>>(std::size_t{boneCount} * 12, 0.0f);
+        for (auto bone = std::size_t{}; bone < boneCount; ++bone)
+            for (auto row = 0u; row < 3; ++row) (*identity)[bone * 12 + row * 4 + row] = 1;
+        geometry_ = std::move(candidate);
+        pose_ = std::move(identity);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::setMorphs(const float* deltas, std::uint32_t morphCount) noexcept -> Result {
+    const auto points = std::size_t{geometry_->points};
+    if (morphCount == 0 || morphCount > kMaxMorphs || (points && !deltas) || geometry_->lines ||
+        points * morphCount * 6 > std::size_t{64} * 1024 * 1024) return Result::InvalidArgument;
+    for (auto i = std::size_t{}; i < points * morphCount * 6; ++i)
+        if (!std::isfinite(deltas[i])) return Result::NonFinite;
+    try {
+        auto candidate = std::make_shared<Geometry>(*geometry_);
+        candidate->morphCount = morphCount;
+        candidate->morphs.assign(deltas, deltas + points * morphCount * 6);
+        geometry_ = std::move(candidate);
+        morphWeights_ = std::make_shared<const std::vector<float>>(morphCount, 0.0f);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::setMorphWeights(const float* weights, std::uint32_t morphCount) noexcept -> Result {
+    if (geometry_->morphCount == 0 || morphCount != geometry_->morphCount || !weights) return Result::InvalidArgument;
+    for (auto i = 0u; i < morphCount; ++i)
+        if (!std::isfinite(weights[i])) return Result::NonFinite;
+    try {
+        morphWeights_ = std::make_shared<const std::vector<float>>(weights, weights + morphCount);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::setPose(const float* matrices, std::uint32_t boneCount) noexcept -> Result {
+    if (!skinned() || boneCount != geometry_->boneCount || !matrices) return Result::InvalidArgument;
+    for (auto i = std::size_t{}; i < std::size_t{boneCount} * 12; ++i)
+        if (!std::isfinite(matrices[i])) return Result::NonFinite;
+    try {
+        pose_ = std::make_shared<const std::vector<float>>(matrices, matrices + std::size_t{boneCount} * 12);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+// One point's attribute, skinned when the set is (Position as a point, Normal and Tangent as directions).
+void PointSet::corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept {
+    const auto& column = geometry_->columns[attribute];
+    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = column.values[std::size_t{point} * column.width + lane];
+    // Morphs first (rest space): Position and Normal move by sum(weight * delta).
+    if (geometry_->morphCount && morphWeights_ && attribute <= static_cast<std::uint32_t>(Attribute::Normal)) {
+        const auto points = std::size_t{geometry_->points};
+        for (auto morph = std::size_t{}; morph < geometry_->morphCount; ++morph) {
+            const auto weight = (*morphWeights_)[morph];
+            if (weight == 0) continue;
+            const auto* delta = geometry_->morphs.data() + (morph * points + point) * 6 + attribute * 3;
+            for (auto lane = 0u; lane < 3; ++lane) value[lane] += weight * delta[lane];
+        }
+    }
+    if (!skinned() || attribute > static_cast<std::uint32_t>(Attribute::Tangent) || !pose_) return;
+    const auto w = attribute == 0 ? 1.0 : 0.0; // positions translate, directions do not
+    double out[3] = {};
+    auto any = false;
+    for (auto lane = 0u; lane < 4; ++lane) {
+        const auto weight = geometry_->weights[std::size_t{point} * 4 + lane];
+        if (weight == 0) continue;
+        any = true;
+        const auto* m = pose_->data() + std::size_t{geometry_->bones[std::size_t{point} * 4 + lane]} * 12;
+        for (auto row = 0u; row < 3; ++row)
+            out[row] += weight * (m[row * 4] * value[0] + m[row * 4 + 1] * value[1] + m[row * 4 + 2] * value[2] + m[row * 4 + 3] * w);
+    }
+    if (any) std::copy_n(out, 3, value);
+}
+
+auto PointSet::count(Domain domain) const noexcept -> std::uint32_t {
+    return domain == Domain::Point ? geometry_->points : static_cast<std::uint32_t>(geometry_->triangles.size());
+}
+
+auto PointSet::width(std::uint32_t attribute) const noexcept -> std::uint32_t {
+    return attribute < geometry_->columns.size() ? geometry_->columns[attribute].width : 0;
+}
+
+auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0, double r1, double r2,
+    Location& output) const noexcept -> Result {
+    if (!inUnit(r0) || !inUnit(r1) || !inUnit(r2) || std::isnan(index)) return Result::InvalidArgument;
+    const auto total = count(domain);
+    auto result = Location{set, domain, 0, 0, 0};
+    // An empty domain gives the empty location, which reads as zeros (dynamic sets start empty).
+    if (total == 0) { output = result; return Result::Ok; }
+    const auto picked = std::isfinite(index) && index >= 0;
+    // Zero-weight elements have empty intervals, so upper_bound never lands on one.
+    auto pick = [r0](const std::vector<double>& ends, double sum) {
+        const auto target = std::min(r0 * sum, std::nextafter(sum, 0.0));
+        return static_cast<std::uint32_t>(std::upper_bound(ends.begin(), ends.end(), target) - ends.begin());
+    };
+    if (domain == Domain::Point) {
+        if (picked) result.index = static_cast<std::uint32_t>(std::fmod(std::floor(index), total));
+        else if (weights_ && weights_->points > 0) result.index = pick(weights_->pointEnd, weights_->points);
+        else result.index = std::min(static_cast<std::uint32_t>(r0 * total), total - 1);
+    } else {
+        if (picked) result.index = static_cast<std::uint32_t>(std::fmod(std::floor(index), total));
+        else if (weights_ && weights_->primitives > 0) result.index = pick(weights_->primitiveEnd, weights_->primitives);
+        else {
+            const auto area = geometry_->area;
+            if (!(area > 0)) { output = result; return Result::Ok; }
+            result.index = pick(geometry_->areaEnd, area);
+        }
+        if (geometry_->lines) result.u = static_cast<float>(r1); // uniform along the segment
+        else {
+            const auto root = std::sqrt(r1);
+            result.u = static_cast<float>(root * (1 - r2));
+            result.v = static_cast<float>(root * r2);
+        }
+    }
+    output = result;
+    return Result::Ok;
+}
+
+auto PointSet::read(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
+    const auto& g = *geometry_;
+    if (!output || attribute >= g.columns.size()) return Result::InvalidArgument;
+    const auto width = g.columns[attribute].width;
+    // A location past the end reads zeros: a dynamic set may have shrunk since it was sampled.
+    if (location.index >= count(location.domain)) {
+        std::fill_n(output, width, 0.0);
+        return Result::Ok;
+    }
+    double value[4] = {};
+    if (location.domain == Domain::Point) corner(attribute, location.index, value);
+    else {
+        if (!std::isfinite(location.u) || !std::isfinite(location.v)) return Result::NonFinite;
+        const auto& triangle = g.triangles[location.index];
+        const double weights[3] = {1.0 - location.u - location.v, location.u, location.v};
+        for (auto c = 0u; c < 3; ++c) {
+            double lanes[4] = {};
+            corner(attribute, triangle[c], lanes);
+            for (auto lane = 0u; lane < width; ++lane) value[lane] += lanes[lane] * weights[c];
+        }
+    }
+    if (attribute == static_cast<std::uint32_t>(Attribute::Normal) && !unit(value)) {
+        // Points and segments have no geometric normal: +Y.
+        if (location.domain == Domain::Point || g.lines) { value[0] = 0; value[1] = 1; value[2] = 0; }
+        else {
+            const auto& triangle = g.triangles[location.index];
+            double pa[4] = {}, pb[4] = {}, pc[4] = {};
+            corner(0, triangle[0], pa);
+            corner(0, triangle[1], pb);
+            corner(0, triangle[2], pc);
+            double ab[3], ac[3];
+            for (auto lane = 0u; lane < 3; ++lane) { ab[lane] = pb[lane] - pa[lane]; ac[lane] = pc[lane] - pa[lane]; }
+            value[0] = ab[1] * ac[2] - ab[2] * ac[1];
+            value[1] = ab[2] * ac[0] - ab[0] * ac[2];
+            value[2] = ab[0] * ac[1] - ab[1] * ac[0];
+            if (!unit(value)) return Result::InvalidArgument;
+        }
+    }
+    std::copy_n(value, width, output);
+    return Result::Ok;
+}
+
+void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const {
+    auto bits = [](float value) { std::uint32_t word; std::memcpy(&word, &value, 4); return word; };
+    auto offset = [&] { return static_cast<std::uint32_t>(out.size() - block); };
+    const auto& g = *geometry_;
+    header[0] = g.points;
+    header[1] = static_cast<std::uint32_t>(g.triangles.size());
+    for (auto column = 0u; column < 6; ++column) {
+        header[2 + column] = offset();
+        for (const auto value : g.columns[column].values) out.push_back(bits(value));
+    }
+    header[8] = offset();
+    for (const auto& triangle : g.triangles) out.insert(out.end(), triangle.begin(), triangle.end());
+    header[9] = offset();
+    const auto heavy = weights_ && weights_->primitives > 0;
+    for (const auto end : heavy ? weights_->primitiveEnd : g.areaEnd) out.push_back(bits(static_cast<float>(end)));
+    header[10] = bits(static_cast<float>(heavy ? weights_->primitives : g.area));
+    header[11] = (g.lines ? 1u : 0u) | (skinned() ? 2u : 0u);
+    if (weights_ && weights_->points > 0) {
+        header[16] = offset();
+        for (const auto end : weights_->pointEnd) out.push_back(bits(static_cast<float>(end)));
+        header[17] = bits(static_cast<float>(weights_->points));
+    }
+    if (g.morphCount) {
+        header[18] = offset();
+        for (const auto delta : g.morphs) out.push_back(bits(delta));
+        header[19] = g.morphCount;
+        header[20] = offset();
+        out.resize(out.size() + g.morphCount);
+        writeGpuMorphWeights(out.data() + block + header[20]);
+    }
+    if (!skinned()) return;
+    header[12] = offset();
+    for (auto point = std::size_t{}; point < g.points; ++point) {
+        out.push_back(g.bones[point * 4] | std::uint32_t{g.bones[point * 4 + 1]} << 16);
+        out.push_back(g.bones[point * 4 + 2] | std::uint32_t{g.bones[point * 4 + 3]} << 16);
+    }
+    header[13] = offset();
+    for (const auto weight : g.weights) out.push_back(bits(weight));
+    header[14] = offset();
+    out.resize(out.size() + std::size_t{g.boneCount} * 12);
+    writeGpuPose(out.data() + block + header[14]);
+    header[15] = g.boneCount;
+}
+
+void PointSet::writeGpuMorphWeights(std::uint32_t* words) const noexcept {
+    if (!geometry_->morphCount || !morphWeights_) return;
+    std::memcpy(words, morphWeights_->data(), morphWeights_->size() * sizeof(float));
+}
+
+void PointSet::writeGpuPose(std::uint32_t* words) const noexcept {
+    if (!skinned() || !pose_) return;
+    std::memcpy(words, pose_->data(), pose_->size() * sizeof(float));
+}
+
+auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out) -> std::uint32_t {
+    const auto block = static_cast<std::uint32_t>(out.size());
+    out.resize(out.size() + 1 + kGpuSetWords * count);
+    out[block] = static_cast<std::uint32_t>(count);
+    for (auto index = std::size_t{}; index < count; ++index) {
+        std::uint32_t header[kGpuSetWords] = {};
+        if (sets[index]) sets[index]->appendGpu(out, block, header);
+        std::copy_n(header, kGpuSetWords, out.begin() + block + 1 + kGpuSetWords * index);
+    }
+    return block;
+}
+}

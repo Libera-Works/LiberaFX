@@ -388,10 +388,21 @@ namespace LiberaFx.Unity
                 {
                     // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
                     var selector = Word(bytes, at + 48);
-                    var vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
-                    if (aux >= 4096 || type != (vector ? 5u : 0u) || !(selector <= 4 || selector == 7 || selector == 10 ||
-                        selector == 13 || selector == 14 || selector >= 17 && selector <= 20))
+                    // 4, 7, 10, 14, 20 are Float3; 23 (#103 carried colour) is Float4.
+                    var vector = selector == 4 || selector == 7 || selector == 10 || selector == 14 || selector == 20;
+                    if (aux >= 4096 || type != (selector == 23 ? 6u : vector ? 5u : 0u) || !(selector <= 4 || selector == 7 || selector == 10 ||
+                        selector == 13 || selector == 14 || selector >= 17 && selector <= 20 || selector == 23))
                         throw new ArgumentException("Kernel " + id + ": invalid World Field instruction.");
+                }
+                else if (op >= 57 && op <= 59)
+                {
+                    // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
+                    var selector = Word(bytes, at + 48);
+                    var stream = BitConverter.Int32BitsToSingle((int)Word(bytes, at + 32));
+                    var valid = op == 57 ? aux < 64 && selector <= 1 && type == 6 && stream >= 0 && stream <= 1000
+                        : op == 58 ? aux == 0 && selector <= 5 && type == (selector <= 1 ? 5u : selector == 3 || selector == 4 ? 4u : 6u)
+                        : aux < 64 && selector <= 1 && type == 0;
+                    if (!valid) throw new ArgumentException("Kernel " + id + ": invalid Point Set instruction.");
                 }
                 else if (op == 55 || op == 56)
                 {

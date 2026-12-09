@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 336 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 328 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,8 +52,8 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (6)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (15)](#family-group-emitters)
-  - [CPU Particles (59)](#family-group-cpu-particles)
+  - [Emitters (8)](#family-group-emitters)
+  - [CPU Particles (57)](#family-group-cpu-particles)
   - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -62,6 +62,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (5)](#family-group-field)
   - [Flow (3)](#family-group-flow)
+  - [Point Sets (1)](#family-group-point-sets)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2439,102 +2440,6 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
 
-<span id="node-cpuparticlemeshcolor"></span>
-#### Mesh Surface Color
-
-`CpuParticleMeshColor` — Read the interpolated linear vertex color at the sampled mesh surface point. This does not sample a texture.
-
-- **Inputs:** Triangle `triangle`: `Float`
-- **Outputs:** Color `value`: `Color`
-- **Settings and defaults:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshnormal"></span>
-#### Mesh Surface Normal
-
-`CpuParticleMeshNormal` — Read the interpolated source-space normal at the sampled mesh surface point.
-
-- **Inputs:** Triangle `triangle`: `Float`
-- **Outputs:** Normal `value`: `FloatX3`
-- **Settings and defaults:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshposition"></span>
-#### Mesh Surface Position
-
-`CpuParticleMeshPosition` — Sample a mesh surface position (weighted by triangle area, or a specific Triangle index when >= 0). Connect a Procedural Model to the CPU Particle's Emitter Mesh input.
-
-- **Inputs:** Triangle `triangle`: `Float`
-- **Outputs:** Position `value`: `FloatX3`
-- **Settings and defaults:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshtrianglecount"></span>
-#### Mesh Triangle Count
-
-`CpuParticleMeshTriangleCount` — Return the triangle count of the connected Emitter Mesh (0 when unconnected).
-
-- **Inputs:** None
-- **Outputs:** Triangle Count `value`: `Float`
-
-<span id="node-cpuparticlemeshuv"></span>
-#### Mesh Surface UV
-
-`CpuParticleMeshUV` — Read interpolated UV coordinates at the sampled mesh surface point.
-
-- **Inputs:** Triangle `triangle`: `Float`
-- **Outputs:** UV `value`: `FloatX2`
-- **Settings and defaults:**
-  - Triangle `triangle` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexcolor"></span>
-#### Mesh Vertex Color
-
-`CpuParticleMeshVertexColor` — Read the linear vertex color at the sampled or specified Vertex index.
-
-- **Inputs:** Vertex `vertex`: `Float`
-- **Outputs:** Color `value`: `Color`
-- **Settings and defaults:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexcount"></span>
-#### Mesh Vertex Count
-
-`CpuParticleMeshVertexCount` — Return the vertex count of the connected Emitter Mesh (0 when unconnected).
-
-- **Inputs:** None
-- **Outputs:** Vertex Count `value`: `Float`
-
-<span id="node-cpuparticlemeshvertexnormal"></span>
-#### Mesh Vertex Normal
-
-`CpuParticleMeshVertexNormal` — Read the source-space vertex normal at the sampled or specified Vertex index.
-
-- **Inputs:** Vertex `vertex`: `Float`
-- **Outputs:** Normal `value`: `FloatX3`
-- **Settings and defaults:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexposition"></span>
-#### Mesh Vertex Position
-
-`CpuParticleMeshVertexPosition` — Sample a mesh vertex position (random when Vertex < 0, or a specific Vertex index when >= 0) from the connected Emitter Mesh.
-
-- **Inputs:** Vertex `vertex`: `Float`
-- **Outputs:** Position `value`: `FloatX3`
-- **Settings and defaults:**
-  - Vertex `vertex` (`float`): `-1`
-
-<span id="node-cpuparticlemeshvertexuv"></span>
-#### Mesh Vertex UV
-
-`CpuParticleMeshVertexUV` — Read the vertex UV coordinates at the sampled or specified Vertex index.
-
-- **Inputs:** Vertex `vertex`: `Float`
-- **Outputs:** UV `value`: `FloatX2`
-- **Settings and defaults:**
-  - Vertex `vertex` (`float`): `-1`
-
 <span id="node-emitterburst"></span>
 #### Emitter Burst
 
@@ -2554,6 +2459,37 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Emitted total `value`: `Float`
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
+
+<span id="node-pointsetinfo"></span>
+#### Point Set Info
+
+`PointSetInfo` — The number of points (vertices) and triangles in a Point Set.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Point count `pointCount`: `Float`, Triangle count `primitiveCount`: `Float`
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+
+<span id="node-pointsetread"></span>
+#### Read Point Attributes
+
+`PointSetRead` — Reads the attributes of a Point Set at a Location: Position, Normal, UV0 and Color (Tangent and UV1 under advanced). On a triangle they are blended from its corners, so a particle stays on the surface while the model animates. Positions are in the model's own space; move them with the Emitter Input matrix.
+
+- **Inputs:** Location `location`: `Location`
+- **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`
+
+<span id="node-pointsetsample"></span>
+#### Point Set Sample
+
+`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it; Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later.
+
+- **Inputs:** Index `index`: `Float`
+- **Outputs:** Location `location`: `Location`
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+  - Pick `domain` (`string`): `"surface"`
+  - Index `index` (`float`): `-1`
+  - Random stream `stream` (`int`): `0`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU Particles
@@ -2586,14 +2522,14 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### Particle Stage Output
 
 `CpuParticleAttributesOutput` — On Signal arrival, writes the current particle attribute and continues through Then. Valid only in CPU Spawn/Update graphs.
 
-- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
 
 <span id="node-cpuparticleburst"></span>
@@ -2683,14 +2619,6 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Emitter Matrix `matrix`: `Matrix`, Delta Matrix `deltaMatrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`
 
-<span id="node-cpuparticlegetmeshinfo"></span>
-#### Get Mesh Info
-
-`CpuParticleGetMeshInfo` — Reads the current particle's attribute in a CPU Spawn/Update graph. Values belong to this particle, not a system-global sequence.
-
-- **Inputs:** Mesh `mesh`: `Model`
-- **Outputs:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
-
 <span id="node-cpuparticleid"></span>
 #### Particle ID
 
@@ -2726,14 +2654,6 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Material `value`: `Material`
-
-<span id="node-cpuparticleinputmesh"></span>
-#### Particle Input Mesh
-
-`CpuParticleInputMesh` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
-
-- **Inputs:** None
-- **Outputs:** Mesh `value`: `Model`
 
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
@@ -3392,6 +3312,19 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
+
+<span id="family-group-point-sets"></span>
+### Point Sets
+
+<span id="node-pointsetoutput"></span>
+#### Point Set Output
+
+`PointSetOutput` — Names a Point Set: the points of the connected Procedural Model and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body".
+
+- **Inputs:** Model `model`: `Model`
+- **Outputs:** Implicit definition port: `PointSetOutput`
+- **Settings and defaults:**
+  - Point Set name `name` (`string`): `"Mesh"`
 
 <span id="family-group-procedural"></span>
 ### Procedural

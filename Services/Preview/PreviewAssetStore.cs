@@ -117,6 +117,26 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
         return new(path, mime, image, width, height);
     }
 
+    // #103 Engine Mesh preview: the mesh behind an asset identity, converted to effect space and cached.
+    public async Task<PointSets.EngineMeshPreview> MeshAsync(string path, Guid? clientId = null, CancellationToken cancellation = default)
+    {
+        ValidateAssetPath(path);
+        var response = await RequestAsync("mesh", clientId, request => new { type = "asset_mesh", requestId = request, path }, cancellation);
+        if (response.GetProperty("path").GetString() != path) throw new InvalidDataException("The engine mesh does not match the requested path.");
+        static T[] Decode<T>(JsonElement value) where T : unmanaged
+        {
+            var bytes = Convert.FromBase64String(value.GetString() ?? "");
+            if (bytes.Length % 4 != 0) throw new InvalidDataException("Invalid engine mesh array.");
+            return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, T>(bytes).ToArray();
+        }
+        var axes = response.GetProperty("axes").EnumerateArray().Select(axis => axis.GetInt32()).ToArray();
+        var preview = PointSets.EngineMeshPreviews.Convert(path, axes, response.GetProperty("unitsPerMetre").GetDouble(),
+            Decode<float>(response.GetProperty("positions")), Decode<float>(response.GetProperty("normals")),
+            Decode<int>(response.GetProperty("indices")), response.GetProperty("sourceTriangles").GetInt32());
+        PointSets.EngineMeshPreviews.Store(preview);
+        return preview;
+    }
+
     public async Task ReconnectAsync(Guid clientId)
     {
         _ = await RequestAsync("reconnect", clientId, request => new { type = "reconnect", requestId = request });
@@ -271,7 +291,9 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
                 throw new InvalidDataException("Resource identity request exceeds the preview message limit.");
             await telemetry.SceneControlAsync(bytes, peer, capability);
             var reply = await completion.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellation);
-            if (reply.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null)
+            // Unity's JsonUtility writes a null string as "".
+            if (reply.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null &&
+                !(error.ValueKind == JsonValueKind.String && error.GetString() == ""))
                 throw new InvalidOperationException(error.GetString() ?? "Engine asset operation failed.");
             return reply;
         }

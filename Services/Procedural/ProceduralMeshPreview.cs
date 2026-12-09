@@ -5,9 +5,30 @@ using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Services.Procedural;
 
-internal sealed record ProceduralMeshPreviewFrame(float[] Positions, float[] Uvs, int[] Indices);
+// Vertices keeps the whole Core vertex (18 floats: position 3, normal 3, tangent 4, uv 2, uv2 2, color 4) for the Point Set viewer.
+internal sealed record ProceduralMeshPreviewFrame(float[] Positions, float[] Uvs, int[] Indices)
+{
+    public float[] Vertices { get; init; } = [];
+    public float[] Pivot { get; init; } = [0, 0, 0];
+}
 internal static class ProceduralMeshPreview
 {
+    // A frame for Core vertices (18 floats) from elsewhere, such as an engine mesh preview.
+    public static ProceduralMeshPreviewFrame FromVertices(float[] vertices, int[] indices)
+    {
+        var count = vertices.Length / VertexFloats;
+        var positions = new float[count * 3];
+        var uvs = new float[count * 2];
+        for (var index = 0; index < count; index++)
+        {
+            Array.Copy(vertices, index * VertexFloats, positions, index * 3, 3);
+            Array.Copy(vertices, index * VertexFloats + 10, uvs, index * 2, 2);
+        }
+        return new(positions, uvs, indices) { Vertices = vertices };
+    }
+
+    public const int VertexFloats = 18;
+
     public static ProceduralMeshPreviewFrame Render(GraphNodeSnapshot node, double time, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -53,8 +74,10 @@ internal static class ProceduralMeshPreview
                 Array.Copy(vertices, index * 18, positions, index * 3, 3);
                 Array.Copy(vertices, index * 18 + 10, uvs, index * 2, 2);
             }
+            var pivot = new float[3];
+            Marshal.Copy(view + 72, pivot, 0, 3);
             cancellation.ThrowIfCancellationRequested();
-            return new(positions, uvs, indices);
+            return new(positions, uvs, indices) { Vertices = vertices, Pivot = pivot };
         }
         finally
         {

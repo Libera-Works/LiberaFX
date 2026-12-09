@@ -48,9 +48,28 @@ public sealed class EditorNativeHostSession : IDisposable
                 32, 4 * 1024 * 1024, 128, instructionBudget, out _handle));
             _counted = true;
             Interlocked.Increment(ref _activeOwners);
+            SupplyEngineMeshes();
             RunRootWarmup();
         }
         catch { Dispose(); throw; }
+    }
+
+    // #103: Engine Mesh Point Sets use the previews a connected engine sent (PointSets.EngineMeshPreviews); a mesh
+    // without one stays empty. The editor host's coordinate basis is effect space, as the previews are.
+    private void SupplyEngineMeshes()
+    {
+        if (!NativeLibrary.TryGetExport(_library, "libera_spawnable_host_point_set_mesh_identities", out _)) return;
+        var identities = Fn<MeshIdentities>("libera_spawnable_host_point_set_mesh_identities");
+        if (identities(_handle, null, 0, out var bytes, out _) != 4 || bytes == 0) return;
+        var buffer = new byte[bytes];
+        Check(identities(_handle, buffer, bytes, out bytes, out _));
+        foreach (var identity in System.Text.Encoding.UTF8.GetString(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!PointSets.EngineMeshPreviews.TryGet(identity, out var preview)) continue;
+            var indices = Array.ConvertAll(preview.Indices, index => (uint)index);
+            Check(Fn<SetMesh>("libera_spawnable_host_set_point_set_mesh")(_handle, identity, preview.Vertices,
+                (uint)preview.PointCount, indices, (uint)indices.Length));
+        }
     }
 
     private void RunRootWarmup()
@@ -245,6 +264,11 @@ public sealed class EditorNativeHostSession : IDisposable
     private delegate int Create(byte[] data, ulong bytes, uint active, ulong memory, uint events, uint budget, out ulong handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int AdvanceHost(ulong handle, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int MeshIdentities(ulong handle, byte[]? buffer, uint capacity, out uint bytes, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int SetMesh(ulong handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string identity, float[] vertices, uint vertexCount,
+        uint[] indices, uint indexCount);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Dispatch(ulong handle, byte[] node);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

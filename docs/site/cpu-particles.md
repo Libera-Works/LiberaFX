@@ -82,7 +82,7 @@ Use these nodes in Spawn and Update:
 
 * **Emitter Box / Sphere / Circle**: a random point in a box, inside a sphere or on a circle, with an outward **Normal** for radial velocity or orientation.
 * **Emitter Input**: the **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate** and **Capacity**.
-* **Mesh Surface** and **Mesh Vertex**: points on a connected **Procedural Model**. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh).
+* **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
 * **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**.
 
 Random values come from the particle's **Seed** and its particle ID, so the same graph and seed give the same result each time it plays. Connect **Particle ID** and **Seed** to the Random nodes to make your own repeatable random values.
@@ -95,19 +95,26 @@ Inside Spawn and Update:
 * **Particle Step Delta** is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
 * A particle is removed when its age reaches its life.
 
-## Emit from a procedural mesh
+## Emit from a procedural mesh (Point Sets)
 
-CPU particles can start on the surface of a **Procedural Model**, so you can build the emitter shape inside the editor without importing an engine mesh.
+CPU particles can start on the surface of a **Procedural Model**, so you can build the emitter shape inside the editor without importing an engine mesh. The model becomes a **Point Set**: its points and the values each point carries (position, normal, UV, color). The Effect Graph uses a Point Set by its name.
 
-1. Add **Procedural Model** and **CPU Particle** to the parent graph. Choose the model's shape, for example Sphere.
-2. Connect the model's output to **CPU Particle → Emitter Mesh**.
-3. Open **CPU Particle → Spawn** and connect **Mesh Surface Position** to the particle position.
-4. To launch particles away from the surface, multiply **Mesh Surface Normal** by a speed and use it as the velocity.
-5. Play the effect. New particles appear on the shape and move outward.
+1. On the document's first screen, open **Attribute Graph → Edit Graph**.
+2. Add **Procedural Model** and **Point Set Output**. Choose the model's shape, for example Sphere, and connect it to **Point Set Output → Source**. Give the Point Set a name, for example `Sphere`.
+3. Go back and open the **Effect Graph**, then **CPU Particle → Spawn**.
+4. Add **Point Set Sample** and choose `Sphere` in its **Point Set** setting. It picks a place on the surface for each particle and outputs it as a **Location**.
+5. Connect the Location to **Read Point Attributes**. Connect **Position** to the particle position, and multiply **Normal** by a speed for the velocity.
+6. Play the effect. New particles appear on the shape and move outward.
 
-The `CpuMeshSurface` sample shows these connections. **Mesh Surface UV** and **Mesh Surface Color** read the same surface point; Color is the mesh's vertex color, not a texture. Use **Emitter Matrix** to place the emitter.
+The `CpuMeshSurface` sample shows these connections.
 
-If the model changes over time, new particles use its current shape and existing particles keep moving on their own. Engine meshes (Static Mesh, Skeletal Mesh) and GPU particles cannot be used as emitter meshes.
+* **Pick:** Surface picks a triangle by its area and a uniform point on it. Vertex picks a vertex. **Index** (0 or more) picks that triangle or vertex instead of a random one. **Point Set Info** gives the number of points and triangles.
+* **UV0 and Color** are read at the same place. Color is the mesh's vertex color, not a texture.
+* **Space:** positions and normals are in the model's own space. Move them with **Emitter Input → Matrix** (the sample uses Transform Point).
+* **Read again later:** connect the Location to **Particle Stage Output → Location** in Spawn (under the advanced pins). In Update, **Particle Stage Input → Location** gives it back, so a particle can follow the same surface point while the model changes. A stored Location uses four custom channels.
+* **Same place without storing:** the same **Random stream** gives a particle the same place in Spawn and Update.
+
+If the model changes over time, Read Point Attributes returns the current shape at the stored place. GPU particles read Point Sets the same way. **Engine Mesh** and **Skeletal Mesh** use the engine's meshes; the five-minute [Point Sets tutorial](point-sets.md) covers them and the Field and Topology routes.
 
 ## Send values in and out
 

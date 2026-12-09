@@ -133,7 +133,7 @@ internal static class ParticleSamplesTests
                 File.WriteAllBytes(Path.Combine(path, name + ".lfxp"), bytes);
             }
         }
-        MeshEmissionCompilationTests.Run();
+        PointSetCompilationTests.Run();
         foreach (var name in GameEffectTemplates.Names)
         {
             Console.WriteLine("Validating game effect template: " + name);

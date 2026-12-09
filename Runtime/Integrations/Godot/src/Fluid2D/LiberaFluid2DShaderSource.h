@@ -86,7 +86,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -116,6 +117,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -230,6 +232,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -254,7 +259,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -262,8 +268,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -414,6 +419,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -526,7 +532,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -537,8 +544,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -779,15 +785,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -1076,7 +1082,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1106,6 +1113,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -1220,6 +1228,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -1244,7 +1255,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -1252,8 +1264,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -1404,6 +1415,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -1516,7 +1528,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -1527,8 +1540,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -1769,15 +1781,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -2066,7 +2078,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -2096,6 +2109,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -2210,6 +2224,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -2234,7 +2251,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -2242,8 +2260,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -2394,6 +2411,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -2506,7 +2524,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -2517,8 +2536,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -2759,15 +2777,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -3056,7 +3074,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -3086,6 +3105,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -3200,6 +3220,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -3224,7 +3247,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -3232,8 +3256,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -3384,6 +3407,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -3496,7 +3520,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -3507,8 +3532,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -3749,15 +3773,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -4046,7 +4070,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -4076,6 +4101,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -4190,6 +4216,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -4214,7 +4243,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -4222,8 +4252,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -4374,6 +4403,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -4486,7 +4516,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -4497,8 +4528,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -4739,15 +4769,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -5036,7 +5066,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5066,6 +5097,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -5180,6 +5212,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -5204,7 +5239,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -5212,8 +5248,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -5364,6 +5399,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -5476,7 +5512,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -5487,8 +5524,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -5729,15 +5765,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -6026,7 +6062,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -6056,6 +6093,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -6170,6 +6208,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -6194,7 +6235,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -6202,8 +6244,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -6354,6 +6395,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -6466,7 +6508,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -6477,8 +6520,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -6719,15 +6761,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -7016,7 +7058,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -7046,6 +7089,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -7160,6 +7204,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -7184,7 +7231,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -7192,8 +7240,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -7344,6 +7391,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -7456,7 +7504,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -7467,8 +7516,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -7709,15 +7757,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -8006,7 +8054,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -8036,6 +8085,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -8150,6 +8200,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -8174,7 +8227,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -8182,8 +8236,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -8334,6 +8387,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -8446,7 +8500,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -8457,8 +8512,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -8699,15 +8753,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -8996,7 +9050,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -9026,6 +9081,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -9140,6 +9196,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -9164,7 +9223,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -9172,8 +9232,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -9324,6 +9383,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -9436,7 +9496,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -9447,8 +9508,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -9689,15 +9749,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -9986,7 +10046,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -10016,6 +10077,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -10130,6 +10192,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -10154,7 +10219,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -10162,8 +10228,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -10314,6 +10379,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -10426,7 +10492,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -10437,8 +10504,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -10679,15 +10745,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -10976,7 +11042,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -11006,6 +11073,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -11120,6 +11188,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -11144,7 +11215,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -11152,8 +11224,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -11304,6 +11375,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -11416,7 +11488,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -11427,8 +11500,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -11669,15 +11741,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,
@@ -11966,7 +12038,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -11996,6 +12069,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -12110,6 +12184,9 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -12134,7 +12211,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
@@ -12142,8 +12220,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             if (coreShape > 0.5)
-)LFX"
-R"LFX(            {
+            {
                 vec3 r = p - at;
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
@@ -12294,6 +12371,7 @@ R"LFX(            {
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }
 
@@ -12406,7 +12484,8 @@ float LiberaFluidMacSample0(vec2 position, int axis)
     ivec2 lower = ivec2(floor(bounded));
     vec2 t = bounded - vec2(lower);
     return mix(mix(LiberaFluidMacRead0(lower, axis), LiberaFluidMacRead0(lower + ivec2(1, 0), axis), t.x),
-        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
+)LFX"
+R"LFX(        mix(LiberaFluidMacRead0(lower + ivec2(0, 1), axis), LiberaFluidMacRead0(lower + ivec2(1, 1), axis), t.x), t.y);
 }
 vec2 LiberaFluidMacSampleVelocity0(vec2 position)
 {
@@ -12417,8 +12496,7 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
     vec2 center = LiberaFluidLoad1(cell).xy;
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec4 rate = vec4(
-)LFX"
-R"LFX(        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
+        max(-LiberaFluidLoad1(cell + ivec2(-1, 0)).x, 0.0) * inverseCell.x,
         max(center.x, 0.0) * inverseCell.x,
         max(-LiberaFluidLoad1(cell + ivec2(0, -1)).y, 0.0) * inverseCell.y,
         max(center.y, 0.0) * inverseCell.y);
@@ -12659,15 +12737,15 @@ void JacobiMain(uvec3 id)
 
 void ProjectVelocityMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
+    vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
     {
         gradient = vec2(LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell).x,

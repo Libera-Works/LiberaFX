@@ -117,6 +117,25 @@ next position, the velocity and (radius, bounce, friction), and gives back the p
 Only what is on screen collides. It works in Unreal Engine, Unity and Godot. See
 [Fields: Collide with the scene](fields.md#collide-with-the-scene-scene-depth).
 
+### Spawn on a procedural mesh (Point Sets)
+
+Make a Point Set in the effect's **Attribute Graph** (a procedural model wired to **Point Set Output**,
+see [CPU Particles](cpu-particles.md#emit-from-a-procedural-mesh-point-sets)). In a Spawn kernel:
+
+1. **Point Set Sample** picks a place on the set. Choose the set and **surface** (area-weighted on the
+   triangles) or **vertex**. Leave the index at -1 for a random pick. Set **Stream** to a different number
+   when one kernel needs two unrelated picks.
+2. **Read Point Attributes** reads Position, Normal, Tangent, UV0, UV1 or Color at that place.
+3. **Point Set Info** gives the point or triangle count.
+
+In text the same kernel reads:
+
+    let where = pointSetSample("Sphere:surface", -1);
+    @Position = pointSetRead("Position", where);
+    @Velocity = pointSetRead("Normal", where) * 2;
+
+A Point Set name that is not in the Attribute Graph stops the compile with a message that names it.
+
 ## Open the particle program
 
 1. In **Node List → Core / GPU**, add **GPU Particle** to the main graph.

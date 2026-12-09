@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a2",
+  "namespace": "LiberaFx",
+  "kind": "PointSetInfo",
+  "name": "Point Set Info",
+  "displayNameKey": "PointSet.Node.Info",
+  "descriptionKey": "PointSet.Help.Info",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "pointCount",
+      "name": "Point count",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.PointCount"
+    },
+    {
+      "id": "primitiveCount",
+      "name": "Triangle count",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.PrimitiveCount"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      }
+    }
+  ]
+}

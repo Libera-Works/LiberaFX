@@ -153,6 +153,7 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, const ULiber
             if (result != liberafx::Result::Ok && result != liberafx::Result::NotReady) return result;
         }
     }
+    if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
     return PublishLiberaQuality(host);
 }
 

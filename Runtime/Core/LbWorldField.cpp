@@ -61,9 +61,27 @@ void Frame::clear() noexcept
 }
 
 void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
-                      std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected)
+                      std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected,
+                      std::vector<std::uint32_t> &&colors)
 {
-    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids), collected});
+    if (colors.size() != worldPoints.size() / 3) colors.assign(worldPoints.size() / 3, 0xFFFFFFFFu);
+    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids), std::move(colors), collected});
+}
+
+std::uint32_t packColor(const double rgba[4]) noexcept
+{
+    auto packed = std::uint32_t{};
+    for (auto lane = 0u; lane < 4; ++lane)
+    {
+        const auto value = std::isfinite(rgba[lane]) ? std::clamp(rgba[lane], 0.0, 1.0) : 0.0;
+        packed |= static_cast<std::uint32_t>(std::lround(value * 255.0)) << (lane * 8);
+    }
+    return packed;
+}
+
+void unpackColor(std::uint32_t packed, double rgba[4]) noexcept
+{
+    for (auto lane = 0u; lane < 4; ++lane) rgba[lane] = static_cast<double>((packed >> (lane * 8)) & 0xFFu) / 255.0;
 }
 
 void Memory::clear() noexcept
@@ -377,6 +395,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                 const auto room = static_cast<std::size_t>(definition.maxSources) * 3 - binding.points.size();
                 const auto take = std::min(room, source.points.size());
                 binding.points.insert(binding.points.end(), source.points.begin(), source.points.begin() + static_cast<std::ptrdiff_t>(take));
+                binding.colors.insert(binding.colors.end(), source.colors.begin(), source.colors.begin() + static_cast<std::ptrdiff_t>(take / 3));
                 if (remembers)
                     for (std::size_t i = 0; i < take / 3; ++i)
                     {
@@ -492,10 +511,12 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         }
         else if (binding.kind == Kind::CollectParticles)
         {
-            auto points = std::vector<float>{};
+            // Words, not floats: an RGBA8 colour with alpha 255 is a NaN pattern a float copy could change.
+            auto points = std::vector<std::uint32_t>{};
             points.reserve(binding.points.size() / 3 * 4);
             for (std::size_t i = 0; i + 2 < binding.points.size(); i += 3)
-                points.insert(points.end(), {float(binding.points[i]), float(binding.points[i + 1]), float(binding.points[i + 2]), 0.0f});
+                points.insert(points.end(), {bits(binding.points[i]), bits(binding.points[i + 1]), bits(binding.points[i + 2]),
+                    i / 3 < binding.colors.size() ? binding.colors[i / 3] : 0xFFFFFFFFu});
             out[base + 4] = static_cast<std::uint32_t>(binding.points.size() / 3);
             out[base + 5] = append(points);
             out[base + 6] = append(binding.cellStart);
@@ -814,6 +835,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             result.inside = 1;
             result.distance = distance;
             result.influence = std::clamp(1.0 - distance / binding.radius, 0.0, 1.0);
+            if (nearestIndex < binding.colors.size()) unpackColor(binding.colors[nearestIndex], result.color);
             if (nearestIndex < binding.captureRank.size() && binding.captureRank[nearestIndex] != kNotCaptured)
             {
                 result.captured = 1;

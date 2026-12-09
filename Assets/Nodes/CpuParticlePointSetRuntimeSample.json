@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000090",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticlePointSetRuntimeSample",
+  "name": "CpuParticlePointSetRuntimeSample",
+  "group": "CPU Particles",
+  "portType": "Location",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "set",
+      "name": "Set",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "domain",
+      "name": "Domain",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "index",
+      "name": "Index",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "stream",
+      "name": "Stream",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "value",
+      "portType": "Location",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "set",
+      "name": "set",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "domain",
+      "name": "domain",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "index",
+      "name": "index",
+      "type": "float",
+      "defaultValue": -1
+    },
+    {
+      "id": "stream",
+      "name": "stream",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ],
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  }
+}

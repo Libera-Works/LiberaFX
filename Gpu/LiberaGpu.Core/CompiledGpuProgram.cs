@@ -63,6 +63,8 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<CompiledRegisterKernel> RegisterKernels { get; }
     /// <summary>The Field table World Field reads index (#82 W6-1).</summary>
     public IReadOnlyList<string> WorldFields { get; }
+    /// <summary>The Point Set table Point Set reads index.</summary>
+    public IReadOnlyList<string> PointSets { get; }
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
     internal CompiledGpuProgram(GpuProgram p, string json)
@@ -80,7 +82,9 @@ public sealed class CompiledGpuProgram
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
         var worldFields = p.WorldFields ?? GpuWorldFields.Used(p);
         WorldFields = Array.AsReadOnly(worldFields.ToArray());
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields)).ToArray());
+        var pointSets = p.PointSets ?? GpuPointSets.Used(p);
+        PointSets = Array.AsReadOnly(pointSets.ToArray());
+        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>

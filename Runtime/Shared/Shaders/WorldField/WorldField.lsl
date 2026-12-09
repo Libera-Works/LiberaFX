@@ -35,7 +35,8 @@ float3 LiberaWorldFieldNormalize(float3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
@@ -65,6 +66,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    float4 carried = float4(0.0, 0.0, 0.0, 0.0);
     float3 worldDirection = float3(0.0, 0.0, 0.0);
     float3 worldForce = float3(0.0, 0.0, 0.0);
     float3 worldNearest = p;
@@ -179,6 +181,9 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u LIBERA_CONTEXT_ARGS);
+            carried = float4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u LIBERA_CONTEXT_ARGS);
             if ((flags & 1u) != 0u)
             {
@@ -362,5 +367,6 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     if (selector == 18u) return float4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return float4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return float4(LiberaWorldFieldVector(14u, worldVelocity LIBERA_CONTEXT_ARGS), 0.0);
+    if (selector == 23u) return carried;
     return zero;
 }

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000097",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleLocationRuntimeRead",
+  "name": "CpuParticleLocationRuntimeRead",
+  "group": "CPU Particles",
+  "portType": "Location",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "slot",
+      "name": "Slot",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "value",
+      "portType": "Location",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "slot",
+      "name": "slot",
+      "type": "int",
+      "defaultValue": 0
+    }
+  ],
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  }
+}

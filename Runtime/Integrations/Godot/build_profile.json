@@ -47,6 +47,8 @@
     "Shader",
     "ShaderMaterial",
     "Shape3D",
+    "Skeleton3D",
+    "Skin",
     "SphereShape3D",
     "StandardMaterial3D",
     "Texture2D",

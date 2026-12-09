@@ -1,0 +1,161 @@
+# Point Sets and Attributes
+
+Status: design, approved 2026-12-09 (Attribute layer, plain attribute names, Location in four CPU custom channels, engine mesh preview over the engine connection). Issue #103. Implementation starts with the procedural source. Builds the base for #101 (point sets as emitter and goal), #93 / #99 / #102 (goals) and #84.
+
+## Goals
+
+- One shape for "points and the values they carry", whatever they come from: a procedural mesh, an engine mesh, a skeleton, a topology or a particle system.
+- One way to read them: Emission, Goal, Render Graph and Field read a **Location** and an **Attribute name**, never the source kind.
+- Four routes by composition, not four features:
+
+| Route | Example |
+|---|---|
+| Attribute → Emission | sparks from a mesh surface |
+| Attribute → Field → Emission | smoke where a mesh, turned into a field, is dense |
+| Attribute → Topology → Emission | particles along lines built from points |
+| Attribute → Field → Topology → Emission | particles along a topology built from that field |
+
+- Values that never change (UV, texture colour at the UV, vertex colour, bone weights, rest position) are baked once, per element index. Only deforming positions and normals are computed per frame.
+- Moving meshes are a **GPU particle** feature. CPU particles read static meshes and rest poses.
+
+## What exists today (survey, 2026-12-09)
+
+- **Mesh emission** works only on a Core-evaluated **Procedural Model**. The nodes are `CpuParticleInputMesh` and `CpuParticleGetMeshInfo`, which lower to `CpuParticleMesh{Position,Normal,UV,Color}` and `CpuParticleMeshVertex*`. One mesh per CPU system. Core samples it with `MeshEmissionSurface` (area-weighted triangles, barycentrics) in `LbMeshEmission.cpp`, rebuilding when the model's vertex revision changes. No engine mesh is read and there is no GPU mesh emission.
+- **Procedural Model** is generated in Core (`Runtime/Core/ProceduralModel`). Each vertex has position, normal, tangent, uv, uv2 and colour, with `uint32` triangles. Engines build native meshes from the same view.
+- **Skeleton:** only the skeletal pose source (one bone matrix as named I/O). No skinning.
+- **Topology** nodes carry position, group and order, plus a `NodeRef` back to a particle; no per-point payload.
+- **Fields:** a Local Field provider has one descriptor per value. World Field samples are a fixed struct.
+- **Attributes:** GPU particles have named, typed attributes (`AttributeDeclaration`, `ReadAttribute`, `@name` writes). CPU particles have float-only, slot-indexed custom channels.
+- **Layers:** `GraphLayer { Effect, Field, Topology }`, hidden root containers, root cards.
+
+This design generalises the existing mesh emission; it does not sit beside it. Following the prerelease policy, the old mesh emitter nodes are replaced and the samples are regenerated, with no old-format readers.
+
+## Data model (Core)
+
+### Point Set
+
+A named, immutable-per-revision table owned by an effect instance:
+
+- **Domains:** `Point` (vertices or points), `Primitive` (triangles) and `Bone`. `Edge` comes later. Each domain has a count.
+- **Attributes:** columns per domain, stored structure-of-arrays.
+- **Groups:** named subsets of one domain, stored as sorted index lists. Examples: "Left Arm" triangles, the bones of a hand. #101's "part of a mesh" is a group.
+- **Revision:** increments when anything changes. Readers cache against it, as `MeshEmissionSurface` does with `vertexRevision`.
+
+### Attribute
+
+| Field | Values |
+|---|---|
+| name | unique in its domain; built-in names below |
+| type | Float, Float2, Float3, Float4, Int, UInt |
+| semantic | Position, Normal, Tangent, UV, Color, BoneIndices, BoneWeights, Id, Custom |
+| rate | **Static** (baked, never changes), **Dynamic** (recomputed from Static data plus per-frame inputs such as bone matrices), **Animated** (read from the engine every frame; GPU only) |
+
+Built-in names: `Position`, `Normal`, `Tangent`, `UV0`, `UV1`, `Color`, `BoneIndices`, `BoneWeights`, `RestPosition`, `Id`. User attributes take any other name.
+
+### Location
+
+Where a particle came from, or where it is going, in a Point Set:
+
+    struct Location { uint32 set; uint8 domain; uint32 index; float u, v; }   // 16 bytes packed
+
+- A vertex location uses `index`.
+- A triangle location uses `index` plus barycentrics `(u, v)`.
+- A bone location uses `index`.
+- Reading an attribute at a triangle location interpolates the three vertices. Reading the same location later gives the moved value, so particles can stay stuck to a deforming surface.
+
+On particles, the Location is one attribute:
+
+- **GPU:** a `Float4` value `(set * 4 + domain, index, u, v)`. Indices stay exact below 2^24 elements; a kernel keeps it in a custom attribute when Update needs it.
+- **CPU:** four custom channels, holding the integers bit-cast to `float`. This is exact, and the channels are already per particle.
+
+## Sources
+
+| Source | Domains | Static | Dynamic / Animated | Phase |
+|---|---|---|---|---|
+| Procedural Model | Point, Primitive | all vertex attributes from the Core view | re-evaluated when its parameters animate (CPU or GPU) | 1 |
+| Topology | Point (nodes), later Edge | position, group, order; particle attributes through `NodeRef` | per frame | 3 |
+| Particle system | Point | any particle attribute | per frame | 3 |
+| Static engine mesh | Point, Primitive | baked at export | none | 4 |
+| Skeletal engine mesh | Point, Primitive, Bone | baked: rest position, normals, UVs, colours, bone indices and weights; morph deltas | skinned position and normal, from bone matrices (GPU) | 5 |
+| Material-deformed engine mesh | Point, Primitive | as above | Animated: the engine's deformed GPU vertex buffer (Unreal Skin Cache, Unity `GetVertexBuffer`); per engine | later |
+
+**Baking:** the engine plugin's import or export step writes the static attributes of an engine mesh into the package, keyed by mesh asset identity. At runtime no engine mesh is read on the CPU, so Unity Read/Write off and Unreal without CPU access still work. A source that needs data the package does not have reports a diagnostic naming the asset setting to change.
+
+## Operations (Core, CPU and GPU)
+
+- **Sample:** pick Locations from a Point Set. Modes:
+  - Vertex (uniform)
+  - Surface (area-weighted triangle, uniform barycentrics; today's behaviour)
+  - Bone
+  - By index
+
+  A sample can be limited to a group and weighted by an attribute (for example, emit where `Color.r` is high, or where a mask texture sampled at `UV0` is bright).
+  Done as **Point Set Weight** (Attribute Graph, between a source and its Point Set Output): one attribute lane mapped from Low (0) to High (1), or a mask when Low = High. Points pick by weight, triangles by area × mean corner weight; all-zero weights fall back to unweighted. Package: after a set's tags, u8 weighted, then u8 attribute, u8 lane, f32 low, f32 high. Core `PointSet::weight` keeps the running tables apart from the shared geometry, so engine meshes are weighted through a copy and a new pose keeps them (`shareWeights`). GPU: words 9-10 carry the weighted triangle table, words 16-17 the point table (18 header words a set). The viewer adds a Weight column. Verified on CPU, the C# GPU twin, Unreal, Godot and Unity (gpu-point-set-weighted.lfxp). Bone groups are attribute 6 (**Bones (skin weight)**, Skeletal Mesh only): the package adds u32 count + names after the high value; a point weighs its summed skin weight on the matching bones (`Name*` = prefix). Engines pass bone names with the skin (`set_point_set_mesh_skin(..., boneNames, boneNamesBytes)`, '\0'-separated): Unreal reference-skeleton names (baked as `BoneNames`), Unity `SkinnedMeshRenderer.bones[i].name` (baked as `boneNames`), Godot skin bind names (else the skeleton bone). Until names arrive the set picks unweighted. Verified in Core, .NET (two-bone quad) and Unity (gpu-skeletal-bones-unity.lfxp: no particle on the Root face); Unreal and Godot pass names through the same call (their skeletal tests use one bone).
+- **Read:** an attribute value at a Location, interpolated for triangles.
+- **To Field:** splat a Point Set into a Local Field. Density comes from the points, distance from the surface, velocity from the frame-to-frame Position. The attributes chosen to **carry** become extra field outputs (one descriptor each, `Semantic::Custom`), so a particle born from the field can still read the mesh colour.
+- **To Topology:** use a Point Set's points (or a group) as topology nodes, with their attributes looked up through the Location.
+
+The GPU versions are Shader SDK modules (`Runtime/Shared/Shaders/PointSet/PointSet.lsl`), ops 57 Sample, 58 Read and 59 Count. They need no new engine binding: Core appends the scope's Point Sets to the World Field GPU block that every engine already uploads each frame (`point_set::packGpu`, located by header word 26):
+
+    block + 0          set count
+    block + 1 + 12*s   points, triangles, offsets of Position, Normal, Tangent, UV0, UV1, Color,
+                       triangle indices, running area table, total area (float), flags (1: lines)
+    columns            float, interleaved per point (3, 3, 4, 2, 2, 4 lanes)
+
+Offsets are relative to the block. Surface sampling binary-searches the running area table; the three random values come from the particle seed and the stream, so Spawn and Update agree. A C# twin of the module in `Tests/PointSetGpuTests.cs` walks the same words.
+
+## Package
+
+- One Point Set table per scope (CPU package v10, after the World Fields), in Attribute Graph order, shared by CPU systems and GPU programs; a flag says whether a GPU particle reads it, so Core packs it for upload. Each entry holds:
+  - the source (procedural model reference, topology name, particle system, or engine mesh identity)
+  - the declared attributes, with type, semantic and rate
+  - groups
+  - the baked static blobs
+- Emitters, goals and readers refer to a set by index and to an attribute by name, resolved to a column at load.
+- Formats are versioned as usual (prerelease: no readers for older formats).
+
+## Editor
+
+- **Attribute layer:** a fourth graph layer next to Effect, Field and Topology, with its own root card ("Point Sets"). Nodes there create Point Sets (Procedural Model, Engine Mesh, Topology, Particle System), add or convert attributes, and define groups. The Effect Graph refers to a Point Set by name, as Ribbon Draw refers to a topology.
+- **Effect Graph nodes** (replacing the CPU mesh emitter nodes):
+  - **Point Set Sample**, in Spawn: outputs a Location.
+  - **Read Attribute**, in Spawn, Update or Render: takes a Location and an attribute name; the output is typed by the attribute.
+  - **Point Set Info:** counts and bounds.
+
+  The same nodes work in CPU and GPU particles; the GPU kernel graph gets the matching ops.
+- **Spreadsheet panel:** selecting a Point Set node lists rows (elements of the chosen domain) and columns (attributes), with type and semantic in the column header.
+- **3D view:** a light viewport, sharing the procedural preview renderer, draws points, the mesh and topology lines. Selecting rows highlights them in 3D, and clicking in 3D selects rows.
+- **Engine meshes in the editor:** the editor has no engine geometry today. Two ways in, in order: the engine connection sends a mesh preview (positions, triangles, UVs) for the asset, and a glTF/FBX import for offline work. Until one arrives the spreadsheet shows the baked attribute names, with no 3D.
+
+## Phases
+
+1. **Core and editor, procedural source, CPU:** Point Set and Attribute in Core; the Attribute layer and root card; Point Set Sample, Read Attribute and Point Set Info replace the CPU mesh emitter nodes; package table; CpuMeshSurface and the docs regenerated. Unreal first, then Godot and Unity.
+2. **GPU:** Shader SDK modules for Sample and Read; GPU particles emit from procedural Point Sets.
+3. **Routes through Field and Topology:** To Field with carried attributes; To Topology; particle systems as sources. Done:
+   - **Particle Points** (`PointSetParticles`): a CPU particle system's live particles, captured after each step.
+   - **Carried colour:** each World Field source point carries an RGBA8 colour (a particle's colour, or a Point Set point's `Color`). The World Field output `color` (selector 23, Float4) is the nearest point's colour. The GPU block stores it in each packed point's fourth word; the CPU node is `CpuParticleWorldFieldColor` (op 0x75).
+   - **A Point Set as a topology Source:** a Topology Source may name a Point Set. The ribbon render config gets `sourceKind "pointSet"`, and the engines read it as `field = kPointSetTopologySource (0x10000) + index` through the Field topology path.
+   - **Topology Points** (`PointSetTopology`, table source kind 2): Core runs a topology rule over particles, a remembering Field or another Point Set after each step. Its strips (`libera_ribbon_topology_strips`) become a line set: every segment is a primitive stored as (a, b, b), weighted by length, and sampled at u along it (v = 0). GPU header word 11 bit 1 marks it. This closes Attribute → Topology → Emission and Attribute → Field → Topology → Emission.
+   - Samples: CpuParticlePoints, CpuPointSetField, CpuPointSetTopology, CpuPointSetFieldTopology.
+4. **Static engine meshes:** export-time baking per engine; editor mesh preview over the engine connection. Done:
+   - **Engine Mesh** (`PointSetEngineMesh`, table source kind 3): the package names an asset identity. After creating a host, each engine reads `pointSetMeshIdentities()` and calls `setPointSetMesh(identity, vertices, indices)` before the first step. The vertices are in mesh space, 18 floats each (the Procedural Model vertex). Core converts them with the host's coordinate basis. The C ABI is `libera_spawnable_host_point_set_mesh_identities` and `libera_spawnable_host_set_point_set_mesh`. A mesh nobody supplies stays empty.
+   - **Unreal:** the identity resolves through Asset Bindings, then as an asset path. In the editor the component reads the Static Mesh's MeshDescription and saves it in `PointSetMeshBakes`. A cooked build reads that bake, or the LOD 0 render data when `bAllowCPUAccess` is set. Bake Point Set Meshes (a Call In Editor button) refreshes the bake.
+   - **Unity:** the identity resolves through the binding asset's render assets. In the editor the mesh is read even without Read/Write, and a non-readable mesh is baked onto the binding asset (`pointSetMeshBakes`). Players read readable meshes directly and use the bake for the rest.
+   - **Godot:** `set_mesh_binding` meshes are read directly with `surface_get_arrays`. Only triangle surfaces count.
+   - **Editor preview:** `asset_mesh {path}` → `asset_result` with operation `mesh`: `axes` and `unitsPerMetre` (the engine's coordinate basis), `sourceTriangles`, and base64 `positions` and `normals` (float32 xyz) and `indices` (uint32). At most 16384 vertices and 16384 triangles; a larger mesh sends every k-th triangle. The editor converts the mesh to effect space and caches it (`EngineMeshPreviews`). The Point Set viewer shows it, and the editor's native preview hosts supply it.
+5. **Skeletal meshes (GPU):** baked weights and rest pose, per-frame bone matrices, GPU skinning of sampled locations; groups from bones; morph deltas. Done, with bone groups (Point Set Weight, above) and morphs:
+   - **Skeletal Mesh** (`PointSetSkeletalMesh`, table source kind 4): an engine mesh identity whose set is skinned. The engine gives the reference pose (`setPointSetMesh`), then four bone indices and weights per vertex once (`setPointSetMeshSkin`), then the pose before every step (`setPointSetMeshPose`: one row-major 3x4 matrix per bone, reference pose to current pose, in host space, converted by the coordinate basis). `pointSetSkinnedMeshIdentities()` lists the identities that are skeletal. The C ABI is `…_point_set_skinned_mesh_identities`, `…_set_point_set_mesh_skin` and `…_set_point_set_mesh_pose`.
+   - **Skinning at read:** `PointSet` shares its geometry between copies, so a new pose costs one copy of the matrices. `read` skins each corner it touches: Position as a point; Normal and Tangent as directions. Sampling by area uses the reference pose. The GPU block has 21 header words per set (12 bones, 13 weights, 14 pose, 15 bone count; flags bit 2 = skinned; 16/17 point weights; 18 morph deltas, 19 morph count, 20 morph weights). `PointSet.lsl` skins the same way. A pose-only change rewrites just the pose words (`patchGpuPoses`). CPU particles read skinned sets too: skinning happens per sample, so it costs no more than on the GPU.
+   - **Unreal:** a skinned mesh component on the owner with that mesh (or the only one). Poseable Mesh works too. In the editor the component bakes LOD 0 of the imported model (soft vertices, section bone maps remapped to the reference skeleton, the four strongest influences) into `PointSetMeshBakes`. Each pose is `inverse reference * component-space transform`.
+   - **Unity:** a Skinned Mesh Renderer with that mesh, on the effect's object or a child. `mesh.boneWeights` are baked onto the binding asset when the mesh is not readable. Each pose is `renderer.worldToLocal * bone.localToWorld * bindpose`.
+   - **Godot:** the MeshInstance3D showing the bound mesh with a skeleton (`ARRAY_BONES` and `ARRAY_WEIGHTS`, first four). Each pose is `instance⁻¹ * skeleton * bone global pose * skin bind pose`.
+   - **Morphs** (blend shapes / morph targets, ≤ 256 a mesh): `setPointSetMeshMorphs(identity, deltas, vertexCount, morphCount)` once (morph-major, 6 floats a vertex: position delta as a Vector, normal delta as a Direction, host space), then `setPointSetMeshMorphWeights` whenever they change (the engines send them with the pose, before every step). Reads add `sum(weight * delta)` to Position and Normal before skinning; sampling by area stays on the rest pose. A weight-only change rewrites just the weight words. C ABI `…_set_point_set_mesh_morphs` and `…_set_point_set_mesh_morph_weights`. Unreal bakes `GetMorphTargetDeltas(0)` (SourceIdx = soft vertex) into `Morphs`/`MorphCount` and sends `MorphTargetWeights`; Unity bakes each blend shape's last frame and sends `GetBlendShapeWeight / frame weight` (in-between frames are not followed); Godot reads `surface_get_blend_shape_arrays` (absolute in either mode: delta = shape - base) and sends `get_blend_shape_value`. Verified in Core, .NET, and the skeletal tests of all three engines (a +1 m morph on top of the 2 m bone lift). The editor previews a Skeletal Mesh in its reference pose: Unreal's `asset_mesh` reads LOD 0 of the imported model (test Libera.Editor.EngineMeshPreview with SkeletalCube); Unity and Godot already load any `Mesh`, skinned or not.
+6. **Spreadsheet and 3D view.** These can start alongside phase 2, as soon as Core can produce a table for the editor. Done: double-click a Point Set Output.
+7. **Samples and tutorial:** one sample per route and a five-minute tutorial (English and Japanese). Done: CpuMeshSurface (Attribute → Emission), CpuPointSetField, CpuPointSetTopology, CpuPointSetFieldTopology and CpuParticlePoints in `Assets/Samples`; the tutorial is `docs/site/point-sets.md` (and `ja/`), with screenshots from `--point-set-documentation`.
+
+## Decisions (2026-12-09)
+
+1. Point Sets live in their own **Attribute layer**, with a root card. They are shared across systems, the same way Topology is.
+2. Attribute names are **plain names** (`Position`, `Normal`, `UV0`, …), matching the rest of LIBERA FX.
+3. On CPU particles, the Location takes **four custom channels**. The CPU particle format stays unchanged.
+4. The editor gets engine mesh previews over the **engine connection**. glTF/FBX import comes later, if at all. Phase 1 needs neither, because procedural sources come first.

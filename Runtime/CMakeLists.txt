@@ -19,7 +19,7 @@ add_library(liberafx_runtime STATIC
     Core/LbField.cpp
     Core/LbWorldField.cpp
     Core/LbWorldFieldLinger.cpp
-    Core/LbMeshEmission.cpp
+    Core/LbPointSet.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
     Core/LbGeneratorPoolEvaluation.cpp
@@ -148,9 +148,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_spawnable_host_pool_tests tests/SpawnableHostPoolTests.cpp)
     target_link_libraries(liberafx_spawnable_host_pool_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_spawnable_host_pool_tests COMMAND liberafx_spawnable_host_pool_tests)
-    add_executable(liberafx_mesh_emission_tests tests/MeshEmissionTests.cpp)
-    target_link_libraries(liberafx_mesh_emission_tests PRIVATE liberafx_runtime)
-    add_test(NAME liberafx_mesh_emission_tests COMMAND liberafx_mesh_emission_tests)
+    add_executable(liberafx_point_set_tests tests/PointSetTests.cpp)
+    target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)
     add_executable(liberafx_fluid2d_contract_tests tests/Fluid2DContractTests.cpp)
     target_link_libraries(liberafx_fluid2d_contract_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_fluid2d_contract_tests COMMAND liberafx_fluid2d_contract_tests)

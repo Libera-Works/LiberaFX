@@ -167,7 +167,7 @@ public sealed partial class VfxProgram
 
     private static int Width(string portType) => portType switch
     {
-        "Float" or "Int32" or "Bool" => 1, "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" => 4,
+        "Float" or "Int32" or "Bool" => 1, "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" or "Location" => 4,
         _ when GraphEnumBranchSchema.IsEnumPort(portType) => 1,
         _ => throw new InvalidDataException($"Port type '{portType}' is not supported by the runtime.")
     };

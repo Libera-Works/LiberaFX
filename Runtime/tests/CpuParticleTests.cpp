@@ -144,7 +144,6 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
         bytes.insert(bytes.end(), program.begin(), program.end());
         u32(bytes, 0);
     }
-    u32(bytes, 0);
     return bytes;
 }
 auto inlineJob(void*, Job job, void* context) noexcept -> bool
@@ -1549,7 +1548,6 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
         bytes.insert(bytes.end(), program->begin(), program->end());
         u32(bytes, 0);
     }
-    u32(bytes, 0);
     return bytes;
 }
 void pathPositionWorldTests()

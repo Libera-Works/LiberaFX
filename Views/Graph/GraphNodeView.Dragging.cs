@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using System.ComponentModel;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Controls;
 
@@ -41,6 +42,12 @@ public partial class GraphNodeView : UserControl
         if (e.ClickCount >= 2 && ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
         {
             node.Workspace.OpenProceduralEditor(node);
+            e.Handled = true;
+            return;
+        }
+        if (e.ClickCount >= 2 && node.Definition.Kind.Value == PointSetTable.OutputKind)
+        {
+            OpenPointSetViewer(node);
             e.Handled = true;
             return;
         }

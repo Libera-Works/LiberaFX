@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a1",
+  "namespace": "LiberaFx",
+  "kind": "PointSetRead",
+  "name": "Read Point Attributes",
+  "displayNameKey": "PointSet.Node.Read",
+  "descriptionKey": "PointSet.Help.Read",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "location",
+      "name": "Location",
+      "portType": "Location",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Location"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "Position",
+      "name": "Position",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Position"
+    },
+    {
+      "id": "Normal",
+      "name": "Normal",
+      "portType": "FloatX3",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Normal"
+    },
+    {
+      "id": "UV0",
+      "name": "UV0",
+      "portType": "FloatX2",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.UV0"
+    },
+    {
+      "id": "Color",
+      "name": "Color",
+      "portType": "Color",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Color"
+    },
+    {
+      "id": "Tangent",
+      "name": "Tangent",
+      "portType": "FloatX4",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.Tangent",
+      "advanced": true
+    },
+    {
+      "id": "UV1",
+      "name": "UV1",
+      "portType": "FloatX2",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.UV1",
+      "advanced": true
+    }
+  ],
+  "parameters": []
+}

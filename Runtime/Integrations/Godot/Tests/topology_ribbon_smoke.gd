@@ -4,7 +4,8 @@ extends SceneTree
 # (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and AkiraField:
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
-# copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed .lfxp next to this script.
+# copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
+# point-set-topology/point-set-topology-plain .lfxp next to this script.
 # chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon Draw's own.
 
 
@@ -26,7 +27,9 @@ func run() -> void:
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
-	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed"]
+	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon Draw.
+	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
+			"point-set-topology-plain", "point-set-topology"]
 	var players: Array = []
 	for name: String in names:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
@@ -61,12 +64,14 @@ func run() -> void:
 		return
 	if not check(vertices[4] > 0, "The AkiraField tethers draw what the core swallowed"):
 		return
-	for i in range(5, names.size()):
+	for i in range(5, 11):
 		if not check(vertices[i] > 0, "The " + names[i] + " ribbon draws geometry"):
 			return
 	if not check(vertices[9] > vertices[2] and vertices[9] > vertices[5], "The Merge draws both branches"):
 		return
 	if not check(vertices[10] == vertices[2], "Placement moves the Chain, not its shape"):
+		return
+	if not check(vertices[11] == 0 and vertices[12] > 0, "The Point Set topology draws geometry"):
 		return
 	for player in players:
 		player.stop()

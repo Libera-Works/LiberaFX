@@ -1,0 +1,156 @@
+#pragma once
+#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/LbRuntimeResult.h"
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct LiberaProceduralModelView;
+
+namespace liberafx::point_set {
+// Point Sets and Attributes (docs/design/point-sets-attributes.md). A Point Set is a
+// table of elements in domains, each domain with typed attribute columns. Engine
+// independent: procedural models, engine meshes, topologies and particle systems all
+// produce the same table, and every reader goes through a Location.
+enum class Domain : std::uint8_t { Point = 0, Primitive = 1 };
+constexpr std::uint32_t kDomainCount = 2;
+
+// Built-in attribute columns, in a fixed order. Columns past these are user
+// attributes; a reader names a column by its index, resolved from the name at load.
+enum class Attribute : std::uint32_t { Position = 0, Normal, Tangent, UV0, UV1, Color, BuiltInCount };
+LIBERA_RUNTIME_CORE_API std::uint32_t builtInWidth(Attribute attribute) noexcept;
+// Name to built-in column; returns false for an unknown name.
+LIBERA_RUNTIME_CORE_API bool findBuiltIn(const char* name, Attribute& attribute) noexcept;
+
+// A place in a Point Set: a vertex, or a triangle with barycentrics (u, v) of its
+// second and third corner. 16 bytes; particles store it in four lanes.
+struct Location final {
+    std::uint32_t set = 0;
+    Domain domain = Domain::Point;
+    std::uint32_t index = 0;
+    float u = 0, v = 0;
+};
+// Four VM lanes: set * 4 + domain, index, u, v. Integers are exact in doubles.
+LIBERA_RUNTIME_CORE_API void encode(const Location& location, double* lanes) noexcept;
+LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) noexcept;
+
+// GPU layout, appended to the World Field block (word 26 of its header = block offset):
+//   block + 0: set count S; block + 1 + 12 * s: set s —
+//     0 points, 1 triangles, 2..7 Position, Normal, Tangent, UV0, UV1, Color column offsets,
+//     8 triangle indices (3 words each), 9 area table (running area per triangle, float),
+//     10 total area (float), 11 flags (1: lines, 2: skinned), 12 skin bones (2 words a point: bone 0 | bone 1 << 16,
+//     bone 2 | bone 3 << 16), 13 skin weights (4 floats a point), 14 pose (12 floats a bone: a row-major 3x4
+//     matrix), 15 bone count, 16 point weight table (running weight per point, float; 0 = uniform), 17 total
+//     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
+//     19 morph count, 20 morph weights (a float a morph). Offsets are relative to the block; floats are bits.
+// Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
+// Weighted (#103 Point Set Weight): words 9 and 10 hold the running area * weight table and its total instead of
+// the plain areas, and words 16 and 17 the running point weights, so surface and vertex picks favour heavy elements.
+// Lines (#103 Topology Points): each primitive is a segment stored as the triangle (a, b, b), its
+// "area" is its length, and a sample lies at u along it (v = 0), so reads need no special case.
+// Skinned (#103 phase 5, skeletal meshes): Position, Normal and Tangent are the rest pose; every read skins each
+// corner it touches with its four bones (sum of weight * pose matrix), so a sample follows the animation. Areas,
+// and so the triangle picked by area, stay those of the rest pose.
+inline constexpr std::uint32_t kGpuSetWords = 21, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
+
+// Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
+// a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
+// attribute == kBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `bones`
+// (a name ending in '*' matches by prefix); a set without a skin or bone names stays unweighted.
+inline constexpr std::uint32_t kBoneWeight = 6;
+struct Weighting {
+    std::uint32_t attribute = static_cast<std::uint32_t>(Attribute::Color), lane = 0;
+    float low = 0, high = 1;
+    std::vector<std::string> bones;
+};
+
+class LIBERA_RUNTIME_CORE_API PointSet final {
+public:
+    // Points are the model's vertices (pivot relative); primitives its triangles.
+    // Failure leaves the set unchanged.
+    // lines: every index triple is a segment (a, b, b), weighted by length (Topology Points).
+    Result configure(const LiberaProceduralModelView& view, bool lines = false) noexcept;
+    bool lines() const noexcept { return geometry_->lines; }
+    // Skin: four bone indices and weights for each point (weights are normalised; all zero keeps the point at
+    // rest). Clears the pose to identity matrices. Failure leaves the set unchanged.
+    // names: one per bone (empty = unnamed), for bone groups.
+    Result setSkin(const std::uint16_t* bones, const float* weights, std::uint32_t boneCount,
+        const std::vector<std::string>& names = {}) noexcept;
+    // Pose: boneCount row-major 3x4 matrices (rest to posed, in effect space).
+    Result setPose(const float* matrices, std::uint32_t boneCount) noexcept;
+    bool skinned() const noexcept { return geometry_->boneCount != 0; }
+    // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
+    // weights to 0. setMorphWeights gives one weight a morph (usually each frame). A new mesh clears the morphs.
+    Result setMorphs(const float* deltas, std::uint32_t morphCount) noexcept;
+    Result setMorphWeights(const float* weights, std::uint32_t morphCount) noexcept;
+    std::uint32_t morphCount() const noexcept { return geometry_->morphCount; }
+    // Skinned or morphed: the pose and morph weights change without the geometry.
+    bool animated() const noexcept { return skinned() || morphCount() != 0; }
+    std::uint32_t boneCount() const noexcept { return geometry_->boneCount; }
+    // The geometry is shared: copies are cheap, so a new pose costs one copy of the matrices.
+
+    std::uint32_t count(Domain domain) const noexcept;
+    std::uint32_t attributeCount() const noexcept { return static_cast<std::uint32_t>(geometry_->columns.size()); }
+    std::uint32_t width(std::uint32_t attribute) const noexcept;
+    double area() const noexcept { return geometry_->area; }
+    std::uint64_t revision() const noexcept { return revision_; }
+    // Changes when the geometry (not the pose) changes, for engines patching only the pose.
+    const void* geometry() const noexcept { return geometry_.get(); }
+
+    // Weights every pick (both domains) until the next configure. Fails on an unknown attribute or lane.
+    Result weight(const Weighting& weighting) noexcept;
+    // Takes `other`'s weights when both share one geometry (a skinned set's new pose keeps its weights).
+    bool shareWeights(const PointSet& other) noexcept;
+    bool weighted() const noexcept { return weights_ != nullptr; }
+
+    // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
+    // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead.
+    // Weighted sets pick by weight (primitives by area * mean corner weight); when every weight is 0 they pick as
+    // if unweighted, so a set always emits.
+    Result sample(std::uint32_t set, Domain domain, double index, double r0, double r1, double r2,
+        Location& output) const noexcept;
+    // An attribute at a location; primitives interpolate their corners, normals are
+    // renormalised (geometric normal when they cancel). Writes width(attribute) lanes.
+    Result read(const Location& location, std::uint32_t attribute, double* output) const noexcept;
+
+    // GPU block (PointSet shader module): appends this set's columns, triangles and area
+    // table at the end of `out`, and fills its kGpuSetWords header with offsets from `block`.
+    void appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
+    // Overwrites the pose words appendGpu wrote (`words` = block + header word 14) with the current pose.
+    void writeGpuPose(std::uint32_t* words) const noexcept;
+    // Overwrites the morph weight words (`words` = block + header word 20).
+    void writeGpuMorphWeights(std::uint32_t* words) const noexcept;
+
+private:
+    struct Column { std::uint32_t width = 0; std::vector<float> values; };
+    struct Geometry {
+        std::uint32_t points = 0;
+        std::vector<std::array<std::uint32_t, 3>> triangles;
+        std::vector<double> areaEnd;
+        std::vector<Column> columns;
+        double area = 0;
+        bool lines = false;
+        std::uint32_t boneCount = 0;
+        std::vector<std::uint16_t> bones; // 4 a point
+        std::vector<float> weights;       // 4 a point
+        std::vector<std::string> boneNames;
+        std::uint32_t morphCount = 0;
+        std::vector<float> morphs; // 6 a point a morph
+    };
+    struct Weights {
+        std::vector<double> pointEnd, primitiveEnd; // running totals
+        double points = 0, primitives = 0;
+    };
+    void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
+    std::shared_ptr<const Weights> weights_;
+    std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
+    std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
+    std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph
+    std::uint64_t revision_ = 0;
+};
+
+// Appends the GPU block for `count` sets (a null set has no elements) and returns its offset.
+LIBERA_RUNTIME_CORE_API std::uint32_t packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out);
+}

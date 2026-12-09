@@ -96,6 +96,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       if (result != Result::Ok) {
         return result;
       }
+      state.cpuDescriptorWorld->usePointSetMeshes(&pointSetMeshes);
     }
     auto childCount = std::size_t{};
     auto signalCount = std::size_t{};
@@ -458,6 +459,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
+  cpuParticles->usePointSetMeshes(&pointSetMeshes);
   if (options.cpuTopologyJournal)
   {
     result = cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);

@@ -573,6 +573,12 @@ public static partial class TopologyLayerTests
         File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)));
         File.WriteAllText(Path.Combine(directory, "akira.txt"),
             WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
+        // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon Draw.
+        var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
+        var webDraw = web.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(web)));
+        File.WriteAllBytes(Path.Combine(directory, "point-set-topology-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(web with { Nodes = web.Nodes.Where(node => node.Id != webDraw.Id).ToArray() })));
     }
 
     // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon Draw lifting it by

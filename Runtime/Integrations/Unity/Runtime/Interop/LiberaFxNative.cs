@@ -137,6 +137,93 @@ namespace LiberaFx.Unity
                     return result;
                 }
                 public NativeResult SetTimeScale(double ratio) => Native.libera_spawnable_host_set_time_scale(Alive, ratio);
+
+                // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.
+                public NativeResult GetPointSetMeshIdentities(out string[] identities) => ReadIdentities(false, out identities);
+                public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) => ReadIdentities(true, out identities);
+
+                private NativeResult ReadIdentities(bool skinned, out string[] identities)
+                {
+                    identities = Array.Empty<string>();
+                    var result = skinned
+                        ? Native.libera_spawnable_host_point_set_skinned_mesh_identities(Alive, null, 0, out var bytes, out var count)
+                        : Native.libera_spawnable_host_point_set_mesh_identities(Alive, null, 0, out bytes, out count);
+                    if (result == NativeResult.Ok) return result;
+                    if (result != NativeResult.InsufficientWork) return result;
+                    var buffer = new byte[bytes];
+                    fixed (byte* pointer = buffer)
+                        result = skinned
+                            ? Native.libera_spawnable_host_point_set_skinned_mesh_identities(Alive, pointer, bytes, out bytes, out count)
+                            : Native.libera_spawnable_host_point_set_mesh_identities(Alive, pointer, bytes, out bytes, out count);
+                    if (result != NativeResult.Ok) return result;
+                    var names = new System.Collections.Generic.List<string>((int)count);
+                    for (int start = 0, end; start < buffer.Length; start = end + 1)
+                    {
+                        end = Array.IndexOf(buffer, (byte)0, start);
+                        if (end < 0) return NativeResult.InvalidArgument;
+                        names.Add(System.Text.Encoding.UTF8.GetString(buffer, start, end - start));
+                    }
+                    identities = names.ToArray();
+                    return result;
+                }
+
+                // Mesh space, 18 floats a vertex (position, normal, tangent + sign, UV0, UV1, color); Core converts
+                // with the coordinate basis.
+                // Skeletal meshes: four bone indices and weights per vertex once, then each pose (row-major 3x4 matrices).
+                // boneNames (optional, bone groups in Point Set Weight): one name per bone.
+                public NativeResult SetPointSetMeshSkin(string identity, ushort[] bones, float[] weights, uint vertexCount, uint boneCount,
+                    string[] boneNames = null)
+                {
+                    if (identity == null || bones == null || weights == null) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    var names = boneNames == null || boneNames.Length == 0
+                        ? Array.Empty<byte>() : System.Text.Encoding.UTF8.GetBytes(string.Join("\0", boneNames) + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (byte* namesPointer = names)
+                    fixed (ushort* bonePointer = bones)
+                    fixed (float* weightPointer = weights)
+                        return Native.libera_spawnable_host_set_point_set_mesh_skin(Alive, namePointer, bonePointer, weightPointer, vertexCount, boneCount,
+                            names.Length == 0 ? null : namesPointer, (uint)names.Length);
+                }
+
+                // Morphs (blend shapes): morphCount blocks of vertexCount * 6 floats (position delta, normal delta), then weights.
+                public NativeResult SetPointSetMeshMorphs(string identity, float[] deltas, uint vertexCount, uint morphCount)
+                {
+                    if (identity == null || deltas == null) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (float* deltaPointer = deltas)
+                        return Native.libera_spawnable_host_set_point_set_mesh_morphs(Alive, namePointer, deltaPointer, vertexCount, morphCount);
+                }
+
+                public NativeResult SetPointSetMeshMorphWeights(string identity, float[] weights, uint morphCount)
+                {
+                    if (identity == null || weights == null) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (float* weightPointer = weights)
+                        return Native.libera_spawnable_host_set_point_set_mesh_morph_weights(Alive, namePointer, weightPointer, morphCount);
+                }
+
+                public NativeResult SetPointSetMeshPose(string identity, float[] matrices, uint boneCount)
+                {
+                    if (identity == null || matrices == null) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (float* matrixPointer = matrices)
+                        return Native.libera_spawnable_host_set_point_set_mesh_pose(Alive, namePointer, matrixPointer, boneCount);
+                }
+
+                public NativeResult SetPointSetMesh(string identity, float[] vertices, uint[] indices)
+                {
+                    if (identity == null || vertices == null || indices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (float* vertexPointer = vertices)
+                    fixed (uint* indexPointer = indices)
+                        return Native.libera_spawnable_host_set_point_set_mesh(Alive, namePointer, vertexPointer, (uint)(vertices.Length / 18),
+                            indexPointer, (uint)indices.Length);
+                }
                 public NativeResult GetTimeSnapshot(out EffectTimeSnapshot snapshot) => Native.libera_spawnable_host_time_snapshot(Alive, out snapshot);
 
                 public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)

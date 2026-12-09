@@ -25,13 +25,13 @@
             <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
         </Style>
     </UserControl.Styles>
-    <!-- The document root: World Field ↓ World Topology on the left, both → the tall
-         Effect Graph card, which holds the Local Field card. Empty space = effect tags. -->
+    <!-- The document root: World Field ↓ World Topology on the left → the tall Effect Graph card
+         (which holds the Local Field card) ← the Attribute Graph on the right. Empty space = effect tags. -->
     <ScrollViewer x:Name="OverviewContent" Background="{DynamicResource EffectWindowBackgroundBrush}"
                   HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" />
-            <Grid ColumnDefinitions="280,56,360" RowDefinitions="Auto,48,Auto">
+            <Grid ColumnDefinitions="250,48,330,48,250" RowDefinitions="Auto,48,Auto">
                 <Border x:Name="WorldFieldCard" Classes="overview-card" Grid.Row="0" Grid.Column="0"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
@@ -54,6 +54,18 @@
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>
                 </Border>
+                <Border x:Name="AttributeCard" Classes="overview-card" Grid.Row="0" Grid.Column="4"
+                        PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.AttributeDescription}" />
+                        <TextBlock x:Name="AttributeSummary" />
+                        <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick"
+                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="3" Text="←"
+                           ToolTip.Tip="{DynamicResource Text.Layers.AttributeToEffect}" />
                 <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="1" Text="⇄"
                            ToolTip.Tip="{DynamicResource Text.Layers.FieldToEffect}" />
                 <TextBlock Classes="overview-arrow" Grid.Row="2" Grid.Column="1" Text="→"

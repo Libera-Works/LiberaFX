@@ -463,7 +463,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[0] = values[selector];
         return Result::Ok;
     }
-    if (operation == 0x70 || operation == 0x72)
+    if (operation == 0x70 || operation == 0x72 || operation == 0x75)
     {
         // World Field (#82 W2): selector, Field index (inputs four lanes apart).
         // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
@@ -472,15 +472,16 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
         // External shapes (W7a): 20-22 velocity of the nearest shape.
         // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
-        const auto width = operation == 0x72 ? 3 : 1;
+        // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
+        const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
         const auto selector = call.inputs[0];
         const auto field = call.inputs[4];
-        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 22 ||
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 23 ||
             !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
             field >= static_cast<double>(system.worldFields->size()) ||
             (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
-            (width == 1 && selector > 19))
+            (width == 4 && selector != 23) || (width == 1 && selector > 19))
         {
             return Result::InvalidArgument;
         }
@@ -491,14 +492,15 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
             : liberafx::world_field::Sample{};
         if (sample.overBudget) return Result::InstructionBudgetExceeded;
-        const double values[23] = {sample.influence, sample.inside,
+        const double values[27] = {sample.influence, sample.inside,
             system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
             sample.direction[0], sample.direction[1], sample.direction[2],
             system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
             system.worldView ? sample.nearest[2] : position[2],
             sample.force[0], sample.force[1], sample.force[2], sample.along,
             sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
-            sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2]};
+            sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
+            sample.color[0], sample.color[1], sample.color[2], sample.color[3]};
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
         return Result::Ok;
     }
@@ -547,48 +549,6 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[3]=1-std::max(0.0,std::min(ratio,1.0));
         return Result::Ok;
     }
-    if (operation >= 0x45 && operation <= 0x48) {
-        auto sample = MeshEmissionSample{};
-        const auto index = static_cast<std::uint32_t>(particleData.id[particle]);
-        if (!system.emitterSurface)
-        {
-            return Result::NotReady;
-        }
-        const auto triangleIndex = call.inputs[0];
-        const auto status = (std::isfinite(triangleIndex) && triangleIndex >= 0.0)
-            ? system.emitterSurface->sampleTriangle(static_cast<std::size_t>(std::llround(triangleIndex)),
-                                                    math::randomUnit(system.seed, index, 12),
-                                                    math::randomUnit(system.seed, index, 13), sample)
-            : system.emitterSurface->sample(math::randomUnit(system.seed, index, 11),
-                                            math::randomUnit(system.seed, index, 12),
-                                            math::randomUnit(system.seed, index, 13), sample);
-        if (status != Result::Ok) return status;
-        if (operation == 0x45) std::copy(sample.position.begin(), sample.position.end(), call.outputs);
-        if (operation == 0x46) std::copy(sample.normal.begin(), sample.normal.end(), call.outputs);
-        if (operation == 0x47) std::copy(sample.uv.begin(), sample.uv.end(), call.outputs);
-        if (operation == 0x48) std::copy(sample.color.begin(), sample.color.end(), call.outputs);
-        return Result::Ok;
-    }
-    if (operation >= 0x4A && operation <= 0x4D) {
-        auto sample = MeshEmissionSample{};
-        const auto index = static_cast<std::uint32_t>(particleData.id[particle]);
-        if (!system.emitterSurface || system.emitterSurface->vertexCount() == 0)
-        {
-            return Result::NotReady;
-        }
-        const auto requested = call.inputs[0];
-        const auto vertexCount = system.emitterSurface->vertexCount();
-        const auto vertexIndex = (std::isfinite(requested) && requested >= 0.0)
-            ? static_cast<std::size_t>(std::llround(requested)) % vertexCount
-            : static_cast<std::size_t>(math::randomUnit(system.seed, index, 14) * static_cast<double>(vertexCount)) % vertexCount;
-        const auto status = system.emitterSurface->sampleVertex(vertexIndex, sample);
-        if (status != Result::Ok) return status;
-        if (operation == 0x4A) std::copy(sample.position.begin(), sample.position.end(), call.outputs);
-        if (operation == 0x4B) std::copy(sample.normal.begin(), sample.normal.end(), call.outputs);
-        if (operation == 0x4C) std::copy(sample.uv.begin(), sample.uv.end(), call.outputs);
-        if (operation == 0x4D) std::copy(sample.color.begin(), sample.color.end(), call.outputs);
-        return Result::Ok;
-    }
     if (operation >= 0x5c && operation <= 0x5f) {
         const auto row = static_cast<std::size_t>(operation - 0x5c);
         std::copy_n(&system.deltaEmitterMatrix[row * 4], 4, call.outputs);
@@ -598,10 +558,50 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         std::copy(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs);
         return Result::Ok;
     }
-    if (operation == 0x4E || operation == 0x4F) {
-        call.outputs[0] = !system.emitterSurface ? 0.0
-            : operation == 0x4E ? static_cast<double>(system.emitterSurface->vertexCount())
-            : static_cast<double>(system.emitterSurface->triangleCount());
+    // Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
+    if (operation == 0x90 || operation == 0x96) {
+        const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
+        if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
+            !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kDomainCount)
+            return Result::InvalidArgument;
+        const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
+        if (!source.set) return Result::NotReady;
+        const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
+        if (operation == 0x96) {
+            call.outputs[0] = source.set->count(domain);
+            return Result::Ok;
+        }
+        // The same stream gives a particle the same location in every stage.
+        const auto stream = call.inputs[12];
+        if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
+        const auto channel = 40u + static_cast<std::uint32_t>(stream) * 3u;
+        const auto id = static_cast<std::uint32_t>(particleData.id[particle]);
+        auto location = point_set::Location{};
+        const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
+            math::randomUnit(system.seed, id, channel), math::randomUnit(system.seed, id, channel + 1),
+            math::randomUnit(system.seed, id, channel + 2), location);
+        if (status != Result::Ok) return status;
+        point_set::encode(location, call.outputs);
+        return Result::Ok;
+    }
+    if (operation >= 0x92 && operation <= 0x95) {
+        auto location = point_set::Location{};
+        auto status = point_set::decode(call.inputs, location);
+        if (status != Result::Ok) return status;
+        const auto attribute = call.inputs[4];
+        if (!system.pointSets || location.set >= system.pointSets->sources.size() || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
+        const auto& source = *system.pointSets->sources[location.set];
+        if (!source.set) return Result::NotReady;
+        const auto column = static_cast<std::uint32_t>(attribute);
+        const auto expected = operation == 0x95 ? 4u : static_cast<std::uint32_t>(operation - 0x90);
+        if (source.set->width(column) != expected) return Result::InvalidValueType;
+        return source.set->read(location, column, call.outputs);
+    }
+    if (operation == 0x97) {
+        if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
+        const auto first = static_cast<long long>(std::llround(call.inputs[0]));
+        if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
+        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = particleData.custom[static_cast<std::size_t>(first) + lane][particle];
         return Result::Ok;
     }
     if (operation == 5)
@@ -701,6 +701,17 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             break;
         default: break;
         }
+        return Result::Ok;
+    }
+    if (operation == 0x98)
+    {
+        if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
+        const auto first = static_cast<long long>(std::llround(call.inputs[0]));
+        if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
+        auto location = point_set::Location{};
+        if (const auto status = point_set::decode(call.inputs + 4, location); status != Result::Ok) return status;
+        for (auto lane = 0u; lane < 4; ++lane) particleData.custom[static_cast<std::size_t>(first) + lane][particle] = call.inputs[4 + lane];
+        call.selectedBranch = 0;
         return Result::Ok;
     }
     if (operation == 0x27)

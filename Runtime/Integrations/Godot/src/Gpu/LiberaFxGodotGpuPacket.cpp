@@ -68,7 +68,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         const auto invalid = [&](const String& detail, Result code = Result::InvalidBinary) {
             return fail(error, "LGPK instruction " + String::num_uint64(i) + ": " + detail, code);
         };
-        if ((op > 43 && (op < 52 || op > 56)) || type > 6) {
+        if ((op > 43 && (op < 52 || op > 59)) || type > 6) {
             return invalid("unsupported opcode " + String::num_uint64(op) +
                 " or type " + String::num_uint64(type), Result::UnsupportedBinary);
         }
@@ -86,8 +86,10 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             arity = 3;
         } else if (op >= 38 && op <= 40) {
             arity = 4;
-        } else if (op == 54 || op == 52 || op == 53 || op == 55) {
+        } else if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58) {
             arity = 1;
+        } else if (op == 59) {
+            arity = 0;
         } else if (op == 56) {
             arity = 3;
         } else if (op >= 7) {
@@ -181,10 +183,19 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         } else if (op == 54) {
             // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
             const auto selector = word(instruction + 48);
-            const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
-            valid = aux < 4096u && argType(0) == 5 && type == (vector ? 5u : 0u) &&
+            // 4, 7, 10, 14, 20 are Float3; 23 (#103 carried colour) is Float4.
+            const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14 || selector == 20;
+            valid = aux < 4096u && argType(0) == 5 && type == (selector == 23 ? 6u : vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
-                 (selector >= 17 && selector <= 20));
+                 (selector >= 17 && selector <= 20) || selector == 23);
+        } else if (op >= 57 && op <= 59) {
+            // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
+            const auto selector = word(instruction + 48);
+            const auto stream = floatWord(instruction + 32);
+            if (op == 57) valid = aux < 64u && selector <= 1 && type == 6 && argType(0) == 0 && stream >= 0.0f && stream <= 1000.0f;
+            else if (op == 58) valid = aux == 0 && selector <= 5 && argType(0) == 6 &&
+                type == (selector <= 1 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
+            else valid = aux < 64u && selector <= 1 && type == 0;
         } else if (op == 55 || op == 56) {
             // Scene Depth (W7c): aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
             const auto selector = word(instruction + 48);
@@ -229,6 +240,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 if (floatBits || (j > 0 && integerBits)) return invalid("nonzero inactive immediate fields");
             } else if (op == 55 || op == 56) {
                 if (j > 0 && (floatBits || integerBits)) return invalid("nonzero inactive immediate fields");
+            } else if (op >= 57 && op <= 59) {
+                if ((j > 0 && (floatBits || integerBits)) || (op != 57 && floatBits)) return invalid("nonzero inactive immediate fields");
             } else if (op == 52 || op == 53) {
                 // The default value (outside the field) and the encoding, checked above.
                 if ((floatBits & 0x7f800000u) == 0x7f800000u || (j > 0 && integerBits)) return invalid("invalid field default value");

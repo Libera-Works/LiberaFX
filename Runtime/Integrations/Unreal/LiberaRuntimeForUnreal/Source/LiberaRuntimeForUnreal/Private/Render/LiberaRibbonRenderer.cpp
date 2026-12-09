@@ -2,6 +2,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableComponent.h"
 #include "Components/SceneComponent.h"
+#include "liberafx/LbCpuParticles.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Texture.h"
 #include "GameFramework/Actor.h"
@@ -150,7 +151,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         !(*plane)->HasTypedField(TEXT("repeatLength"), EJson::Number) ||
         !(*plane)->TryGetStringField(TEXT("sourceKind"), sourceKind) ||
         (sourceKind != TEXT("list") && sourceKind != TEXT("history") && sourceKind != TEXT("particles") &&
-            sourceKind != TEXT("field")) ||
+            sourceKind != TEXT("field") && sourceKind != TEXT("pointSet")) ||
         !(*plane)->TryGetStringField(TEXT("sourceNodeId"), source) || !guid(source, definition.source) ||
         !(*plane)->TryGetStringField(TEXT("facing"), facing) ||
         (facing != TEXT("camera") && facing != TEXT("fixedUp")) ||
@@ -169,13 +170,20 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         return false;
     }
     definition.history = sourceKind == TEXT("history");
-    definition.particles = sourceKind == TEXT("particles") || sourceKind == TEXT("field");
+    definition.particles = sourceKind == TEXT("particles") || sourceKind == TEXT("field") || sourceKind == TEXT("pointSet");
     if (sourceKind == TEXT("field"))
     {
         // W4: what a remembering Field captured (index in the effect's Field table).
         auto field = -1;
         if (!integer(*plane, TEXT("field"), field) || field < 0 || field > 255) return false;
         definition.field = field;
+    }
+    if (sourceKind == TEXT("pointSet"))
+    {
+        // #103: a Point Set's points (index in the effect's Point Set table), read like a Field.
+        auto pointSet = -1;
+        if (!integer(*plane, TEXT("pointSet"), pointSet) || pointSet < 0 || pointSet > 255) return false;
+        definition.field = static_cast<int32>(liberafx::kPointSetTopologySource) + pointSet;
     }
     if (definition.particles)
     {

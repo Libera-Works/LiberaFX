@@ -14,7 +14,11 @@ namespace LiberaFx.Unity
         public int capacity;
         // W4: index in the effect's Field table (sourceKind "field").
         public int field;
-        // W3-2: the topology rule (sourceKind "particles" or "field").
+        // #103: index in the effect's Point Set table (sourceKind "pointSet").
+        public int pointSet;
+        // Native kPointSetTopologySource: a topology source at or above it reads a Point Set.
+        internal const int PointSetTopologySource = 0x10000;
+        // W3-2: the topology rule (sourceKind "particles", "field" or "pointSet").
         public LiberaFxRibbonTopologyPayload topology;
         public double maxAge, repeatLength;
         // #89: 3-Slice head / tail (world lengths or fractions of the length) and their U ranges.
@@ -165,7 +169,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Invalid Ribbon default material texture property.");
             }
             var history = plane.sourceKind == "history";
-            var particles = plane.sourceKind == "particles" || plane.sourceKind == "field";
+            var particles = plane.sourceKind == "particles" || plane.sourceKind == "field" || plane.sourceKind == "pointSet";
             if ((!history && !particles && plane.sourceKind != "list") ||
                 (plane.ribbonMode != null && plane.ribbonMode != "" && plane.ribbonMode != "single" && plane.ribbonMode != "cross") ||
                 (plane.facing != "camera" && plane.facing != "fixedUp") ||
@@ -181,7 +185,8 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Invalid Ribbon history settings.");
             }
             if (particles && (plane.capacity != 0 || plane.maxAge != 0 || (plane.points != null && plane.points.Length != 0) ||
-                (plane.sourceKind == "field" && (plane.field < 0 || plane.field > 255))))
+                (plane.sourceKind == "field" && (plane.field < 0 || plane.field > 255)) ||
+                (plane.sourceKind == "pointSet" && (plane.pointSet < 0 || plane.pointSet > 255))))
             {
                 throw new InvalidOperationException("Invalid Ribbon particle or Field source.");
             }
@@ -201,7 +206,8 @@ namespace LiberaFx.Unity
                 materialParameterPropertyNames = materialParameterPropertyNames ?? Array.Empty<string>(),
                 points = new LiberaFxRibbonPoint[history || particles ? 0 : plane.points.Length],
                 particles = particles,
-                field = plane.sourceKind == "field" ? plane.field : -1,
+                // Point Sets are read like Fields at PointSetTopologySource + index (native kPointSetTopologySource).
+                field = plane.sourceKind == "field" ? plane.field : plane.sourceKind == "pointSet" ? LiberaFxRibbonPayload.PointSetTopologySource + plane.pointSet : -1,
                 ribbonMode = plane.ribbonMode == "cross" ? 1u : 0u,
                 sourceBytes = new NativeSignal(plane.sourceNodeId).Id,
                 topology = particles ? LiberaFxRibbonTopology.Parse(plane.topology) : default,

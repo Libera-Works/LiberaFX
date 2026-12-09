@@ -21,7 +21,9 @@ public enum GpuInstructionOpcode : uint
     // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).
     WorldField = 54,
     // Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).
-    SceneDepth = 55, SceneCollide = 56
+    SceneDepth = 55, SceneCollide = 56,
+    // Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.
+    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -81,9 +83,10 @@ public sealed class CompiledRegisterKernel
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
-        IReadOnlyList<string>? worldFields = null)
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null)
     {
         worldFields ??= [];
+        pointSets ??= [];
         k = GpuCompiler.MaterializeUnconnectedDefaults(k);
         var customLayout = ParticleAbi.ComputeExtendedLayout(attributes);
         CustomFloatStride = (uint)customLayout.FloatStride;
@@ -161,6 +164,7 @@ public sealed class CompiledRegisterKernel
                 GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
                 GpuOp.WorldField => (uint)GpuWorldFields.Index(worldFields, n.Resource!),
                 GpuOp.SceneDepth or GpuOp.SceneCollide => resourceIndices[GpuSceneDepth.SlotId],
+                GpuOp.PointSetSample or GpuOp.PointSetCount => (uint)GpuPointSets.Index(pointSets, n.Resource!),
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
@@ -183,6 +187,8 @@ public sealed class CompiledRegisterKernel
             if (n.Op == GpuOp.SampleFlowMap)
                 integer = (uint)resources[(int)aux].FlowMap!.Encoding;
             if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
+            if (GpuPointSets.IsPointSetOp(n.Op)) integer = (uint)n.ComponentIndex!.Value;
+            if (n.Op == GpuOp.PointSetSample) floats[0] = n.Value.Count > 0 ? (float)n.Value[0] : 0f;
             if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
             {
                 integer = (uint)n.ComponentIndex!.Value;

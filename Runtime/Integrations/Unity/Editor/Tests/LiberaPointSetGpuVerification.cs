@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// Point Sets on GPU particles (#103), same expectations as Unreal's Libera.Runtime.PointSetGpu: 64 GPU
+    /// particles spawn on the procedural unit Sphere of the Attribute Graph and write Color = (Normal, triangle count).
+    /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
+    /// Run LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class LiberaPointSetGpuVerification
+    {
+        const string Key = "LiberaPointSetGpuVerification.Active";
+        // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
+        static LiberaFxSpawnableComponent effect, weightedEffect;
+        static float startTime;
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
+
+        static LiberaPointSetGpuVerification() => EditorApplication.playModeStateChanged += Changed;
+
+        public static void Run()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            SessionState.SetBool(Key, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+        }
+
+        static void Changed(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            try
+            {
+                var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_POINT_SET_FIXTURES");
+                Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_POINT_SET_FIXTURES.");
+                var node = File.ReadAllText(Path.Combine(directory, "gpu-point-set.node.txt")).Trim();
+                var camera = new GameObject("Point Set camera").AddComponent<Camera>();
+                camera.transform.position = new Vector3(0, 1, -10);
+                camera.tag = "MainCamera";
+                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
+                LiberaFxSpawnableComponent Spawn(string file)
+                {
+                    var bytes = File.ReadAllBytes(Path.Combine(directory, file));
+                    bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    asset.SetPackageBytes(bytes);
+                    var owner = new GameObject("Sphere surface " + file);
+                    owner.SetActive(false);
+                    var spawned = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(spawned.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + spawned.LastError);
+                    owner.SetActive(true);
+                    Require(spawned.Play() == NativeResult.Ok, "Play: " + spawned.LastError);
+                    return spawned;
+                }
+                effect = Spawn("gpu-point-set.lfxp");
+                weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
+                startTime = Time.time;
+                EditorApplication.update += Check;
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static void Check()
+        {
+            if (Time.time < startTime + 0.5f) return; // batchmode frames are short: wait in game time
+            EditorApplication.update -= Check;
+            try
+            {
+                var report = Verify(effect, false) + Verify(weightedEffect, true);
+                File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Sets match Unreal\n");
+                Finish(null);
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static string Verify(LiberaFxSpawnableComponent effect, bool weighted)
+        {
+            {
+                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                Require(gpu.Length == 1, "The effect runs one GPU Particle.");
+                var particles = new LiberaGpuParticle[gpu[0].Capacity];
+                gpu[0].ReadbackForDiagnostics(particles);
+                var alive = particles.Where(p => p.alive != 0).ToArray();
+                Vector3 Position(LiberaGpuParticle p) => new Vector3(p.positionAge.x, p.positionAge.y, p.positionAge.z);
+                Vector3 Normal(LiberaGpuParticle p) => new Vector3(p.color.x, p.color.y, p.color.z);
+                var onSphere = alive.Count(p => Position(p).magnitude > 0.95f && Position(p).magnitude < 1.001f);
+                var outward = alive.Count(p => Mathf.Abs(Normal(p).magnitude - 1) < 1e-3f &&
+                    Vector3.Dot(Position(p), Normal(p)) > 0.9f * Position(p).magnitude);
+                var triangles = alive.Count(p => p.color.w > 100);
+                var report = $"alive {alive.Length}, on sphere {onSphere}, outward {outward}, triangles {triangles}";
+                if (alive.Length > 0)
+                    report += $", y {alive.Min(p => p.positionAge.y):F4} .. {alive.Max(p => p.positionAge.y):F4}, particle 0 {Position(alive[0])} normal {Normal(alive[0])} count {alive[0].color.w}";
+                report += "\n";
+                Require(alive.Length == 64, "Every particle is alive: " + report);
+                Require(onSphere == 64, "Every particle lies on the unit Sphere: " + report);
+                Require(outward == 64, "Every normal is unit length and points outward: " + report);
+                Require(triangles == 64, "Point Set Info counts the Sphere's triangles: " + report);
+                if (weighted)
+                    Require(alive.Min(p => p.positionAge.y) >= -1e-3f && alive.Max(p => p.positionAge.y) > 0.3f,
+                        "Weighted particles stay on the upper half: " + report);
+                else
+                    Require(alive.Min(p => p.positionAge.y) < -0.3f && alive.Max(p => p.positionAge.y) > 0.3f, "Particles spread over the Sphere: " + report);
+                return report;
+            }
+        }
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+        static void Finish(Exception error)
+        {
+            SessionState.EraseBool(Key);
+            if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+        }
+    }
+}

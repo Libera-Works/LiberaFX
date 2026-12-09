@@ -15,6 +15,7 @@
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuPointSetBinding.cs" Link="Services\GpuPointSetBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
@@ -62,6 +63,7 @@
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
+    <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleBinaryOptimizer.cs" Link="Services\CpuParticleBinaryOptimizer.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />

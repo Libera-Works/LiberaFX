@@ -136,6 +136,8 @@ struct SourceSet final
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
     std::vector<std::uint64_t> ids; // one per point
+    // #103 carried colour: RGBA8 (packColor) per point; empty means white.
+    std::vector<std::uint32_t> colors;
     // W6-3: set when a Collect Libera Particles definition matched this source in a
     // bind (GPU sources reduce and read back only while something collects them).
     bool *collected = nullptr;
@@ -195,6 +197,8 @@ struct Binding final
     // (kNotCaptured when outside) and the time it was captured.
     std::vector<std::uint32_t> captureRank;
     std::vector<double> capturedAt;
+    // CollectParticles, Points shape: the carried colour of each point (packColor).
+    std::vector<std::uint32_t> colors;
     double time = 0;
     // CollectParticles, Ribbon shape: polylines of consecutive ids.
     Shape shape = Shape::Points;
@@ -277,7 +281,13 @@ struct Sample final
     double captured = 0, sinceCaptured = 0, captureOrder = 0;
     // CollectExternal: the velocity of the nearest shape.
     double velocity[3]{};
+    // CollectParticles, Points shape: the nearest point's carried colour (8 bits a lane, as on the GPU).
+    double color[4]{};
 };
+
+// Carried colours travel as RGBA8 on the CPU and the GPU alike, so both read the same values.
+std::uint32_t packColor(const double rgba[4]) noexcept;
+void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 
 // W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
 // (WorldField shader module). All positions are world space; floats are stored
@@ -291,7 +301,7 @@ struct Sample final
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
 //     18 combine, 19 strength, 20 lingering wind block offset (0 none):
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
-//   Data: points 4 floats (xyz, 0); segments 8 floats (a.xyz, start length,
+//   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, 0, direction.xyz, 0
 //   — strength already scaled by time); externals 20 floats (center.xyz, type,
@@ -364,7 +374,8 @@ class Frame final
   public:
     void clear() noexcept;
     void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
-                   std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr);
+                   std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
+                   std::vector<std::uint32_t> &&colors = {});
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse.
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,

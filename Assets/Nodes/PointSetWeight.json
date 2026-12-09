@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c45",
+  "namespace": "LiberaFx",
+  "kind": "PointSetWeight",
+  "name": "Point Set Weight",
+  "displayNameKey": "PointSet.Node.Weight",
+  "descriptionKey": "PointSet.Help.Weight",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Source",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Source"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "attribute",
+      "name": "Attribute",
+      "displayNameKey": "PointSet.Attribute",
+      "type": "string",
+      "defaultValue": "Color",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Position",
+            "name": "Position",
+            "displayNameKey": "PointSet.Attribute.Position"
+          },
+          {
+            "value": "Normal",
+            "name": "Normal",
+            "displayNameKey": "PointSet.Attribute.Normal"
+          },
+          {
+            "value": "Tangent",
+            "name": "Tangent",
+            "displayNameKey": "PointSet.Attribute.Tangent"
+          },
+          {
+            "value": "UV0",
+            "name": "UV0",
+            "displayNameKey": "PointSet.Attribute.UV0"
+          },
+          {
+            "value": "UV1",
+            "name": "UV1",
+            "displayNameKey": "PointSet.Attribute.UV1"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "PointSet.Attribute.Color"
+          },
+          {
+            "value": "Bones",
+            "name": "Bones (skin weight)",
+            "displayNameKey": "PointSet.Attribute.Bones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lane",
+      "name": "Channel",
+      "displayNameKey": "PointSet.Channel",
+      "type": "string",
+      "defaultValue": "x",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "x",
+            "name": "X / R / U"
+          },
+          {
+            "value": "y",
+            "name": "Y / G / V"
+          },
+          {
+            "value": "z",
+            "name": "Z / B"
+          },
+          {
+            "value": "w",
+            "name": "W / A"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "attribute",
+        "notEquals": "Bones"
+      }
+    },
+    {
+      "id": "bones",
+      "name": "Bones (comma separated; Name* matches by prefix)",
+      "displayNameKey": "PointSet.Bones",
+      "type": "string",
+      "defaultValue": "",
+      "enabledWhen": {
+        "parameter": "attribute",
+        "equals": "Bones"
+      }
+    },
+    {
+      "id": "low",
+      "name": "Low (weight 0)",
+      "displayNameKey": "PointSet.WeightLow",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "high",
+      "name": "High (weight 1)",
+      "displayNameKey": "PointSet.WeightHigh",
+      "type": "float",
+      "defaultValue": 1
+    }
+  ]
+}

@@ -132,9 +132,11 @@ internal static class McpAuthoringTransitionTests
                     Require(revision == graph.History.CurrentNodeId && GraphSnapshot.ContentEquals(beforeAnalysis, graph.CreateSnapshot()),
                         "Chat optimization analysis must preserve source and history too.");
                 }
+                // One edit for the Effect Graph nodes, plus one for the sample's layer graphs (CpuMeshSurface: its Attribute Graph).
                 using (await Call("libera_graph_undo", new { })) { }
+                if (sample == "CpuMeshSurface") using (await Call("libera_graph_undo", new { })) { }
                 Require(GraphSnapshot.ContentEquals(beforeSample, graph.CreateSnapshot()),
-                    "Creating a particle sample through MCP must be a single undoable edit.");
+                    "Creating a particle sample through MCP must be one undoable edit, plus one for its layer graphs.");
             }
             var cpu = await Create("CpuParticle");
             using (await Call("libera_graph_enter", new { nodeId = cpu })) { }

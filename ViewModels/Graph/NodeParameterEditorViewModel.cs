@@ -84,7 +84,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsTopologyChoice ? TopologyChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsTopologyChoice ? TopologyChoices() : IsPointSetChoice ? PointSetChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
     public string StringChoice
     {
@@ -98,6 +98,17 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
 
     // A Ribbon Draw's topology: none, or one of the document's ◆ topologies (World and particle Topology Graphs).
     private bool IsTopologyChoice => _exposed is null && _node.Definition.Kind == TopologyLayer.DrawKind && Id == TopologyLayer.DrawParameter;
+
+    // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
+    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" && Id == "pointSet";
+
+    private IReadOnlyList<NodeParameterChoice> PointSetChoices()
+    {
+        var names = _graph.Document.PointSetNames().ToList();
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
+        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "▲ " + name))];
+    }
 
     private IReadOnlyList<NodeParameterChoice> TopologyChoices()
     {

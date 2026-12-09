@@ -513,6 +513,8 @@ public sealed partial class VfxProgram
                     {
                         "Float" => "float", "Bool" => "bool", "FloatX2" => "vector2", "FloatX3" => "vector3",
                         "FloatX4" => "vector4", "Color" => "color",
+                        // A Point Set Location (four lanes) never has a parameter default.
+                        "Location" => "location",
                         _ => throw new InvalidDataException($"Custom input '{port.Id}' is not numeric.")
                     };
                     var parameter = definition.Parameters.FirstOrDefault(item =>

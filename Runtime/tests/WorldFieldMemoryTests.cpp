@@ -166,7 +166,7 @@ void packed()
     // Points: 3 points, a grid and capture data (all three are within 2 of the center).
     const auto *p = &words[wf::kPackHeaderWords];
     assert(p[0] == 1 && p[1] == 0 && (p[2] & 1) && asFloat(p[3]) == 2 && p[4] == 3);
-    assert(asFloat(words[p[5] + 4]) == 1 && asFloat(words[p[5] + 7]) == 0); // second point x, pad
+    assert(asFloat(words[p[5] + 4]) == 1 && words[p[5] + 7] == 0xFFFFFFFFu /* carried colour: white */); // second point x, pad
     const auto &binding = (*view->bindings)[0];
     assert(p[12] == binding.dims[0] && asFloat(p[11]) == static_cast<float>(binding.cell));
     for (std::size_t c = 0; c < binding.cellStart.size(); ++c) assert(words[p[6] + c] == binding.cellStart[c]);
@@ -212,8 +212,37 @@ void collected()
 
 } // namespace
 
+// #103: each point carries an RGBA8 colour; a sample reads the nearest point's, on the CPU as in the GPU pack.
+void carried()
+{
+    auto definition = wf::Definition{};
+    definition.kind = wf::Kind::CollectParticles;
+    definition.queryTags = kTags;
+    definition.radius = 2;
+    auto f = wf::Frame{};
+    const double red[4] = {1, 0, 0, 1}, blue[4] = {0, .5, 1, .25};
+    f.addSource(2, 7, kTags, {0, 0, 0, 3, 0, 0}, {1, 2}, nullptr, {wf::packColor(red), wf::packColor(blue)});
+    int consumer = 0;
+    const auto *view = f.bind(&consumer, 1, {definition}, wf::kIdentity, 0, nullptr);
+    const double nearBlue[3] = {2.6, 0, 0}, nearRed[3] = {.4, 0, 0};
+    auto s = wf::sample(*view, 0, nearBlue);
+    assert(s.color[0] == 0 && std::abs(s.color[1] - 128.0 / 255) < 1e-12 && s.color[2] == 1 && std::abs(s.color[3] - 64.0 / 255) < 1e-12);
+    s = wf::sample(*view, 0, nearRed);
+    assert(s.color[0] == 1 && s.color[1] == 0 && s.color[3] == 1);
+    const double far[3] = {20, 0, 0};
+    s = wf::sample(*view, 0, far);
+    assert(s.color[0] == 0 && s.color[3] == 0);
+    // A source without colours carries white.
+    f.clear();
+    f.addSource(2, 7, kTags, {0, 0, 0}, {1});
+    view = f.bind(&consumer, 1, {definition}, wf::kIdentity, 0, nullptr);
+    s = wf::sample(*view, 0, nearRed);
+    assert(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
+}
+
 int main()
 {
+    carried();
     capture();
     limits();
     packed();

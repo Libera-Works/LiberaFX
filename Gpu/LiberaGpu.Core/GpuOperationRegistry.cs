@@ -6,7 +6,8 @@ public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide
+    ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide,
+    PointSetSample, PointSetRead, PointSetCount
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -29,6 +30,9 @@ public static class GpuOperationRegistry
                 Input("octaves",GpuType.Int,4,true,1,8),Input("gain",GpuType.Float,0.5,true,0,1) },
             TypePolicy.FlowMapSample => new[] { Input("coordinates", GpuType.Float2) },
             TypePolicy.FieldSample or TypePolicy.SceneDepth => new[] { Input("position", GpuType.Float3) },
+            TypePolicy.PointSetSample => new[] { Input("index", GpuType.Float, -1) },
+            TypePolicy.PointSetRead => new[] { Input("location", GpuType.Float4) },
+            TypePolicy.PointSetCount => Array.Empty<GpuInputDescriptor>(),
             TypePolicy.SceneCollide => new[] { Input("position", GpuType.Float3), Input("velocity", GpuType.Float3),
                 new GpuInputDescriptor("settings", GpuType.Float3, Array.AsReadOnly(new double[] { 0.05, 0.5, 0.1 })) },
             TypePolicy.ArithmeticBroadcast or TypePolicy.ScalarComparison => new[] { Input("a", GpuType.Float), Input("b", GpuType.Float, 1) },
@@ -55,8 +59,8 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", _ => d.Op.ToString() },
-            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", _ => d.Op.ToString().ToLowerInvariant() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", _ => d.Op.ToString() },
+            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", GpuOp.PointSetSample => "pointSetSample", GpuOp.PointSetRead => "pointSetRead", GpuOp.PointSetCount => "pointSetCount", _ => d.Op.ToString().ToLowerInvariant() },
             Inputs = Array.AsReadOnly(inputs)
         };
     }
@@ -98,7 +102,10 @@ public static class GpuOperationRegistry
             new(GpuOp.FieldInside,1,1,TypePolicy.FieldSample),
             new(GpuOp.WorldField,1,1,TypePolicy.WorldField),
             new(GpuOp.SceneDepth,1,1,TypePolicy.SceneDepth),
-            new(GpuOp.SceneCollide,3,3,TypePolicy.SceneCollide)
+            new(GpuOp.SceneCollide,3,3,TypePolicy.SceneCollide),
+            new(GpuOp.PointSetSample,1,1,TypePolicy.PointSetSample),
+            new(GpuOp.PointSetRead,1,1,TypePolicy.PointSetRead),
+            new(GpuOp.PointSetCount,0,0,TypePolicy.PointSetCount)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -107,7 +114,7 @@ public static class GpuOperationRegistry
         if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
-        if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide) return false; // the type comes from the selected output
+        if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.PointSetRead) return false; // the type comes from the selected output
         if (d.Policy == TypePolicy.FieldSample)
         {
             // A sampled value's type comes from the field declaration; only the inside flag is fixed.
@@ -118,6 +125,8 @@ public static class GpuOperationRegistry
         {
             TypePolicy.Length or TypePolicy.Random or TypePolicy.Component or TypePolicy.Dot or TypePolicy.Distance or TypePolicy.GradientNoise => GpuType.Float,
             TypePolicy.Cross or TypePolicy.EmitterShape => GpuType.Float3,
+            TypePolicy.PointSetSample => GpuType.Float4,
+            TypePolicy.PointSetCount => GpuType.Float,
             TypePolicy.FractalNoise => op == GpuOp.CurlNoise ? GpuType.Float3 : GpuType.Float,
             TypePolicy.FlowMapSample => inputs[0],
             TypePolicy.ScalarComparison or TypePolicy.ReadByIdFound => GpuType.Bool,
@@ -158,8 +167,12 @@ public static class GpuOperationRegistry
             TypePolicy.ReadById => inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.ReadByIdFound => result == GpuType.Bool && inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.FieldSample => inputs[0] == GpuType.Float3 && (op == GpuOp.FieldInside ? result == GpuType.Bool : Float(result)),
-            TypePolicy.WorldField or TypePolicy.SceneDepth => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
+            TypePolicy.WorldField => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3 or GpuType.Float4,
+            TypePolicy.SceneDepth => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
             TypePolicy.SceneCollide => inputs.All(type => type == GpuType.Float3) && result is GpuType.Float or GpuType.Float3,
+            TypePolicy.PointSetSample => inputs[0] == GpuType.Float && result == GpuType.Float4,
+            TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
+            TypePolicy.PointSetCount => inputs.Count == 0 && result == GpuType.Float,
             TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
                 inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),
             _ => false

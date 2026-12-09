@@ -86,7 +86,7 @@ namespace LiberaFx.UnityIntegration.Editor
         }
 
         public static bool CanHandle(string type) =>
-            type == "asset_catalog" || type == "asset_details" || type == "asset_thumbnail";
+            type == "asset_catalog" || type == "asset_details" || type == "asset_thumbnail" || type == "asset_mesh";
 
         public static string ProcessRequest(string requestJson)
         {
@@ -111,6 +111,7 @@ namespace LiberaFx.UnityIntegration.Editor
                     "asset_catalog" => HandleCatalog(request),
                     "asset_details" => HandleDetails(request),
                     "asset_thumbnail" => HandleThumbnail(request),
+                    "asset_mesh" => HandleMesh(request),
                     _ => JsonUtility.ToJson(new AssetReply
                     {
                         requestId = request.requestId,
@@ -126,6 +127,7 @@ namespace LiberaFx.UnityIntegration.Editor
                     "asset_catalog" => "catalog",
                     "asset_details" => "details",
                     "asset_thumbnail" => "thumbnail",
+                    "asset_mesh" => "mesh",
                     _ => "invalid"
                 };
                 return JsonUtility.ToJson(new AssetReply
@@ -272,6 +274,74 @@ namespace LiberaFx.UnityIntegration.Editor
                 }
             }
             return SerializeDetailsReply(request.requestId, entry);
+        }
+
+        [Serializable]
+        private sealed class MeshReply
+        {
+            public string type = "asset_result";
+            public string requestId;
+            public string operation = "mesh";
+            public string path;
+            public int[] axes = { 1, 2, 3 };
+            public double unitsPerMetre = 1;
+            public int sourceTriangles;
+            public string positions;
+            public string normals;
+            public string indices;
+            public string error;
+        }
+
+        // #103 Engine Mesh preview (docs/design/point-sets-attributes.md): positions, normals and triangles in mesh
+        // space (Unity's axes are Libera's). At most 16384 vertices and triangles: a larger mesh sends every k-th
+        // triangle. The editor reads meshes without Read/Write enabled.
+        private static string HandleMesh(AssetRequest request)
+        {
+            const int limit = 16384;
+            var path = request.path ?? "";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!mesh) throw new InvalidOperationException("Unity mesh not found: " + path);
+            var sourcePositions = mesh.vertices;
+            var sourceNormals = mesh.normals;
+            var triangles = new List<int>();
+            for (var submesh = 0; submesh < mesh.subMeshCount; ++submesh)
+                if (mesh.GetTopology(submesh) == MeshTopology.Triangles) triangles.AddRange(mesh.GetTriangles(submesh));
+            var count = triangles.Count / 3;
+            if (count == 0) throw new InvalidOperationException("The mesh has no triangles: " + path);
+            List<float> positions, normals;
+            List<uint> indices;
+            for (var stride = Math.Max(1, (count + limit - 1) / limit);; ++stride)
+            {
+                positions = new List<float>(); normals = new List<float>(); indices = new List<uint>();
+                var remap = new Dictionary<int, uint>();
+                for (var t = 0; t < count; t += stride)
+                    for (var k = 0; k < 3; ++k)
+                    {
+                        var source = triangles[t * 3 + k];
+                        if (!remap.TryGetValue(source, out var index))
+                        {
+                            index = (uint)(positions.Count / 3);
+                            remap.Add(source, index);
+                            var p = sourcePositions[source];
+                            var n = sourceNormals.Length == sourcePositions.Length ? sourceNormals[source] : Vector3.up;
+                            positions.AddRange(new[] { p.x, p.y, p.z });
+                            normals.AddRange(new[] { n.x, n.y, n.z });
+                        }
+                        indices.Add(index);
+                    }
+                if (positions.Count / 3 <= limit) break;
+            }
+            static string Encode<T>(List<T> values) where T : unmanaged
+            {
+                var bytes = new byte[values.Count * 4];
+                Buffer.BlockCopy(values.ToArray(), 0, bytes, 0, bytes.Length);
+                return Convert.ToBase64String(bytes);
+            }
+            return JsonUtility.ToJson(new MeshReply
+            {
+                requestId = request.requestId, path = path, sourceTriangles = count,
+                positions = Encode(positions), normals = Encode(normals), indices = Encode(indices), error = null
+            });
         }
 
         private static string HandleThumbnail(AssetRequest request)

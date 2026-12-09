@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000098",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleLocationRuntimeWrite",
+  "name": "CpuParticleLocationRuntimeWrite",
+  "group": "CPU Particles",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [
+    {
+      "id": "signal",
+      "name": "Set",
+      "portType": "Signal",
+      "category": "Signal"
+    },
+    {
+      "id": "slot",
+      "name": "Slot",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Location",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "slot",
+      "name": "slot",
+      "type": "int",
+      "defaultValue": 0
+    }
+  ],
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "signal"
+  }
+}

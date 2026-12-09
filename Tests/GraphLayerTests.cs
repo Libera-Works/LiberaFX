@@ -50,6 +50,23 @@ internal static class GraphLayerTests
         Reject(WithChild(layered, GraphLayer.Field, field with { Id = Guid.NewGuid() }), "directly in the document root");
         GraphValidator.ValidateDocument(WithChild(layered, GraphLayer.Field, Node(comment)));
 
+        // The Attribute Graph (point-sets-attributes.md): Point Set Outputs and Procedural Models live there.
+        var output = Definition("PointSetOutput");
+        Require(GraphLayers.Allows(output, GraphLayer.Attribute) && !GraphLayers.Allows(output, GraphLayer.Effect) &&
+            GraphLayers.Allows(Definition("ProceduralModel"), GraphLayer.Attribute) && GraphLayers.Allows(comment, GraphLayer.Attribute) &&
+            !GraphLayers.Allows(multiply, GraphLayer.Attribute), "Attribute Graph placement.");
+        var attributed = GraphLayers.Ensure(layered, GraphLayer.Attribute, out var attribute);
+        GraphValidator.ValidateDocument(WithChild(attributed, GraphLayer.Attribute, Node(output)));
+        Require(GraphLayers.LayerOf(attributed, [attribute.Id]) == GraphLayer.Attribute && GraphLayers.StripLayers(attributed).Nodes.Count == 1,
+            "The Attribute Graph is a layer like the others.");
+        Reject(WithChild(attributed, GraphLayer.Attribute, Node(multiply)), "cannot be placed in the attribute graph");
+        Reject(new GraphSnapshot([Node(output)], []), "cannot be placed in the effect graph");
+        Require(GraphLayers.PlacementError(output.Kind, GraphLayer.Effect) is { } where && where.Contains("Attribute", StringComparison.Ordinal),
+            "Placing a Point Set Output in the Effect Graph explains where it belongs.");
+        Require(GraphLayers.ContainsPointSets(attributed) && !GraphLayers.ContainsPointSets(layered) &&
+            ProjectFileService.FormatVersionFor(attributed, []) == GraphLayers.PointSetFormatVersion,
+            "A document with an Attribute Graph saves as format 32.");
+
         // Tags are format-checked parameters; unknown-but-well-formed tags are kept.
         var tagged = GraphLayers.WithTags(null, ["Ki.Goku", "Ki.Goku", "Team.Ally"])!;
         Require(GraphLayers.ReadTags(Node(multiply) with { Parameters = tagged }).SequenceEqual(["Ki.Goku", "Team.Ally"]), "Tags are sorted and deduplicated.");
@@ -128,8 +145,8 @@ internal static class GraphLayerTests
             var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
             Require(graph.IsRootOverview && overview.IsVisible, "A file opens on the root overview cards.");
             var buttons = overview.GetVisualDescendants().OfType<Button>().Where(item => item.Tag is string).ToArray();
-            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Effect", "LocalField" }),
-                "The cards are World Field, World Topology, the Effect Graph and its Local Field.");
+            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Attribute", "Effect", "LocalField" }),
+                "The cards are World Field, World Topology, the Attribute Graph, the Effect Graph and its Local Field.");
             new ButtonAutomationPeer(buttons[1]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
             Require(!overview.IsVisible && graph.IsTopologyLayer, "Edit Graph opens that graph and hides the cards.");
@@ -138,7 +155,14 @@ internal static class GraphLayerTests
             graph.ShowRootOverview();
             Pump(window);
             Require(overview.IsVisible && graph.IsRootGraph && graph.Breadcrumbs.Count == 1, "The document crumb returns to the cards.");
+            // The Attribute Graph is an ordinary node canvas, not the top-to-bottom layer flow.
             new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
+            Pump(window);
+            Require(graph.IsAttributeLayer && !graph.IsLayerFlow && graph.HasLayer(GraphLayer.Attribute) &&
+                graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer, "Edit Graph opens the Attribute Graph as a node canvas.");
+            graph.ShowRootOverview();
+            Pump(window);
+            new ButtonAutomationPeer(buttons[3]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
             Require(graph.IsEffectLayer && !graph.IsRootOverview && graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer,
                 "The Effect card opens the Effect Graph (document › Effect Graph).");

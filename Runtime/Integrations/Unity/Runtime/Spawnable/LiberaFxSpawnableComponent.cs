@@ -517,6 +517,13 @@ namespace LiberaFx.Unity
                 enabled = false;
                 return false;
             }
+            var poseResult = PublishPointSetPoses(current);
+            if (poseResult != NativeResult.Ok)
+            {
+                FailPlayback(poseResult, "Publishing Skeletal Mesh poses failed: " + poseResult + ".", current);
+                enabled = false;
+                return false;
+            }
             foreach (var source in skeletalPoseSources)
             {
                 var result = source.Publish(this, current);
@@ -562,6 +569,7 @@ namespace LiberaFx.Unity
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
+                SupplyPointSetMeshes(candidate);
                 var plan = Preflight(candidate, effect.PackageBytes);
 
                 host = candidate;

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c41",
+  "namespace": "LiberaFx",
+  "kind": "PointSetParticles",
+  "name": "Particle Points",
+  "displayNameKey": "PointSet.Node.Particles",
+  "descriptionKey": "PointSet.Help.Particles",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "system",
+      "name": "CPU Particle system",
+      "displayNameKey": "PointSet.ParticleSystem",
+      "type": "string",
+      "defaultValue": ""
+    }
+  ]
+}

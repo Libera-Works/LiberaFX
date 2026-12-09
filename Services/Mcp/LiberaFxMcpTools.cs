@@ -123,14 +123,22 @@ public sealed partial class LiberaFxMcpTools
             return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
         });
 
+    // The current graph level has no layer containers; its Point Sets come from the document's Attribute Graph.
+    private static VfxCompileOptions? DocumentOptions(GraphWorkspaceViewModel graph)
+    {
+        var root = graph.Document.CreateSnapshot();
+        return GraphLayers.Find(root, GraphLayer.Attribute) is null ? null
+            : VfxCompileOptions.Distribution with { PointSets = PointSetTable.Extract(root) };
+    }
+
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
     [Description("Compile the current graph to an LFXP effect package.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
-        var snapshot = await ChatMcpExecution.InvokeAsync(() => activeGraph.Graph.CreateCurrentSnapshot());
+        var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCurrentSnapshot(), DocumentOptions(activeGraph.Graph)));
         try
         {
-            var package = SpawnableGroupPackage.Compile(snapshot);
+            var package = SpawnableGroupPackage.Compile(snapshot, options: options);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP", version = package.Version, byteOrder = "little-endian",
@@ -171,12 +179,12 @@ public sealed partial class LiberaFxMcpTools
     [Description("Compile Signal or Spawnable graphs to an LFXP package and inspect its templates, per-pin CaptureAtSpawn/Live mappings, render configurations, GPU snapshots and executable GPU payloads. This also supports Signal graphs without Spawnable Groups. Signals connected to a Spawnable enqueue runtime instances, not editor graph copies. Engine adapters consume lifecycle events; no engine objects are created by this tool.")]
     public static async Task<string> CompileSpawnable(ActiveGraphProvider activeGraph)
     {
-        var snapshot = await ChatMcpExecution.InvokeAsync(() =>
-            activeGraph.Graph.CreateCurrentSnapshot() with
-            { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle });
+        var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() =>
+            (activeGraph.Graph.CreateCurrentSnapshot() with { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle },
+             DocumentOptions(activeGraph.Graph)));
         try
         {
-            var package = SpawnableGroupPackage.Compile(snapshot);
+            var package = SpawnableGroupPackage.Compile(snapshot, options: options);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP",

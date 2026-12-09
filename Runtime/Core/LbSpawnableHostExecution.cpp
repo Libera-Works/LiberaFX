@@ -406,6 +406,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
             result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               instance->cpuParticles, options.cpuParticleBatching);
+            if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes);
             if (result == Result::Ok && options.cpuTopologyJournal)
             {
                 result = instance->cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);

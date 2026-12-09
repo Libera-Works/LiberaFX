@@ -134,7 +134,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 ### 新規ドキュメント：ルートのカード
 
-![新規の無題ドキュメント。World Field、Effect Graph、Local Field、World Topology のカードが並ぶ](../images/editor/new-document-ja.png)
+![新規の無題ドキュメント。World Field、Effect Graph、Local Field、World Topology、Attribute Graph のカードが並ぶ](../images/editor/new-document-ja.png)
 
 新規ドキュメントは、グラフのキャンバスではなくルートを開きます。各カードはエフェクト内の 1 つの場所で、短い説明と、中にあるものの数を表示します。
 
@@ -142,6 +142,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 * **Effect Graph：** エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。
 * **Local Field：** フルイドなど、このエフェクトの中だけにある Field です。Spawnable Group からは、自分と親の Field が見えます。
 * **World Topology：** World Field から名前付きの点と線を作ります。Effect Graph の Ribbon Draw がそれを描きます。
+* **Attribute Graph：** Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Effect Graph の Point Set Sample が名前で参照して、そこから放出します。[プロシージャルメッシュから放出する](cpu-particles.md)を参照してください。
 
 カードの **グラフを編集** でそのグラフを開き、上部のパンくずでルートに戻ります。何も選択していないとき、インスペクターにはエフェクトのタグとウォームアップの設定が表示されます。
 

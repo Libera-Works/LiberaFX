@@ -3,7 +3,8 @@
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
 #include "liberafx/LbField.h"
-#include "liberafx/LbMeshEmission.h"
+#include "liberafx/LbPointSet.h"
+#include "liberafx/LbRibbonDraw.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include <algorithm>
 #include <array>
@@ -328,6 +329,75 @@ struct Callback final {
     Id node{};
     std::uint32_t operation = 0, stage = 0;
 };
+// The scope's Point Sets (docs/design/point-sets-attributes.md), shared by its CPU systems and
+// packed for its GPU particles. Loaded from the world's "LFPS" table, in Attribute Graph order.
+struct PointSetSource final {
+    PointSetSource() = default;
+    PointSetSource(const PointSetSource&) = delete;
+    PointSetSource& operator=(const PointSetSource&) = delete;
+    ~PointSetSource()
+    {
+        if (model) libera_procedural_model_release(model);
+        if (topology) libera_ribbon_topology_destroy(topology);
+    }
+    // Particle Points: the live particles of this CPU system, captured after every advance.
+    bool particles = false;
+    std::array<std::uint8_t, 16> system{};
+    // Topology Points (#103): the strips of a topology rule over a CPU particle system
+    // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),
+    // rebuilt after every advance as a line set (segments are the primitives).
+    LiberaRibbonTopology* topology = nullptr;
+    std::uint8_t topologyKind = 0;
+    std::uint32_t topologyIndex = 0;
+    std::uint32_t topologyMax = 0;
+    std::vector<CpuParticleSnapshot> topologyInput;
+    std::vector<LiberaProceduralModelVertex> topologyVertices;
+    std::vector<std::uint32_t> topologyIndices;
+    // Engine Mesh (#103): the asset identity the host supplies a mesh for (empty until it does).
+    bool engineMesh = false;
+    bool skinned = false; // a Skeletal Mesh (table kind 4)
+    std::string meshIdentity;
+    std::uint64_t meshRevision = ~std::uint64_t{};
+    // Tagged sets publish their points into the World Field (effect world, ids = index + 1).
+    std::vector<std::string> tags;
+    // Point Set Weight: every rebuilt set is weighted (engine meshes through a copy of the shared mesh).
+    bool weighted = false;
+    point_set::Weighting weighting;
+    // Weighs `set` (when the source is weighted) and makes it the source's set.
+    Result adopt(std::shared_ptr<point_set::PointSet> built)
+    {
+        if (weighted)
+            if (const auto status = built->weight(weighting); status != Result::Ok) return status;
+        set = std::move(built);
+        return Result::Ok;
+    }
+    std::vector<LiberaProceduralModelVertex> captured;
+    std::vector<std::uint8_t> bytes;
+    procedural_adapter::Definition definition;
+    LiberaProceduralModelInstance* model = nullptr;
+    std::uint64_t vertexRevision = 0, indexRevision = 0;
+    std::array<float, 3> pivot{};
+    // Replaced only after a complete geometry revision has been validated.
+    // Particle callbacks borrow an immutable snapshot for the complete step.
+    std::shared_ptr<const point_set::PointSet> set;
+};
+struct PointSetLibrary final {
+    std::vector<std::unique_ptr<PointSetSource>> sources;
+    bool gpu = false;            // a GPU particle of the scope reads them
+    std::uint64_t revision = 0;  // increases whenever any set's geometry changes
+    std::uint64_t poseRevision = 0; // increases when only a skinned set's pose changes
+    double lastTime = -1;
+    Result load(const std::vector<std::uint8_t>& table);
+    // Evaluates every procedural source at `time` (once per time) and rebuilds the sets that changed.
+    Result refresh(double time);
+    bool hasParticles = false;
+    bool hasTopologies = false;
+    const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
+    // Flags bit 2: the root Owner Matrix rows; tagged sets publish their points through `placement`.
+    bool placed = false;
+    std::array<std::array<std::uint8_t, 16>, 4> placementRows{};
+    std::array<double, 16> placement{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+};
 struct System final {
     ~System()
     {
@@ -336,17 +406,9 @@ struct System final {
         // Destroy them before member destruction releases those descriptors.
         sharedUpdate.reset();
         sharedSpawn.reset();
-        if (emitterModel) libera_procedural_model_release(emitterModel);
     }
-    std::vector<std::uint8_t> emitterDefinitionBytes;
-    procedural_adapter::Definition emitterDefinition;
-    LiberaProceduralModelInstance* emitterModel = nullptr;
-    std::uint64_t emitterVertexRevision = 0;
-    std::array<float, 3> emitterPivot{};
-    // Replaced only after a complete geometry revision has been validated.
-    // Particle callbacks borrow an immutable snapshot for the complete step.
-    std::shared_ptr<const MeshEmissionSurface> emitterSurface;
-    Result refreshEmitter(double time);
+    // The scope's Point Sets (owned by the world); null when the package has none.
+    PointSetLibrary* pointSets = nullptr;
     Id id{}, emissionSource{}, rateSource{};
     bool emissionCanContinue = true;
     std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
@@ -427,7 +489,8 @@ struct System final {
 };
 Result parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
-    std::vector<liberafx::world_field::Definition>* worldFields = nullptr);
+    std::vector<liberafx::world_field::Definition>* worldFields = nullptr,
+    std::vector<std::uint8_t>* pointSetTable = nullptr);
 }
 
 namespace liberafx {
@@ -438,7 +501,19 @@ struct CpuParticleWorld::Impl final {
     bool lifecycleJournalsEnabled = false;
     std::vector<world_field::Definition> worldFields;
     std::vector<world_field::Memory> fieldMemory; // one per definition once bound
-    std::vector<std::uint32_t> gpuFieldData;      // W6-1: packed bindings of the last bind
+    std::vector<std::uint32_t> gpuFieldPack;      // W6-1: packed bindings of the last bind
+    std::vector<std::uint32_t> gpuFieldData;      // the field pack, then the Point Set block (header word 26)
+    std::vector<std::uint8_t> pointSetTableBytes;
+    cpu_particle_detail::PointSetLibrary pointSets;
+    std::uint64_t packedPointSetRevision = 0;
+    std::uint64_t packedPoseRevision = 0;
+    void patchGpuPoses() noexcept;
+    bool hasPointSets = false;
+    void rebuildGpuData();
+    // Particle Points: copies each source system's live particles into its Point Set.
+    Result capturePointSetParticles();
+    // Topology Points: runs each topology source's rule at `time` and rebuilds its line set.
+    Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     double lastCaptureTime = 0;
     bool gpuFields = false;

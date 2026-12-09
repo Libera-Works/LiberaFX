@@ -209,7 +209,8 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
     auto up = std::array<double, 3>{};
     if (!integer(plane, "version", version) || version != 1 || !integer(plane, "capacity", capacity) ||
         !text(plane, "sourceKind", sourceKind) ||
-        (sourceKind != "list" && sourceKind != "history" && sourceKind != "particles" && sourceKind != "field") ||
+        (sourceKind != "list" && sourceKind != "history" && sourceKind != "particles" && sourceKind != "field" &&
+         sourceKind != "pointSet") ||
         !text(plane, "sourceNodeId", source) || !guid(source, output.source) ||
         !text(plane, "facing", facing) || (facing != "camera" && facing != "fixedUp") ||
         !text(plane, "uvMode", uv) || !liberafx::ribbon::uvModeFromName(uv.utf8().get_data(), uvMode) ||
@@ -226,13 +227,20 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
         return false;
     }
     output.history = sourceKind == "history";
-    output.particles = sourceKind == "particles" || sourceKind == "field";
+    output.particles = sourceKind == "particles" || sourceKind == "field" || sourceKind == "pointSet";
     if (sourceKind == "field")
     {
         // W4: what a remembering Field captured (index in the effect's Field table).
         auto field = -1;
         if (!integer(plane, "field", field) || field > 255) return false;
         output.field = field;
+    }
+    if (sourceKind == "pointSet")
+    {
+        // #103: a Point Set's points (index in the effect's Point Set table), read like a Field.
+        auto pointSet = -1;
+        if (!integer(plane, "pointSet", pointSet) || pointSet < 0 || pointSet > 255) return false;
+        output.field = static_cast<std::int32_t>(liberafx::kPointSetTopologySource) + pointSet;
     }
     if (output.particles && !parseTopology(plane, output.topology, output.program)) return false;
     auto ribbonMode = godot::String{};

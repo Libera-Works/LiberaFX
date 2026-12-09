@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
+using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
@@ -10,8 +11,10 @@ namespace LiberaFx.Services.Samples;
 /// <summary>Editable Y-up, metre-based source graphs with no imported assets.</summary>
 public static partial class ParticleSamples
 {
+    public const string MeshSurfacePointSet = "Sphere";
+    public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
@@ -28,18 +31,37 @@ public static partial class ParticleSamples
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
         if (name == "FluidWind") return FluidWind();
+        if (name == "CpuPointSetField") return PointSetField();
+        if (name == "CpuPointSetTopology") return PointSetTopology();
+        if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
         {
-            var system = root.System(name == "CpuFountain", name == "CpuFountain" ? 0 : 256,
-                name == "CpuFountain" ? 300 : 0, 3, [0.2, 0.65, 1, 1], mesh: name == "CpuMeshSurface");
+            root.System(name == "CpuFountain", name == "CpuFountain" ? 0 : 256,
+                name == "CpuFountain" ? 300 : 0, 3, [0.2, 0.65, 1, 1], pointSet: name == "CpuMeshSurface" ? MeshSurfacePointSet : null);
             if (name == "CpuMeshSurface")
             {
-                var mesh = root.Add("ProceduralModel", "Emitter sphere", ("proceduralState", "proceduralState",
+                // The Attribute Graph: a procedural sphere named as a Point Set, which the particles emit from.
+                var attributes = new Builder();
+                var mesh = attributes.Add("ProceduralModel", "Emitter sphere", ("proceduralState", "proceduralState",
                     ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
-                root.Wire(mesh, system.Node, CpuParticleSchema.PortId(system.MeshInput!.Value), "value");
+                var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", MeshSurfacePointSet));
+                attributes.Wire(mesh, output, "model", "value");
+                root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
             }
+        }
+        else if (name == "CpuParticlePoints")
+        {
+            // Particle Points (#103): the Sparks fountain's live particles become the Point Set "Trail"; Echo
+            // emits from its points (one frame late), flying on along each spark's direction of travel.
+            root.System(true, 0, 120, 2, [1, .55, .15, 1], name: "Sparks");
+            root.System(false, 0, 240, .8, [.3, .7, 1, 1], pointSet: ParticlePointSet, pointSetDomain: "vertex", name: "Echo", size: .08);
+            var attributes = new Builder();
+            var points = attributes.Add(PointSetTable.ParticlesKind, "Spark points", ("system", "string", "Sparks"));
+            var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", ParticlePointSet));
+            attributes.Wire(points, output, "model", "points");
+            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
         }
         else
         {
@@ -126,6 +148,127 @@ public static partial class ParticleSamples
     }
 
     private const string RibbonGlowField = "Stream";
+    public const string PointSetFieldName = "Body";
+
+    // Attribute → Field → particles (#103): the sphere's points, tagged Libera.Body on its Point Set Output, are
+    // collected by the Field "Body"; the fountain's sparks glow while they pass through the sphere's shell.
+    private static GraphSnapshot PointSetField()
+    {
+        var root = new Builder();
+        root.System(true, 0, 160, 1.6, [1, .6, .25, 1], name: "Sparks", worldFieldRead: PointSetFieldName);
+        root.Comment("CpuPointSetField · Attribute Graph → World Field → CPU particles\n" +
+            "The Attribute Graph names a procedural sphere as the Point Set Body and tags it Libera.Body (select the Point Set Output, then Tags at the top right of the graph). The World Field graph's Body collects Libera.Body points within 0.4. The sparks glow while they cross the sphere's shell.\n" +
+            "Attribute Graph の球を Point Set「Body」にして Libera.Body タグを付けます（Point Set Output を選び、グラフ右上のタグ）。World Field グラフの Body がその点を 0.4 以内で集め、火花は球の殻を通る間だけ光ります。");
+        var attributes = new Builder();
+        var mesh = attributes.Add("ProceduralModel", "Body sphere", ("proceduralState", "proceduralState",
+            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
+        var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetFieldName));
+        attributes.Wire(mesh, output, "model", "value");
+        var attributeGraph = attributes.Graph;
+        attributeGraph = attributeGraph with
+        {
+            Nodes = attributeGraph.Nodes.Select(node => node.Id == output ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Body"]) } : node).ToArray()
+        };
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributeGraph);
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var container);
+        var fields = new Builder();
+        fields.Add("WorldFieldCollectParticles", PointSetFieldName, ("fieldName", "string", PointSetFieldName), ("radius", "float", .4d),
+            ("excludeSelf", "bool", false), ("maxSources", "int", 4096));
+        var child = fields.Graph;
+        child = child with
+        {
+            Nodes = child.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Body"]) }).ToArray()
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
+
+    public const string PointSetTopologyShell = "Shell";
+    public const string PointSetTopologyName = "Web";
+    public const string PointSetTopologyLines = "Web Lines";
+
+    // Attribute → Topology → particles (#103): the sphere's points (Point Set "Shell") are joined to their nearest
+    // neighbours by a Spatial rule (topology "Web", drawn by a Ribbon Draw); Topology Points turn those lines back
+    // into a Point Set ("Web Lines"), and the sparks are born evenly along them.
+    private static GraphSnapshot PointSetTopology()
+    {
+        var root = new Builder();
+        root.System(false, 0, 120, 1.2, [.55, .85, 1, 1], pointSet: PointSetTopologyLines, name: "Sparks", size: .06);
+        root.Add("RibbonDraw", PointSetTopologyName, (TopologyLayer.DrawParameter, "string", PointSetTopologyName),
+            ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .02d),
+            ("tint", "vector4", new[] { .35, .6, 1, .8 }));
+        root.Comment("CpuPointSetTopology · Attribute Graph → Topology → CPU particles\n" +
+            "The Attribute Graph names a procedural sphere as the Point Set Shell. The Topology graph joins each Shell point to its nearest neighbours (Spatial) as the topology Web, which the Ribbon Draw draws. Topology Points turn Web back into the Point Set Web Lines, and the sparks are born evenly along those lines.\n" +
+            "Attribute Graph の球を Point Set「Shell」にします。Topology グラフが Shell の各点を近い点とつなぎ（Spatial）、トポロジー「Web」として Ribbon Draw が描きます。Topology Points が Web を Point Set「Web Lines」に戻し、火花はその線に沿って均等に生まれます。");
+        var attributes = new Builder();
+        var mesh = attributes.Add("ProceduralModel", "Shell sphere", ("proceduralState", "proceduralState",
+            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 16, SegmentsV = 8 })));
+        var shell = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetTopologyShell));
+        attributes.Wire(mesh, shell, "model", "value");
+        var lines = attributes.Add(PointSetTable.TopologyKind, "Web as points", ("topology", "string", PointSetTopologyName));
+        var linesOut = attributes.Add(PointSetTable.OutputKind, "Point Set (lines)", ("name", "string", PointSetTopologyLines));
+        attributes.Wire(lines, linesOut, "model", "points");
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
+        var topology = new Builder();
+        var source = topology.Add("TopologySource", PointSetTopologyShell, (TopologyLayer.SourceParameter, "string", PointSetTopologyShell));
+        var rule = topology.Add("TopologySpatial", "Nearest neighbours", ("radius", "float", .5d), ("maxNeighbors", "int", 3));
+        var output = topology.Add("TopologyOutput", PointSetTopologyName, (TopologyLayer.OutputParameter, "string", PointSetTopologyName));
+        topology.Wire(source, rule, TopologyLayer.DrawPort);
+        topology.Wire(rule, output, TopologyLayer.DrawPort);
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
+    }
+
+    public const string PointSetFieldTopologySeeds = "Seeds";
+    public const string PointSetFieldTopologyTorus = "Torus";
+    public const string PointSetFieldTopologyName = "Lattice";
+    public const string PointSetFieldTopologyLines = "Lattice Lines";
+
+    // Attribute → Field → Topology → particles (#103): a torus's points, tagged Libera.Seeds, are remembered by the
+    // Field "Seeds"; the Topology graph joins what Seeds holds (Spatial, topology "Lattice", drawn by a Ribbon Draw);
+    // Topology Points turn Lattice into the Point Set "Lattice Lines", and the sparks are born along it.
+    private static GraphSnapshot PointSetFieldTopology()
+    {
+        var root = new Builder();
+        root.System(false, 0, 140, 1.2, [1, .7, .35, 1], pointSet: PointSetFieldTopologyLines, name: "Sparks", size: .06);
+        root.Add("RibbonDraw", PointSetFieldTopologyName, (TopologyLayer.DrawParameter, "string", PointSetFieldTopologyName),
+            ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .02d),
+            ("tint", "vector4", new[] { 1, .55, .25, .8 }));
+        root.Comment("CpuPointSetFieldTopology · Attribute Graph → World Field → Topology → CPU particles\n" +
+            "The Attribute Graph names a procedural torus as the Point Set Torus and tags it Libera.Seeds. The World Field graph's Seeds remembers the Libera.Seeds points within 3 of the effect. The Topology graph joins what Seeds holds to its nearest neighbours as the topology Lattice, which the Ribbon Draw draws. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
+            "Attribute Graph のトーラスを Point Set「Torus」にして Libera.Seeds タグを付けます。World Field グラフの Seeds がエフェクトから 3 以内の Libera.Seeds の点を覚えます。Topology グラフが Seeds の中身を近い点とつなぎ、トポロジー「Lattice」として Ribbon Draw が描きます。Topology Points が Lattice を Point Set「Lattice Lines」にし、火花はそれに沿って生まれます。");
+        var attributes = new Builder();
+        var mesh = attributes.Add("ProceduralModel", "Seed torus", ("proceduralState", "proceduralState",
+            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 7, Size = [2, .6f, 2], SegmentsU = 24, SegmentsV = 8 })));
+        var seeds = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetFieldTopologyTorus));
+        attributes.Wire(mesh, seeds, "model", "value");
+        var lines = attributes.Add(PointSetTable.TopologyKind, "Lattice as points", ("topology", "string", PointSetFieldTopologyName));
+        var linesOut = attributes.Add(PointSetTable.OutputKind, "Point Set (lines)", ("name", "string", PointSetFieldTopologyLines));
+        attributes.Wire(lines, linesOut, "model", "points");
+        var attributeGraph = attributes.Graph;
+        attributeGraph = attributeGraph with
+        {
+            Nodes = attributeGraph.Nodes.Select(node => node.Id == seeds ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Seeds"]) } : node).ToArray()
+        };
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributeGraph);
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldCollectParticles", PointSetFieldTopologySeeds, ("fieldName", "string", PointSetFieldTopologySeeds), ("radius", "float", 3d),
+            ("excludeSelf", "bool", false), ("memory", "bool", true), ("forget", "float", 0d), ("maxSources", "int", 1024));
+        var fieldGraph = fields.Graph;
+        fieldGraph = fieldGraph with
+        {
+            Nodes = fieldGraph.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Seeds"]) }).ToArray()
+        };
+        graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };
+        var topology = new Builder();
+        var source = topology.Add("TopologySource", PointSetFieldTopologySeeds, (TopologyLayer.SourceParameter, "string", PointSetFieldTopologySeeds));
+        var rule = topology.Add("TopologySpatial", "Nearest neighbours", ("radius", "float", .6d), ("maxNeighbors", "int", 2));
+        var output = topology.Add("TopologyOutput", PointSetFieldTopologyName, (TopologyLayer.OutputParameter, "string", PointSetFieldTopologyName));
+        topology.Wire(source, rule, TopologyLayer.DrawPort);
+        topology.Wire(rule, output, TopologyLayer.DrawPort);
+        graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
+    }
 
     // #91: one CPU particle system per particle topology rule, side by side, each drawn by its own
     // Ribbon Draw. Every system emits from the owner plus a sideways offset (Owner Matrix x Transform).
@@ -534,24 +677,27 @@ public static partial class ParticleSamples
         public void Comment(string text) => Add("Comment", "Sample guide",
             ("text", "string", text), ("width", "float", 680d), ("height", "float", 220d));
 
-        public (Guid Node, Guid? PositionInput, Guid? MeshInput) System(bool fountain, int burst, double rate, double life,
-            double[] color, bool launch = false, bool externalPosition = false, bool mesh = false,
-            string? name = null, string? worldFieldRead = null, double size = .14)
+        public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
+            double[] color, bool launch = false, bool externalPosition = false, string? pointSet = null,
+            string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface")
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
             Guid? positionInput = externalPosition ? spawn.Add("CpuParticleInputVector3", "Emission centre") : null;
-            Guid? meshInput = mesh ? spawn.Add("CpuParticleInputMesh", "Emitter Mesh") : null;
             var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
             spawn.Wire(entry, spawnOut, "signal", "then");
             if (positionInput is { } center) spawn.Wire(center, spawnOut, "position");
-            var meshInfo = mesh ? spawn.Add("CpuParticleGetMeshInfo", "Get Mesh Info") : Guid.Empty;
-            if (mesh)
+            // A Point Set: a place on the surface (by area), its position moved by the emitter, its normal for the direction.
+            var attributes = Guid.Empty;
+            if (pointSet is not null)
             {
+                var sample = spawn.Add("PointSetSample", pointSetDomain == "vertex" ? "Pick a point" : "Place on the surface",
+                    ("pointSet", "string", pointSet), ("domain", "string", pointSetDomain));
+                attributes = spawn.Add("PointSetRead", "Surface attributes");
+                spawn.Wire(sample, attributes, "location", "location");
                 var emitterIn = spawn.Add("CpuParticleEmitterInput", "Emitter input");
-                var transformPoint = spawn.Add("TransformPoint", "Transform mesh point");
-                spawn.Wire(meshInput!.Value, meshInfo, "mesh", "value");
-                spawn.Wire(meshInfo, transformPoint, "point", "surfacePosition");
+                var transformPoint = spawn.Add("TransformPoint", "Move with the emitter");
+                spawn.Wire(attributes, transformPoint, "point", "Position");
                 spawn.Wire(emitterIn, transformPoint, "matrix", "matrix");
                 spawn.Wire(transformPoint, spawnOut, "position", "value");
             }
@@ -569,7 +715,7 @@ public static partial class ParticleSamples
             else
             {
                 var normalized = spawn.Add("NormalizeVector3", "Sphere direction");
-                spawn.Wire(mesh ? meshInfo : shape, normalized, "a", mesh ? "surfaceNormal" : "value");
+                spawn.Wire(pointSet is not null ? attributes : shape, normalized, "a", pointSet is not null ? "Normal" : "value");
                 direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new double[] { 3, 3, 3 }));
                 spawn.Wire(normalized, direction, "a", "value");
             }
@@ -641,7 +787,7 @@ public static partial class ParticleSamples
             var procMat = Add("ProceduralMaterial", "Glow material");
             Wire(procTex, procMat, "texture0", "value");
             Wire(procMat, cpuNode, CpuParticleSchema.PortId(inputMat), "value");
-            return (cpuNode, positionInput, meshInput);
+            return (cpuNode, positionInput);
         }
     }
 

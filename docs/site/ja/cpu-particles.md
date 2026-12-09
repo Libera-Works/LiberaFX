@@ -83,7 +83,7 @@ translation_url: /cpu-particles/
 
 * **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
-* **Mesh Surface** と **Mesh Vertex**：つないだ **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#プロシージャルメッシュから放出する)を参照。
+* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。下の「プロシージャルメッシュから放出する（Point Set）」を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。
 
 ランダム値はパーティクルの **Seed** とパーティクル ID から決まるので、同じグラフと Seed なら再生のたびに同じ結果になります。**Particle ID** と **Seed** を Random ノードにつなぐと、再現できる乱数を自分で作れます。
@@ -96,19 +96,26 @@ translation_url: /cpu-particles/
 * **Particle Step Delta** はシミュレーションのステップ時間（生まれた瞬間は 0）です。**Frame Delta** はゲームのフレーム時間です。
 * 年齢が寿命に達したパーティクルは消えます。
 
-## プロシージャルメッシュから放出する
+## プロシージャルメッシュから放出する（Point Set）
 
-CPU パーティクルは **Procedural Model** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。
+CPU パーティクルは **Procedural Model** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。モデルは **Point Set** になります。Point Set は、モデルの点と、各点が持つ値（位置・法線・UV・色）の集まりです。Effect Graph は Point Set を名前で使います。
 
-1. 親グラフに **Procedural Model** と **CPU Particle** を置き、モデルの形（たとえば Sphere）を選びます。
-2. モデルの出力を **CPU Particle → Emitter Mesh** につなぎます。
-3. **CPU Particle → 生成** を開き、**Mesh Surface Position** をパーティクルの位置につなぎます。
-4. 表面から外へ飛ばすには、**Mesh Surface Normal** に速さを掛けて速度に使います。
-5. エフェクトを再生します。新しいパーティクルが形の上に現れ、外へ進みます。
+1. ドキュメントの最初の画面で、**Attribute Graph** カードの **グラフを編集** を選びます。
+2. **Procedural Model** と **Point Set Output** を置きます。モデルの形（たとえば Sphere）を選び、**Point Set Output → ソース** につなぎます。Point Set に名前（たとえば `Sphere`）を付けます。
+3. ルートに戻って **Effect Graph** を開き、**CPU Particle → 生成** を開きます。
+4. **Point Set Sample** を置き、設定の **Point Set** で `Sphere` を選びます。パーティクルごとに表面の場所を 1 つ選び、**Location** として出力します。
+5. Location を **Read Point Attributes** につなぎます。**位置** をパーティクルの位置に、**法線** に速さを掛けたものを速度につなぎます。
+6. エフェクトを再生します。新しいパーティクルが形の上に現れ、外へ進みます。
 
-`CpuMeshSurface` サンプルにこの接続があります。**Mesh Surface UV** と **Mesh Surface Color** は同じ表面上の点を読みます。Color はメッシュの頂点色で、テクスチャではありません。Emitter の位置は **Emitter Matrix** で決めます。
+`CpuMeshSurface` サンプルにこの接続があります。
 
-モデルが時間で変わる場合、新しいパーティクルはその時点の形を使い、すでにいるパーティクルはそのまま動き続けます。エンジンのメッシュ（Static Mesh・Skeletal Mesh）や GPU パーティクルは Emitter のメッシュには使えません。
+* **選び方:** 表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。**インデックス** を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。点と三角形の数は **Point Set Info** で分かります。
+* **UV0 と色** は同じ場所で読みます。色はメッシュの頂点色で、テクスチャではありません。
+* **空間:** 位置と法線はモデル自身の空間です。**Emitter Input → Matrix** で動かします（サンプルは Transform Point を使っています）。
+* **あとで読み直す:** 生成ステージで Location を **Particle Stage Output → Location**（詳細のピン）につなぎます。更新ステージでは **Particle Stage Input → Location** で同じ Location が返るので、モデルが変わっても同じ表面上の点を追えます。保存した Location はカスタムチャネルを 4 つ使います。
+* **保存せずに同じ場所を使う:** **乱数の系列** が同じなら、生成と更新で同じ場所になります。
+
+モデルが時間で変わると、Read Point Attributes は保存した場所にある、その時点の形の値を返します。GPU パーティクルも同じ方法で Point Set を読みます。**Engine Mesh** と **Skeletal Mesh** はエンジンのメッシュを使います。これらと Field・Topology のルートは、5 分でできる [Point Set のチュートリアル](point-sets.md)で説明しています。
 
 ## 値を出し入れする
 

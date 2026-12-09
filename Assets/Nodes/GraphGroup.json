@@ -8,6 +8,6 @@
   "groupNameKey": "Editor.NodeGroup.Graphs",
   "group": "Graph nodes",
   "portType": "Float",
-  "layers": ["effect", "field", "topology"],
+  "layers": ["effect", "field", "topology", "attribute"],
   "portCategory": "Parameter"
 }

@@ -70,9 +70,9 @@ public static class CpuParticleCompilationTests
         Require(BinaryPrimitives.ReadUInt32LittleEndian(fountain.CpuPrograms) == 2,
             "CpuFountain must compile to v2.");
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 2,
-            "CPU payloads with an emitter mesh must use version 2.");
-        VerifyMeshVertexAndCounts();
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 10,
+            "CPU payloads that read a Point Set carry the scope table (version 10).");
+        VerifyPointSetVertexAndCounts();
         var oldPayload = original.CpuPrograms.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 1);
         var oldPackage = SpawnableGroupPackageBinary.Serialize(original with { CpuPrograms = oldPayload });
@@ -892,26 +892,29 @@ public static class CpuParticleCompilationTests
         File.WriteAllBytes(Path.Combine(directory, "cpu-particles-render.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(renderGraph)));
     }
-    private static void VerifyMeshVertexAndCounts()
+    // Vertex picking with an Index from Point Set Info compiles beside the sample's surface picking.
+    private static void VerifyPointSetVertexAndCounts()
     {
         var graph = ParticleSamples.Create("CpuMeshSurface");
         var system = graph.Nodes.Single(Cpu);
         var child = system.ChildGraph!;
         var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
         var spawnGraph = spawn.ChildGraph!;
-        var meshInfo = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleGetMeshInfo");
-        var vertexPos = Node("CpuParticleMeshVertexPosition");
+        var info = Node("PointSetInfo", Parameter("pointSet", "string", "Sphere"));
+        var vertex = Node("PointSetSample", Parameter("pointSet", "string", "Sphere"), Parameter("domain", "string", "vertex"));
+        var read = Node("PointSetRead");
         var setPos = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var updatedConnections = spawnGraph.Connections
             .Where(edge => !(edge.TargetNodeId == setPos.Id && edge.TargetPortId == "position"))
-            .Append(new GraphConnectionSnapshot(meshInfo.Id, vertexPos.Id, "vertex", "vertexCount"))
-            .Append(new GraphConnectionSnapshot(vertexPos.Id, setPos.Id, "position", "value"))
+            .Append(new GraphConnectionSnapshot(info.Id, vertex.Id, "index", "pointCount"))
+            .Append(new GraphConnectionSnapshot(vertex.Id, read.Id, "location", "location"))
+            .Append(new GraphConnectionSnapshot(read.Id, setPos.Id, "position", "Position"))
             .ToArray();
-        spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, vertexPos], Connections = updatedConnections } };
+        spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, info, vertex, read], Connections = updatedConnections } };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
         var compiled = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() });
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 2,
-            "CPU payloads with mesh vertex and count nodes must compile to v2.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 10,
+            "CPU payloads with Point Set vertex and count nodes compile to v10.");
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);

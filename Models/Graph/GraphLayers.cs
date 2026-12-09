@@ -2,11 +2,11 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
-public enum GraphLayer { Effect, Field, Topology }
+public enum GraphLayer { Effect, Field, Topology, Attribute }
 
-// One .lfxproj holds three graphs (world-layers.md §1.5): the Effect Graph is the
-// document root; the Field and Topology graphs are the child graphs of two hidden
-// root container nodes. Keeping them as ordinary child graphs means every path
+// One .lfxproj holds four graphs (world-layers.md §1.5, point-sets-attributes.md): the
+// Effect Graph is the document root; the Field, Topology and Attribute graphs are the
+// child graphs of hidden root container nodes. Keeping them as ordinary child graphs means every path
 // walker, undo, save, copy and MCP edit already handles them. The Effect canvas
 // never shows the containers, and compilation strips them.
 public static class GraphLayers
@@ -17,6 +17,10 @@ public static class GraphLayers
     public static readonly Guid TopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c02");
     public static readonly GraphNodeKind FieldKind = new(FieldLayerKind);
     public static readonly GraphNodeKind TopologyKind = new(TopologyLayerKind);
+    // The Attribute Graph: Point Sets, which the Effect Graph reads by name.
+    public const string AttributeLayerKind = "AttributeLayer";
+    public static readonly Guid AttributeLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c04");
+    public static readonly GraphNodeKind AttributeKind = new(AttributeLayerKind);
     // A particle's own Topology Graph: a hidden container directly inside a CPU / GPU
     // particle's child graph. Its Sources mean "this particle"; compilation moves its
     // nodes into the root topology (TopologyLayer.HoistParticleTopologies).
@@ -24,7 +28,7 @@ public static class GraphLayers
     public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
     public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
     public static readonly IReadOnlyList<string> EffectOnly = Array.AsReadOnly(["effect"]);
-    public static readonly IReadOnlyList<string> All = Array.AsReadOnly(["effect", "field", "topology"]);
+    public static readonly IReadOnlyList<string> All = Array.AsReadOnly(["effect", "field", "topology", "attribute"]);
 
     // Effect-level tags live on the Field layer container: they describe how the
     // effect meets the world. Node tags use the same parameter on any node.
@@ -33,8 +37,13 @@ public static class GraphLayers
     public const int MaxTags = 64;
 
     public const int ProjectFormatVersion = 30;
+    // The Attribute Graph and the Point Set nodes need format 32.
+    public const int PointSetFormatVersion = 32;
 
-    public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind;
+    public static bool ContainsPointSets(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind == AttributeKind ||
+        node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo" || node.ChildGraph is { } child && ContainsPointSets(child));
+
+    public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers and particle Topology Graphs.
     public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind;
     public static bool IsParticle(GraphNodeKind kind) => kind.Value is "CpuParticle" or "GpuParticle";
@@ -51,6 +60,7 @@ public static class GraphLayers
     {
         GraphLayer.Field => FieldKind,
         GraphLayer.Topology => TopologyKind,
+        GraphLayer.Attribute => AttributeKind,
         _ => throw new ArgumentOutOfRangeException(nameof(layer))
     };
 
@@ -58,15 +68,16 @@ public static class GraphLayers
     {
         GraphLayer.Field => "field",
         GraphLayer.Topology => "topology",
+        GraphLayer.Attribute => "attribute",
         _ => "effect"
     };
 
     public static IReadOnlyList<string> ParseDefinitionLayers(IReadOnlyList<string>? layers)
     {
         if (layers is null) return EffectOnly;
-        if (layers.Count == 0 || layers.Any(layer => layer is not ("effect" or "field" or "topology")) ||
+        if (layers.Count == 0 || layers.Any(layer => layer is not ("effect" or "field" or "topology" or "attribute")) ||
             layers.Distinct(StringComparer.Ordinal).Count() != layers.Count)
-            throw new InvalidDataException("Node layers must be a non-empty set of effect, field and topology.");
+            throw new InvalidDataException("Node layers must be a non-empty set of effect, field, topology and attribute.");
         return Array.AsReadOnly(layers.ToArray());
     }
 
@@ -82,6 +93,7 @@ public static class GraphLayers
             var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
+            if (node.Kind == AttributeKind) return GraphLayer.Attribute;
             if (node.Kind == TopologyKind || node.Kind == ParticleTopologyKind)
             {
                 // A Custom Topology's rule graph inside it is an ordinary node canvas.
@@ -191,12 +203,13 @@ public static class GraphLayers
     // layer, only at the root, and every node inside allowed in that layer.
     public static void Validate(GraphSnapshot root)
     {
-        foreach (var layer in new[] { GraphLayer.Field, GraphLayer.Topology })
+        foreach (var layer in new[] { GraphLayer.Field, GraphLayer.Topology, GraphLayer.Attribute })
             if (root.Nodes.Count(node => node.Kind == KindOf(layer)) > 1)
                 throw new InvalidDataException($"A document has at most one {Name(layer)} graph.");
         foreach (var node in root.Nodes)
         {
-            var layer = node.Kind == FieldKind ? GraphLayer.Field : node.Kind == TopologyKind ? GraphLayer.Topology : GraphLayer.Effect;
+            var layer = node.Kind == FieldKind ? GraphLayer.Field : node.Kind == TopologyKind ? GraphLayer.Topology :
+                node.Kind == AttributeKind ? GraphLayer.Attribute : GraphLayer.Effect;
             if (layer != GraphLayer.Effect)
             {
                 if (node.ChildGraph is null) throw new InvalidDataException($"The {Name(layer)} graph container has no graph.");
@@ -229,7 +242,7 @@ public static class GraphLayers
         static void CheckNode(GraphNodeSnapshot node, GraphLayer layer)
         {
             if (IsLayer(node.Kind) && layer != GraphLayer.Effect)
-                throw new InvalidDataException("Field and Topology graphs belong directly in the document root.");
+                throw new InvalidDataException("Field, Topology and Attribute graphs belong directly in the document root.");
             if (IsLayer(node.Kind)) return;
             if (node.Kind == ParticleTopologyKind)
                 throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
@@ -241,13 +254,14 @@ public static class GraphLayers
     // Placement message for the editor, or null when the node is allowed.
     public static string? PlacementError(GraphNodeKind kind, GraphLayer layer)
     {
-        if (IsLayer(kind)) return "Field and Topology graphs are created with the document and cannot be added.";
+        if (IsLayer(kind)) return "Field, Topology and Attribute graphs are created with the document and cannot be added.";
         if (GraphNodeDefinition.Find(kind) is not { } definition || Allows(definition, layer)) return null;
         return layer switch
         {
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
-            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : "World Topology")} graph."
+            GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
+            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : "Attribute")} graph."
         };
     }
 }

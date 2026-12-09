@@ -313,6 +313,8 @@ public static partial class CpuParticleCompilation
                         "stepDelta" => ("CpuParticleStepDelta", -1),
                         "id" => ("CpuParticleId", -1),
                         "seed" => ("CpuParticleSeed", -1),
+                        // Point Set Location: four custom channels, placed after the user's (LocationSlotPending).
+                        "location" => ("CpuParticleLocationRuntimeRead", LocationSlotPending),
                         _ when portId.StartsWith("custom", StringComparison.Ordinal) &&
                                int.TryParse(portId.AsSpan(6), out var customSlotIndex) &&
                                customSlotIndex >= 0
@@ -320,7 +322,7 @@ public static partial class CpuParticleCompilation
                         _ => throw new InvalidDataException($"Unknown CPU particle input attribute '{portId}'.")
                     };
                     var def = GraphNodeDefinition.Find(new(kindName))!;
-                    var parameters = customSlot >= 0
+                    var parameters = customSlot >= 0 || customSlot == LocationSlotPending
                         ? new[] { new NodeParameterSnapshot("slot", "int", JsonSerializer.SerializeToElement(customSlot)) }
                         : null;
                     nodes.Add(new GraphNodeSnapshot(readerId, def.Kind, def.Name, inputNode.X, inputNode.Y,
@@ -337,7 +339,8 @@ public static partial class CpuParticleCompilation
             ("color", "CpuParticleSetColor", -1),
             ("size", "CpuParticleSetSize", -1),
             ("life", "CpuParticleSetLife", -1),
-            ("age", "CpuParticleSetAge", -1)
+            ("age", "CpuParticleSetAge", -1),
+            ("location", "CpuParticleLocationRuntimeWrite", LocationSlotPending)
         };
 
         foreach (var (nodeId, outputNode) in outputStageNodes)
@@ -373,7 +376,7 @@ public static partial class CpuParticleCompilation
                 if (paramEdge is null) continue;
                 var def = GraphNodeDefinition.Find(new(kindName))!;
                 var setterId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageOutput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
-                var parameters = customSlot >= 0
+                var parameters = customSlot >= 0 || customSlot == LocationSlotPending
                     ? new[] { new NodeParameterSnapshot("slot", "int", JsonSerializer.SerializeToElement(customSlot)) }
                     : null;
                 nodes.Add(new GraphNodeSnapshot(setterId, def.Kind, def.Name, outputNode.X, outputNode.Y,

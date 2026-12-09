@@ -592,6 +592,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
     }
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint** points, uint32_t* pointCount,
+    const uint32_t** starts, uint32_t* stripCount)
+{
+    if (!points || !pointCount || !starts || !stripCount) return LIBERA_INVALID_ARGUMENT;
+    *points = nullptr;
+    *starts = nullptr;
+    *pointCount = *stripCount = 0;
+    if (!topology) return LIBERA_INVALID_HANDLE;
+    *points = topology->points.data();
+    *pointCount = static_cast<uint32_t>(topology->points.size());
+    *starts = topology->starts.data();
+    *stripCount = static_cast<uint32_t>(topology->starts.size());
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonOptions* options, uint32_t ribbonMode,
     float widthScale, const float tint[4], LiberaSpriteVertex* vertices, uint32_t vertexCapacity,

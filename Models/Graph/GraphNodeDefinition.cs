@@ -113,6 +113,13 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c03")] = "Fluid3D",
         [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
         [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
+        [GraphLayers.AttributeLayerTypeId] = GraphLayers.AttributeLayerKind,
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c40")] = "PointSetOutput",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c41")] = "PointSetParticles",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c42")] = "PointSetTopology",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c43")] = "PointSetEngineMesh",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c44")] = "PointSetSkeletalMesh",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c45")] = "PointSetWeight",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
@@ -398,8 +405,10 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
-         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" ||
-         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.ParticleTopologyLayerKind ||
+         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
+         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind ||
+         TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
+         TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }
@@ -613,10 +622,11 @@ public sealed record GraphNodeDefinition(
                     ? null : port.DefaultValue.Clone();
                 var portType = port.PortType ?? node.PortType;
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Parameter &&
-                    (portType is not ("Float" or "Bool" or "FloatX2" or "FloatX3" or "FloatX4" or "Color") ||
+                    (portType is not ("Float" or "Bool" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Location") ||
+                     portType == "Location" && defaultValue is not null ||
                      defaultValue is { } numericDefault && !NodeParameter.IsValidValue(
                          portType switch { "Float" => "float", "Bool" => "bool", "FloatX2" => "vector2", "FloatX3" => "vector3",
-                             "FloatX4" => "vector4", _ => "color" }, numericDefault)))
+                             "FloatX4" or "Location" => "vector4", _ => "color" }, numericDefault)))
                     throw new InvalidDataException("Custom parameter input ports require a numeric type and valid default.");
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
@@ -656,7 +666,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
+                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
@@ -829,7 +839,7 @@ public sealed record GraphNodeDefinition(
     }
 
     private static bool IsRuntimeNumericType(string type) =>
-        type is "Float" or "Bool" or "FloatX2" or "FloatX3" or "FloatX4" or "Color";
+        type is "Float" or "Bool" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Location";
 
     private static bool IsIdentifier(string? value) =>
         !string.IsNullOrEmpty(value) && (char.IsLetter(value[0]) || value[0] == '_') &&

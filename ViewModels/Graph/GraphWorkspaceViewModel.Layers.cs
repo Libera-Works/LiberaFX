@@ -12,6 +12,7 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphLayer CurrentLayer => GraphLayers.LayerOf(_document._rootSnapshot, _document._graphPath);
     public bool IsFieldLayer => CurrentLayer == GraphLayer.Field;
     public bool IsTopologyLayer => CurrentLayer == GraphLayer.Topology;
+    public bool IsAttributeLayer => CurrentLayer == GraphLayer.Attribute;
     public bool IsEffectLayer => CurrentLayer == GraphLayer.Effect;
 
     private bool _rootOverview;
@@ -134,6 +135,7 @@ public sealed partial class GraphWorkspaceViewModel
     // Summaries shown on the overview cards.
     public int WorldFieldCount => WorldFieldNames().Count;
     public int WorldTopologyCount => TopologyNames().Count;
+    public int PointSetCount => PointSetNames().Count;
     public int EffectNodeCount => _document._rootSnapshot.Nodes.Count(node => !GraphLayers.IsLayer(node.Kind));
     // Local Field providers today: the Fluid 2D / Fluid 3D nodes anywhere in the Effect Graph.
     public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
@@ -165,7 +167,12 @@ public sealed partial class GraphWorkspaceViewModel
             if (IsReadOnly) return false;
             var after = GraphLayers.Ensure(before, layer, out _);
             ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-                layer == GraphLayer.Field ? "Add World Field graph" : "Add World Topology graph"));
+                layer switch
+                {
+                    GraphLayer.Field => "Add World Field graph",
+                    GraphLayer.Topology => "Add World Topology graph",
+                    _ => "Add Attribute graph"
+                }));
         }
         var container = GraphLayers.Find(_rootSnapshot, layer)!;
         var previousKey = CurrentHierarchyKey;
@@ -205,9 +212,10 @@ public sealed partial class GraphWorkspaceViewModel
         return _graphPath.Count == parentPath.Count + 2 && _graphPath[^1] == container.Id;
     }
 
-    // World Field, World Topology and particle Topology Graphs show the top-to-bottom flow view.
+    // World Field, World Topology and particle Topology Graphs show the top-to-bottom flow view;
+    // the Attribute Graph is an ordinary node canvas.
     public bool IsLayerFlow => ReferenceEquals(_document, this) && !IsInlineWorkspace && _navigationSpecializedNode is null &&
-        CurrentLayer != GraphLayer.Effect;
+        CurrentLayer is GraphLayer.Field or GraphLayer.Topology;
 
     public bool IsParticleTopologyGraph => GraphLayers.IsParticleTopologyPath(_document._rootSnapshot, _document._graphPath);
 
@@ -233,6 +241,8 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsLocalFieldOverview));
         OnPropertyChanged(nameof(WorldFieldCount));
         OnPropertyChanged(nameof(WorldTopologyCount));
+        OnPropertyChanged(nameof(PointSetCount));
+        OnPropertyChanged(nameof(IsAttributeLayer));
         OnPropertyChanged(nameof(EffectNodeCount));
         OnPropertyChanged(nameof(LocalFieldProviderCount));
         OnPropertyChanged(nameof(CurrentLayer));
@@ -274,6 +284,10 @@ public sealed partial class GraphWorkspaceViewModel
     // Ribbon (#82 W3): Add Node ▸ Topology ▸ ◆ name lists the Topology Outputs of this document.
     public IReadOnlyList<string> TopologyNames() =>
         TopologyLayer.Names(IsTopologyLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
+
+    // Point Sets (point-sets-attributes.md): the Point Set Outputs of the Attribute Graph.
+    public IReadOnlyList<string> PointSetNames() =>
+        LiberaFx.Services.Compilation.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 
     public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
     {

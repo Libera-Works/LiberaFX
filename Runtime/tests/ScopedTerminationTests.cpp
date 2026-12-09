@@ -142,7 +142,6 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
         bytes.insert(bytes.end(), program.begin(), program.end());
         append32(0);
     }
-    append32(0);
     return bytes;
 }
 

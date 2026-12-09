@@ -27,25 +27,25 @@ public static class CpuParticleNodeCatalog
             ("038", "CpuParticleInputBool"), ("039", "CpuParticleOutputBool"),
             ("040", "EmitterRate"), ("041", "EmitterBurst"), ("042", "CpuParticleEmitterBox"),
             ("043", "CpuParticleEmitterSphere"), ("044", "CpuParticleEmitterCircle"),
-            ("045", "CpuParticleMeshPosition"), ("046", "CpuParticleMeshNormal"),
-            ("047", "CpuParticleMeshUV"), ("048", "CpuParticleMeshColor"),
             ("050", "CpuParticleAttributesInput"), ("051", "CpuParticleAttributesOutput"),
             ("052", "CpuParticleReadById"), ("053", "CpuParticleIntegrateMotion"),
             ("054", "CpuParticleEmitterInput"),
-            ("055", "CpuParticleMeshVertexPosition"), ("056", "CpuParticleMeshVertexNormal"),
-            ("057", "CpuParticleMeshVertexUV"), ("058", "CpuParticleMeshVertexColor"),
-            ("059", "CpuParticleMeshVertexCount"), ("05a", "CpuParticleMeshTriangleCount"),
             ("05b", "CpuParticleBurst"),
             ("05c", "CpuParticleDeltaRow0"), ("05d", "CpuParticleDeltaRow1"),
             ("05e", "CpuParticleDeltaRow2"), ("05f", "CpuParticleDeltaRow3"),
             ("060", "CpuParticleDeltaPosition"),
-            ("061", "CpuParticleInputMesh"),
-            ("062", "CpuParticleGetMeshInfo"),
             ("063", "CpuParticleInputMaterial"), ("073", "CpuParticleInputModel"),
             ("066", "CpuParticleNeighbors"), ("067", "CpuParticleNeighborScalar"), ("068", "CpuParticleNeighborVec3"), ("069", "CpuParticleNeighborBool"), ("06a", "CpuParticleReadByIdBool"),
             ("06b", "CpuParticlePathScalar"), ("06c", "CpuParticlePathBool"), ("06d", "CpuParticlePathPosition"),
             
-            ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3")
+            // Point Sets: the nodes a user places, then the runtime nodes they lower to.
+            ("0a0", "PointSetSample"), ("0a1", "PointSetRead"), ("0a2", "PointSetInfo"),
+            ("090", "CpuParticlePointSetRuntimeSample"), ("092", "CpuParticlePointSetRuntimeRead2"),
+            ("093", "CpuParticlePointSetRuntimeRead3"), ("094", "CpuParticlePointSetRuntimeRead4"),
+            ("095", "CpuParticlePointSetRuntimeReadColor"), ("096", "CpuParticlePointSetRuntimeCount"),
+            ("097", "CpuParticleLocationRuntimeRead"), ("098", "CpuParticleLocationRuntimeWrite"),
+            ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3"),
+            ("075", "CpuParticleWorldFieldColor")
         };
         foreach (var (suffix, name) in entries)
         {

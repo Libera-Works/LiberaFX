@@ -3,10 +3,15 @@
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Rendering/SkeletalMeshLODModel.h"
+#include "Rendering/SkeletalMeshModel.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Base64.h"
 #include "Misc/PackageName.h"
@@ -362,6 +367,116 @@ namespace
         return {};
     }
 
+    constexpr int32 MeshPreviewLimit = 16384;
+    FString MeshReply(const TSharedRef<FJsonObject>& reply, const FString& requestId, const FString& path, const TArray<float>& positions,
+        const TArray<float>& normals, const TArray<uint32>& indices, int32 sourceTriangles);
+
+    // A Skeletal Mesh's LOD 0 as imported, in its reference pose: the soft vertices of every section in order (as
+    // the Skeletal Mesh Point Set bakes them) and the index buffer, every k-th triangle past the limit.
+    bool ReadSkeletalPreview(const USkeletalMesh& mesh, TArray<float>& positions, TArray<float>& normals, TArray<uint32>& indices, int32& sourceTriangles)
+    {
+        const auto* model = mesh.GetImportedModel();
+        if (!model || model->LODModels.IsEmpty()) return false;
+        const auto& lod = model->LODModels[0];
+        auto vertices = TArray<const FSoftSkinVertex*>{};
+        for (const auto& section : lod.Sections)
+            for (const auto& vertex : section.SoftVertices) vertices.Add(&vertex);
+        sourceTriangles = lod.IndexBuffer.Num() / 3;
+        if (sourceTriangles == 0) return false;
+        for (auto stride = FMath::Max(1, FMath::DivideAndRoundUp(sourceTriangles, MeshPreviewLimit));; ++stride)
+        {
+            positions.Reset();
+            normals.Reset();
+            indices.Reset();
+            auto remap = TMap<uint32, uint32>{};
+            for (auto t = 0; t < sourceTriangles; t += stride)
+                for (auto corner = 0; corner < 3; ++corner)
+                {
+                    const auto source = lod.IndexBuffer[t * 3 + corner];
+                    if (!vertices.IsValidIndex(static_cast<int32>(source))) return false;
+                    if (const auto* found = remap.Find(source)) { indices.Add(*found); continue; }
+                    const auto index = static_cast<uint32>(positions.Num() / 3);
+                    remap.Add(source, index);
+                    const auto& vertex = *vertices[source];
+                    positions.Append({vertex.Position.X, vertex.Position.Y, vertex.Position.Z});
+                    normals.Append({vertex.TangentZ.X, vertex.TangentZ.Y, vertex.TangentZ.Z});
+                    indices.Add(index);
+                }
+            if (positions.Num() / 3 <= MeshPreviewLimit) return true;
+        }
+    }
+
+    // #103 Engine Mesh preview (docs/design/point-sets-attributes.md): positions, normals and triangles of a Static
+    // Mesh (or a Skeletal Mesh in its reference pose) in mesh space (cm, Z up: axes 2,3,1 at 100 units a metre). At
+    // most 16384 vertices and triangles: a larger mesh sends every k-th triangle, which keeps the shape for the
+    // editor's 3D preview and spreadsheet.
+    FString Mesh(const TSharedRef<FJsonObject>& reply, const FString& requestId, const TSharedRef<FJsonObject>& request)
+    {
+        constexpr int32 Limit = MeshPreviewLimit;
+        auto path = FString{};
+        if (!request->TryGetStringField(TEXT("path"), path) || !IsAllowedAssetPath(path))
+            return TEXT("Asset path must be a valid /Game or /Engine object path.");
+        auto positions = TArray<float>{};
+        auto normals = TArray<float>{};
+        auto indices = TArray<uint32>{};
+        auto sourceTriangles = 0;
+        auto* asset = StaticLoadObject(UObject::StaticClass(), nullptr, *path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+        if (const auto* skeletal = Cast<USkeletalMesh>(asset))
+        {
+            if (!ReadSkeletalPreview(*skeletal, positions, normals, indices, sourceTriangles))
+                return TEXT("The Skeletal Mesh has no imported triangles (LOD 0).");
+            return MeshReply(reply, requestId, path, positions, normals, indices, sourceTriangles);
+        }
+        auto* mesh = Cast<UStaticMesh>(asset);
+        const auto* description = mesh ? mesh->GetMeshDescription(0) : nullptr;
+        if (!description || description->Triangles().Num() == 0) return TEXT("The asset is not a Static or Skeletal Mesh with triangles.");
+        const auto attributes = FStaticMeshConstAttributes(*description);
+        const auto vertexPositions = attributes.GetVertexPositions();
+        const auto instanceNormals = attributes.GetVertexInstanceNormals();
+        auto triangles = TArray<FTriangleID>{};
+        for (const auto triangle : description->Triangles().GetElementIDs()) triangles.Add(triangle);
+        for (auto stride = FMath::Max(1, FMath::DivideAndRoundUp(triangles.Num(), Limit));; ++stride)
+        {
+            positions.Reset();
+            normals.Reset();
+            indices.Reset();
+            auto remap = TMap<FVertexInstanceID, uint32>{};
+            for (auto t = 0; t < triangles.Num(); t += stride)
+            {
+                for (const auto instance : description->GetTriangleVertexInstances(triangles[t]))
+                {
+                    if (const auto* found = remap.Find(instance)) { indices.Add(*found); continue; }
+                    const auto index = static_cast<uint32>(positions.Num() / 3);
+                    remap.Add(instance, index);
+                    const auto p = vertexPositions[description->GetVertexInstanceVertex(instance)];
+                    const auto n = instanceNormals[instance];
+                    positions.Append({p.X, p.Y, p.Z});
+                    normals.Append({n.X, n.Y, n.Z});
+                    indices.Add(index);
+                }
+            }
+            if (positions.Num() / 3 <= Limit) break;
+        }
+        return MeshReply(reply, requestId, path, positions, normals, indices, triangles.Num());
+    }
+
+    FString MeshReply(const TSharedRef<FJsonObject>& reply, const FString& requestId, const FString& path, const TArray<float>& positions,
+        const TArray<float>& normals, const TArray<uint32>& indices, int32 sourceTriangles)
+    {
+        reply->SetStringField(TEXT("type"), TEXT("asset_result"));
+        reply->SetStringField(TEXT("requestId"), requestId);
+        reply->SetStringField(TEXT("operation"), TEXT("mesh"));
+        reply->SetStringField(TEXT("path"), path);
+        reply->SetArrayField(TEXT("axes"), {MakeShared<FJsonValueNumber>(2), MakeShared<FJsonValueNumber>(3), MakeShared<FJsonValueNumber>(1)});
+        reply->SetNumberField(TEXT("unitsPerMetre"), 100);
+        reply->SetNumberField(TEXT("sourceTriangles"), sourceTriangles);
+        reply->SetStringField(TEXT("positions"), FBase64::Encode(reinterpret_cast<const uint8*>(positions.GetData()), positions.Num() * 4));
+        reply->SetStringField(TEXT("normals"), FBase64::Encode(reinterpret_cast<const uint8*>(normals.GetData()), normals.Num() * 4));
+        reply->SetStringField(TEXT("indices"), FBase64::Encode(reinterpret_cast<const uint8*>(indices.GetData()), indices.Num() * 4));
+        reply->SetField(TEXT("error"), MakeShared<FJsonValueNull>());
+        return {};
+    }
+
     FString Thumbnail(const TSharedRef<FJsonObject>& reply, const FString& requestId,
         const TSharedRef<FJsonObject>& request)
     {
@@ -449,6 +564,11 @@ FString FLiberaEditorAssetAdapter::ProcessRequest(const FString& requestText)
     {
         operation = TEXT("thumbnail");
         error = Thumbnail(reply, requestId, request.ToSharedRef());
+    }
+    else if (type == TEXT("asset_mesh"))
+    {
+        operation = TEXT("mesh");
+        error = Mesh(reply, requestId, request.ToSharedRef());
     }
     else
         error = TEXT("Unsupported asset operation.");

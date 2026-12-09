@@ -15,10 +15,25 @@ public sealed class ProceduralMeshPreviewView : Control
     private static readonly uint[] CheckerTexture = BuildCheckerTexture();
     private ProceduralMeshPreviewFrame? _mesh;
     private double _yaw = .65, _pitch = .35, _zoom = 1;
-    private Point? _drag;
+    private Point? _drag, _press;
     private WriteableBitmap? _bitmap;
+    // The last frame's projection and per-pixel triangle ids, for picking.
+    private float[] _sx = [], _sy = [];
+    private int[] _triangleIds = [];
+    private int _pickWidth;
+    private IReadOnlySet<int> _highlightPoints = new HashSet<int>(), _highlightPrimitives = new HashSet<int>();
 
     internal void Show(ProceduralMeshPreviewFrame? mesh) { _mesh = mesh; InvalidateVisual(); }
+
+    // The Point Set viewer: draw points as dots, and mark the selected points and triangles.
+    public bool ShowPoints { get; set; }
+    public void Highlight(IReadOnlySet<int> points, IReadOnlySet<int> primitives)
+    {
+        _highlightPoints = points; _highlightPrimitives = primitives; InvalidateVisual();
+    }
+
+    // A click (no drag) on the mesh: the triangle under the cursor and its nearest corner, or -1.
+    public event Action<int, int>? Picked;
     public ProceduralMeshPreviewView() { ClipToBounds = true; Cursor = new Cursor(StandardCursorType.SizeAll); }
 
     private static uint[] BuildCheckerTexture()
@@ -109,6 +124,8 @@ public sealed class ProceduralMeshPreviewView : Control
         var pixels = new uint[width * height];
         var zbuf = new float[width * height];
         Array.Fill(zbuf, float.NegativeInfinity);
+        var triangleIds = new int[width * height];
+        Array.Fill(triangleIds, -1);
         var hasUv = mesh.Uvs.Length >= vertexCount * 2;
 
         static float Edge(float ax, float ay, float bx, float by, float cx, float cy) =>
@@ -155,12 +172,14 @@ public sealed class ProceduralMeshPreviewView : Control
                     var idx = py * width + px;
                     if (z <= zbuf[idx]) continue;
                     zbuf[idx] = z;
+                    triangleIds[idx] = i / 3;
 
                     var u = w0 * au + w1 * bu + w2 * cu;
                     var v = w0 * av + w1 * bv + w2 * cv;
                     var tx = ((int)MathF.Floor((u - MathF.Floor(u)) * CheckerSize)) & (CheckerSize - 1);
                     var ty = ((int)MathF.Floor((v - MathF.Floor(v)) * CheckerSize)) & (CheckerSize - 1);
-                    pixels[idx] = CheckerTexture[ty * CheckerSize + tx];
+                    var texel = CheckerTexture[ty * CheckerSize + tx];
+                    pixels[idx] = _highlightPrimitives.Contains(i / 3) ? Tint(texel) : texel;
                 }
             }
         }
@@ -188,16 +207,52 @@ public sealed class ProceduralMeshPreviewView : Control
             }
         }
         context.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(45, 255, 255, 255)), .6), geometry);
+        _sx = sx; _sy = sy; _triangleIds = triangleIds; _pickWidth = width;
+        if (ShowPoints)
+        {
+            var stride = Math.Max(1, vertexCount / 20000);
+            var dot = new SolidColorBrush(Color.FromArgb(150, 230, 240, 255));
+            for (var v = 0; v < vertexCount; v += stride)
+                context.FillRectangle(dot, new Rect(sx[v] - 1.5, sy[v] - 1.5, 3, 3));
+        }
+        var accent = new SolidColorBrush(Color.FromRgb(255, 176, 32));
+        foreach (var v in _highlightPoints)
+            if (v >= 0 && v < vertexCount)
+                context.DrawEllipse(accent, new Pen(Brushes.Black, 1), new Point(sx[v], sy[v]), 4.5, 4.5);
         var font = new Typeface("Arial");
         context.DrawText(new FormattedText("Y ↑", System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight, font, 11, Brushes.LightGreen), new Point(6, 6));
+    }
+
+    private static uint Tint(uint texel)
+    {
+        uint Mix(int shift, uint target) => (((texel >> shift) & 0xFF) + target * 3) / 4 << shift;
+        return 0xFF000000 | Mix(16, 255) | Mix(8, 176) | Mix(0, 32);
+    }
+
+    // The triangle under (x, y) and the corner nearest to it on screen.
+    public (int Triangle, int Point) Pick(Point position)
+    {
+        var x = (int)position.X; var y = (int)position.Y;
+        if (_mesh is null || _pickWidth == 0 || x < 0 || y < 0 || x >= _pickWidth || y * _pickWidth + x >= _triangleIds.Length)
+            return (-1, -1);
+        var triangle = _triangleIds[y * _pickWidth + x];
+        if (triangle < 0) return (-1, -1);
+        var best = -1; var bestDistance = double.MaxValue;
+        for (var corner = 0; corner < 3; corner++)
+        {
+            var v = _mesh.Indices[triangle * 3 + corner];
+            var distance = Math.Pow(_sx[v] - position.X, 2) + Math.Pow(_sy[v] - position.Y, 2);
+            if (distance < bestDistance) { bestDistance = distance; best = v; }
+        }
+        return (triangle, best);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _drag = e.GetPosition(this); e.Pointer.Capture(this); e.Handled = true;
+        _drag = _press = e.GetPosition(this); e.Pointer.Capture(this); e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -212,7 +267,13 @@ public sealed class ProceduralMeshPreviewView : Control
     {
         base.OnPointerReleased(e);
         if (_drag is null) return;
-        _drag = null; e.Pointer.Capture(null); e.Handled = true;
+        var position = e.GetPosition(this);
+        if (_press is { } press && Math.Abs(position.X - press.X) + Math.Abs(position.Y - press.Y) < 4 && Picked is { } picked)
+        {
+            var (triangle, point) = Pick(position);
+            picked(triangle, point);
+        }
+        _drag = _press = null; e.Pointer.Capture(null); e.Handled = true;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

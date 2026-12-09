@@ -1,0 +1,252 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Compilation;
+
+// Point Set nodes in CPU particle stages (docs/design/point-sets-attributes.md). Point Set
+// Sample, Read Point Attributes and Point Set Info lower to runtime nodes that name the Point
+// Set by its index in the scope's table (Attribute Graph order), and attributes by their column.
+public static partial class CpuParticleCompilation
+{
+    // The Location channels follow the user's custom channels; the slot is known only after both stages.
+    internal const int LocationSlotPending = -2;
+
+    private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
+
+    private static GraphNodeSnapshot RuntimeNode(string kind, Guid id, GraphNodeSnapshot near, params (string Id, double Value)[] values)
+    {
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
+        return new GraphNodeSnapshot(id, definition.Kind, definition.Name, near.X, near.Y, definition.PortType, definition.PortCategory,
+            Parameters: values.Select(value => new NodeParameterSnapshot(value.Id, "float", JsonSerializer.SerializeToElement(value.Value))).ToArray());
+    }
+
+    private static Guid PointSetId(Guid node, string role) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.PointSet.v1:{node:D}:{role}")).AsSpan(0, 16), true);
+
+    private static string ParameterText(GraphNodeSnapshot node, string id, string fallback) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value
+            ? value.GetString() ?? fallback : fallback;
+
+    private static double ParameterNumber(GraphNodeSnapshot node, string id, double fallback) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.Number } value
+            ? value.GetDouble() : fallback;
+
+    // The table index of a Point Set; records that the scope reads it.
+    private static int PointSetIndex(GraphNodeSnapshot node, PointSetTable table, HashSet<string> used)
+    {
+        var name = ParameterText(node, "pointSet", "").Trim();
+        if (name.Length == 0) throw new InvalidDataException($"'{node.Name}' needs a Point Set: choose one from the Attribute Graph.");
+        var index = table.IndexOf(name);
+        if (index < 0) throw new InvalidDataException(
+            $"Point Set '{name}' is not in the Attribute Graph. Add a Point Set Output named '{name}'.");
+        used.Add(name);
+        return index;
+    }
+
+    private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
+    {
+        if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo")) return graph;
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        foreach (var node in graph.Nodes)
+        {
+            switch (node.Kind.Value)
+            {
+                case "PointSetSample":
+                {
+                    var domain = ParameterText(node, "domain", "surface") switch
+                    {
+                        "surface" => 1, "vertex" => 0,
+                        var other => throw new InvalidDataException($"'{node.Name}' has an unknown pick '{other}'.")
+                    };
+                    var stream = ParameterNumber(node, "stream", 0);
+                    if (stream is < 0 or > 1000 || Math.Truncate(stream) != stream)
+                        throw new InvalidDataException($"'{node.Name}' Random stream must be a whole number from 0 to 1000.");
+                    // Same ID: the Index input edge stays; the Location output becomes the runtime value.
+                    nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeSample", node.Id, node,
+                        ("set", PointSetIndex(node, table, names)), ("domain", domain), ("index", ParameterNumber(node, "index", -1)), ("stream", stream));
+                    for (var index = 0; index < edges.Count; index++)
+                        if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
+                    break;
+                }
+                case "PointSetInfo":
+                {
+                    nodes.Remove(node);
+                    var set = PointSetIndex(node, table, names);
+                    foreach (var (port, domain) in new[] { ("pointCount", 0), ("primitiveCount", 1) })
+                    {
+                        var outgoing = edges.Where(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == port).ToArray();
+                        if (outgoing.Length == 0) continue;
+                        var id = PointSetId(node.Id, port);
+                        nodes.Add(RuntimeNode("CpuParticlePointSetRuntimeCount", id, node, ("set", set), ("domain", domain)));
+                        foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
+                    }
+                    break;
+                }
+                case "PointSetRead":
+                {
+                    nodes.Remove(node);
+                    var location = edges.SingleOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "location")
+                        ?? throw new InvalidDataException($"'{node.Name}' needs a Location: connect a Point Set Sample or a Particle Stage Input Location.");
+                    edges.Remove(location);
+                    for (var column = 0; column < AttributeColumns.Length; column++)
+                    {
+                        var port = AttributeColumns[column];
+                        var outgoing = edges.Where(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == port).ToArray();
+                        if (outgoing.Length == 0) continue;
+                        var kind = port switch
+                        {
+                            "UV0" or "UV1" => "CpuParticlePointSetRuntimeRead2",
+                            "Position" or "Normal" => "CpuParticlePointSetRuntimeRead3",
+                            "Tangent" => "CpuParticlePointSetRuntimeRead4",
+                            _ => "CpuParticlePointSetRuntimeReadColor"
+                        };
+                        var id = PointSetId(node.Id, port);
+                        nodes.Add(RuntimeNode(kind, id, node, ("attribute", column)));
+                        edges.Add(location with { TargetNodeId = id, TargetPortId = "location" });
+                        foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
+                    }
+                    break;
+                }
+            }
+        }
+        return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
+    private static bool IsLocationNode(GraphNodeSnapshot node) =>
+        CpuParticleSchema.Name(node.Kind) is "CpuParticleLocationRuntimeRead" or "CpuParticleLocationRuntimeWrite";
+
+    private static GraphSnapshot AssignLocationSlots(GraphSnapshot graph, int first) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => IsLocationNode(node)
+            ? node with { Parameters = [new NodeParameterSnapshot("slot", "int", JsonSerializer.SerializeToElement(first))] }
+            : node).ToArray()
+    };
+
+    // v10 scope table: "LFPS", count, flags (1: GPU particles read it), then every Point Set in
+    // Attribute Graph order: u8 source (0 Procedural Model: u32 length + PFX1; 1 particles: the
+    // CPU system's 16-byte id), then its World Field tags; an empty blob when nothing in the scope
+    // reads or publishes one. After the tags: the Point Set Weight (see below).
+    // Flags bit 2: the root Owner Matrix rows follow (4 x 16-byte value ids); tagged sets publish through it.
+    private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
+
+    private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool used, bool gpu, GraphNodeSnapshot[] systems,
+        Guid[] ownerRows)
+    {
+        if (!used || table.Sets.Count == 0)
+        {
+            writer.Write(0);
+            return;
+        }
+        using var stream = new MemoryStream();
+        using (var table_ = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            table_.Write("LFPS"u8);
+            table_.Write(table.Sets.Count);
+            table_.Write((byte)((gpu ? 1 : 0) | (ownerRows.Length == 4 ? 2 : 0)));
+            if (ownerRows.Length == 4) foreach (var row in ownerRows) GuidId(table_, row);
+            foreach (var set in table.Sets)
+            {
+                if (set.EngineMesh is { } mesh)
+                {
+                    table_.Write((byte)(set.Skinned ? 4 : 3));
+                    var identity = Encoding.UTF8.GetBytes(mesh);
+                    table_.Write(identity.Length);
+                    table_.Write(identity);
+                }
+                else if (set.TopologyRoute is { } route)
+                {
+                    table_.Write((byte)2);
+                    if (route.System != Guid.Empty)
+                    {
+                        if (!systems.Any(system => system.Id == route.System))
+                            throw new InvalidDataException($"Point Set '{set.Name}': topology '{set.Topology}' reads a particle system of another scope. Put Topology Points next to that system.");
+                        table_.Write((byte)0);
+                        GuidId(table_, route.System);
+                    }
+                    else
+                    {
+                        table_.Write((byte)(route.Field >= 0 ? 1 : 2));
+                        table_.Write(route.Field >= 0 ? route.Field : route.PointSet);
+                    }
+                    WriteTopologyRule(table_, route);
+                }
+                else if (set.ParticleSystem is { } name)
+                {
+                    var matches = systems.Where(system => system.Name == name).ToArray();
+                    if (matches.Length != 1)
+                        throw new InvalidDataException(matches.Length == 0
+                            ? $"Point Set '{set.Name}' reads the particles of '{name}', which is not a CPU particle system of this effect."
+                            : $"Point Set '{set.Name}': more than one CPU particle system is named '{name}'. Rename one.");
+                    table_.Write((byte)1);
+                    GuidId(table_, matches[0].Id);
+                }
+                else
+                {
+                    table_.Write((byte)0);
+                    table_.Write(set.ProceduralModel.Length);
+                    table_.Write(set.ProceduralModel);
+                }
+                WorldFieldTable.WriteTags(table_, set.Tags);
+                // Point Set Weight: u8 1, attribute, lane, f32 low, f32 high (u8 0 when unweighted).
+                table_.Write((byte)(set.Weighting is null ? 0 : 1));
+                if (set.Weighting is { } weighting)
+                {
+                    table_.Write((byte)weighting.Attribute);
+                    table_.Write((byte)weighting.Lane);
+                    table_.Write(weighting.Low);
+                    table_.Write(weighting.High);
+                    if (weighting.Attribute == PointSetWeighting.BonesAttribute)
+                    {
+                        table_.Write(weighting.Bones.Count);
+                        foreach (var bone in weighting.Bones)
+                        {
+                            var bytes = Encoding.UTF8.GetBytes(bone);
+                            table_.Write(bytes.Length);
+                            table_.Write(bytes);
+                        }
+                    }
+                }
+            }
+        }
+        writer.Write((int)stream.Length);
+        writer.Write(stream.ToArray());
+    }
+
+    // LiberaRibbonTopologyDesc field by field (Core readTopology), then the custom rule program.
+    private static void WriteTopologyRule(BinaryWriter writer, TopologyLayer.ParticleRoute route)
+    {
+        var rule = route.Rule switch
+        {
+            "chain" => 0u, "trail" => 1u, "radial" => 2u, "spatial" => 3u, "shortestPath" => 4u, "propagation" => 5u,
+            "sequential" => 6u, "custom" => 7u, _ => throw new InvalidDataException($"Unknown topology rule '{route.Rule}'.")
+        };
+        writer.Write(rule);
+        writer.Write((uint)route.TrailPoints);
+        writer.Write(route.MaxAge);
+        writer.Write((float)route.MaxSegment);
+        writer.Write((uint)route.MaxParticles);
+        writer.Write((float)route.TailWidth);
+        writer.Write((float)route.TailAlpha);
+        writer.Write((float)route.MinDistance);
+        writer.Write((uint)route.Subdivisions);
+        writer.Write((float)route.CenterX);
+        writer.Write((float)route.CenterY);
+        writer.Write((float)route.CenterZ);
+        writer.Write((float)route.Radius);
+        writer.Write((uint)route.MaxNeighbors);
+        writer.Write((float)route.MaxDistance);
+        writer.Write((uint)route.Metric);
+        writer.Write((uint)route.Falloff);
+        writer.Write((uint)route.Aggregate);
+        writer.Write((uint)route.Passes);
+        writer.Write((float)route.BlendWeight);
+        writer.Write(route.IncludeSelf ? 1u : 0u);
+        writer.Write((float)route.FilterLength);
+        var program = string.IsNullOrEmpty(route.Program) ? [] : Convert.FromBase64String(route.Program);
+        writer.Write(program.Length);
+        writer.Write(program);
+    }
+}

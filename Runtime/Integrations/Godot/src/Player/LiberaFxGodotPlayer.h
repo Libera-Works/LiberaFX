@@ -284,6 +284,12 @@ private:
     static String ioKindName(std::uint8_t kind);
 
     Result updateCurrentCamera(SpawnableHost& host) const;
+    // #103: gives the host every Engine Mesh its Point Sets need, from the mesh bindings.
+    Result supplyPointSetMeshes(SpawnableHost& host) const;
+    // #103 phase 5: each Skeletal Mesh Point Set's pose, before every advance (from updateCurrentCamera).
+    Result publishPointSetPoses(SpawnableHost& host) const;
+    struct PointSetSkin { std::string identity; godot::ObjectID instance; std::uint32_t boneCount = 0, morphCount = 0; };
+    mutable std::vector<PointSetSkin> pointSetSkins_;
     Result publishOwnerMatrix(SpawnableHost& host) const;
 
 

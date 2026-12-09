@@ -576,6 +576,88 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
         return toLiberaResult(result);
     });
 }
+namespace {
+LiberaResult writeIdentities(LiberaSpawnableHostHandle host, bool skinned, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    if (bytes) *bytes = 0;
+    if (count) *count = 0;
+    if (!bytes || !count || (!buffer && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        const auto* found = findSpawnableHost(host);
+        const auto identities = skinned ? found->pointSetSkinnedMeshIdentities() : found->pointSetMeshIdentities();
+        auto total = std::size_t{};
+        for (const auto& identity : identities) total += identity.size() + 1;
+        *bytes = static_cast<uint32_t>(total);
+        *count = static_cast<uint32_t>(identities.size());
+        if (total > capacity) return LIBERA_INSUFFICIENT_WORK;
+        for (const auto& identity : identities)
+        {
+            std::memcpy(buffer, identity.c_str(), identity.size() + 1);
+            buffer += identity.size() + 1;
+        }
+        return LIBERA_OK;
+    });
+}
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, false, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, true, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
+    LiberaSpawnableHostHandle host, const char* identity, const uint16_t* bones, const float* weights, uint32_t vertexCount,
+    uint32_t boneCount, const char* boneNames, uint32_t boneNamesBytes)
+{
+    if (!identity || ((!bones || !weights) && vertexCount) || (!boneNames && boneNamesBytes)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshSkin(identity, bones, weights, vertexCount, boneCount,
+            boneNames, boneNamesBytes));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose(
+    LiberaSpawnableHostHandle host, const char* identity, const float* matrices, uint32_t boneCount)
+{
+    if (!identity || !matrices) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshPose(identity, matrices, boneCount));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morphs(
+    LiberaSpawnableHostHandle host, const char* identity, const float* deltas, uint32_t vertexCount, uint32_t morphCount)
+{
+    if (!identity || (!deltas && vertexCount)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshMorphs(identity, deltas, vertexCount, morphCount));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights(
+    LiberaSpawnableHostHandle host, const char* identity, const float* weights, uint32_t morphCount)
+{
+    if (!identity || !weights) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshMorphWeights(identity, weights, morphCount));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
+    LiberaSpawnableHostHandle host, const char* identity, const LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
+    const uint32_t* indices, uint32_t indexCount)
+{
+    if (!identity || (!vertices && vertexCount) || (!indices && indexCount)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMesh(identity, vertices, vertexCount, indices, indexCount));
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_field_read(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t field, uint32_t first, LiberaCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written)

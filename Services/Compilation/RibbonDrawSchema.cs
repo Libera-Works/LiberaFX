@@ -198,8 +198,10 @@ public static class RibbonDrawSchema
         {
             // CPU particle systems compile into their own programs (not this render scope); Lower checked
             // that the system is in the draw's graph. The engine reads it by this id in the draw's scope.
-            // W4: a Field topology reads the captured particles of Field `particles.Field` instead.
-            if (sources.Length != 0 || (particles.System == Guid.Empty) == (particles.Field < 0))
+            // W4: a Field topology reads the captured particles of Field `particles.Field` instead;
+            // #103: a Point Set topology reads the points of Point Set `particles.PointSet`.
+            if (sources.Length != 0 ||
+                (particles.System != Guid.Empty ? 1 : 0) + (particles.Field >= 0 ? 1 : 0) + (particles.PointSet >= 0 ? 1 : 0) != 1)
                 throw new InvalidDataException("Ribbon Draw of particles requires a CPU particle system in the same graph.");
         }
         else if (sources.Length != 1 || sources[0].SourcePortId is not null ||
@@ -358,9 +360,10 @@ public static class RibbonDrawSchema
             }
             : new
             {
-                version = 1, sourceKind = particles.Field >= 0 ? "field" : "particles",
-                // A Field topology has no system: the draw's own id keeps sourceNodeId nonzero.
-                sourceNodeId = particles.Field >= 0 ? node.Id : particles.System, field = particles.Field,
+                version = 1, sourceKind = particles.PointSet >= 0 ? "pointSet" : particles.Field >= 0 ? "field" : "particles",
+                // A Field or Point Set topology has no system: the draw's own id keeps sourceNodeId nonzero.
+                sourceNodeId = particles.Field >= 0 || particles.PointSet >= 0 ? node.Id : particles.System, field = particles.Field,
+                pointSet = particles.PointSet,
                 points, capacity, maxAge, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
                 headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
                 tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU,

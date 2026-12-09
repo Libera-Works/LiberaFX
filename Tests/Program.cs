@@ -196,6 +196,12 @@ internal static class Program
             GpuDocumentationCapture.Capture(gpuDocumentationDirectory);
             return;
         }
+        if (args is ["--point-set-documentation", var pointSetDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            PointSetDocumentationCapture.Capture(pointSetDocumentationDirectory);
+            return;
+        }
         if (args is ["--ribbon-documentation", var ribbonDocumentationDirectory])
         {
             InitializeIsolatedUi();
@@ -236,6 +242,24 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.TopologyLayerTests.Run();
+            return;
+        }
+        if (args is ["--point-set-fixtures", var pointSetDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PointSetGpuTests.WriteFixtures(pointSetDirectory);
+            return;
+        }
+        if (args is ["--point-set-gpu"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PointSetGpuTests.Run();
+            return;
+        }
+        if (args is ["--point-set-viewer"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PointSetViewerTests.Run();
             return;
         }
         if (args is ["--graph-layers"])

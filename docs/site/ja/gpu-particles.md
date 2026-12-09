@@ -109,6 +109,25 @@ title: GPU パーティクル制作
 （半径, 反発, 摩擦）を受け取り、当たった後の位置と速度を返します。当たるのは画面に映っているものだけです。Unreal Engine、Unity、Godot で動きます。
 [Field: シーンに当てる](fields.md#collide-with-the-scene-scene-depth)を参照してください。
 
+### プロシージャルメッシュの上に生成する（Point Set）
+
+エフェクトの **Attribute Graph** に Point Set を作ります（プロシージャルモデルを **Point Set Output** につなぎます。
+[CPU パーティクル](cpu-particles.md#プロシージャルメッシュから放出するpoint-set) を参照）。Spawn カーネルでは次のように使います。
+
+1. **Point Set Sample** で、セット上の場所を選びます。セットと、**surface**（三角形の面積に比例）または
+   **vertex** を選びます。インデックスを -1 のままにするとランダムに選びます。1 つのカーネルで無関係な場所を
+   2 つ選ぶときは、**Stream** に別の番号を指定します。
+2. **Read Point Attributes** で、その場所の Position、Normal、Tangent、UV0、UV1、Color を読みます。
+3. **Point Set Info** で、点の数か三角形の数がわかります。
+
+テキストでは同じカーネルを次のように書きます。
+
+    let where = pointSetSample("Sphere:surface", -1);
+    @Position = pointSetRead("Position", where);
+    @Velocity = pointSetRead("Normal", where) * 2;
+
+Attribute Graph にない Point Set 名を使うと、その名前を示すメッセージでコンパイルが止まります。
+
 ## パーティクルプログラムを開く
 
 1. ノード一覧の **Core / GPU** から **GPU パーティクル** をメイングラフに追加します。

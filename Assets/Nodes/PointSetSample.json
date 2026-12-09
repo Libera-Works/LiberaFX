@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a0",
+  "namespace": "LiberaFx",
+  "kind": "PointSetSample",
+  "name": "Point Set Sample",
+  "displayNameKey": "PointSet.Node.Sample",
+  "descriptionKey": "PointSet.Help.Sample",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "Location",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "index",
+      "name": "Index",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Index"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "location",
+      "name": "Location",
+      "portType": "Location",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Location"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "domain",
+      "name": "Pick",
+      "displayNameKey": "PointSet.Domain",
+      "type": "string",
+      "defaultValue": "surface",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "surface",
+            "name": "Surface (by area)",
+            "displayNameKey": "PointSet.Domain.Surface"
+          },
+          {
+            "value": "vertex",
+            "name": "Vertex",
+            "displayNameKey": "PointSet.Domain.Vertex"
+          }
+        ]
+      }
+    },
+    {
+      "id": "index",
+      "name": "Index",
+      "displayNameKey": "PointSet.Index",
+      "type": "float",
+      "defaultValue": -1
+    },
+    {
+      "id": "stream",
+      "name": "Random stream",
+      "displayNameKey": "PointSet.Stream",
+      "type": "int",
+      "defaultValue": 0
+    }
+  ]
+}

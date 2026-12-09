@@ -27,6 +27,11 @@ struct LiberaParticle
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+// Point Sets for GPU particles (docs/design/point-sets-attributes.md): the GPU twin of
+// point_set::PointSet::sample and read (Runtime/Core/LbPointSet.cpp), reading the block that
+// point_set::packGpu appends to the World Field data (header word 26). Keep the two in step.
+// A Location holds (set * 4 + domain, index, u, v); domain 0 is a point, 1 a triangle.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 // The GPU particle simulation interpreter. Shared operations come from GpuInterpreterCore.lsl;
 // this kernel adds particle attributes (with custom attributes), emitter globals, flow maps,
 // 2D and volume fields (op 52/53), World Fields (op 54), Scene Depth (op 55/56) and the recorded-frame trace.
@@ -218,7 +223,8 @@ float LiberaGpuPow(float a, float b)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-    if (a < 0.0 && b != floor(b)) return 0.0;
+)LFX"
+R"LFX(    if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(pow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
 }
@@ -228,8 +234,7 @@ float LiberaGpuLerp(float a, float b, float amount)
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
-)LFX"
-R"LFX(float LiberaGpuSmoothstep(float edge0, float edge1, float a)
+float LiberaGpuSmoothstep(float edge0, float edge1, float a)
 {
     if (!LiberaGpuIsFinite(edge0) || !LiberaGpuIsFinite(edge1) || !LiberaGpuIsFinite(a) || edge0 == edge1) return 0.0;
     float t = LiberaGpuSaturate(LiberaGpuFiniteOrZero(LiberaGpuDiv(a - edge0, edge1 - edge0)));
@@ -444,7 +449,8 @@ uvec4 LiberaGpuParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
-    if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
     if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
     if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
     if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
@@ -455,8 +461,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
 {
     if (op == 19u) return LiberaGpuAbs(a);
     if (op == 20u) return LiberaGpuFloor(a);
-)LFX"
-R"LFX(    if (op == 21u) return LiberaGpuCeil(a);
+    if (op == 21u) return LiberaGpuCeil(a);
     if (op == 22u) return LiberaGpuRound(a);
     if (op == 23u) return LiberaGpuFrac(a);
     if (op == 24u) return LiberaGpuMod(a, b);
@@ -640,7 +645,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes). Scalars are in x.
+// (external shapes), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -670,6 +676,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float captured = 0.0;
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -716,7 +723,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                     vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
                     vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
                     float denominator = dot(ab, ab);
-                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
+)LFX"
+R"LFX(                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
                     float gap = length(sa + ab * t - p);
                     if (gap < best) { best = gap; nearest = segment; nearestT = t; }
                 }
@@ -730,8 +738,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             float total = LiberaWorldFieldFloat(d + 15u);
             inside = 1.0;
             found = 1.0;
-)LFX"
-R"LFX(            influence = saturate(1.0 - best / radius);
+            influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
             worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
@@ -785,6 +792,9 @@ R"LFX(            influence = saturate(1.0 - best / radius);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
@@ -963,12 +973,189 @@ R"LFX(            influence = saturate(1.0 - best / radius);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, worldForce), 0.0);
     if (selector == 13u) return vec4(along, 0.0, 0.0, 0.0);
     if (selector == 14u)
-        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
+)LFX"
+R"LFX(        return hasTangent ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, worldTangent)), 0.0) : zero;
     if (selector == 17u) return vec4(captured, 0.0, 0.0, 0.0);
     if (selector == 18u) return vec4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return vec4(captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, worldVelocity), 0.0);
+    if (selector == 23u) return carried;
     return zero;
+}
+
+
+uint LiberaPointSetWord(uint index) { return _WorldFieldData[index]; }
+float LiberaPointSetFloat(uint index) { return asfloat(_WorldFieldData[index]); }
+
+// The block's word offset, or 0 when the scope packed no Point Set.
+uint LiberaPointSetBlock(uint unused)
+{
+    uint words = pc.WorldFieldWordCount;
+    if (words < 32u || LiberaPointSetWord(0u) != 0x3146574Cu) return 0u;
+    uint block = LiberaPointSetWord(26u);
+    return block < words ? block : 0u;
+}
+
+// The header word of set `set`, or 0 when there is no such set.
+uint LiberaPointSetHeader(uint block, uint set)
+{
+    if (block == 0u || set >= LiberaPointSetWord(block)) return 0u;
+    return block + 1u + set * 21u;
+}
+
+float LiberaPointSetCount(uint set, uint domain)
+{
+    uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
+    return header == 0u || domain > 1u ? 0.0 : float(LiberaPointSetWord(header + domain));
+}
+
+// Picks a Location: an index >= 0 picks that element (wrapped); otherwise points are uniform and
+// triangles are picked by area (upper bound in the running area table), with uniform barycentrics.
+// The three random values come from the particle seed and the stream, so Spawn and Update agree.
+vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream)
+{
+    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, set);
+    if (header == 0u || domain > 1u) return empty;
+    uint count = LiberaPointSetWord(header + domain);
+    if (count == 0u) return empty;
+    uint s = uint(max(stream, 0.0)) * 3u;
+    float r0 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 1u));
+    float r1 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 2u));
+    float r2 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 3u));
+    uint picked = 0u;
+    if (index >= 0.0) picked = uint(floor(index)) % count;
+    else if (domain == 0u && LiberaPointSetWord(header + 16u) == 0u) picked = min(uint(r0 * float(count)), count - 1u);
+    else
+    {
+        // Running tables: triangle area (times weight when weighted, words 9-10) or point weight (words 16-17).
+        float area = LiberaPointSetFloat(header + (domain == 0u ? 17u : 10u));
+        if (!(area > 0.0)) return empty;
+        float target = r0 * area;
+        uint table = block + LiberaPointSetWord(header + (domain == 0u ? 16u : 9u));
+        uint low = 0u;
+        uint high = count;
+        for (uint step = 0u; step < 32u && low < high; ++step)
+        {
+            uint middle = (low + high) / 2u;
+            if (LiberaPointSetFloat(table + middle) > target) high = middle;
+            else low = middle + 1u;
+        }
+        picked = min(low, count - 1u);
+    }
+    float u = 0.0;
+    float v = 0.0;
+    // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
+    if (domain == 1u && (LiberaPointSetWord(header + 11u) & 1u) != 0u) u = r1;
+    else if (domain == 1u)
+    {
+        float root = sqrt(r1);
+        u = root * (1.0 - r2);
+        v = root * r2;
+    }
+    return vec4(float(set * 4u + domain), float(picked), u, v);
+}
+
+vec4 LiberaPointSetLanes(uint column, uint index, uint width)
+{
+    uint base = column + index * width;
+    vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+    value.x = LiberaPointSetFloat(base);
+    value.y = LiberaPointSetFloat(base + 1u);
+    if (width > 2u) value.z = LiberaPointSetFloat(base + 2u);
+    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
+    return value;
+}
+
+// One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
+// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
+vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
+{
+    uint values = block + LiberaPointSetWord(header + 2u + column);
+    vec4 value = LiberaPointSetLanes(values, index, width);
+    // Morphs (words 18-20) move Position and Normal by sum(weight * delta) before skinning.
+    uint morphs = LiberaPointSetWord(header + 19u);
+    if (morphs != 0u && column <= 1u)
+    {
+        uint points = LiberaPointSetWord(header);
+        uint deltas = block + LiberaPointSetWord(header + 18u) + index * 6u + column * 3u;
+        uint morphWeights = block + LiberaPointSetWord(header + 20u);
+        for (uint morph = 0u; morph < morphs && morph < 256u; ++morph)
+        {
+            float morphWeight = LiberaPointSetFloat(morphWeights + morph);
+            if (morphWeight == 0.0) continue;
+            value.xyz += morphWeight * LiberaPointSetLanes(deltas + morph * points * 6u, 0u, 3u).xyz;
+        }
+    }
+    if (column > 2u || (LiberaPointSetWord(header + 11u) & 2u) == 0u) return value;
+    uint bones = block + LiberaPointSetWord(header + 12u) + index * 2u;
+    uint weights = block + LiberaPointSetWord(header + 13u) + index * 4u;
+    uint pose = block + LiberaPointSetWord(header + 14u);
+    vec4 rest = vec4(value.xyz, column == 0u ? 1.0 : 0.0);
+    vec3 skinned = vec3(0.0, 0.0, 0.0);
+    bool any = false;
+    for (uint lane = 0u; lane < 4u; ++lane)
+    {
+        float weight = LiberaPointSetFloat(weights + lane);
+        if (weight == 0.0) continue;
+        any = true;
+        uint pair = LiberaPointSetWord(bones + lane / 2u);
+        uint boneWord = pose + ((lane % 2u) == 0u ? (pair & 0xFFFFu) : (pair >> 16u)) * 12u;
+        skinned.x += weight * dot(LiberaPointSetLanes(boneWord, 0u, 4u), rest);
+        skinned.y += weight * dot(LiberaPointSetLanes(boneWord + 4u, 0u, 4u), rest);
+        skinned.z += weight * dot(LiberaPointSetLanes(boneWord + 8u, 0u, 4u), rest);
+    }
+    if (any) value.xyz = skinned;
+    return value;
+}
+
+// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
+// blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
+// or +Y (points). Zero for a Location outside the set.
+vec4 LiberaPointSetRead(vec4 location, uint column)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, packed / 4u);
+    if (header == 0u || domain > 1u) return zero;
+    uint index = uint(location.y);
+    if (index >= LiberaPointSetWord(header + domain)) return zero;
+    uint width = column <= 1u ? 3u : (column == 3u || column == 4u ? 2u : 4u);
+    vec4 value = zero;
+    uint a = index;
+    uint b = index;
+    uint c = index;
+    if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width);
+    else
+    {
+        uint faceWord = block + LiberaPointSetWord(header + 8u) + index * 3u;
+        a = LiberaPointSetWord(faceWord);
+        b = LiberaPointSetWord(faceWord + 1u);
+        c = LiberaPointSetWord(faceWord + 2u);
+        value = LiberaPointSetCorner(block, header, column, a, width) * (1.0 - location.z - location.w) +
+            LiberaPointSetCorner(block, header, column, b, width) * location.z +
+            LiberaPointSetCorner(block, header, column, c, width) * location.w;
+    }
+    if (column == 1u)
+    {
+        float magnitude = length(value.xyz);
+        if (magnitude > 0.0) value.xyz = value.xyz / magnitude;
+        else if (domain == 0u) value.xyz = vec3(0.0, 1.0, 0.0);
+        else
+        {
+            vec3 pa = LiberaPointSetCorner(block, header, 0u, a, 3u).xyz;
+            vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
+                LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
+            float faceLength = length(face);
+            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+        }
+        value.w = 0.0;
+    }
+    return value;
 }
 
 
@@ -988,8 +1175,7 @@ uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
     uvec4 result = uvec4(0u, 0u, 0u, 0u);
     uint base = particle * LiberaGpuCustomCount() + slot - 12u;
    for (uint c = 0u; c < LiberaGpuWidth(type); ++c) result[c] = _CustomData[base + c];
-)LFX"
-R"LFX(    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
+    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
     return result;
 }
 
@@ -1054,7 +1240,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 30u: return textureLod(_FlowMap30,uv,float(0.0));
         case 31u: return textureLod(_FlowMap31,uv,float(0.0));
         case 32u: return textureLod(_FlowMap32,uv,float(0.0));
-        case 33u: return textureLod(_FlowMap33,uv,float(0.0));
+)LFX"
+R"LFX(        case 33u: return textureLod(_FlowMap33,uv,float(0.0));
         case 34u: return textureLod(_FlowMap34,uv,float(0.0));
         case 35u: return textureLod(_FlowMap35,uv,float(0.0));
         case 36u: return textureLod(_FlowMap36,uv,float(0.0));
@@ -1216,8 +1403,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
-)LFX"
-R"LFX(    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
@@ -1271,7 +1457,8 @@ bool LiberaGpuTraceAdmission(uint capacity)
 }
 void LiberaGpuTraceFail(uint capacity)
 {
-    atomicOr(_Trace[capacity * 2u],1u);
+)LFX"
+R"LFX(    atomicOr(_Trace[capacity * 2u],1u);
 }
 void LiberaGpuTraceBirth(uint i, uint capacity)
 {
@@ -1333,7 +1520,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         uvec4 a = LiberaGpuLoadRegister(i, first.z);
         uvec4 b = LiberaGpuLoadRegister(i, first.w);
         uvec4 c = LiberaGpuLoadRegister(i, second.x);
-        uvec4 d = op == 41u || (op >= 52u && op <= 56u) ? uvec4(0u, 0u, 0u, 0u) : LiberaGpuLoadRegister(i, dIndex);
+        uvec4 d = op == 41u || (op >= 52u && op <= 59u) ? uvec4(0u, 0u, 0u, 0u) : LiberaGpuLoadRegister(i, dIndex);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, i, type);
@@ -1355,6 +1542,10 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer.x, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
+        // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
+        else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
+        else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
+        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
         if (op != 18u)
         {
             _Registers[registerBase + first.y]=result;

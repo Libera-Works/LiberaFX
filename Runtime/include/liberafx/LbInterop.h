@@ -324,6 +324,37 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_pa
    it must remember) holds now, in capture order: id = capture order,
    effect-space position, white, size 1. written < capacity ends the read.
    A zero container UUID and instanceId=0 select the root effect. */
+/* #103 Engine Mesh Point Sets. point_set_mesh_identities writes the asset identities the
+   package's Point Sets need as NUL-terminated UTF-8 strings one after another (bytes = the
+   total size, count = how many); with too small a capacity it writes nothing and returns
+   LIBERA_INSUFFICIENT_WORK with bytes and count set. set_point_set_mesh supplies one mesh in
+   host space (the mesh's units and axes; the host's coordinate basis converts it; triangles as
+   index triples); vertexCount 0 clears it.
+   Vertices are LiberaProceduralModelVertex (LbProceduralModel.h): 18 floats each. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
+    LiberaSpawnableHostHandle host, const char* identity, const struct LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
+    const uint32_t* indices, uint32_t indexCount);
+/* #103 phase 5, Skeletal Mesh Point Sets: skinned_mesh_identities lists the identities above that are
+   skeletal (same buffer rules). After set_point_set_mesh (the reference pose), set_point_set_mesh_skin
+   gives four bone indices and weights per vertex once; set_point_set_mesh_pose gives boneCount row-major
+   3x4 matrices (reference pose to current pose, host space) before each step. boneNames (may be null):
+   boneCount UTF-8 bone names, each ending in '\0', boneNamesBytes in all (bone groups in Point Set Weight). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
+    LiberaSpawnableHostHandle host, const char* identity, const uint16_t* bones, const float* weights, uint32_t vertexCount,
+    uint32_t boneCount, const char* boneNames, uint32_t boneNamesBytes);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose(
+    LiberaSpawnableHostHandle host, const char* identity, const float* matrices, uint32_t boneCount);
+/* Morphs (blend shapes / morph targets, <= 256): set_point_set_mesh_morphs once after the mesh, morphCount blocks
+   of vertexCount * 6 floats (position delta, normal delta; host space); set_point_set_mesh_morph_weights gives a
+   weight a morph whenever they change. Reads add sum(weight * delta) before skinning. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morphs(
+    LiberaSpawnableHostHandle host, const char* identity, const float* deltas, uint32_t vertexCount, uint32_t morphCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights(
+    LiberaSpawnableHostHandle host, const char* identity, const float* weights, uint32_t morphCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_field_read(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t field, uint32_t first, LiberaCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written);

@@ -108,6 +108,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
+    if (result == Result::Ok) result = supplyPointSetMeshes(*candidate->packageHost);
     if (result == Result::Ok) {
         result = updateCurrentCamera(*candidate->packageHost);
     }
@@ -452,8 +453,9 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
             camera = viewport->get_camera_3d();
         }
     }
-    const auto result = publishLiberaCurrentCamera(host, camera);
-    return result == Result::Ok ? publishOwnerMatrix(host) : result;
+    auto result = publishLiberaCurrentCamera(host, camera);
+    if (result == Result::Ok) result = publishOwnerMatrix(host);
+    return result == Result::Ok ? publishPointSetPoses(host) : result;
 }
 
 String LiberaEffectPlayer::uuidString(const std::uint8_t* bytes)

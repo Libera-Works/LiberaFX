@@ -21,6 +21,8 @@ static func process_request(request_json: String) -> String:
 			return _handle_details(req, req_id)
 		"asset_thumbnail":
 			return _handle_thumbnail(req, req_id)
+		"asset_mesh":
+			return _handle_mesh(req, req_id)
 		"resource_identity_project":
 			return _handle_project(req, req_id)
 		"resource_identity_probe":
@@ -31,6 +33,73 @@ static func process_request(request_json: String) -> String:
 			return _handle_parameter_probe(req, req_id)
 		_:
 			return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "invalid", "error": "Unsupported request type."})
+
+
+# #103 Engine Mesh preview (docs/design/point-sets-attributes.md): positions, normals and triangles in mesh space
+# (Godot metres; axes 1,2,-3 as the Godot coordinate basis). At most 16384 vertices and triangles: a larger mesh
+# sends every k-th triangle.
+static func _handle_mesh(req: Dictionary, req_id: String) -> String:
+	const LIMIT := 16384
+	var path := str(req.get("path", ""))
+	var reply := {"type": "asset_result", "requestId": req_id, "operation": "mesh", "path": path}
+	var mesh: Mesh = load(path) as Mesh if ResourceLoader.exists(path) else null
+	if mesh == null:
+		reply["error"] = "Godot mesh not found: " + path
+		return JSON.stringify(reply)
+	var source_positions := PackedVector3Array()
+	var source_normals := PackedVector3Array()
+	var triangles := PackedInt32Array()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var first := source_positions.size()
+		source_positions.append_array(positions)
+		for i in positions.size():
+			source_normals.append(normals[i] if normals.size() == positions.size() else Vector3.UP)
+		var index_array: Variant = arrays[Mesh.ARRAY_INDEX]
+		if index_array != null and (index_array as PackedInt32Array).size() > 0:
+			for index in (index_array as PackedInt32Array):
+				triangles.append(first + index)
+		else:
+			for i in positions.size() - positions.size() % 3:
+				triangles.append(first + i)
+	var count := triangles.size() / 3
+	if count == 0:
+		reply["error"] = "The mesh has no triangles: " + path
+		return JSON.stringify(reply)
+	var out_positions := PackedFloat32Array()
+	var out_normals := PackedFloat32Array()
+	var out_indices := PackedInt32Array()
+	var stride := maxi(1, ceili(float(count) / LIMIT))
+	while true:
+		out_positions.clear()
+		out_normals.clear()
+		out_indices.clear()
+		var remap := {}
+		var t := 0
+		while t < count:
+			for k in 3:
+				var source := triangles[t * 3 + k]
+				if not remap.has(source):
+					remap[source] = out_positions.size() / 3
+					var p := source_positions[source]
+					var n := source_normals[source]
+					out_positions.append_array([p.x, p.y, p.z])
+					out_normals.append_array([n.x, n.y, n.z])
+				out_indices.append(remap[source])
+			t += stride
+		if out_positions.size() / 3 <= LIMIT:
+			break
+		stride += 1
+	reply["axes"] = [1, 2, -3]
+	reply["unitsPerMetre"] = 1
+	reply["sourceTriangles"] = count
+	reply["positions"] = Marshalls.raw_to_base64(out_positions.to_byte_array())
+	reply["normals"] = Marshalls.raw_to_base64(out_normals.to_byte_array())
+	reply["indices"] = Marshalls.raw_to_base64(out_indices.to_byte_array())
+	reply["error"] = null
+	return JSON.stringify(reply)
 
 
 static func _handle_folders(req: Dictionary, req_id: String) -> String:

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000092",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticlePointSetRuntimeRead2",
+  "name": "CpuParticlePointSetRuntimeRead2",
+  "group": "CPU Particles",
+  "portType": "FloatX2",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "location",
+      "name": "Location",
+      "portType": "Location",
+      "category": "Parameter"
+    },
+    {
+      "id": "attribute",
+      "name": "Attribute",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "value",
+      "portType": "FloatX2",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "attribute",
+      "name": "attribute",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ],
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  }
+}

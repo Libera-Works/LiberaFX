@@ -7,6 +7,8 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 
 namespace liberafx {
 
@@ -21,6 +23,15 @@ struct CpuParticleSnapshot final {
 };
 static_assert(sizeof(CpuParticleSnapshot) == 80);
 struct CpuParticleTiming final { double age = 0, life = 0; };
+// Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
+inline constexpr std::size_t kPointSetTopologySource = 0x10000;
+namespace point_set { class PointSet; }
+// #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
+// published; the host replaces the whole snapshot (and its revision) between steps.
+struct PointSetMeshes final {
+    std::vector<std::pair<std::string, std::shared_ptr<const point_set::PointSet>>> sets;
+    std::uint64_t revision = 0;
+};
 
 // Every outbound message retains its origin, including messages from particles
 // that died in the same step. Property=1, Signal=2. No engine callback is invoked.
@@ -69,8 +80,16 @@ public:
     void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
+    // Point Set topology (#103): field = kPointSetTopologySource + set index reads
+    // the scope's Point Set points instead (id = index + 1, the set's own space).
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
         CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // #103: the host's Engine Mesh slot, read at each step (the slot must outlive this world).
+    void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;
+    // Asset identities of this world's Engine Mesh Point Sets, in table order.
+    std::vector<std::string> pointSetMeshIdentities() const;
+    // The Skeletal Mesh ones among them (#103 phase 5).
+    std::vector<std::string> pointSetSkinnedMeshIdentities() const;
     // W6-1: this world's Field bindings of the last bind, packed for the GPU
     // (world_field::pack). Empty unless a Field is read by GPU particles.
     const std::vector<std::uint32_t>& gpuFieldData() const noexcept;

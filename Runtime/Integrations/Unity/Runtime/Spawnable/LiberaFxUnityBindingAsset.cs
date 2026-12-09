@@ -41,6 +41,26 @@ namespace LiberaFx.Unity
         [Min(0.0001f)] public float sizeScale = 1;
     }
 
+    // #103 Engine Mesh Point Sets: a mesh's vertices and triangles, baked in the editor when the effect plays so a
+    // player build needs no Read/Write access to the mesh. Mesh space, 18 floats a vertex.
+    [Serializable]
+    public sealed class LiberaFxUnityPointSetMeshBake
+    {
+        public string assetIdentity;
+        [HideInInspector] public float[] vertices = Array.Empty<float>();
+        [HideInInspector] public uint[] indices = Array.Empty<uint>();
+        // Skeletal meshes (#103 phase 5): four bone indices and weights per vertex.
+        [HideInInspector] public int[] bones = Array.Empty<int>();
+        [HideInInspector] public float[] weights = Array.Empty<float>();
+        public int boneCount;
+        // The Skinned Mesh Renderer's bone names, in bone order (bone groups in Point Set Weight).
+        [HideInInspector] public string[] boneNames = Array.Empty<string>();
+        // Blend shapes (morphs): each shape's last frame, 6 floats a vertex (position delta, normal delta), and that
+        // frame's weight (a renderer weight of frameWeight is a full morph).
+        [HideInInspector] public float[] morphs = Array.Empty<float>();
+        [HideInInspector] public float[] morphFrameWeights = Array.Empty<float>();
+    }
+
     // Engine asset identities remain opaque in the package. This project-local
     // ScriptableObject is the only place they are resolved to Unity objects.
     [CreateAssetMenu(menuName = "LiberaFx/Unity Bindings", fileName = "LiberaFxUnityBindings")]
@@ -53,10 +73,27 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityGpuProgramBinding[] gpuPrograms =
             Array.Empty<LiberaFxUnityGpuProgramBinding>();
         [SerializeField] private uint rootGpuSeed = 1;
+        [SerializeField] private LiberaFxUnityPointSetMeshBake[] pointSetMeshBakes =
+            Array.Empty<LiberaFxUnityPointSetMeshBake>();
 
         public LiberaFxUnityRenderAssetBinding[] RenderAssets => renderAssets;
         public LiberaFxUnityMaterialBinding[] Materials => materials;
         public LiberaFxUnityGpuProgramBinding[] GpuPrograms => gpuPrograms;
         public uint RootGpuSeed => rootGpuSeed;
+        public LiberaFxUnityPointSetMeshBake[] PointSetMeshBakes => pointSetMeshBakes;
+
+        internal void StorePointSetMeshBake(LiberaFxUnityPointSetMeshBake bake)
+        {
+            var index = Array.FindIndex(pointSetMeshBakes, entry => entry.assetIdentity == bake.assetIdentity);
+            if (index < 0)
+            {
+                Array.Resize(ref pointSetMeshBakes, pointSetMeshBakes.Length + 1);
+                index = pointSetMeshBakes.Length - 1;
+            }
+            pointSetMeshBakes[index] = bake;
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
+        }
     }
 }

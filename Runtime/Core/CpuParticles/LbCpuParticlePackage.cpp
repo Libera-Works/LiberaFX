@@ -91,12 +91,12 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 
 auto parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
-    std::vector<world_field::Definition>* worldFields) -> Result
+    std::vector<world_field::Definition>* worldFields, std::vector<std::uint8_t>* pointSetTable) -> Result
 {
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 9) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 10) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -155,10 +155,6 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     return Result::InvalidBinary;
                 }
             }
-        }
-        if (!reader.blob(system->emitterDefinitionBytes) || system->emitterDefinitionBytes.size() > 4096)
-        {
-            return Result::InvalidBinary;
         }
         if (version >= 5 && !readTags(reader, system->tags))
         {
@@ -239,6 +235,14 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         }
         if (worldFields) *worldFields = std::move(fields);
     }
+    // v10: the scope's Point Set table (docs/design/point-sets-attributes.md), shared by its
+    // CPU systems and GPU particles. Empty when the scope reads no Point Set.
+    if (version >= 10)
+    {
+        auto table = std::vector<std::uint8_t>{};
+        if (!reader.blob(table) || table.size() > 300 * 1024) return Result::InvalidBinary;
+        if (pointSetTable) *pointSetTable = std::move(table);
+    }
     return reader.remaining() == 0 ? Result::Ok : Result::InvalidBinary;
 }
 
@@ -256,15 +260,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         emitterRowIds[i][2]^=0x54u; emitterRowIds[i][3]^=static_cast<std::uint8_t>(0x30u+i);
     }
     warmupRemaining=warmupTime;
-    if (!emitterDefinitionBytes.empty()) {
-        auto status = procedural_adapter::decode(emitterDefinitionBytes.data(), emitterDefinitionBytes.size(), emitterDefinition);
-        if (status != LIBERA_OK || emitterDefinition.kind != 0) return Result::InvalidBinary;
-        status = libera_procedural_model_create(&emitterDefinition.model, emitterDefinition.modifiers.data(),
-            static_cast<std::uint32_t>(emitterDefinition.modifiers.size()), &emitterModel);
-        if (status != LIBERA_OK) return static_cast<Result>(status);
-        const auto result = refreshEmitter(0);
-        if (result != Result::Ok) return result;
-    }
     auto inputSignalCount = std::size_t{};
     for (auto& stage : stages)
     {
@@ -314,17 +309,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x42, 3, false, {3, 3}, false);
     add(0x43, 3, false, {3, 1}, false);
     add(0x44, 3, false, {3, 1}, false);
-    add(0x45, 3, false, {1}, false);
-    add(0x46, 3, false, {1}, false);
-    add(0x47, 2, false, {1}, false);
-    add(0x48, 4, false, {1}, true);
     add(0x49, 4, false, {1, 1, 1}, false);
-    add(0x4A, 3, false, {1}, false);
-    add(0x4B, 3, false, {1}, false);
-    add(0x4C, 2, false, {1}, false);
-    add(0x4D, 4, false, {1}, true);
-    add(0x4E, 1, false, {}, false);
-    add(0x4F, 1, false, {}, false);
+    // Point Sets: sample {set, domain, index, stream}, read {location, attribute} by
+    // width (2, 3, 4, color), count {set, domain}, Location read {slot} / write {slot, location}.
+    add(0x90, 4, false, {1, 1, 1, 1}, false);
+    add(0x92, 2, false, {4, 1}, false);
+    add(0x93, 3, false, {4, 1}, false);
+    add(0x94, 4, false, {4, 1}, false);
+    add(0x95, 4, false, {4, 1}, true);
+    add(0x96, 1, false, {1, 1}, false);
+    add(0x97, 4, false, {1}, false);
+    add(0x98, 0, true, {1, 4}, false);
     add(0x5c, 4, false, {}, false);
     add(0x5d, 4, false, {}, false);
     add(0x5e, 4, false, {}, false);
@@ -339,6 +334,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // Ribbon Field: selector, source system index, radius.
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
+    add(0x75, 4, false, {1, 1}, true);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -414,7 +410,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                         }
                         usesPath = true;
                     }
-                    if (callback->operation == 0x70 || callback->operation == 0x72)
+                    if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                     {
                         usesWorldField = true;
                     }
