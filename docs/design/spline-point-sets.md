@@ -104,6 +104,15 @@ A mesh is an asset, a spline is a scene instance. So the effect declares only a 
 - `setPointSetPoints(slot, positions, count, attributes, attributeCount)`: External Points, 3 floats a point plus named float columns.
 - C ABI: `libera_spawnable_host_point_set_curve_slots`, `…_set_point_set_curve`, `…_set_point_set_points`.
 
+Done (phases 6 and 7), as built:
+
+- Engine Splines and External Points ride the Engine Mesh registry (`publishPointSetMesh`, copy on write, revision + 1) under private keys (`pointSetCurveKey(slot, index)`, `pointSetPointsKey(slot)`), so `PointSetLibrary::refresh` picks them up like a mesh and the GPU block is repacked. `pointSetMeshIdentities` leaves them out.
+- A slot with **Most splines** N becomes N table entries (kind 6: slot, index, N) named `Name`, `Name#1` … `Name#(N-1)`; one slot per Engine Spline node. Kind 7: slot only.
+- `setPointSetCurve(slot, index, type, closed, knots, count)`: positions convert as positions, handles as the difference of two converted positions (units scale them), up as a direction. `count` 0 clears. Op 0x99 (curve picks) gives an empty location while the set is still empty.
+- `setPointSetPoints(slot, vertices, count)`: `LiberaProceduralModelVertex` like a mesh, no triangles (not separate float columns, so External Points read every mesh column).
+- `libera_spawnable_host_point_set_curve_slots(host, buffer, capacity, maxima, maximaCapacity, bytes, count)`, `…_point_set_point_slots`, `…_set_point_set_curve`, `…_set_point_set_points`.
+- Glue sends splines in the owner's space before every step and only when the knots (or Closed) changed. Unreal `Spline Slots` on the component; Unity `splineSlots` (Spline Containers; compiled when `com.unity.splines` is installed, `LIBERA_UNITY_SPLINES`); Godot `set_point_set_splines`. External Points: `SetPointSetPoints` / `set_point_set_points` with world positions and optional colors.
+
 ## Reading a curve: the four routes
 
 - **Attribute → Emission:** Point Set Sample gets three curve modes, each giving the Location (and so the global u) of the new particle:

@@ -142,6 +142,70 @@ namespace LiberaFx.Unity
                 public NativeResult GetPointSetMeshIdentities(out string[] identities) => ReadIdentities(false, out identities);
                 public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) => ReadIdentities(true, out identities);
 
+                // #105 Engine Spline slots (with the most splines each) and External Points slots.
+                public NativeResult GetPointSetCurveSlots(out string[] slots, out uint[] maxima)
+                {
+                    slots = Array.Empty<string>();
+                    maxima = Array.Empty<uint>();
+                    var result = Native.libera_spawnable_host_point_set_curve_slots(Alive, null, 0, null, 0, out var bytes, out var count);
+                    if (result == NativeResult.Ok || result != NativeResult.InsufficientWork) return result;
+                    var buffer = new byte[bytes];
+                    var most = new uint[count];
+                    fixed (byte* pointer = buffer)
+                    fixed (uint* mostPointer = most)
+                        result = Native.libera_spawnable_host_point_set_curve_slots(Alive, pointer, bytes, mostPointer, count, out bytes, out count);
+                    if (result != NativeResult.Ok) return result;
+                    slots = SplitNames(buffer);
+                    maxima = most;
+                    return slots.Length == maxima.Length ? result : NativeResult.InvalidArgument;
+                }
+
+                public NativeResult GetPointSetPointSlots(out string[] slots)
+                {
+                    slots = Array.Empty<string>();
+                    var result = Native.libera_spawnable_host_point_set_point_slots(Alive, null, 0, out var bytes, out var count);
+                    if (result == NativeResult.Ok || result != NativeResult.InsufficientWork) return result;
+                    var buffer = new byte[bytes];
+                    fixed (byte* pointer = buffer)
+                        result = Native.libera_spawnable_host_point_set_point_slots(Alive, pointer, bytes, out bytes, out count);
+                    if (result == NativeResult.Ok) slots = SplitNames(buffer);
+                    return result;
+                }
+
+                // 16 floats a knot (position, arrive and leave offsets, up, roll, scale), host space; null clears.
+                public NativeResult SetPointSetCurve(string slot, uint index, bool closed, float[] knots)
+                {
+                    if (slot == null || (knots != null && knots.Length % 16 != 0)) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(slot + " ");
+                    fixed (byte* namePointer = name)
+                    fixed (float* knotPointer = knots)
+                        return Native.libera_spawnable_host_set_point_set_curve(Alive, namePointer, index, 0, closed ? 1u : 0u,
+                            knots == null || knots.Length == 0 ? null : knotPointer, knots == null ? 0u : (uint)(knots.Length / 16));
+                }
+
+                // 18 floats a point, like a mesh vertex, host space.
+                public NativeResult SetPointSetPoints(string slot, float[] vertices)
+                {
+                    if (slot == null || vertices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(slot + " ");
+                    fixed (byte* namePointer = name)
+                    fixed (float* vertexPointer = vertices)
+                        return Native.libera_spawnable_host_set_point_set_points(Alive, namePointer,
+                            vertices.Length == 0 ? null : vertexPointer, (uint)(vertices.Length / 18));
+                }
+
+                private static string[] SplitNames(byte[] buffer)
+                {
+                    var names = new System.Collections.Generic.List<string>();
+                    for (int start = 0, end; start < buffer.Length; start = end + 1)
+                    {
+                        end = Array.IndexOf(buffer, (byte)0, start);
+                        if (end < 0) break;
+                        names.Add(System.Text.Encoding.UTF8.GetString(buffer, start, end - start));
+                    }
+                    return names.ToArray();
+                }
+
                 private NativeResult ReadIdentities(bool skinned, out string[] identities)
                 {
                     identities = Array.Empty<string>();

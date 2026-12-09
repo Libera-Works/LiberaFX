@@ -30,8 +30,11 @@
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/vector3.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
+#include <map>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -291,6 +294,17 @@ private:
     Result publishPointSetPoses(SpawnableHost& host) const;
     struct PointSetSkin { std::string identity; godot::ObjectID instance; std::uint32_t boneCount = 0, morphCount = 0; };
     mutable std::vector<PointSetSkin> pointSetSkins_;
+    // #105 Engine Splines (Path3D per slot; default: Path3D siblings and parent) and External Points, sent before
+    // every advance when they change (LiberaFxGodotPlayerPointSetCurves.cpp).
+    Result publishPointSetCurves(SpawnableHost& host) const;
+    std::map<std::string, std::vector<godot::ObjectID>> splineBindings_;
+    struct PointSetPointsSlot { std::vector<float> vertices; bool dirty = true; };
+    mutable std::map<std::string, PointSetPointsSlot> pointSetPoints_;
+    mutable std::map<std::string, std::vector<float>> sentSplineKnots_;
+public:
+    void set_point_set_splines(const String& slot, const godot::Array& paths);
+    void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
+private:
     Result publishOwnerMatrix(SpawnableHost& host) const;
 
 

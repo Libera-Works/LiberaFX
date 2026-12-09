@@ -179,6 +179,24 @@ public static partial class CpuParticleCompilation
                     table_.Write(curve.KnotCount);
                     foreach (var value in curve.Knots) table_.Write(value);
                 }
+                else if (set.CurveSlot is { } curveSlot)
+                {
+                    // 6 Engine Spline: u32 slot length, UTF-8 slot, u32 spline index, u32 most splines of the slot.
+                    table_.Write((byte)6);
+                    var slot = Encoding.UTF8.GetBytes(curveSlot);
+                    table_.Write(slot.Length);
+                    table_.Write(slot);
+                    table_.Write((uint)set.SlotIndex);
+                    table_.Write((uint)set.SlotCount);
+                }
+                else if (set.PointSlot is { } pointSlot)
+                {
+                    // 7 External Points: u32 slot length, UTF-8 slot.
+                    table_.Write((byte)7);
+                    var slot = Encoding.UTF8.GetBytes(pointSlot);
+                    table_.Write(slot.Length);
+                    table_.Write(slot);
+                }
                 else if (set.EngineMesh is { } mesh)
                 {
                     table_.Write((byte)(set.Skinned ? 4 : 3));

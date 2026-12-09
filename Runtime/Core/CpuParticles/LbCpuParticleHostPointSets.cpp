@@ -1,0 +1,302 @@
+#include "../LbSpawnableHostInternal.h"
+#include "liberafx/LbPointSet.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+// #103 Engine and Skeletal Mesh Point Sets and #105 Engine Splines / External Points: what the host supplies.
+namespace liberafx {
+
+std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
+{
+    auto identities = std::vector<std::string>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& identity : world->pointSetMeshIdentities())
+            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return identities;
+}
+
+namespace {
+// The registry is copy-on-write: each change publishes a new snapshot the worlds pick up at their next step.
+void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const char* identity, std::shared_ptr<const point_set::PointSet> set)
+{
+    auto next = std::make_shared<PointSetMeshes>(*slot);
+    auto replaced = false;
+    for (auto& [name, existing] : next->sets)
+        if (name == identity) { existing = set; replaced = true; }
+    if (!replaced) next->sets.emplace_back(identity, std::move(set));
+    next->revision = slot->revision + 1;
+    slot = std::move(next);
+}
+
+std::shared_ptr<const point_set::PointSet> findPointSetMesh(const std::shared_ptr<const PointSetMeshes>& slot, const char* identity)
+{
+    for (const auto& [name, set] : slot->sets)
+        if (name == identity) return set;
+    return {};
+}
+}
+
+auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
+    const std::uint32_t* indices, std::uint32_t indexCount) noexcept -> Result
+{
+    if (!identity || !*identity || std::strlen(identity) > 1024) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    try
+    {
+        // Host space (the engine's mesh units and axes) to effect space through the host's coordinate basis.
+        auto converted = std::vector<LiberaProceduralModelVertex>(vertices, vertices + vertexCount);
+        for (auto& vertex : converted)
+        {
+            double position[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
+            double normal[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+            double tangent[3] = {vertex.tangent[0], vertex.tangent[1], vertex.tangent[2]};
+            if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, false, position, 3, position) != Result::Ok ||
+                convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Normal, false, normal, 3, normal) != Result::Ok ||
+                convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Direction, false, tangent, 3, tangent) != Result::Ok)
+                return Result::InvalidArgument;
+            for (auto lane = 0; lane < 3; ++lane)
+            {
+                vertex.position[lane] = static_cast<float>(position[lane]);
+                vertex.normal[lane] = static_cast<float>(normal[lane]);
+                vertex.tangent[lane] = static_cast<float>(tangent[lane]);
+            }
+        }
+        auto set = std::make_shared<point_set::PointSet>();
+        auto view = LiberaProceduralModelView{};
+        view.vertices = converted.data();
+        view.vertexCount = vertexCount;
+        view.indices = indices;
+        view.indexCount = indexCount;
+        if (const auto result = set->configure(view); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+// #105 Engine Splines and External Points: published like meshes, under pointSetCurveKey / pointSetPointsKey.
+std::vector<PointSetCurveSlot> SpawnableHost::pointSetCurveSlots() const
+{
+    auto slots = std::vector<PointSetCurveSlot>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& slot : world->pointSetCurveSlots())
+        {
+            const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.name == slot.name; });
+            if (found == slots.end()) slots.push_back(std::move(slot));
+            else found->count = std::max(found->count, slot.count);
+        }
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return slots;
+}
+
+std::vector<std::string> SpawnableHost::pointSetPointSlots() const
+{
+    auto slots = std::vector<std::string>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& slot : world->pointSetPointSlots())
+            if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(std::move(slot));
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return slots;
+}
+
+namespace {
+// Host space to effect space: positions as positions; offsets (tangent handles) as the difference of two positions,
+// so units scale them too; up as a direction.
+Result convertPoint(const CoordinateBasis& basis, const float* in, double* out)
+{
+    double value[3] = {in[0], in[1], in[2]};
+    return convertCoordinates(basis, SpatialValueKind::Position, false, value, 3, out);
+}
+Result convertOffset(const CoordinateBasis& basis, const float* origin, const float* offset, const double* convertedOrigin, float* out)
+{
+    const float tip[3] = {origin[0] + offset[0], origin[1] + offset[1], origin[2] + offset[2]};
+    double converted[3] = {};
+    if (const auto result = convertPoint(basis, tip, converted); result != Result::Ok) return result;
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = static_cast<float>(converted[lane] - convertedOrigin[lane]);
+    return Result::Ok;
+}
+}
+
+auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
+    std::uint32_t count) noexcept -> Result
+{
+    if (!slot || !*slot || std::strlen(slot) > 1024 || index >= 64 || type > 1 || (!knots && count) || count == 1 ||
+        count > point_set::kMaxCurveKnots)
+        return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    try
+    {
+        auto set = std::make_shared<point_set::PointSet>();
+        if (count == 0)
+        {
+            if (const auto result = set->configure(LiberaProceduralModelView{}); result != Result::Ok) return result;
+        }
+        else
+        {
+            auto converted = std::vector<point_set::CurveKnot>(count);
+            for (auto k = 0u; k < count; ++k)
+            {
+                auto knot = point_set::CurveKnot{};
+                std::memcpy(&knot, knots + std::size_t{k} * 16, sizeof(knot));
+                const auto source = knot;
+                double position[3] = {};
+                if (convertPoint(impl_->coordinateBasis, source.position, position) != Result::Ok ||
+                    convertOffset(impl_->coordinateBasis, source.position, source.arrive, position, knot.arrive) != Result::Ok ||
+                    convertOffset(impl_->coordinateBasis, source.position, source.leave, position, knot.leave) != Result::Ok)
+                    return Result::InvalidArgument;
+                for (auto lane = 0; lane < 3; ++lane) knot.position[lane] = static_cast<float>(position[lane]);
+                if (source.up[0] != 0 || source.up[1] != 0 || source.up[2] != 0)
+                {
+                    double up[3] = {source.up[0], source.up[1], source.up[2]};
+                    if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Direction, false, up, 3, up) != Result::Ok)
+                        return Result::InvalidArgument;
+                    for (auto lane = 0; lane < 3; ++lane) knot.up[lane] = static_cast<float>(up[lane]);
+                }
+                converted[k] = knot;
+            }
+            if (const auto result = set->configureCurve(converted.data(), count, static_cast<point_set::CurveType>(type), closed);
+                result != Result::Ok)
+                return result;
+        }
+        publishPointSetMesh(impl_->pointSetMeshes, pointSetCurveKey(slot, index).c_str(), std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto SpawnableHost::setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept -> Result
+{
+    if (!slot || !*slot || std::strlen(slot) > 1024 || (!vertices && count)) return Result::InvalidArgument;
+    // The same conversion as a mesh, without triangles.
+    return setPointSetMesh(pointSetPointsKey(slot).c_str(), vertices, count, nullptr, 0);
+}
+
+std::vector<std::string> SpawnableHost::pointSetSkinnedMeshIdentities() const
+{
+    auto identities = std::vector<std::string>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& identity : world->pointSetSkinnedMeshIdentities())
+            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return identities;
+}
+
+auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights,
+    std::uint32_t vertexCount, std::uint32_t boneCount, const char* boneNames, std::uint32_t boneNamesBytes) noexcept -> Result
+{
+    if (!identity || !*identity || (!boneNames && boneNamesBytes)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!current || current->count(point_set::Domain::Point) != vertexCount) return Result::InvalidArgument;
+    try
+    {
+        // Bone names: boneCount '\0'-terminated strings filling boneNamesBytes exactly.
+        auto names = std::vector<std::string>{};
+        for (auto at = std::uint32_t{}; at < boneNamesBytes;)
+        {
+            const auto* end = static_cast<const char*>(std::memchr(boneNames + at, 0, boneNamesBytes - at));
+            if (!end) return Result::InvalidArgument;
+            names.emplace_back(boneNames + at, end);
+            at = static_cast<std::uint32_t>(end - boneNames) + 1;
+        }
+        if (boneNamesBytes && names.size() != boneCount) return Result::InvalidArgument;
+        auto set = std::make_shared<point_set::PointSet>(*current);
+        if (const auto result = set->setSkin(bones, weights, boneCount, names); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto SpawnableHost::setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount,
+    std::uint32_t morphCount) noexcept -> Result
+{
+    if (!identity || !*identity || (!deltas && vertexCount)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!current || current->count(point_set::Domain::Point) != vertexCount || morphCount == 0 || morphCount > point_set::kMaxMorphs)
+        return Result::InvalidArgument;
+    try
+    {
+        // Host space to effect space: position deltas are displacements (units), normal deltas directions.
+        const auto count = std::size_t{vertexCount} * morphCount;
+        auto converted = std::vector<float>(count * 6);
+        for (auto i = std::size_t{}; i < count; ++i)
+        {
+            double position[3], normal[3];
+            for (auto lane = 0; lane < 3; ++lane) { position[lane] = deltas[i * 6 + lane]; normal[lane] = deltas[i * 6 + 3 + lane]; }
+            if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Vector, false, position, 3, position) != Result::Ok ||
+                convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Direction, false, normal, 3, normal) != Result::Ok)
+                return Result::InvalidArgument;
+            for (auto lane = 0; lane < 3; ++lane)
+            {
+                converted[i * 6 + lane] = static_cast<float>(position[lane]);
+                converted[i * 6 + 3 + lane] = static_cast<float>(normal[lane]);
+            }
+        }
+        auto set = std::make_shared<point_set::PointSet>(*current);
+        if (const auto result = set->setMorphs(converted.data(), morphCount); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto SpawnableHost::setPointSetMeshMorphWeights(const char* identity, const float* weights, std::uint32_t morphCount) noexcept -> Result
+{
+    if (!identity || !*identity || !weights) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!current || current->morphCount() != morphCount) return Result::InvalidArgument;
+    try
+    {
+        auto set = std::make_shared<point_set::PointSet>(*current);
+        if (const auto result = set->setMorphWeights(weights, morphCount); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto SpawnableHost::setPointSetMeshPose(const char* identity, const float* matrices, std::uint32_t boneCount) noexcept -> Result
+{
+    if (!identity || !*identity || !matrices) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!current || !current->skinned() || current->boneCount() != boneCount) return Result::InvalidArgument;
+    try
+    {
+        // Host space to effect space: each matrix is conjugated by the coordinate basis (Transform).
+        auto converted = std::vector<float>(std::size_t{boneCount} * 12);
+        for (auto bone = std::size_t{}; bone < boneCount; ++bone)
+        {
+            double matrix[16] = {};
+            for (auto i = 0; i < 12; ++i) matrix[i] = matrices[bone * 12 + i];
+            matrix[15] = 1;
+            if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, matrix, 16, matrix) != Result::Ok)
+                return Result::InvalidArgument;
+            for (auto i = 0; i < 12; ++i) converted[bone * 12 + i] = static_cast<float>(matrix[i]);
+        }
+        auto set = std::make_shared<point_set::PointSet>(*current);
+        if (const auto result = set->setPose(converted.data(), boneCount); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+}

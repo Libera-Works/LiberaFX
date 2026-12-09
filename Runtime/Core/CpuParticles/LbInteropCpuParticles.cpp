@@ -577,15 +577,36 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
     });
 }
 namespace {
-LiberaResult writeIdentities(LiberaSpawnableHostHandle host, bool skinned, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+// 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots.
+LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count,
+    uint32_t* maxima = nullptr, uint32_t maximaCapacity = 0)
 {
     if (bytes) *bytes = 0;
     if (count) *count = 0;
-    if (!bytes || !count || (!buffer && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    if (!bytes || !count || (!buffer && capacity != 0) || (!maxima && maximaCapacity != 0)) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
         const auto* found = findSpawnableHost(host);
-        const auto identities = skinned ? found->pointSetSkinnedMeshIdentities() : found->pointSetMeshIdentities();
+        auto identities = std::vector<std::string>{};
+        auto most = std::vector<uint32_t>{};
+        if (which == 0) identities = found->pointSetMeshIdentities();
+        else if (which == 1) identities = found->pointSetSkinnedMeshIdentities();
+        else if (which == 3) identities = found->pointSetPointSlots();
+        else
+            for (const auto& slot : found->pointSetCurveSlots())
+            {
+                identities.push_back(slot.name);
+                most.push_back(slot.count);
+            }
+        if (maxima)
+        {
+            if (most.size() > maximaCapacity)
+            {
+                *count = static_cast<uint32_t>(most.size());
+                return LIBERA_INSUFFICIENT_WORK;
+            }
+            std::copy(most.begin(), most.end(), maxima);
+        }
         auto total = std::size_t{};
         for (const auto& identity : identities) total += identity.size() + 1;
         *bytes = static_cast<uint32_t>(total);
@@ -603,12 +624,41 @@ LiberaResult writeIdentities(LiberaSpawnableHostHandle host, bool skinned, char*
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {
-    return writeIdentities(host, false, buffer, capacity, bytes, count);
+    return writeIdentities(host, 0, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_curve_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* maxima, uint32_t maximaCapacity,
+    uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, 2, buffer, capacity, bytes, count, maxima, maximaCapacity);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_point_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, 3, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve(
+    LiberaSpawnableHostHandle host, const char* slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count)
+{
+    if (!slot || (!knots && count) || closed > 1) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetCurve(slot, index, type, closed == 1, knots, count));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
+    LiberaSpawnableHostHandle host, const char* slot, const LiberaProceduralModelVertex* vertices, uint32_t count)
+{
+    if (!slot || (!vertices && count)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetPoints(slot, vertices, count));
+    });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {
-    return writeIdentities(host, true, buffer, capacity, bytes, count);
+    return writeIdentities(host, 1, buffer, capacity, bytes, count);
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
     LiberaSpawnableHostHandle host, const char* identity, const uint16_t* bones, const float* weights, uint32_t vertexCount,

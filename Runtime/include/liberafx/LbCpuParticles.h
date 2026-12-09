@@ -28,9 +28,20 @@ inline constexpr std::size_t kPointSetTopologySource = 0x10000;
 namespace point_set { class PointSet; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
+// #105 Engine Splines and External Points travel in the same snapshot under these keys.
 struct PointSetMeshes final {
     std::vector<std::pair<std::string, std::shared_ptr<const point_set::PointSet>>> sets;
     std::uint64_t revision = 0;
+};
+inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)
+{
+    return std::string("" "curve") + slot + "" + std::to_string(index);
+}
+inline std::string pointSetPointsKey(const std::string& slot) { return std::string("" "points") + slot; }
+// An Engine Spline slot: its name and how many splines (consecutive sets) it holds at most.
+struct PointSetCurveSlot final {
+    std::string name;
+    std::uint32_t count = 1;
 };
 
 // Every outbound message retains its origin, including messages from particles
@@ -90,6 +101,9 @@ public:
     std::vector<std::string> pointSetMeshIdentities() const;
     // The Skeletal Mesh ones among them (#103 phase 5).
     std::vector<std::string> pointSetSkinnedMeshIdentities() const;
+    // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
+    std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
+    std::vector<std::string> pointSetPointSlots() const;
     // W6-1: this world's Field bindings of the last bind, packed for the GPU
     // (world_field::pack). Empty unless a Field is read by GPU particles.
     const std::vector<std::uint32_t>& gpuFieldData() const noexcept;

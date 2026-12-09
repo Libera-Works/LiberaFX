@@ -263,6 +263,16 @@ public:
     // (position delta, normal delta; host space), then a weight a morph whenever they change (usually each frame).
     Result setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount, std::uint32_t morphCount) noexcept;
     Result setPointSetMeshMorphWeights(const char* identity, const float* weights, std::uint32_t morphCount) noexcept;
+    // #105 Engine Splines. pointSetCurveSlots lists the slots the package's Engine Spline Point Sets name, each with
+    // the most splines it holds. setPointSetCurve supplies spline `index` of a slot: `count` knots of 16 floats
+    // (position 3, arrive 3, leave 3 as offsets from the knot, up 3, roll, scale 3) in host space; type 0 Bezier,
+    // 1 Catmull-Rom. Call it again whenever the spline changes; count 0 clears it.
+    std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
+    Result setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
+        std::uint32_t count) noexcept;
+    // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
+    std::vector<std::string> pointSetPointSlots() const;
+    Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack

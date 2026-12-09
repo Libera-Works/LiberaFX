@@ -121,6 +121,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c44")] = "PointSetSkeletalMesh",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c45")] = "PointSetWeight",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c46")] = "PointSetProceduralSpline",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c47")] = "PointSetEngineSpline",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c48")] = "PointSetExternalPoints",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",

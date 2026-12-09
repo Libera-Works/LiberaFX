@@ -110,6 +110,28 @@ struct FLiberaPointSetSkinBinding
     int32 MorphCount = 0;
 };
 
+// #105 Engine Spline Point Sets: the Spline Components that fill a slot the effect names, in order
+// (spline 0, 1, …). A slot with no entry uses the Spline Components of the owning actor, in order.
+USTRUCT(BlueprintType)
+struct FLiberaPointSetSplineSlot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    FString Slot = TEXT("Spline");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    TArray<TObjectPtr<class USplineComponent>> Splines;
+};
+
+// #105 External Points: what the game last gave a slot (SetPointSetPoints), owner space.
+struct FLiberaPointSetPointsSlot
+{
+    FString Slot;
+    TArray<float> Vertices;
+    bool bDirty = true;
+};
+
 USTRUCT(BlueprintType)
 struct FLiberaCpuParticleEvent
 {
@@ -191,6 +213,15 @@ public:
     // editor (or with Bake Point Set Meshes). Cooked builds read these when a mesh has no CPU access.
     UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
     TArray<FLiberaPointSetMeshBake> PointSetMeshBakes;
+
+    // Engine Spline Point Sets (#105): which Spline Components fill each slot. Splines are sent relative to this
+    // component's owner and resent whenever they change, so moving splines work.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Point Sets")
+    TArray<FLiberaPointSetSplineSlot> SplineSlots;
+
+    // External Points (#105): gives a slot the game's points (world positions; colors optional, one per point).
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Point Sets")
+    void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);
 
 #if WITH_EDITOR
     // Plays the effect once to learn which Engine Meshes it needs, and bakes them (#103).
@@ -432,7 +463,8 @@ public:
 
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
-    // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step.
+    // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step; #105 changed Engine Splines and
+    // External Points too.
     liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
     virtual void Deactivate() override;
     virtual void BeginDestroy() override;
@@ -460,6 +492,10 @@ private:
     bool SupplyPointSetMeshes();
     bool SupplySkeletalPointSet(const FString& identity, const std::string& name);
     TArray<FLiberaPointSetSkinBinding> PointSetSkins;
+    // #105: the knots last sent for each slot's splines (resent only when they change), and External Points.
+    liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;
+    mutable TMap<FString, TArray<float>> SentSplineKnots;
+    mutable TArray<FLiberaPointSetPointsSlot> PointSetPoints;
     bool RefreshRendering();
     bool DebugJobPending() const;
     void TickDebugger(float deltaTime);

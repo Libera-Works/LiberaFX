@@ -258,13 +258,16 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
         if (const auto result = host.setPointSetMeshPose(name.c_str(), matrices.GetData(), static_cast<uint32>(skin.BoneCount)); result != liberafx::Result::Ok)
             return result;
     }
-    return liberafx::Result::Ok;
+    return PublishPointSetCurves(host);
 }
 
 bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
 {
     if (!NativeHost) return false;
     PointSetSkins.Reset();
+    // A new host has no splines or points yet: send them all at the first step.
+    SentSplineKnots.Reset();
+    for (auto& points : PointSetPoints) points.bDirty = true;
     const auto skinned = NativeHost->pointSetSkinnedMeshIdentities();
     for (const auto& name : NativeHost->pointSetMeshIdentities())
     {

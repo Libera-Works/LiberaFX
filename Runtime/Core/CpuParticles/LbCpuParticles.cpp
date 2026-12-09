@@ -177,8 +177,25 @@ std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
 {
     auto identities = std::vector<std::string>{};
     for (const auto& source : impl_->pointSets.sources)
-        if (source->engineMesh) identities.push_back(source->meshIdentity);
+        if (source->engineMesh && !source->external) identities.push_back(source->meshIdentity);
     return identities;
+}
+
+std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
+{
+    auto slots = std::vector<PointSetCurveSlot>{};
+    for (const auto& source : impl_->pointSets.sources)
+        if (source->external == 1 && std::none_of(slots.begin(), slots.end(), [&](const auto& slot) { return slot.name == source->slot; }))
+            slots.push_back({source->slot, source->slotCount});
+    return slots;
+}
+
+std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
+{
+    auto slots = std::vector<std::string>{};
+    for (const auto& source : impl_->pointSets.sources)
+        if (source->external == 2 && std::find(slots.begin(), slots.end(), source->slot) == slots.end()) slots.push_back(source->slot);
+    return slots;
 }
 
 std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const

@@ -362,6 +362,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
     LiberaSpawnableHostHandle host, const char* identity, const float* deltas, uint32_t vertexCount, uint32_t morphCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights(
     LiberaSpawnableHostHandle host, const char* identity, const float* weights, uint32_t morphCount);
+/* #105 Engine Splines. point_set_curve_slots writes the Engine Spline slot names the package's Point Sets need
+   (NUL-terminated UTF-8, one after another; buffer rules as point_set_mesh_identities) and, when maxima is not null,
+   each slot's most splines into maxima[0..count). set_point_set_curve supplies spline `index` (0 to most - 1) of a
+   slot: count knots of 16 floats (position 3, arrive 3, leave 3 as offsets from the knot, up 3 (zero: free), roll in
+   radians, scale 3) in host space; type 0 Bezier, 1 Catmull-Rom; count 0 clears it. Resend whenever it changes.
+   External Points: point_set_point_slots lists their slots (same buffer rules); set_point_set_points supplies a slot's
+   points as LiberaProceduralModelVertex in host space (no triangles); count 0 clears it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_curve_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* maxima, uint32_t maximaCapacity,
+    uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve(
+    LiberaSpawnableHostHandle host, const char* slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_point_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
+    LiberaSpawnableHostHandle host, const char* slot, const struct LiberaProceduralModelVertex* vertices, uint32_t count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_field_read(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t field, uint32_t first, LiberaCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written);

@@ -75,12 +75,15 @@ Result LiberaEffectPlayer::publishPointSetPoses(SpawnableHost& host) const
         if (const auto result = host.setPointSetMeshPose(skin.identity.c_str(), matrices.data(), skin.boneCount); result != Result::Ok)
             return result;
     }
-    return Result::Ok;
+    return publishPointSetCurves(host);
 }
 
 Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
 {
     pointSetSkins_.clear();
+    // A new host has no splines or points: send them all at the first advance.
+    sentSplineKnots_.clear();
+    for (auto& [slot, points] : pointSetPoints_) points.dirty = true;
     const auto skinnedIdentities = host.pointSetSkinnedMeshIdentities();
     for (const auto& identity : host.pointSetMeshIdentities()) {
         const auto skinned = std::find(skinnedIdentities.begin(), skinnedIdentities.end(), identity) != skinnedIdentities.end();

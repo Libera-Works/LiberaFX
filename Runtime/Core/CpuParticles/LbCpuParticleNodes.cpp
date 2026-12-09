@@ -593,7 +593,15 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             return Result::InvalidArgument;
         const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
         if (!source.set) return Result::NotReady;
-        if (!source.set->curve()) return Result::InvalidValueType;
+        if (!source.set->curve()) {
+            // An Engine Spline the host has not sent yet is empty: an empty Location (reads give zeros).
+            if (source.set->count(point_set::Domain::Primitive) != 0) return Result::InvalidValueType;
+            auto empty = point_set::Location{};
+            empty.set = static_cast<std::uint32_t>(setIndex);
+            empty.domain = point_set::Domain::Primitive;
+            point_set::encode(empty, call.outputs);
+            return Result::Ok;
+        }
         auto u = call.inputs[4];
         if (mode == 1) {
             const auto duration = call.inputs[12];

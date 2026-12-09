@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
         private void SupplyPointSetMeshes(NativeInstance.NativeSpawnableHostBase candidate)
         {
             pointSetSkins.Clear();
+            ResetPointSetCurves();
             NativeInstance.Check(candidate.GetPointSetMeshIdentities(out var identities));
             NativeInstance.Check(candidate.GetPointSetSkinnedMeshIdentities(out var skinnedIdentities));
             foreach (var identity in identities)
@@ -93,7 +94,7 @@ namespace LiberaFx.Unity
                 var result = PublishPointSetPose(current, skin);
                 if (result != NativeResult.Ok) return result;
             }
-            return NativeResult.Ok;
+            return PublishPointSetCurves(current);
         }
 
         private static NativeResult PublishPointSetPose(NativeInstance.NativeSpawnableHostBase current, PointSetSkin skin)

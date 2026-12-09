@@ -97,5 +97,11 @@
   "PointSet.Curve.End.Clamp": "止まる",
   "PointSet.Curve.End.Kill": "消す",
   "PointSet.Help.CurveSample": "曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に Knot のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。",
-  "PointSet.Help.CurveFollow": "パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。"
+  "PointSet.Help.CurveFollow": "パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。",
+  "PointSet.Node.EngineSpline": "Engine Spline",
+  "PointSet.Node.ExternalPoints": "External Points",
+  "PointSet.Slot": "スロット",
+  "PointSet.SplineCount": "スプラインの最大数",
+  "PointSet.Help.EngineSpline": "ゲームエンジンのスプラインを、スロットで受け取ります。エフェクトが決めるのはスロットの名前だけで、どのスプラインを入れるかはゲーム側の Libera コンポーネントが決めます（指定がなければ、同じアクターやノードにあるスプラインを順に使います）。Unreal は Spline Component、Unity は Spline Container（com.unity.splines）、Godot は Path3D です。スプラインの最大数の分だけ曲線を確保します。1 本目は Point Set の名前のまま、2 本目からは 名前#1、名前#2 … です。エンジンはスプラインが変わるたびに送り直すので、動くスプラインにも対応します。届くまでは Point Set は空です。",
+  "PointSet.Help.ExternalPoints": "ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。"
 }

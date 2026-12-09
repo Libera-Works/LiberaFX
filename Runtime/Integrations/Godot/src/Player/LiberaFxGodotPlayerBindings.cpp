@@ -157,6 +157,9 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("convert_coordinates", "values", "kind", "to_host"), &LiberaEffectPlayer::convert_coordinates);
     godot::ClassDB::bind_method(godot::D_METHOD("set_game_spatial_property", "name", "kind", "values"), &LiberaEffectPlayer::set_game_spatial_property);
     godot::ClassDB::bind_method(godot::D_METHOD("set_mesh_binding", "asset_identity", "mesh"), &LiberaEffectPlayer::set_mesh_binding);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_splines", "slot", "paths"), &LiberaEffectPlayer::set_point_set_splines);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_points", "slot", "positions", "colors"), &LiberaEffectPlayer::set_point_set_points,
+        DEFVAL(godot::PackedColorArray()));
     godot::ClassDB::bind_method(godot::D_METHOD("clear_mesh_binding", "asset_identity"), &LiberaEffectPlayer::clear_mesh_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_texture_binding", "asset_identity", "texture"), &LiberaEffectPlayer::set_texture_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_material_binding", "asset_identity", "material"), &LiberaEffectPlayer::set_material_binding);

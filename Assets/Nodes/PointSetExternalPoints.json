@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c48",
+  "namespace": "LiberaFx",
+  "kind": "PointSetExternalPoints",
+  "name": "External Points",
+  "displayNameKey": "PointSet.Node.ExternalPoints",
+  "descriptionKey": "PointSet.Help.ExternalPoints",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "layers": [
+    "attribute"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "slot",
+      "name": "Slot",
+      "displayNameKey": "PointSet.Slot",
+      "type": "string",
+      "defaultValue": "Points"
+    }
+  ]
+}

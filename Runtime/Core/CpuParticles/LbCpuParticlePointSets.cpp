@@ -135,7 +135,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 5) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 7) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
@@ -159,6 +159,28 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             source->curve = true;
             if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(curve)); status != Result::Ok) return status;
+            sources.push_back(std::move(source));
+            continue;
+        }
+        if (kind == 6 || kind == 7) {
+            // Engine Spline (6): u32-length UTF-8 slot, u32 spline index, u32 most splines of the slot.
+            // External Points (7): the slot only. Empty until the host supplies them.
+            auto length = std::uint32_t{};
+            if (!readU32(cursor, left, length) || length == 0 || length > 1024 || length > left) return Result::InvalidBinary;
+            auto source = std::make_unique<PointSetSource>();
+            source->engineMesh = true;
+            source->external = kind == 6 ? 1 : 2;
+            source->slot.assign(reinterpret_cast<const char*>(cursor), length);
+            cursor += length;
+            left -= length;
+            if (kind == 6 && (!readU32(cursor, left, source->slotIndex) || !readU32(cursor, left, source->slotCount) ||
+                source->slotCount == 0 || source->slotCount > 64 || source->slotIndex >= source->slotCount))
+                return Result::InvalidBinary;
+            source->meshIdentity = kind == 6 ? pointSetCurveKey(source->slot, source->slotIndex) : pointSetPointsKey(source->slot);
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+            source->set = std::move(empty);
+            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
             continue;
         }

@@ -271,6 +271,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Output. GPU DSL: `pointSetSample("Set:curve", u)`,
   `pointSetSample("Set:sweep:2", 0)`, `pointSetSample("Set:uniform", 0)`,
   `pointSetRead("Binormal" | "Scale", location)`.
+- **Engine Spline** (`PointSetEngineSpline`, params `slot`, `count` = most
+  splines 1..16) reads game splines by slot; extra splines are named
+  `Name#1`, `Name#2` …; empty until the game sends them (UE Spline Component,
+  Unity Spline Container, Godot Path3D). **External Points**
+  (`PointSetExternalPoints`, param `slot`) is a point list the game sends
+  (no triangles: pick `vertex`). Neither has a preview in the editor.
 
 ### Undo, Redo and history
 

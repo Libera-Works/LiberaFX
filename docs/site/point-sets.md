@@ -27,6 +27,8 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
+| **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
+| **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
 | **Particle Points** | The live particles of a CPU particle system in this effect, without triangles. Readers see the previous frame. |
 | **Topology Points** | The lines of a ◆ topology: every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
 
@@ -153,7 +155,25 @@ Every edit is written to the node's Knots and can be undone. A selected knot sho
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 
-Curves from the game engine come later ([issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)).
+### Curves from the engine
+
+**Engine Spline** reads splines of the game engine. The effect names only a **Slot** (for example `Rail`); the game decides which splines fill it, so one effect works with any track. It is a curve like a Procedural Spline: everything in [Use a curve](#use-a-curve) works the same.
+
+* **Most splines** reserves that many curves in the slot. The first keeps the Point Set's name, the others are `Name#1`, `Name#2` … (pick them by name in Point Set Sample, or emit from each).
+* Unreal: Spline Components. Set **Spline Slots** on the Libera component (slot name and its splines); without an entry, the Spline Components of the effect's actor, in order.
+* Unity: Spline Containers of the Splines package (`com.unity.splines`). Set **Spline Slots** on the Libera component; without an entry, the containers on the effect's object. Every spline of a container counts, in order.
+* Godot: Path3D. Call `set_point_set_splines(slot, [path, …])` on the player; without it, the Path3D nodes under the player's parent (and the parent itself when it is one). The curve's tilt becomes the roll.
+* The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
+
+## Points from the game
+
+**External Points** takes any list of points the game sends to a **Slot**: enemy positions, hit points, waypoints. Call it from game code whenever the points change:
+
+* Unreal: `SetPointSetPoints(Slot, Positions, Colors)` on the Libera component (Blueprint callable).
+* Unity: `SetPointSetPoints(slot, positions, colors)` on the Libera component.
+* Godot: `set_point_set_points(slot, positions, colors)` on the player.
+
+Positions are world positions; colors are optional, one a point. The points have no triangles: pick them with **Vertex** in Point Set Sample. Until the game sends points the Point Set is empty.
 
 ## Use engine meshes
 

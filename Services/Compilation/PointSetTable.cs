@@ -20,6 +20,12 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public PointSetWeighting? Weighting { get; init; }
     // #105 Procedural Spline: a curve whose points are its knots and primitives its segments.
     public ProceduralCurve? Curve { get; init; }
+    // #105 Engine Spline: spline SlotIndex of the slot the game binds (SlotCount sets in all; the first keeps the
+    // Point Set's name, the others are "Name#1", "Name#2" …). External Points: the slot of a game point list.
+    public string? CurveSlot { get; init; }
+    public int SlotIndex { get; init; }
+    public int SlotCount { get; init; } = 1;
+    public string? PointSlot { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -40,6 +46,12 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const string SkeletalMeshKind = "PointSetSkeletalMesh";
     public const string WeightKind = "PointSetWeight";
     public const string ProceduralSplineKind = "PointSetProceduralSpline";
+    public const string EngineSplineKind = "PointSetEngineSpline";
+    public const string ExternalPointsKind = "PointSetExternalPoints";
+    public const int MaxSplinesPerSlot = 16;
+
+    // The name of spline `index` of an Engine Spline Point Set.
+    public static string SplineName(string name, int index) => index == 0 ? name : $"{name}#{index}";
     private static readonly string[] WeightAttributes = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
     private static readonly int[] WeightWidths = [3, 3, 4, 2, 2, 4];
 
@@ -100,10 +112,23 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         return -1;
     }
 
-    public static IReadOnlyList<string> Names(GraphSnapshot root) =>
-        GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph?.Nodes
-            .Where(node => node.Kind.Value == OutputKind).Select(node => Text(node).Trim())
-            .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray() ?? [];
+    public static IReadOnlyList<string> Names(GraphSnapshot root)
+    {
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        var names = new List<string>();
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
+        {
+            var name = Text(output).Trim();
+            if (name.Length == 0) continue;
+            // An Engine Spline holding several splines names each one.
+            var splines = Source(graph, output.Id) is ({ } source, _) && source.Kind.Value == EngineSplineKind ? SplineCount(source) : 1;
+            for (var index = 0; index < splines; index++) names.Add(SplineName(name, index));
+        }
+        return names.Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    private static int SplineCount(GraphNodeSnapshot node) =>
+        Math.Clamp((int)Math.Round(Effective(node, "count").GetDouble()), 1, MaxSplinesPerSlot);
 
     public static PointSetTable Extract(GraphSnapshot root)
     {
@@ -125,7 +150,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (sets.Any(set => set.Name == name))
                 throw new InvalidDataException($"Two Point Set Outputs are named '{name}'. Point Set names must be unique.");
             var (model, weighting) = Source(graph, output.Id)
-                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points to its Source input.");
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
             var tags = GraphLayers.ReadTags(output);
@@ -142,6 +167,32 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 if (sets.Any(set => set.EngineMesh == mesh && set.Skinned != skinned))
                     throw new InvalidDataException($"Point Set '{name}': '{mesh}' is used both as an Engine Mesh and as a Skeletal Mesh.");
                 sets.Add(new PointSetDefinition(name, []) { Tags = tags, EngineMesh = mesh, Skinned = skinned, Weighting = weighting });
+                continue;
+            }
+            if (model.Kind.Value is EngineSplineKind or ExternalPointsKind)
+            {
+                if (weighting?.Attribute == PointSetWeighting.BonesAttribute)
+                    throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+                var slot = (Effective(model, "slot").GetString() ?? "").Trim();
+                if (slot.Length == 0) throw new InvalidDataException($"Point Set '{name}': name the slot the game fills.");
+                if (System.Text.Encoding.UTF8.GetByteCount(slot) > 1000) throw new InvalidDataException($"Point Set '{name}': the slot name is too long.");
+                if (model.Kind.Value == ExternalPointsKind)
+                {
+                    sets.Add(new PointSetDefinition(name, []) { Tags = tags, PointSlot = slot, Weighting = weighting });
+                    continue;
+                }
+                var count = Effective(model, "count").GetDouble();
+                if (count is < 1 or > MaxSplinesPerSlot || Math.Truncate(count) != count)
+                    throw new InvalidDataException($"Point Set '{name}': Most splines is a whole number from 1 to {MaxSplinesPerSlot}.");
+                if (sets.Any(set => set.CurveSlot == slot))
+                    throw new InvalidDataException($"Point Set '{name}': slot '{slot}' is used by two Engine Splines. Raise Most splines on one instead.");
+                for (var index = 0; index < (int)count; index++)
+                {
+                    var splineName = SplineName(name, index);
+                    if (sets.Any(set => set.Name == splineName))
+                        throw new InvalidDataException($"Two Point Sets are named '{splineName}'. Point Set names must be unique.");
+                    sets.Add(new PointSetDefinition(splineName, []) { Tags = tags, CurveSlot = slot, SlotIndex = index, SlotCount = (int)count, Weighting = weighting });
+                }
                 continue;
             }
             if (model.Kind.Value == TopologyKind)

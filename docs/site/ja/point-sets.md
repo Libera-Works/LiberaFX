@@ -27,6 +27,8 @@ title: Point Set
 | **Procedural Model** | エディターで作る形（球・トーラス・ノットなど）。 |
 | **Procedural Spline** | エディターで作る曲線。[曲線を使う](#use-a-curve)を参照してください。 |
 | **Engine Mesh** / **Skeletal Mesh** | ゲームエンジンのスタティックメッシュ / スキンメッシュ。[エンジンのメッシュを使う](#use-engine-meshes)を参照してください。 |
+| **Engine Spline** | ゲームエンジンのスプライン（スロットで受け取る）。[エンジンの曲線](#curves-from-the-engine)を参照してください。 |
+| **External Points** | ゲームが送る任意の点のリスト（敵・着弾点・経由地など）。スロットで受け取り、三角形はありません。[ゲームからの点](#points-from-the-game)を参照してください。 |
 | **パーティクルの点**（Particle Points） | このエフェクト内の CPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。 |
 | **Topology Points** | ◆ トポロジーの線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
 
@@ -154,7 +156,27 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 
 [![Procedural Spline の Point Set ビューアー：曲線と knot、選んだ knot のフレーム、knot の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
 
-ゲームエンジンの曲線は、このあと追加します（[issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)）。
+<a id="curves-from-the-engine"></a>
+### エンジンの曲線
+
+**Engine Spline** はゲームエンジンのスプラインを読みます。エフェクトが決めるのは **スロット** の名前（たとえば `Rail`）だけで、どのスプラインを入れるかはゲーム側が決めます。1 つのエフェクトをどのコースにも使えます。Procedural Spline と同じ曲線なので、[曲線を使う](#use-a-curve)の内容はすべてそのまま使えます。
+
+* **スプラインの最大数** の分だけ、スロットに曲線を確保します。1 本目は Point Set の名前のまま、2 本目からは `名前#1`、`名前#2` … です（Point Set Sample で名前で選ぶか、それぞれから放出します）。
+* Unreal：Spline Component。Libera コンポーネントの **Spline Slots**（スロット名とスプライン）で指定します。指定がなければ、エフェクトのアクターにある Spline Component を順に使います。
+* Unity：Splines パッケージ（`com.unity.splines`）の Spline Container。Libera コンポーネントの **Spline Slots** で指定します。指定がなければ、エフェクトのオブジェクトにあるコンテナーを使います。コンテナー内のスプラインはすべて順に数えます。
+* Godot：Path3D。プレイヤーの `set_point_set_splines(slot, [path, …])` で指定します。指定がなければ、プレイヤーの親の下にある Path3D（親自身が Path3D ならそれも）を使います。曲線の tilt がロールになります。
+* スプラインが変わるたびにエンジンが送り直すので、再生中に動いたり編集されたりするスプラインにも対応します。届くまでは Point Set は空で、そこからは何も放出されません。
+
+<a id="points-from-the-game"></a>
+## ゲームからの点
+
+**External Points** は、ゲームが **スロット** に送る任意の点のリスト（敵の位置、着弾点、経由地など）を受け取ります。点が変わるたびにゲームのコードから呼びます。
+
+* Unreal：Libera コンポーネントの `SetPointSetPoints(Slot, Positions, Colors)`（Blueprint から呼べます）。
+* Unity：Libera コンポーネントの `SetPointSetPoints(slot, positions, colors)`。
+* Godot：プレイヤーの `set_point_set_points(slot, positions, colors)`。
+
+位置はワールド座標で、色は省略できます（点ごとに 1 つ）。三角形はないので、Point Set Sample では **頂点** で選びます。ゲームが点を送るまでは Point Set は空です。
 
 <a id="use-engine-meshes"></a>
 ## エンジンのメッシュを使う
