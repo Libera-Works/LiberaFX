@@ -94,6 +94,15 @@ The Point Set viewer then shows a **Weight** column (not for bone groups, which 
 
 Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points they are computed again every frame.
 
+### Your own attributes
+
+Colour is one value a point can carry; you can add your own. On the Point Attributes card, click **Edit Graph**, select **Render Output** and type in **Point attributes**, for example `Glow:Float, Drift:Float3`. Each name becomes a new input on Render Output; wire what each point should carry into it (Point Noise into Glow, say).
+
+To read it on a particle, add **Read Point Attribute** after Point Set Sample (or after a stored Location), type the same name in **Attribute** and pick its **Type**. On a triangle the value is blended from the corners, like the built-in attributes. GPU particles read it the same way (Read Point Attributes lists your attributes after the built-in ones; in code, `pointSetRead("Glow:Float", where)`).
+
+- Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale). Up to 16 a card.
+- The same name means the same attribute in every Point Set of the effect, so give it the same type everywhere. A Point Set whose card does not declare it reads 0, so one particle graph can read several sets.
+
 ## 4. Go further: Field and Topology (1 minute)
 
 Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:

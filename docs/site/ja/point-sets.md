@@ -94,6 +94,15 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 
 Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、パーティクルの点と Topology Points では毎フレーム計算し直します。
 
+### 自分のアトリビュート
+
+点が持てる値は色だけではありません。自分のアトリビュートを足せます。Point Attributes カードの **グラフを編集** を押し、**描画出力** を選んで **Point attributes** に、たとえば `Glow:Float, Drift:Float3` と入れます。名前ごとに描画出力の入力が増えるので、各点に持たせたい値をつなぎます（たとえば Point Noise を Glow に）。
+
+パーティクルで読むときは、Point Set Sample（または保存しておいた Location）の後ろに **Read Point Attribute** を置き、**Attribute** に同じ名前を入れて **Type** を選びます。三角形の上では、組み込みのアトリビュートと同じく角の値を混ぜます。GPU パーティクルでも同じように読めます（Read Point Attributes の選択肢で組み込みの後ろに並びます。コードでは `pointSetRead("Glow:Float", where)`）。
+
+- 名前は英字か `_` で始め、組み込みの名前（Position、Normal、Tangent、UV0、UV1、Color、Binormal、Scale）は使えません。1 枚のカードに 16 個までです。
+- 同じ名前はエフェクトの中のどの Point Set でも同じアトリビュートなので、型をそろえます。宣言していない Point Set では 0 を読むので、1 つのパーティクルのグラフで複数のセットを読めます。
+
 ## 4. さらに：Field と Topology（1 分）
 
 `Assets/Samples/CpuPointSetFieldTopology.lfxproj` を開きます。4 つのグラフを順につないだサンプルです。

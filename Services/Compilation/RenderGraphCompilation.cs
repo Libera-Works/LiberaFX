@@ -60,7 +60,7 @@ public static class RenderGraphCompilation
     public static LoweredGraph Lower(GraphNodeSnapshot renderer)
     {
         RenderGraphSchema.Validate(renderer);
-        var contract = RenderGraphSchema.Contract(renderer.Kind);
+        var contract = RenderGraphSchema.Contract(renderer);
         var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(renderer.ChildGraph!));
         graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };
         var nodes = graph.Nodes.ToList();

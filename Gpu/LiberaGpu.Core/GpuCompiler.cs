@@ -324,7 +324,7 @@ public static class GpuCompiler
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
-                    or GpuOp.PointSetSample or GpuOp.PointSetCount) && n.Resource is not null ||
+                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.Resource is not null ||
                 n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
@@ -346,7 +346,17 @@ public static class GpuCompiler
             {
                 // A Point Set of the Attribute Graph, by name (Sample, Count); ComponentIndex: domain or attribute.
                 var selector = n.ComponentIndex ?? -1;
-                if (n.Op == GpuOp.PointSetRead)
+                if (GpuPointSets.IsUserRead(n))
+                {
+                    // #107: a user attribute by name, bound to runtime attribute 8 + k per scope (unbound: none yet).
+                    if (string.IsNullOrWhiteSpace(n.Resource))
+                        Add("PointSetAttribute", "Read Point Attribute needs an attribute name.", n.Id, "resource");
+                    else if (!GpuPointSets.IsUserType(n.Type))
+                        Add("TypeMismatch", "A Point Set user attribute is Float, Float2, Float3 or Float4.", n.Id, "out");
+                    else if (n.ComponentIndex is { } bound && (bound < GpuPointSets.FirstUserColumn || bound >= GpuPointSets.FirstUserColumn + GpuPointSets.MaximumUserColumns))
+                        Add("PointSetAttribute", "A user attribute binds to a user column.", n.Id, "component");
+                }
+                else if (n.Op == GpuOp.PointSetRead)
                 {
                     if (selector < 0 || selector >= GpuPointSets.Attributes.Count)
                         Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1, Color, Binormal or Scale.", n.Id, "component");

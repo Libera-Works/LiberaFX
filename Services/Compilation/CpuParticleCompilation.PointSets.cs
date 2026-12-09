@@ -49,7 +49,7 @@ public static partial class CpuParticleCompilation
     private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
     {
         graph = CurveNodes.Expand(graph);
-        if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetInfo")) return graph;
+        if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetReadAttribute" or "PointSetInfo")) return graph;
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
         foreach (var node in graph.Nodes)
@@ -104,6 +104,30 @@ public static partial class CpuParticleCompilation
                         nodes.Add(RuntimeNode("CpuParticlePointSetRuntimeCount", id, node, ("set", set), ("domain", domain)));
                         foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
                     }
+                    break;
+                }
+                case "PointSetReadAttribute":
+                {
+                    // #107: a user column by name; the scope numbers the columns, the reader picks its type's lanes.
+                    nodes.Remove(node);
+                    var location = edges.SingleOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "location")
+                        ?? throw new InvalidDataException($"'{node.Name}' needs a Location: connect a Point Set Sample or a Particle Stage Input Location.");
+                    edges.Remove(location);
+                    var name = PointAttributeReadSchema.Name(node.Parameters);
+                    var attribute = table.ColumnAttribute(name, node.Name);
+                    var width = PointAttributeReadSchema.Width(node.Parameters);
+                    if (table.FindColumn(name) is { } column && column.Width != width)
+                        throw new InvalidDataException($"'{node.Name}' reads '{name}' as {PointAttributeColumns.Types[width - 1]}, but it is declared {column.Type}.");
+                    var kind = width switch
+                    {
+                        1 => "CpuParticlePointSetRuntimeRead1", 2 => "CpuParticlePointSetRuntimeRead2",
+                        3 => "CpuParticlePointSetRuntimeRead3", _ => "CpuParticlePointSetRuntimeRead4"
+                    };
+                    var id = PointSetId(node.Id, "value");
+                    nodes.Add(RuntimeNode(kind, id, node, ("attribute", attribute)));
+                    edges.Add(location with { TargetNodeId = id, TargetPortId = "location" });
+                    for (var index = 0; index < edges.Count; index++)
+                        if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourceNodeId = id, SourcePortId = "value" };
                     break;
                 }
                 case "PointSetRead":

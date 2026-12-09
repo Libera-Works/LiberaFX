@@ -52,5 +52,6 @@
   "RenderGraph.Node.GpuModel": "GPU Model Renderer",
   "RenderGraph.Node.GpuMetaball": "GPU Metaball Renderer",
   "RenderGraph.Help.GpuMetaball": "生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。",
-  "RenderGraph.Help.GpuModel": "生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。"
+  "RenderGraph.Help.GpuModel": "生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。",
+  "RenderGraph.PointAttributes": "Point attributes（名前:型, …）"
 }

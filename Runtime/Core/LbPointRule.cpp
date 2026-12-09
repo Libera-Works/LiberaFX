@@ -32,8 +32,14 @@ template <typename T> bool read(const std::uint8_t*& cursor, const std::uint8_t*
 
 }
 
+// #107 a user column the rule writes: the scope's column number, its lanes, and its place in the output row.
+struct Column final {
+    std::uint32_t column = 0, width = 0, offset = 0;
+};
+
 struct Rule final {
     std::vector<Slot> slots;
+    std::vector<Column> columns;
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
@@ -70,9 +76,25 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
             return nullptr;
         rule->slots.push_back(slot);
     }
-    if (!read(cursor, end, programSize) || static_cast<std::size_t>(end - cursor) != programSize) return nullptr;
+    if (!read(cursor, end, programSize) || static_cast<std::size_t>(end - cursor) < programSize) return nullptr;
     if (RenderGraphProgram::load(cursor, programSize, rule->program) != Result::Ok) return nullptr;
+    cursor += programSize;
     const auto& program = *rule->program;
+    // #107 user columns: u8 count, then u8 column, u8 width, u32 offset each; nothing may follow.
+    std::uint8_t columnCount = 0;
+    if (!read(cursor, end, columnCount) || columnCount > point_set::kMaxUserColumns) return nullptr;
+    for (auto index = 0u; index < columnCount; ++index)
+    {
+        std::uint8_t column = 0, width = 0;
+        std::uint32_t offset = 0;
+        if (!read(cursor, end, column) || !read(cursor, end, width) || !read(cursor, end, offset) ||
+            column >= point_set::kMaxUserColumns || width < 1 || width > 4 || std::size_t{offset} + width > program.stride())
+            return nullptr;
+        for (const auto& known : rule->columns)
+            if (known.column == column) return nullptr;
+        rule->columns.push_back(Column{column, width, offset});
+    }
+    if (cursor != end) return nullptr;
     if (program.customSlotCount() > rule->slots.size() || program.readsView()) return nullptr;
     const auto color = program.find("color");
     if (color < 0 || program.output(static_cast<std::size_t>(color))->width != 4) return nullptr;
@@ -85,7 +107,9 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     return rule;
 }
 
-auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors) -> bool
+auto columnCount(const Rule& rule) noexcept -> std::uint32_t { return static_cast<std::uint32_t>(rule.columns.size()); }
+
+auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user) -> bool
 {
     if (count == 0) return true;
     if (!vertices || !colors) return false;
@@ -146,6 +170,19 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors) 
                 colors[index * 4 + lane] = std::isfinite(value[lane]) && std::abs(value[lane]) < 3.0e38
                     ? static_cast<float>(value[lane]) : own;
             }
+            // User columns: 4 floats a point a column (unused lanes and non-finite results are 0).
+            if (!user) continue;
+            const auto* row = rule.outputs.data() + index * stride;
+            for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
+            {
+                const auto& column = rule.columns[c];
+                auto* out = user + (c * n + index) * 4;
+                for (auto lane = 0u; lane < 4; ++lane)
+                {
+                    const auto v = lane < column.width ? row[column.offset + lane] : 0.0;
+                    out[lane] = std::isfinite(v) && std::abs(v) < 3.0e38 ? static_cast<float>(v) : 0.0f;
+                }
+            }
         }
         return true;
     }
@@ -170,8 +207,18 @@ auto apply(Rule& rule, point_set::PointSet& set) -> Result
                 for (auto lane = 0u; lane < width; ++lane)
                     vertices[std::size_t{index} * kVertexFloats + offsets[attribute] + lane] = static_cast<float>(lanes[lane]);
             }
-        if (!run(rule, vertices.data(), count, colors.data())) return Result::InvalidBinary;
-        return set.setColors(colors.data(), count);
+        std::vector<float> user(rule.columns.size() * std::size_t{count} * 4);
+        if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data())) return Result::InvalidBinary;
+        if (const auto status = set.setColors(colors.data(), count); status != Result::Ok) return status;
+        if (rule.columns.empty()) return Result::Ok;
+        std::vector<std::vector<float>> columns(point_set::kMaxUserColumns);
+        for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
+        {
+            const auto* first = user.data() + c * std::size_t{count} * 4;
+            columns[rule.columns[c].column].assign(first, first + std::size_t{count} * 4);
+        }
+        while (!columns.empty() && columns.back().empty()) columns.pop_back();
+        return set.setUserColumns(std::move(columns));
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }

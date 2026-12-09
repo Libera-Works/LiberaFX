@@ -41,6 +41,21 @@ public sealed record PointSetWeighting(int Attribute, int Lane, float Low, float
 public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
 {
     public static PointSetTable Empty { get; } = new([]);
+    // #107 user attribute columns of the scope, in first-declared order: column k is runtime attribute
+    // PointAttributeColumns.FirstColumn + k on every set; a set whose Point Attributes do not declare it reads zeros.
+    public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
+
+    // The runtime attribute number of a user column, or throws with a readable message.
+    public int ColumnAttribute(string name, string reader)
+    {
+        for (var index = 0; index < Columns.Count; index++)
+            if (Columns[index].Name == name) return PointAttributeColumns.FirstColumn + index;
+        throw new InvalidDataException(name.Length == 0
+            ? $"'{reader}' needs an attribute name."
+            : $"'{reader}' reads attribute '{name}', which no Point Attributes card declares. Add '{name}' to a Point Attributes card's Render Output.");
+    }
+
+    public PointAttributeColumns.Column? FindColumn(string name) => Columns.FirstOrDefault(column => column.Name == name);
     public const string OutputKind = "PointSetOutput";
     public const string ParticlesKind = "PointSetParticles";
     public const string TopologyKind = "PointSetTopology";
@@ -163,7 +178,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
         foreach (var (hiddenName, hiddenTopology, tag) in derived)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
-        var ruleStarts = new List<(int Start, byte[]? Rule)>();
+        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule)>();
+        // #107: the user columns every Point Attributes card declares, numbered once for the scope.
+        var columns = new List<PointAttributeColumns.Column>();
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
             var name = Text(output).Trim();
@@ -175,7 +192,18 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
             // Every set this output makes (an Engine Spline's several) takes the output's Point Attributes.
-            ruleStarts.Add((sets.Count, Attributes(graph, output.Id) is { } attributes ? PointAttributeCompilation.Compile(attributes) : null));
+            var attributes = Attributes(graph, output.Id);
+            if (attributes is not null)
+                foreach (var column in PointAttributeColumns.Of(attributes))
+                {
+                    if (columns.FirstOrDefault(item => item.Name == column.Name) is { } known)
+                    {
+                        if (known.Width != column.Width)
+                            throw new InvalidDataException($"Attribute '{column.Name}' is {known.Type} on one Point Set and {column.Type} on another. Give it one type.");
+                    }
+                    else columns.Add(column);
+                }
+            ruleStarts.Add((sets.Count, attributes));
             var tags = GraphLayers.ReadTags(output);
             foreach (var tag in tags)
                 if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
@@ -249,9 +277,12 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
                 ProceduralResourceSchema.ReadEffective(definition, model.Parameters), model, incoming))) { Tags = tags, Weighting = weighting });
         }
+        if (columns.Count > PointAttributeColumns.MaximumColumns)
+            throw new InvalidDataException($"The Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all. Share names between Point Sets or remove some.");
         for (var range = 0; range < ruleStarts.Count; range++)
         {
-            if (ruleStarts[range].Rule is not { } rule) continue;
+            if (ruleStarts[range].Rule is not { } owner) continue;
+            var rule = PointAttributeCompilation.Compile(owner, columns);
             var end = range + 1 < ruleStarts.Count ? ruleStarts[range + 1].Start : sets.Count;
             for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }
@@ -283,7 +314,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     sets[index] = sets[index] with { TopologyRoute = route };
                 }
         }
-        return new PointSetTable(sets);
+        return new PointSetTable(sets) { Columns = columns };
     }
 
     private static string Text(GraphNodeSnapshot node) =>

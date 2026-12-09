@@ -401,6 +401,7 @@ public partial class GpuWorkspaceView : UserControl
             GpuOp.SceneDepth or GpuOp.SceneCollide => OperationDisplayName(node.Op) + " · " + GpuSceneDepth.Format(node.Op, node.Resource ?? "", node.ComponentIndex ?? 0),
             GpuOp.PointSetSample => "▲ " + node.Resource + " · " + GpuPointSets.Domains[Math.Clamp(node.ComponentIndex ?? 1, 0, GpuPointSets.Domains.Count - 1)],
             GpuOp.PointSetCount => "▲ " + node.Resource + " · " + (node.ComponentIndex == 0 ? "points" : "triangles"),
+            GpuOp.PointSetRead when node.Resource is not null => OperationDisplayName(node.Op) + " · " + node.Resource,
             GpuOp.PointSetRead => OperationDisplayName(node.Op) + " · " + GpuPointSets.Attributes[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1)],
             _ => OperationDisplayName(node.Op)
         };

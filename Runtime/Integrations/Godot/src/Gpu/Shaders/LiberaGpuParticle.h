@@ -1339,7 +1339,7 @@ uint LiberaPointSetBlock(uint unused)
 uint LiberaPointSetHeader(uint block, uint set)
 {
     if (block == 0u || set >= LiberaPointSetWord(block)) return 0u;
-    return block + 1u + set * 24u;
+    return block + 1u + set * 26u;
 }
 
 float LiberaPointSetCount(uint set, uint domain)
@@ -1639,12 +1639,47 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
     return value;
 }
 
-// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale. Curves read their frame and
+// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+// set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
+// Zero when the set has no such column or the Location is outside the set.
+vec4 LiberaPointSetReadUser(vec4 location, uint column)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, packed / 4u);
+    if (header == 0u || domain > 1u) return zero;
+    uint table = LiberaPointSetWord(header + 24u);
+    if (table == 0u) return zero;
+    uint offset = LiberaPointSetWord(block + table + column);
+    uint index = uint(location.y);
+    if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
+    uint values = block + offset;
+    if (domain == 0u) return LiberaPointSetLanes(values + index * 4u, 0u, 4u);
+    uint faceWord = block + LiberaPointSetWord(header + 8u) + index * 3u;
+    uint a = LiberaPointSetWord(faceWord);
+    uint b = LiberaPointSetWord(faceWord + 1u);
+    uint c = LiberaPointSetWord(faceWord + 2u);
+    vec4 va = LiberaPointSetLanes(values + a * 4u, 0u, 4u);
+    vec4 vb = LiberaPointSetLanes(values + b * 4u, 0u, 4u);
+    if ((LiberaPointSetWord(header + 11u) & 1u) != 0u)
+    {
+        float u = clamp(location.z, 0.0, 1.0);
+        return va + (vb - va) * u;
+    }
+    vec4 vc = LiberaPointSetLanes(values + c * 4u, 0u, 4u);
+    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
+}
+
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
     if (column <= 5u) return LiberaPointSetReadColumn(location, column);
+    if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
     uint packed = uint(location.x);
@@ -1738,7 +1773,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 10u: return textureLod(_FlowMap10,uv,float(0.0));
         case 11u: return textureLod(_FlowMap11,uv,float(0.0));
         case 12u: return textureLod(_FlowMap12,uv,float(0.0));
-        case 13u: return textureLod(_FlowMap13,uv,float(0.0));
+)LFX"
+R"LFX(        case 13u: return textureLod(_FlowMap13,uv,float(0.0));
         case 14u: return textureLod(_FlowMap14,uv,float(0.0));
         case 15u: return textureLod(_FlowMap15,uv,float(0.0));
         case 16u: return textureLod(_FlowMap16,uv,float(0.0));
@@ -1767,8 +1803,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 39u: return textureLod(_FlowMap39,uv,float(0.0));
         case 40u: return textureLod(_FlowMap40,uv,float(0.0));
         case 41u: return textureLod(_FlowMap41,uv,float(0.0));
-)LFX"
-R"LFX(        case 42u: return textureLod(_FlowMap42,uv,float(0.0));
+        case 42u: return textureLod(_FlowMap42,uv,float(0.0));
         case 43u: return textureLod(_FlowMap43,uv,float(0.0));
         case 44u: return textureLod(_FlowMap44,uv,float(0.0));
         case 45u: return textureLod(_FlowMap45,uv,float(0.0));
@@ -1950,7 +1985,8 @@ uvec4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, vec3 eff
     LiberaSceneHit hit = LiberaGpuSceneDepth(aux, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
-    if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
+)LFX"
+R"LFX(    if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
     return asuint(vec4(hit.surface, 0.0));
 }
 
@@ -1992,8 +2028,7 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
 
 void LiberaGpuRunParticle(uint i, bool tracing)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     if (i >= capacity) return;
     LiberaParticle p = _Particles[i];
     float deltaTime = pc.DeltaTime;

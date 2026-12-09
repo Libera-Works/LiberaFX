@@ -422,7 +422,18 @@ public static class GpuDsl
             }
             if (c.Name == "pointSetRead")
             {
-                // pointSetRead("Normal", location).
+                // pointSetRead("Normal", location), or a user attribute (#107): pointSetRead("Name:Float3", location).
+                var userParts = (c.Parameter ?? "").Split(':');
+                if (userParts.Length == 2 && c.Arguments.Count == 1)
+                {
+                    var typeIndex = GpuPointSets.UserTypeNames.ToList().IndexOf(userParts[1].Trim());
+                    var name = userParts[0].Trim();
+                    if (typeIndex < 0 || name.Length == 0 || GpuPointSets.Attributes.Contains(name))
+                        throw Error("pointSetRead of a user attribute needs \"Name:Float\", \"Name:Float2\", \"Name:Float3\" or \"Name:Float4\".", c.Span, id);
+                    var userLocation = Expression(c.Arguments[0]);
+                    if (userLocation.Type != GpuType.Float4) throw Error("pointSetRead needs a Float4 Location.", c.Span, id, userLocation.Id);
+                    return New(new() { Op = GpuOp.PointSetRead, Type = GpuPointSets.UserType(typeIndex + 1), Inputs = [userLocation.Id], Resource = name }, c.Span);
+                }
                 var attribute = GpuPointSets.Attributes.ToList().IndexOf(c.Parameter ?? "");
                 if (c.Arguments.Count != 1 || attribute < 0)
                     throw Error("pointSetRead needs \"Position\", \"Normal\", \"Tangent\", \"UV0\", \"UV1\", \"Color\", \"Binormal\" or \"Scale\" and one Location.", c.Span, id);
@@ -556,6 +567,7 @@ public static class GpuDsl
                 GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
                 GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
                 GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {args[0]})",
+                GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
                 GpuOp.Add => $"{args[0]} + {args[1]}",

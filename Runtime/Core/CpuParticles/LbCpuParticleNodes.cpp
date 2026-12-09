@@ -619,7 +619,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         point_set::encode(location, call.outputs);
         return Result::Ok;
     }
-    if (operation >= 0x92 && operation <= 0x95) {
+    if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) {
         auto location = point_set::Location{};
         auto status = point_set::decode(call.inputs, location);
         if (status != Result::Ok) return status;
@@ -628,7 +628,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const auto& source = *system.pointSets->sources[location.set];
         if (!source.set) return Result::NotReady;
         const auto column = static_cast<std::uint32_t>(attribute);
-        const auto expected = operation == 0x95 ? 4u : static_cast<std::uint32_t>(operation - 0x90);
+        const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
+        if (point_set::isUserColumn(column)) {
+            // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
+            double lanes[4] = {};
+            if (const auto status = source.set->read(location, column, lanes); status != Result::Ok) return status;
+            std::copy_n(lanes, expected, call.outputs);
+            return Result::Ok;
+        }
         if (source.set->width(column) != expected) return Result::InvalidValueType;
         return source.set->read(location, column, call.outputs);
     }

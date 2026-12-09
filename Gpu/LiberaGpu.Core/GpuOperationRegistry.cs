@@ -171,7 +171,7 @@ public static class GpuOperationRegistry
             TypePolicy.SceneDepth => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
             TypePolicy.SceneCollide => inputs.All(type => type == GpuType.Float3) && result is GpuType.Float or GpuType.Float3,
             TypePolicy.PointSetSample => inputs[0] == GpuType.Float && result == GpuType.Float4,
-            TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
+            TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount => inputs.Count == 0 && result == GpuType.Float,
             TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
                 inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),

@@ -67,7 +67,8 @@ graph or assuming hidden behavior.
   - **Attribute**: **Point Sets**, named point lists (procedural shapes,
     procedural splines, engine meshes, skeletal meshes, engine splines,
     external points) with Position, Normal, Tangent, UV and Color, shown as a
-    card flow; Point Attributes computes Color per point.
+    card flow; Point Attributes computes Color and your own named columns
+    per point.
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
   At the root, these appear as layer container nodes (kinds `FieldLayer`,
@@ -291,6 +292,14 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `octaves` 1..8, `seed`; value 0..1) feed the Render Output's `color`. It
   replaces each point's Color; a Point Set Weight reads the new colours. The
   viewer shows them. Sample: `CpuPointAttributes`.
+- **User attribute columns** (#107): set the Render Output's `pointAttributes`
+  text (`"Glow:Float, Drift:Float3"`, types Float..Float4, max 16, not a
+  built-in name); each adds a pin `attr_<Name>` to wire per point. Read on CPU
+  particles with **Read Point Attribute** (`PointSetReadAttribute`: input
+  `location`, params `attribute` = the name, `type` = Float..Float4, output
+  `value`); on GPU with `pointSetRead("Glow:Float", location)`. Names are
+  shared across the scope's sets (same type everywhere); a set that does not
+  declare one reads 0.
 
 ### Undo, Redo and history
 

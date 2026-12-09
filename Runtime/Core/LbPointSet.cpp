@@ -103,6 +103,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        user_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -182,7 +183,32 @@ auto PointSet::setColors(const float* rgba, std::uint32_t count) noexcept -> Res
 auto PointSet::shareColors(const PointSet& other) noexcept -> bool {
     if (other.geometry_ != geometry_ || !other.colors_) return false;
     colors_ = other.colors_;
+    user_ = other.user_; // the same rule made both (#107)
     return true;
+}
+
+auto PointSet::setUserColumns(std::vector<std::vector<float>> columns) noexcept -> Result {
+    if (columns.size() > kMaxUserColumns) return Result::InvalidArgument;
+    const auto expected = std::size_t{geometry_->points} * 4;
+    for (const auto& column : columns) {
+        if (!column.empty() && column.size() != expected) return Result::InvalidArgument;
+        if (!std::all_of(column.begin(), column.end(), [](float value) { return std::isfinite(value); })) return Result::NonFinite;
+    }
+    try {
+        user_ = std::make_shared<const std::vector<std::vector<float>>>(std::move(columns));
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::shareUserColumns(const PointSet& other) noexcept -> bool {
+    if (other.geometry_ != geometry_ || !other.user_) return false;
+    user_ = other.user_;
+    return true;
+}
+
+auto PointSet::hasUserColumn(std::uint32_t column) const noexcept -> bool {
+    return user_ && column < user_->size() && !(*user_)[column].empty();
 }
 
 auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::uint32_t boneCount,
@@ -291,6 +317,7 @@ auto PointSet::count(Domain domain) const noexcept -> std::uint32_t {
 }
 
 auto PointSet::width(std::uint32_t attribute) const noexcept -> std::uint32_t {
+    if (isUserColumn(attribute)) return 4;
     if (attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return curveAttributeWidth(attribute);
     return attribute < geometry_->columns.size() ? geometry_->columns[attribute].width : 0;
 }
@@ -334,6 +361,7 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
 
 auto PointSet::read(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
     const auto& g = *geometry_;
+    if (output && isUserColumn(attribute)) return readUser(location, attribute - kUserColumnBase, output);
     if (output && attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return readCurve(location, attribute, output);
     if (!output || attribute >= g.columns.size()) return Result::InvalidArgument;
     const auto width = g.columns[attribute].width;
@@ -398,6 +426,30 @@ auto PointSet::read(const Location& location, std::uint32_t attribute, double* o
     return Result::Ok;
 }
 
+// A user column (#107) at a location: 4 lanes, triangles blend their corners and segments their two ends; zeros when
+// the set has no such column or the location is past the end.
+auto PointSet::readUser(const Location& location, std::uint32_t column, double* output) const noexcept -> Result {
+    std::fill_n(output, 4, 0.0);
+    if (!hasUserColumn(column) || location.index >= count(location.domain)) return Result::Ok;
+    const auto& values = (*user_)[column];
+    auto add = [&](std::uint32_t point, double weight) {
+        for (auto lane = 0u; lane < 4; ++lane) output[lane] += weight * values[std::size_t{point} * 4 + lane];
+    };
+    if (location.domain == Domain::Point) { add(location.index, 1); return Result::Ok; }
+    if (!std::isfinite(location.u) || !std::isfinite(location.v)) return Result::NonFinite;
+    const auto& triangle = geometry_->triangles[location.index];
+    if (geometry_->lines || geometry_->curve) {
+        const auto u = std::clamp(double(location.u), 0.0, 1.0);
+        add(triangle[0], 1 - u);
+        add(triangle[1], u);
+        return Result::Ok;
+    }
+    add(triangle[0], 1.0 - location.u - location.v);
+    add(triangle[1], location.u);
+    add(triangle[2], location.v);
+    return Result::Ok;
+}
+
 void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const {
     auto bits = [](float value) { std::uint32_t word; std::memcpy(&word, &value, 4); return word; };
     auto offset = [&] { return static_cast<std::uint32_t>(out.size() - block); };
@@ -418,6 +470,17 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     // Curves keep the lines bit (a segment's u is uniform by length) and add bit 8; see appendGpuCurve.
     header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u) | (g.curve ? 8u : 0u);
     if (g.curve) appendGpuCurve(out, block, header);
+    if (user_ && std::any_of(user_->begin(), user_->end(), [](const auto& column) { return !column.empty(); })) {
+        // #107: a table of kMaxUserColumns offsets (0 = no such column), then the columns, 4 floats a point.
+        header[24] = offset();
+        const auto table = out.size();
+        out.resize(out.size() + kMaxUserColumns);
+        for (auto column = std::size_t{}; column < user_->size(); ++column) {
+            if ((*user_)[column].empty()) continue;
+            out[table + column] = offset();
+            for (const auto value : (*user_)[column]) out.push_back(bits(value));
+        }
+    }
     if (weights_ && weights_->points > 0) {
         header[16] = offset();
         for (const auto end : weights_->pointEnd) out.push_back(bits(static_cast<float>(end)));

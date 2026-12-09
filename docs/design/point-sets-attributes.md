@@ -39,7 +39,8 @@ Where the plan below and the code differ, the code is:
 
 - **Domains:** `Point` and `Primitive` only (`Domain` in `Runtime/include/liberafx/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
 - **Sources:** Procedural Model, Engine Mesh, Skeletal Mesh (skinned on CPU and GPU, morphs), particle systems, Topology, Procedural Spline, Engine Spline and External Points, read by CPU and GPU particles in Unreal, Unity and Godot.
-- **Point Attributes (#106):** the compiler turns a set's point attributes into the Render Graph **Color** of the particles born on them. A general mechanism that carries any named, typed attribute column to particles does not exist yet; it is tracked as future work.
+- **Point Attributes (#106):** the compiler turns a set's point attributes into the Render Graph **Color** of the particles born on them.
+- **User attribute columns (#107):** a Point Attributes card also declares named, typed columns; particles read them by name with **Read Point Attribute**. See [User attribute columns](#user-attribute-columns-107).
 
 ## Data model (Core)
 
@@ -62,6 +63,19 @@ A named, immutable-per-revision table owned by an effect instance:
 | rate | **Static** (baked, never changes), **Dynamic** (recomputed from Static data plus per-frame inputs such as bone matrices), **Animated** (read from the engine every frame; GPU only) |
 
 Built-in names: `Position`, `Normal`, `Tangent`, `UV0`, `UV1`, `Color`, `BoneIndices`, `BoneWeights`, `RestPosition`, `Id`. User attributes take any other name.
+
+### User attribute columns (#107)
+
+A Point Attributes card declares its own columns on its Render Output, in the text parameter **Point attributes** (`pointAttributes`): `Name:Type, …`, types `Float`, `Float2`, `Float3`, `Float4` (a missing type is `Float`). Each declaration adds a Render Output pin `attr_<Name>` of that type; the card's value graph computes it per point, together with Color.
+
+- **Names:** a letter or `_`, then letters, digits and `_` (up to 64); not a built-in name; at most 16 a card.
+- **Scope numbering:** the compiler gathers the columns of every Point Attributes card in the scope (Attribute Graph order of first declaration). User column k is runtime attribute **8 + k** (0–5 are the built-in columns, 6 Binormal, 7 Scale). The same name must have the same type on every card that declares it. A set whose card does not declare a column reads zeros from it, so one reader works across sets.
+- **Storage:** 4 floats a point for every user column, whatever its width. Points read their value; triangles blend their corners by barycentrics; segments and curves blend their two ends by u. A new mesh (`configure`) clears them; copies share them with the colours (`shareColors`).
+- **LFPA rule:** after the Render Graph program comes the column table: `u8 count`, then per column `u8 scope index, u8 width, u32 output offset`. Core runs the program once per point and writes Color and each column.
+- **Readers:**
+  - **CPU:** `PointSetReadAttribute` (Attribute name, Type) lowers to `CpuParticlePointSetRuntimeRead1..4` (ops 0x9a, 0x92–0x94 by width) with the attribute number.
+  - **GPU:** `PointSetRead` with `Resource` = the name and the declared type. `GpuPointSetBinding` sets `ComponentIndex` = 8 + k for the scope; an unbound read gets column `0xffff` and reads zeros. DSL: `pointSetRead("Glow:Float", location)`.
+- **GPU block:** header word 24 is the offset of a 16-word table (one offset per user column, 0 = absent); word 25 is reserved. `LiberaPointSetReadUser` in `PointSet.lsl` reads it.
 
 ### Location
 
@@ -158,7 +172,7 @@ Offsets are relative to the block. Surface sampling binary-searches the running 
    - **Editor preview:** `asset_mesh {path}` → `asset_result` with operation `mesh`: `axes` and `unitsPerMetre` (the engine's coordinate basis), `sourceTriangles`, and base64 `positions` and `normals` (float32 xyz) and `indices` (uint32). At most 16384 vertices and 16384 triangles; a larger mesh sends every k-th triangle. The editor converts the mesh to effect space and caches it (`EngineMeshPreviews`). The Point Set viewer shows it, and the editor's native preview hosts supply it.
 5. **Skeletal meshes (GPU):** baked weights and rest pose, per-frame bone matrices, GPU skinning of sampled locations; groups from bones; morph deltas. Done, with bone groups (Point Set Weight, above) and morphs:
    - **Skeletal Mesh** (`PointSetSkeletalMesh`, table source kind 4): an engine mesh identity whose set is skinned. The engine gives the reference pose (`setPointSetMesh`), then four bone indices and weights per vertex once (`setPointSetMeshSkin`), then the pose before every step (`setPointSetMeshPose`: one row-major 3x4 matrix per bone, reference pose to current pose, in host space, converted by the coordinate basis). `pointSetSkinnedMeshIdentities()` lists the identities that are skeletal. The C ABI is `…_point_set_skinned_mesh_identities`, `…_set_point_set_mesh_skin` and `…_set_point_set_mesh_pose`.
-   - **Skinning at read:** `PointSet` shares its geometry between copies, so a new pose costs one copy of the matrices. `read` skins each corner it touches: Position as a point; Normal and Tangent as directions. Sampling by area uses the reference pose. The GPU block has 24 header words per set (12 bones, 13 weights, 14 pose, 15 bone count; flags bit 2 = skinned; 16/17 point weights; 18 morph deltas, 19 morph count, 20 morph weights; 21–23 curves, see `spline-point-sets.md`). `PointSet.lsl` skins the same way. A pose-only change rewrites just the pose words (`patchGpuPoses`). CPU particles read skinned sets too: skinning happens per sample, so it costs no more than on the GPU.
+   - **Skinning at read:** `PointSet` shares its geometry between copies, so a new pose costs one copy of the matrices. `read` skins each corner it touches: Position as a point; Normal and Tangent as directions. Sampling by area uses the reference pose. The GPU block has 26 header words per set (12 bones, 13 weights, 14 pose, 15 bone count; flags bit 2 = skinned; 16/17 point weights; 18 morph deltas, 19 morph count, 20 morph weights; 21–23 curves, see `spline-point-sets.md`; 24 user column table, 25 reserved, #107). `PointSet.lsl` skins the same way. A pose-only change rewrites just the pose words (`patchGpuPoses`). CPU particles read skinned sets too: skinning happens per sample, so it costs no more than on the GPU.
    - **Unreal:** a skinned mesh component on the owner with that mesh (or the only one). Poseable Mesh works too. In the editor the component bakes LOD 0 of the imported model (soft vertices, section bone maps remapped to the reference skeleton, the four strongest influences) into `PointSetMeshBakes`. Each pose is `inverse reference * component-space transform`.
    - **Unity:** a Skinned Mesh Renderer with that mesh, on the effect's object or a child. `mesh.boneWeights` are baked onto the binding asset when the mesh is not readable. Each pose is `renderer.worldToLocal * bone.localToWorld * bindpose`.
    - **Godot:** the MeshInstance3D showing the bound mesh with a skeleton (`ARRAY_BONES` and `ARRAY_WEIGHTS`, first four). Each pose is `instance⁻¹ * skeleton * bone global pose * skin bind pose`.

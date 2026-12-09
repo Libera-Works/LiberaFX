@@ -80,6 +80,52 @@ internal static partial class PointSetCompilationTests
         };
         Expect(() => PointSetTable.Extract(graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = doubled } : node).ToArray() }),
             "one Point Attributes card");
-        Console.WriteLine("Point Attributes: rule compiled, editor preview, native particles coloured by their points, one card a Point Set passed.");
+        UserColumns(graph);
+        Console.WriteLine("Point Attributes: rule compiled, editor preview, native particles coloured by their points, one card a Point Set, user attribute columns passed.");
+    }
+
+    // #107: the card declares "Glow:Float" on its Render Output; the noise feeds the new attr_Glow pin. The scope gets
+    // the column (runtime attribute 8), the LFPA rule ends with its column table, and the native host loads it.
+    private static void UserColumns(GraphSnapshot graph)
+    {
+        Require(PointAttributeColumns.Parse("Glow:Float, Tint:Float3; Mask") is [{ Name: "Glow", Width: 1 }, { Name: "Tint", Width: 3 }, { Name: "Mask", Width: 1 }],
+            "Declarations parse names and types (a missing type is Float).");
+        foreach (var (bad, message) in new[] { ("Color:Float", "built-in"), ("Glow, Glow", "twice"), ("Glow:Int", "not Float"), ("1st", "must start") })
+            Expect(() => PointAttributeColumns.Parse(bad), message);
+        Expect(() => PointAttributeColumns.Parse(string.Join(",", Enumerable.Range(0, 17).Select(i => $"A{i}"))), "at most 16");
+
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var card = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind);
+        var value = card.ChildGraph!;
+        var output = value.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var noise = value.Nodes.Single(node => node.Kind.Value == PointAttributeCompilation.NoiseKind);
+        var declared = output with
+        {
+            Parameters = [.. (output.Parameters ?? []).Where(p => p.Id != PointAttributeColumns.Parameter),
+                new NodeParameterSnapshot(PointAttributeColumns.Parameter, "string", System.Text.Json.JsonSerializer.SerializeToElement("Glow:Float"))]
+        };
+        var pins = RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, declared.Parameters);
+        Require(pins.InputPorts.Any(port => port.Id == "attr_Glow" && port.PortType == "Float"), "The Render Output grows an attr_Glow pin.");
+        var newValue = value with
+        {
+            Nodes = value.Nodes.Select(node => node.Id == output.Id ? declared : node).ToArray(),
+            Connections = [.. value.Connections, new(noise.Id, output.Id, "attr_Glow", "r")]
+        };
+        var newLayer = layer.ChildGraph with { Nodes = layer.ChildGraph.Nodes.Select(node => node.Id == card.Id ? card with { ChildGraph = newValue } : node).ToArray() };
+        var withColumn = graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = newLayer } : node).ToArray() };
+
+        var table = PointSetTable.Extract(withColumn);
+        Require(table.Columns is [{ Name: "Glow", Width: 1 }] && table.ColumnAttribute("Glow", "test") == PointAttributeColumns.FirstColumn,
+            "The scope has the Glow column as runtime attribute 8.");
+        Expect(() => table.ColumnAttribute("Missing", "test"), "Missing");
+        var rule = table.Find(ParticleSamples.PointAttributesPointSet)!.AttributeRule!;
+        Require(rule[^7] == 1 && rule[^6] == 0 && rule[^5] == 1, "The LFPA rule ends with one column: scope index 0, one lane.");
+
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(withColumn));
+        Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        try { Check(Export<Advance>("libera_spawnable_host_advance")(host, .1, .1)); }
+        finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
     }
 }

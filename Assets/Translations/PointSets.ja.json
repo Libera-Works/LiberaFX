@@ -120,5 +120,10 @@
   "PointSet.Noise.Value": "値（0〜1）",
   "PointSet.Noise.Frequency": "Frequency（1 m あたり）",
   "PointSet.Noise.Octaves": "Octaves（1〜8）",
-  "PointSet.Noise.Seed": "Seed"
+  "PointSet.Noise.Seed": "Seed",
+  "PointSet.Node.ReadAttribute": "Read Point Attribute",
+  "PointSet.Help.ReadAttribute": "Location にある Point Set の、自分で作ったアトリビュートを名前で読みます。Point Attributes カードでアトリビュートを宣言し（描画出力の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。そのアトリビュートを宣言していない Point Set では 0 になります。",
+  "PointSet.Value": "値",
+  "PointSet.AttributeName": "アトリビュート",
+  "PointSet.AttributeType": "型"
 }

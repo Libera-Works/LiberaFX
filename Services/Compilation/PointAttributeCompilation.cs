@@ -31,10 +31,18 @@ public static class PointAttributeCompilation
     private enum SlotKind : byte { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5 }
     private readonly record struct Slot(SlotKind Kind, byte Octaves, uint Seed, double Frequency);
 
-    public static byte[] Compile(GraphNodeSnapshot owner)
+    // A card compiled on its own (the Point Set viewer's preview) numbers its columns from 0.
+    public static byte[] Compile(GraphNodeSnapshot owner) => Compile(owner, PointAttributeColumns.Of(owner));
+
+    /// <summary>
+    /// Compiles a card. <paramref name="scope"/> is the scope's user column list (PointSetTable.Columns): each column
+    /// this card declares is written with its scope number, so every set of the scope agrees on the numbering.
+    /// </summary>
+    public static byte[] Compile(GraphNodeSnapshot owner, IReadOnlyList<PointAttributeColumns.Column> scope)
     {
         var (rule, slots) = Rewrite(owner);
         var program = RenderGraphCompilation.Compile(rule);
+        var declared = PointAttributeColumns.Of(owner);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -51,6 +59,18 @@ public static class PointAttributeCompilation
             }
             writer.Write(program.Binary.Length);
             writer.Write(program.Binary);
+            // #107 user columns: u8 count, then per column u8 scope column, u8 width (1..4), u32 offset of its
+            // value in the program's output row.
+            writer.Write((byte)declared.Count);
+            foreach (var column in declared)
+            {
+                var index = scope.ToList().FindIndex(item => item.Name == column.Name);
+                if (index < 0) throw new InvalidDataException($"Attribute '{column.Name}' is missing from the scope's column list.");
+                var binding = program.Outputs.Single(output => output.Id == column.PinId);
+                writer.Write((byte)index);
+                writer.Write((byte)column.Width);
+                writer.Write((uint)binding.Offset);
+            }
         }
         return stream.ToArray();
     }

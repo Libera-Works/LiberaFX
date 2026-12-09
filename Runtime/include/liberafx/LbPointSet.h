@@ -48,7 +48,9 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 //     bone 2 | bone 3 << 16), 13 skin weights (4 floats a point), 14 pose (12 floats a bone: a row-major 3x4
 //     matrix), 15 bone count, 16 point weight table (running weight per point, float; 0 = uniform), 17 total
 //     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
-//     19 morph count, 20 morph weights (a float a morph). Offsets are relative to the block; floats are bits.
+//     19 morph count, 20 morph weights (a float a morph), 21-23 curves (LbPointSetCurve.cpp), 24 user column table
+//     (#107; 0 = none): kMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
+//     not have it, 25 reserved (0) for later extensions. Offsets are relative to the block; floats are bits.
 // Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
 // Weighted (#103 Point Set Weight): words 9 and 10 hold the running area * weight table and its total instead of
 // the plain areas, and words 16 and 17 the running point weights, so surface and vertex picks favour heavy elements.
@@ -57,7 +59,13 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 // Skinned (#103 phase 5, skeletal meshes): Position, Normal and Tangent are the rest pose; every read skins each
 // corner it touches with its four bones (sum of weight * pose matrix), so a sample follows the animation. Areas,
 // and so the triangle picked by area, stay those of the rest pose.
-inline constexpr std::uint32_t kGpuSetWords = 24, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
+inline constexpr std::uint32_t kGpuSetWords = 26, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
+// #107 user attribute columns: runtime attribute kUserColumnBase + k is user column k of the scope (numbered by the
+// compiler), stored as 4 floats a point (narrower types leave the extra lanes 0). A set without column k reads zeros.
+inline constexpr std::uint32_t kUserColumnBase = 8, kMaxUserColumns = 16;
+inline constexpr bool isUserColumn(std::uint32_t attribute) noexcept {
+    return attribute >= kUserColumnBase && attribute < kUserColumnBase + kMaxUserColumns;
+}
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
@@ -142,6 +150,11 @@ public:
     Result setColors(const float* rgba, std::uint32_t count) noexcept;
     bool shareColors(const PointSet& other) noexcept;
     bool recolored() const noexcept { return colors_ != nullptr; }
+    // #107 Point Attributes user columns: entry k is empty (the set has no column k) or 4 floats a point. Kept until
+    // the next configure; a new pose keeps them through shareUserColumns.
+    Result setUserColumns(std::vector<std::vector<float>> columns) noexcept;
+    bool shareUserColumns(const PointSet& other) noexcept;
+    bool hasUserColumn(std::uint32_t column) const noexcept;
 
     // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
     // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead.
@@ -164,6 +177,7 @@ public:
 private:
     // The CurveAttribute values at a location of a curve set (LbPointSetCurve.cpp).
     Result readCurve(const Location& location, std::uint32_t attribute, double* output) const noexcept;
+    Result readUser(const Location& location, std::uint32_t column, double* output) const noexcept;
     // Curve words 21-23 (LbPointSetCurve.cpp): type | closed << 8, the segment table, the knot table.
     void appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
     struct Column { std::uint32_t width = 0; std::vector<float> values; };
@@ -189,6 +203,7 @@ private:
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
+    std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph

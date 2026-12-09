@@ -304,6 +304,23 @@ public sealed partial class GraphWorkspaceViewModel
         return list;
     }
 
+    /// <summary>#107 user attribute columns the Point Attributes cards declare (invalid declarations are skipped).</summary>
+    public IReadOnlyList<PointAttributeColumns.Column> PointAttributeColumnList()
+    {
+        var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        var columns = new List<PointAttributeColumns.Column>();
+        foreach (var card in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.AttributesKind))
+        {
+            IReadOnlyList<PointAttributeColumns.Column> declared;
+            try { declared = PointAttributeColumns.Of(card); }
+            catch (InvalidDataException) { continue; }
+            foreach (var column in declared)
+                if (columns.All(known => known.Name != column.Name)) columns.Add(column);
+        }
+        return columns;
+    }
+
     public IReadOnlyList<string> PointSetNames() =>
         LiberaFx.Services.Compilation.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 

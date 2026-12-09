@@ -407,6 +407,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x98, 0, true, {1, 4}, false);
     // #105 Curve Location {set, value, mode, duration}.
     add(0x99, 4, false, {1, 1, 1, 1}, false);
+    // #107 Read1 {location, attribute}: a Float user column.
+    add(0x9a, 1, false, {4, 1}, false);
     add(0x5c, 4, false, {}, false);
     add(0x5d, 4, false, {}, false);
     add(0x5e, 4, false, {}, false);

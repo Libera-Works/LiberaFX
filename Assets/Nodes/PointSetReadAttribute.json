@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000a5",
+  "namespace": "LiberaFx",
+  "kind": "PointSetReadAttribute",
+  "name": "Read Point Attribute",
+  "displayNameKey": "PointSet.Node.ReadAttribute",
+  "descriptionKey": "PointSet.Help.ReadAttribute",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "location",
+      "name": "Location",
+      "portType": "Location",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Location"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "FloatX4",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Value"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "attribute",
+      "name": "Attribute",
+      "displayNameKey": "PointSet.AttributeName",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "type",
+      "name": "Type",
+      "displayNameKey": "PointSet.AttributeType",
+      "type": "string",
+      "defaultValue": "Float",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "Float", "name": "Float" },
+          { "value": "Float2", "name": "Float2" },
+          { "value": "Float3", "name": "Float3" },
+          { "value": "Float4", "name": "Float4" }
+        ]
+      }
+    }
+  ]
+}

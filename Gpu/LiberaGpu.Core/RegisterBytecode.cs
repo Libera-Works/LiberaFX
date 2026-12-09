@@ -187,7 +187,8 @@ public sealed class CompiledRegisterKernel
             if (n.Op == GpuOp.SampleFlowMap)
                 integer = (uint)resources[(int)aux].FlowMap!.Encoding;
             if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
-            if (GpuPointSets.IsPointSetOp(n.Op)) integer = (uint)n.ComponentIndex!.Value;
+            // An unbound user attribute (#107) gets a column no set has, so it reads zeros.
+            if (GpuPointSets.IsPointSetOp(n.Op)) integer = n.ComponentIndex is { } component ? (uint)component : 0xffffu;
             if (n.Op == GpuOp.PointSetSample) floats[0] = n.Value.Count > 0 ? (float)n.Value[0] : 0f;
             if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
             {

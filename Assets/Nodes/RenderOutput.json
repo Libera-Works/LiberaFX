@@ -8,6 +8,7 @@
   "inputPorts": [],
   "outputPorts": [],
   "parameters": [
-    { "id": "rendererType", "name": "Renderer type", "type": "string", "defaultValue": "", "hidden": true }
+    { "id": "rendererType", "name": "Renderer type", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "pointAttributes", "name": "Point attributes", "displayNameKey": "RenderGraph.PointAttributes", "type": "string", "defaultValue": "" }
   ]
 }

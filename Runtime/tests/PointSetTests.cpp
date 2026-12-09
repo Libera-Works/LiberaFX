@@ -336,4 +336,38 @@ int main() {
         assert(later.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 11 && p[1] == 2);
         assert(later.configure(view(quad, {0, 1, 2})) == Result::Ok && later.morphCount() == 0); // a new mesh clears the morphs
     }
+    {
+        // #107 user columns: 4 floats a point; points read their value, triangles blend corners, a missing column
+        // reads zeros, a copy keeps them through shareColors, a new mesh clears them, and the GPU table finds them.
+        auto tri = std::vector<LiberaProceduralModelVertex>(3);
+        tri[1].position[0] = 1;
+        tri[2].position[1] = 1;
+        PointSet user;
+        assert(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
+        assert(user.width(kUserColumnBase) == 4 && isUserColumn(kUserColumnBase + 15) && !isUserColumn(kUserColumnBase + 16));
+        std::vector<std::vector<float>> columns(3);
+        columns[2] = {1, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0};
+        assert(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
+        assert(user.setUserColumns(columns) == Result::Ok && user.hasUserColumn(2) && !user.hasUserColumn(0));
+        double lanes[4] = {9, 9, 9, 9};
+        assert(user.read({0, Domain::Point, 1, 0, 0}, kUserColumnBase + 2, lanes) == Result::Ok && lanes[0] == 3 && lanes[3] == 0);
+        assert(user.read({0, Domain::Primitive, 0, .5f, .25f}, kUserColumnBase + 2, lanes) == Result::Ok &&
+            std::abs(lanes[0] - (1 * .25 + 3 * .5 + 5 * .25)) < 1e-6);
+        assert(user.read({0, Domain::Point, 1, 0, 0}, kUserColumnBase + 0, lanes) == Result::Ok && lanes[0] == 0); // missing
+        const float rgba[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+        assert(user.setColors(rgba, 3) == Result::Ok);
+        auto copy = PointSet{};
+        copy = user;
+        PointSet shared = copy;
+        assert(shared.shareColors(user) && shared.hasUserColumn(2));
+        auto words = std::vector<std::uint32_t>{};
+        const PointSet* sets[] = {&user};
+        const auto block = packGpu(sets, 1, words);
+        const auto* header = &words[block + 1];
+        assert(header[24] != 0 && words[block + header[24]] == 0 && words[block + header[24] + 2] != 0 && header[25] == 0);
+        float third = 0;
+        std::memcpy(&third, &words[block + words[block + header[24] + 2] + 2 * 4], 4);
+        assert(third == 5);
+        assert(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
+    }
 }

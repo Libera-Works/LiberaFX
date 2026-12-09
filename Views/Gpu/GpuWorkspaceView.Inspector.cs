@@ -245,7 +245,27 @@ public partial class GpuWorkspaceView : UserControl
             : new[] { "Vertex", "Surface", "Curve", "Sweep", "Uniform" }.Select(pick => LocalizationService.Shared.Get("PointSet.Domain." + pick)).ToArray();
         var pickCount = pointSetPicks.Length - 1;
         var pointSetPickBox = new ComboBox { ItemsSource = pointSetPicks, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 1, 0, pickCount), IsEnabled = !vm.Graph.IsReadOnly };
-        var pointSetAttributeBox = new ComboBox { ItemsSource = GpuPointSets.Attributes, SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1), IsEnabled = !vm.Graph.IsReadOnly };
+        // The built-in attributes, then the user attributes (#107) the Point Attributes cards declare.
+        var userColumns = vm.Graph.PointAttributeColumnList();
+        var attributeItems = GpuPointSets.Attributes.Concat(userColumns.Select(column => $"{column.Name} ({column.Type})")).ToArray();
+        var attributeIndex = GpuPointSets.IsUserRead(n)
+            ? Math.Max(0, userColumns.ToList().FindIndex(column => column.Name == n.Resource)) + GpuPointSets.Attributes.Count
+            : Math.Clamp(n.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1);
+        if (GpuPointSets.IsUserRead(n) && userColumns.All(column => column.Name != n.Resource))
+        {
+            // A name no card declares any more stays selectable, so the node keeps it until the user picks another.
+            attributeItems = [.. attributeItems, $"{n.Resource} ({GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]})"];
+            attributeIndex = attributeItems.Length - 1;
+        }
+        var pointSetAttributeBox = new ComboBox { ItemsSource = attributeItems, SelectedIndex = attributeIndex, IsEnabled = !vm.Graph.IsReadOnly };
+        // Selected user column (name, type) or null for a built-in attribute.
+        (string Name, GpuType Type)? SelectedUserAttribute()
+        {
+            var index = pointSetAttributeBox.SelectedIndex - GpuPointSets.Attributes.Count;
+            if (index < 0) return null;
+            if (index < userColumns.Count) return (userColumns[index].Name, GpuPointSets.UserType(userColumns[index].Width));
+            return GpuPointSets.IsUserRead(n) ? (n.Resource!, n.Type) : null;
+        }
         var pointSetPick = n.ComponentIndex ?? 1;
         var pointSetStreamBox = new NumericUpDown { Minimum = 0, Maximum = 1000, Increment = 1, FormatString = "0",
             Value = (decimal)(n.Value.Count == 1 && pointSetPick <= 1 ? n.Value[0] : 0), IsEnabled = !vm.Graph.IsReadOnly };
@@ -371,12 +391,13 @@ public partial class GpuWorkspaceView : UserControl
                 : n.Op == GpuOp.SceneCollide && collideOutputBox.SelectedItem is string collideOutput
                     ? GpuSceneDepth.CollideOutputs[collideOutput]
                 : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, pickCount)
-                : n.Op == GpuOp.PointSetRead ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : n.ComponentIndex;
+                : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute() is null ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : null
+                : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
                 : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.SceneCollide ? GpuSceneDepth.Type(n.Op, nextSelector ?? 0)
-                : n.Op == GpuOp.PointSetRead ? GpuPointSets.AttributeType(nextSelector ?? 0)
+                : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Type ?? GpuPointSets.AttributeType(nextSelector ?? 0)
                 : n.Op == GpuOp.PointSetSample ? GpuType.Float4
                 : n.Op == GpuOp.PointSetCount ? GpuType.Float
                 : n.Op == GpuOp.FieldInside ? GpuType.Bool
@@ -401,7 +422,9 @@ public partial class GpuWorkspaceView : UserControl
                 Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string
                     : n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource
                     : n.Op == GpuOp.SceneCollide ? collideFieldBox.SelectedItem as string ?? n.Resource
-                    : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? pointSetBox.SelectedItem as string ?? n.Resource : nextField ?? n.Resource,
+                    : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? pointSetBox.SelectedItem as string ?? n.Resource
+                    : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Name
+                    : nextField ?? n.Resource,
                 SourceSpan = null
             };
             if (updated != n)

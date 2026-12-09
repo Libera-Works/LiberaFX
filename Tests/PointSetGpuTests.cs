@@ -31,6 +31,15 @@ internal static class PointSetGpuTests
             printed.Contains("pointSetRead(\"Normal\", ", StringComparison.Ordinal) &&
             printed.Contains("pointSetCount(\"Sphere:triangles\")", StringComparison.Ordinal), "The Point Set calls print back:\n" + printed);
         Expect(() => GpuDsl.Compile("@Position = pointSetRead(\"Speed\", float4(0, 0, 0, 0));", "spawn", KernelStage.Spawn), "pointSetRead needs");
+        // #107 user attributes: pointSetRead("Name:Type", …) by name; unbound it reads zeros (no column), bound it takes 8 + k.
+        var user = GpuDsl.Compile("@Velocity = float3(pointSetRead(\"Glow:Float\", float4(0, 0, 0, 0)), 0, 0);", "spawn", KernelStage.Spawn)
+            .Nodes.Single(node => node.Op == GpuOp.PointSetRead);
+        Require(user.Resource == "Glow" && user.Type == GpuType.Float && user.ComponentIndex is null && GpuPointSets.IsUserRead(user),
+            "pointSetRead(\"Glow:Float\") reads a user attribute by name.");
+        Require(GpuDsl.Emit(new KernelGraph { Id = "spawn", Stage = KernelStage.Spawn, Nodes = [new() { Id = "l", Op = GpuOp.Constant, Type = GpuType.Float4, Value = [0, 0, 0, 0] }, user with { Inputs = ["l"] }] })
+            .Text.Contains("pointSetRead(\"Glow:Float\", ", StringComparison.Ordinal), "A user attribute read prints back.");
+        Expect(() => GpuDsl.Compile("@Position = pointSetRead(\"Normal:Float3\", float4(0, 0, 0, 0));", "spawn", KernelStage.Spawn), "user attribute");
+        Expect(() => GpuDsl.Compile("@Position = pointSetRead(\"Glow:Int\", float4(0, 0, 0, 0));", "spawn", KernelStage.Spawn), "user attribute");
         // #103 carried colour: a World Field's Color output is the nearest point's colour (Float4, selector 23).
         var carried = GpuDsl.Compile("@Color = worldField(\"Body:color\", @Position);", "update", KernelStage.Update)
             .Nodes.Single(node => node.Op == GpuOp.WorldField);
@@ -433,7 +442,7 @@ internal static class PointSetGpuTests
         private uint Header(uint set)
         {
             var block = words[26];
-            return block == 0 || set >= words[block] ? 0 : block + 1 + set * 24;
+            return block == 0 || set >= words[block] ? 0 : block + 1 + set * 26;
         }
 
         private static uint Hash(uint x)

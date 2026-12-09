@@ -10,6 +10,17 @@ namespace LiberaFx.Services.Gpu;
 // lower to indices; the CPU world packs the sets after the World Fields for upload each frame.
 public static class GpuPointSetBinding
 {
+    // #107: a user attribute read takes its scope column number; its type must match the declaration.
+    private static GpuNode BindAttribute(GraphNodeSnapshot owner, GpuNode read, PointSetTable table)
+    {
+        var name = read.Resource!;
+        var attribute = table.ColumnAttribute(name, owner.Name);
+        var column = table.FindColumn(name)!;
+        if (GpuPointSets.UserWidth(read.Type) != column.Width)
+            throw new InvalidDataException($"'{owner.Name}' reads '{name}' as {GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(read.Type) - 1]}, but it is declared {column.Type}.");
+        return read with { ComponentIndex = attribute };
+    }
+
     // Whether a GPU particle of this scope (not of nested Spawnable Groups) reads a Point Set.
     public static bool Reads(GraphSnapshot scope) => scope.Nodes.Any(node =>
         node.KindDomain == "GpuParticle" ? GpuPointSets.Reads(GpuParticleEditorService.ReadState(node).Program) :
@@ -28,7 +39,14 @@ public static class GpuPointSetBinding
                     if (table.IndexOf(name) < 0)
                         throw new InvalidDataException(
                             $"'{node.Name}' reads Point Set '{name}', which is not in the Attribute Graph. Add a Point Set Output named '{name}'.");
-                var program = state.Program with { PointSets = table.Sets.Select(set => set.Name).ToList() };
+                var program = state.Program with
+                {
+                    PointSets = table.Sets.Select(set => set.Name).ToList(),
+                    Kernels = state.Program.Kernels.Select(kernel => kernel with
+                    {
+                        Nodes = kernel.Nodes.Select(gpu => GpuPointSets.IsUserRead(gpu) ? BindAttribute(node, gpu, table) : gpu).ToList()
+                    }).ToList()
+                };
                 changed = true;
                 return node with
                 {

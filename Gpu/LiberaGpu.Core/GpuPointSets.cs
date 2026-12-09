@@ -23,6 +23,28 @@ public static class GpuPointSets
         _ => GpuType.Float4
     };
 
+    // #107 user attribute columns: a PointSetRead with Resource = the attribute name reads user column k as runtime
+    // attribute FirstUserColumn + k (bound per scope by GpuPointSetBinding; unbound reads zeros). Type: Float..Float4.
+    public const int FirstUserColumn = 8, MaximumUserColumns = 16;
+    public static bool IsUserRead(GpuNode node) => node.Op == GpuOp.PointSetRead && node.Resource is not null;
+    public static bool IsUserType(GpuType type) => type is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
+    public static GpuType UserType(int width) => width switch
+    {
+        1 => GpuType.Float, 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4,
+        _ => throw new ArgumentOutOfRangeException(nameof(width))
+    };
+    public static int UserWidth(GpuType type) => type switch
+    {
+        GpuType.Float => 1, GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+    public static readonly IReadOnlyList<string> UserTypeNames = ["Float", "Float2", "Float3", "Float4"];
+
+    /// <summary>Distinct user attribute names a program reads, in first-use order.</summary>
+    public static IReadOnlyList<string> UsedAttributes(GpuProgram program) =>
+        program.Kernels.SelectMany(kernel => kernel.Nodes).Where(IsUserRead).Select(node => node.Resource!)
+            .Distinct(StringComparer.Ordinal).ToArray();
+
     public static bool IsPointSetOp(GpuOp op) => op is GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount;
 
     /// <summary>Distinct Point Set names a program samples or counts, in first-use order.</summary>
