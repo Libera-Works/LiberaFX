@@ -54,9 +54,17 @@ The runtime merges every Screen card that draws in a view into **one block per v
 reads it after the effects step, alongside the view's camera:
 
 ```
-libera_effect_world_post_process(world, viewName, float out[16], uint32_t* activeCount)
-libera_spawnable_host_post_process(host, viewName, float out[16], uint32_t* activeCount)
+libera_effect_world_post_process(world, const float cameraToWorld[16], float fovY, float aspect,
+                                 float out[16], uint32_t* activeCount)
+libera_spawnable_host_post_process(host, const float cameraToWorld[16], float fovY, float aspect,
+                                   float out[16], uint32_t* activeCount)
 ```
+
+- The view is the camera the engine draws with, passed in the same layout as `libera_render_graph_set_view`
+  (the runtime has no view names; one call per drawing camera). The camera gives the distance falloff, the
+  screen falloff (frustum from `fovY`, `aspect`) and the projected radial blur centre.
+- The Screen card's 16 parameters, weight, falloffs, priority and mode are effect-graph values, evaluated by the
+  host step like the Direct Draw matrix rows; the call only merges them (§3).
 
 - `out` = the 16 parameters of §1.1 after merging (neutral when `activeCount` is 0, so the engine can skip the pass).
 - The block layout is version 1 of the post-process contract; new parameters go after index 15 in a larger block
@@ -89,6 +97,7 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 - [x] Card kinds and outputs: Screen (16 delta parameters, weight, falloffs, priority, mode) and Distortion
   (RG16F UV offsets, additive, normal-map texture through the material).
 - [x] Engine ABI: one merged 16-float block per view per frame; distortion as a renderer target.
+  (Revised 2026-12-10: the view is the engine camera matrix, not a view name.)
 - [x] Combining several effects: priority + Override / Blend, sum or max per parameter, clamped.
 
 ## 5. Later (implementation)
