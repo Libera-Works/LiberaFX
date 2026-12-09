@@ -632,7 +632,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (point_set::isUserColumn(column)) {
             // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
             double lanes[4] = {};
-            if (const auto status = source.set->read(location, column, lanes); status != Result::Ok) return status;
+            if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
             std::copy_n(lanes, expected, call.outputs);
             return Result::Ok;
         }

@@ -785,9 +785,9 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     if (!LiberaReadGpuFieldSource(root, newFieldSource, error)) return false;
     FLiberaGpuConstraints newConstraints;
     {
-        auto stride = double{};
-        (*metadata)->TryGetNumberField(TEXT("customFloatStride"), stride);
-        if (!LiberaReadGpuConstraints(*metadata, FMath::IsFinite(stride) && stride > 0 && stride < MAX_uint32 ? uint32(stride) : 0u,
+        auto constraintStride = double{};
+        (*metadata)->TryGetNumberField(TEXT("customFloatStride"), constraintStride);
+        if (!LiberaReadGpuConstraints(*metadata, FMath::IsFinite(constraintStride) && constraintStride > 0 && constraintStride < MAX_uint32 ? uint32(constraintStride) : 0u,
             newConstraints, error)) return false;
     }
     Capacity = newCapacity;
