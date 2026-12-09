@@ -16,8 +16,6 @@ namespace LiberaFx.Unity
         private readonly int[] tintPropertyIds;
         private readonly int[] materialParameterPropertyIds;
         private readonly int[] texturePropertyIds;
-        private readonly int atlasPropertyId = Shader.PropertyToID("_AtlasRect");
-        private Mesh ownedMesh;
         private Vector3 localPosition;
         private Vector3 localScale = Vector3.one;
         private Quaternion localRotation = Quaternion.identity;
@@ -71,23 +69,15 @@ namespace LiberaFx.Unity
             var instance = new LiberaFxDirectRenderNodeInstance(prepared, parent, statistics);
             try
             {
-                var mesh = prepared.mesh;
-                if (prepared.isSprite)
-                {
-                    instance.ownedMesh = CreateQuad();
-                    mesh = instance.ownedMesh;
-                }
                 for (var slot = 0; slot < instance.submissions.Length; slot++)
                 {
                     var submission = new LiberaFxRenderSubmission(instance.propertyStates[slot], statistics)
                     {
                         owner = parent,
-                        useMeshRendererLighting = true,
-                        drawOrder = prepared.spriteAnimation?.version == 2
-                            ? prepared.spriteAnimation.drawOrder : (int?)null
+                        useMeshRendererLighting = true
                     };
                     instance.submissions[slot] = submission;
-                    submission.Configure(mesh, prepared.materials[slot], slot,
+                    submission.Configure(prepared.mesh, prepared.materials[slot], slot,
                         parent.gameObject.layer, statistics);
                 }
                 instance.SetStaticTextures();
@@ -95,13 +85,7 @@ namespace LiberaFx.Unity
                 {
                     var texture = generatedTexture?.Invoke(binding.producerNodeId, binding.outputId);
                     if (!texture) throw new InvalidOperationException("Generated material texture is unavailable.");
-                    var state = instance.propertyStates[binding.slot];
-                    state.SetTexture(Shader.PropertyToID(binding.name), texture);
-                    if (binding.mainTexture)
-                    {
-                        state.SetFloat(Shader.PropertyToID("_LiberaGeneratedPremultiplied"), binding.outputId == "DyeOutput" ? 1 : 0);
-                        state.SetFloat(Shader.PropertyToID("_LiberaGeneratedFields"), binding.outputId == "FieldOutput" ? 1 : 0);
-                    }
+                    instance.propertyStates[binding.slot].SetTexture(Shader.PropertyToID(binding.name), texture);
                 }
                 return instance;
             }
@@ -130,16 +114,13 @@ namespace LiberaFx.Unity
             var position = Value("position");
             var rotation = Value("rotation");
             var scale = Value("scale");
-            if (definition.spriteAnimation?.version != 2)
-            {
-                localPosition = new Vector3(position.x, position.y, position.z);
-                localScale = new Vector3(scale.x, scale.y, scale.z);
-                localRotation = definition.worldRotation
-                    ? Quaternion.AngleAxis(rotation.z, Vector3.forward) *
-                      Quaternion.AngleAxis(-rotation.y, Vector3.up) *
-                      Quaternion.AngleAxis(-rotation.x, Vector3.right)
-                    : Quaternion.Euler(rotation.x, rotation.y, rotation.z);
-            }
+            localPosition = new Vector3(position.x, position.y, position.z);
+            localScale = new Vector3(scale.x, scale.y, scale.z);
+            localRotation = definition.worldRotation
+                ? Quaternion.AngleAxis(rotation.z, Vector3.forward) *
+                  Quaternion.AngleAxis(-rotation.y, Vector3.up) *
+                  Quaternion.AngleAxis(-rotation.x, Vector3.right)
+                : Quaternion.Euler(rotation.x, rotation.y, rotation.z);
 
             var tint = Value("tint");
             for (var slot = 0; slot < propertyStates.Length; slot++)
@@ -165,10 +146,6 @@ namespace LiberaFx.Unity
                 }
             }
 
-            if (definition.isSprite)
-            {
-                UpdateSprite(localTime);
-            }
             worldMatrix = BuildWorldMatrix();
             for (var index = 0; index < submissions.Length; index++)
             {
@@ -176,68 +153,6 @@ namespace LiberaFx.Unity
                 submissions[index].SetMatrix(worldMatrix);
                 submissions[index].enabled = true;
             }
-        }
-
-        private void UpdateSprite(double localTime)
-        {
-            var frame = Value("frame").x;
-            var playing = StaticValue("playing") >= 0.5;
-            AtlasFrame atlas;
-            NativeResult result;
-            if (definition.spriteAnimation is { } animation)
-            {
-                uint sequenceFrame;
-                if (animation.version == 2)
-                {
-                    result = NativeInstance.SampleSpriteComposition(localTime, animation.fps,
-                        animation.durationFrames, animation.loop, definition.spriteDurations,
-                        definition.spriteKeys, out sequenceFrame, out var pose);
-                    if (result != NativeResult.Ok || sequenceFrame >= animation.frames.Length)
-                    {
-                        throw new InvalidOperationException("Layered sprite sampling failed: " + result);
-                    }
-                    var selected = animation.cells[animation.frames[sequenceFrame].cellIndex];
-                    localPosition = new Vector3((float)pose.x, (float)pose.y, 0);
-                    localRotation = Quaternion.AngleAxis((float)pose.rotation, Vector3.forward);
-                    localScale = new Vector3((float)(pose.sx * selected.width),
-                        (float)(pose.sy * selected.height), 1);
-                }
-                else
-                {
-                    if (definition.frameConnected && frame < 0)
-                    {
-                        throw new InvalidOperationException(
-                            "Connected Sprite Frame input must be a non-negative sequence index.");
-                    }
-                    result = NativeInstance.SampleSpriteSequence(frame, localTime, animation.fps,
-                        definition.spriteDurations, (uint)animation.startFrame,
-                        (uint)animation.endFrame, animation.loop, playing, out sequenceFrame);
-                    if (result != NativeResult.Ok || sequenceFrame >= animation.frames.Length)
-                    {
-                        throw new InvalidOperationException("Sprite sequence sampling failed: " + result);
-                    }
-                }
-                var cell = animation.cells[animation.frames[sequenceFrame].cellIndex];
-                result = NativeInstance.SampleRect(sequenceFrame, (float)cell.u, (float)cell.v,
-                    (float)cell.uvWidth, (float)cell.uvHeight, out atlas);
-            }
-            else
-            {
-                var columns = (uint)StaticValue("columns");
-                var rows = (uint)StaticValue("rows");
-                var framesPerSecond = StaticValue("fps");
-                if (frame == -1 && !definition.frameConnected)
-                {
-                    frame = playing ? (float)Math.Floor(localTime * framesPerSecond) : 0;
-                }
-                result = NativeInstance.SampleAtlas(frame, columns, rows, out atlas);
-            }
-            if (result != NativeResult.Ok)
-            {
-                throw new InvalidOperationException("Sprite atlas sampling failed: " + result);
-            }
-            propertyStates[0].SetVector(atlasPropertyId,
-                new Vector4(atlas.U, 1 - atlas.V - atlas.Height, atlas.Width, atlas.Height));
         }
 
         private Matrix4x4 BuildWorldMatrix()
@@ -262,10 +177,6 @@ namespace LiberaFx.Unity
             {
                 var texture = definition.textures[index];
                 propertyStates[texture.slot].SetTexture(texturePropertyIds[index], texture.texture);
-            }
-            if (definition.isSprite)
-            {
-                propertyStates[0].SetTexture(Shader.PropertyToID("_MainTex"), definition.texture);
             }
         }
 
@@ -317,15 +228,6 @@ namespace LiberaFx.Unity
             return inputValues[index];
         }
 
-        private double StaticValue(string id)
-        {
-            if (!inputIndexes.TryGetValue(id, out var index))
-            {
-                throw new InvalidOperationException("Sprite node is missing the " + id + " setting.");
-            }
-            return inputValues[index].x;
-        }
-
         private static double Component(NativeValue value, int component)
         {
             if (component == 0)
@@ -353,24 +255,6 @@ namespace LiberaFx.Unity
             return (float)value;
         }
 
-        private static Mesh CreateQuad()
-        {
-            var mesh = new Mesh { name = "Libera FX sprite quad" };
-            mesh.vertices = new[]
-            {
-                new Vector3(-.5f, -.5f, 0), new Vector3(.5f, -.5f, 0),
-                new Vector3(.5f, .5f, 0), new Vector3(-.5f, .5f, 0)
-            };
-            mesh.uv = new[]
-            {
-                new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1)
-            };
-            mesh.colors = new[] { Color.white, Color.white, Color.white, Color.white };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         public void Dispose()
         {
             if (disposed)
@@ -384,23 +268,6 @@ namespace LiberaFx.Unity
                 {
                     submission.Dispose();
                 }
-            }
-            if (ownedMesh)
-            {
-                DestroyOwned(ownedMesh);
-                ownedMesh = null;
-            }
-        }
-
-        private static void DestroyOwned(UnityEngine.Object value)
-        {
-            if (Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(value);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(value);
             }
         }
     }

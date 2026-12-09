@@ -4,7 +4,6 @@ Shader "Libera/Generated Texture"
     {
         _MainTex ("Generated texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
-        _AtlasRect ("Atlas rect", Vector) = (0,0,1,1)
         _LiberaGeneratedPremultiplied ("Premultiplied input", Float) = 0
         _LiberaGeneratedFields ("Display raw field density", Float) = 0
     }
@@ -22,7 +21,7 @@ Shader "Libera/Generated Texture"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _Color, _AtlasRect;
+            float4 _Color;
             float _LiberaGeneratedPremultiplied, _LiberaGeneratedFields;
             CBUFFER_END
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
@@ -30,7 +29,7 @@ Shader "Libera/Generated Texture"
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
-                output.uv = _AtlasRect.xy + input.uv * _AtlasRect.zw;
+                output.uv = input.uv;
                 output.color = input.color * _Color;
                 return output;
             }
@@ -59,7 +58,7 @@ Shader "Libera/Generated Texture"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _Color, _AtlasRect;
+            float4 _Color;
             float _LiberaGeneratedPremultiplied, _LiberaGeneratedFields;
             CBUFFER_END
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
@@ -67,7 +66,7 @@ Shader "Libera/Generated Texture"
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
-                output.uv = _AtlasRect.xy + input.uv * _AtlasRect.zw;
+                output.uv = input.uv;
                 output.color = input.color * _Color;
                 return output;
             }
@@ -92,14 +91,14 @@ Shader "Libera/Generated Texture"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
-            float4 _Color, _AtlasRect;
+            float4 _Color;
             float _LiberaGeneratedPremultiplied, _LiberaGeneratedFields;
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = UnityObjectToClipPos(input.position);
-                output.uv = _AtlasRect.xy + input.uv * _AtlasRect.zw;
+                output.uv = input.uv;
                 output.color = input.color * _Color;
                 return output;
             }

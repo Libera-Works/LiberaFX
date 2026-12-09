@@ -130,6 +130,11 @@ struct ParticleMaterialValues
     vec4 custom2;
     vec4 custom3;
     float index;
+    // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
+    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+    vec4 spriteCurrent;
+    vec4 spriteNext;
+    vec4 spriteTime;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -158,11 +163,26 @@ float ParticleExtraRaw(float index, uint lane)
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
 #define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
 #endif
+// A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
+vec4 ParticleSpriteRect(vec4 rect) { return rect.z>0.0 && rect.w>0.0?rect:vec4(0,0,1,1); }
+// The texture coordinate of a quad uv inside a cell (engines whose uv and textures both start at the top).
+vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
+{
+    vec4 r=ParticleSpriteRect(rect);
+    return r.xy+saturate(uv)*r.zw;
+}
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
+}
+vec4 PixelTexture(uint slot, vec2 uv)
+{
+    if(slot==0u) return textureLod(_Texture0,uv,float(0));
+    if(slot==1u) return textureLod(_Texture1,uv,float(0));
+    if(slot==2u) return textureLod(_Texture2,uv,float(0));
+    return textureLod(_Texture3,uv,float(0));
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
@@ -241,15 +261,22 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
         v.xy=(a.xy+vec2(cell-row*grid.x,row))/grid;
         break;
     }
-    case 30u:
-        switch(uint(op.p.x))
-        {
-        case 0u: v=textureLod(_Texture0,a.xy,float(0)); break;
-        case 1u: v=textureLod(_Texture1,a.xy,float(0)); break;
-        case 2u: v=textureLod(_Texture2,a.xy,float(0)); break;
-        default: v=textureLod(_Texture3,a.xy,float(0)); break;
-        }
+    case 30u: v=PixelTexture(uint(op.p.x),a.xy); break;
+    case 43u:
+    {
+        float blend=saturate(particle.spriteTime.x);
+        v=PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteCurrent));
+        if(blend>0.0) v=mix(v,PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteNext)),blend);
         break;
+    }
+    case 44u: v.xy=ParticleSpriteCellUv(a.xy,op.p.x>=.5?particle.spriteNext:particle.spriteCurrent); break;
+    case 45u:
+    {
+        // Values: 0 phase, 1 frame position, 2 frame count, 3 blend (spriteTime is blend, position, count, phase).
+        uint s=min(uint(op.p.x),3u);
+        v=vec4(particle.spriteTime[s==0u?3u:s==3u?0u:s]);
+        break;
+    }
     default: break;
     }
     return v;
@@ -260,7 +287,8 @@ float EvalHeightAt(vec2 suv, uint limit, ParticleMaterialValues particle)
     vec4 sub[33]; sub[0]=vec4(suv,0,1);
     for(uint j=0u;j<min(limit,32u);++j)
     {
-        PixelOperation sop=ReadPixelOperation(int(j));
+)LFX"
+R"LFX(        PixelOperation sop=ReadPixelOperation(int(j));
         vec4 sv;
         if(sop.kind==41u || sop.kind==42u)
             sv=vec4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
@@ -287,8 +315,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
             float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA,particle);
             float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA,particle);
             float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA,particle);
-)LFX"
-R"LFX(            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA,particle);
+            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA,particle);
             vec3 n=normalize(vec3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
             v=vec4(n*.5+.5,1.0);
         }

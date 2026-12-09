@@ -71,8 +71,15 @@ public static class ProceduralResourceSchema
         "Stripes", "Checker", "ValueNoise", "GradientNoise", "Cellular", "CellEdges", "Fractal", "Ridged", "Curl",
         "WarpUV", "Add", "Multiply", "Subtract", "Min", "Max", "Lerp", "Power", "Saturate", "Invert", "Smoothstep",
         "ColorRamp", "Channel", "AlphaMask", "TextureSample", "Output", "NormalMap",
-        "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV", "ComposeVector2", "ComposeVector3", "ComposeVector4"];
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38;
+        "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV", "ComposeVector2", "ComposeVector3", "ComposeVector4",
+        // 43-45: the sprite renderer's flipbook (sprite-materials.md): the texture at the current cell crossfaded with
+        // the next, one cell's UV, and the flipbook values (phase, frame position, frame count, blend).
+        "SpriteFlipbook", "SpriteFlipbookUV", "SpriteTime"];
+    /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45;
+    /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
+    public static bool SamplesTexture(uint kind) => kind is 30 or 43;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind == 41 ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
@@ -257,7 +264,7 @@ public static class ProceduralResourceSchema
         {
             var op = r.Operations[i];
             if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i ||
-                !Finite(op.Values, 12) || (op.Kind == 30 || op.Kind is >= 33 and <= 39) && kind != "ProceduralMaterial" ||
+                !Finite(op.Values, 12) || IsMaterialOnly(op.Kind) && kind != "ProceduralMaterial" ||
                 op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v > i || v != MathF.Floor(v)) ||
                 op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
                     op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4 ||
@@ -270,7 +277,9 @@ public static class ProceduralResourceSchema
                     op.Values[3] != MathF.Floor(op.Values[3])) ||
                 op.Kind is 13 or 14 && (op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[5] is < 0 or > 1) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
-                op.Kind == 30 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])))
+                SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
+                op.Kind == 44 && op.Values[0] is not (0 or 1) ||
+                op.Kind == 45 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])))
             {
                 throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
             }
@@ -354,7 +363,8 @@ public static class ProceduralResourceSchema
             >= 9 and <= 15 => ["FrequencyU", "FrequencyV", "SpeedU", "SpeedV"],
             16 => ["Amplitude", "Center"], 22 => ["Blend"], 23 => ["Power"], 26 => ["Lower", "Upper"],
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
-            28 => ["Channel"], 30 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
+            28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
+            44 => ["SpriteCell"], 45 => ["SpriteValue"],
             39 => ["Columns", "Rows", "Loop", "StartFrame"], _ => []
         };
         return index < names.Length ? names[index] : null;
@@ -378,7 +388,7 @@ public static class ProceduralResourceSchema
         if (Name(definition.Kind) == "ProceduralMaterial")
         {
             var usedSlots = recipe.Operations
-                .Where(op => op.Kind == 30 && op.Values is { Length: > 0 })
+                .Where(op => SamplesTexture(op.Kind) && op.Values is { Length: > 0 })
                 .Select(op => (int)Math.Round(op.Values[0]))
                 .Where(slot => slot is >= 0 and <= 3)
                 .ToHashSet();
@@ -428,7 +438,7 @@ public static class ProceduralResourceSchema
                 j => ModelParameterName((int)modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3);
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
         {
-            if (op.Kind == 30) continue;
+            if (SamplesTexture(op.Kind)) continue;
             Add(op.Id, op.Values, $"{index + 1}. {PixelNames[op.Kind]}",
                 j => PixelParameterName((int)op.Kind, j), 3);
         }

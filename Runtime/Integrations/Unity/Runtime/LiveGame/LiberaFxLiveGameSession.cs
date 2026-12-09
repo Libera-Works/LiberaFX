@@ -201,6 +201,7 @@ namespace LiberaFx.Unity
                 candidate.Owner = new GameObject("LIBERA FX Live: " + candidate.Label);
                 candidate.Owner.SetActive(false);
                 candidate.Owner.transform.SetParent(parent, false);
+                candidate.Owner.layer = parent.gameObject.layer; // live instances draw on the endpoint's layer
                 candidate.Asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                 candidate.Asset.SetPackageBytes(item.Bytes); // exclusively owned request copy
                 candidate.Component = candidate.Owner.AddComponent<LiberaFxSpawnableComponent>();

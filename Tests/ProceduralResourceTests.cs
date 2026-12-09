@@ -23,6 +23,32 @@ internal static class ProceduralResourceTests
     {
         if (!condition) throw new InvalidOperationException(message);
     }
+    // Sprite Flipbook / Flipbook UV / Sprite Time (sprite-materials.md): material only, a texture slot like Texture
+    // Sample, discrete choices validated, and the sampled slot keeps its texture port.
+    private static void SpriteFlipbook()
+    {
+        var flipbook = ProceduralResourceSchema.CreatePixel(43, 0) with { Values = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var cell = ProceduralResourceSchema.CreatePixel(44, 0) with { Values = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var time = ProceduralResourceSchema.CreatePixel(45, 0) with { Values = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        Require(ProceduralResourceSchema.PixelInputCount(43) == 1 && ProceduralResourceSchema.PixelInputCount(44) == 1 &&
+            ProceduralResourceSchema.PixelInputCount(45) == 0, "Sprite Flipbook and Flipbook UV take a UV; Sprite Time is a source.");
+        var recipe = new ProceduralRecipe { Operations = [flipbook, cell, time], OutputRegister = 1 };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        try { ProceduralResourceSchema.Validate(recipe, "ProceduralTexture"); throw new Exception("Sprite operations accepted outside a material."); }
+        catch (InvalidDataException) { }
+        foreach (var bad in new[]
+        {
+            recipe with { Operations = [flipbook with { Values = [4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, cell, time] },
+            recipe with { Operations = [flipbook, cell with { Values = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, time] },
+            recipe with { Operations = [flipbook, cell, time with { Values = [1.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] }
+        })
+        {
+            try { ProceduralResourceSchema.Validate(bad, "ProceduralMaterial"); throw new Exception("Invalid sprite operation value accepted."); }
+            catch (InvalidDataException) { }
+        }
+        Require(ProceduralResourceSchema.SamplesTexture(43) && !ProceduralResourceSchema.SamplesTexture(44) &&
+            ProceduralResourceSchema.IsMaterialOnly(45), "Sprite Flipbook samples a texture slot; all three are material only.");
+    }
     private static void VectorComposition()
     {
         var sources = Enumerable.Range(0, 5).Select(_ => ProceduralResourceSchema.CreatePixel(1, 0)).ToArray();
@@ -90,6 +116,7 @@ internal static class ProceduralResourceTests
         _ = new ThemeSettingsService();
         UntouchedProducers();
         VectorComposition();
+        SpriteFlipbook();
         foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
         {
             var sample = ProceduralSamples.Create(name);

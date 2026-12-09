@@ -41,6 +41,25 @@ This editor capture shows how to select a step and edit its settings. It shows t
 No imported engine mesh or image is required for these generated resources.
 Continuous numeric values can also be driven by graph connections.
 
+## Play a sprite's flipbook in a Procedural Material
+
+A Procedural Material on a Sprite renderer shows its whole texture until it reads
+the renderer's flipbook. Three operations read it:
+
+* **Sprite Flipbook** samples a texture slot at the current cell of the Sprite
+  editor animation and crossfades it with the next cell when the renderer's
+  **Frame blending** is on. Use it in place of **TextureSample**.
+* **Sprite Flipbook UV** gives the UV of the current or next cell, for your own
+  sampling or distortion.
+* **Sprite Time** gives the phase (0 to 1), the frame position, the frame count
+  or the blend to the next cell.
+
+On a renderer without sprite data (a model, or a Sprite without an animation) a
+cell is the whole texture and the time values are 0. The editor's local preview
+shows the whole texture; play the effect in an engine to see the animation.
+The grid **Flipbook UV** operation is separate: it steps a uniform grid from a
+phase you connect and does not read the renderer.
+
 ## Preview a resource without transferring it
 
 1. Double-click **Procedural Texture** or **Procedural Model** to open its Flow.

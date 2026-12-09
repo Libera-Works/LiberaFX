@@ -285,6 +285,50 @@ static void vectorComposition()
         compose.values[component] = original;
     }
 }
+// The sprite flipbook operations (sprite-materials.md): material only; the CPU reference has no sprite data,
+// so a cell is the whole texture and the flipbook values are zero.
+static void spriteFlipbook()
+{
+    auto ops = std::array<LiberaProceduralPixelOperation, 3>{};
+    ops[0].kind = LIBERA_PIXEL_SPRITE_FLIPBOOK_UV; ops[0].values[0] = 1;
+    ops[1].kind = LIBERA_PIXEL_SPRITE_TIME; ops[1].values[0] = 2;
+    ops[2].kind = LIBERA_PIXEL_SPRITE_FLIPBOOK; ops[2].inputA = 1; ops[2].values[0] = 3;
+    auto program = LiberaProceduralPixelProgram{1, 3, 3, LIBERA_PIXEL_DOMAIN_MATERIAL};
+    uint32_t usesTime{};
+    assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_OK && usesTime == 0);
+    program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
+    for (auto count = 1u; count <= 3; ++count)
+    {
+        auto one = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_TEXTURE};
+        assert(libera_procedural_pixel_validate(&one, &ops[count - 1], 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    }
+    program.domain = LIBERA_PIXEL_DOMAIN_MATERIAL;
+    for (const auto invalid : {2.0f, .5f}) { ops[0].values[0] = invalid; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
+    ops[0].values[0] = 1;
+    for (const auto invalid : {4.0f, -1.0f, 1.5f}) { ops[1].values[0] = invalid; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
+    ops[1].values[0] = 2;
+    ops[2].values[0] = 4; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    ops[2].values[0] = 3;
+    float rgba[4]{};
+    // The UV of the next cell is the (clamped) quad uv; a time value is zero (no sampler: the first two only).
+    program.operationCount = 2; program.outputRegister = 1;
+    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, 1.25f, .25f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+    assert(rgba[0] == 1 && rgba[1] == .25f);
+    program.outputRegister = 2;
+    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, .5f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
+    program.operationCount = 3;
+    // The flipbook samples its texture slot at the cell uv.
+    struct Seen { unsigned slot = 99; float u = -1, v = -1; } seen;
+    const auto sampler = [](void* context, uint32_t slot, float u, float v, float out[4]) -> LiberaResult
+    {
+        auto& s = *static_cast<Seen*>(context); s.slot = slot; s.u = u; s.v = v;
+        out[0] = out[1] = out[2] = out[3] = .5f;
+        return LIBERA_OK;
+    };
+    program.outputRegister = 3;
+    assert(libera_procedural_pixel_sample(&program, ops.data(), 3, .75f, .5f, 0, sampler, &seen, rgba) == LIBERA_OK);
+    assert(seen.slot == 3 && seen.u == .75f && seen.v == .5f && rgba[3] == .5f);
+}
 static void contentSharing()
 {
     using namespace liberafx::procedural_adapter;
@@ -366,6 +410,7 @@ int main()
     procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
     procedural_tests::particlePixels();
     procedural_tests::vectorComposition();
+    procedural_tests::spriteFlipbook();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
     std::cout << "Procedural resource contracts passed\n";
 }

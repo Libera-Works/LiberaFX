@@ -42,6 +42,7 @@ Shader "Libera/Procedural"
             {
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, value.a);
             }
@@ -80,6 +81,7 @@ Shader "Libera/Procedural"
             {
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, value.a);
             }
@@ -113,6 +115,7 @@ Shader "Libera/Procedural"
             {
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(value.rgb*_Emission,value.a);
             }

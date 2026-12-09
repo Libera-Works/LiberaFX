@@ -87,7 +87,7 @@ internal static class ProceduralProgramBindings
             {
                 slot, producerNodeId = Source(node, "texture" + slot, "ProceduralTexture", nodes, incoming, scopes)
             }).Where(t => t.producerNodeId is not null).ToArray() : [];
-            if (kind == "ProceduralMaterial" && recipe.Operations.Any(op => op.Kind == 30 &&
+            if (kind == "ProceduralMaterial" && recipe.Operations.Any(op => ProceduralResourceSchema.SamplesTexture(op.Kind) &&
                 !textures.Any(t => t.slot == (int)op.Values[0])))
             {
                 throw new InvalidDataException("Procedural Material samples an unconnected texture slot.");

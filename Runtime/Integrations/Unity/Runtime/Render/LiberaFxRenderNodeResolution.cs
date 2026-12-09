@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
             LiberaFxUnityRenderAssetBinding builtIn = null;
             if (node.assetPath == "builtin:generated-texture")
             {
-                if (!generatedMain || node.kind != "sprite" && node.kind != "ribbon")
+                if (!generatedMain || node.kind != "ribbon")
                     throw new InvalidOperationException("The generated texture renderer requires an explicit main-texture producer.");
                 var material = Resources.Load<Material>("LiberaGeneratedTextureMaterial");
                 if (!material || !material.shader || !material.shader.isSupported)
@@ -137,17 +137,16 @@ namespace LiberaFx.Unity
                 return new LiberaFxPreparedRenderNode { nodeId = node.nodeId, debugDraw = node,
                     inputs = node.inputs, mesh = debugMesh, materials = debugMaterials };
             }
-            var asset = builtIn;
+            LiberaFxUnityRenderAssetBinding asset;
             if (proceduralModel) asset = new LiberaFxUnityRenderAssetBinding { assetIdentity = node.assetPath };
-            if (asset == null) renderAssets.TryGetValue(node.assetPath, out asset);
+            else renderAssets.TryGetValue(node.assetPath, out asset);
             if (asset == null)
                 throw new InvalidOperationException("No Unity asset binding exists for render asset '" + node.assetPath + "'.");
-            var isSprite = node.kind == "sprite";
-            if (!proceduralModel && (isSprite ? !asset.texture : !asset.mesh))
+            if (!proceduralModel && !asset.mesh)
                 throw new InvalidOperationException("Unity render asset binding '" + node.assetPath +
-                    "' does not supply the required " + (isSprite ? "Texture" : "Mesh") + ".");
+                    "' does not supply the required Mesh.");
 
-            var slots = isSprite || proceduralModel ? 1 : asset.mesh.subMeshCount;
+            var slots = proceduralModel ? 1 : asset.mesh.subMeshCount;
             if (slots < 1 || slots > 256)
                 throw new InvalidOperationException("Render node material slot count is outside supported bounds.");
             if (asset.defaultMaterials != null && asset.defaultMaterials.Length > slots ||
@@ -174,7 +173,7 @@ namespace LiberaFx.Unity
                 tintPropertyNames[material.slot] = binding.tintPropertyName;
                 materialBindings[material.slot] = binding;
             }
-            var requiredSlots = proceduralModel ? 0 : isSprite ? 1 : asset.mesh.subMeshCount;
+            var requiredSlots = proceduralModel ? 0 : asset.mesh.subMeshCount;
             for (var slot = 0; slot < requiredSlots; ++slot)
             {
                 if (!resolvedMaterials[slot])
@@ -191,10 +190,10 @@ namespace LiberaFx.Unity
             var generatedParameters = new List<LiberaFxGeneratedRenderTexturePayload>();
             foreach (var reference in generated)
             {
-                if (reference.slot < 0 || reference.slot >= slots || reference.mainTexture && !isSprite)
+                if (reference.slot < 0 || reference.slot >= slots || reference.mainTexture)
                     throw new InvalidOperationException("Generated texture target slot is invalid.");
                 ValidateUnityAssociation(reference.association, reference.index);
-                var name = reference.mainTexture ? "_MainTex" : ResolveMappedProperty(materialBindings[reference.slot], reference.name, reference.slot, "texture");
+                var name = ResolveMappedProperty(materialBindings[reference.slot], reference.name, reference.slot, "texture");
                 ValidateMappedPropertyType(resolvedMaterials[reference.slot], name, reference.name, "texture");
                 generatedParameters.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
                     outputId = reference.outputId, mainTexture = reference.mainTexture, slot = reference.slot, name = name,
@@ -241,43 +240,22 @@ namespace LiberaFx.Unity
                 materialParameterPropertyNames[inputIndex] = unityPropertyName;
             }
 
-            if (isSprite)
-            {
-                if ((node.materials ?? Array.Empty<LiberaFxRenderMaterialPayload>()).Length > 1 ||
-                    textureParameters.Exists(parameter => parameter.slot != 0) ||
-                    (node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
-                        .Any(input => input.materialParameter != null && input.materialParameter.slot != 0))
-                    throw new InvalidOperationException("Unity sprite rendering supports only material slot zero.");
-                foreach (var material in resolvedMaterials)
-                    if (!material.HasProperty("_MainTex") || !material.HasProperty("_AtlasRect"))
-                        throw new InvalidOperationException(
-                            "Unity sprite Materials must expose _MainTex and _AtlasRect.");
-                if (node.billboard && !Camera.main)
-                    throw new InvalidOperationException("A billboard Sprite requires an enabled MainCamera before Play.");
-            }
+            if (node.billboard && !Camera.main)
+                throw new InvalidOperationException("A billboard draw requires an enabled MainCamera before Play.");
             if (!string.IsNullOrEmpty(node.rotationConvention) && node.rotationConvention != "liberafx-world")
                 throw new InvalidOperationException("Unsupported render rotation convention.");
             return new LiberaFxPreparedRenderNode
             {
                 nodeId = node.nodeId,
-                isSprite = isSprite,
-                frameConnected = (node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
-                    .Any(input => input.id == "frame" && !string.IsNullOrEmpty(input.sourceNodeId)),
                 billboard = node.billboard,
                 worldRotation = node.rotationConvention == "liberafx-world",
                 mesh = asset.mesh,
-                texture = asset.texture,
                 materials = resolvedMaterials,
                 tintPropertyNames = tintPropertyNames,
                 materialParameterPropertyNames = materialParameterPropertyNames,
                 billboardCamera = node.billboard ? Camera.main : null,
                 inputs = node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>(),
                 textures = textureParameters.ToArray(),
-                spriteAnimation = node.spriteAnimation,
-                spriteKeys = node.spriteAnimation?.version == 2 ? node.spriteAnimation.keys.SelectMany(key =>
-                    new[] { key.frame, key.x, key.y, key.rotationDegrees, key.scaleX, key.scaleY }).ToArray() : null,
-                spriteDurations = node.spriteAnimation?.frames?.Select(frame => frame.durationFrames).ToArray()
-                    ?? Array.Empty<double>(),
                 generatedTextures = generatedParameters.ToArray()
             };
         }

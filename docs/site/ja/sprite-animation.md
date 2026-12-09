@@ -41,7 +41,7 @@ title: パーティクルのテクスチャをアニメーションさせる
 2. エンジンのテクスチャと画像寸法が一致していることを確認し、**選択ノードに適用** を押します。アニメーションはパーティクルの Sprite レンダラーに保存され、テクスチャはそのマテリアルに入ります。
    * Material ピンに何もつないでいない：組み込みの **Sprite マテリアル** ノードを新しく作ってつなぎ、テクスチャを設定します（レンダラーの合成方式に合わせて Alpha か Additive）。
    * Engine Material：最初のテクスチャパラメーターを置き換えます。
-   * Procedural Material：メッセージを出して適用を中止します。テクスチャは Procedural Material の中で設定してください。
+   * Procedural Material：マテリアルはそのまま残り、アニメーションだけを保存します。マテリアルは自分のテクスチャを使います。アニメーションを再生するには、**スプライトのフリップブック** の処理でテクスチャを読みます（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
 3. 接続したエンジンでエフェクトを再生します。先に生まれたパーティクルと後から生まれたパーティクルが、それぞれ生成時からアニメーションを始めることを確認します。
 
 **確認：** **選択ノードの設定を読み込む** で開き直し、セル・コマ順・長さ・再生範囲が戻ることを確かめます。
@@ -61,7 +61,7 @@ title: パーティクルのテクスチャをアニメーションさせる
 CPU・GPU パーティクルのどちらでも、Sprite エディターのアニメーションとパーツ合成は Sprite レンダラーのマテリアルで再生します。SDK は同じリリースのものを使ってください。レンダラーは四角形ごとに、今のセル・次のセル・その間のブレンド量・時間の値（コマ位置・コマ数・位相・経過時間）を、Render Graph の色と一緒にインスタンスごとのカスタムデータとして送ります。
 
 * 組み込みの **Sprite マテリアル** は、そのままアニメーションを再生します。
-* 自作のマテリアルは、フリップブックの値を使ってテクスチャを読むと再生します。Unity（`LiberaSprite.hlsl`）と Godot（`libera_sprite.gdshaderinc`）では `LiberaFlipbookSample`、Unreal ではマテリアル関数 `MF_LiberaFlipbook`、Procedural Material では **フリップブック UV** ノードを使います。これらを使わないマテリアルは、テクスチャ全体を表示します。
+* 自作のマテリアルは、フリップブックの値を使ってテクスチャを読むと再生します。Unity（`LiberaSprite.hlsl`）と Godot（`libera_sprite.gdshaderinc`）では `LiberaFlipbookSample`、Unreal ではマテリアル関数 `MF_LiberaFlipbook`、Procedural Material では **スプライトのフリップブック** の処理を使います（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。これらを使わないマテリアルは、テクスチャ全体を表示します。
 * Sprite レンダラーの **フレームブレンド** をオンにすると、コマ間をなめらかにつなぎます。スローモーションで効果があります。
 
 マテリアルの設定はエンジンアダプターの `USAGE.txt`、レンダラーについては [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)を参照してください。

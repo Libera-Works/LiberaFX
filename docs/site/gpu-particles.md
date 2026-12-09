@@ -183,7 +183,7 @@ keys and order inside each particle without adding more particles, though more
 parts mean more drawing work. The editor's range, loop and FPS control playback.
 The material plays the animation: the built-in Sprite material does so by itself,
 your own material when it reads the flipbook values (`LiberaFlipbookSample`, or
-**Flipbook UV** in a Procedural Material). Turn on **Frame blending** on the GPU Sprite
+**Sprite Flipbook** in a Procedural Material). Turn on **Frame blending** on the GPU Sprite
 Renderer to crossfade frames in slow motion.
 
 ## Edit a kernel

@@ -49,7 +49,8 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
     for (auto i = 0u; i < count; ++i)
     {
         const auto& op = operations[i];
-        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_FLIPBOOK_UV &&
+        if ((op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_FLIPBOOK_UV ||
+             op.kind >= LIBERA_PIXEL_SPRITE_FLIPBOOK && op.kind <= LIBERA_PIXEL_SPRITE_TIME) &&
             program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL)
         {
             return LIBERA_INVALID_ARGUMENT;
@@ -80,7 +81,9 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
         }
         if ((op.kind == LIBERA_PIXEL_CHANNEL && (op.values[0] < 0 || op.values[0] > 3 ||
             op.values[0] != std::floor(op.values[0]))) ||
-            (op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE && (program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
+            (op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK_UV && op.values[0] != 0 && op.values[0] != 1) ||
+            (op.kind == LIBERA_PIXEL_SPRITE_TIME && (op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]))) ||
+            ((op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE || op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK) && (program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
             op.values[0] < 0 || op.values[0] >= static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES) || op.values[0] != std::floor(op.values[0]))))
         {
             return LIBERA_INVALID_ARGUMENT;
@@ -197,6 +200,11 @@ static auto evaluateRange(
             result = {(a[0] + cell - row * p[0]) / p[0], (a[1] + row) / p[1], a[2], a[3]};
             break;
         }
+        // No sprite data here: a cell is the whole texture, the flipbook values are zero (sprite-materials.md).
+        case LIBERA_PIXEL_SPRITE_FLIPBOOK_UV:
+            result = {std::clamp(a[0], 0.0f, 1.0f), std::clamp(a[1], 0.0f, 1.0f), a[2], a[3]};
+            break;
+        case LIBERA_PIXEL_SPRITE_TIME: result = scalar(0); break;
         case LIBERA_PIXEL_TRANSFORM_UV:
         {
             const auto angle = p[4] * 0.0174532925199433f;
@@ -228,12 +236,15 @@ static auto evaluateRange(
         case LIBERA_PIXEL_CHANNEL: result = scalar(a[static_cast<unsigned>(p[0])]); break;
         case LIBERA_PIXEL_ALPHA_MASK: result[3] = a[3] * b[0]; break;
         case LIBERA_PIXEL_TEXTURE_SAMPLE:
+        case LIBERA_PIXEL_SPRITE_FLIPBOOK:
         {
             if (!sampler)
             {
                 return LIBERA_INVALID_ARGUMENT;
             }
-            const auto status = sampler(context, static_cast<unsigned>(p[0]), a[0], a[1], result.data());
+            const auto spriteUv = op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK;
+            const auto status = sampler(context, static_cast<unsigned>(p[0]), spriteUv ? std::clamp(a[0], 0.0f, 1.0f) : a[0],
+                spriteUv ? std::clamp(a[1], 0.0f, 1.0f) : a[1], result.data());
             if (status != LIBERA_OK)
             {
                 return status;

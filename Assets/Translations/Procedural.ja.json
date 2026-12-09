@@ -231,5 +231,16 @@
   "Procedural.Pixel.ComposeVector3": "Vector3 を合成",
   "Procedural.Pixel.ComposeVector4": "Vector4 を合成",
   "Procedural.ComponentZ": "Z（B）",
-  "Procedural.ComponentW": "W（A）"
+  "Procedural.ComponentW": "W（A）",
+  "Procedural.Pixel.SpriteFlipbook": "スプライトのフリップブック",
+  "Procedural.Pixel.SpriteFlipbookUV": "スプライトのフリップブック UV",
+  "Procedural.Pixel.SpriteTime": "スプライトの時間",
+  "Procedural.Parameter.SpriteCell": "セル",
+  "Procedural.SpriteCell.Current": "今のセル",
+  "Procedural.SpriteCell.Next": "次のセル",
+  "Procedural.Parameter.SpriteValue": "値",
+  "Procedural.SpriteValue.Phase": "フェーズ（0〜1）",
+  "Procedural.SpriteValue.FramePosition": "フレーム位置",
+  "Procedural.SpriteValue.FrameCount": "フレーム数",
+  "Procedural.SpriteValue.Blend": "次のセルへのブレンド"
 }

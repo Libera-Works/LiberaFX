@@ -137,8 +137,16 @@ public static class ParticleSpriteAuthoring
         else
         {
             var definition = GraphNodeDefinition.Find(source.Kind);
+            // A Procedural Material keeps its own textures and reads the flipbook with its Sprite Flipbook
+            // operations (sprite-materials.md): only the sprite data changes.
+            if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
+            {
+                graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, before,
+                    before with { Nodes = nodes, Connections = connections }, "Edit particle sprite"));
+                return graph.GetNode(target.Id);
+            }
             if (definition?.TypeName != "EngineMaterial")
-                throw new InvalidOperationException("The particle's material is a Procedural Material: set its texture inside the material.");
+                throw new InvalidOperationException("The particle's material is neither an Engine Material nor a Procedural Material.");
             var texture = RenderNodeSchema.Read(definition, source.Parameters).FirstOrDefault(p => p.Kind == "texture")
                 ?? throw new InvalidOperationException("The particle's Engine Material has no texture parameter for the sprite.");
             var sourceIndex = nodes.IndexOf(source);

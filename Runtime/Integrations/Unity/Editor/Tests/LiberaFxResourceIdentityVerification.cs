@@ -113,7 +113,7 @@ namespace LiberaFx.Unity.Editor
         private sealed class RenderNode
         {
             public string nodeId;
-            public string kind = "sprite";
+            public string kind = "model";
             public string assetPath;
             public RenderMaterial[] materials;
             public RenderInput[] inputs;
@@ -207,10 +207,12 @@ namespace LiberaFx.Unity.Editor
                 var projectId = projectStatus.project.projectId;
                 proof.Add("project_identity_status_initialize=" + projectStatus.projectState);
 
-                CreateIsolatedAssets(out var texture, out var material, out var texturePath, out var materialPath);
+                CreateIsolatedAssets(out var texture, out var mesh, out var material, out var texturePath, out var materialPath);
                 var textureBinding = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(texture);
+                var meshBinding = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(mesh);
                 var materialBinding = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(material);
                 var textureId = Guid.NewGuid().ToString("D");
+                var meshId = Guid.NewGuid().ToString("D");
                 var materialId = Guid.NewGuid().ToString("D");
                 var parameterId = Guid.NewGuid().ToString("D");
 
@@ -380,6 +382,16 @@ namespace LiberaFx.Unity.Editor
                         },
                         new DeliveryResource
                         {
+                            resourceId = meshId,
+                            kind = "model",
+                            binding = new Binding
+                            {
+                                format = LiberaFxUnityResourceIdentityAdapter.AssetBindingFormat,
+                                value = meshBinding
+                            }
+                        },
+                        new DeliveryResource
+                        {
                             resourceId = materialId,
                             kind = "material",
                             binding = materialOpaqueBinding,
@@ -408,15 +420,18 @@ namespace LiberaFx.Unity.Editor
                 bindingAssetCreated = true;
 
                 var textureIdentity = CanonicalBinding(textureBinding);
+                var meshIdentity = CanonicalBinding(meshBinding);
                 var materialIdentity = CanonicalBinding(materialBinding);
                 Require(createdBindingAsset.RenderAssets.Any(item => item.assetIdentity == textureIdentity &&
                         item.texture == texture) &&
+                    createdBindingAsset.RenderAssets.Any(item => item.assetIdentity == meshIdentity &&
+                        item.mesh == mesh) &&
                     createdBindingAsset.Materials.Any(item => item.assetIdentity == materialIdentity &&
                         item.material == material && item.tintPropertyName == "_Color" &&
                         item.parameterMappings.Any(mapping =>
                             mapping.authoredName == "Authored Tint" && mapping.unityPropertyName == "_Color")),
                     "Delivered binding asset did not preserve the canonical opaque keys and explicit parameter map.");
-                VerifyRuntimeLookup(createdBindingAsset, texture, material, textureIdentity, materialIdentity);
+                VerifyRuntimeLookup(createdBindingAsset, texture, mesh, material, textureIdentity, meshIdentity, materialIdentity);
                 proof.Add("delivery_matches_runtime_asset_lookup=PASS");
 
                 AssetDatabase.DeleteAsset(BindingAssetPath);
@@ -676,7 +691,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static void CreateIsolatedAssets(out Texture2D texture, out Material material,
+        private static void CreateIsolatedAssets(out Texture2D texture, out Mesh mesh, out Material material,
             out string texturePath, out string materialPath)
         {
             var parent = "Assets/LiberaFx";
@@ -688,28 +703,31 @@ namespace LiberaFx.Unity.Editor
             temporaryAssetFolder = parent + "/ResourceIdentityVerification-" + Guid.NewGuid().ToString("N");
             Require(AssetDatabase.CreateFolder(parent, Path.GetFileName(temporaryAssetFolder)).Length > 0,
                 "Could not create the isolated resource identity fixture folder.");
-            var shader = Shader.Find("LiberaFx/Atlas Unlit");
-            Require(shader, "The dedicated Unity project must contain the LIBERA FX Atlas Unlit shader.");
+            var shader = Shader.Find("Unlit/Color");
+            Require(shader, "The Unity Editor must provide the Unlit/Color shader.");
 
             texturePath = temporaryAssetFolder + "/Texture.asset";
+            var meshPath = temporaryAssetFolder + "/Mesh.asset";
             materialPath = temporaryAssetFolder + "/Material.mat";
             texture = new Texture2D(8, 8, TextureFormat.RGBA32, false)
             {
                 name = "LIBERA FX Resource Identity Texture",
                 filterMode = FilterMode.Point
             };
+            mesh = UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
+            mesh.name = "LIBERA FX Resource Identity Mesh";
             material = new Material(shader) { name = "LIBERA FX Resource Identity Material" };
-            Require(material.HasProperty("_MainTex") && material.HasProperty("_AtlasRect") &&
-                material.HasProperty("_Color"),
-                "The LIBERA FX Atlas Unlit shader lacks required fixture properties.");
-            material.SetTexture("_MainTex", texture);
+            Require(material.HasProperty("_Color"), "The Unlit/Color fixture material lacks _Color.");
             AssetDatabase.CreateAsset(texture, texturePath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
             AssetDatabase.CreateAsset(material, materialPath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
             material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-            Require(texture && material, "Unity did not import the isolated Texture2D and Material assets.");
+            Require(texture && mesh && mesh.subMeshCount == 1 && material,
+                "Unity did not import the isolated Texture2D, Mesh and Material assets.");
         }
 
         private static Reply Probe(string projectId, Binding binding) =>
@@ -741,15 +759,15 @@ namespace LiberaFx.Unity.Editor
             return guid.ToString("D") + ":" + localId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private static void VerifyRuntimeLookup(LiberaFxUnityBindingAsset bindingsAsset,
-            Texture2D texture, Material material, string textureIdentity, string materialIdentity)
+        private static void VerifyRuntimeLookup(LiberaFxUnityBindingAsset bindingsAsset, Texture2D texture, Mesh mesh,
+            Material material, string textureIdentity, string meshIdentity, string materialIdentity)
         {
             var lookupType = typeof(LiberaFxUnityBindingAsset).Assembly
                 .GetType("LiberaFx.Unity.LiberaFxUnityBindingLookup", throwOnError: true);
             var constructor = lookupType.GetConstructor(InstanceFields, null,
-                new[] { typeof(LiberaFxUnityBindingAsset) }, null);
+                new[] { typeof(LiberaFxUnityBindingAsset), typeof(LiberaFxSpawnableAsset) }, null);
             Require(constructor != null, "Runtime binding lookup constructor was not found.");
-            var lookup = constructor.Invoke(new object[] { bindingsAsset });
+            var lookup = constructor.Invoke(new object[] { bindingsAsset, null });
 
             var payload = new RenderConfiguration
             {
@@ -758,8 +776,8 @@ namespace LiberaFx.Unity.Editor
                     new RenderNode
                     {
                         nodeId = Guid.NewGuid().ToString("D"),
-                        kind = "sprite",
-                        assetPath = textureIdentity,
+                        kind = "model",
+                        assetPath = meshIdentity,
                         materials = new[] { new RenderMaterial { slot = 0, path = materialIdentity } },
                         inputs = new[]
                         {
@@ -767,11 +785,6 @@ namespace LiberaFx.Unity.Editor
                             Input("rotation", 3, 0, 0, 0),
                             Input("scale", 3, 1, 1, 1),
                             Input("tint", 4, 1, 1, 1, 1),
-                            Input("frame", 1, 0),
-                            Input("columns", 1, 1),
-                            Input("rows", 1, 1),
-                            Input("fps", 1, 8),
-                            Input("playing", 1, 1),
                             new RenderInput
                             {
                                 id = "authoredTint",
@@ -794,18 +807,22 @@ namespace LiberaFx.Unity.Editor
             var prepare = lookupType.GetMethod("Prepare", InstanceFields);
             Require(prepare != null, "Runtime binding lookup Prepare method was not found.");
             var prepared = prepare.Invoke(lookup,
-                new object[] { "root", renderBytes, Array.Empty<byte>(), Array.Empty<byte>() });
+                new object[] { "root", renderBytes, Array.Empty<byte>(), Array.Empty<byte>(), true });
             var preparedNodes = (Array)lookupTypeField(prepared, "renderNodes").GetValue(prepared);
             Require(preparedNodes.Length == 1, "Runtime did not resolve exactly one render node.");
             var preparedNode = preparedNodes.GetValue(0);
-            Require(ReferenceEquals(lookupTypeField(preparedNode, "texture").GetValue(preparedNode), texture),
-                "Runtime lookup did not resolve the delivered texture by the render_config opaque identity.");
+            Require(ReferenceEquals(lookupTypeField(preparedNode, "mesh").GetValue(preparedNode), mesh),
+                "Runtime lookup did not resolve the delivered model by the render_config opaque identity.");
+            var renderAssets = (System.Collections.IDictionary)lookupTypeField(lookup, "renderAssets").GetValue(lookup);
+            Require(renderAssets[textureIdentity] is LiberaFxUnityRenderAssetBinding textureAsset &&
+                ReferenceEquals(textureAsset.texture, texture),
+                "Runtime lookup did not resolve the delivered texture by its opaque identity.");
             var materials = (Material[])lookupTypeField(preparedNode, "materials").GetValue(preparedNode);
             Require(materials.Length == 1 && ReferenceEquals(materials[0], material),
                 "Runtime lookup did not resolve the delivered material by its opaque identity.");
             var mappedProperties = (string[])lookupTypeField(preparedNode, "materialParameterPropertyNames")
                 .GetValue(preparedNode);
-            Require(mappedProperties.Length == 10 && mappedProperties[9] == "_Color",
+            Require(mappedProperties.Length == 5 && mappedProperties[4] == "_Color",
                 "Runtime lookup did not resolve the authored parameter name to Unity's shader property.");
         }
 

@@ -352,7 +352,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             for (var i = 0; i < choices.Length; ++i)
             {
                 var kind = i;
-                if (!Model && (kind == 30 || kind is >= 33 and <= 39) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+                if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
                 var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
                 add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
                 _palette.Children.Add(add);
@@ -429,6 +429,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     }
                     if (op.Kind == 28) Choice(stage, "Parameter.Channel", new[] { "X / R", "Y / G", "Z / B", "W / A" },
                         (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
+                    if (op.Kind == 44) Choice(stage, "Parameter.SpriteCell", new[] { T("SpriteCell.Current"), T("SpriteCell.Next") },
+                        (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
+                    if (op.Kind == 45) Choice(stage, "Parameter.SpriteValue",
+                        new[] { T("SpriteValue.Phase"), T("SpriteValue.FramePosition"), T("SpriteValue.FrameCount"), T("SpriteValue.Blend") },
+                        (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
                     if (op.Kind == 38)
                     {
                         var name = new TextBox { Text = op.ParameterName ?? "Parameter", PlaceholderText = T("ParameterName") };
@@ -443,7 +448,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 for (var j = 0; j < data.Length; ++j)
                 {
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
-                    if (parameter is null || !Model && kind == 28 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
+                    if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
                     var component = j;
                     Number(stage, parameter is null ? T("Value") + " " + j : T("Parameter." + parameter), data[j], v =>
                     {

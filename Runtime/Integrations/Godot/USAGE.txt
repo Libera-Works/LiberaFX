@@ -151,7 +151,8 @@ explicit in-memory Godot resource bindings:
   $LiberaEffectPlayer.set_texture_binding(
       "/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 
-Each identity must exactly match the draw's compiled `assetPath`. Bindings
+Each identity must exactly match the compiled mesh, material or material
+texture identity. Bindings
 must be set while stopped; a missing/invalid resource rejects play_package and
 preserves current playback. Godot does not load assetPath values or substitute
 placeholder resources. Root and spawned-child draws retain separate Node3D
@@ -482,13 +483,16 @@ Ribbon dynamic-mesh smoke:
    and a second in-place vertex/attribute/index update. It does not assert
    pixels or camera-facing/history behavior.
 
-CPU particle Sprite billboards
-------------------------------
-CPU packages use LFXP format 4/package 12 with `cpuParticleVersion: 1`.
-Template CPU systems or nested Spawnables use format 5/package 13.
-For either format, bind
-each `cpuParticles` entry's `assetPath` with `set_texture_binding`, except for
-the explicit `builtin:white` token. Each CPU emitter owns one RenderingServer
+CPU particle Sprites
+--------------------
+CPU packages carry `cpuParticleVersion: 8`. A CPU Sprite is a quad drawn with
+its material (see the top of this file): the built-in default sprite material,
+a procedural material or a bound Engine Material. There is no texture on the
+sprite itself; bind the material's texture identities with
+`set_texture_binding`. A procedural material reads the sprite's flipbook
+(current and next cell, blend, frame position, frame count, phase) through its
+Sprite Flipbook operations; Tests/sprite_flipbook_material_smoke.gd plays the
+SpriteFlipbook.lfxp fixture and checks that the color follows the cell. Each CPU emitter owns one RenderingServer
 MultiMesh RID and one direct instance RID, with no MultiMeshInstance3D Node. It
 reuses a packed upload buffer, grows its capacity geometrically, and uploads
 per-particle transforms and RGBA in one MultiMesh buffer transfer per populated

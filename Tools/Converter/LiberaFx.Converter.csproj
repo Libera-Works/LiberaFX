@@ -17,6 +17,7 @@
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuPointSetBinding.cs" Link="Services\GpuPointSetBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />

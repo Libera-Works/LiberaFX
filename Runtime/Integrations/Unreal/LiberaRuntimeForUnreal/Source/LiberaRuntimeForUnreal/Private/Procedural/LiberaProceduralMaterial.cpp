@@ -145,6 +145,15 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
             instanceColor = interpolate(append(rgb, channel(3, 1)));
             addInput(TEXT("InstanceColor"), instanceColor);
             addInput(TEXT("InstanceMisc"), interpolate(append(append(channel(16, 0), channel(18, 0)), append(channel(19, 0), channel(20, 0)))));
+            // Channels 4-15: the flipbook's current and next cell rects and (blend, frame position, frame count,
+            // phase), read by the Sprite Flipbook / Flipbook UV / Sprite Time operations (sprite-materials.md).
+            const auto channels4 = [&](uint32 first)
+            {
+                return interpolate(append(append(channel(first, 0), channel(first + 1, 0)), append(channel(first + 2, 0), channel(first + 3, 0))));
+            };
+            addInput(TEXT("SpriteCurrent"), channels4(4));
+            addInput(TEXT("SpriteNext"), channels4(8));
+            addInput(TEXT("SpriteTime"), channels4(12));
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
             auto* enabled = NewObject<UMaterialExpressionScalarParameter>(material);
             enabled->ParameterName = TEXT("ParticleValuesEnabled"); enabled->DefaultValue = 0;
@@ -175,6 +184,7 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         if (sprite)
         {
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
+            evaluator->Code += TEXT("particle.spriteCurrent=SpriteCurrent;particle.spriteNext=SpriteNext;particle.spriteTime=SpriteTime;");
             for (auto block = 2; block < 6; ++block)
             {
                 const TCHAR* fields[] = {TEXT(""), TEXT(""), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
@@ -199,6 +209,8 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
                 evaluator->Code += lane == 3 ? TEXT(");") : TEXT(",");
             }
         }
+        // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
+        if (!sprite) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
         evaluator->Code += sprite
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")
             : hasParticleValues

@@ -22,6 +22,12 @@ enum LiberaProceduralPixelKind {
     LIBERA_PIXEL_PARTICLE_LIFE, LIBERA_PIXEL_PARTICLE_SEED, LIBERA_PIXEL_PARTICLE_COLOR,
     LIBERA_PIXEL_PARTICLE_PARAM, LIBERA_PIXEL_FLIPBOOK_UV,
     LIBERA_PIXEL_COMPOSE_VECTOR2, LIBERA_PIXEL_COMPOSE_VECTOR3, LIBERA_PIXEL_COMPOSE_VECTOR4,
+    /* The sprite renderer's flipbook (docs/design/sprite-materials.md), material only. SPRITE_FLIPBOOK samples
+       texture slot values[0] at the current cell of input A's UV, crossfaded with the next cell by the blend;
+       SPRITE_FLIPBOOK_UV gives one cell's UV (values[0]: 0 current, 1 next); SPRITE_TIME gives values[0]:
+       0 phase, 1 frame position, 2 frame count, 3 blend. Without sprite data (the CPU reference, models) a
+       cell is the whole texture and the values are zero. */
+    LIBERA_PIXEL_SPRITE_FLIPBOOK, LIBERA_PIXEL_SPRITE_FLIPBOOK_UV, LIBERA_PIXEL_SPRITE_TIME,
     LIBERA_PIXEL_KIND_COUNT
 };
 

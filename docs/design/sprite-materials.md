@@ -35,7 +35,8 @@ This uses the same instance kernel, the same engine paths and the same material 
 | 17 | normalized age 0..1 | sprite |
 | 18 | particle lifetime in seconds | sprite |
 | 19 | particle random 0..1 (the seed procedural materials read) | sprite |
-| 20-31 | reserved for the system | — |
+| 20 | particle index (a procedural material's particle data row; Unreal and Unity, Godot uses the instance id) | sprite with a procedural material |
+| 21-31 | reserved for the system | — |
 | 32+ | user channels (the existing particle material links) | user |
 
 - Only the channels a renderer uses are allocated: 4 for a model, 20 for a sprite (a sprite without a flipbook writes a full-texture rect, blend 0, phase 0).
@@ -57,7 +58,11 @@ This uses the same instance kernel, the same engine paths and the same material 
 - Unreal provides these as material functions (`MF_LiberaColor`, `MF_LiberaFlipbook`) reading PerInstanceCustomData. Godot provides a shader include and Unity an hlsl include.
 - The built-in Libera materials (the default sprite material and the procedural material) use the same helpers.
 - **No wire from the renderer to the material** (approved 2026-12-08). The Sprite renderer keeps one Material port; its sprite data is a renderer parameter edited by the Sprite editor. The renderer writes the channels; a material chooses to read them:
-  - Procedural Material gets reading nodes, not input ports: **Sprite Flipbook** (texture in → current frame, crossfaded with the next when Frame blending is on), **Sprite Flipbook UV** (uvA, uvB, blend), and **Sprite Time** (phase, frame position, frame count, age, normalized age). The existing grid FlipbookUV node stays as a separate, renderer-independent node.
+  - Procedural Material gets reading operations, not input ports (done 2026-12-09, pixel kinds 43-45): **Sprite Flipbook** (a texture slot sampled at the current cell, crossfaded with the next when Frame blending is on), **Sprite Flipbook UV** (the current or next cell's UV) and **Sprite Time** (phase, frame position, frame count or blend; age and normalized age are the existing Particle Age operations). The existing grid FlipbookUV operation stays as a separate, renderer-independent operation.
+    - Engine check: the `SpriteFlipbook.lfxp` fixture (ParticleMaterialTests) plays one CPU sprite whose color is the current cell u and the frame count; Godot `sprite_flipbook_material_smoke.gd`, Unity `LiberaParticleMaterialVerification` with `LIBERAFX_PARTICLE_MATERIAL_SPRITE=1`, and the sprite case of Unreal `Libera.Runtime.ParticleMaterial.RealRhi`.
+    - Unreal keeps the procedural masters as assets (`Content/Materials/M_Procedural_*`): after changing the generator, delete them so the editor regenerates them.
+  - Lanes (decided 2026-12-09): the Procedural Material keeps its own value layout (standard 0-3, color 4-7, user 8+). The sprite values are three more fields of its particle values (`spriteCurrent`, `spriteNext`, `spriteTime` = channels 4-7, 8-11, 12-15), which each engine fills from the channels it already has; elsewhere they are zero and a cell is the whole texture. The C ABI `LiberaParticleMaterialValues` is unchanged; the CPU reference evaluates without sprite data.
+  - Every engine evaluates a sprite's procedural material at the quad UV (Unity no longer applies the flipbook outside the program). Cell rects have a top-left origin; Unity's generated helper flips v.
   - Engine materials use the material functions above.
   - A material that reads nothing shows its whole texture.
 - **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Material node using `builtin:default-sprite-alpha` / `additive` with texture parameter `Texture`. A Procedural Material keeps its own texture.

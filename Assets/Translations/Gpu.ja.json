@@ -123,7 +123,6 @@
   "Gpu.InspectReferencedKernel": "参照カーネルを確認",
   "Gpu.InspectReferencedKernelUnsupported": "参照カーネルを確認（未対応バインディング）",
   "Gpu.BillboardSourceBindingPending": "ビルボードソース割り当て · 描画実行はエンジン側で未対応",
-  "Gpu.BillboardTextureResource": "ビルボードのテクスチャリソース",
   "Gpu.KernelRef": "カーネル参照: {0}",
   "Gpu.Inputs": "入力ピン",
   "Gpu.Outputs": "出力ピン",

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Tests;
 
@@ -53,6 +54,12 @@ internal static class ParticleMaterialTests
             Directory.CreateDirectory(fixtureDirectory);
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "Named.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
             WriteRenderFixture(fixtureDirectory);
+        }
+        else
+        {
+            // The fixtures carry their own checks (Sprite editor Apply keeps a Procedural Material): build them anyway.
+            var scratch = Directory.CreateTempSubdirectory("liberafx-particle-material-").FullName;
+            try { WriteRenderFixture(scratch); } finally { Directory.Delete(scratch, true); }
         }
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var root = render.RootElement;
@@ -154,6 +161,63 @@ internal static class ParticleMaterialTests
         } };
         File.WriteAllBytes(Path.Combine(directory, "DynamicCustom.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [manySystem, manyMaterial] })));
+        WriteSpriteFlipbookFixture(directory, system, spawn, x, offset, write, boundary);
+    }
+    // One CPU sprite at the origin playing two cells (left half 0-1 s, right half 1-2 s) with a Procedural
+    // Material that reads the renderer's flipbook (sprite-materials.md): color = (current cell u, frame count
+    // * 0.25, 0.25, 1). Engines check that red rises from about 0.25 to 0.75 and green is 0.5.
+    private static void WriteSpriteFlipbookFixture(string directory, GraphNodeSnapshot system, GraphNodeSnapshot spawn,
+        GraphNodeSnapshot spread, GraphNodeSnapshot offset, GraphNodeSnapshot write, GraphNodeSnapshot boundary)
+    {
+        var centred = spawn with { ChildGraph = spawn.ChildGraph! with
+        {
+            Nodes = spawn.ChildGraph!.Nodes.Where(n => n.Id != write.Id)
+                .Select(n => n.Id == offset.Id || n.Id == spread.Id ? n with { Parameters = [Param("b", "float", 0d)] } : n).ToArray(),
+            Connections = spawn.ChildGraph.Connections.Where(e => e.TargetNodeId != write.Id && e.SourceNodeId != write.Id).ToArray()
+        } };
+        var one = system with
+        {
+            Parameters = [Param("capacity", "int", 8), Param("burst", "int", 1), Param("rate", "float", 0d)],
+            ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == spawn.Id ? centred : n).ToArray() }
+        };
+        float[] Values(params float[] head) => [.. head, .. new float[12 - head.Length]];
+        var cell = ProceduralResourceSchema.CreatePixel(44, 0) with { Values = Values(0) };
+        var count = ProceduralResourceSchema.CreatePixel(45, 0) with { Values = Values(2) };
+        var quarter = ProceduralResourceSchema.CreatePixel(1, 0) with { Values = Values(.25f, .25f, .25f, .25f) };
+        var green = ProceduralResourceSchema.CreatePixel(18, 2) with { InputB = 3 };
+        var opaque = ProceduralResourceSchema.CreatePixel(1, 0) with { Values = Values(1, 1, 1, 1) };
+        var color = ProceduralResourceSchema.CreatePixel(42, 1) with { InputB = 4 };
+        color = ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.WithPixelInput(color, 2, 3), 3, 5);
+        var recipe = new ProceduralRecipe { Operations = [cell, count, quarter, green, opaque, color], OutputRegister = 6 };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
+        var empty = workspace.CreateSnapshot();
+        workspace.History.Execute(new LiberaFx.Models.Commands.ReplaceGraphSnapshotCommand(workspace, empty, empty with
+        {
+            Nodes = [one, material],
+            Connections = [new(material.Id, one.Id, CpuParticleSchema.PortId(boundary.Id), "value")]
+        }));
+        var left = new SpriteAnimationCell(Guid.NewGuid(), "Left", 0, 0, 32, 32);
+        var right = new SpriteAnimationCell(Guid.NewGuid(), "Right", 32, 0, 32, 32);
+        var sequence = new SpriteAnimationData
+        {
+            TextureWidth = 64, TextureHeight = 32, Fps = 1, Loop = false, Cells = [left, right],
+            Frames = [new(Guid.NewGuid(), left.Id, 1), new(Guid.NewGuid(), right.Id, 1)], StartFrame = 0, EndFrame = 1
+        };
+        var asset = new LiberaFx.Services.Assets.EngineAsset("/Game/LiberaTests/SpriteFlipbookSheet.SpriteFlipbookSheet", "Sheet", "texture", "Unreal");
+        LiberaFx.Services.Sprite.ParticleSpriteAuthoring.Apply(workspace, workspace.GetNode(one.Id), asset, sequence, null);
+        var snapshot = workspace.CreateSnapshot();
+        Require(snapshot.Nodes.Count == 2 && snapshot.Connections.Any(e => e.SourceNodeId == material.Id),
+            "Applying a sprite animation keeps the wired Procedural Material.");
+        var package = SpawnableGroupPackage.Compile(snapshot);
+        using (var json = JsonDocument.Parse(package.RootRenderConfiguration))
+        {
+            var particle = json.RootElement.GetProperty("cpuParticles")[0];
+            Require(particle.GetProperty("material").GetString() == "builtin:procedural-material" &&
+                particle.TryGetProperty("spriteAnimation", out _), "The sprite delivers its procedural material and its flipbook.");
+        }
+        File.WriteAllBytes(Path.Combine(directory, "SpriteFlipbook.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
     }
     internal static ProceduralRecipe ManyParameterRecipe()
     {

@@ -120,6 +120,7 @@ float4 MainPS(VertexOutput input) : SV_Target0
         particle.standard = input.standard; particle.color = input.color;
         particle.custom0 = input.custom0;
         particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
+        particle.spriteCurrent = particle.spriteNext = particle.spriteTime = float4(0,0,0,0);
         PixelProgramContext context;
         context.count=PixelCount;context.outputRegister=PixelOutput;context.time=PixelTime;
         context.extraCount=0u;context.extraWidth=0u;

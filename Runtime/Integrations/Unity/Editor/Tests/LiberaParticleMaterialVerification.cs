@@ -39,11 +39,14 @@ namespace LiberaFx.Unity.Editor
                 var output = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_OUTPUT");
                 var gpu = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1";
                 var gpuPair = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1";
+                // Sprite mode: one CPU sprite whose Procedural Material reads the renderer's flipbook (SpriteFlipbook,
+                // sprite-materials.md): color = (current cell u, frame count * 0.25, 0.25, 1), the right cell after 1 s.
+                var sprite = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_SPRITE") == "1";
                 Directory.CreateDirectory("Assets/ParticleMaterialFixtures"); Directory.CreateDirectory(output);
                 // GPU mode plays the GPU Particle whose sprite renderer links the Material (GpuRendererLinked);
                 // the pair mode plays the two-particle GPU fixture with distinct per-particle values (GpuDynamic).
                 var gpuFixture = gpuPair ? "GpuDynamic" : "GpuRendererLinked";
-                var packageName = gpu ? gpuFixture + ".lfxp" : "TwoParticles.lfxp";
+                var packageName = gpu ? gpuFixture + ".lfxp" : sprite ? "SpriteFlipbook.lfxp" : "TwoParticles.lfxp";
                 File.Copy(Path.Combine(directory, packageName), "Assets/ParticleMaterialFixtures/" + packageName, true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var shaders = new[] { Resources.Load<Shader>("LiberaSprite"), Resources.Load<Shader>("LiberaProcedural") };
@@ -88,6 +91,20 @@ namespace LiberaFx.Unity.Editor
                 Capture(camera, target, image);
                 var afterDraw = gpu ? gpuRuntime.DrawCount : player.RenderStatistics.drawCalls;
                 if (afterDraw - beforeDraw != 1) throw new Exception("Expected one particle batch submission.");
+                if (sprite)
+                {
+                    if (player.AdvancePreview(.4) != NativeResult.Ok) throw new Exception(player.LastError);
+                    await NextFrame(); Capture(camera, target, image);
+                    var first = image.GetPixels32()[128 * 256 + 128];
+                    if (player.AdvancePreview(1.0) != NativeResult.Ok) throw new Exception(player.LastError);
+                    await NextFrame(); Capture(camera, target, image);
+                    var second = image.GetPixels32()[128 * 256 + 128];
+                    File.WriteAllBytes(Path.Combine(output, "sprite-flipbook-material.png"), image.EncodeToPNG());
+                    if (first.r < 10 || second.r < first.r + 50) throw new Exception($"The material did not follow the flipbook cell: {first} then {second}.");
+                    if (first.g < 25 || Math.Abs(first.g - second.g) > 12) throw new Exception($"Sprite Time frame count did not reach the material: {first}, {second}.");
+                    File.WriteAllText(Path.Combine(output, "proof.txt"), $"PASS: sprite flipbook material, cell u {first.r} -> {second.r}, frame count channel {first.g}, real {SystemInfo.graphicsDeviceType}.\n");
+                    return;
+                }
                 double left = 0, right = 0;
                 var pixels = image.GetPixels32();
                 for (var y = 0; y < 256; ++y)

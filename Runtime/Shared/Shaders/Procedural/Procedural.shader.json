@@ -24,7 +24,7 @@
   "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
   "profiles": {
     "compute": {
-      "inserts": { "customRead": "snippets/custom-read.lsl" },
+      "inserts": { "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" },
         "unity": { "path": "Runtime/Resources/LiberaProcedural.compute" },
@@ -33,7 +33,7 @@
     },
     // The interpreter as a function library for engine particle/sprite materials.
     "material": {
-      "inserts": { "customRead": "snippets/custom-read.lsl" },
+      "inserts": { "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "backends": {
         "unreal": {
           "declareResources": false,
@@ -57,7 +57,9 @@
           "inserts": { "customRead": "snippets/godot-material-custom.gdshader" },
           "loads": { "Operations": "ReadPixelOperation(int({0}))" },
           "constants": { "OperationCount": "uint(pixel_count)", "OutputRegister": "uint(pixel_output)", "LocalTime": "pixel_time" }
-        }
+        },
+        // Unity uv and textures start at the bottom; sprite cell rects at the top.
+        "unity": { "inserts": { "spriteCell": "snippets/unity-sprite-cell.lsl" } }
       },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaPixelMaterial.ush", "guard": "LIBERA_PIXEL_MATERIAL_INCLUDED" },

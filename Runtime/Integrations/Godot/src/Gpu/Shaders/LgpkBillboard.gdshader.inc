@@ -103,7 +103,7 @@ void fragment() {
     if (particle_color.a <= 0.0) discard;
     vec4 texel = vec4(1.0);
     if (pixel_count>0) {
-        ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,particle_custom0,vec4(0),vec4(0),vec4(0),gpu_particle_index);
+        ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,particle_custom0,vec4(0),vec4(0),vec4(0),gpu_particle_index,vec4(0),vec4(0),vec4(0));
         texel=EvaluatePixel(UV,particle);texel.rgb*=pixel_emission;
     } else if (use_particle_texture) {
         vec2 uv = texture_flip_y ? vec2(UV.x, 1.0 - UV.y) : UV;

@@ -41,7 +41,7 @@ The large area edits cells, the right side previews a frame, and the bottom cont
 2. Check that the engine texture and source dimensions match, then choose **Apply to selected node**. The animation is stored on the particle's Sprite renderer, and the texture goes into its material:
    * nothing wired to the Material pin: a new built-in **Sprite material** node is created and wired, using the texture (Alpha or Additive, following the renderer's blend mode);
    * an Engine Material: the texture replaces its first texture parameter;
-   * a Procedural Material: Apply stops with a message. Set the texture inside the Procedural Material instead.
+   * a Procedural Material: the material is kept as it is and only the animation is stored. The material uses its own textures; to play the animation, it reads them with the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
 3. Preview the effect in the connected engine. Check both the first particle and later particles: each should begin its own animation when born.
 
 **Check:** reopen the particle's settings with **Load selected node settings**. The cells, frame order, durations and playback range should be restored.
@@ -59,7 +59,7 @@ Each part is drawn as its own quad, so more parts mean more drawing work but no 
 Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material (use the SDK from the same release). For each quad the renderer sends the current cell, the next cell, the blend between them and time values (frame position, frame count, phase, age), together with the Render Graph color, as per-instance custom data.
 
 * The built-in **Sprite material** plays the animation by itself.
-* Your own material plays it when it samples its texture through the flipbook values: `LiberaFlipbookSample` in Unity (`LiberaSprite.hlsl`) and Godot (`libera_sprite.gdshaderinc`), the `MF_LiberaFlipbook` material function in Unreal, or the **Flipbook UV** node in a Procedural Material. A material that ignores them shows its whole texture.
+* Your own material plays it when it samples its texture through the flipbook values: `LiberaFlipbookSample` in Unity (`LiberaSprite.hlsl`) and Godot (`libera_sprite.gdshaderinc`), the `MF_LiberaFlipbook` material function in Unreal, or the **Sprite Flipbook** operation in a Procedural Material ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)). A material that ignores them shows its whole texture.
 * Turn on **Frame blending** on the Sprite renderer to crossfade between frames, which helps in slow motion.
 
 See the engine adapter's `USAGE.txt` for the material setup, and [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for the renderers.

@@ -231,5 +231,16 @@
   "Procedural.Pixel.ComposeVector3": "Compose Vector3",
   "Procedural.Pixel.ComposeVector4": "Compose Vector4",
   "Procedural.ComponentZ": "Z (B)",
-  "Procedural.ComponentW": "W (A)"
+  "Procedural.ComponentW": "W (A)",
+  "Procedural.Pixel.SpriteFlipbook": "Sprite Flipbook",
+  "Procedural.Pixel.SpriteFlipbookUV": "Sprite Flipbook UV",
+  "Procedural.Pixel.SpriteTime": "Sprite Time",
+  "Procedural.Parameter.SpriteCell": "Cell",
+  "Procedural.SpriteCell.Current": "Current cell",
+  "Procedural.SpriteCell.Next": "Next cell",
+  "Procedural.Parameter.SpriteValue": "Value",
+  "Procedural.SpriteValue.Phase": "Phase (0-1)",
+  "Procedural.SpriteValue.FramePosition": "Frame position",
+  "Procedural.SpriteValue.FrameCount": "Frame count",
+  "Procedural.SpriteValue.Blend": "Blend to the next cell"
 }

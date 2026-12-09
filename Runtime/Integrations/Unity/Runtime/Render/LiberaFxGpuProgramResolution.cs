@@ -64,14 +64,13 @@ namespace LiberaFx.Unity
                     string.IsNullOrWhiteSpace(node.assetPath) || node.assetPath.Length > 512)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " has an invalid model draw.");
                 node.nodeId = modelId;
-                node.spriteAnimation = null;
                 foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
                     if (input?.materialParameter != null && string.IsNullOrEmpty(input.materialParameter.name) &&
                         string.IsNullOrEmpty(input.materialParameter.kind))
                         input.materialParameter = null;
                 ValidateInputs(node);
                 model = ResolveRenderNode(node, false);
-                if (model.isSprite || model.mesh == null)
+                if (model.mesh == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
             }
             if (!isModel)

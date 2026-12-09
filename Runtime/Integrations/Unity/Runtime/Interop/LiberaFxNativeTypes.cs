@@ -364,10 +364,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_sample_sprite_atlas(double frame, uint columns, uint rows, out AtlasFrame atlas);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_sample_sprite_rect(uint frameIndex, float u, float v, float width, float height, out AtlasFrame atlas);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_sample_sprite_sequence(double frameInput, double elapsedSeconds, double fps, double* durationFrames, uint frameCount, uint startFrame, uint endFrame, uint loop, uint playing, out uint frameIndex);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_sample_sprite_composition(double elapsedSeconds, double fps, double durationFrames, uint loop, double* durations, uint frameCount, double* keys, uint keyCount, out uint frameIndex, double* pose);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_make_sprite_quad(in AtlasFrame atlas, float width, float height, SpriteVertex* vertices);

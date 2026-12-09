@@ -172,7 +172,7 @@ Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It su
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample` in an engine shader, or the **Flipbook UV** node in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
+See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample` in an engine shader, or the **Sprite Flipbook** operation in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 ## Limits
 

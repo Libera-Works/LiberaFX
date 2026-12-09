@@ -152,7 +152,8 @@ internal static class ShaderSdkTests
                                 "    vec3 p=LiberaTopologyStripCurve(vec3(0.0),vec3(1.0),vec3(2.0),vec3(3.0),0.5,d);\n" +
                                 "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),plane)*float(right);\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
-                                "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
+                                "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n" +
+                                "    p.spriteCurrent=vec4(0.0); p.spriteNext=vec4(0.0); p.spriteTime=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
                         };
                         // A library that reads engine data gets the engine's reader first.
                         var reader = shader.Module.Id == "particle-sprite"
@@ -316,6 +317,7 @@ ParticleMaterialValues MakeParticle()
     ParticleMaterialValues particle;
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard; particle.index=0.0;
+    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     return particle;
 }
 """;

@@ -79,6 +79,7 @@ namespace LiberaFx.Unity.Editor
             var ids = JsonUtility.FromJson<Ids>(File.ReadAllText(Path.Combine(directory, "Live.identities.json")));
             var owner = new GameObject("Live game isolated verification");
             owner.SetActive(false);
+            owner.layer = 31; // live instances take the endpoint's layer; the camera sees only layer 31
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             primitive.SetActive(false);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -131,8 +132,9 @@ namespace LiberaFx.Unity.Editor
                 var original = session.ResolveComponent(live.Id);
                 Require(original && original.RenderStatistics.activeSubmissions == 1, "No live mesh draw submission.");
                 foreach (var child in original.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = 31;
-                Require(original.ReadRootValue(ids.position, out var first) == NativeResult.Ok && first.X == 1, "Initial compiler output missing.");
-                Require(Sample(new Vector3(1, 1, 1)).r > 0.5f, "Initial real game renderer produced no expected pixels.");
+                Require(original.ReadRootValue(ids.position, out var first) == NativeResult.Ok && first.W == 1, "Initial compiler output missing."); // row 0 = (1, 0, 0, x)
+                // The fixture's Draw Matrix translates the cube along X only (Live.before: x = 1, Live.after: x = 3).
+                Require(Sample(new Vector3(1, 0, 0)).r > 0.5f, "Initial real game renderer produced no expected pixels.");
                 var rejected = Send("replace", created.target, unsupported);
                 Require(rejected.result == "UnsupportedBinary" && session.ResolveComponent(live.Id) == original,
                     "Unsupported migration disturbed old component.");
@@ -142,9 +144,9 @@ namespace LiberaFx.Unity.Editor
                 Require(changed.result == "Ok", "Supported graph replacement failed: " + changed.error);
                 var replacement = session.ResolveComponent(live.Id);
                 Require(replacement && replacement != original && replacement.ReadRootValue(ids.position, out var second) ==
-                    NativeResult.Ok && second.X == 3, "Added graph nodes did not reach actual component.");
+                    NativeResult.Ok && second.W == 3, "Added graph nodes did not reach actual component.");
                 foreach (var child in replacement.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = 31;
-                Require(Sample(new Vector3(3, 3, 3)).r > 0.5f && Sample(new Vector3(1, 1, 1)).r < 0.1f,
+                Require(Sample(new Vector3(3, 0, 0)).r > 0.5f && Sample(new Vector3(1, 0, 0)).r < 0.1f,
                     "Graph replacement did not move actual rendered pixels.");
                 // Multiple actual worker submissions, owner pump, queue credit and
                 // safe SDK ownership. No Unity API is used inside worker lambdas.

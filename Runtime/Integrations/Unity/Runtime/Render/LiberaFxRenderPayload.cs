@@ -278,7 +278,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("CPU model renderer generated texture binding is invalid.");
             item.model.generatedTextures = generated;
             var model = ResolveRenderNode(item.model, false, proceduralModel != null);
-            if (model.isSprite || model.mesh == null && proceduralModel == null)
+            if (model.mesh == null && proceduralModel == null)
                 throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
             return new LiberaFxPreparedCpuParticleRenderer
             {

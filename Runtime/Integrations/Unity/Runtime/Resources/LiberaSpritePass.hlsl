@@ -109,6 +109,9 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.custom2 = i.custom2;
     particle.custom3 = i.custom3;
     particle.index = i.particleIndex;
+    particle.spriteCurrent = i.current;
+    particle.spriteNext = i.next;
+    particle.spriteTime = i.times;
     float4 value = EvaluatePixel(uv, particle);
     value.rgb *= _Emission;
     return value;
@@ -116,6 +119,9 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
 
 float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
+    // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
+    // Unreal and Godot; it sees the quad uv.
+    if (_UsePixelProgram != 0) return LiberaSpritePixel(i, i.uv) * i.color;
     float2 uvA, uvB;
     float blend;
     // Cell rects have a top-left origin; Unity uv has v up.

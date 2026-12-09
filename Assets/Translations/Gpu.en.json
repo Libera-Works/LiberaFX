@@ -123,7 +123,6 @@
   "Gpu.InspectReferencedKernel": "Inspect referenced kernel",
   "Gpu.InspectReferencedKernelUnsupported": "Inspect referenced kernel (unsupported binding)",
   "Gpu.BillboardSourceBindingPending": "Billboard source binding · engine-side rendering is pending",
-  "Gpu.BillboardTextureResource": "Billboard texture resource",
   "Gpu.KernelRef": "Kernel reference: {0}",
   "Gpu.Inputs": "Inputs",
   "Gpu.Outputs": "Outputs",

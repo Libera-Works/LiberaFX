@@ -29,7 +29,7 @@ internal static class ProceduralPixelCompilation
         ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
         var result = new HashSet<int>();
-        foreach (var op in recipe.Operations.Where(op => op.Kind == 30))
+        foreach (var op in recipe.Operations.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)))
         {
             if (incoming[node.Id].Any(edge => edge.TargetPortId == ProceduralResourceSchema.Port(op.Id, 0)))
                 result.UnionWith([0, 1, 2, 3]);

@@ -92,8 +92,6 @@ namespace LiberaFx.Unity
         public LiberaFxRenderInputPayload[] inputs;
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxGeneratedRenderTexturePayload[] generatedTextures;
-        public LiberaFxRenderSpriteAnimationPayload spriteAnimation;
-        public bool __liberafxHasSpriteAnimation;
         public bool billboard;
         public string rotationConvention;
         public bool previewOnly;
@@ -107,50 +105,6 @@ namespace LiberaFx.Unity
         public string nodeId, producerNodeId, outputId, name;
         public int slot, association, index;
         public bool mainTexture;
-    }
-
-    [Serializable] internal sealed class LiberaFxRenderSpriteAnimationPayload
-    {
-        public int version;
-        public int textureWidth;
-        public int textureHeight;
-        public double fps;
-        public int startFrame;
-        public int endFrame;
-        public bool loop;
-        public LiberaFxRenderSpriteCellPayload[] cells;
-        public LiberaFxRenderSpriteFramePayload[] frames;
-        public double durationFrames;
-        public int drawOrder;
-        public LiberaFxRenderSpriteKeyPayload[] keys;
-    }
-
-    [Serializable] internal sealed class LiberaFxRenderSpriteKeyPayload
-    {
-        public string id;
-        public double frame, x, y, rotationDegrees, scaleX, scaleY;
-    }
-
-    [Serializable] internal sealed class LiberaFxRenderSpriteCellPayload
-    {
-        public string id;
-        public string name;
-        public int x;
-        public int y;
-        public int width;
-        public int height;
-        public double u;
-        public double v;
-        public double uvWidth;
-        public double uvHeight;
-    }
-
-    [Serializable] internal sealed class LiberaFxRenderSpriteFramePayload
-    {
-        public string id;
-        public string cellId;
-        public int cellIndex;
-        public double durationFrames;
     }
 
     [Serializable] internal sealed class LiberaFxRenderMaterialPayload
@@ -266,21 +220,15 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedRibbon ribbon;
         public LiberaFxRenderNodePayload debugDraw;
         public string nodeId;
-        public bool isSprite;
-        public bool frameConnected;
         public bool billboard;
         public Camera billboardCamera;
         public bool worldRotation;
         public Mesh mesh;
-        public Texture texture;
         public Material[] materials;
         public string[] tintPropertyNames;
         public string[] materialParameterPropertyNames;
         public LiberaFxRenderInputPayload[] inputs;
         public LiberaFxPreparedTextureParameter[] textures;
-        public LiberaFxRenderSpriteAnimationPayload spriteAnimation;
-        public double[] spriteKeys;
-        public double[] spriteDurations;
         public LiberaFxGeneratedRenderTexturePayload[] generatedTextures = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
     }
 

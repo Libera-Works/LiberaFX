@@ -191,11 +191,7 @@ Object-free direct renderer migration verification:
   prescribe) the overlap pixel after Unity's own sort. Direct submission is
   not a substitute for Renderer.sortingOrder or global interleaving with
   external Renderers. No per-layer Renderer fallback is used.
-  `LiberaFxAuthoredRuntimeVerification.RunSpriteCompositionBatch` also checks
-  the compiled composition's atlas and pose, stable metadata, zero rendering
-  objects, two direct draws, real pixels, and Stop. Supply
-  LIBERAFX_VERIFICATION_PROJECT and LIBERAFX_SPRITE_COMPOSITION_FIXTURE_DIR.
-  Both pixel checks accept LIBERAFX_UNITY_GEOMETRY_PNG as the isolated
+  The `RunOrdering` pixel check accepts LIBERAFX_UNITY_GEOMETRY_PNG as the isolated
   output path. Unity 6000.0 and player builds were not run.
 
   `LiberaFxRenderSubmissionVerification.RunInstancingParity` compares every
@@ -287,11 +283,11 @@ Unity resource identity adapter/runtime delivery verification
 
 LiberaFxResourceIdentityVerification.RunBatch exercises the real Unity Editor
 AssetDatabase, the adapter's JSON request entry point, and the runtime
-LiberaFxUnityBindingLookup. It creates a temporary Texture2D and Material,
+LiberaFxUnityBindingLookup. It creates a temporary Texture2D, Mesh and Material,
 checks project status/initialization, stable GUID/local-file-ID probes, shader
 schema and parameter probes, wrong-project/format/type failures, rename
 persistence, explicit binding delivery, and runtime resolution of the delivered
-texture, material and authored parameter name.
+texture, model (a model render node), material and authored parameter name.
 
 Run only in a dedicated validation project. Set
 LIBERAFX_VERIFICATION_PROJECT to that project's exact absolute path. The
@@ -302,8 +298,8 @@ If the dedicated project has no identity yet, it explicitly initializes one;
 that project identity asset and Library marker remain after the check. The
 temporary fixture assets and the newly-created binding asset are deleted.
 
-The project must contain the LIBERA FX Unity Runtime and Editor sources and the
-LiberaFx/Atlas Unlit shader. Use a unique Editor log path:
+The project must contain the LIBERA FX Unity Runtime and Editor sources (the
+fixture Material uses the built-in Unlit/Color shader). Use a unique Editor log path:
 
   $env:LIBERAFX_VERIFICATION_PROJECT = (Resolve-Path "<dedicated project>").Path
   & "<Unity Editor>\Unity.exe" -batchmode -quit `

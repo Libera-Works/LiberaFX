@@ -90,6 +90,11 @@ struct ParticleMaterialValues
     float4 custom2;
     float4 custom3;
     float index;
+    // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
+    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+    float4 spriteCurrent;
+    float4 spriteNext;
+    float4 spriteTime;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -106,11 +111,19 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
     return lanes[channel%4u];
 }
 LIBERA_INSERT(customRead)
+LIBERA_INSERT(spriteCell)
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
+}
+float4 PixelTexture(uint slot, float2 uv LIBERA_CONTEXT_PARAMS)
+{
+    if(slot==0u) return LIBERA_SAMPLE_LEVEL(Texture0,uv,0);
+    if(slot==1u) return LIBERA_SAMPLE_LEVEL(Texture1,uv,0);
+    if(slot==2u) return LIBERA_SAMPLE_LEVEL(Texture2,uv,0);
+    return LIBERA_SAMPLE_LEVEL(Texture3,uv,0);
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)
 {
@@ -189,15 +202,22 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         v.xy=(a.xy+float2(cell-row*grid.x,row))/grid;
         break;
     }
-    case 30u:
-        switch(uint(op.p.x))
-        {
-        case 0u: v=LIBERA_SAMPLE_LEVEL(Texture0,a.xy,0); break;
-        case 1u: v=LIBERA_SAMPLE_LEVEL(Texture1,a.xy,0); break;
-        case 2u: v=LIBERA_SAMPLE_LEVEL(Texture2,a.xy,0); break;
-        default: v=LIBERA_SAMPLE_LEVEL(Texture3,a.xy,0); break;
-        }
+    case 30u: v=PixelTexture(uint(op.p.x),a.xy LIBERA_CONTEXT_ARGS); break;
+    case 43u:
+    {
+        float blend=saturate(particle.spriteTime.x);
+        v=PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteCurrent) LIBERA_CONTEXT_ARGS);
+        if(blend>0.0) v=lerp(v,PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteNext) LIBERA_CONTEXT_ARGS),blend);
         break;
+    }
+    case 44u: v.xy=ParticleSpriteCellUv(a.xy,op.p.x>=.5?particle.spriteNext:particle.spriteCurrent); break;
+    case 45u:
+    {
+        // Values: 0 phase, 1 frame position, 2 frame count, 3 blend (spriteTime is blend, position, count, phase).
+        uint s=min(uint(op.p.x),3u);
+        v=LIBERA_SPLAT4(particle.spriteTime[s==0u?3u:s==3u?0u:s]);
+        break;
+    }
     default: break;
     }
     return v;
@@ -256,5 +276,6 @@ void GenerateMain(uint3 id)
     particle.index=0.0;
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
+    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     LIBERA_STORE(Output,id.xy,EvaluatePixel((float2(id.xy)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }
