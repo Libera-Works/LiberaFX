@@ -53,10 +53,7 @@ public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys)
 
 public sealed partial class VfxProgram
 {
-    private const int HeaderSize = 12;
-    private const int InstructionSize = 44;
     private const int TypedHeaderSize = 16;
-    private const int TypedInstructionSize = 96;
     private const int MaxInstructions = 10000;
     private const int CurveInstructionSize = 256;
     private const int CurveKeySize = 40;
@@ -87,7 +84,9 @@ public sealed partial class VfxProgram
     private readonly VfxNodeValueTypes[] _valueTypes;
     private readonly VfxCurveInstruction[] _curveInstructions;
     private readonly GameIoPort[] _gameIoPorts;
-    private readonly ushort _version;
+    // Only plain custom kernels (no curves, routes fanout, Game I/O, enum branches, logical events,
+    // Int32 or phase nodes) take the CPU kernel peephole optimizer.
+    private readonly bool _plainCustomKernel;
 
     public IReadOnlyList<VfxInstruction> Instructions { get; }
     public IReadOnlyList<VfxTypedInstruction> TypedInstructions { get; }
@@ -100,13 +99,12 @@ public sealed partial class VfxProgram
     public IReadOnlyList<VfxNodeValueTypes> ValueTypes { get; }
     public IReadOnlyList<VfxCurveInstruction> CurveInstructions { get; }
     public IReadOnlyList<GameIoPort> GameIoPorts { get; }
-    public ushort BinaryVersion => _version;
-    public int WorkSizeBytes => checked(_instructions.Length * (_version == 1 ? sizeof(double) : 4 * sizeof(double)) +
+    public int WorkSizeBytes => checked(_instructions.Length * 4 * sizeof(double) +
         ((_customInstructions.Sum(item => item.BranchAdditionalTargets.Sum(targets => targets.Length)) + 1) / 2) * sizeof(double) +
         _branchGuards.Length * 24);
 
     private VfxProgram(VfxInstruction[] instructions, VfxTypedInstruction[] typedInstructions,
-        VfxCustomInstruction[] customInstructions, VfxCurveInstruction[] curveInstructions, ushort version,
+        VfxCustomInstruction[] customInstructions, VfxCurveInstruction[] curveInstructions, bool plainCustomKernel,
         IReadOnlyList<GameIoPort>? gameIoPorts = null,
         VfxEnumValueInstruction[]? enumValueInstructions = null,
         VfxEnumSelectInstruction[]? enumSelectInstructions = null,
@@ -126,7 +124,7 @@ public sealed partial class VfxProgram
         _valueTypes = valueTypes ?? [];
         _curveInstructions = curveInstructions;
         _gameIoPorts = gameIoPorts?.ToArray() ?? [];
-        _version = version;
+        _plainCustomKernel = plainCustomKernel;
         Instructions = Array.AsReadOnly(instructions);
         TypedInstructions = Array.AsReadOnly(typedInstructions);
         CustomInstructions = Array.AsReadOnly(customInstructions);

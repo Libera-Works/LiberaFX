@@ -348,7 +348,7 @@ same exchange as the actual validated GPU receipt/selector/owner and CPU frame.
 An opaque parent identity prevents unrelated same-clock VM substitution;
 scope cancellation revokes candidates without tying it to physical retirement.
 No shared Host implementation, scheduler or ordinary Player flow is modified.
-Only audited v11 parameter-only time/captured-lifetime roots are admitted;
+Only audited LFXB version 1 parameter-only time/captured-lifetime roots are admitted;
 project callbacks, children/CPU worlds, I/O, signals/routes/lifecycle entries and
 opaque render/GPU payloads are rejected. Limits: 1024 nodes, 1 MiB bytecode,
 256 commands/events. Replay costs O(history) and per-effect allocation.

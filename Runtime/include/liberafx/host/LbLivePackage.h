@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/LbFormatVersions.h"
 
 namespace liberafx::host {
 
@@ -29,7 +30,7 @@ inline auto validateLiveRestart(const std::uint8_t* bytes, std::size_t count) no
     auto program = Program{};
     result = Program::load(code.data(), code.size(), nullptr, 0, bindings.data(), bindings.size(), program);
     if (result != Result::Ok) return result;
-    return program.version() == 11 ? Result::Ok : Result::UnsupportedBinary;
+    return program.version() == formatVersions::vfxProgram ? Result::Ok : Result::UnsupportedBinary;
 }
 
 }

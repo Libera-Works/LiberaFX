@@ -126,7 +126,7 @@ internal static class SignalTimelineTests
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
             Require(GraphSnapshot.ContentEquals(before, loaded.Graph), "Signal key modes/IDs/times/history did not persist.");
             var old = JsonNode.Parse(stream.ToArray())!.AsObject();
-            old["FormatVersion"] = 11;
+            old["FormatVersion"] = 2;
             ExpectInvalid(() => ProjectDocumentReader.LoadAsync(new MemoryStream(
                 JsonSerializer.SerializeToUtf8Bytes(old))).GetAwaiter().GetResult());
             graph.PasteSnapshot(new GraphSnapshot([before.Nodes.Single()], []), 300, 100);
@@ -211,7 +211,7 @@ internal static class SignalTimelineTests
         Require(GraphSnapshot.ContentEquals(library.Load(asset.Id).Graph, graph),
             "Reusable group storage lost Signal key identity/mode/time.");
         File.WriteAllText(Path.Combine(directory, asset.Id.ToString("N") + GroupAssetLibrary.FileExtension),
-            JsonSerializer.Serialize(asset with { FormatVersion = 4 }));
+            JsonSerializer.Serialize(asset with { FormatVersion = 2 }));
         ExpectInvalid(() => library.Load(asset.Id));
     }
 

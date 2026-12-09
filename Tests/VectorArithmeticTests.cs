@@ -97,8 +97,8 @@ public static class VectorArithmeticTests
             new(right.Id, add.Id, "b")
         ]);
         var bytes = VfxProgram.Compile(graph).ToBinary();
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == 2, "Vector compilation must select bytecode v2.");
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) == 96, "Typed instruction size must be explicit.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram, "Vector compilation uses the one bytecode version.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) == 256, "Typed instruction size must be explicit.");
         Require(bytes[16 + 2 * 96 + 16] == (byte)VfxOpcode.AddVector2, "The vector operation must be encoded.");
         Require(bytes[16 + 2 * 96 + 17] == 2, "Vector2 output width must be encoded.");
     }
@@ -174,8 +174,8 @@ public static class VectorArithmeticTests
     {
         var value = Node("Float", 1.25, 41);
         var bytes = VfxProgram.Compile(new GraphSnapshot([value], [])).ToBinary();
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == 1,
-            "Scalar-only graphs must keep emitting compatible v1 bytecode.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram,
+            "Scalar-only graphs use the one bytecode version.");
     }
 
     private static GraphNodeSnapshot Node(string kind, object? value, int id,

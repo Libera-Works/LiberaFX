@@ -7,14 +7,7 @@ namespace LiberaGpu.Core;
 public static class GpuCompiler
 {
     private static readonly JsonSerializerOptions Json = CreateOptions();
-    internal static string SerializeMetadata(GpuExportMetadata metadata)
-    {
-        if (metadata.Version is not (6 or 7)) return JsonSerializer.Serialize(metadata, Json);
-        var node = JsonSerializer.SerializeToNode(metadata, Json)!.AsObject();
-        node["hasSpawnRate"] = metadata.HasSpawnRate;
-        node["dynamicSpawnRate"] = metadata.DynamicSpawnRate;
-        return node.ToJsonString(Json);
-    }
+    internal static string SerializeMetadata(GpuExportMetadata metadata) => JsonSerializer.Serialize(metadata, Json);
     private static JsonSerializerOptions CreateOptions()
     {
         var options = new JsonSerializerOptions

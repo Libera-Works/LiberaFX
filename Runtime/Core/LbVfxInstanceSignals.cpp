@@ -154,9 +154,6 @@ auto Instance::dispatchGeneratedSignals(std::size_t maxInstructions) noexcept
   if (program_ == nullptr || maxInstructions == 0) {
     return Result::InvalidArgument;
   }
-  if (program_->version_ < 9) {
-    return Result::Ok;
-  }
   auto status = result();
   if (status != Result::Ok) {
     return status;
@@ -172,7 +169,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
   if (dispatching_) {
     return Result::Busy;
   }
-  if (program_ == nullptr || program_->version_ < 9 || maxInstructions == 0) {
+  if (program_ == nullptr || maxInstructions == 0) {
     return Result::InvalidArgument;
   }
   if (phase_.load(std::memory_order_acquire) == Phase::Running) {
@@ -659,7 +656,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
 }
 
 auto Instance::refreshDirtyPure() noexcept -> Result {
-  if (program_ == nullptr || program_->version_ < 9) {
+  if (program_ == nullptr) {
     return Result::Ok;
   }
   auto dirtyBytes =
@@ -815,7 +812,7 @@ void Instance::run(void *context) noexcept {
     instance->pendingPhase_ = 0;
   }
   instance->result_ = instance->evaluate();
-  if (instance->program_->version_ >= 9) {
+  {
     if (instance->result_ == Result::Ok) {
       for (auto logicalIndex = 0u;
            logicalIndex < instance->program_->logicalInstructionCount_;

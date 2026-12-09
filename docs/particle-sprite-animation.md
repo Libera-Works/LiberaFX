@@ -21,11 +21,11 @@ prepares a flat timeline for the adapters. The artist-facing instructions are in
   keys per part. GPU export rejects timestamps that collapse at float precision.
   Source texture dimensions must match the authored sheet.
 
-CPU render metadata uses version 4 when a prepared Sprite timeline is present.
-GPU executable payload version 4 carries renderer bindings version 2. Existing
-particle buffers, compute packets, transport protocol and native ABI are unchanged.
-Use matching updated adapters and shaders; older release binaries cannot read the
-new render metadata.
+CPU render metadata (`cpuParticleVersion: 1`) carries the prepared Sprite
+timeline when present. The GPU executable payload (version 1) carries renderer
+bindings version 1. Existing particle buffers, compute packets, transport
+protocol and native ABI are unchanged. Use adapters and shaders from the same
+tool revision; binaries from other revisions reject the render metadata.
 
 The timeline is version 1, with a `partCount` and a flat `values` array. Addresses
 refer to float4 records. CPU uses doubles; GPU adapters upload floats once per

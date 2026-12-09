@@ -18,9 +18,9 @@ public static class QuaternionRandomCompilationTests
                 $"{definition.Kind}: group/help metadata is required.");
             var program = VfxProgram.Compile(new GraphSnapshot([Node(definition.Kind.Value)], []));
             var instruction = program.CustomInstructions.Single();
-            Require(program.BinaryVersion == 3 && instruction.TypeId == definition.TypeId &&
+            Require(instruction.TypeId == definition.TypeId &&
                     instruction.Inputs.Length == definition.InputPorts!.Count,
-                $"{definition.Kind}: expected the existing custom v3 ABI.");
+                $"{definition.Kind}: expected the existing custom kernel ABI.");
             var bytes = program.ToBinary();
             var uuid = new byte[16];
             definition.TypeId.TryWriteBytes(uuid, bigEndian: true, out _);
@@ -52,8 +52,6 @@ public static class QuaternionRandomCompilationTests
         {
             Nodes = [.. rotationGraph.Nodes, Node("SignalToNumber")]
         });
-        Require(logicalProgram.BinaryVersion == 11,
-            "Custom inputs mixed with logical/enum metadata require the non-overlapping v11 guard layout.");
         VerifySerializedVectorDefault(logicalProgram);
 
         var randomGraph = RandomGraph();

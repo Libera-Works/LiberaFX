@@ -230,9 +230,9 @@ internal static class GpuParticleEditorTests
         Check(matrixLayout.Count == 1 && matrixLayout.ContainsKey(GpuParticleEditorService.Key("matrixInputs", "consumer")),
             "Emitter Matrix row uniforms belong to the stage input card, not standalone node layout.");
     }
-    // The experimental GPU ribbon (program versions 2 and 3) was removed in #82 W6-2: saved
-    // states read back as the default billboard, so old projects keep opening.
-    private static void VerifyLegacyRibbonMigration()
+    // Only GPU program version 1 is read (docs/design/format-versions.md); the removed experimental
+    // ribbon states are refused, not migrated.
+    private static void VerifyOldProgramVersionsRejected()
     {
         var sample = GpuSamples.CreateEmitter(128);
         var rendererId = Guid.NewGuid();
@@ -263,17 +263,8 @@ internal static class GpuParticleEditorTests
             return JsonSerializer.SerializeToElement(state);
         }
         foreach (var version in new[] { 2, 3 })
-        {
-            var legacy = Legacy(version);
-            Check(GpuParticleEditorService.IsStateValue(legacy), $"A saved version {version} GPU ribbon state must still load.");
-            var state = GpuParticleEditorService.ReadState([new(GpuParticleEditorService.ParameterId, "gpuState", legacy)], Guid.NewGuid());
-            var sprite = state.Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
-            Check(state.Program.Version == 1 && state.Program.Flow.Count == 3 && sprite.Resource is null &&
-                (version == 2 ? sprite.Id == "privateRibbon" : sprite.Id == "sharedSprite" && state.RendererSettings[sprite.Id].Name == "Sparks"),
-                $"A version {version} GPU ribbon reads back as the default billboard.");
-            Check(GpuParticleEditorService.Diagnostics(state).Count == 0 && GpuParticleEditorService.Compile(state).Capacity == 128,
-                "The migrated billboard compiles.");
-        }
+            Check(!GpuParticleEditorService.IsStateValue(Legacy(version)),
+                $"A GPU state of program version {version} (the removed experimental ribbon) is not read.");
     }
 
     private static void VerifySpriteRendererNames()
@@ -316,7 +307,7 @@ internal static class GpuParticleEditorTests
     {
         Fluid2DAuthoringTests.Run();
         VerifyFlowVisualization();
-        VerifyLegacyRibbonMigration();
+        VerifyOldProgramVersionsRejected();
         VerifySpriteRendererNames();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
         using (var gpuCapabilities = JsonDocument.Parse(GpuParticleMcpTools.Describe()))
@@ -385,7 +376,7 @@ internal static class GpuParticleEditorTests
         history.Undo();
         vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:default-sprite-additive", SizeScale = 120 });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
-        Check(rendererDelivery.RendererBindingsVersion == 6 &&
+        Check(rendererDelivery.RendererBindingsVersion == LiberaFx.Models.FormatVersions.GpuRendererBindings &&
             rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-additive", SizeScale: 120,
                 RenderGraph: { Stride: 15, Outputs.Count: 5 } },
             "Authored GPU material and draw size reach live/export renderer bindings with the compiled Render Graph");

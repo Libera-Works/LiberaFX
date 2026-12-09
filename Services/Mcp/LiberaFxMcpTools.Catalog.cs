@@ -95,7 +95,7 @@ public sealed partial class LiberaFxMcpTools
             {
                 var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
                 var node = graph.GetNode(id);
-                if (!graph.IsRibbonAuthoringScope || ParticleTopology.Read(node.Parameters)?.Version != ParticleTopology.CurrentVersion)
+                if (!graph.IsRibbonAuthoringScope || ParticleTopology.Read(node.Parameters)?.Kind != ParticleTopologySettingsKind.Draft)
                     throw new InvalidOperationException("The selected system has no topology draft.");
                 graph.SetParticleTopology(node, ParticleTopology.Encode(null));
                 return JsonSerializer.Serialize(new { nodeId, deleted = true }, JsonOptions);

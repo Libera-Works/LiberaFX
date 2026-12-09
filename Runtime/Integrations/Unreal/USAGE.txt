@@ -568,8 +568,9 @@ Validation sources
   separate validation requirements.
 
 CPU particle Sprite billboards
-  CPU packages use LFXP format 4/package 12 with `cpuParticleVersion: 1`.
-  Template CPU systems or nested Spawnables use format 5/package 13.
+  CPU packages use LFXP container version 1/package version 1 with
+  `cpuParticleVersion: 1`. Template CPU systems and nested Spawnables use the
+  same format.
   Play through the `ULiberaEffectComponent` package path; its internal helper owns one instanced native primitive per
   emitter and dynamic scope, not an instanced mesh component. Each live particle
   (and each visible composition part) is one instance of the plugin's unit quad.
@@ -633,7 +634,7 @@ ColorOutput RGBA16F straight display, FieldOutput RGBA32F local velocity.xy,
 density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
-Version 3 generatedDrawBindings connect same-scope fluid outputs to ordinary
+The executable payload's generatedDrawBindings connect same-scope fluid outputs to ordinary
 Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
 material texture parameters. The compiled builtin:generated-texture marker
 requires an executable producer reference. It is not an engine asset fallback.
@@ -647,8 +648,8 @@ coordinates use the producer plane transform and convert velocity into consumer
 simulation space. Source and consumer matrices must be invertible. Sampling
 clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
-LGPK uses envelope version 2 for extended custom attributes or particleId reads;
-programs without these features retain version 1. Older interpreters reject v2.
+LGPK always uses envelope version 1, including programs with extended custom
+attributes or particleId reads.
 
 Cell forces support up to eight ordered, explicitly connected nodes:
 Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add,
@@ -669,7 +670,8 @@ Direct links use a variable-length renderer stream with no fixed 16-value limit.
 GPU RenderSprite cards also select declared typed custom attributes and source
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
-Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
+Program metadata (version 1) always declares its stride; the LGPK header stores it
+at byte 52. The shared
 80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
 and engine adapters together, and re-export packages.

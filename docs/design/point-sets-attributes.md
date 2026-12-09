@@ -131,7 +131,7 @@ Offsets are relative to the block. Surface sampling binary-searches the running 
 
 ## Package
 
-- One Point Set table per scope (CPU package v10, after the World Fields), in Attribute Graph order, shared by CPU systems and GPU programs; a flag says whether a GPU particle reads it, so Core packs it for upload. Each entry holds:
+- One Point Set table per scope (in the CPU package, after the World Field table; always present, possibly empty), in Attribute Graph order, shared by CPU systems and GPU programs; a flag says whether a GPU particle reads it, so Core packs it for upload. Each entry holds:
   - the source (procedural model reference, topology name, particle system, or engine mesh identity)
   - the declared attributes, with type, semantic and rate
   - groups

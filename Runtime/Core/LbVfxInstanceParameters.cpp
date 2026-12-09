@@ -18,8 +18,8 @@ auto Instance::bindValue(const std::uint8_t nodeId[16],
     if (std::memcmp(instruction(program_->bytes_, program_->version_, index),
                     nodeId, 16) == 0) {
       auto node = instruction(program_->bytes_, program_->version_, index);
-      auto width = program_->version_ == 1 ? 1 : node[17];
-      if (program_->version_ >= 3 && node[16] == customSignalOpcode) {
+      auto width = node[17];
+      if (node[16] == customSignalOpcode) {
         return Result::InvalidValueType;
       }
       out = {program_, generation_, program_->generation_, index,
@@ -43,7 +43,7 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
                     nodeId, 16) == 0) {
       auto current = instruction(program_->bytes_, program_->version_, index);
       auto laneCount = std::uint8_t{0};
-      if (program_->version_ >= 3 && (current[16] == customParameterOpcode ||
+      if ((current[16] == customParameterOpcode ||
                                       current[16] == customSignalOpcode)) {
         laneCount =
             inputSlot < current[18]
@@ -51,14 +51,8 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
                 : 0;
       } else {
         auto opcode = current[16];
-        auto width = program_->version_ == 1 ? 1u : current[17];
-        if (program_->version_ == 1) {
-          laneCount = (inputSlot == 0 &&
-                       (opcode == 1 || (opcode >= 3 && opcode <= 6))) ||
-                              (inputSlot == 1 && opcode >= 3 && opcode <= 6)
-                          ? 1
-                          : 0;
-        } else if (inputSlot == 0) {
+        auto width = current[17];
+        if (inputSlot == 0) {
           if (opcode == enumValueOpcode) {
             laneCount = 1;
           }
@@ -140,7 +134,7 @@ auto Instance::bindSignal(const std::uint8_t nodeId[16],
                           SignalHandle &out) const noexcept -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
                                    noProfileNode, profiling_.accessors);
-  if (program_ == nullptr || program_->version_ < 3 || nodeId == nullptr) {
+  if (program_ == nullptr || nodeId == nullptr) {
     return Result::InvalidArgument;
   }
   for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
@@ -175,15 +169,15 @@ auto Instance::value(const ValueHandle &handle, double out[4]) const noexcept
   }
   auto node =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  if ((program_->version_ >= 3 && node[16] == customSignalOpcode) ||
-      handle.componentCount != (program_->version_ == 1 ? 1 : node[17])) {
+  if ((node[16] == customSignalOpcode) ||
+      handle.componentCount != node[17]) {
     return Result::InvalidHandle;
   }
   auto status = result();
   if (status != Result::Ok) {
     return status;
   }
-  auto base = handle.nodeIndex * (program_->version_ == 1 ? 1 : 4);
+  auto base = handle.nodeIndex * 4;
   for (auto lane = 0u; lane < handle.componentCount; ++lane) {
     out[lane] = work_[base + lane];
   }
@@ -227,22 +221,15 @@ auto Instance::parameter(const ParameterHandle &handle,
   auto node =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
   auto valid = false;
-  if (program_->version_ >= 3 &&
-      (node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
+  if ((node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
     auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
     valid = descriptor != nullptr && handle.inputSlot < node[18] &&
             handle.component < descriptor->inputWidths[handle.inputSlot];
   } else {
     auto opcode = node[16];
-    auto width = program_->version_ == 1 ? 1u : node[17];
+    auto width = node[17];
     auto laneCount = 0u;
-    if (program_->version_ == 1) {
-      if ((handle.inputSlot == 0 &&
-           (opcode == 1 || (opcode >= 3 && opcode <= 6))) ||
-          (handle.inputSlot == 1 && opcode >= 3 && opcode <= 6)) {
-        laneCount = 1;
-      }
-    } else if (handle.inputSlot == 0) {
+    if (handle.inputSlot == 0) {
       if (opcode == enumValueOpcode) {
         laneCount = 1;
       }
@@ -269,11 +256,7 @@ auto Instance::parameter(const ParameterHandle &handle,
   if (!valid) {
     return Result::InvalidHandle;
   }
-  if (program_->version_ == 1) {
-    out = defaults_ == nullptr
-              ? readDouble(node + (handle.inputSlot == 0 ? 28 : 36))
-              : defaults_[handle.nodeIndex * 2 + handle.inputSlot];
-  } else if (program_->version_ >= 3 && (node[16] == customParameterOpcode ||
+  if ((node[16] == customParameterOpcode ||
                                          node[16] == customSignalOpcode)) {
     out = defaults_ == nullptr
               ? readDouble(node + 80 + handle.inputSlot * 32 +
@@ -285,7 +268,7 @@ auto Instance::parameter(const ParameterHandle &handle,
         defaults_ == nullptr
             ? readDouble(node + (handle.inputSlot == 0 ? 32 : 64) +
                          handle.component * 8)
-            : defaults_[handle.nodeIndex * (program_->version_ >= 3 ? 16 : 8) +
+            : defaults_[handle.nodeIndex * 16 +
                         handle.inputSlot * 4 + handle.component];
   }
   return Result::Ok;
@@ -312,7 +295,7 @@ auto Instance::setParameter(const ParameterHandle &handle,
   }
   auto node =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  if (program_->version_ >= 10 && handle.inputSlot < 4 &&
+  if (handle.inputSlot < 4 &&
       valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                       handle.nodeIndex)[2 + handle.inputSlot] ==
           valueTypeInt32 &&
@@ -326,8 +309,7 @@ auto Instance::setParameter(const ParameterHandle &handle,
        value > std::numeric_limits<std::int32_t>::max())) {
     return Result::InvalidValueType;
   }
-  if (program_->version_ >= 3 &&
-      (node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
+  if ((node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
     auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
     if (descriptor == nullptr || handle.inputSlot >= node[18] ||
         handle.component >= descriptor->inputWidths[handle.inputSlot]) {
@@ -341,15 +323,9 @@ auto Instance::setParameter(const ParameterHandle &handle,
         value;
   } else {
     auto opcode = node[16];
-    auto width = program_->version_ == 1 ? 1u : node[17];
+    auto width = node[17];
     auto laneCount = 0u;
-    if (program_->version_ == 1) {
-      if ((handle.inputSlot == 0 &&
-           (opcode == 1 || (opcode >= 3 && opcode <= 6))) ||
-          (handle.inputSlot == 1 && opcode >= 3 && opcode <= 6)) {
-        laneCount = 1;
-      }
-    } else if (handle.inputSlot == 0) {
+    if (handle.inputSlot == 0) {
       if (opcode == enumValueOpcode) {
         laneCount = 1;
       }
@@ -374,10 +350,8 @@ auto Instance::setParameter(const ParameterHandle &handle,
     if (handle.inputSlot > 1 || handle.component >= laneCount) {
       return Result::InvalidHandle;
     }
-    if (program_->version_ == 1) {
-      defaults_[handle.nodeIndex * 2 + handle.inputSlot] = value;
-    } else {
-      defaults_[handle.nodeIndex * (program_->version_ >= 3 ? 16 : 8) +
+    {
+      defaults_[handle.nodeIndex * 16 +
                 handle.inputSlot * 4 + handle.component] = value;
     }
   }
@@ -391,7 +365,7 @@ auto Instance::setParameterInt32(const ParameterHandle &handle,
   if (status != Result::Ok) {
     return status;
   }
-  if (program_ == nullptr || program_->version_ < 10 || handle.inputSlot >= 4) {
+  if (program_ == nullptr || handle.inputSlot >= 4) {
     return Result::InvalidValueType;
   }
   auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
@@ -414,7 +388,7 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
     return Result::Busy;
   }
   if (program_ == nullptr || defaults_ == nullptr || nodeId == nullptr ||
-      inputSlot > (program_->version_ >= 3 ? 3 : 1)) {
+      inputSlot > 3) {
     return Result::InvalidArgument;
   }
   if (!std::isfinite(value)) {
@@ -426,14 +400,12 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
       continue;
     }
     auto opcode = current[16];
-    if (program_->version_ >= 10 &&
-        valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
+    if (valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                         index)[2 + inputSlot] == valueTypeInt32 &&
         !validInt32(value)) {
       return Result::InvalidValueType;
     }
-    if (program_->version_ >= 3 &&
-        (opcode == customParameterOpcode || opcode == customSignalOpcode)) {
+    if ((opcode == customParameterOpcode || opcode == customSignalOpcode)) {
       if (inputSlot >= current[18] || component >= 4) {
         return Result::InvalidValueType;
       }
@@ -449,14 +421,9 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
       defaults_[index * 16 + inputSlot * 4 + component] = value;
       return Result::Ok;
     }
-    auto width = program_->version_ == 1 ? 1u : current[17];
+    auto width = current[17];
     auto laneCount = 0u;
-    if (program_->version_ == 1) {
-      if ((inputSlot == 0 && (opcode == 1 || (opcode >= 3 && opcode <= 6))) ||
-          (inputSlot == 1 && opcode >= 3 && opcode <= 6)) {
-        laneCount = 1;
-      }
-    } else if (inputSlot == 0) {
+    if (inputSlot == 0) {
       if (opcode == 1 || (opcode >= 7 && opcode <= 10)) {
         laneCount = width;
       } else if ((opcode >= 3 && opcode <= 6) ||
@@ -493,13 +460,7 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
     if (opcode == 10 && (value < 0 || (component == 3 && value > 1))) {
       return Result::InvalidValueType;
     }
-    if (program_->version_ == 1) {
-      defaults_[index * 2 + inputSlot] = value;
-    } else if (program_->version_ >= 3) {
-      defaults_[index * 16 + inputSlot * 4 + component] = value;
-    } else {
-      defaults_[index * 8 + inputSlot * 4 + component] = value;
-    }
+    defaults_[index * 16 + inputSlot * 4 + component] = value;
     return Result::Ok;
   }
   return Result::NodeNotFound;
@@ -534,12 +495,12 @@ auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4],
   for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
     auto current = instruction(program_->bytes_, program_->version_, index);
     if (std::memcmp(current, nodeId, 16) == 0) {
-      auto width = program_->version_ == 1 ? 1u : current[17];
-      if (program_->version_ >= 3 && current[16] == customSignalOpcode) {
+      auto width = current[17];
+      if (current[16] == customSignalOpcode) {
         return Result::InvalidValueType;
       }
       for (auto lane = 0u; lane < width; ++lane) {
-        out[lane] = work_[index * (program_->version_ == 1 ? 1u : 4u) + lane];
+        out[lane] = work_[index * 4u + lane];
       }
       for (auto lane = width; lane < 4; ++lane) {
         out[lane] = 0;
@@ -555,7 +516,7 @@ auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16],
                                        std::uint8_t inputSlot,
                                        std::uint8_t component,
                                        double value) noexcept -> Result {
-  if (program_ == nullptr || inputSlot > (program_->version_ >= 3 ? 3 : 1)) {
+  if (program_ == nullptr || inputSlot > 3) {
     return Result::InvalidArgument;
   }
   auto handle = ParameterHandle{};
@@ -566,8 +527,7 @@ auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16],
   auto current =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
   auto offset =
-      program_->version_ == 1 ? 20 + inputSlot * 4
-      : program_->version_ >= 3 && (current[16] == customParameterOpcode ||
+      (current[16] == customParameterOpcode ||
                                     current[16] == customSignalOpcode)
           ? 48 + inputSlot * 8
           : 24 + inputSlot * 4;

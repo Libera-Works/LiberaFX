@@ -205,7 +205,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     const TArray<TSharedPtr<FJsonValue>>* programs = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
     if (!FJsonSerializer::Deserialize(reader, root) || !root || !Integer(root, TEXT("version"), version) ||
-        version != 4 || !root->TryGetArrayField(TEXT("programs"), programs))
+        version != 1 || !root->TryGetArrayField(TEXT("programs"), programs))
     {
         return Fail(TEXT("GPU program manifest must use version 4 and match its containers."));
     }

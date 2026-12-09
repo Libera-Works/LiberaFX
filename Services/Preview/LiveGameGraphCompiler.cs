@@ -44,7 +44,7 @@ public static class LiveGameGraphCompiler
         const int headerSize = 16;
         const int instructionSize = 256;
         if (bytecode.Length < headerSize || !bytecode.AsSpan(0, 4).SequenceEqual("LFXB"u8) ||
-            BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(4)) != 11 ||
+            BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram ||
             BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(12)) != instructionSize)
         {
             return false;

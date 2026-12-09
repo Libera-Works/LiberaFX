@@ -66,7 +66,7 @@ internal static partial class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectExternal", "S", []))), "choose at least one tag");
 
         var gustPackage = SpawnableGroupPackage.Compile(gust);
-        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == 11 &&
+        Require(gustPackage.CpuPrograms.Length > 8 && BitConverter.ToUInt32(gustPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage &&
             BitConverter.ToInt32(gustPackage.CpuPrograms.AsSpan(4, 4)) == 0, "An effect that only publishes still carries its Field in a CPU world.");
         var leaf = Leaf();
         var pebble = Placed(Pebble(), "Pebble", 4);

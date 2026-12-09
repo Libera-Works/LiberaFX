@@ -208,73 +208,12 @@ public static class GpuParticleEditorService
         if (value is null || value.Value.GetRawText() == "{}")
             return InitialState(id, kind ?? Kind);
         if (!IsStateValue(value.Value)) throw new InvalidDataException("Invalid GPU workspace state.");
-        return WithoutLegacyRibbon(value.Value).Deserialize<GpuEditorState>(Json)!;
+        return value.Value.Deserialize<GpuEditorState>(Json)!;
     }
 #if !LIBERAFX_CONVERTER
     public static GpuProgram ReadProgram(GraphNodeViewModel node) => ReadState(node).Program;
 #endif
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
-
-    private static readonly string[] LegacyRibbonState =
-        ["ribbonMode", "ribbonWidthProfile", "ribbonWidthWave", "ribbonTrail", "ribbonRendererName", "sharedSpriteRendererName"];
-
-    /// <summary>
-    /// The experimental GPU ribbon (program versions 2 and 3, removed in #82 W6-2) read back as the
-    /// default billboard: GPU ribbons are now drawn by a Topology's Ribbon Draw.
-    /// </summary>
-    internal static JsonElement WithoutLegacyRibbon(JsonElement value)
-    {
-        if (value.ValueKind != JsonValueKind.Object) return value;
-        var program = value.TryGetProperty("program", out var programJson) && programJson.ValueKind == JsonValueKind.Object ? programJson : default;
-        var legacy = LegacyRibbonState.Any(name => value.TryGetProperty(name, out _)) ||
-            program.ValueKind == JsonValueKind.Object && (program.TryGetProperty("sharedTopology", out _) ||
-                program.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.Number && version.GetRawText() is "2" or "3" ||
-                program.TryGetProperty("flow", out var flows) && flows.ValueKind == JsonValueKind.Array && flows.EnumerateArray().Any(flow =>
-                    flow.ValueKind == JsonValueKind.Object && (flow.TryGetProperty("rendererId", out _) || flow.TryGetProperty("topologyId", out _) ||
-                        flow.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "RenderRibbon")));
-        if (!legacy) return value;
-        if (System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText()) is not System.Text.Json.Nodes.JsonObject state) return value;
-        var spriteName = state["sharedSpriteRendererName"]?.DeepClone();
-        foreach (var name in LegacyRibbonState) state.Remove(name);
-        if (state["program"] is not System.Text.Json.Nodes.JsonObject programNode) return JsonSerializer.SerializeToElement(state);
-        programNode.Remove("sharedTopology");
-        programNode["version"] = 1;
-        string? ribbonFlow = null;
-        var sprites = new List<string>();
-        if (programNode["flow"] is System.Text.Json.Nodes.JsonArray flowNodes)
-        {
-            foreach (var flow in flowNodes.OfType<System.Text.Json.Nodes.JsonObject>().ToArray())
-            {
-                var shared = flow.ContainsKey("rendererId");
-                flow.Remove("rendererId");
-                flow.Remove("topologyId");
-                var kind = flow["kind"]?.GetValueKind() == JsonValueKind.String ? flow["kind"]!.GetValue<string>() : null;
-                if (kind == "RenderRibbon")
-                {
-                    ribbonFlow ??= flow["id"]?.GetValue<string>();
-                    flowNodes.Remove(flow);
-                    continue;
-                }
-                if (kind != "RenderSprite") continue;
-                flow.Remove("resource");
-                if (shared && flow["id"]?.GetValue<string>() is { } id) sprites.Add(id);
-            }
-            if (ribbonFlow is not null && !flowNodes.OfType<System.Text.Json.Nodes.JsonObject>().Any(flow => flow["kind"]?.GetValue<string>() == "RenderSprite"))
-            {
-                flowNodes.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = ribbonFlow, ["kind"] = "RenderSprite" });
-                sprites.Add(ribbonFlow);
-            }
-        }
-        if (sprites.Count != 0)
-        {
-            if (state["rendererSettings"] is not System.Text.Json.Nodes.JsonObject settings) state["rendererSettings"] = settings = [];
-            foreach (var sprite in sprites)
-                if (!settings.ContainsKey(sprite))
-                    settings[sprite] = spriteName is null ? new System.Text.Json.Nodes.JsonObject()
-                        : new System.Text.Json.Nodes.JsonObject { ["name"] = spriteName.DeepClone() };
-        }
-        return JsonSerializer.SerializeToElement(state);
-    }
 
     public static bool IsStateValue(JsonElement value)
     {
@@ -283,7 +222,6 @@ public static class GpuParticleEditorService
         if (value.GetRawText() == "{}") return true;
         try
         {
-            value = WithoutLegacyRibbon(value);
             var state = value.Deserialize<GpuEditorState>(Json);
             if (state is null || state.Program is null || state.Program.Kernels is null ||
                 state.Program.Attributes is null || state.Program.Flow is null || state.Program.Resources is null ||

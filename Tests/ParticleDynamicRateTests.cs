@@ -31,14 +31,14 @@ internal static class ParticleDynamicRateTests
         var graph = ParticleSamples.Create("CpuFountain");
         var emitter = graph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var unchanged = SpawnableGroupPackage.Compile(graph);
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(unchanged.CpuPrograms) == 2, "Unconnected CPU payload must remain v2.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(unchanged.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Unconnected CPU payload uses the one CPU package version.");
         var connected = Connect(graph, source, emitter, "rate");
         var unoptimized = CpuParticleCompilation.Lower(connected, null,
             new VfxCompileOptions { OptimizeCpuParticleKernels = false }).Payload;
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(unoptimized) == 3, "Connected CPU payload must be v3.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(unoptimized) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Connected CPU payload uses the one CPU package version.");
         var draft = unchanged with { CpuPrograms = unoptimized, DynamicEmissionKeepAlive = true };
         var encoded = SpawnableGroupPackageBinary.Serialize(draft);
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(encoded.AsSpan(4)) == 6, "Dynamic package must use v6.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(encoded.AsSpan(4)) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary, "Dynamic package uses the one container version.");
         var optimized = SpawnableGroupPackageBinary.Deserialize(CpuParticleBinaryOptimizer.OptimizePackage(encoded));
         Require(optimized.CpuPrograms.AsSpan(80, 20).SequenceEqual(unoptimized.AsSpan(80, 20)),
             "CPU optimization must preserve the rate binding.");
@@ -63,9 +63,9 @@ internal static class ParticleDynamicRateTests
         using var payload = JsonDocument.Parse(programs);
         var program = payload.RootElement.GetProperty("programs").EnumerateArray().Single();
         var metadata = program.GetProperty("delivery").GetProperty("metadata");
-        Require(metadata.GetProperty("version").GetInt32() == 5 &&
+        Require(metadata.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuMetadata &&
             metadata.GetProperty("dynamicSpawnRate").GetBoolean() &&
-            metadata.TryGetProperty("customFloatStride", out _), "GPU v5 metadata is incomplete.");
+            metadata.TryGetProperty("customFloatStride", out _), "GPU dynamic-rate metadata is incomplete.");
         var baseline = SpawnableGroupPackage.Compile(graph);
         var draft = baseline with { RootRenderConfiguration = render, RootGpuPrograms = programs, DynamicEmissionKeepAlive = true };
         var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(draft));

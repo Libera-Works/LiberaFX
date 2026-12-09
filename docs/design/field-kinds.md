@@ -26,7 +26,7 @@
 | `growth` | 半径が 1 秒に広がる m。負なら縮み、0 以下になると公開しない。 |
 | `delay` | 開始までの秒数。時間の形（Burst / Fade）と Growth はそこから数える。 |
 
-- パッケージ: CPU パッケージ v11。各 Field の v8 部分の後ろに `shell, growth, delay`（f64）。World Field の表を書くときは常に v11 で、v10 の Point Set 表は空でも続く。
+- パッケージ: CPU パッケージ（バージョン 1）。各 Field のフラグと §4.6 の公開ブロックの後ろに `shell, growth, delay`（f64）。World Field の表は（0 個でも）常にあり、Point Set 表も空でも続く。
 - ネイティブ: `world_field::Definition::{shell, growth, delay}`、`PublishShape::Capsule`、`timeScale` が delay を引く、`reachAt()` が成長後の半径。GPU のアトラクター（24 語）は 19 語目が `shell`、半径は成長済みで詰める。
 - 残る風（Linger）と物理イベントもカプセルの範囲を数える。
 - サンプル `FieldImplodeExplode`: Gather（引き寄せ、一瞬 0.6 秒）と Shock（強さ -80、Delay 0.6、Growth 12、Shell 1.5、弱まる 0.6 秒、物理、Linger 1）。

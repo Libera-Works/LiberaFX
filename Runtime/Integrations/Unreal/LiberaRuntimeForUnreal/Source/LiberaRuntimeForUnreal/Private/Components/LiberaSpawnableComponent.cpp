@@ -163,14 +163,7 @@ void ULiberaSpawnableComponent::BeginPlay()
     Super::BeginPlay();
     if (bUsePreparedHosts && Package)
     {
-        const auto bytes = Package->GetPackageBytes();
-        const auto isPrivate = bytes.Num() >= 6 &&
-            FMemory::Memcmp(bytes.GetData(), "LFXP", 4) == 0 &&
-            (bytes[4] == 7 || bytes[4] == 16) && bytes[5] == 0;
-        if (!isPrivate)
-        {
-            PrewarmEffect();
-        }
+        PrewarmEffect();
     }
     if (bAutoPlay) Play();
 }
@@ -697,12 +690,6 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
 ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
 {
     if (!IsInGameThread() || !Package) { return ELiberaRuntimeResult::NotReady; }
-    const auto packageBytes = Package->GetPackageBytes();
-    if (packageBytes.Num() >= 6 && FMemory::Memcmp(packageBytes.GetData(), "LFXP", 4) == 0 &&
-        packageBytes[4] == 16 && packageBytes[5] == 0)
-    {
-        return ELiberaRuntimeResult::UnsupportedBinary;
-    }
     const auto registry=LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};

@@ -220,7 +220,7 @@ public:
     // Defaults contain doubles and need at least defaultsAlignment() alignment.
     std::size_t defaultsAlignment() const noexcept;
     Result valueType(std::size_t instructionIndex, ValueType& out) const noexcept;
-    std::size_t bindingCount() const noexcept { return version_ >= 3 && bindings_ != nullptr ? nodeCount_ : 0; }
+    std::size_t bindingCount() const noexcept { return bindings_ != nullptr ? nodeCount_ : 0; }
     std::uint16_t version() const noexcept { return version_; }
     std::size_t gameIoPortCount() const noexcept { return gameIoPortCount_; }
     bool gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexcept;

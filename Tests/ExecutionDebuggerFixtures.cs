@@ -25,7 +25,6 @@ internal static class ExecutionDebuggerFixtures
             new(left.Id, add.Id, "a"), new(right.Id, add.Id, "b"),
             new(add.Id, multiply.Id, "a")
         ]));
-        if (program.BinaryVersion != 1) throw new InvalidDataException("Expected a legacy scalar debugger fixture.");
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "DebugScalar.lfxp"),
             SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(program.ToPackageBinary(), [])));

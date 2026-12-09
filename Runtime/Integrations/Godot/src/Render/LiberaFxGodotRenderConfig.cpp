@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRenderDetail.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbRenderMath.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -146,7 +147,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     }
     auto cpuVersion = 0.0;
     if ((config.has("cpuParticleVersion") || !cpuNodes.is_empty()) &&
-        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) || cpuVersion != 8))
+        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) || cpuVersion != liberafx::formatVersions::cpuParticleRenderConfiguration))
     {
         // 8: sprites are quads drawn with a material (sprite-materials.md); prerelease, no older reader.
         return Result::UnsupportedBinary;
@@ -790,7 +791,7 @@ auto PackageRenderRenderer::readCpuModel(const godot::Dictionary& item, CpuParti
     return Result::Ok;
 }
 
-// A CPU sprite (cpuParticleVersion 8): its Render Graph (position, right, up, size, color), its
+// A CPU sprite: its Render Graph (position, right, up, size, color), its
 // material (sprite-materials.md), its sprite timeline and frame blending, and its Draw Matrix rows.
 auto PackageRenderRenderer::readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result

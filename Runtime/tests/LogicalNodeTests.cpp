@@ -1,4 +1,5 @@
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
@@ -350,7 +351,7 @@ void verifyCompiledFixture(const std::filesystem::path& directory)
     auto bindings = std::vector<CustomNodeBinding>{};
     auto program = Program{};
     assert(loadLogicalProgram(bytes, program, bindings) == Result::Ok);
-    assert(program.version() == 11);
+    assert(program.version() == liberafx::formatVersions::vfxProgram);
     auto workWords = (program.workBytes() + sizeof(double) - 1) / sizeof(double);
     auto work = std::vector<std::max_align_t>(
         (workWords * sizeof(double) + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
@@ -552,7 +553,7 @@ void verifyGroupIsolationFixture(const std::filesystem::path& directory)
     auto bindings = std::vector<CustomNodeBinding>{};
     auto program = Program{};
     assert(loadLogicalProgram(bytes, program, bindings) == Result::Ok);
-    assert(program.version() == 11);
+    assert(program.version() == liberafx::formatVersions::vfxProgram);
     auto workWords = (program.workBytes() + sizeof(double) - 1) / sizeof(double);
     auto work = std::vector<std::max_align_t>(
         (workWords * sizeof(double) + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
@@ -620,7 +621,7 @@ void verifyGuardedLogicalFixture(const std::filesystem::path& directory)
     auto bindings = std::vector<CustomNodeBinding>{};
     auto program = Program{};
     assert(loadLogicalProgram(bytes, program, bindings) == Result::Ok);
-    assert(program.version() == 11);
+    assert(program.version() == liberafx::formatVersions::vfxProgram);
     auto workWords = (program.workBytes() + sizeof(double) - 1) / sizeof(double);
     auto work = std::vector<std::max_align_t>(
         (workWords * sizeof(double) + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
@@ -807,7 +808,7 @@ void verifyHostIntegrationFixture(const std::filesystem::path& directory)
     auto bindings = std::vector<CustomNodeBinding>{};
     auto program = Program{};
     assert(loadLogicalProgram(bytes, program, bindings) == Result::Ok);
-    assert(program.version() == 11);
+    assert(program.version() == liberafx::formatVersions::vfxProgram);
 
     auto initialize = [&](Instance& instance, std::vector<std::max_align_t>& work,
                           std::vector<std::max_align_t>& defaults)

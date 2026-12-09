@@ -8,15 +8,14 @@ namespace LiberaFx.Services.Compilation;
 
 public static class SpawnableGroupPackageBinary
 {
-    private const ushort FormatVersion = 5;
-    private const ushort DynamicEmissionFormatVersion = 6;
+    private const ushort FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackageBinary;
     private const ushort HeaderSize = 24;
     private const int MaximumPackageBytes = 512 * 1024 * 1024;
     private const int MaximumBlobBytes = 256 * 1024 * 1024;
     private const int MaximumMetadataItems = 100_000;
     private static readonly byte[] Magic = "LFXP"u8.ToArray();
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    private static readonly byte[] EmptyGpuPrograms = "{\"version\":4,\"programs\":[]}"u8.ToArray();
+    private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -31,9 +30,7 @@ public static class SpawnableGroupPackageBinary
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        var dynamicEmission = package.DynamicEmissionKeepAlive ||
-            package.Templates.Any(template => template.DynamicEmissionKeepAlive);
-        writer.Write(dynamicEmission ? DynamicEmissionFormatVersion : FormatVersion);
+        writer.Write(FormatVersion);
         writer.Write(HeaderSize);
         writer.Write(0L);
         writer.Write(package.Version);
@@ -81,12 +78,9 @@ public static class SpawnableGroupPackageBinary
             WriteOptionalGuid(writer, template.ParentContainerId);
             WriteBlob(writer, template.CpuPrograms);
         }
-        if (dynamicEmission)
-        {
-            writer.Write(package.DynamicEmissionKeepAlive);
-            foreach (var template in package.Templates)
-                writer.Write(template.DynamicEmissionKeepAlive);
-        }
+        writer.Write(package.DynamicEmissionKeepAlive);
+        foreach (var template in package.Templates)
+            writer.Write(template.DynamicEmissionKeepAlive);
 
         writer.Flush();
         if (stream.Length > MaximumPackageBytes)
@@ -114,7 +108,7 @@ public static class SpawnableGroupPackageBinary
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         _ = reader.ReadBytes(4);
         var formatVersion = reader.ReadUInt16();
-        if (formatVersion is not (FormatVersion or DynamicEmissionFormatVersion) || reader.ReadUInt16() != HeaderSize)
+        if (formatVersion != FormatVersion || reader.ReadUInt16() != HeaderSize)
             throw new InvalidDataException("Unsupported Spawnable binary package format.");
         if (reader.ReadInt64() != bytes.Length)
             throw new InvalidDataException("Spawnable binary package length mismatch.");
@@ -165,15 +159,9 @@ public static class SpawnableGroupPackageBinary
                 CpuPrograms = templateCpuPrograms
             };
         }
-        var dynamicEmissionKeepAlive = false;
-        if (formatVersion == DynamicEmissionFormatVersion)
-        {
-            dynamicEmissionKeepAlive = ReadBoolean(reader);
-            for (var index = 0; index < templates.Length; index++)
-                templates[index] = templates[index] with { DynamicEmissionKeepAlive = ReadBoolean(reader) };
-            if (!dynamicEmissionKeepAlive && !templates.Any(template => template.DynamicEmissionKeepAlive))
-                throw new InvalidDataException("Dynamic emission format requires a keep-alive scope.");
-        }
+        var dynamicEmissionKeepAlive = ReadBoolean(reader);
+        for (var index = 0; index < templates.Length; index++)
+            templates[index] = templates[index] with { DynamicEmissionKeepAlive = ReadBoolean(reader) };
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);

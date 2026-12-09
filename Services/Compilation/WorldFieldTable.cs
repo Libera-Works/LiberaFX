@@ -16,7 +16,7 @@ public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, 
     // SDF Field (#111, docs/design/sdf.md): a signed distance to analytic shapes or a baked grid.
     Sdf = 9 }
 
-// Published Fields (world-layers.md §4.6) and how readers combine them (package v8).
+// Published Fields (world-layers.md §4.6) and how readers combine them.
 // Primitive Field (docs/design/field-kinds.md): a point (sphere), box or capsule core (a segment along the
 // effect's Y, half length Extent.Y), reaching Radius beyond it.
 public enum WorldFieldPublishShape : byte { Sphere = 0, Box = 1, Capsule = 2 }
@@ -39,7 +39,7 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public bool Physics { get; init; }
     // Seconds the push stays in the world's shared wind grid (lingering wind); 0 = off.
     public double Linger { get; init; }
-    // Primitive Field (package v11): a shell of this thickness just inside the reach (0 = the whole reach),
+    // Primitive Field: a shell of this thickness just inside the reach (0 = the whole reach),
     // the reach growing (or shrinking) by Growth metres a second, and Delay seconds before the Field starts.
     public double Shell { get; init; }
     public double Growth { get; init; }
@@ -255,9 +255,9 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             writer.Write(field.Offset.Z);
             writer.Write(field.Memory ? (byte)1 : (byte)0);
             writer.Write(field.Forget);
-            // v7: flags (bit 0: GPU particles read this Field).
+            // Flags (bit 0: GPU particles read this Field).
             writer.Write(field.Gpu ? (byte)1 : (byte)0);
-            // v8: published Field (§4.6) and the readers' combine.
+            // Published Field (§4.6) and the readers' combine.
             writer.Write((byte)field.PublishShape);
             writer.Write(field.Extent.X);
             writer.Write(field.Extent.Y);
@@ -271,7 +271,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             writer.Write((byte)field.Combine);
             writer.Write(field.Physics ? (byte)1 : (byte)0);
             writer.Write(field.Linger);
-            // v11: Primitive Field shell, growth and delay.
+            // Primitive Field shell, growth and delay.
             writer.Write(field.Shell);
             writer.Write(field.Growth);
             writer.Write(field.Delay);

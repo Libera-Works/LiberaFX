@@ -109,8 +109,8 @@ namespace LiberaFx.Unity
 
     internal sealed partial class LiberaFxUnityBindingLookup
     {
-        // A sprite's material choice, read the same way for CPU (cpuParticleVersion 8) and GPU
-        // (rendererBindingsVersion 6) sprites.
+        // A sprite's material choice, read the same way for CPU and GPU
+        // (rendererBindingsVersion 1) sprites.
         private LiberaFxPreparedSpriteMaterial ResolveSpriteMaterial(string material, bool additive, string proceduralMaterial,
             LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context)
         {

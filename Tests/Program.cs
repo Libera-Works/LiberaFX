@@ -814,6 +814,11 @@ internal static class Program
             TimeContractTests.Run();
             return;
         }
+        if (args is ["--format-versions"])
+        {
+            FormatVersionContractTests.Run();
+            return;
+        }
         if (args is ["--unknown-nodes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

@@ -15,15 +15,15 @@ internal static class SpawnableHierarchyTests
     public static void Run()
     {
         VerifyWorkspacePlacement();
-        var legacy = SpawnableGroupPackage.Compile(new([Node("Float")], []));
-        // Prerelease: one package format (no per-feature legacy versions); container 5 without dynamic emission.
-        Require(legacy.Version == SpawnableGroupPackage.FormatVersion &&
-            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(legacy), 4) == 5,
-            "A root-only export uses the current package format and container version 5.");
+        var rootOnly = SpawnableGroupPackage.Compile(new([Node("Float")], []));
+        // One package format and one container version (docs/design/format-versions.md).
+        Require(rootOnly.Version == SpawnableGroupPackage.FormatVersion &&
+            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(rootOnly), 4) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary,
+            "A root-only export uses the current package format and container version.");
         var rootCpu = SpawnableGroupPackage.Compile(new([CpuSystem()], []));
         Require(rootCpu.Version == SpawnableGroupPackage.FormatVersion && rootCpu.CpuPrograms.Length > 0 &&
-            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(rootCpu), 4) == 5,
-            "A root-only CPU export uses the current package format and container version 5.");
+            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(rootCpu), 4) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary,
+            "A root-only CPU export uses the current package format and container version.");
 
         var retention = CreateRetentionFixture();
         GraphValidator.ValidateDocument(retention);
@@ -40,10 +40,10 @@ internal static class SpawnableHierarchyTests
             Require(scene.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1,
                 "A template-local CPU system must contribute a draw only to that template's scene.");
         var retentionBytes = SpawnableGroupPackageBinary.Serialize(retentionPackage);
-        Require(BitConverter.ToUInt16(retentionBytes, 4) == 5 &&
+        Require(BitConverter.ToUInt16(retentionBytes, 4) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary &&
             SpawnableGroupPackageBinary.Deserialize(retentionBytes).Templates
                 .Single(template => template.ContainerId == child.ContainerId).ParentContainerId == parent.ContainerId,
-            "Nested ownership and template CPU payloads must roundtrip in container 5.");
+            "Nested ownership and template CPU payloads must roundtrip in the container.");
 
         var captures = SpawnableGroupPackage.Compile(CreateCaptureFixture());
         Require(captures.Version == SpawnableGroupPackage.FormatVersion && captures.Templates.Count == 4,

@@ -1,4 +1,5 @@
 #include "LbRenderGraphInternal.h"
+#include "liberafx/LbFormatVersions.h"
 #include <algorithm>
 #include <cstring>
 
@@ -57,7 +58,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     if (!impl) return Result::InsufficientWork;
     const auto programBytes = reader.read<std::uint32_t>();
     const auto* program = reader.take(programBytes);
-    if (!program || programBytes < 12 || program[4] != 11 || program[5] != 0) return Result::InvalidBinary;
+    if (!program || programBytes < 12 || program[4] != formatVersions::vfxProgram || program[5] != 0) return Result::InvalidBinary;
     try {
         impl->bytes.assign(program, program + programBytes);
     } catch (...) {

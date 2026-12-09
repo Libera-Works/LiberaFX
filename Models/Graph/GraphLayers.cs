@@ -36,9 +36,6 @@ public static class GraphLayers
     public const string TagsParameterType = "liberaTags";
     public const int MaxTags = 64;
 
-    public const int ProjectFormatVersion = 30;
-    // The Attribute Graph and the Point Set nodes need format 32.
-    public const int PointSetFormatVersion = 32;
 
     public static bool ContainsPointSets(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind == AttributeKind ||
         node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetReadAttribute" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" || node.ChildGraph is { } child && ContainsPointSets(child));

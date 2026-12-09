@@ -325,7 +325,7 @@ scenario, NOT a workflow available in the editor/MCP or an ordinary game Host.
 VerificationHostFrame now admits ONE additional exact canonical package:
 the existing real root clock plus a signal node ...42/type ...77, and ONE
 fully owned constant-Life=0.25 VM pool (maxActivePerTemplate=4). The package is
-compared against canonical v11 bytes/fields, including the absence of child
+compared against canonical LFXB version 1 bytes/fields, including the absence of child
 CPU/GPU/render programs, nested parent, captures, ports, routes, lifecycle
 callbacks and external registry contexts. This exception is not general child
 support. No ordinary package is silently replaced by the fixture.

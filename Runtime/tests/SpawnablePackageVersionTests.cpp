@@ -1,4 +1,5 @@
 #include "ProgramFixture.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbSpawnablePackage.h"
 
 #include <cstdint>
@@ -25,16 +26,17 @@ void put(std::uint8_t* destination, std::uint64_t value, int size)
 
 int main()
 {
-    // Header (24) + target engine string (u32 length 0) + the empty package body.
-    auto bytes = std::vector<std::uint8_t>(69, 0);
+    // Header (24) + target engine string (u32 length 0) + the empty package body + the root keep-alive flag.
+    auto bytes = std::vector<std::uint8_t>(70, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
-    put(bytes.data() + 4, 5, 2);
+    put(bytes.data() + 4, liberafx::formatVersions::spawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);
     put(bytes.data() + 8, bytes.size(), 8);
-    put(bytes.data() + 16, 14, 4);
+    put(bytes.data() + 16, liberafx::formatVersions::spawnablePackage, 4);
     auto package = liberafx::SpawnablePackage{};
     require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
-    require(package.packageVersion == 14 && package.templates.empty() && package.targetEngine.empty());
+    require(package.packageVersion == liberafx::formatVersions::spawnablePackage && package.templates.empty() &&
+        package.targetEngine.empty() && !package.dynamicEmissionKeepAlive);
     // #97: the engine a package was exported for follows the header.
     auto engine = bytes;
     const char unity[] = "Unity";
@@ -43,30 +45,32 @@ int main()
     put(engine.data() + 8, engine.size(), 8);
     require(liberafx::loadSpawnablePackage(engine.data(), engine.size(), package) == liberafx::Result::Ok);
     require(package.targetEngine == "Unity");
-    auto older = bytes;
-    put(older.data() + 16, 13, 4);
-    require(liberafx::loadSpawnablePackage(older.data(), older.size(), package) == liberafx::Result::UnsupportedBinary);
+    auto otherPackage = bytes;
+    put(otherPackage.data() + 16, 2, 4);
+    require(liberafx::loadSpawnablePackage(otherPackage.data(), otherPackage.size(), package) ==
+        liberafx::Result::UnsupportedBinary);
     auto future = bytes;
-    put(future.data() + 4, 7, 2);
+    put(future.data() + 4, 2, 2);
     package.parentBytecode = {42};
     require(liberafx::loadSpawnablePackage(future.data(), future.size(), package) ==
         liberafx::Result::UnsupportedBinary);
     require(package.parentBytecode == std::vector<std::uint8_t>{42});
     auto dynamic = bytes;
-    dynamic.push_back(1); // Root keep-alive flag, no child templates.
-    put(dynamic.data() + 4, 6, 2);
-    put(dynamic.data() + 8, dynamic.size(), 8);
+    dynamic.back() = 1; // Root keep-alive flag, no child templates.
     require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::Ok);
     require(package.dynamicEmissionKeepAlive);
-    dynamic.back() = 0;
-    require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::InvalidBinary);
     dynamic.back() = 2;
     require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::InvalidBinary);
-    for (auto version = 1u; version < 5; ++version)
+    auto missingFlag = bytes;
+    missingFlag.pop_back();
+    put(missingFlag.data() + 8, missingFlag.size(), 8);
+    require(liberafx::loadSpawnablePackage(missingFlag.data(), missingFlag.size(), package) ==
+        liberafx::Result::InvalidBinary);
+    for (auto version : {0u, 2u, 5u, 6u, 14u})
     {
-        put(bytes.data() + 4, version, 2);
-        put(bytes.data() + 16, version + 8, 4);
-        require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) ==
+        auto other = bytes;
+        put(other.data() + 4, version, 2);
+        require(liberafx::loadSpawnablePackage(other.data(), other.size(), package) ==
             liberafx::Result::UnsupportedBinary);
     }
     auto raw = std::vector<std::uint8_t>(16 + 96, 0);
@@ -82,13 +86,13 @@ int main()
     auto current = runtime_test_fixture::promoteSimpleProgram(raw);
     auto program = liberafx::Program{};
     require(liberafx::Program::load(current.data(), current.size(), program) == liberafx::Result::Ok);
-    for (auto version = 1u; version < 11; ++version)
+    for (auto version : {0u, 2u, 3u, 10u, 11u})
     {
         current[4] = static_cast<std::uint8_t>(version);
         require(liberafx::Program::load(current.data(), current.size(), program) ==
             liberafx::Result::UnsupportedBinary);
     }
-    current[4] = 11;
+    current[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
     auto oldIo = std::vector<std::uint8_t>(8 + 24 + 2, 0);
     std::memcpy(oldIo.data(), "LFIO", 4);
     oldIo[4] = 1;

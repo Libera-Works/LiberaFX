@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Collections.Concurrent;
+using LiberaFx.Models;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 
@@ -21,7 +22,7 @@ public sealed record GroupAsset(int FormatVersion, Guid Id, string Name, long Re
 public sealed class GroupAssetLibrary
 {
     public const string FileExtension = ".lfxgroup";
-    private const int CurrentFormatVersion = 18;
+    public const int CurrentFormatVersion = FormatVersions.GroupAsset;
     private const long MaxFileBytes = 16 * 1024 * 1024;
     private static readonly ConcurrentDictionary<Guid, byte> StandardAssetIds = new();
     private readonly string _directory;
@@ -89,7 +90,7 @@ public sealed class GroupAssetLibrary
         ArgumentNullException.ThrowIfNull(graph);
         var id = Guid.NewGuid();
         EnsureProjectOwnedId(id);
-        var asset = new GroupAsset(FormatForGraph(graph), id, name.Trim(), 1, false, graph);
+        var asset = new GroupAsset(CurrentFormatVersion, id, name.Trim(), 1, false, graph);
         Validate(asset);
         Write(asset, false);
         return asset;
@@ -113,7 +114,7 @@ public sealed class GroupAssetLibrary
         var current = Load(id);
         if (current.Locked) throw new InvalidOperationException("The group asset is locked.");
         if (current.Revision != expectedRevision) throw new InvalidOperationException("The group asset changed; reload it first.");
-        var updated = current with { FormatVersion = FormatForGraph(graph), Name = name.Trim(), Revision = checked(current.Revision + 1), Graph = graph };
+        var updated = current with { FormatVersion = CurrentFormatVersion, Name = name.Trim(), Revision = checked(current.Revision + 1), Graph = graph };
         Validate(updated);
         Archive(current);
         Write(updated, true);
@@ -126,7 +127,7 @@ public sealed class GroupAssetLibrary
         using var guard = Lock(id);
         var current = Load(id);
         if (current.Locked == locked) return current;
-        var updated = current with { FormatVersion = FormatForGraph(current.Graph), Locked = locked };
+        var updated = current with { FormatVersion = CurrentFormatVersion, Locked = locked };
         Write(updated, true);
         return updated;
     }
@@ -156,47 +157,14 @@ public sealed class GroupAssetLibrary
 
     private static void Validate(GroupAsset asset)
     {
-        if (asset.FormatVersion is < 1 or > CurrentFormatVersion || asset.Id == Guid.Empty || asset.Revision < 1 ||
+        if (asset.FormatVersion != CurrentFormatVersion || asset.Id == Guid.Empty || asset.Revision < 1 ||
             string.IsNullOrWhiteSpace(asset.Name) || asset.Name.Length > 200 || asset.Graph is null)
             throw new InvalidDataException("Invalid group asset metadata.");
         // #117: a group that uses a node whose definition is missing still opens; its unknown nodes are kept whole.
         UnknownNodes.Register([], [], [asset.Graph]);
         try { GraphValidator.Validate(asset.Graph); }
         catch (ArgumentNullException ex) { throw new InvalidDataException("Incomplete group graph.", ex); }
-        if (asset.FormatVersion < 4 && GroupExposedItems.ContainsMetadata(asset.Graph))
-            throw new InvalidDataException("This group uses exposed items with an older format version.");
-        if (asset.FormatVersion < 5 && SignalTimeline.ContainsKeys(asset.Graph))
-            throw new InvalidDataException("Signal timeline keys require group asset format 5 or later.");
-        if (asset.FormatVersion < 6 && ParticleTopology.ContainsDraft(asset.Graph))
-            throw new InvalidDataException("Particle topology drafts require group asset format 6 or later.");
-        if (asset.FormatVersion < 18 && ParticleTopology.ContainsSuspendedRibbon(asset.Graph))
-            throw new InvalidDataException("Suspended CPU Ribbon settings require group asset format 18 or later.");
-        if (asset.FormatVersion < 17 && ParticleTopology.ContainsIdentifiedTopology(asset.Graph))
-            throw new InvalidDataException("Identified particle topology requires group asset format 17 or later.");
-        if (asset.FormatVersion < 15 && CpuSpriteTopology.Contains(asset.Graph))
-            throw new InvalidDataException("Experimental CPU Sprite topology requires group asset format 15 or later.");
-        if (asset.FormatVersion < 13 && ParticleTopology.ContainsCpuTrail(asset.Graph))
-            throw new InvalidDataException("CPU Ribbon Trail requires group asset format 13 or later.");
-        if (asset.FormatVersion < 12 && ParticleTopology.ContainsWidthWave(asset.Graph))
-            throw new InvalidDataException("CPU Ribbon width waves require group asset format 12 or later.");
-        if (asset.FormatVersion < 10 && ParticleTopology.ContainsWidthProfile(asset.Graph))
-            throw new InvalidDataException("CPU Ribbon width profiles require group asset format 10 or later.");
-        if (asset.FormatVersion < 9 && ParticleTopology.ContainsCrossDiagnostic(asset.Graph))
-            throw new InvalidDataException("Cross Ribbon source requires group asset format 9 or later.");
-        if (asset.FormatVersion < 8 && ParticleTopology.ContainsDiagnostic(asset.Graph))
-            throw new InvalidDataException("CPU Ribbon diagnostics require group asset format 8 or later.");
     }
-
-    private static int FormatForGraph(GraphSnapshot graph) =>
-        ParticleTopology.ContainsSuspendedRibbon(graph) ? CurrentFormatVersion :
-        ParticleTopology.ContainsIdentifiedTopology(graph) || ParticleTopology.ContainsIdentifiedGpuDraft(graph) ? 17 :
-        CpuSpriteTopology.Contains(graph) ? 15 :
-        ParticleTopology.ContainsCpuTrail(graph) ? 13 :
-        ParticleTopology.ContainsWidthWave(graph) ? 12 :
-        ParticleTopology.ContainsWidthProfile(graph) ? 10 :
-        ParticleTopology.ContainsCrossDiagnostic(graph) ? 9 :
-        ParticleTopology.ContainsDiagnostic(graph) ? 8 :
-        ParticleTopology.ContainsDraft(graph) ? 6 : 5;
 
     private void Write(GroupAsset asset, bool overwrite)
     {

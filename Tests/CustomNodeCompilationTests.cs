@@ -27,9 +27,8 @@ public static class CustomNodeCompilationTests
             File.ReadAllText(Path.Combine(exampleDirectory, "..", "Graphs", "CustomScaleGraph.json")), options)!;
         var scaleProgram = VfxProgram.Compile(scaleGraph);
         var scaleBytes = scaleProgram.ToBinary();
-        Require(scaleProgram.BinaryVersion == 3 &&
-                BinaryPrimitives.ReadUInt16LittleEndian(scaleBytes.AsSpan(4)) == 3,
-            "A project custom node must select bytecode v3.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(scaleBytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram,
+            "A project custom node must compile to custom-kernel bytecode.");
         Require(scaleProgram.CustomInstructions.Count == 1 &&
                 scaleProgram.CustomInstructions[0].Inputs.Length == 2 &&
                 scaleProgram.CustomInstructions[0].Inputs.All(input => input.SourceIndex >= 0),
@@ -40,7 +39,7 @@ public static class CustomNodeCompilationTests
         var signalProgram = VfxProgram.Compile(signalGraph);
         var route = signalProgram.CustomInstructions.First(item =>
             item.TypeId == Guid.Parse("c3de3377-59ae-4a2d-8991-7f38e5d82112"));
-        Require(signalProgram.BinaryVersion == 3 && route.BranchCount == 2 &&
+        Require(route.BranchCount == 2 &&
                 route.Inputs.Length == 1 && route.Inputs[0].SourceIndex >= 0 &&
                 route.BranchTargets.Any(target => target >= 0),
             "Signal nodes must preserve parameter inputs and indexed branches.");
@@ -73,7 +72,7 @@ public static class CustomNodeCompilationTests
             .ToList().FindIndex(port => port.Id == "next");
         var done = routeDefinition.OutputPorts!.Where(port => port.Category == GraphPortCategory.Signal)
             .ToList().FindIndex(port => port.Id == "done");
-        Require(fanout.BinaryVersion == 5 && next >= 0 && done >= 0 &&
+        Require(next >= 0 && done >= 0 &&
                 fanout.TypedInstructions[fanoutRoute.BranchTargets[next]].NodeId == sequence.Id &&
                 fanoutRoute.BranchAdditionalTargets[next].Length == 0 &&
                 fanout.TypedInstructions[sequenceRoute.BranchTargets[0]].NodeId == secondRoute.Id &&

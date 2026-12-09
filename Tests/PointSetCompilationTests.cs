@@ -180,7 +180,7 @@ internal static partial class PointSetCompilationTests
                 var graph = ParticleSamples.Create("CpuPointSetField");
                 var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 var package = SpawnableGroupPackage.Compile(graph);
-                Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 11, "A tagged Point Set is written in the scope table (v11).");
+                Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "A tagged Point Set is written in the scope table.");
                 var bytes = SpawnableGroupPackageBinary.Serialize(package);
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
                 var memory = Marshal.AllocHGlobal(80);

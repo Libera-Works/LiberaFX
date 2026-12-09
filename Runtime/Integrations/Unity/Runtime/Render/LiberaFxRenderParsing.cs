@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
             }
             // 8: sprites are quads drawn with a material (sprite-materials.md). Prerelease: older versions are
             // not read (version-policy).
-            if (payload.cpuParticleVersion != 8 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
+            if (payload.cpuParticleVersion != 1 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
                 throw new NotSupportedException("Unsupported CPU particle scene metadata version (8 is required).");
             var drawTransforms = new Dictionary<string, LiberaFxGpuDrawTransformPayload>(StringComparer.Ordinal);
             foreach (var transform in payload.gpuDrawTransforms ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())

@@ -123,13 +123,13 @@ internal static class TimelineTests
         var binary = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
         var instructionOffset = 16;
         var curveOffset = BinaryPrimitives.ReadInt32LittleEndian(binary.AsSpan(instructionOffset + 224));
-        if (BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) != 4 ||
+        if (BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram ||
             BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(12)) != 256 ||
             binary[instructionOffset + 16] != (byte)VfxOpcode.FCurve ||
             BinaryPrimitives.ReadInt32LittleEndian(binary.AsSpan(instructionOffset + 228)) != 2 ||
             curveOffset != 0 ||
             Math.Abs(BinaryPrimitives.ReadDoubleLittleEndian(binary.AsSpan(272 + 40)) - 1) > 1e-9)
-            throw new InvalidOperationException("F-Curve compilation did not emit seconds-based v4 curve data.");
+            throw new InvalidOperationException("F-Curve compilation did not emit seconds-based curve data.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_FCURVE_TEST_BYTECODE") is { Length: > 0 } path)
             File.WriteAllBytes(path, binary);
     }
@@ -163,7 +163,7 @@ internal static class TimelineTests
         var snapshot = graph.CreateSnapshot();
         var program = DrawJson.Program(snapshot);
         var colorInstruction = program.TypedInstructions.Single(item => item.NodeId == color.Id);
-        if (program.BinaryVersion != 4 || colorInstruction.Opcode != VfxOpcode.Vector3ToVector4)
+        if (colorInstruction.Opcode != VfxOpcode.Vector3ToVector4)
             throw new InvalidOperationException("The Unreal render fixture did not compile the FCurve value path.");
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "program.lfxp"), EffectBinary.Compile(snapshot));

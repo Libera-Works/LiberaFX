@@ -41,15 +41,16 @@ public static class CpuParticleBinaryOptimizer
         }
         void WriteBlob(byte[] blob) { writer.Write(blob.Length); writer.Write(blob); }
         var version = Integer();
-        if (version is not (2 or 3 or 4)) throw new InvalidDataException("Unsupported CPU particle payload version.");
+        if (version != LiberaFx.Models.FormatVersions.CpuParticlePackage)
+            throw new InvalidDataException("Unsupported CPU particle payload version.");
         var count = Integer();
         if (count < 0 || count > 1024) throw new InvalidDataException("Invalid CPU system count.");
         writer.Write(version); writer.Write(count);
         for (var system = 0; system < count; system++)
         {
             writer.Write(Read(72)); // ID, capacity, seed, queue, rate, burst, warmupTime, emitter source/component, customCount.
-            if (version >= 3) writer.Write(Read(20)); // Dynamic rate source UUID and component.
-            if (version == 4) writer.Write(Read(1)); // Whether the host graph can request future births.
+            writer.Write(Read(20)); // Dynamic rate source UUID and component.
+            writer.Write(Read(1)); // Whether the host graph can request future births.
             for (var stage = 0; stage < 2; stage++)
             {
                 writer.Write(Read(16)); // Entry UUID remains stable.
@@ -60,8 +61,17 @@ public static class CpuParticleBinaryOptimizer
                 WriteBlob(ioCount == 0 ? VfxProgram.OptimizeCpuKernelBinary(code) : code);
                 writer.Write(ioCount); writer.Write(io);
             }
+            var tagCount = Integer(); // System tags.
+            if (tagCount < 0 || tagCount > 64) throw new InvalidDataException("Invalid CPU system tag count.");
+            writer.Write(tagCount);
+            for (var tag = 0; tag < tagCount; tag++) WriteBlob(Blob(256));
+            var hasDrawRows = Read(1); // Draw Matrix rows.
+            if (hasDrawRows[0] > 1) throw new InvalidDataException("Invalid CPU system Draw Matrix flag.");
+            writer.Write(hasDrawRows);
+            if (hasDrawRows[0] == 1) writer.Write(Read(4 * 16));
         }
-        if (input.Position != input.Length) throw new InvalidDataException("Unexpected CPU particle payload tail.");
+        // The scope's Field table and Point Set table are kept byte for byte.
+        writer.Write(Read((int)(input.Length - input.Position)));
         return output.ToArray();
     }
 }

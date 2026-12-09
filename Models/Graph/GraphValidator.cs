@@ -125,7 +125,7 @@ public static class GraphValidator
                             parameter.Type != CpuSpriteTopology.ParameterType))
                     throw new InvalidDataException("CPU Sprite topology belongs only to a CPU Particle container.");
                 if (ParticleTopology.IsContainer(node.Kind) &&
-                    ParticleTopology.Read(parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
+                    ParticleTopology.Read(parameters) is { Kind: ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail } &&
                     !CpuParticleSchema.IsContainer(node.Kind))
                     throw new InvalidDataException("The sequential diagnostic is limited to CPU particles.");
                 if (GpuParticleEditorService.IsGpu(node.Kind) &&

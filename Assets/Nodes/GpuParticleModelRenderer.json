@@ -19,7 +19,7 @@
   "parameters": [
     { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" }
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" }
   ],
   "renderGraph": {
     "outputs": [

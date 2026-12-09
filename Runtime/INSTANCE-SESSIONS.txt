@@ -15,8 +15,9 @@ arrays between sessions or inspect/mutate them concurrently.
 
 `LifecycleSessionEffect` actually initializes a native `Instance` and drives the
 existing `EffectLifecycle`, with borrowed immutable `Program` and correctly
-aligned caller work/defaults. It deliberately accepts only pure v1/v2 bytecode;
-v3+ callbacks, logical events and child routing return `UnsupportedBinary`, not
+aligned caller work/defaults. It deliberately accepts only pure numerical
+bytecode (built-in opcodes 1-39, no enum, logical or Game I/O metadata); custom
+callbacks, logical events and child routing return `UnsupportedBinary`, not
 partial/successful playback. Pass packages to `SpawnableSessionEffect` instead.
 Neither facade transfers ownership of backing allocations to Core. Writable
 buffers must not alias immutable program/bytecode/bindings or other resources.
@@ -114,7 +115,7 @@ game IO migration is guessed.
 
 Explicit `Restart` is implemented only when **both** resources declare safe,
 side-effect-free staging. The shipped concrete implementation permits only
-v1/v2 pure `LifecycleSessionEffect` graphs. It checks candidate writable ranges
+pure numerical `LifecycleSessionEffect` graphs. It checks candidate writable ranges
 against **all active session resources**, not just the target; overlapping work
 or defaults returns `InvalidArgument` before initialization. All backing storage
 must also respect the caller's global non-aliasing contract.
@@ -155,14 +156,14 @@ format. Never encode the caller's bytecode pointer as an ID.
 The shared host service `include/liberafx/host/LbProgramSession.h` owns arrays,
 immutable bytecode copies and aligned work/defaults as a CALLER of the existing
 InstanceSession kernel. This optional allocating host convenience does not change
-the raw Core caller-memory API. Pure v1/v2 only; packages, custom callbacks,
+the raw Core caller-memory API. Pure numerical bytecode only; packages, custom callbacks,
 logical events, assets, scripts, GPU and state migration are explicitly unsupported
 by this convenience API. They are never replaced with placeholders.
 
 Creation requires nonzero host nonce and DEVELOPMENT_OPT_IN; the C registry caps
 open sessions at 128. Capacities bound instances (1..4096), outstanding requests
 (1..8192) and resource count (instance capacity + request capacity).
-maxProgramBytes is 12..16 MiB, node count <=10000, exact v1/v2 record length is
+maxProgramBytes is 12..16 MiB, node count <=10000, exact record length is
 validated before storage allocation. maxOwnedBytes (<=1 GiB) charges bytecode,
 work/defaults and resource object sizes, including live, candidate and retired
 resources until completion consumption. Allocator overhead and the separately

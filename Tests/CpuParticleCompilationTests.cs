@@ -54,7 +54,7 @@ public static class CpuParticleCompilationTests
             options: new VfxCompileOptions { OptimizeCpuParticleKernels = false });
         var optimized = SpawnableGroupPackage.Compile(graph);
         Require(original.CpuPrograms.Length - optimized.CpuPrograms.Length == 5 * (256 + 8),
-            "Distribution compilation must remove five instructions and their v11 type records.");
+            "Distribution compilation must remove five instructions and their type records.");
         Require(original.ParentBytecode.SequenceEqual(optimized.ParentBytecode),
             "CPU kernel optimization must preserve the outer effect program.");
         Require(GraphSnapshot.ContentEquals(graph, saved), "Offline optimization must preserve the editable source graph.");
@@ -64,19 +64,18 @@ public static class CpuParticleCompilationTests
         var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(optimized));
         Require(restored.CpuPrograms.SequenceEqual(optimized.CpuPrograms),
             "Preoptimized CPU code must survive ordinary package serialization.");
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(original.CpuPrograms) == 2,
-            "CPU payloads without an emitter mesh must use version 2.");
-        var fountain = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(fountain.CpuPrograms) == 2,
-            "CpuFountain must compile to v2.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(original.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
+            "CPU payloads use the one CPU particle package version.");
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 11,
-            "CPU payloads that read a Point Set carry the scope table (version 11).");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
+            "CPU payloads that read a Point Set use the same version.");
+        Require(CpuParticleBinaryOptimizer.OptimizePackage(SpawnableGroupPackageBinary.Serialize(mesh)).Length > 0,
+            "Offline optimization reads the Field and Point Set tables.");
         VerifyPointSetVertexAndCounts();
         var oldPayload = original.CpuPrograms.ToArray();
-        BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 2);
         var oldPackage = SpawnableGroupPackageBinary.Serialize(original with { CpuPrograms = oldPayload });
-        Reject(() => CpuParticleBinaryOptimizer.OptimizePackage(oldPackage), "Legacy CPU payload optimization");
+        Reject(() => CpuParticleBinaryOptimizer.OptimizePackage(oldPackage), "Unsupported CPU payload version optimization");
         var originalBytes = SpawnableGroupPackageBinary.Serialize(original);
         var savedBytes = originalBytes.ToArray();
         var rewritten = CpuParticleBinaryOptimizer.OptimizePackage(originalBytes);
@@ -518,11 +517,11 @@ public static class CpuParticleCompilationTests
         var package = SpawnableGroupPackage.Compile(saved);
         Require(package.Version == SpawnableGroupPackage.FormatVersion && package.CpuPrograms.Length > 0, "CPU must produce executable numeric payload.");
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == 5, "CPU must use the canonical package envelope.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary, "CPU must use the canonical package envelope.");
         var restored = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms), "CPU payload must survive package serialization.");
         using var scene = JsonDocument.Parse(restored.RootRenderConfiguration);
-        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 8 &&
+        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 1 &&
             scene.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1,
             "CPU batch scene metadata must be present.");
         var stageIds = graph.Nodes.Single(Cpu).ChildGraph!.Nodes
@@ -567,7 +566,7 @@ public static class CpuParticleCompilationTests
             {
                 var root = renderScene.RootElement;
                 var draws = root.GetProperty("cpuParticles");
-                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 8 && draws.GetArrayLength() == 2,
+                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 1 && draws.GetArrayLength() == 2,
                     "Both CPU Sprite renderers must be delivered.");
                 Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
@@ -665,7 +664,7 @@ public static class CpuParticleCompilationTests
         }] };
         Reject(() => SpawnableGroupPackage.Compile(invalid), "Missing Update stage");
         var legacy = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new([Node("Float")], [])));
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(legacy.AsSpan(4)) == 5, "Non-CPU packages must use the canonical envelope.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(legacy.AsSpan(4)) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary, "Non-CPU packages must use the canonical envelope.");
 
         var burst = Node("EmitterBurst", Parameter("count", "float", 4d));
         var trigger = Node("Signal");
@@ -784,7 +783,7 @@ public static class CpuParticleCompilationTests
         var package = SpawnableGroupPackage.Compile(MatrixFixture());
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var scene = render.RootElement;
-        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 8 &&
+        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 1 &&
             scene.GetProperty("cpuParticles")[0].GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "CPU Draw Matrix must automatically select the matching scene format and retain all four row bindings.");
         Span<byte> id = stackalloc byte[16];
@@ -823,7 +822,7 @@ public static class CpuParticleCompilationTests
         using (var render = JsonDocument.Parse(cpuPkg.RootRenderConfiguration))
         {
             var root = render.RootElement;
-            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 8, "CPU particle materials use version 8.");
+            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 1, "CPU particle materials use render configuration version 1.");
             var item = root.GetProperty("cpuParticles")[0];
             Require(item.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "CPU particle must emit proceduralMaterial.");
             Require(!item.TryGetProperty("materials", out _),
@@ -845,8 +844,8 @@ public static class CpuParticleCompilationTests
         }
         using var gpuPayload = JsonDocument.Parse(gpuPkg.RootGpuPrograms);
         var rb = gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
-        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindingsVersion").GetInt32() == 6,
-            "GPU particle materials use rendererBindingsVersion 6 (material sprites).");
+        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindingsVersion").GetInt32() == LiberaFx.Models.FormatVersions.GpuRendererBindings,
+            "GPU particle materials use renderer bindings version 1 (material sprites).");
         Require(rb.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "GPU particle must emit proceduralMaterial.");
         Require(!rb.TryGetProperty("materials", out _), "Procedural GPU material must exclude engine material slots.");
         var engineGpuGraph = new GraphSnapshot([engineMat, gpu], [new(engineMat.Id, gpu.Id, "proceduralMaterial", "value")]);
@@ -913,8 +912,8 @@ public static class CpuParticleCompilationTests
         spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, info, vertex, read], Connections = updatedConnections } };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
         var compiled = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() });
-        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 11,
-            "CPU payloads with Point Set vertex and count nodes compile to v11.");
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
+            "CPU payloads with Point Set vertex and count nodes compile to the current CPU package.");
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
@@ -1096,7 +1095,7 @@ public static class CpuParticleCompilationTests
     private static bool ContainsInstructionId(byte[] bytes, ReadOnlySpan<byte> id)
     {
         var count = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8));
-        var stride = bytes[4] >= 3 ? 256 : 96;
+        const int stride = 256;
         for (var index = 0; index < count; index++)
         {
             if (bytes.AsSpan(16 + index * stride, 16).SequenceEqual(id))

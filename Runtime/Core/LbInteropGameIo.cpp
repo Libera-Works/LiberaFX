@@ -1,4 +1,5 @@
 #include "LbInteropInternal.h"
+#include "liberafx/LbFormatVersions.h"
 
 using namespace liberafx::interop_detail;
 
@@ -10,8 +11,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(LiberaInstance instanc
     {
       return LIBERA_INVALID_HANDLE;
     }
-    if (native->lifecycle || native->gameIo || native->owner->program.version() < 6 ||
-        native->owner->program.version() > 11)
+    if (native->lifecycle || native->gameIo || native->owner->program.version() != liberafx::formatVersions::vfxProgram)
     {
       return LIBERA_INVALID_VALUE_TYPE;
     }

@@ -126,12 +126,17 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifyPreset(string directory)
         {
+            // The package is an LFXP container; the root program is the LFXB bytecode inside it.
             var program = File.ReadAllBytes(Path.Combine(directory, "PhasePreset.lfxp"));
+            var start = -1;
+            for (var at = 0; at + 4 <= program.Length && start < 0; ++at)
+                if (program[at] == (byte)'L' && program[at + 1] == (byte)'F' && program[at + 2] == (byte)'X' && program[at + 3] == (byte)'B') start = at;
+            Require(start >= 0, "Preset package carries no LFXB program.");
             var phase = "";
             var clock = "";
-            for (var index = 0; index < BitConverter.ToUInt32(program, 8); ++index)
+            for (var index = 0; index < BitConverter.ToUInt32(program, start + 8); ++index)
             {
-                var offset = 16 + index * 256;
+                var offset = start + 16 + index * 256;
                 if (program[offset + 16] == 55) phase = Id(program, offset);
                 if (program[offset + 16] == 56) clock = Id(program, offset);
             }
@@ -139,7 +144,7 @@ namespace LiberaFx.Unity.Editor
             WithComponent(File.ReadAllBytes(Path.Combine(directory, "PhasePreset.lfxp")), (owner, component) => {
                 Check(component.Play());
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("elapsed", flags);
+                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
                 var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
                 void At(double time, double expected)
                 {
@@ -147,7 +152,7 @@ namespace LiberaFx.Unity.Editor
                     update.Invoke(component, null);
                     Check(component.ReadRootValue(phase, out var value));
                     Require(value.X == expected && !component.IsRootFinished,
-                        "Single-instance phase preset selected the wrong phase or destroyed implicitly.");
+                        $"Single-instance phase preset selected the wrong phase or destroyed implicitly: at {time} s phase {value.X} (expected {expected}), finished {component.IsRootFinished}.");
                 }
                 At(0, 0);
                 At(1, 0);
@@ -191,7 +196,10 @@ namespace LiberaFx.Unity.Editor
                 binding.FindPropertyRelative("assetIdentity").stringValue = "builtin:unlit-color";
                 binding.FindPropertyRelative("material").objectReferenceValue = material;
                 binding.FindPropertyRelative("tintPropertyName").stringValue = "_Color";
-                binding.FindPropertyRelative("parameterMappings").arraySize = 0;
+                var mappings = binding.FindPropertyRelative("parameterMappings");
+                mappings.arraySize = 1;
+                mappings.GetArrayElementAtIndex(0).FindPropertyRelative("authoredName").stringValue = "Color";
+                mappings.GetArrayElementAtIndex(0).FindPropertyRelative("unityPropertyName").stringValue = "_Color";
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.enabled = false;
@@ -208,7 +216,7 @@ namespace LiberaFx.Unity.Editor
                     foreach (var transform in owner.GetComponentsInChildren<Transform>(true))
                         transform.gameObject.layer = 31;
                     var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("elapsed", flags);
+                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
                     var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
                     Sample(0, 0);
                     Sample(1, 0);

@@ -283,8 +283,8 @@ size scale. The package carries the program (register packets for the shared
 interpreter in Resources), the Render Graph and the sprite or model material
 choice (resolved through the material bindings); there is no per-effect
 ComputeShader, and runtime shader compilation and filesystem-path loading are
-not used. GPU sprites and models use renderer bindings version 6 with a
-compiled Render Graph; older packages must be re-exported.
+not used. GPU sprites and models use renderer bindings version 1 with a
+compiled Render Graph; packages from other tool revisions must be re-exported.
 GPU buffers and simulation age are per root/Spawnable scope. Root seed comes
 from the binding asset; a Spawnable scope starts from its native instance seed.
 Each GPU node GUID is mixed into that scope seed. GPU resources
@@ -326,9 +326,8 @@ them during setup, not every frame. Payload bytes have no added terminator;
 GPU container snapshots remain JSON, not executable GPU programs.
 `GetRootPayload` copies the corresponding root-level payload, using the same
 SpawnableTemplatePayloadKind selector. Ordinary Groups belong to the root;
-Spawnable contents remain in template payloads. LFXP v2/package v10 preserves
-these root fields. Legacy v1/package v9 still loads, but root payloads are empty;
-re-export the source graph to recover root rendering metadata.
+Spawnable contents remain in template payloads. The LFXP package (container and
+package version 1) always carries these root fields.
 The C ABI supports a null/zero-capacity size query; a short buffer returns
 InsufficientWork with the required size and does not partially copy data.
 Metadata access does not advance time or fire OnStart. It remains valid until
@@ -376,7 +375,7 @@ AOT attributes; never call UnityEngine from a native worker callback.
 
 Verified locally / limits
 -------------------------
-MSVC x64 Debug/Release actual DLL + linked ABI tests: v1 scalar, v2 Unity fixture, v3
+MSVC x64 Debug/Release actual DLL + linked ABI tests: scalar, Unity fixture,
 builtin Abs, bind/default mutation, copied-bytecode and program retention,
 invalid handles/binary/grid, atlas wrapping/quad generation and allocation hook.
 C11 header compile smoke passed with MSVC and Clang; DLL exports only the C bridge API.
@@ -391,9 +390,9 @@ project-local; automatic engine asset catalog discovery is not implemented.
 
 CPU particle Sprite billboards
 ------------------------------
-Whole-effect CPU packages use LFXP format 4/package 12 with
+Whole-effect CPU packages use LFXP container version 1/package version 1 with
 `cpuParticleVersion: 1` and a `cpuParticles` render-configuration array.
-Template CPU systems or nested Spawnables use format 5/package 13 instead.
+Template CPU systems and nested Spawnables use the same format.
 Each CPU Sprite renderer draws every live particle (and composition part) as
 one instance of the built-in unit quad by procedural instancing with its
 material (see Unity installation above). Instance rows and colour go to
@@ -437,7 +436,8 @@ Direct links use a variable-length renderer stream with no fixed 16-value limit.
 GPU RenderSprite cards also select declared typed custom attributes and source
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
-Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
+Program metadata (version 1) always declares its stride; the LGPK header stores it
+at byte 52. The shared
 80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
 and engine adapters together, and re-export packages.

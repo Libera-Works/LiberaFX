@@ -98,7 +98,7 @@ and an explicit visualization consumer. `Fluid2DCompiler.Metadata` includes
 its compiled form in `ResourcePlan`. The existing native adapter solver
 contracts and their runtime pass execution remain in place. This addition
 does not by itself connect generated fields to other GPU containers. A separate
-executable-payload v3 binding now connects a fluid's `DyeOutput` to a GPU
+executable-payload binding now connects a fluid's `DyeOutput` to a GPU
 particle billboard in the same scope, as described below.
 
 The plan accounts for seven Float4 buffers, two RGBA16Float output textures
@@ -124,11 +124,11 @@ is currently `DyeOutput` (premultiplied RGBA16Float). Engine asset paths and
 generated references are mutually exclusive. Assigning either source replaces
 the other in one undoable edit. References survive project/history persistence.
 
-Whole-effect export carries the references in payload version 3, alongside
+Whole-effect export carries the references in the executable payload (version 1), alongside
 optional `automaticPlane` on fluid programs. Without an explicit choice, a
 consumed output suppresses its source plane; an unconsumed fluid preserves its
-existing automatic plane. Explicit true/false overrides that policy. Legacy
-particle-only v1 and ordinary fluid v2 exports remain unchanged. The CPU package
+existing automatic plane. Explicit true/false overrides that policy. Particle-only
+and ordinary fluid exports use the same payload version 1. The CPU package
 envelope and particle register ABI are unchanged.
 
 Adapters instantiate fluid producers before particle consumers and advance

@@ -55,8 +55,8 @@ internal static class RuntimeEnumBranchTests
         GraphValidator.Validate(graph);
         var program = VfxProgram.Compile(graph);
         var binary = program.ToBinary();
-        if (binary.Length < 16 || binary[4] != 8 || !FindBytes(binary, "LFEB"u8))
-            throw new InvalidOperationException("Enum branches must produce LFXB v8 with LFEB metadata.");
+        if (binary.Length < 16 || binary[4] != LiberaFx.Models.FormatVersions.VfxProgram || !FindBytes(binary, "LFEB"u8))
+            throw new InvalidOperationException("Enum branches must produce LFXB with LFEB metadata.");
 
         var enumValueDefinition = GraphNodeDefinition.All.Single(item => item.Kind == valueKind);
         var enumValueId = enumValueDefinition.TypeId;

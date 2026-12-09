@@ -170,7 +170,7 @@ public static partial class CpuParticleCompilation
             : node).ToArray()
     };
 
-    // v10 scope table: "LFPS", count, flags (1: GPU particles read it), then every Point Set in
+    // Scope table: "LFPS", count, flags (1: GPU particles read it), then every Point Set in
     // Attribute Graph order: u8 source (0 Procedural Model: u32 length + PFX1; 1 particles: the
     // CPU system's 16-byte id), then its World Field tags; an empty blob when nothing in the scope
     // reads or publishes one. After the tags: the Point Set Weight (see below), then the Point Attributes rule.

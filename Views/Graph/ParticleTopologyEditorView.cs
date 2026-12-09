@@ -173,7 +173,7 @@ public sealed class ParticleTopologyEditorView : UserControl
             SetError("Particle.TopologyInvalid");
             return;
         }
-        Commit(ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,
+        Commit(ParticleTopology.Encode(new(ParticleTopologySettingsKind.Draft,
             topology == "Trail" ? ParticleTopologyMode.Trail : ParticleTopologyMode.Chain,
             ribbon == "Single" ? ParticleRibbonMode.Single : ParticleRibbonMode.Cross, width)));
 

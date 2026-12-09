@@ -30,9 +30,9 @@ public:
         nodeSpecs.Reserve(nodeCount);
 #endif
         nodeIds.Reserve(nodeCount);
-        auto version = bytecode[4];
-        auto header = version == 1 ? 12u : 16u;
-        auto stride = version == 1 ? 44u : version == 2 ? 96u : 256u;
+        // One bytecode layout (docs/design/format-versions.md): 16-byte header, 256-byte records.
+        constexpr auto header = 16u;
+        constexpr auto stride = 256u;
         for (auto index = 0u; index < nodeCount; ++index)
         {
             auto bytes = bytecode.GetData() + header + index * stride;

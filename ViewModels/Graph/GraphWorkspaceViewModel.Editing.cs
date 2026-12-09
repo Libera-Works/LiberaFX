@@ -140,7 +140,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (IsReadOnly || node.IsLocked || node.IsParameterLocked(ParticleTopology.ParameterId))
             throw new InvalidOperationException("The particle container or its topology is locked.");
         var parsed = ParticleTopology.Parse(value);
-        if (parsed is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
+        if (parsed is { Kind: ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail } &&
             (!IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
             throw new InvalidOperationException("The experimental CPU Ribbon source requires a root or Spawnable-only hierarchy CPU Particle.");
         SetParameter(node, ParticleTopology.ParameterId, ParticleTopology.Encode(parsed));
@@ -288,7 +288,7 @@ public sealed partial class GraphWorkspaceViewModel
             IsReadOnly || node.IsLocked || node.IsParameterLocked(ParticleTopology.ParameterId) ||
             ParticleTopology.Read(node.Parameters) is not null)
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftCreateUnavailable"));
-        SetParticleTopology(node, ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,
+        SetParticleTopology(node, ParticleTopology.Encode(new(ParticleTopologySettingsKind.Draft,
             ParticleTopologyMode.Chain, ParticleRibbonMode.Single, 1)
             { TopologyId = Guid.NewGuid() }));
     }
@@ -296,7 +296,7 @@ public sealed partial class GraphWorkspaceViewModel
     public void SetParticleTopologyDraftName(GraphNodeViewModel node, string? name)
     {
         if (!Nodes.Contains(node) || !IsRibbonAuthoringScope ||
-            ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.CurrentVersion } draft)
+            ParticleTopology.Read(node.Parameters) is not { Kind: ParticleTopologySettingsKind.Draft } draft)
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
         if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))
             throw new ArgumentException(LocalizationService.Shared.Get("SharedRibbon.InvalidTopologyName"));
@@ -329,13 +329,13 @@ public sealed partial class GraphWorkspaceViewModel
                 throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.PreservedDraftLocked"));
         }
         if (id == ParticleTopology.ParameterId && CpuParticleSchema.IsContainer(node.Definition.Kind) &&
-            ParticleTopology.Parse(value) is { Version: not ParticleTopology.CurrentVersion } topology)
+            ParticleTopology.Parse(value) is { Kind: not ParticleTopologySettingsKind.Draft } topology)
         {
             var oldId = ParticleTopology.Read(node.Parameters)?.TopologyId ?? Guid.Empty;
             value = ParticleTopology.Encode(topology with { TopologyId = oldId == Guid.Empty ? Guid.NewGuid() : oldId });
         }
         if (id == ParticleTopology.ParameterId &&
-            ParticleTopology.Parse(value) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
+            ParticleTopology.Parse(value) is { Kind: ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail } &&
             (!IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
             throw new InvalidOperationException("The experimental CPU Ribbon source requires a root or Spawnable-only hierarchy CPU Particle.");
 

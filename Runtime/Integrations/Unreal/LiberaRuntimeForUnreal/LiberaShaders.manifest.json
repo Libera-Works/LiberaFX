@@ -1309,7 +1309,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 3,
+      "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
       "bindings": [
@@ -1510,7 +1510,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 3,
+      "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyBuild.usf",
       "bindings": [

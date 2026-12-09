@@ -167,8 +167,8 @@ internal static class LogicalSignalTests
         var legacyGraph = new GraphSnapshot(
             [Float(Guid.Parse("35100000-0000-4000-8000-0000000000ff"), "Legacy scalar", 2)], []);
         var legacyBinary = VfxProgram.Compile(legacyGraph).ToBinary();
-        Require(legacyBinary[4] == 1,
-            "A graph without logical instructions must retain its legacy scalar bytecode version.");
+        Require(legacyBinary[4] == LiberaFx.Models.FormatVersions.VfxProgram,
+            "A graph without logical instructions uses the one bytecode version.");
 
         var invalidType = graph with
         {
@@ -208,8 +208,8 @@ internal static class LogicalSignalTests
 
         var binary = DrawJson.Program(graph).ToBinary();
         Require(binary.Length >= 16 && binary.AsSpan(0, 4).SequenceEqual("LFXB"u8) &&
-            binary[4] == 11,
-            "Logical operations must compile to current internal bytecode v11.");
+            binary[4] == LiberaFx.Models.FormatVersions.VfxProgram,
+            "Logical operations must compile to the current bytecode.");
         Require(binary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "Compiled logical nodes are missing their LFLE routing metadata.");
         // The pulse places a Direct Draw through a Transform: the draw follows the matrix rows it computes.
@@ -218,7 +218,7 @@ internal static class LogicalSignalTests
         var groupGraph = BuildGroupIsolationGraph();
         GraphValidator.Validate(groupGraph);
         var groupBinary = VfxProgram.Compile(groupGraph).ToBinary();
-        Require(groupBinary[4] == 11,
+        Require(groupBinary[4] == LiberaFx.Models.FormatVersions.VfxProgram,
             "Logical instructions inside Group instances must use the versioned logical bytecode format.");
         var groupWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         groupWorkspace.InitializeFromSnapshot(groupGraph);
@@ -240,7 +240,7 @@ internal static class LogicalSignalTests
         var guardedGraph = BuildGuardedLogicalGraph();
         GraphValidator.Validate(guardedGraph);
         var guardedBinary = VfxProgram.Compile(guardedGraph).ToBinary();
-        Require(guardedBinary[4] == 11 && guardedBinary.AsSpan().IndexOf("LFEB"u8) >= 0 &&
+        Require(guardedBinary[4] == LiberaFx.Models.FormatVersions.VfxProgram && guardedBinary.AsSpan().IndexOf("LFEB"u8) >= 0 &&
             guardedBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "Enum-guarded logical instructions must preserve both branch and logical routing metadata.");
         var guardedWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -250,7 +250,7 @@ internal static class LogicalSignalTests
         var hostGraph = BuildHostIntegrationGraph();
         GraphValidator.Validate(hostGraph);
         var hostBinary = VfxProgram.Compile(hostGraph).ToBinary();
-        Require(hostBinary[4] == 11 && hostBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
+        Require(hostBinary[4] == LiberaFx.Models.FormatVersions.VfxProgram && hostBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "The host integration fixture must compile logical routing metadata.");
         var hostWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         hostWorkspace.InitializeFromSnapshot(hostGraph);
@@ -260,7 +260,7 @@ internal static class LogicalSignalTests
         var matrixGraph = BuildMatrixDependentGraph();
         GraphValidator.Validate(matrixGraph);
         var matrixBinary = DrawJson.Program(matrixGraph).ToBinary();
-        Require(matrixBinary[4] == 11 && matrixBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
+        Require(matrixBinary[4] == LiberaFx.Models.FormatVersions.VfxProgram && matrixBinary.AsSpan().IndexOf("LFLE"u8) >= 0,
             "The Signal To Number → Transform → Decompose graph must compile to logical bytecode.");
         Require(DrawJson.Draws(matrixGraph).Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "The compiled matrix dependency must remain connected to the renderer's Draw Matrix.");

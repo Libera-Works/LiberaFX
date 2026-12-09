@@ -30,7 +30,6 @@ inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   return Result::Ok;
 }
 inline constexpr auto bytecodeHeaderBytes = std::size_t{16};
-inline constexpr auto typedInstructionBytes = std::size_t{96};
 inline constexpr auto customInstructionBytes = std::size_t{256};
 
 inline auto isNonzero(const std::uint8_t id[16]) noexcept -> bool {

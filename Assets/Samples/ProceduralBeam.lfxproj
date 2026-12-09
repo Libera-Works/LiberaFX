@@ -1,5 +1,5 @@
 {
-  "FormatVersion": 14,
+  "FormatVersion": 1,
   "AutoDestroyWhenIdle": false,
   "WarmupTime": 0,
   "WarmupFps": 60,

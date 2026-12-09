@@ -71,7 +71,7 @@ struct EmitterConfig {
     bool frameBlend = false;
     sprites::MaterialChoice spriteMaterial;
     std::array<godot::Ref<godot::Texture2D>, maxFlowResources> flowTextures;
-    // The sprite's Render Graph (renderer bindings v6): a stage-2 LGPK packet, its output row
+    // The sprite's Render Graph (renderer bindings): a stage-2 LGPK packet, its output row
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
@@ -252,7 +252,7 @@ struct EmitterResources {
     std::array<godot::RID, maxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
     std::uint32_t registerCount = 0;
-    // Render Graph (renderer bindings v6): packet, registers, output rows, parameters (UBO) and the
+    // Render Graph (renderer bindings): packet, registers, output rows, parameters (UBO) and the
     // RGBA32F presentation of the output rows (diagnostics).
     godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
     godot::Ref<godot::Texture2DRD> renderOutputTexture;

@@ -1,4 +1,5 @@
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbCpuParticles.h"
 #include <algorithm>
 #include <cmath>
@@ -291,7 +292,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || reserved != 0)
         return Result::InvalidBinary;
-    if ((formatVersion != 5 && formatVersion != 6) || packageVersion != 14)
+    if (formatVersion != formatVersions::spawnablePackageBinary || packageVersion != formatVersions::spawnablePackage)
         return Result::UnsupportedBinary;
 
     try {
@@ -373,18 +374,12 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 return Result::InvalidBinary;
             }
         }
-        if (formatVersion == 6)
+        if (!reader.readBoolean(package.dynamicEmissionKeepAlive))
+            return Result::InvalidBinary;
+        for (auto& item : package.templates)
         {
-            if (!reader.readBoolean(package.dynamicEmissionKeepAlive))
+            if (!reader.readBoolean(item.dynamicEmissionKeepAlive))
                 return Result::InvalidBinary;
-            auto anyDynamic = package.dynamicEmissionKeepAlive;
-            for (auto& item : package.templates)
-            {
-                if (!reader.readBoolean(item.dynamicEmissionKeepAlive))
-                    return Result::InvalidBinary;
-                anyDynamic = anyDynamic || item.dynamicEmissionKeepAlive;
-            }
-            if (!anyDynamic) return Result::InvalidBinary;
         }
         if (reader.remaining() != 0)
         {

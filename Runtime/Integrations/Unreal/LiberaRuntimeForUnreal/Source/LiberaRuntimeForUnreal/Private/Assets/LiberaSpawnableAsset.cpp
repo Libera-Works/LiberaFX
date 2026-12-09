@@ -120,7 +120,7 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
     if (!FJsonSerializer::Deserialize(manifestReader, manifest) || !manifest)
         return reject(TEXT("GPU executable manifest JSON is invalid"));
     auto version = double{};
-    if (!manifest->TryGetNumberField(TEXT("version"), version) || version != 4)
+    if (!manifest->TryGetNumberField(TEXT("version"), version) || version != 1)
         return reject(TEXT("GPU executable manifest must use version 4"));
     if (manifest->HasField(TEXT("ribbonPrograms")))
         return reject(TEXT("The experimental GPU Ribbon payload is no longer supported"));
@@ -541,7 +541,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         auto cpuVersion = double{};
         if (cpuParticles->Num() > 128 ||
             (!cpuParticles->IsEmpty() && (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-                cpuVersion != 8)))
+                cpuVersion != 1)))
         {
             return false;
         }
@@ -621,7 +621,7 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
     const FLiberaPackageResourceJsonArray* programs = nullptr;
     const FLiberaPackageResourceJsonArray* fluids = nullptr;
     auto version = double{};
-    if (!root || !root->TryGetNumberField(TEXT("version"), version) || version != 4 ||
+    if (!root || !root->TryGetNumberField(TEXT("version"), version) || version != 1 ||
         root->HasField(TEXT("ribbonPrograms")) ||
         !root->TryGetArrayField(TEXT("programs"), programs) || programs->Num() > 16)
         return false;

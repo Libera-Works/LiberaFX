@@ -1,4 +1,5 @@
 #include "ProgramFixture.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
@@ -123,7 +124,7 @@ void number(Bytes& bytes, double value)
 auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
 {
     auto bytes = Bytes{};
-    u32(bytes, 2);
+    u32(bytes, liberafx::formatVersions::cpuParticlePackage);
     u32(bytes, 1);
     bytes.resize(24, 0);
     bytes[8] = 1;
@@ -136,6 +137,9 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
     bytes.resize(bytes.size() + 16, 0);
     u32(bytes, 0);
     u32(bytes, 0);
+    bytes.resize(bytes.size() + 16, 0); // No rate source.
+    u32(bytes, 0);
+    bytes.push_back(1); // Emission can continue.
     for (auto stage = 0u; stage < 2; ++stage)
     {
         bytes.resize(bytes.size() + 16, 0);
@@ -144,6 +148,10 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
         bytes.insert(bytes.end(), program.begin(), program.end());
         u32(bytes, 0);
     }
+    u32(bytes, 0); // No tags.
+    bytes.push_back(0); // No Draw Matrix rows.
+    u32(bytes, 0); // No Fields.
+    u32(bytes, 0); // No Point Set table.
     return bytes;
 }
 auto inlineJob(void*, Job job, void* context) noexcept -> bool
@@ -196,9 +204,9 @@ void poolTests()
     assert(world->advance(root, 1, true, {}) == Result::Ok);
     // #109: emission beyond the capacity (3 requested, 2 fit) is dropped and counted; the effect keeps running.
     assert(world->activeCount() == 2 && world->drops().spawns == 1);
-    bytes[0] = 1;
+    bytes[0] = 2;
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
-    bytes[0] = 3;
+    bytes[0] = 0;
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
     bytes = payload(2, 0, 3);
     bytes.pop_back();
@@ -302,6 +310,7 @@ void lifecycleJournalTests()
     auto second = payload(2, 1, 2);
     second[8] = 2;
     first[4] = 2;
+    first.resize(first.size() - 8); // The scope tables follow the last system.
     first.insert(first.end(), second.begin() + 8, second.end());
     const auto secondId = std::array<std::uint8_t, 16>{2};
     assert(CpuParticleWorld::create(first.data(), first.size(), nullptr, 0, world, false) == Result::Ok);
@@ -673,6 +682,7 @@ void lifecycleJournalEnableAllTests()
     auto second = payload(4, 1, 0);
     second[8] = 2;
     bytes[4] = 2;
+    bytes.resize(bytes.size() - 8); // The scope tables follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
     auto world = std::unique_ptr<CpuParticleWorld>{};
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
@@ -758,6 +768,7 @@ void lifecycleJournalEnableAllTests()
     std::copy(warmup.begin(), warmup.end(), bytes.begin() + 48);
     std::copy(warmup.begin(), warmup.end(), second.begin() + 48);
     bytes[4] = 2;
+    bytes.resize(bytes.size() - 8); // The scope tables follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
     assert(world->enableAllLifecycleJournals(64) == Result::Ok);
@@ -1008,7 +1019,7 @@ void compiledFixture(const char* path)
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
     assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    assert(package.packageVersion == 14 && package.cpuPrograms.size() > 24);
+    assert(package.packageVersion == liberafx::formatVersions::spawnablePackage && package.cpuPrograms.size() > 24);
     auto id = std::array<std::uint8_t, 16>{};
     std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
     auto systemMetadata = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
@@ -1529,7 +1540,7 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     const Bytes& spawnProgram, const Bytes& updateProgram) -> Bytes
 {
     auto bytes = Bytes{};
-    u32(bytes, 2);
+    u32(bytes, liberafx::formatVersions::cpuParticlePackage);
     u32(bytes, 1);
     bytes.resize(24, 0);
     bytes[8] = 1;
@@ -1542,6 +1553,9 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     bytes.resize(bytes.size() + 16, 0);
     u32(bytes, 0);
     u32(bytes, customCount);
+    bytes.resize(bytes.size() + 16, 0); // No rate source.
+    u32(bytes, 0);
+    bytes.push_back(1); // Emission can continue.
     for (const auto* program : {&spawnProgram, &updateProgram})
     {
         const auto entry = bytes.size();
@@ -1551,6 +1565,10 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
         bytes.insert(bytes.end(), program->begin(), program->end());
         u32(bytes, 0);
     }
+    u32(bytes, 0); // No tags.
+    bytes.push_back(0); // No Draw Matrix rows.
+    u32(bytes, 0); // No Fields.
+    u32(bytes, 0); // No Point Set table.
     return bytes;
 }
 void pathPositionWorldTests()

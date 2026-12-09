@@ -40,8 +40,8 @@ internal static partial class Program
             "Solver words are distinct and inside the custom stride.");
         Check(metadata is { Pattern: 0, Strand: 8, Iterations: 16, Substeps: 1, ScratchFloat4PerParticle: 2 }, "Metadata carries the settings.");
         var json = JsonNode.Parse(compiled.ExportMetadataJson())!;
-        Check(json["constraints"]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == 4,
-            "The export metadata has a constraints object (metadata version stays 4).");
+        Check(json["constraints"]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == GpuExportMetadata.CurrentVersion,
+            "The export metadata has a constraints object (metadata version 1).");
         Check(!GpuCompiler.Serialize(rope).Contains(GpuConstraints.IdAttribute, StringComparison.Ordinal),
             "The authored program JSON keeps no hidden solver attributes.");
         Check(GpuCompiler.Compile(plain).Constraints is null && !GpuCompiler.Compile(plain).ExportMetadataJson().Contains("constraints"),

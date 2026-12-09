@@ -65,7 +65,7 @@ public static partial class CpuParticleCompilation
         CpuParticleSchema.ValidateContext(original);
         var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
-        // Point Sets (v10): one table per scope, read by its CPU systems and packed for its GPU particles.
+        // Point Sets: one table per scope, read by its CPU systems and packed for its GPU particles.
         var pointSetTable = options?.PointSets ?? PointSetTable.Empty;
         var gpuPointSets = Gpu.GpuPointSetBinding.Reads(graph);
         // A Ribbon Draw of a Point Set topology reads the set through this scope's CPU world.
@@ -124,16 +124,11 @@ public static partial class CpuParticleCompilation
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
-        var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id is "liberafxEmissionCanContinue" or DirectDrawSchema.DirectDrawParameter) == true);
         var world = options?.WorldFields ?? WorldFieldTable.Empty;
-        var worldFields = pointSets || !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
-        // v5+ carries tags and the Field table; it implies the v3 and v4 fields. v9 adds each
-        // system's Draw Matrix rows: World Fields map the system's space by its Draw Matrix (#92).
-        if (worldFields) hostEmission = true;
-        // v10 adds the scope's Point Set table after the Field table.
-        // v11 (Primitive Field shell / growth / delay) whenever the World Field table is written; v10's Point Set
-        // table follows it, empty when the scope reads no Point Set.
-        writer.Write(worldFields ? 11u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        // One layout (LbCpuParticlePackage.cpp parse): per system the rate source, the emission byte, tags and the
+        // Draw Matrix rows (World Fields map the system's space by its Draw Matrix, #92); then the scope's Field
+        // table and its Point Set table, each empty when unused.
+        writer.Write((uint)LiberaFx.Models.FormatVersions.CpuParticlePackage);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -218,7 +213,6 @@ public static partial class CpuParticleCompilation
             var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = constraintGraphs[index] }).ToArray();
             writer.Write((uint)customCount);
-            if (dynamicRate || hostEmission)
             {
                 var rateEdge = graph.Connections.SingleOrDefault(edge =>
                     edge.TargetNodeId == system.Id && edge.TargetPortId == "rate");
@@ -232,10 +226,9 @@ public static partial class CpuParticleCompilation
                 GuidId(writer, rateEdge?.SourceNodeId ?? Guid.Empty);
                 writer.Write(component);
             }
-            if (hostEmission)
-                // 0 / 1: whether emission can continue; 2: a Direct Draw item that never holds its scope's end.
-                writer.Write(system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true ? (byte)2
-                    : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? (byte)1 : (byte)0);
+            // 0 / 1: whether emission can continue; 2: a Direct Draw item that never holds its scope's end.
+            writer.Write(system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true ? (byte)2
+                : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? (byte)1 : (byte)0);
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();
@@ -322,7 +315,6 @@ public static partial class CpuParticleCompilation
                     writer.Write(port.Component);
                 }
             }
-            if (worldFields)
             {
                 WorldFieldTable.WriteTags(writer, world.SystemTags(system));
                 var rows = drawRows[system.Id];
@@ -330,8 +322,8 @@ public static partial class CpuParticleCompilation
                 if (rows.Length == 4) foreach (var row in rows) GuidId(writer, row);
             }
         }
-        if (worldFields) world.WriteFields(writer);
-        if (worldFields) WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows);
+        world.WriteFields(writer);
+        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }

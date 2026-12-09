@@ -423,14 +423,9 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         {
             var preferences = JsonSerializer.Deserialize<InspectorPluginPreferences>(File.ReadAllText(_preferencesPath), JsonOptions)
                 ?? throw new InvalidDataException("Inspector preferences are empty.");
-            if (preferences.SchemaVersion is not (1 or 2) || preferences.Enabled is null ||
+            if (preferences.SchemaVersion != LiberaFx.Models.FormatVersions.InspectorPreferences || preferences.Enabled is null ||
                 preferences.Trusted is null || preferences.Defaults is null || preferences.Fingerprints is null)
                 throw new InvalidDataException("Unsupported or incomplete inspector preferences.");
-            if (preferences.SchemaVersion == 1)
-            {
-                preferences.SchemaVersion = 2;
-                preferences.Fingerprints.Clear();
-            }
             return preferences;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
@@ -579,7 +574,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
 
     private static InspectorPluginPreferences ClonePreferences(InspectorPluginPreferences source) => new()
     {
-        SchemaVersion = 2,
+        SchemaVersion = LiberaFx.Models.FormatVersions.InspectorPreferences,
         Enabled = new(source.Enabled, StringComparer.Ordinal),
         Trusted = new(source.Trusted, StringComparer.Ordinal),
         Fingerprints = new(source.Fingerprints, StringComparer.Ordinal),

@@ -38,7 +38,7 @@ public static class GameIoCompilationTests
             "The selected property type must update the visible input port.");
 
         var program = VfxProgram.Compile(graph);
-        Require(program.BinaryVersion == 7 &&
+        Require(
                 program.GameIoPorts.Select(port => port.Name).SequenceEqual(
                     ["position", "trigger", "tint", "finished"]) &&
                 program.GameIoPorts[0].Width == 3 &&
@@ -46,9 +46,9 @@ public static class GameIoCompilationTests
             "Root Game I/O descriptors must preserve names, direction, width, and Color identity.");
         var binary = program.ToBinary();
         var metadataOffset = 16 + program.TypedInstructions.Count * 256;
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) == 7 &&
-                binary.AsSpan(metadataOffset, 4).SequenceEqual("LFIO"u8),
-            "Standalone Game I/O metadata uses the legacy layout until the raw path is removed.");
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram &&
+                binary.AsSpan(metadataOffset).IndexOf("LFIO"u8) >= 0,
+            "Standalone Game I/O metadata follows the instruction records.");
         var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
             Converters = { new JsonStringEnumConverter() }
@@ -62,7 +62,7 @@ public static class GameIoCompilationTests
 
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.GameIoPorts.Select(PortShape).SequenceEqual(program.GameIoPorts.Select(PortShape)) &&
-                BinaryPrimitives.ReadUInt16LittleEndian(package.ParentBytecode.AsSpan(4)) == 11,
+                BinaryPrimitives.ReadUInt16LittleEndian(package.ParentBytecode.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram,
             "Spawnable package output must preserve root Game I/O metadata.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES") is { Length: > 0 } fixtureDirectory)
         {

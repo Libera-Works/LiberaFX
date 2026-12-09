@@ -61,12 +61,12 @@ internal static class GroupExposedSchemaTests
         if (!GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph))
             throw new InvalidOperationException("Project persistence lost exposed metadata.");
         var downgraded = JsonNode.Parse(stream.ToArray())!.AsObject();
-        downgraded["FormatVersion"] = 9;
+        downgraded["FormatVersion"] = 2;
         using var oldStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(downgraded.ToJsonString()));
         try
         {
             ProjectDocumentReader.LoadAsync(oldStream).GetAwaiter().GetResult();
-            throw new Exception("A project with exposed items accepted an old format version.");
+            throw new Exception("A project of an unsupported format version was accepted.");
         }
         catch (InvalidDataException) { }
 
