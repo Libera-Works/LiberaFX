@@ -129,6 +129,22 @@ internal static class ScalabilityTests
         {
             destroy(graph);
         }
+        // Ease's easing type is one more constant input; its value-type record must list it or the graph does not load.
+        var eased = RenderGraphCompilation.Compile(EasedRenderer(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleSpriteDraw").Kind));
+        var easedSize = eased.Outputs.Single(output => output.Id == "size").Offset;
+        var easedCreated = create(eased.Binary, (ulong)eased.Binary.Length, out var easedGraph);
+        if (easedCreated != 0) throw new Exception($"A Render Graph with Ease did not load ({easedCreated}).");
+        try
+        {
+            var particle = new byte[120];
+            var output = new double[eased.Stride];
+            if (evaluate(easedGraph, particle, 1, IntPtr.Zero, 0, output) != 0 || Math.Abs(output[easedSize] - 0.25) > 1e-9)
+                throw new Exception($"Linear Ease of 0.25 must give 0.25 ({output[easedSize]}).");
+        }
+        finally
+        {
+            destroy(easedGraph);
+        }
 
         var gpu = GpuRenderGraph.Compile(ScalableRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
         var packet = Convert.FromBase64String(gpu.Base64);
@@ -136,6 +152,27 @@ internal static class ScalabilityTests
             BitConverter.ToUInt32(packet, index * 64) == (uint)LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
             BitConverter.ToUInt32(packet, index * 64 + 24) == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier);
         if (reads != 1) throw new Exception("A GPU Render Graph Scalability must read render uniform 22 once.");
+    }
+
+    /// <summary>A renderer whose Render Graph sizes sprites by a linear Ease of 0.25.</summary>
+    private static GraphNodeSnapshot EasedRenderer(GraphNodeKind kind)
+    {
+        var definition = GraphNodeDefinition.Find(kind)!;
+        var graph = RenderGraphSchema.CreateDefault(kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var easeDefinition = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "Ease");
+        var vectorDefinition = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "ScalarToVector2");
+        var ease = new GraphNodeSnapshot(Guid.NewGuid(), easeDefinition.Kind, easeDefinition.Name, 0, 0, easeDefinition.PortType, easeDefinition.PortCategory,
+            Parameters: [new NodeParameterSnapshot("t", "float", JsonSerializer.SerializeToElement(0.25)),
+                new NodeParameterSnapshot("type", easeDefinition.Parameters.Single(p => p.Id == "type").Type, JsonSerializer.SerializeToElement(0))]);
+        var vector = new GraphNodeSnapshot(Guid.NewGuid(), vectorDefinition.Kind, vectorDefinition.Name, 0, 0, vectorDefinition.PortType, vectorDefinition.PortCategory);
+        var child = graph with
+        {
+            Nodes = [.. graph.Nodes, ease, vector],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                new(ease.Id, vector.Id, "a", "value"), new(vector.Id, output.Id, "size", null)]
+        };
+        return new GraphNodeSnapshot(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: child);
     }
 
     /// <summary>A renderer whose Render Graph sizes sprites by Scalability (0.5, 1, 2, 4, 8); also the Core fixture.</summary>

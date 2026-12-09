@@ -249,6 +249,9 @@ public sealed partial class VfxProgram
         // value-type record must list the same inputs as the instruction, or the native loader rejects the program.
         if ((byte)opcode == 40 && definition.Kind.Value == "Scalability")
             inputTypes = [GraphValueType.Vector4, GraphValueType.Float];
+        // Ease's easing type travels as one more constant input (VfxProgram.CustomNodeCompilation), likewise.
+        if ((byte)opcode == 40 && definition.Kind.Value == "Ease")
+            inputTypes = [.. inputTypes, GraphValueType.Float];
         if (inputTypes.Length > 4)
             throw new InvalidDataException($"Node '{node.Name}' has too many numeric inputs.");
         return new(outputType, inputTypes);
