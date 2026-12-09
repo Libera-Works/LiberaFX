@@ -34,7 +34,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 ## Rules
 
 * Put Game I/O nodes **directly in the root Effect Graph**. The editor refuses them inside a Graph Group or a Spawnable Group ("Game I/O nodes must be placed directly in the root graph."). To pass a value into a Spawnable Group use a **Spawn Input** ([Groups](groups.md)); to talk to one spawned instance use [Instance Game I/O](#talk-to-one-spawned-instance).
-* Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is taken when the effect uses Owner Matrix, and `__LFX_CAMERA` / `__LFX_CAMERA_VALID` are reserved for Current Camera.
+* Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is taken when the effect uses Owner Matrix, and names starting with `__LFX_CAMERA` are reserved for Current Camera views.
 * An effect has at most 256 Game I/O ports.
 * An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color and 16 for Matrix. Values must be finite numbers.
 * Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.

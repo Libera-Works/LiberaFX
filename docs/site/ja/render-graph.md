@@ -148,10 +148,25 @@ CPU の Render Graph との違い:
 <a id="camera-matrix-in-simulation-graphs"></a>
 ## シミュレーショングラフでのカメラ行列
 
-**Current Camera** は **Camera Matrix** と **Valid** を出力します。位置や軸は
-**Matrix Axes**（または Decompose Transform）で Translation と各軸を取り出します。
-Current Camera はシミュレーション用にゲームが渡す 1 台のカメラです。描画には
-Render Graph 内の **Render View** を使ってください。
+**Current Camera** は **Camera Matrix**・**Valid**・**投影**・**カット** を出力します。
+位置や軸は **Matrix Axes**（または Decompose Transform）で Translation と各軸を取り出します。
+投影は x が 0 で透視・1 で平行投影、y が縦の画角（ラジアン）か平行投影の高さ（メートル）、
+z がアスペクト、w がニアです。カットはカメラが飛んだフレーム（カメラカットやテレポート）
+だけ 1 になるので、天候のエミッターが飛んだ距離を埋めずにリセットできます。
+
+**ビュー** の設定で、どのカメラを読むかを選びます。
+
+* **Game**（既定）：プレイヤーのカメラ。
+* **Menu**：メニュー用に割り当てたカメラ（画面に固定した平行投影のカメラなど）。
+  Unreal はスポナブルコンポーネントの **Menu Camera**、Unity もスポナブル
+  コンポーネントの **Menu Camera**、Godot はエフェクトプレイヤーの `menu_camera_path` です。
+* そのほかの名前（英数字と `_`）：ゲームが名前で渡すカメラ。Unreal は
+  `SetCameraView`、Unity は `SetCameraView`、Godot は `set_camera_view` です。
+
+1 つのエフェクトに Current Camera はビューごとに 1 つまで置けます。Current Camera は
+シミュレーションの処理用です。描画には Render Graph 内の **Render View** を使ってください。
+エンジンは、ビューが 1 フレームでカット距離（既定 10 m、**Camera Cut Distance** /
+`camera_cut_distance`）より遠くへ動いたときもカットを報告します。
 
 <span id="engine-support"></span>
 ## エンジン対応

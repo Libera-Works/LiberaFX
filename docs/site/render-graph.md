@@ -151,10 +151,27 @@ Differences from the CPU Render Graph:
 
 ## Camera Matrix in simulation graphs
 
-**Current Camera** outputs **Camera Matrix** and **Valid**. Use **Matrix Axes**
-(or Decompose Transform) to read its Translation and axes. Current Camera is
-one game-supplied camera for simulation logic; drawing should use
-**Render View** inside the Render Graph.
+**Current Camera** outputs **Camera Matrix**, **Valid**, **Projection** and
+**Cut**. Use **Matrix Axes** (or Decompose Transform) to read its Translation and
+axes. Projection is x = 0 perspective or 1 orthographic, y = vertical field of
+view in radians or orthographic height in metres, z = aspect, w = near. Cut is 1
+on the frame the camera jumped (a camera cut or a teleport), so a weather emitter
+can reset instead of filling the whole jump.
+
+Its **View** setting picks which camera it reads:
+
+* **Game** (default): the player's camera.
+* **Menu**: a camera you assign for menus, for example a screen-locked
+  orthographic camera. Unreal: **Menu Camera** on the spawnable component.
+  Unity: **Menu Camera** on the spawnable component. Godot: `menu_camera_path`
+  on the effect player.
+* Any other name (letters, digits, `_`): a camera the game supplies by name —
+  Unreal `SetCameraView`, Unity `SetCameraView`, Godot `set_camera_view`.
+
+An effect may hold one Current Camera per view. Current Camera is for
+simulation logic; drawing should use **Render View** inside the Render Graph.
+Engines also report Cut when a view moves farther than its cut distance in one
+frame (10 m by default; **Camera Cut Distance** / `camera_cut_distance`).
 
 ## Engine support
 
