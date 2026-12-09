@@ -52,6 +52,9 @@ public:
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error,
         double spawnPerSecond = 100.0) -> Result;
     auto emitterCount() const noexcept -> std::size_t;
+    // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
+    // Scalability and Quality Tier read in GPU programs from the next advance on.
+    void setQualityTier(int tier) noexcept;
     auto bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result;
     auto drawBindings(const std::array<std::uint8_t, 16>& container) const
         -> const std::vector<GeneratedGpuDrawTexture>&;

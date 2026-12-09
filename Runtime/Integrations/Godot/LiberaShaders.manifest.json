@@ -876,6 +876,11 @@
           "slot": -1
         },
         {
+          "name": "QualityTier",
+          "engineName": "pc.QualityTier",
+          "slot": -1
+        },
+        {
           "name": "EmitterPosition",
           "engineName": "pc.EmitterPosition",
           "slot": -1

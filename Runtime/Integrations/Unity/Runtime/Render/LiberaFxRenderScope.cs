@@ -16,6 +16,8 @@ namespace LiberaFx.Unity
         private Func<string, ulong, LiberaFxRenderScope> findScope;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
+        // #109: the live quality tier for GPU Scalability (0 Low .. 4 Cinematic, -1 = not provided, read as High).
+        internal int QualityTier { get; set; } = -1;
         private uint[] worldFieldWords;
         private uint[] consumerFieldWords; // worldFieldWords with one GPU system's Draw Matrix header (#92)
         private readonly double[] fieldDrawLanes = new double[16];
@@ -305,6 +307,8 @@ namespace LiberaFx.Unity
             if (gpuPrograms.Count != 0)
             {
                 RefreshGpuEmissionWindow(host, localTime);
+                // #109: the live tier GPU Scalability reads (set by the owning component before each update).
+                foreach (var gpu in gpuPrograms) gpu.SetQualityTier(QualityTier);
                 // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance
                 // (none without a host, as in the package verifications).
                 if (host != null)

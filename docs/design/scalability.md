@@ -57,6 +57,20 @@ Rules:
 - **Package:** a small table per node (5 floats + overrides by profile name). The profile name is matched at load, so the runtime only selects by tier.
 - **Capacity:** buffers are sized by the authored capacity (the largest case); Scalability only reduces what is used. Re-allocating on a tier change is not done (no hitches when the player changes options).
 
+### GPU programs (done)
+
+- Authoring op `GpuOp.Scalability = 63`: no inputs, `Value` = five tier values, Float result; DSL `scalability(l, m, h, u, c)` (five number literals). Uniform `qualityTier` (Float, slot `GpuUniformSlot.QualityTier = 22`), Spawn and Update kernels only.
+- `GpuScalabilityLowering` (after the goal ops in `GpuCompiler.Compile`) replaces the op with one `qualityTier` read (shared with an authored read) and four `LessThan` + `Select`, so packets keep the existing opcodes; equal values fold to one constant.
+- The gpu-particle constant block gets `QualityTier` (uint) in the padding before `EmitterPosition` (still 128 bytes, push constants on Godot): **tier + 1, 0 = not provided**, which the interpreter reads as High. A dispatch path that never sets it therefore reads High, matching the CPU rule.
+- Engines: Unreal `ULiberaGpuEffectRuntime::SetQualityTier` from `StageUpdate` (`ReadLiberaQualitySnapshot`, Known tier else High) into `FLiberaGpuFrame::QualityTier`; Unity `LiberaGpuParticleRuntime.SetQualityTier` from the render scope (component reads `UnityHostQuality`); Godot `PackageGpuRenderer::setQualityTier(quality_tier)` before each advance. Packet validators accept uniform 22 (Float).
+
+### Render Graph inputs (plan, not done)
+
+A Render Graph is evaluated per renderer × view × particle, on two paths that both lack the tier today:
+
+- **CPU** (`RenderGraphEvaluator`, a VFX VM instance): the built-in Scalability custom node already compiles into a Render Graph, but the evaluator's instance never receives a quality snapshot, so it reads High. Plan: `RenderGraphEvaluator::setQuality(const HostQualitySnapshot&)` forwarding to `Instance::setHostQuality`, a C ABI `libera_render_graph_set_quality`, and one call per frame next to `setView`/`setContext` in every engine renderer that owns an evaluator (Unreal CPU sprites/models/metaballs, Unity `LiberaFxRenderGraph`, Godot renderables/metaballs, ribbon adapter, point rules and custom topology in Core).
+- **GPU** (`GpuRenderGraph.cs` lowers VFX nodes to a render kernel): map the Scalability custom node to the same select chain on a render uniform, add `qualityTier` to `GpuRenderKernel`'s uniforms (render slot 22 is free there), a `QualityTier` constant in `GpuRenderGraph.shader.json`, and set it in the three engines' render-kernel dispatches (and in the validators' render uniform ranges, today `1` or `13..21`).
+
 ## Over the limit
 
 CPU and GPU behave the same: spawns beyond a capacity or a profile limit are **dropped**, the effect keeps running, and the drop is **counted** and reported once (per effect and kind) as a warning. Today CPU stops with an error (`InsufficientWork` / `QueueRejected`); that becomes the counted drop.
@@ -79,6 +93,6 @@ The world keeps the list of live effects, computes importance per effect and vie
 
 ## Stage 1 progress
 
-- Done: profile parser (`LbRuntimeProfile`, C ABI `LbInteropProfile.h`); engines load a profile (Unreal `Config/LiberaFx.lfxprofile` or `SetLiberaRuntimeProfileText`, Unity Runtime Profile TextAsset or `LiberaFxRuntimeProfile.SetText`, Godot `runtime_profile`) and apply maxEffects (shared world), preparedHostPool, max active / memory per template; Scalability and Quality Tier nodes as built-in custom nodes (`CustomNodeInvocation::quality`, late-pure so they follow the live tier) usable wherever the VFX program runs (effect graph, CPU particle stages); editor Quality selector (`preview_quality` control; Unreal/Unity override, Godot `quality_tier`); Godot tier from `quality_tier`; counted drops on CPU (spawns, events, signals) with a once-per-kind engine warning.
-- Not yet: Scalability in GPU programs and Render Graph inputs; per-profile overrides on the node; the remaining profile keys (particle counts, fluid/field memory, constraint iterations) are parsed but not applied; Godot applies only the host options (it has no prepared pool or shared world setting yet).
+- Done: profile parser (`LbRuntimeProfile`, C ABI `LbInteropProfile.h`); engines load a profile (Unreal `Config/LiberaFx.lfxprofile` or `SetLiberaRuntimeProfileText`, Unity Runtime Profile TextAsset or `LiberaFxRuntimeProfile.SetText`, Godot `runtime_profile`) and apply maxEffects (shared world), preparedHostPool, max active / memory per template; Scalability and Quality Tier nodes as built-in custom nodes (`CustomNodeInvocation::quality`, late-pure so they follow the live tier) usable wherever the VFX program runs (effect graph, CPU particle stages); editor Quality selector (`preview_quality` control; Unreal/Unity override, Godot `quality_tier`); Godot tier from `quality_tier`; counted drops on CPU (spawns, events, signals) with a once-per-kind engine warning; Scalability and Quality Tier in GPU programs (GPU op + `qualityTier` uniform, live tier from all three engines; see "GPU programs").
+- Not yet: Scalability in Render Graph inputs (plan above; CPU Render Graphs read High today); per-profile overrides on the node; the remaining profile keys (particle counts, fluid/field memory, constraint iterations) are parsed but not applied; Godot applies only the host options (it has no prepared pool or shared world setting yet).
 

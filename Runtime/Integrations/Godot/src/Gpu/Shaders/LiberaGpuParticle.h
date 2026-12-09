@@ -122,6 +122,7 @@ layout(push_constant,std430) uniform Parameters
     uint WorldFieldWordCount;
     uint TracePass;
     uint TraceCount;
+    uint QualityTier;
     vec4 EmitterPosition;
     vec4 EmitterRows[4];
 } pc;
@@ -2083,6 +2084,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux == 2u) result = asuint(vec4(pc.EmitterPosition.xyz, 0.0));
             else if (aux == 12u) result = asuint(vec4(float(i), 0.0, 0.0, 0.0));
+            // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
+            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? pc.EmitterRows[0] :

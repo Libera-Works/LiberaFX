@@ -28,6 +28,16 @@ Add **Scalability** (group Logic) where a number may drop on weaker hardware: a 
 - Buffers keep their largest size. Lowering the tier uses less of them; it never reallocates.
 - **Quality Branch** still exists for one-off decisions made when a Signal arrives.
 
+### In GPU particles
+
+The Spawn and Update graphs of a [GPU Particle](gpu-particles.md) have the same two tools:
+
+- **Scalability** (in the GPU node palette) has no inputs. Set the five values in the Inspector; the output is a Float that follows the tier live, like the CPU node. In text it is `scalability(0.25, 0.5, 1, 1, 1)` (Low, Medium, High, Ultra, Cinematic).
+- **Read Uniform → Quality Tier** (`qualityTier` in text) gives the tier as a Float: 0 Low … 4 Cinematic.
+- Before the game provides a tier, **High** is used, as on the CPU.
+- The capacity stays the authored maximum. Use Scalability on what a step does (for example a size, a lifetime or a noise detail), not on the capacity.
+- Render Graphs do not follow the tier yet: GPU Render Graphs do not take Scalability, and in a CPU Render Graph it always gives the High value.
+
 ### Try a tier in the editor
 
 The timeline bar has a **Quality** selector. **Engine** uses the connected engine's own quality setting; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options.

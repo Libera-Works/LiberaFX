@@ -119,7 +119,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 if (aux < attributeTypes.size()) writes |= 1u << aux; else customWrites.insert(aux);
             }
         } else if (op == 2) {
-            valid = aux == 12 ? type == 0 : aux < uniformTypes.size() && type == uniformTypes[aux];
+            // 12 particle index, 22 quality tier (#109): Float.
+            valid = aux == 12 || aux == 22 ? type == 0 : aux < uniformTypes.size() && type == uniformTypes[aux];
         } else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31) {
             valid = aux == 0 && ((op == 26 || op == 30 || op == 31) ? isFloat(type) : type != 3);
             auto exact = false;

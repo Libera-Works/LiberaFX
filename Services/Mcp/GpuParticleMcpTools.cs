@@ -22,7 +22,7 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
-    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) conventions and source-export capability. No CPU Signal/host nodes.")]
+    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) conventions, Scalability (value per quality tier) and source-export capability. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
@@ -44,6 +44,9 @@ public sealed class GpuParticleMcpTools
             unconnectedInputs = "Inputs left unconnected are their inline constants; the editor wires Position, Velocity, Age and Home/Target reads when a node is placed.",
             lowering = "Compile-time: lowered to existing math, so engines run them on the shared interpreter without a new opcode."
         },
+        scalability = "#109: the Scalability op (no inputs, value = five numbers Low, Medium, High, Ultra, Cinematic; Float) gives the value for the live quality tier; " +
+            "DSL scalability(0.25, 0.5, 1, 1, 1). The qualityTier uniform reads the tier as a Float 0..4 (High when the game provides none). " +
+            "Spawn and Update kernels only (not GPU Render Graphs). Engines pass the tier every frame, so changing quality applies at once without reallocating; capacity stays the authored maximum.",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",

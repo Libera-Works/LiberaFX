@@ -207,7 +207,7 @@ public static class GpuDsl
                     }
                     else if (!Take(")"))
                     {
-                        do { args.Add(Expression()); if (args.Count > 4) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
+                        do { args.Add(Expression()); if (args.Count > 5) throw Error("Function arity limit exceeded.", Current.Span); /* spring, arrive take five */ } while (Take(","));
                         Require(")");
                     }
                     left = new DslCall(name, args.AsReadOnly(), parameter, Through(first.Start, tokens[index - 1]));
@@ -456,6 +456,16 @@ public static class GpuDsl
                 return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
                     Resource = depthField, ComponentIndex = depthSelector }, c.Span);
             }
+            if (c.Name == "scalability")
+            {
+                // #109: scalability(low, medium, high, ultra, cinematic) with five number literals; follows the live tier.
+                var tierValues = c.Arguments.Select(a => a is DslLiteral { Type: GpuType.Float } literal ? literal.Value :
+                    a is DslUnary { Operator: "+" or "-", Value: DslLiteral { Type: GpuType.Float } l } unary ? (unary.Operator == "-" ? -l.Value : l.Value) :
+                    double.NaN).ToList();
+                if (c.Parameter is not null || tierValues.Count != GpuScalabilityLowering.TierCount || tierValues.Any(v => !double.IsFinite(v)))
+                    throw Error("scalability needs five number literals: Low, Medium, High, Ultra, Cinematic.", c.Span, id);
+                return New(new() { Op = GpuOp.Scalability, Type = GpuType.Float, Value = tierValues }, c.Span);
+            }
             if (c.Parameter is not null) throw Error("Unexpected function parameter payload.", c.Span, id);
             GpuOp op;
             if (c.Name is "float2" or "float3" or "float4") op = GpuOp.Compose;
@@ -570,6 +580,7 @@ public static class GpuDsl
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
+                GpuOp.Scalability => $"scalability({string.Join(", ", n.Value.Select(v => ((float)v).ToString("R", CultureInfo.InvariantCulture)))})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
                 GpuOp.Mul => $"{args[0]} * {args[1]}",

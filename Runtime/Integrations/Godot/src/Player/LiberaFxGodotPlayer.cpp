@@ -233,6 +233,8 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     return code(result);
                 }
                 if (playback_->gpu) {
+                    // #109: GPU Scalability follows the same tier as the host (not provided reads High).
+                    playback_->gpu->setQualityTier(qualityTier_);
                     result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
                         gpuError_, gpuSpawnPerSecond_);
                     if (result != Result::Ok) {

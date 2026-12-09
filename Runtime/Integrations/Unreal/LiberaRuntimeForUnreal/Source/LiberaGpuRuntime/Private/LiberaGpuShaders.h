@@ -162,6 +162,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaGpuWorldFieldWordCount)
         SHADER_PARAMETER(uint32, LiberaGpuTracePass)
         SHADER_PARAMETER(uint32, LiberaGpuTraceCount)
+        SHADER_PARAMETER(uint32, LiberaGpuQualityTier)
         SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])
     END_SHADER_PARAMETER_STRUCT()
