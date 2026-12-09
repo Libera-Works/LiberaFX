@@ -18,7 +18,9 @@ Status: design, approved 2026-12-09 (Attribute layer, plain attribute names, Loc
 - Values that never change (UV, texture colour at the UV, vertex colour, bone weights, rest position) are baked once, per element index. Only deforming positions and normals are computed per frame.
 - Moving meshes are a **GPU particle** feature. CPU particles read static meshes and rest poses.
 
-## What exists today (survey, 2026-12-09)
+## Before Point Sets (survey, 2026-12-09)
+
+> **Snapshot:** this section records the code as it was surveyed before #103 started. It is kept as the design's starting point and is not updated. Engine meshes, skeletal meshes, GPU Point Sets, curves and Point Attributes exist now: see [Current implementation](#current-implementation) and the phase notes below.
 
 - **Mesh emission** works only on a Core-evaluated **Procedural Model**. The nodes are `CpuParticleInputMesh` and `CpuParticleGetMeshInfo`, which lower to `CpuParticleMesh{Position,Normal,UV,Color}` and `CpuParticleMeshVertex*`. One mesh per CPU system. Core samples it with `MeshEmissionSurface` (area-weighted triangles, barycentrics) in `LbMeshEmission.cpp`, rebuilding when the model's vertex revision changes. No engine mesh is read and there is no GPU mesh emission.
 - **Procedural Model** is generated in Core (`Runtime/Core/ProceduralModel`). Each vertex has position, normal, tangent, uv, uv2 and colour, with `uint32` triangles. Engines build native meshes from the same view.
@@ -30,13 +32,22 @@ Status: design, approved 2026-12-09 (Attribute layer, plain attribute names, Loc
 
 This design generalises the existing mesh emission; it does not sit beside it. Following the prerelease policy, the old mesh emitter nodes are replaced and the samples are regenerated, with no old-format readers.
 
+<a id="current-implementation"></a>
+## Current implementation (2026-12-09)
+
+Where the plan below and the code differ, the code is:
+
+- **Domains:** `Point` and `Primitive` only (`Domain` in `Runtime/include/liberafx/LbPointSet.h`). Bones are a weight (Point Set Weight, Bones (skin weight)) on Skeletal Mesh sources, not a domain.
+- **Sources:** Procedural Model, Engine Mesh, Skeletal Mesh (skinned on CPU and GPU, morphs), particle systems, Topology, Procedural Spline, Engine Spline and External Points, read by CPU and GPU particles in Unreal, Unity and Godot.
+- **Point Attributes (#106):** the compiler turns a set's point attributes into the Render Graph **Color** of the particles born on them. A general mechanism that carries any named, typed attribute column to particles does not exist yet; it is tracked as future work.
+
 ## Data model (Core)
 
 ### Point Set
 
 A named, immutable-per-revision table owned by an effect instance:
 
-- **Domains:** `Point` (vertices or points), `Primitive` (triangles) and `Bone`. `Edge` comes later. Each domain has a count.
+- **Domains:** `Point` (vertices or points) and `Primitive` (triangles); each domain has a count. These are the two in `LbPointSet.h` (`Domain`). `Bone` and `Edge` are possible later domains, not implemented: bones today select points through skin weights (**Point Set Weight**, attribute **Bones (skin weight)**), not as a domain of their own.
 - **Attributes:** columns per domain, stored structure-of-arrays.
 - **Groups:** named subsets of one domain, stored as sorted index lists. Examples: "Left Arm" triangles, the bones of a hand. #101's "part of a mesh" is a group.
 - **Revision:** increments when anything changes. Readers cache against it, as `MeshEmissionSurface` does with `vertexRevision`.
@@ -76,7 +87,7 @@ On particles, the Location is one attribute:
 | Topology | Point (nodes), later Edge | position, group, order; particle attributes through `NodeRef` | per frame | 3 |
 | Particle system | Point | any particle attribute | per frame | 3 |
 | Static engine mesh | Point, Primitive | baked at export | none | 4 |
-| Skeletal engine mesh | Point, Primitive, Bone | baked: rest position, normals, UVs, colours, bone indices and weights; morph deltas | skinned position and normal, from bone matrices (GPU) | 5 |
+| Skeletal engine mesh | Point, Primitive (bones as skin weights) | baked: rest position, normals, UVs, colours, bone indices and weights; morph deltas | skinned position and normal, from bone matrices (GPU) | 5 |
 | Material-deformed engine mesh | Point, Primitive | as above | Animated: the engine's deformed GPU vertex buffer (Unreal Skin Cache, Unity `GetVertexBuffer`); per engine | later |
 
 **Baking:** the engine plugin's import or export step writes the static attributes of an engine mesh into the package, keyed by mesh asset identity. At runtime no engine mesh is read on the CPU, so Unity Read/Write off and Unreal without CPU access still work. A source that needs data the package does not have reports a diagnostic naming the asset setting to change.
@@ -86,7 +97,7 @@ On particles, the Location is one attribute:
 - **Sample:** pick Locations from a Point Set. Modes:
   - Vertex (uniform)
   - Surface (area-weighted triangle, uniform barycentrics; today's behaviour)
-  - Bone
+  - Bone (planned; today bone groups weight Vertex and Surface picks, see Point Set Weight below)
   - By index
 
   A sample can be limited to a group and weighted by an attribute (for example, emit where `Color.r` is high, or where a mask texture sampled at `UV0` is bright).
