@@ -555,7 +555,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     }
     // Constraint Solver per slot: order, id/order pair, eight partners, two position buffers and a weight.
     constexpr std::size_t constraintBytesPerSlot = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
-        ConstraintSolver::links * sizeof(std::int32_t) + 7 * sizeof(double);
+        ConstraintSolver::links * sizeof(std::int32_t) + 7 * sizeof(double) + 1;
     if (constraints.used)
     {
         if (totalMemory > 512 * 1024 * 1024 || constraintBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)

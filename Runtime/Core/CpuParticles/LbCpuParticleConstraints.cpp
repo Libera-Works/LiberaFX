@@ -43,6 +43,7 @@ void ConstraintSolver::reserve(std::size_t capacity)
         write[axis].resize(capacity);
     }
     weight.resize(capacity);
+    bound.resize(capacity);
 }
 
 auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result
@@ -127,6 +128,7 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
     {
         const auto slot = order[index];
         const auto spawnIndex = storage.id[slot] - 1;
+        bound[index] = 0;
         for (auto link = 0u; link < links; ++link)
         {
             auto& partner = partners[index * links + link];
@@ -150,6 +152,7 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
                 rest = captured;
             }
             partner = other;
+            bound[index] = 1;
         }
     }
     if (!(dt > 0) || !std::isfinite(dt)) return Result::Ok;
@@ -185,7 +188,10 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
                 const auto denominator = wi + weight[other] + (link >= 4 ? bendAlpha : stretchAlpha);
                 if (!(denominator > 0)) continue;
                 const auto scale = -(wi / denominator) * (length - rest) / length;
-                for (auto axis = 0u; axis < 3; ++axis) sum[axis] += scale * d[axis];
+                const double correction[3] = {scale * d[0], scale * d[1], scale * d[2]};
+                // Only finite corrections count toward the average.
+                if (!std::isfinite(correction[0]) || !std::isfinite(correction[1]) || !std::isfinite(correction[2])) continue;
+                for (auto axis = 0u; axis < 3; ++axis) sum[axis] += correction[axis];
                 ++moved;
             }
             auto finite = true;
@@ -201,15 +207,18 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
         }
         std::swap(read, write);
     }
+    // Every particle with a bound link takes the solved position (a non-finite one keeps the Update position)
+    // and moves as far as the step took it: v = (x - x0) / dt * (1 - damping), as on GPU.
     const auto keep = 1 - damping;
     for (auto index = std::size_t{}; index < count; ++index)
     {
+        if (!bound[index]) continue;
         const auto slot = order[index];
-        for (auto axis = 0u; axis < 3; ++axis) position[axis][slot] = read[axis][index];
-        // Newborns keep their Spawn velocity; the others move as far as the step took them.
-        if (storage.id[slot] >= firstNew) continue;
+        const auto finite = std::isfinite(read[0][index]) && std::isfinite(read[1][index]) && std::isfinite(read[2][index]);
+        if (finite)
+            for (auto axis = 0u; axis < 3; ++axis) position[axis][slot] = read[axis][index];
         for (auto axis = 0u; axis < 3; ++axis)
-            storage.velocity[axis][slot] = (read[axis][index] - custom[base + axis][slot]) / dt * keep;
+            storage.velocity[axis][slot] = (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
     }
     return Result::Ok;
 }
