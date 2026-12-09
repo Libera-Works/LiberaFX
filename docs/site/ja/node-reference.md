@@ -3422,7 +3422,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。
+`PointSetOutput` — Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Procedural Spline、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点とアトリビュートです。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。Procedural Spline なら knot とセグメントが表示され、そこで編集できます。
 
 - **入力:** ソース `model`: `Model`
 - **出力:** 定義上の既定ピン: `PointSetOutput`
@@ -3442,7 +3442,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetproceduralspline"></span>
 #### Procedural Spline
 
-`PointSetProceduralSpline` — ここで編集する曲線です。エンジンがなくても使えます。Catmull-Rom はすべての点を通り、Bezier は各 knot の Arrive / Leave のハンドルを使います。Points は knot、Primitives はセグメントです。セグメントは長さで選ばれるので、Point Set Sample（Surface）を使うと曲線に沿って均等に粒が並びます。位置（Location）で Position、Normal、Tangent を読むと、曲線上の点と向きが得られます。UV0 は（曲線全体での u、セグメント内の u）、UV1 は（始点からの長さ、ロール）です。Knots は {position, arrive, leave, up, roll, scale} の JSON の配列で、必要なのは position だけです。
+`PointSetProceduralSpline` — ここで編集する曲線です。エンジンがなくても使えます。Catmull-Rom はすべての点を通り、Bezier は各 knot の Arrive / Leave のハンドルを使います。Points は knot、Primitives はセグメントです。セグメントは長さで選ばれるので、Point Set Sample（Surface）を使うと曲線に沿って均等に粒が並びます。位置（Location）で Position、Normal、Tangent を読むと、曲線上の点と向きが得られます。UV0 は（曲線全体での u、セグメント内の u）、UV1 は（始点からの長さ、ロール）です。Knot は Point Set Output をダブルクリックして編集します。表に値を入力したり、3D ビューで knot やハンドルをドラッグしたり、knot を追加・削除したりできます。Knots は {position, arrive, leave, up, roll, scale} の JSON の配列で、必要なのは position だけです。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`

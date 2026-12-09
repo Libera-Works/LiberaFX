@@ -9,23 +9,40 @@ using LiberaFx.Services.PointSets;
 
 namespace LiberaFx.Views.PointSets;
 
-// A read-only spreadsheet of one Point Set domain: a row per element, a column per attribute
-// (type in the header). Only the visible rows are drawn, so a million points scroll freely.
+// A spreadsheet of one Point Set domain: a row per element, a column per attribute (type in the header).
+// Only the visible rows are drawn, so a million points scroll freely. Editable columns (a Procedural Spline's
+// knots) take a value: double-click a cell, type, Enter (Escape cancels).
 public sealed class PointSetSheetView : DockPanel
 {
     private readonly PointSetSheetCanvas _canvas = new();
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Vertical, Minimum = 0, SmallChange = 1, LargeChange = 20 };
+    private readonly TextBox _editor = new()
+    {
+        Name = "PointSetCellEditor", IsVisible = false, Padding = new Thickness(4, 0), MinHeight = 0,
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FontSize = 11,
+    };
+    private (int Row, PointSetColumn Column, int Lane)? _editing;
 
     public PointSetSheetView()
     {
         SetDock(_scroll, Avalonia.Controls.Dock.Right);
         Children.Add(_scroll);
+        var cells = new Grid();
+        cells.Children.Add(_canvas);
+        cells.Children.Add(_editor);
         Children.Add(new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = _canvas,
+            Content = cells,
         });
+        _canvas.EditRequested += BeginEdit;
+        _editor.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { EndEdit(true); e.Handled = true; }
+            else if (e.Key == Key.Escape) { EndEdit(false); e.Handled = true; }
+        };
+        _editor.LostFocus += (_, _) => EndEdit(true);
         _scroll.ValueChanged += (_, e) => _canvas.FirstRow = (int)e.NewValue;
         _canvas.Scrolled += delta => _scroll.Value = Math.Clamp(_scroll.Value + delta, 0, _scroll.Maximum);
         _canvas.SelectionChanged += () => SelectionChanged?.Invoke();
@@ -33,13 +50,49 @@ public sealed class PointSetSheetView : DockPanel
     }
 
     public event Action? SelectionChanged;
+    // An edited cell: the row, the column, the lane and the typed value.
+    public event Action<int, PointSetColumn, int, float>? CellEdited;
     public IReadOnlySet<int> Selection => _canvas.Selected;
 
-    public void Show(PointSetPreviewTable? table, PointSetDomain domain)
+    public void Show(IPointSetSheetSource? table, PointSetDomain domain, bool keepView = false)
     {
+        EndEdit(false);
+        var first = _scroll.Value;
+        var selection = _canvas.Selected.ToArray();
         _canvas.Show(table, domain);
-        _scroll.Value = 0;
         UpdateScroll();
+        if (!keepView) { _scroll.Value = 0; return; }
+        _scroll.Value = Math.Clamp(first, 0, _scroll.Maximum);
+        _canvas.FirstRow = (int)_scroll.Value;
+        _canvas.SetSelection(selection);
+    }
+
+    // Starts editing a cell (a double-click, or tests): the editor sits over the lane.
+    internal void BeginEdit(int row, PointSetColumn column, int lane)
+    {
+        if (!_canvas.CanEdit(column) || row < 0 || row >= _canvas.RowCount) return;
+        if (row < _canvas.FirstRow || row >= _canvas.FirstRow + _canvas.VisibleRows)
+            _scroll.Value = Math.Clamp(row - _canvas.VisibleRows / 2, 0, _scroll.Maximum);
+        _editing = (row, column, lane);
+        var cell = _canvas.CellRect(row, column, lane);
+        _editor.Margin = new Thickness(cell.X, cell.Y, 0, 0);
+        _editor.Width = cell.Width;
+        _editor.Height = cell.Height;
+        _editor.Text = _canvas.CellText(row, column, lane);
+        _editor.IsVisible = true;
+        _editor.Focus();
+        _editor.SelectAll();
+    }
+
+    internal TextBox Editor => _editor;
+
+    internal void EndEdit(bool commit)
+    {
+        if (_editing is not { } editing) return;
+        _editing = null;
+        _editor.IsVisible = false;
+        if (commit && float.TryParse(_editor.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value))
+            CellEdited?.Invoke(editing.Row, editing.Column, editing.Lane, value);
     }
 
     // Select rows from outside (a pick in the 3D view) and scroll the first into view.
@@ -63,13 +116,14 @@ internal sealed class PointSetSheetCanvas : Control
 {
     internal const double RowHeight = 20, HeaderHeight = 40, IndexWidth = 70, LaneWidth = 62;
     private static readonly Typeface Font = new("Consolas");
-    private PointSetPreviewTable? _table;
+    private IPointSetSheetSource? _table;
     private PointSetDomain _domain;
     private int _firstRow, _anchor = -1;
     private readonly HashSet<int> _selected = [];
 
     public event Action? SelectionChanged;
     public event Action<int>? Scrolled;
+    public event Action<int, PointSetColumn, int>? EditRequested;
     public IReadOnlySet<int> Selected => _selected;
     public int RowCount => _table?.Count(_domain) ?? 0;
     public int VisibleRows => Math.Max(1, (int)((Bounds.Height - HeaderHeight) / RowHeight));
@@ -77,7 +131,24 @@ internal sealed class PointSetSheetCanvas : Control
 
     public PointSetSheetCanvas() { ClipToBounds = true; Focusable = true; }
 
-    public void Show(PointSetPreviewTable? table, PointSetDomain domain)
+    public bool CanEdit(PointSetColumn column) => _table?.IsEditable(_domain, column) == true;
+
+    // Where a lane of a cell is drawn, in canvas coordinates.
+    public Rect CellRect(int row, PointSetColumn column, int lane)
+    {
+        var x = IndexWidth;
+        foreach (var item in _table?.ColumnsFor(_domain) ?? [])
+        {
+            if (item == column) break;
+            x += item.Width * LaneWidth;
+        }
+        return new Rect(x + lane * LaneWidth, HeaderHeight + (row - _firstRow) * RowHeight, LaneWidth, RowHeight);
+    }
+
+    public string CellText(int row, PointSetColumn column, int lane) =>
+        _table is null ? "" : _table.Values(_domain, row, column)[lane].ToString("R", CultureInfo.InvariantCulture);
+
+    public void Show(IPointSetSheetSource? table, PointSetDomain domain)
     {
         _table = table; _domain = domain; _firstRow = 0; _anchor = -1; _selected.Clear();
         var lanes = (table?.ColumnsFor(domain) ?? PointSetPreviewTable.Columns(domain)).Sum(column => column.Width);
@@ -114,6 +185,14 @@ internal sealed class PointSetSheetCanvas : Control
         }
         context.DrawLine(line, new Point(0, HeaderHeight), new Point(Bounds.Width, HeaderHeight));
         var selection = new SolidColorBrush(Color.FromArgb(90, 255, 176, 32));
+        var editable = new SolidColorBrush(Color.FromArgb(28, 120, 170, 255));
+        x = IndexWidth;
+        foreach (var column in columns)
+        {
+            if (_table.IsEditable(_domain, column))
+                context.FillRectangle(editable, new Rect(x, HeaderHeight, column.Width * LaneWidth, Bounds.Height - HeaderHeight));
+            x += column.Width * LaneWidth;
+        }
         var last = Math.Min(RowCount, _firstRow + VisibleRows + 1);
         for (var row = _firstRow; row < last; row++)
         {
@@ -161,6 +240,27 @@ internal sealed class PointSetSheetCanvas : Control
         InvalidateVisual();
         SelectionChanged?.Invoke();
         e.Handled = true;
+    }
+
+    protected override void OnDoubleTapped(TappedEventArgs e)
+    {
+        base.OnDoubleTapped(e);
+        if (_table is null) return;
+        var position = e.GetPosition(this);
+        if (position.Y < HeaderHeight) return;
+        var row = _firstRow + (int)((position.Y - HeaderHeight) / RowHeight);
+        var x = IndexWidth;
+        foreach (var column in _table.ColumnsFor(_domain))
+        {
+            var width = column.Width * LaneWidth;
+            if (position.X >= x && position.X < x + width)
+            {
+                if (_table.IsEditable(_domain, column)) EditRequested?.Invoke(row, column, (int)((position.X - x) / LaneWidth));
+                e.Handled = true;
+                return;
+            }
+            x += width;
+        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

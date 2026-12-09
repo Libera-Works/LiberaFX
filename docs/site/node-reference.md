@@ -3422,7 +3422,7 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Names a Point Set: the points of the connected source (Procedural Model, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body". Double-click it to see its points and triangles in a table and a 3D view.
+`PointSetOutput` — Names a Point Set: the points of the connected source (Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body". Double-click it to see its points and triangles in a table and a 3D view; for a Procedural Spline, its knots and segments, which you can edit there.
 
 - **Inputs:** Source `model`: `Model`
 - **Outputs:** Implicit definition port: `PointSetOutput`
@@ -3442,7 +3442,7 @@ This reference covers 340 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetproceduralspline"></span>
 #### Procedural Spline
 
-`PointSetProceduralSpline` — A curve you edit here, with no engine needed. Catmull-Rom passes through every point; Bezier uses each knot's arrive and leave handles. Points are its knots, primitives its segments, and a segment is sampled by length, so Point Set Sample (Surface) spreads particles evenly along the curve. Reading Position, Normal and Tangent at a location gives the point and frame on the curve; UV0 is (u along the whole curve, u in the segment) and UV1 is (length from the start, roll). Knots: a JSON list of {position, arrive, leave, up, roll, scale}; only position is required.
+`PointSetProceduralSpline` — A curve you edit here, with no engine needed. Catmull-Rom passes through every point; Bezier uses each knot's arrive and leave handles. Points are its knots, primitives its segments, and a segment is sampled by length, so Point Set Sample (Surface) spreads particles evenly along the curve. Reading Position, Normal and Tangent at a location gives the point and frame on the curve; UV0 is (u along the whole curve, u in the segment) and UV1 is (length from the start, roll). Edit the knots by double-clicking the Point Set Output: type values in the table, drag knots and handles in the 3D view, add or delete knots. Knots: a JSON list of {position, arrive, leave, up, roll, scale}; only position is required.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`

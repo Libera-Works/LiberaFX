@@ -13,6 +13,45 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
 
 public static class ProceduralSplineKnots
 {
+    // The curve a Procedural Spline node describes, with the node definition's defaults for missing parameters.
+    public static ProceduralCurve Read(LiberaFx.Models.Graph.GraphNodeSnapshot node, string setName)
+    {
+        string Text(string id) => PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.String } value ? value.GetString() ?? "" : "";
+        return Parse(Text("curveType"), PointSetTable.EffectiveValue(node, "closed").ValueKind == JsonValueKind.True, Text("knots"), setName);
+    }
+
+    // The knots back as the node's JSON: position always; the other fields when they differ from their defaults.
+    public static string Write(float[] knots)
+    {
+        if (knots.Length % ProceduralCurve.KnotFloats != 0) throw new ArgumentException("A knot has 16 floats.", nameof(knots));
+        static double Round(float value) => Math.Round((double)value, 6);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartArray();
+            for (var at = 0; at < knots.Length; at += ProceduralCurve.KnotFloats)
+            {
+                writer.WriteStartObject();
+                void Vector(string name, int offset, float fallback, bool always = false)
+                {
+                    if (!always && knots[at + offset] == fallback && knots[at + offset + 1] == fallback && knots[at + offset + 2] == fallback) return;
+                    writer.WriteStartArray(name);
+                    for (var lane = 0; lane < 3; lane++) writer.WriteNumberValue(Round(knots[at + offset + lane]));
+                    writer.WriteEndArray();
+                }
+                Vector("position", 0, 0, always: true);
+                Vector("arrive", 3, 0);
+                Vector("leave", 6, 0);
+                Vector("up", 9, 0);
+                if (knots[at + 12] != 0) writer.WriteNumber("roll", Round(knots[at + 12]));
+                Vector("scale", 13, 1);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+        }
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
     // Knots: a JSON list of {position, arrive, leave, up, roll, scale}; only position is required.
     public static ProceduralCurve Parse(string curveType, bool closed, string knots, string setName)
     {

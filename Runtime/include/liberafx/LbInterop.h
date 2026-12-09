@@ -341,6 +341,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
    gives four bone indices and weights per vertex once; set_point_set_mesh_pose gives boneCount row-major
    3x4 matrices (reference pose to current pose, host space) before each step. boneNames (may be null):
    boneCount UTF-8 bone names, each ending in '\0', boneNamesBytes in all (bone groups in Point Set Weight). */
+/* #105 curve preview (editor viewer; no host): evaluates knots as Core's curve Point Set does. knots: count x 16 floats
+   (position 3, arrive 3, leave 3, up 3, roll, scale 3); type 0 Bezier, 1 Catmull-Rom. Writes, a segment after the other,
+   33 samples at equal lengths (u = j / 32), 14 floats each: position 3, normal 3, tangent 3, binormal 3, length from the
+   start, global u. samples may be null: then *floats is the size needed and LIBERA_INSUFFICIENT_WORK is returned, as it
+   is when capacity (floats) is too small. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
+    const float* knots, uint32_t count, uint32_t type, uint32_t closed, float* samples, uint32_t capacity, uint32_t* floats);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(

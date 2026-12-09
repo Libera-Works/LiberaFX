@@ -13,6 +13,8 @@ namespace LiberaFx.Views.PointSets;
 
 // Inspects one Point Set: the spreadsheet of a domain (points or triangles) beside a 3D view.
 // Selecting rows marks them in 3D; clicking the mesh selects the triangle or its nearest point.
+// A Procedural Spline (#105) shows knots and segments instead, and edits its knots: type in the sheet, drag knots
+// and handles in 3D, add or delete knots. Each edit is written back to the node (one undo step) through setKnots.
 public sealed class PointSetViewerWindow : Window
 {
     private readonly ProceduralMeshPreviewView _viewport = new() { Name = "PointSetViewport", ShowPoints = true };
@@ -20,19 +22,26 @@ public sealed class PointSetViewerWindow : Window
     private readonly ComboBox _domain = new() { Name = "PointSetDomain", Width = 160 };
     private readonly NumericUpDown _time = new() { Name = "PointSetTime", Width = 120, Minimum = 0, Maximum = 600, Increment = .1m, FormatString = "0.00" };
     private readonly TextBlock _summary = new() { Name = "PointSetSummary", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0) };
-    private readonly GraphNodeSnapshot _model;
+    private GraphNodeSnapshot _model;
+    private readonly CurvePreviewView _curveView = new() { Name = "PointSetCurveView" };
+    private readonly Button _addKnot = new() { Name = "PointSetAddKnot" };
+    private readonly Button _deleteKnots = new() { Name = "PointSetDeleteKnots" };
+    private readonly Action<string>? _setKnots;
+    private CurvePreviewTable? _dragBase;
     private readonly string _name;
     private readonly Services.Preview.PreviewAssetStore? _assets;
     private CancellationTokenSource? _loading;
 
     public PointSetViewerWindow(string name, GraphNodeSnapshot model, Services.Preview.PreviewAssetStore? assets = null,
-        PointSetWeighting? weighting = null)
+        PointSetWeighting? weighting = null, Action<string>? setKnots = null)
     {
-        _name = name; _model = model; _assets = assets; _weighting = weighting;
+        _name = name; _model = model; _assets = assets; _weighting = weighting; _setKnots = setKnots;
         var text = LocalizationService.Shared;
         Title = text.Get("PointSet.Viewer.Title") + " — " + name;
         Width = 1280; Height = 760; MinWidth = 720; MinHeight = 400;
-        _domain.ItemsSource = new[] { text.Get("PointSet.Viewer.Points"), text.Get("PointSet.Viewer.Triangles") };
+        _domain.ItemsSource = IsCurve
+            ? new[] { text.Get("PointSet.Viewer.Knots"), text.Get("PointSet.Viewer.Segments") }
+            : new[] { text.Get("PointSet.Viewer.Points"), text.Get("PointSet.Viewer.Triangles") };
         _domain.SelectedIndex = 0;
         _domain.SelectionChanged += (_, _) => ShowDomain();
         _time.Value = 0;
@@ -42,11 +51,29 @@ public sealed class PointSetViewerWindow : Window
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10, 8) };
         bar.Children.Add(new TextBlock { Text = text.Get("PointSet.Viewer.Domain"), VerticalAlignment = VerticalAlignment.Center });
         bar.Children.Add(_domain);
-        bar.Children.Add(new TextBlock { Text = text.Get("PointSet.Viewer.Time"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
-        bar.Children.Add(_time);
+        if (IsCurve)
+        {
+            _addKnot.Content = text.Get("PointSet.Viewer.AddKnot");
+            _deleteKnots.Content = text.Get("PointSet.Viewer.DeleteKnots");
+            ToolTip.SetTip(_addKnot, text.Get("PointSet.Viewer.AddKnotHelp"));
+            ToolTip.SetTip(_deleteKnots, text.Get("PointSet.Viewer.DeleteKnotsHelp"));
+            _addKnot.Click += (_, _) => AddKnot();
+            _deleteKnots.Click += (_, _) => DeleteKnots();
+            _addKnot.IsEnabled = _deleteKnots.IsEnabled = setKnots is not null;
+            bar.Children.Add(_addKnot);
+            bar.Children.Add(_deleteKnots);
+            _sheet.CellEdited += (row, column, lane, value) => { if (CurveTable is { } curve) Apply(curve.WithValue(row, column, lane, value)); };
+            _curveView.Moved += OnCurveMoved;
+            _curveView.Picked += OnCurvePicked;
+        }
+        else
+        {
+            bar.Children.Add(new TextBlock { Text = text.Get("PointSet.Viewer.Time"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+            bar.Children.Add(_time);
+        }
         bar.Children.Add(_summary);
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,6,3*") };
-        body.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = _viewport });
+        body.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = IsCurve ? _curveView : _viewport });
         var splitter = new GridSplitter { ResizeDirection = GridResizeDirection.Columns };
         Grid.SetColumn(splitter, 1);
         body.Children.Add(splitter);
@@ -62,6 +89,9 @@ public sealed class PointSetViewerWindow : Window
     }
 
     public PointSetPreviewTable? Table { get; private set; }
+    public CurvePreviewTable? CurveTable { get; private set; }
+    private bool IsCurve => _model.Kind.Value == PointSetTable.ProceduralSplineKind;
+    internal CurvePreviewView CurveView => _curveView;
     private readonly PointSetWeighting? _weighting;
     public PointSetDomain Domain => _domain.SelectedIndex == 1 ? PointSetDomain.Primitive : PointSetDomain.Point;
     internal PointSetSheetView Sheet => _sheet;
@@ -74,7 +104,8 @@ public sealed class PointSetViewerWindow : Window
         try
         {
             return PointSetTable.Source(graph, outputId) is { } found &&
-                (ProceduralResourceSchema.Name(found.Source.Kind) == "ProceduralModel" || PointSetTable.IsEngineMeshKind(found.Source.Kind.Value))
+                (ProceduralResourceSchema.Name(found.Source.Kind) == "ProceduralModel" || PointSetTable.IsEngineMeshKind(found.Source.Kind.Value) ||
+                 found.Source.Kind.Value == PointSetTable.ProceduralSplineKind)
                 ? found.Source : null;
         }
         catch (InvalidDataException) { return null; }
@@ -108,6 +139,18 @@ public sealed class PointSetViewerWindow : Window
         _loading?.Cancel();
         var cancellation = _loading = new CancellationTokenSource();
         var time = (double)(_time.Value ?? 0);
+        if (IsCurve)
+        {
+            try { ShowCurve(CurvePreviewTable.Evaluate(_name, ProceduralSplineKnots.Read(_model, _name)), keepView: false); }
+            catch (Exception exception) when (exception is InvalidDataException or DllNotFoundException or EntryPointNotFoundException or ArgumentException)
+            {
+                CurveTable = null;
+                _curveView.Show(null);
+                _summary.Text = exception.Message;
+                _sheet.Show(null, Domain);
+            }
+            return;
+        }
         try
         {
             var frame = IsEngineMesh(_model)
@@ -131,6 +174,12 @@ public sealed class PointSetViewerWindow : Window
     private void ShowDomain()
     {
         var text = LocalizationService.Shared;
+        if (IsCurve)
+        {
+            _sheet.Show(CurveTable, Domain);
+            Highlight();
+            return;
+        }
         _sheet.Show(Table, Domain);
         _viewport.ShowPoints = Domain == PointSetDomain.Point;
         Highlight();
@@ -143,6 +192,13 @@ public sealed class PointSetViewerWindow : Window
     {
         var empty = new HashSet<int>();
         var selection = _sheet.Selection.ToHashSet();
+        if (IsCurve)
+        {
+            if (Domain == PointSetDomain.Point) _curveView.Highlight(selection, empty);
+            else _curveView.Highlight(empty, selection);
+            _deleteKnots.IsEnabled = _setKnots is not null && Domain == PointSetDomain.Point && selection.Count > 0;
+            return;
+        }
         if (Domain == PointSetDomain.Point) _viewport.Highlight(selection, empty);
         else _viewport.Highlight(empty, selection);
     }
@@ -152,6 +208,92 @@ public sealed class PointSetViewerWindow : Window
         var row = Domain == PointSetDomain.Point ? point : triangle;
         _sheet.Select(row >= 0 ? [row] : []);
         Highlight();
+    }
+
+    private void ShowCurve(CurvePreviewTable curve, bool keepView)
+    {
+        CurveTable = curve;
+        _curveView.Show(curve);
+        _sheet.Show(curve, Domain, keepView);
+        Highlight();
+        _summary.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, LocalizationService.Shared.Get("PointSet.Viewer.CurveSummary"),
+            curve.KnotCount, curve.SegmentCount, curve.TotalLength);
+    }
+
+    // An edit: shown at once, written to the node (one undo step) when the window can write.
+    internal void Apply(float[] knots)
+    {
+        if (CurveTable is not { } curve) return;
+        try
+        {
+            var edited = curve.With(knots);
+            ShowCurve(edited, keepView: true);
+            var json = ProceduralSplineKnots.Write(knots);
+            _model = _model with
+            {
+                Parameters = [.. (_model.Parameters ?? []).Where(parameter => parameter.Id != "knots"),
+                    new NodeParameterSnapshot("knots", "string", System.Text.Json.JsonSerializer.SerializeToElement(json))]
+            };
+            _setKnots?.Invoke(json);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            _summary.Text = exception.Message;
+        }
+    }
+
+    private void OnCurveMoved(CurvePreviewView.Grab grab, float dx, float dy, float dz, bool final)
+    {
+        if (CurveTable is not { } curve || _setKnots is null) return;
+        _dragBase ??= curve;
+        var knots = _dragBase.Moved(grab.Knot, grab.Offset, dx, dy, dz);
+        if (final)
+        {
+            CurveTable = _dragBase;
+            _dragBase = null;
+            Apply(knots);
+            return;
+        }
+        try { ShowCurve(_dragBase.With(knots), keepView: true); }
+        catch (InvalidDataException) { }
+    }
+
+    private void OnCurvePicked(int knot, int segment)
+    {
+        if (knot >= 0 && Domain != PointSetDomain.Point) _domain.SelectedIndex = 0;
+        else if (knot < 0 && segment >= 0 && Domain != PointSetDomain.Primitive) _domain.SelectedIndex = 1;
+        _sheet.Select(knot >= 0 ? [knot] : segment >= 0 ? [segment] : []);
+        Highlight();
+    }
+
+    internal void AddKnot()
+    {
+        if (CurveTable is not { } curve || _setKnots is null) return;
+        var after = Domain == PointSetDomain.Point && _sheet.Selection.Count > 0 ? _sheet.Selection.Max() : curve.KnotCount - 1;
+        Apply(curve.Inserted(after));
+        if (Domain == PointSetDomain.Point) SelectRows([after + 1]);
+    }
+
+    internal void DeleteKnots()
+    {
+        if (CurveTable is not { } curve || _setKnots is null || Domain != PointSetDomain.Point) return;
+        if (curve.Removed(_sheet.Selection) is not { } knots)
+        {
+            _summary.Text = LocalizationService.Shared.Get("PointSet.Viewer.KeepTwoKnots");
+            return;
+        }
+        Apply(knots);
+        SelectRows([]);
+    }
+
+    // The node changed outside the viewer (undo, the inspector): show it again unless it is what the viewer wrote.
+    public void SourceChanged(GraphNodeSnapshot node)
+    {
+        if (!IsCurve || node.Id != _model.Id) return;
+        string Value(GraphNodeSnapshot item, string id) => PointSetTable.EffectiveValue(item, id).ToString();
+        if (new[] { "knots", "curveType", "closed" }.All(id => Value(node, id) == Value(_model, id))) return;
+        _model = node;
+        if (_dragBase is null) _ = LoadAsync();
     }
 
     // Select rows as if the user had clicked them (tests, and the 3D pick).

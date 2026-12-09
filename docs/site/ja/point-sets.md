@@ -121,7 +121,19 @@ Point Set ビューアーには **Weight** 列が出ます（エンジンのス�
 
 CPU パーティクルでも GPU パーティクルでも、曲線は同じように読めます。
 
-ビューアーでの knot の編集、ゲームエンジンの曲線、曲線に沿ってパーティクルを動かすノードは、このあと追加します（[issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)）。
+### Knot を編集する
+
+**Point Set Output** をダブルクリックするとビューアーが開きます。Procedural Spline では **表示** で **Knot** と **セグメント** を切り替えられ、knot を編集できます。
+
+* **表で：** Position、Up、Roll、Scale のセル（Bezier の曲線では Arrive と Leave も）をダブルクリックし、値を入力して Enter を押します。Esc で取り消します。
+* **3D ビューで：** knot や Bezier のハンドルをドラッグすると、画面に平行な面の中で動きます。何もないところをドラッグすると視点が回り、ホイールで拡大・縮小します。knot やセグメントをクリックすると、その行が選ばれます。
+* **Knot を追加** は、選んだ knot のセグメントの中間に knot を足します（選んでいなければ最後の knot の後ろ）。**Knot を削除** は選んだ knot を削除します。曲線には knot が 2 個以上残ります。
+
+編集はすべてノードの Knots に書き込まれ、元に戻せます。選んだ knot には、そこでのフレーム（法線が赤、従法線が緑、接線が青）が表示されます。曲線に沿った小さな赤い線は、法線の向きの変化を示します。
+
+[![Procedural Spline の Point Set ビューアー：曲線と knot、選んだ knot のフレーム、knot の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
+
+ゲームエンジンの曲線と、曲線に沿ってパーティクルを動かすノードは、このあと追加します（[issue #105](https://github.com/Libera-Works/LiberaFX/issues/105)）。
 
 <a id="use-engine-meshes"></a>
 ## エンジンのメッシュを使う

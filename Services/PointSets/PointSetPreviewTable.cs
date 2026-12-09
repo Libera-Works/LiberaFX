@@ -10,7 +10,7 @@ public sealed record PointSetColumn(string Name, int Width, int Offset, string T
 
 // The editor's copy of a Point Set, made from the same Core vertex data the runtime samples:
 // positions relative to the model pivot (as LbPointSet does), triangles from the index buffer.
-public sealed class PointSetPreviewTable
+public sealed class PointSetPreviewTable : IPointSetSheetSource
 {
     public static readonly IReadOnlyList<PointSetColumn> PointColumns =
     [

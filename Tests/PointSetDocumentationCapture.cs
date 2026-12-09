@@ -45,6 +45,7 @@ internal static class PointSetDocumentationCapture
                     workspace.SelectNode(workspace.Nodes.Single(node => node.Definition.TypeName == "PointSetSample"));
                 });
                 Viewer(directory, $"point-set-viewer-{language}.png", surface);
+                CurveViewer(directory, $"point-set-curve-viewer-{language}.png");
                 var route = ParticleSamples.Create("CpuPointSetFieldTopology");
                 Layer(directory, $"point-set-route-attribute-{language}.png", route, GraphLayer.Attribute,
                     graph => graph.Nodes.First(node => node.Kind.Value == PointSetTable.TopologyKind).Id);
@@ -103,6 +104,23 @@ internal static class PointSetDocumentationCapture
         for (var spin = 0; spin < 2000 && !load.IsCompleted; spin++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
         load.GetAwaiter().GetResult();
         window.SelectRows([0, 1, 2, 3, 4, 5]);
+        Shoot(directory, file, window, null);
+    }
+
+    // #105: a Procedural Spline (Catmull-Rom wave) in the viewer, knot 2 selected to show its frame.
+    public const string CurveDocumentationKnots = "[{\"position\":[-2,0,0]},{\"position\":[-1,0.8,0.6]},{\"position\":[0,0,1.2],\"roll\":0.6}," +
+        "{\"position\":[1,-0.8,0.6]},{\"position\":[2,0,0]}]";
+
+    private static void CurveViewer(string directory, string file)
+    {
+        var root = LiberaFx.Tests.PointSetGpuTests.Spline(ParticleSamples.Create("CpuMeshSurface"), CurveDocumentationKnots, closed: false);
+        var graph = GraphLayers.Find(root, GraphLayer.Attribute)!.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
+        var model = PointSetViewerWindow.SourceModel(graph, output.Id)!;
+        var window = new PointSetViewerWindow("Wave", model, setKnots: _ => { }) { Width = 1280, Height = 720 };
+        window.Show();
+        window.LoadAsync().GetAwaiter().GetResult();
+        window.SelectRows([2]);
         Shoot(directory, file, window, null);
     }
 

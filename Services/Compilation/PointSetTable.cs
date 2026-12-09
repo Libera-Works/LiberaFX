@@ -200,6 +200,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             ? value.GetSingle() : fallback;
 
     // A parameter's value, or the node definition's default when the snapshot does not carry it.
+    internal static System.Text.Json.JsonElement EffectiveValue(GraphNodeSnapshot node, string id) => Effective(node, id);
     private static System.Text.Json.JsonElement Effective(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value
         ?? GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == id)?.DefaultValue

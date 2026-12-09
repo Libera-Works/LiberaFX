@@ -124,7 +124,7 @@ A mesh is an asset, a spline is a scene instance. So the effect declares only a 
 
 ## Editor
 
-- **Procedural Spline:** knots in the spreadsheet (one row a knot, columns as above), dragged in the 3D viewer (points and tangent handles; Catmull-Rom hides the handles). Type and Closed are node parameters.
+- **Procedural Spline:** knots in the spreadsheet (one row a knot, columns as above), dragged in the 3D viewer (points and tangent handles; Catmull-Rom hides the handles). Type and Closed are node parameters. Done (phase 4): `PointSetViewerWindow` opens a Procedural Spline with `CurvePreviewTable` (knot and segment rows; knot fields editable in `PointSetSheetView`) and `CurvePreviewView` (drag in the camera plane, preview while dragging, one write on release). The viewer draws Core's evaluation through `libera_point_set_curve_preview` (33 samples a segment: position, frame, length, global u). Every edit goes through `GraphWorkspaceViewModel.SetParameter("knots")`, so it is one undo step, and the window reloads when the node changes elsewhere.
 - **Engine Spline:** slot name and maximum count. The viewer shows nothing until the engine connection sends a preview of the bound splines (later, like the mesh preview).
 - The viewer draws curves as polylines from the arc-length table and the frame at selected rows.
 
