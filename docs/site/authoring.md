@@ -60,6 +60,12 @@ its definition, not the exposed values you set on a particular instance.
 <span id="world-placement"></span>
 ## Place the effect in the world
 
+Unlike tools with an automatic scene-tree hierarchy, LIBERA FX **separates
+simulation/lifetime from rendering transforms**. A **Spawnable Group** is an
+instance and lifetime scope, not a transform parent: placing a particle system
+or Direct Draw inside a Spawnable Group does not automatically inherit a parent
+position or rotation.
+
 Nothing is placed at the game object implicitly. An unconnected **Emitter
 Matrix** or **Draw Matrix** is the world origin, also inside a Spawnable Group.
 To follow the actor, node or GameObject that plays the effect, wire

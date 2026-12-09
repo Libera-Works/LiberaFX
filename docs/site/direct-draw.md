@@ -46,7 +46,12 @@ The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural 
 
 ## 2. Place and move it
 
-The item sits at the origin of the **Draw Matrix**. Build that matrix with the matrix nodes (**Transform**, **Matrix Multiply**, **Owner Matrix**, …) and drive them with **Time** or other values to move it. `SolarSystemMatrix.lfxproj` draws seven models this way, each one's matrix built from its parent's.
+The item sits at the origin of the **Draw Matrix**. Build that matrix with the matrix nodes (**Transform**, **Matrix Multiply**, **Owner Matrix**, …) and drive them with **Time** or other values to move it.
+
+Because LIBERA FX separates calculation/scope from rendering, parent-child motion is built explicitly with **Matrix Multiply** (`Parent × Local`), not by nesting nodes in a hierarchy. `SolarSystemMatrix.lfxproj` draws seven models this way—each planet or moon's Draw Matrix is `Parent × Local`:
+
+* **Order matters:** `Parent × Local` moves and rotates the child inside the parent's space (a moon orbiting a moving planet). Swapping the inputs (`Local × Parent`) gives a completely different result.
+* On a **Transform** node, the **Order** dropdown (default `TRS = T * R * S`) also specifies matrix multiplication order, applied right-to-left (Scale, then Rotation, then Translation).
 
 * A **model** turns and scales with the Draw Matrix: its default Render Graph takes the model axes from the Draw Matrix (**Render Context → Matrix Axes → X/Y/Z Axis**).
 * A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation.
