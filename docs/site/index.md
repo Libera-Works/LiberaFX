@@ -133,6 +133,15 @@ Spawn particles or drive Fields from meshes, splines, curves, or other particle 
 </div>
 <div class="doc-card" markdown="1">
 
+[Particle Goals](particle-goals.md)
+{: .doc-card-title}
+
+Give each particle a target and a home, spring it back or make it arrive on time.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Ribbons & Trails](ribbon-draw.md)
 {: .doc-card-title}
 

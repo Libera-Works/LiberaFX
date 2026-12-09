@@ -281,6 +281,19 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Unity Spline Container, Godot Path3D). **External Points**
   (`PointSetExternalPoints`, param `slot`) is a point list the game sends
   (no triangles: pick `vertex`). Neither has a preview in the editor.
+- To send particles to a goal or back home (CPU particles): in Spawn, wire any
+  Float3 (Owner Matrix position, Transform, Game I/O, a Point Set read) into
+  the advanced **Target** / **Target Color** pins of Particle Stage Output.
+  **Home** is recorded from the Spawn Position automatically when something
+  reads it. In Update, **Spring** (`CpuParticleSpring`; `goal` Target|Home,
+  `stiffness`, `dampingRatio` 1 = no overshoot) outputs an Acceleration to add
+  to the other forces (World Field, Local Field) or a ready Velocity;
+  **Arrive** (`CpuParticleArrive`; `arrivalTime`, `ease` = EasingType,
+  `timeMode` Age|NormalizedAge) outputs the Position that lands exactly at
+  the arrival time and a Progress (0..1) for colour blends. Writing Arrive's
+  Position overrides forces. Read the stored values with Particle Stage
+  Input's Target / Target Color / Home pins. Attraction alone needs no goal:
+  use a World Field Attractor.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
   Source → optional **Point Attributes** and **Point Set Weight** (one each,
@@ -360,6 +373,13 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   source for the caller; they do not execute anything on the GPU.
 - `gpu_runtime_status` reads the engine's last actual GPU feedback. Capacity is
   not a live particle count.
+- Goals on GPU (see `gpu_describe` → `goal`): declare custom attributes with
+  `attribute-add` (`Target` Float3, `TargetColor` Float4, `Home` Float3) and
+  write Target/TargetColor in the Spawn kernel; a declared `Home` records the
+  Spawn position by itself. Ops `Spring` (acceleration: multiply by deltaTime
+  and add to Velocity with other forces), `Arrive` (position) and
+  `ArriveProgress` (eased 0..1). Their unconnected inputs are constants, so
+  wire Position, Velocity, Age and the attribute reads explicitly in a plan.
 
 ## Optimize an effect without changing its design
 

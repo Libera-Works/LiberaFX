@@ -77,6 +77,11 @@
           "ja": "形から出す（Point Set）"
         },
         {
+          "path": "particle-goals.html",
+          "en": "Send particles to a goal",
+          "ja": "目標へ向かわせる（Goal）"
+        },
+        {
           "path": "ribbon-draw.html",
           "en": "Ribbons and trails",
           "ja": "帯・軌跡を作る"

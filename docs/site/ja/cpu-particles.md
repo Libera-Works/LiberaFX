@@ -152,6 +152,10 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 <a id="draw-particles-as-a-ribbon"></a>
 
+## 目標へ向かわせる
+
+各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[目標へ向かわせる（Goal）](particle-goals.md) を参照してください。
+
 ## パーティクルをリボンで描く
 
 1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology・リボン](particle-topology.md)を参照してください。

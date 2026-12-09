@@ -215,6 +215,8 @@ a general scripting console. **Graph → text** generates the text;
 replacing the last valid graph.
 </details>
 
+To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
+
 ## Compile, export, and verify in the engine
 
 Run **Compile** and fix any diagnostics, then export the effect as a `.lfxp`

@@ -133,6 +133,15 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
+[目標へ向かわせる（Goal）](particle-goals.md)
+{: .doc-card-title}
+
+パーティクルごとに目標と帰る場所を持たせ、バネで戻したり、決めた時間ぴったりに到着させたりします。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [帯・軌跡を作る](ribbon-draw.md)
 {: .doc-card-title}
 
