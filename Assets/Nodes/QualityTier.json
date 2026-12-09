@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000051",
+  "namespace": "LiberaFx",
+  "kind": "QualityTier",
+  "name": "Quality Tier",
+  "displayNameKey": "Scalability.TierNode",
+  "descriptionKey": "Scalability.TierHelp",
+  "group": "Logic",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
+  "inputPorts": [],
+  "outputPorts": [{ "id": "value", "name": "Tier (0 Low to 4 Cinematic)", "displayNameKey": "Scalability.TierValue", "portType": "Float", "category": "Parameter" }]
+}

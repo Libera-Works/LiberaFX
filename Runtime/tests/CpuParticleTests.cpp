@@ -193,8 +193,9 @@ void poolTests()
     bytes = payload(2, 0, 3);
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
     assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->advance(root, 1, true, {}) == Result::InsufficientWork);
-    assert(world->activeCount() == 0); // Emission is rejected, not silently truncated.
+    assert(world->advance(root, 1, true, {}) == Result::Ok);
+    // #109: emission beyond the capacity (3 requested, 2 fit) is dropped and counted; the effect keeps running.
+    assert(world->activeCount() == 2 && world->drops().spawns == 1);
     bytes[0] = 1;
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
     bytes[0] = 3;
@@ -285,9 +286,10 @@ void lifecycleJournalTests()
 
     // A later failure after an earlier death invalidates even the previously
     // committed but undrained history rather than presenting a partial step.
+    // (#109: capacity overflow is now a counted drop, so a full journal provides the failure.)
     bytes = payload(2, 1, 2);
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
+    assert(world->enableLifecycleJournal(id.data(), 2) == Result::Ok);
     assert(world->advance(root, 0, true, {}) == Result::Ok);
     assert(world->advance(root, 2, true, {}) == Result::InsufficientWork);
     events[0].particleId = 999;
@@ -304,7 +306,7 @@ void lifecycleJournalTests()
     const auto secondId = std::array<std::uint8_t, 16>{2};
     assert(CpuParticleWorld::create(first.data(), first.size(), nullptr, 0, world, false) == Result::Ok);
     assert(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
-    assert(world->enableLifecycleJournal(secondId.data(), 16) == Result::Ok);
+    assert(world->enableLifecycleJournal(secondId.data(), 2) == Result::Ok);
     assert(world->advance(root, 0, true, {}) == Result::Ok);
     assert(world->advance(root, 2, true, {}) == Result::InsufficientWork);
     assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork && written == 0);
@@ -952,11 +954,12 @@ void scopedNodeTests()
     assert(system.publish(io, output.data(), 1) == Result::Ok);
     assert(system.events[0].particleId == 24 && system.events[0].nodeId[0] == 5);
     assert(system.publish(io, output.data(), 1) == Result::Ok);
-    assert(system.publish(io, output.data(), 1) == Result::QueueRejected);
+    // #109: full queues drop and count instead of failing the step.
+    assert(system.publish(io, output.data(), 1) == Result::Ok && system.droppedEvents == 1);
     system.incoming.resize(1);
     context.operation = 0x36;
     assert(System::invoke(invocation) == Result::Ok);
-    assert(System::invoke(invocation) == Result::QueueRejected);
+    assert(System::invoke(invocation) == Result::Ok && system.droppedSignals == 1 && system.incomingCount == 1);
 }
 void materialFixture(const char* path, unsigned slot = 0, bool high = false, bool dynamic = false)
 {

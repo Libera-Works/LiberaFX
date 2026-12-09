@@ -6,3 +6,17 @@
 // Read on the game thread before scheduling a tick; pass the copied result to workers.
 LIBERARUNTIMEFORUNREAL_API liberafx::Result ReadLiberaQualitySnapshot(
     uint64 frameSerial, liberafx::HostQualitySnapshot& snapshot);
+
+// #109: the editor's tier preview (0 Low … 4 Cinematic) replaces Effects Quality for every effect; -1 clears it.
+LIBERARUNTIMEFORUNREAL_API void SetLiberaQualityOverride(int32 tier);
+LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityOverride();
+
+namespace liberafx { struct SpawnableHostOptions; }
+
+// #109 platform profile: Config/LiberaFx.lfxprofile in the project (read once on first use), or text set by the game
+// (for example per platform at startup). Returns false and fills Error when the text does not parse.
+LIBERARUNTIMEFORUNREAL_API bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error);
+// Writes the profile's limits for the current tier into host options; keys the profile leaves out keep their value.
+LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options);
+// The profile's value for a limit key (liberafx::profile::Limit) at the current tier, or Fallback when it is not set.
+LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback);

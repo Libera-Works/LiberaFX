@@ -84,6 +84,7 @@
   "Gpu.Uniform.emitterRow1": "Emitter の行列 1 行",
   "Gpu.Uniform.emitterRow2": "Emitter の行列 2 行",
   "Gpu.Uniform.emitterRow3": "Emitter の行列 3 行",
+  "Gpu.Uniform.qualityTier": "品質ティア (qualityTier, 0 Low .. 4 Cinematic)",
   "Gpu.SharedSpriteAdd": "GPU Sprite Renderer",
   "Gpu.Input.a": "A",
   "Gpu.Input.b": "B",

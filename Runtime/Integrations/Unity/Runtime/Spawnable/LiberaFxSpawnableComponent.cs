@@ -20,6 +20,8 @@ namespace LiberaFx.Unity
         [SerializeField] private bool playOnEnable = true;
         [SerializeField, Min(0)] private float playRate = 1;
         [SerializeField] private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
+        // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
+        [SerializeField] private TextAsset runtimeProfile;
         [SerializeField, Min(1)] private int maxActivePerTemplate = 32;
         [SerializeField, Min(1024)] private int memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
         [SerializeField, Min(1)] private int eventCapacity = 128;
@@ -262,8 +264,24 @@ namespace LiberaFx.Unity
             if (playOnEnable) Play();
         }
 
+        // #109 counted drops: warn once per kind when this effect first drops work; it keeps running.
+        private byte reportedDrops;
+        private void ReportDrops(NativeSpawnableHost current)
+        {
+            if (current.CpuParticleDrops(out var spawns, out var events, out var signals) != NativeResult.Ok) return;
+            var counts = new[] { spawns, events, signals };
+            var kinds = new[] { "particle spawns (capacity)", "particle events (queue)", "particle signals (queue)" };
+            for (var kind = 0; kind < 3; ++kind)
+            {
+                if (counts[kind] == 0 || (reportedDrops & (1 << kind)) != 0) continue;
+                reportedDrops |= (byte)(1 << kind);
+                Debug.LogWarning($"LIBERA FX {name}: dropped {counts[kind]} {kinds[kind]}. Raise the capacity or lower the rate.", this);
+            }
+        }
+
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
-            capacity = (uint)Math.Max(1, preparedHostCapacity), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
+            capacity = (uint)Math.Min(1024UL, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool,
+                LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount)), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget };
 
         // Call while loading, before actors start casting. Awake also prepares
@@ -312,6 +330,7 @@ namespace LiberaFx.Unity
                     return;
                 }
                 sourceInitialAdvancePending = false;
+                rootRenderScope.QualityTier = GpuQualityTier();
                 rootRenderScope.Initialize(current, 0);
                 FinishFrame(current);
                 return;
@@ -404,6 +423,7 @@ namespace LiberaFx.Unity
             for (var attempt = 0; attempt < 16; ++attempt)
             {
                 result = current.Advance(realElapsed, frameDelta);
+                ReportDrops(current);
                 var clockResult = current.GetTimeSnapshot(out var clock);
                 if (clockResult == NativeResult.Ok) elapsed = clock.effectTime;
                 DrainEvents(current);
@@ -562,9 +582,13 @@ namespace LiberaFx.Unity
                 if (acquired == NativeResult.InsufficientWork) return Report(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return Report(acquired, "Prepared host acquisition failed.");
+                if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var profileError))
+                    Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + profileError, this);
+                var profileTier = LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
                 if (candidate == null) candidate = new NativeSpawnableHost(effect.PackageBytes,
-                    (uint)Math.Max(1, maxActivePerTemplate),
-                    (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
+                    (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
+                    LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
+                        ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
                     (uint)Math.Max(1, eventCapacity), instructionBudget);
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
@@ -614,6 +638,7 @@ namespace LiberaFx.Unity
                         // A reentrant batch may already hold a retired target's
                         // notice, so an idempotent native force need not emit a new
                         // kind 5. Retire that adapter snapshot immediately as well.
+                        rootRenderScope.QualityTier = GpuQualityTier();
                         rootRenderScope.Initialize(current, 0);
                         DrainEvents(current);
                         break;

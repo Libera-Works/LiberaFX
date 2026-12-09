@@ -424,6 +424,17 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   lifetime, texture quality, noise detail or fluid resolution is a quality
   tradeoff, not an equivalent rewrite. Do not make that tradeoff without
   authorization.
+- When a value may drop on weaker hardware, prefer **Scalability**
+  (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
+  `cinematic`) over lowering it for everyone: the value follows the game's
+  quality tier live (High until the game provides one). **Quality Tier**
+  (`QualityTier`) outputs 0 Low … 4 Cinematic. In GPU Particle Spawn/Update
+  kernels use the GPU op `Scalability` (no inputs, `value` = the five tier
+  values; DSL `scalability(0.25, 0.5, 1, 1, 1)`) and the `qualityTier`
+  uniform; GPU Render Graphs do not take them yet. Platform limits (effects,
+  memory, particle counts) belong to the game's `.lfxprofile`, not the effect.
+  CPU spawns beyond capacity are dropped and counted, not errors
+  (docs/site/scalability.md).
 - Distribution export already fuses an eligible CPU lifetime-colour chain:
   `Age / Life -> Clamp(0,1) -> 1-x -> Compose RGBA` with constant RGB. Live debug
   retains source instructions. Keep the editable nodes; do not create internal

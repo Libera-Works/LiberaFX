@@ -100,6 +100,7 @@ namespace LiberaFx.Unity
         uint cursor, frame;
         float elapsed, spawnFraction;
         double dynamicSpawnFraction;
+        int qualityTier;
         bool running, spawnableStepMode;
         public bool IsConfigured => resources != null;
         public bool IsRunning => running;
@@ -116,6 +117,7 @@ namespace LiberaFx.Unity
             SeedId = Shader.PropertyToID("_EmitterSeed"), FrameId = Shader.PropertyToID("_FrameIndex"),
             WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
             TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
+            QualityTierId = Shader.PropertyToID("_QualityTier"),
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
@@ -371,6 +373,10 @@ namespace LiberaFx.Unity
             dynamicSpawnRate = value;
         }
 
+        // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that Scalability
+        // and Quality Tier read in GPU programs. The shader constant is tier + 1, so 0 means not provided.
+        internal void SetQualityTier(int tier) => qualityTier = tier < 0 ? 0 : Math.Min(tier, 4) + 1;
+
         static bool IsFiniteAffine(Matrix4x4 matrix)
         {
             for (var row = 0; row < 4; ++row)
@@ -515,6 +521,7 @@ namespace LiberaFx.Unity
             simulate.SetFloat(DeltaId, deltaTime); simulate.SetFloat(TimeId, time);
             simulate.SetInt(SeedId, unchecked((int)(seedOverride ?? emitterSeed))); simulate.SetInt(FrameId, unchecked((int)frameIndex++));
             simulate.SetVector(PositionId, emitterPosition);
+            simulate.SetInt(QualityTierId, qualityTier);
             for (var row = 0; row < 4; row++) matrixRows[row] = (emitterOverride ?? emitterTransform).GetRow(row);
             simulate.SetVectorArray(EmitterRowsId, matrixRows);
         }

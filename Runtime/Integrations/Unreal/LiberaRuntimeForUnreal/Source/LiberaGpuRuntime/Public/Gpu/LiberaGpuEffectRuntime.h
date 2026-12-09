@@ -68,6 +68,9 @@ public:
 
     bool ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation = false);
     bool SetDynamicSpawnRate(double rate);
+    // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
+    // Scalability and Quality Tier read in GPU programs from the next tick on.
+    void SetQualityTier(int32 tier);
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -222,6 +225,8 @@ private:
     double Elapsed = 0;
     double SpawnRemainder = 0;
     double DynamicSpawnRate = -1;
+    // #109: the live quality tier + 1 for the gpu-particle QualityTier constant (0 = not provided).
+    uint32 QualityTier = 0;
     uint32 PendingBurst = 0;
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;

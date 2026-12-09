@@ -305,6 +305,15 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[品質とプラットフォームの上限](scalability.md)
+{: .doc-card-title}
+
+品質ティアごとにエフェクトを調整し、プロファイルでプラットフォームの上限を決めます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [エンジンごとの違い](engine-differences.md)
 {: .doc-card-title}
 

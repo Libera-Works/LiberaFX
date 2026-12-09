@@ -141,6 +141,7 @@ namespace LiberaFx.Unity
                     renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope);
                 try
                 {
+                    scope.QualityTier = GpuQualityTier();
                     scope.Initialize(current, elapsed);
                     instanceScopes.Add(scopeKey, scope);
                 }
@@ -181,6 +182,8 @@ namespace LiberaFx.Unity
 
         private void UpdateRenderScopes(NativeSpawnableHost current)
         {
+            var tier = GpuQualityTier();
+            if (rootRenderScope != null) rootRenderScope.QualityTier = tier;
             rootRenderScope?.Update(current, elapsed);
             if (host != current) return;
             if (instanceScopes.Count == 0) return;
@@ -188,8 +191,16 @@ namespace LiberaFx.Unity
             foreach (var scope in scopes)
             {
                 if (host != current) return;
+                scope.QualityTier = tier;
                 scope.Update(current, elapsed);
             }
+        }
+
+        // #109: the tier GPU Scalability reads, as the CPU nodes read it: a Known tier, otherwise -1 (High).
+        private int GpuQualityTier()
+        {
+            var snapshot = UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount);
+            return snapshot.Availability == HostQualityAvailability.Known ? (int)snapshot.Tier : -1;
         }
 
         private NativeResult FailPlayback(NativeResult result, string message,

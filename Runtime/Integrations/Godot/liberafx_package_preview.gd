@@ -114,6 +114,14 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 				if result != 0:
 					return _fail("Cannot move the preview effect.", result)
 			return {"result": 0, "resync": false}
+		if control is Dictionary and control.get("type") == "preview_quality" and control.size() == 2:
+			# #109 editor tier preview: -1 returns to the game's quality_tier.
+			var tier: Variant = control.get("tier")
+			if not (tier is float or tier is int) or float(tier) != floor(float(tier)) or int(tier) < -1 or int(tier) > 4:
+				return _fail("Invalid preview quality tier.")
+			if _owns_player():
+				_player.set("quality_tier", int(tier))
+			return {"result": 0, "resync": false}
 		if control is Dictionary and control.get("type") == "preview_reset" and control.size() == 1:
 			if _owns_player():
 				_player.call("stop")

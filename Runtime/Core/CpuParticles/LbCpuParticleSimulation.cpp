@@ -11,7 +11,8 @@ auto System::publish(const Io& io, const double* values, double time) noexcept -
 {
     if (pendingCount == pending.size() || eventCount == events.size())
     {
-        return Result::QueueRejected;
+        ++droppedEvents; // #109: a full event queue drops and counts the event.
+        return Result::Ok;
     }
     auto event = CpuParticleEvent{};
     std::copy(id.begin(), id.end(), event.systemId);
@@ -325,10 +326,15 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         burst = 0;
         triggeredBurst = 0;
     }
-    if (!std::isfinite(requested) || requested > capacity - live ||
-        requested > 4294967295.0 - static_cast<double>(nextId) + 1)
+    if (!std::isfinite(requested) || requested < 0 || requested > 4294967295.0 - static_cast<double>(nextId) + 1)
     {
         return Result::InsufficientWork;
+    }
+    if (requested > static_cast<double>(capacity - live))
+    {
+        // #109: spawns beyond the capacity are dropped and counted; the effect keeps running.
+        droppedSpawns += static_cast<std::uint64_t>(requested - static_cast<double>(capacity - live));
+        requested = static_cast<double>(capacity - live);
     }
     auto remaining = static_cast<std::uint32_t>(requested);
     spawnFirstId = nextId;

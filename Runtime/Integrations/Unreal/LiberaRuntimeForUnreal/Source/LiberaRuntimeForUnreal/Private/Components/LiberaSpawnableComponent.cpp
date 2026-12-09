@@ -1,5 +1,6 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "liberafx/LbRuntimeProfile.h"
 #include "LiberaSpriteMaterials.h"
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
@@ -230,6 +231,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
+    ApplyLiberaRuntimeProfile(options);
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
@@ -650,6 +652,21 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     DrainEvents();
     if (HostGeneration != generation) return;
     if (bForceTerminated) return;
+    {
+        // #109 counted drops: warn once per kind when an effect first drops work, then keep running.
+        const auto Drops = current->cpuParticleDrops();
+        const uint64 Counts[3] = { Drops.spawns, Drops.events, Drops.signals };
+        static const TCHAR* Kinds[3] = { TEXT("particle spawns (capacity)"), TEXT("particle events (queue)"), TEXT("particle signals (queue)") };
+        for (int32 Kind = 0; Kind < 3; ++Kind)
+        {
+            if (Counts[Kind] != 0 && !(ReportedDrops & (1u << Kind)))
+            {
+                ReportedDrops |= 1u << Kind;
+                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: dropped %llu %s. Raise the capacity or lower the rate."),
+                    *GetPathName(), Counts[Kind], Kinds[Kind]);
+            }
+        }
+    }
     for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
     {
         result = current->advance(RealTimeSeconds, deltaTime);
@@ -689,13 +706,15 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     const auto registry=LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};
-    options.capacity=static_cast<std::size_t>(FMath::Clamp(PreparedHostCapacity,1,1024));
+    options.capacity=static_cast<std::size_t>(FMath::Clamp<uint64>(LiberaRuntimeProfileLimit(
+        static_cast<int32>(liberafx::profile::Limit::PreparedHostPool), static_cast<uint64>(FMath::Clamp(PreparedHostCapacity,1,1024))),1,1024));
     options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(PreparationWorkers,1,16));
     options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,EventCapacity));
     options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,InstructionBudget));
     options.host.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
     options.host.memoryBudgetBytesPerTemplate =
         static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    ApplyLiberaRuntimeProfile(options.host);
     if (!registry->policies.IsEmpty())
     {
         options.host.customNodePolicies.assign(registry->policies.GetData(),

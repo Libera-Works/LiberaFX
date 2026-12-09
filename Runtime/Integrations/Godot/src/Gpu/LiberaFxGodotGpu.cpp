@@ -960,6 +960,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
         for (auto& emitter : impl_->emitters) {
             auto& resourceOwner = emitter.particleResources();
+            emitter.qualityTier = impl_->qualityTier;
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
                     nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline))
             {
@@ -992,6 +993,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
 auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t
 {
     return impl_->emitters.size();
+}
+
+void PackageGpuRenderer::setQualityTier(int tier) noexcept
+{
+    impl_->qualityTier = tier < 0 ? 0u : static_cast<std::uint32_t>(std::min(tier, 4)) + 1u;
 }
 
 } // namespace liberafx::godot_adapter

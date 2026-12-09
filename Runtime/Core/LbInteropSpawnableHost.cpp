@@ -1,4 +1,5 @@
 #include "LbInteropInternal.h"
+#include "liberafx/LbInteropProfile.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/host/LbProjectNodes.h"
 
@@ -288,6 +289,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
     auto native = findSpawnableHost(host);
     return native ? toLiberaResult(native->setGameProperty(name, values, width))
                   : LIBERA_INVALID_HANDLE;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_drops(
+    LiberaSpawnableHostHandle host, uint64_t* spawns, uint64_t* events, uint64_t* signals) {
+  if (!spawns || !events || !signals) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto drops = native->cpuParticleDrops();
+    *spawns = drops.spawns;
+    *events = drops.events;
+    *signals = drops.signals;
+    return LIBERA_OK;
   });
 }
 

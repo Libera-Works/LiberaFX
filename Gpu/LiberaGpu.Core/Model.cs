@@ -39,7 +39,11 @@ public enum GpuOp
     // Spring: inputs position, velocity, target (Float3), stiffness, damping ratio; the Float3 acceleration.
     // Arrive: inputs start, target (Float3), time, arrival time, easing type; the Float3 position.
     // ArriveProgress: inputs time, arrival time, easing type; the eased progress 0..1.
-    Spring = 60, Arrive = 61, ArriveProgress = 62
+    Spring = 60, Arrive = 61, ArriveProgress = 62,
+    // Scalability (#109, docs/design/scalability.md): no inputs; Value = the five tier values (Low, Medium,
+    // High, Ultra, Cinematic); the Float result follows the live quality tier. Lowered before packets
+    // (GpuScalabilityLowering) to the qualityTier uniform and Selects, so no interpreter opcode exists for it.
+    Scalability = 63
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
@@ -273,7 +277,9 @@ public static class ParticleAbi
             ["emitterRow2"] = GpuType.Float4, ["emitterRow3"] = GpuType.Float4,
             ["emitterDeltaRow0"] = GpuType.Float4, ["emitterDeltaRow1"] = GpuType.Float4,
             ["emitterDeltaRow2"] = GpuType.Float4, ["emitterDeltaRow3"] = GpuType.Float4,
-            ["emitterDeltaPosition"] = GpuType.Float3 });
+            ["emitterDeltaPosition"] = GpuType.Float3,
+            // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
+            ["qualityTier"] = GpuType.Float });
 
     public static bool IsBuiltinAttribute(string id) => Attributes.Any(a => a.Id == id);
     public static Guid AttributeKey(AttributeDeclaration attribute) => attribute.Key != Guid.Empty ? attribute.Key : new(

@@ -1067,6 +1067,11 @@
           "slot": -1
         },
         {
+          "name": "QualityTier",
+          "engineName": "LiberaGpuQualityTier",
+          "slot": -1
+        },
+        {
           "name": "EmitterPosition",
           "engineName": "LiberaGpuEmitterPosition",
           "slot": -1

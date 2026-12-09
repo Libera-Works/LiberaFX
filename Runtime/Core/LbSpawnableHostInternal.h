@@ -278,6 +278,7 @@ struct SpawnableHost::Impl final {
   void configureExecutionSafety() noexcept;
   Result recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept;
   std::vector<std::unique_ptr<TemplateState>> templates;
+  CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
   std::vector<SpawnContextEntry> spawnContexts;
   std::vector<SignalInputContext> signalInputs;
   std::vector<CustomNodeDescriptor> parentDescriptors;

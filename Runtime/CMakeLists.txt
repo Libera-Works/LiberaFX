@@ -24,6 +24,7 @@ add_library(liberafx_runtime STATIC
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
     Core/LbPointRule.cpp
+    Core/LbRuntimeProfile.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
     Core/LbGeneratorPoolEvaluation.cpp
@@ -85,6 +86,7 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropSession.cpp)
     target_sources(liberafx_native PRIVATE Core/CpuParticles/LbInteropCpuParticles.cpp Core/LbInteropPointSetCurve.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropMetaball.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Integrations/Unity/Native/LiberaGpuVerificationHostInterop.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
@@ -153,6 +155,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_spawnable_host_pool_tests tests/SpawnableHostPoolTests.cpp)
     target_link_libraries(liberafx_spawnable_host_pool_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_spawnable_host_pool_tests COMMAND liberafx_spawnable_host_pool_tests)
+    add_executable(liberafx_runtime_profile_tests tests/RuntimeProfileTests.cpp)
+    target_link_libraries(liberafx_runtime_profile_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_runtime_profile_tests COMMAND liberafx_runtime_profile_tests)
     add_executable(liberafx_point_set_tests tests/PointSetTests.cpp)
     target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)

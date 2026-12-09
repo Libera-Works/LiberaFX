@@ -41,6 +41,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::atomic<std::uint64_t> spatialConsumersCreated{0}, spatialConsumersCompleted{0}, spatialRetirementsUnproved{0};
 #endif
     std::vector<Emitter> emitters;
+    // #109: the live quality tier + 1 for every emitter's simulation (0 = not provided).
+    std::uint32_t qualityTier = 0;
     std::vector<EmitterTemplate> templates;
     // Local Field: every live Spawnable instance (template, instance) → its spawning parent instance (0 = root).
     struct Lineage { NodeId container{}; std::uint64_t instance = 0, parent = 0; };

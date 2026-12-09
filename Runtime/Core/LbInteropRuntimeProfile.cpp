@@ -1,0 +1,124 @@
+#include "LbInteropInternal.h"
+#include "liberafx/LbInteropProfile.h"
+#include "liberafx/LbRuntimeProfile.h"
+
+#include <algorithm>
+#include <cstring>
+#include <mutex>
+#include <new>
+#include <unordered_map>
+
+// #109: profile handles. Profiles are small and created once at startup, so a locked map is enough.
+namespace {
+
+std::mutex& profileMutex()
+{
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::unordered_map<LiberaRuntimeProfileHandle, liberafx::profile::RuntimeProfile>& profiles()
+{
+    static std::unordered_map<LiberaRuntimeProfileHandle, liberafx::profile::RuntimeProfile> map;
+    return map;
+}
+
+LiberaRuntimeProfileHandle nextHandle = 0;
+
+LiberaResult copyText(const std::string& text, char* buffer, uint32_t capacity, uint32_t* bytes)
+{
+    if (!bytes || text.size() >= UINT32_MAX) return LIBERA_INVALID_ARGUMENT;
+    *bytes = static_cast<uint32_t>(text.size());
+    if (!buffer || capacity < text.size() + 1) return LIBERA_INSUFFICIENT_WORK;
+    std::memcpy(buffer, text.data(), text.size());
+    buffer[text.size()] = '\0';
+    return LIBERA_OK;
+}
+
+} // namespace
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
+    const char* text, uint32_t length, LiberaRuntimeProfileHandle* outProfile, char* error, uint32_t errorCapacity)
+{
+    if (!outProfile || (!text && length != 0)) return LIBERA_INVALID_ARGUMENT;
+    *outProfile = 0;
+    if (error && errorCapacity) error[0] = '\0';
+    try
+    {
+        liberafx::profile::RuntimeProfile parsed;
+        std::string message;
+        if (liberafx::profile::parse(std::string_view(text ? text : "", length), parsed, message) != liberafx::Result::Ok)
+        {
+            if (error && errorCapacity)
+            {
+                const auto count = std::min<std::size_t>(message.size(), errorCapacity - 1);
+                std::memcpy(error, message.data(), count);
+                error[count] = '\0';
+            }
+            return LIBERA_INVALID_ARGUMENT;
+        }
+        const std::lock_guard lock(profileMutex());
+        if (nextHandle == UINT64_MAX) return LIBERA_INVALID_ARGUMENT;
+        const auto handle = ++nextHandle;
+        profiles().emplace(handle, std::move(parsed));
+        *outProfile = handle;
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimeProfileHandle profile)
+{
+    const std::lock_guard lock(profileMutex());
+    return profiles().erase(profile) ? LIBERA_OK : LIBERA_INVALID_HANDLE;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
+    LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* value, uint8_t* found)
+{
+    if (!value || !found || limit >= LIBERA_PROFILE_LIMIT_COUNT || tier >= liberafx::profile::kTierCount) return LIBERA_INVALID_ARGUMENT;
+    const std::lock_guard lock(profileMutex());
+    const auto it = profiles().find(profile);
+    if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+    const auto result = it->second.limit(static_cast<liberafx::profile::Limit>(limit), static_cast<liberafx::HostQualityTier>(tier));
+    *found = result ? 1 : 0;
+    *value = result.value_or(0);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_default_tier(LiberaRuntimeProfileHandle profile, uint8_t* tier, uint8_t* found)
+{
+    if (!tier || !found) return LIBERA_INVALID_ARGUMENT;
+    const std::lock_guard lock(profileMutex());
+    const auto it = profiles().find(profile);
+    if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+    *found = it->second.defaultTier ? 1 : 0;
+    *tier = static_cast<uint8_t>(it->second.defaultTier.value_or(liberafx::HostQualityTier::High));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_name(LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes)
+{
+    try
+    {
+        const std::lock_guard lock(profileMutex());
+        const auto it = profiles().find(profile);
+        if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+        return copyText(it->second.name, buffer, capacity, bytes);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_warnings(LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes)
+{
+    try
+    {
+        const std::lock_guard lock(profileMutex());
+        const auto it = profiles().find(profile);
+        if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+        std::string joined;
+        for (const auto& warning : it->second.warnings) { if (!joined.empty()) joined += '\n'; joined += warning; }
+        return copyText(joined, buffer, capacity, bytes);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}

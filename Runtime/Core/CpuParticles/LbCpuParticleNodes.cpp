@@ -426,7 +426,9 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     {
         if (system.incomingCount == system.incoming.size())
         {
-            return Result::QueueRejected;
+            ++system.droppedSignals; // #109: a full signal queue drops and counts the signal.
+            call.selectedBranch = 0;
+            return Result::Ok;
         }
         system.incoming[system.incomingCount++] = {context.node, context.stage};
         call.selectedBranch = 0;

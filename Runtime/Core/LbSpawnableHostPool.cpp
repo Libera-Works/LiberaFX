@@ -145,7 +145,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.retiredCpuEvents.clear(); host.scheduledRoutes.clear();
     host.time=-1; host.rootAge=host.frameDelta=0;
     host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.timeScale=1;
-    host.coordinateBasis={}; host.quality={};
+    host.coordinateBasis={}; host.quality={}; host.retiredDrops={};
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
     host.activeCpuParticles=nullptr;
     host.started=host.rootEnding=host.rootFinished=host.rootStopped=false;

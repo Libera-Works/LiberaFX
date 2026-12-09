@@ -90,6 +90,39 @@ auto hostTimeNodeDescriptors() noexcept -> const builtin_node_detail::HostTimeNo
             makeHostTimeDescriptor<2>(), makeHostTimeDescriptor<3>(), makeHostTimeDescriptor<4>()};
     return descriptors;
 }
+// #109 Scalability: inputs[0..3] = Low, Medium, High, Ultra; inputs[4] = Cinematic (the second input's first lane).
+auto evaluateScalability(CustomNodeInvocation& call) noexcept -> Result
+{
+    const auto tier = builtin_node_detail::effectiveQualityTier(call.quality);
+    const auto value = tier < 4 ? call.inputs[tier] : call.inputs[4];
+    if (!std::isfinite(value)) return Result::NonFinite;
+    call.outputs[0] = value;
+    return Result::Ok;
+}
+
+auto evaluateQualityTier(CustomNodeInvocation& call) noexcept -> Result
+{
+    call.outputs[0] = static_cast<double>(builtin_node_detail::effectiveQualityTier(call.quality));
+    return Result::Ok;
+}
+
+auto makeQualityDescriptor(std::uint8_t suffix, std::uint8_t inputs, CustomNodeFunction function) noexcept -> CustomNodeDescriptor
+{
+    auto descriptor = CustomNodeDescriptor{};
+    const auto id = std::array<std::uint8_t, 16>{
+        0x4a, 0x94, 0xe8, 0x82, 0x39, 0xe8, 0x4e, 0xfb, 0x92, 0xc7, 0x18, 0, 0, 0, 0, suffix};
+    std::copy(id.begin(), id.end(), descriptor.typeId);
+    descriptor.abiVersion = 1;
+    descriptor.inputCount = inputs;
+    if (inputs == 2)
+    {
+        descriptor.inputWidths[0] = 4;
+        descriptor.inputWidths[1] = 1;
+    }
+    descriptor.outputWidth = 1;
+    descriptor.function = function;
+    return descriptor;
+}
 } // namespace liberafx::builtin_time_detail
 
 namespace liberafx::builtin_node_detail
@@ -102,5 +135,19 @@ auto lifetimeNodeDescriptors() noexcept -> const LifetimeNodeDescriptors&
 auto hostTimeNodeDescriptors() noexcept -> const HostTimeNodeDescriptors&
 {
     return builtin_time_detail::hostTimeNodeDescriptors();
+}
+
+auto effectiveQualityTier(const HostQualitySnapshot* quality) noexcept -> unsigned
+{
+    if (!quality || quality->availability != HostQualityAvailability::Known) return static_cast<unsigned>(HostQualityTier::High);
+    return std::min(static_cast<unsigned>(quality->tier), static_cast<unsigned>(HostQualityTier::Cinematic));
+}
+
+auto qualityNodeDescriptors() noexcept -> const QualityNodeDescriptors&
+{
+    static const auto descriptors = QualityNodeDescriptors{
+        builtin_time_detail::makeQualityDescriptor(0x50, 2, builtin_time_detail::evaluateScalability),
+        builtin_time_detail::makeQualityDescriptor(0x51, 0, builtin_time_detail::evaluateQualityTier)};
+    return descriptors;
 }
 } // namespace liberafx::builtin_node_detail

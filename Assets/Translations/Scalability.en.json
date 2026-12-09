@@ -1,0 +1,13 @@
+{
+  "Scalability.Node": "Scalability",
+  "Scalability.Help": "Gives one value per quality tier (Low, Medium, High, Ultra, Cinematic). The value follows the game's quality setting live; before the game provides one, High is used. Use it for counts, rates, sizes or detail that may drop on weaker platforms. Buffers keep the largest size, so changing the tier never reallocates.",
+  "Scalability.Value": "Value",
+  "Scalability.Low": "Low",
+  "Scalability.Medium": "Medium",
+  "Scalability.High": "High",
+  "Scalability.Ultra": "Ultra",
+  "Scalability.Cinematic": "Cinematic",
+  "Scalability.TierNode": "Quality Tier",
+  "Scalability.TierHelp": "The current quality tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. High (2) until the game provides a tier.",
+  "Scalability.TierValue": "Tier (0 Low to 4 Cinematic)"
+}

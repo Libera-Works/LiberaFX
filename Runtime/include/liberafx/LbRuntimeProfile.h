@@ -1,0 +1,68 @@
+#pragma once
+
+// #109 platform profiles (docs/design/scalability.md): an INI-like text the game team writes per platform. Core
+// parses it so Unreal, Unity and Godot share one format; the engines only choose the file. A profile sets limits
+// (with optional per-tier caps) and the default quality tier. Missing keys keep the built-in defaults.
+
+#include "liberafx/LbHostSignalContext.h"
+#include "liberafx/LbRuntimeResult.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace liberafx {
+
+struct EffectWorldOptions;
+struct SpawnableHostOptions;
+
+namespace profile {
+
+enum class Limit : std::uint8_t {
+    MaxEffects,
+    MaxActivePerTemplate,
+    MemoryPerTemplateKiB,
+    PreparedHostPool,
+    MaxCpuParticles,
+    MaxGpuParticles,
+    FluidMemoryMiB,
+    FieldMemoryMiB,
+    ConstraintIterations,
+    Count
+};
+
+inline constexpr std::size_t kLimitCount = static_cast<std::size_t>(Limit::Count);
+inline constexpr std::size_t kTierCount = 5;
+inline constexpr std::size_t kMaxProfileBytes = 64 * 1024;
+inline constexpr std::size_t kMaxNameLength = 64;
+
+using Limits = std::array<std::optional<std::uint64_t>, kLimitCount>;
+
+/// The key spelling in the file, e.g. "maxCpuParticles".
+std::string_view limitKey(Limit limit) noexcept;
+/// "Low" … "Cinematic"; empty for an out-of-range tier.
+std::string_view tierName(HostQualityTier tier) noexcept;
+
+struct RuntimeProfile final {
+    std::string name;
+    std::optional<HostQualityTier> defaultTier;
+    Limits limits{};                          // [limits]
+    std::array<Limits, kTierCount> tiers{};   // [tier.<Name>] caps on top of [limits]
+    std::vector<std::string> warnings;        // unknown sections and keys, with line numbers
+
+    /// The limit for a tier: the tier's cap when it sets one, otherwise [limits]; nullopt = built-in default.
+    [[nodiscard]] std::optional<std::uint64_t> limit(Limit key, HostQualityTier tier) const noexcept;
+};
+
+/// Parses a profile. On failure returns InvalidArgument and sets error to "line N: …". Comments start with ';' or '#'.
+Result parse(std::string_view text, RuntimeProfile& out, std::string& error);
+
+/// Writes the profile's limits for a tier into runtime options; keys the profile does not set are left unchanged.
+void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOptions& options) noexcept;
+void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept;
+
+} // namespace profile
+} // namespace liberafx

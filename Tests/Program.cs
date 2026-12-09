@@ -282,6 +282,12 @@ internal static class Program
             LiberaFx.Tests.EngineResourceTests.Run();
             return;
         }
+        if (args is ["--scalability"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ScalabilityTests.Run();
+            return;
+        }
         if (args is ["--point-set-gpu"])
         {
             InitializeIsolatedUi();

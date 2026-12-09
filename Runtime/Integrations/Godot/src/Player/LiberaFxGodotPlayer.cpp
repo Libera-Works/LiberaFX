@@ -1,5 +1,7 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 
@@ -85,6 +87,10 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         return code(result);
     }
     auto options = SpawnableHostOptions{};
+    if (runtimeProfile_) {
+        liberafx::profile::apply(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
+    }
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
     {
@@ -151,10 +157,10 @@ int LiberaEffectPlayer::advance(double delta)
         if (result != Result::Ok) {
             return code(result);
         }
-        // Godot has no single built-in Effects Quality tier; publish Unprovided explicitly rather than guessing.
+        // Godot has no single built-in Effects Quality tier: the game sets quality_tier; until then it is Unprovided.
         result = playback_->packageHost->setHostQuality(liberafx::HostQualitySnapshot{
-            liberafx::HostQualityAvailability::Unprovided,
-            liberafx::HostQualityTier::Low,
+            qualityTier_ < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
+            qualityTier_ < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(qualityTier_),
             liberafx::HostQualitySource::HostPolicy,
             ++hostQualitySerial_
         });
@@ -162,6 +168,7 @@ int LiberaEffectPlayer::advance(double delta)
             return code(result);
         }
         result = playback_->packageHost->advance(elapsed, delta);
+        report_drops(*playback_->packageHost);
         return complete_shared(generation, elapsed, result);
     }
     return code(Result::NotReady);
@@ -226,6 +233,8 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     return code(result);
                 }
                 if (playback_->gpu) {
+                    // #109: GPU Scalability follows the same tier as the host (not provided reads High).
+                    playback_->gpu->setQualityTier(qualityTier_);
                     result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
                         gpuError_, gpuSpawnPerSecond_);
                     if (result != Result::Ok) {
@@ -497,6 +506,41 @@ bool LiberaEffectPlayer::parse_node_id(const String& text, std::array<std::uint8
         ++digit;
     }
     return true;
+}
+
+void LiberaEffectPlayer::set_runtime_profile(const String& path)
+{
+    runtimeProfilePath_ = path;
+    runtimeProfile_.reset();
+    if (path.is_empty()) return;
+    if (!godot::FileAccess::file_exists(path)) {
+        godot::UtilityFunctions::push_error("LIBERA FX profile not found: ", path);
+        return;
+    }
+    const auto text = godot::FileAccess::get_file_as_string(path).utf8();
+    liberafx::profile::RuntimeProfile parsed;
+    std::string error;
+    if (liberafx::profile::parse(std::string_view(text.get_data(), static_cast<std::size_t>(text.length())), parsed, error) != Result::Ok) {
+        godot::UtilityFunctions::push_error("LIBERA FX profile ", path, ": ", error.c_str());
+        return;
+    }
+    for (const auto& warning : parsed.warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
+    if (qualityTier_ < 0 && parsed.defaultTier) qualityTier_ = static_cast<int>(*parsed.defaultTier);
+    runtimeProfile_ = std::move(parsed);
+}
+
+void LiberaEffectPlayer::report_drops(const liberafx::SpawnableHost& host)
+{
+    // #109 counted drops: warn once per kind when this effect first drops work; it keeps running.
+    const auto drops = host.cpuParticleDrops();
+    const uint64_t counts[3] = {drops.spawns, drops.events, drops.signals};
+    static const char* kinds[3] = {"particle spawns (capacity)", "particle events (queue)", "particle signals (queue)"};
+    for (int kind = 0; kind < 3; ++kind) {
+        if (counts[kind] == 0 || (reportedDrops_ & (1u << kind))) continue;
+        reportedDrops_ |= static_cast<uint8_t>(1u << kind);
+        godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": dropped ", static_cast<int64_t>(counts[kind]), " ",
+            kinds[kind], ". Raise the capacity or lower the rate.");
+    }
 }
 
 } // namespace liberafx::godot_adapter

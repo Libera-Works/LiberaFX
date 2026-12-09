@@ -506,6 +506,7 @@ private:
     FLiberaSkeletalPoseRuntimePtr SkeletalPoseState;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
+    uint8 ReportedDrops = 0; // #109: kinds of counted drops already reported for this component
     bool bStopping = false;
     bool bSourceInitialAdvancePending = false;
     bool bForceTerminated = false;

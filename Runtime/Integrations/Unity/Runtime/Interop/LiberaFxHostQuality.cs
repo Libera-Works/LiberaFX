@@ -29,8 +29,14 @@ namespace LiberaFx.Unity
     public static class UnityHostQuality
     {
         // Unity quality names/counts are project-defined, not a portable tier ordering.
+        // #109: the editor's tier preview (0 Low … 4 Cinematic) replaces the project mapping; -1 clears it.
+        public static int Override { get; set; } = -1;
+
         public static HostQualitySnapshot Read(HostQualityTier[] explicitMapping, ulong frameSerial)
         {
+            if (Override >= 0 && Override <= (int)HostQualityTier.Cinematic)
+                return new HostQualitySnapshot(HostQualityAvailability.Known, (HostQualityTier)Override,
+                    HostQualitySource.HostPolicy, frameSerial);
             var level = QualitySettings.GetQualityLevel();
             if (explicitMapping == null || level < 0 || level >= explicitMapping.Length)
                 return new HostQualitySnapshot(HostQualityAvailability.Unknown, default,

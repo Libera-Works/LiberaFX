@@ -12,6 +12,9 @@ namespace LiberaFx.Unity
     internal sealed unsafe class LiberaFxSharedSimulation : MonoBehaviour
     {
         private const int MaximumEffects = 1024;
+        // #109: the platform profile's maxEffects (at the profile's default tier), capped at the reserved 1024.
+        private static uint ProfiledMaximumEffects => (uint)Math.Min((ulong)MaximumEffects, LiberaFxRuntimeProfile.Limit(
+            LiberaFxRuntimeProfile.MaxEffects, LiberaFxRuntimeProfile.Tier(default), (ulong)MaximumEffects));
         private struct Pending
         {
             internal LiberaFxSpawnableComponent component;
@@ -41,7 +44,7 @@ namespace LiberaFx.Unity
         internal static int LastPhysicsEventCount { get; private set; }
         private void Awake()
         {
-            NativeInstance.Check(PreparedNative.libera_effect_world_create(MaximumEffects, 4, out world));
+            NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out world));
         }
         private static bool SameBytes(byte[] left, byte[] right)
         {
@@ -88,7 +91,7 @@ namespace LiberaFx.Unity
             var owner = Ensure();
             if (owner.running || owner.count == MaximumEffects) return false;
             if (owner.world == 0)
-                NativeInstance.Check(PreparedNative.libera_effect_world_create(MaximumEffects, 4, out owner.world));
+                NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out owner.world));
             for (var i = 0; i < owner.count; ++i)
                 if (ReferenceEquals(owner.pending[i].host, host)) return false;
             owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };

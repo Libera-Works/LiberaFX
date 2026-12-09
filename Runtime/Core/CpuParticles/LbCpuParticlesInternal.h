@@ -509,6 +509,8 @@ struct System final {
     std::uint64_t spawnFirstId = 1;
     std::uint32_t spawnCount = 0;
     std::size_t live = 0;
+    // #109 counted drops: work that did not fit (capacity, event or signal queues) is dropped and counted, not an error.
+    std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;
     Buffer sharedSpawnWork;

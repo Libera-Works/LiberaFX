@@ -1,4 +1,6 @@
 #include "LiberaSharedEffectWorld.h"
+#include "Transport/LiberaQualityContext.h"
+#include "liberafx/LbRuntimeProfile.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -36,6 +38,8 @@ struct FState
         Pending.Reserve(1024);
         Ready.Reserve(1024);
         auto options = liberafx::EffectWorldOptions{};
+        options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
+            static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
         options.scheduler = {Enqueue, nullptr};
         liberafx::EffectWorld::create(options, Executor);
     }
@@ -260,6 +264,8 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
     if (!state.Executor)
     {
         auto options = liberafx::EffectWorldOptions{};
+        options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
+            static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
         options.scheduler = {Enqueue, nullptr};
         if (liberafx::EffectWorld::create(options, state.Executor) != liberafx::Result::Ok)
         {

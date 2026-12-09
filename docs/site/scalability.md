@@ -1,0 +1,93 @@
+---
+title: Quality and Platform Limits
+---
+
+[Home](index.md) · [Connect & Deliver](production-workflow.md) · [SDK & Runtime Reference](engine-integration.md)
+
+# Quality and platform limits
+
+One effect package runs on every platform. Two things decide how much it does:
+
+- **The quality tier** (Low, Medium, High, Ultra, Cinematic) follows the game's quality setting while it runs. Effect authors choose what changes per tier with the **Scalability** node.
+- **A platform profile** (`.lfxprofile`), written by the game team, sets hard limits per platform: how many effects, how much memory, how many particles.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## For effect artists: the Scalability node
+
+Add **Scalability** (group Logic) where a number may drop on weaker hardware: a spawn rate, a burst count, a size, a noise detail. Set one value per tier in the Inspector. The output follows the tier live: when the player changes the quality option, the effect uses the new value from the next step, with no restart and no hitch.
+
+- Before the game provides a tier, **High** is used.
+- **Quality Tier** (also in Logic) outputs the tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. Use it with comparisons when one number is not enough.
+- Buffers keep their largest size. Lowering the tier uses less of them; it never reallocates.
+- **Quality Branch** still exists for one-off decisions made when a Signal arrives.
+
+### In GPU particles
+
+The Spawn and Update graphs of a [GPU Particle](gpu-particles.md) have the same two tools:
+
+- **Scalability** (in the GPU node palette) has no inputs. Set the five values in the Inspector; the output is a Float that follows the tier live, like the CPU node. In text it is `scalability(0.25, 0.5, 1, 1, 1)` (Low, Medium, High, Ultra, Cinematic).
+- **Read Uniform → Quality Tier** (`qualityTier` in text) gives the tier as a Float: 0 Low … 4 Cinematic.
+- Before the game provides a tier, **High** is used, as on the CPU.
+- The capacity stays the authored maximum. Use Scalability on what a step does (for example a size, a lifetime or a noise detail), not on the capacity.
+- Render Graphs do not follow the tier yet: GPU Render Graphs do not take Scalability, and in a CPU Render Graph it always gives the High value.
+
+### Try a tier in the editor
+
+The timeline bar has a **Quality** selector. **Engine** uses the connected engine's own quality setting; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options.
+
+## For programmers: platform profiles
+
+A profile is a small text file. Core parses it, so the same file works in Unreal, Unity and Godot.
+
+```ini
+; LIBERA FX platform profile
+[profile]
+name = Handheld
+defaultTier = Medium           ; used until the game provides a tier
+
+[limits]
+maxEffects = 256
+maxActivePerTemplate = 16
+memoryPerTemplateKiB = 2048
+preparedHostPool = 128
+maxCpuParticles = 20000
+maxGpuParticles = 200000
+fluidMemoryMiB = 64
+fieldMemoryMiB = 32
+constraintIterations = 8
+
+[tier.Low]                     ; caps that apply only at this tier
+maxCpuParticles = 8000
+```
+
+- Lines starting with `;` or `#` are comments, and so is text after ` ;` or ` #`.
+- A key the profile leaves out keeps the engine's or component's own value.
+- Unknown sections and keys are warnings, so newer profiles still load in older runtimes. A malformed value is an error that names its line.
+- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** size, **max active per template** and the **memory budget per template**. The other keys are read and validated now; later stages use them.
+
+### Load a profile
+
+| Engine | How |
+|---|---|
+| Unreal | Put `LiberaFx.lfxprofile` in the project's `Config` folder, or call `SetLiberaRuntimeProfileText` at startup (for example per platform). |
+| Unity | Assign the profile (as a TextAsset) to **Runtime Profile** on the spawnable component, or call `LiberaFxRuntimeProfile.SetText` at startup. |
+| Godot | Set **runtime_profile** on the effect player to the file path, for example `res://LiberaFx.lfxprofile`. |
+
+### Provide the quality tier
+
+| Engine | Where the tier comes from |
+|---|---|
+| Unreal | Effects Quality (`sg.EffectsQuality`), 0 to 4. |
+| Unity | The quality tier mapping on the spawnable component, from the project's quality level. |
+| Godot | Godot has no engine-wide effects quality: set **quality_tier** on the effect player (0 to 4; -1 = not provided). |
+
+### When something does not fit
+
+Particle spawns beyond a system's capacity, and particle events or signals beyond their queues, are **dropped and counted**. The effect keeps running. Each engine logs one warning per effect and kind the first time it happens; read the counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.

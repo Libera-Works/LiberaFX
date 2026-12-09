@@ -376,6 +376,11 @@ bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
     return true;
 }
 
+void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
+{
+    QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
+}
+
 void ULiberaGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count)
 {
     check(IsInGameThread());
@@ -897,6 +902,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Position = position;
     frame.EmitterTransform = EmitterTransform;
     frame.WorldFields = WorldFieldData;
+    frame.QualityTier = QualityTier;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     auto state = State;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state, frame](FRHICommandListImmediate& commandList)

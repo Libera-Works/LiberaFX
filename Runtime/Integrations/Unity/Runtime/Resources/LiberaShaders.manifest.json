@@ -984,6 +984,11 @@
           "slot": -1
         },
         {
+          "name": "QualityTier",
+          "engineName": "_QualityTier",
+          "slot": -1
+        },
+        {
           "name": "EmitterPosition",
           "engineName": "_EmitterPosition",
           "slot": -1

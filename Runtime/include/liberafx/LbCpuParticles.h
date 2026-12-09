@@ -168,6 +168,9 @@ public:
     // Any enabled latch failure wins (first in system order); otherwise
     // NotReady if any system is disabled, Ok if all enabled or world is empty.
     Result lifecycleJournalsStatus() const noexcept;
+    /// #109 counted drops since creation (or the last pool reuse), summed over the systems.
+    struct Drops final { std::uint64_t spawns = 0, events = 0, signals = 0; };
+    [[nodiscard]] Drops drops() const noexcept;
     // At a serialized step boundary, report whether any system has committed
     // undrained lifecycle history. A partial or failed journal is an error;
     // pending is false on every error.

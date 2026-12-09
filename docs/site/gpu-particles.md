@@ -251,6 +251,8 @@ replacing the last valid graph.
 
 To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
 
+To use less on weaker hardware, add **Scalability** (one value per quality tier) or read the **Quality Tier** uniform; both follow the game's quality setting live. See [Quality and Platform Limits](scalability.md#in-gpu-particles).
+
 ## Compile, export, and verify in the engine
 
 Run **Compile** and fix any diagnostics, then export the effect as a `.lfxp`

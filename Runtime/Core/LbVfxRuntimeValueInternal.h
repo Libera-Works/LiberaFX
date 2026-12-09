@@ -58,6 +58,12 @@ inline auto isLatePureBuiltin(const CustomNodeDescriptor *descriptor) noexcept
       0x9a, 0x65, 0x4f, 0x4a, 0xa4, 0x52, 0x49};
   if (std::memcmp(descriptor->typeId, timePrefix.data(), timePrefix.size()) == 0 && id >= 0xe6 && id <= 0xea)
     return true;
+  // #109 Scalability and Quality Tier read only the host quality, like the host time nodes.
+  constexpr auto qualityPrefix = std::array<std::uint8_t, 15>{
+      0x4a, 0x94, 0xe8, 0x82, 0x39, 0xe8, 0x4e, 0xfb,
+      0x92, 0xc7, 0x18, 0,    0,    0,    0};
+  if (std::memcmp(descriptor->typeId, qualityPrefix.data(), qualityPrefix.size()) == 0 && (id == 0x50 || id == 0x51))
+    return true;
   return (std::memcmp(descriptor->typeId, mathPrefix.data(),
                       mathPrefix.size()) == 0 &&
           id >= 1 && id <= 47) ||

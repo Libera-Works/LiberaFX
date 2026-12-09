@@ -192,7 +192,8 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
                 if (aux < attrTypes.size()) writes |= 1u << aux; else customWrites.Add(aux);
             }
         }
-        else if (op == 2) valid = aux == 12 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
+        // 12 particle index, 22 quality tier (#109): Float.
+        else if (op == 2) valid = aux == 12 || aux == 22 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
         else if ((op >= 3 && op <= 6) || (op >= 9 && op <= 11) || op == 24 ||
             op == 26 || op == 30 || op == 31)
         {

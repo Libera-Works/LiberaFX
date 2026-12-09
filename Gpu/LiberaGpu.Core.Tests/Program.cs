@@ -78,6 +78,7 @@ internal static partial class Program
             Run("Constraint settings, lowering and metadata", VerifyConstraintModel);
             Run("Constraint solver twin: rope, cloth, pin, break, recycled slots", VerifyConstraintSolve);
             Run("Particle Goal spring and arrive lowering", VerifyGoals);
+            Run("Scalability and Quality Tier in GPU programs", VerifyScalability);
             Run("strict JSON", () =>
             {
                 var json = GpuCompiler.Serialize(GpuSamples.CreateEmitter());

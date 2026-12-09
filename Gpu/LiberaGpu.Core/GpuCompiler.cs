@@ -100,7 +100,7 @@ public static class GpuCompiler
         var canonicalJson = Serialize(program, limits);
         var snapshot = Parse(canonicalJson, limits);
         // Emitter shapes first: Home (Particle Goal) records the final Spawn position.
-        var lowered = GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot)));
+        var lowered = GpuScalabilityLowering.Lower(GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot))));
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
         return new CompiledGpuProgram(lowered, canonicalJson);
@@ -322,7 +322,7 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            if (n.Op != GpuOp.Constant && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) ||
+            if (n.Op is not (GpuOp.Constant or GpuOp.Scalability) && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
@@ -400,6 +400,14 @@ public static class GpuCompiler
             }
             if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
                 Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);
+            if (n.Op == GpuOp.Scalability)
+            {
+                // #109: Low, Medium, High, Ultra, Cinematic; the result follows the live quality tier.
+                if (n.Value.Count != GpuScalabilityLowering.TierCount || n.Value.Any(v => !double.IsFinite(v) || Math.Abs(v) > float.MaxValue))
+                    Add("ScalabilityValues", "Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", n.Id, "value");
+            }
+            if ((n.Op == GpuOp.Scalability || n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform) && k.Stage == KernelStage.Render)
+                Add("ScalabilityStage", "Scalability and Quality Tier are read in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.FCurve)
             {
                 if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||

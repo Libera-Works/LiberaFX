@@ -28,8 +28,10 @@ checked in all three engines.
 
 ## Notes
 
-* **Quality Branch, Godot:** the Godot adapter does not pass a quality level,
-  so the branch cannot decide.
+* **Quality Branch, Godot:** Godot has no engine-wide effects quality. The
+  player passes the tier the game sets in `quality_tier`
+  ([Quality and platform limits](scalability.md)); until it is set, the branch
+  cannot decide. No Godot test covers this yet.
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Orientation for each camera, Godot:** all renderers face the viewport's
   active camera. CPU renderers face one camera in every engine.

@@ -40,7 +40,16 @@ void SpawnableHost::Impl::configureExecutionSafety() noexcept
 }
 Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept
 {
-    if (!retainForPool || !instance.cpuParticles)
+    if (!instance.cpuParticles)
+    {
+        return Result::Ok;
+    }
+    // #109: keep the instance's counted drops before its world is reset or released.
+    const auto drops = instance.cpuParticles->drops();
+    retiredDrops.spawns += drops.spawns;
+    retiredDrops.events += drops.events;
+    retiredDrops.signals += drops.signals;
+    if (!retainForPool)
     {
         return Result::Ok;
     }
@@ -116,5 +125,25 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
     {
         return Result::InsufficientWork;
     }
+}
+} // namespace liberafx
+
+namespace liberafx {
+CpuParticleWorld::Drops SpawnableHost::cpuParticleDrops() const noexcept
+{
+    auto total = impl_->retiredDrops;
+    for (const auto& state : impl_->templates)
+    {
+        if (!state) continue;
+        for (const auto& instance : state->instances)
+        {
+            if (!instance.cpuParticles) continue;
+            const auto drops = instance.cpuParticles->drops();
+            total.spawns += drops.spawns;
+            total.events += drops.events;
+            total.signals += drops.signals;
+        }
+    }
+    return total;
 }
 } // namespace liberafx

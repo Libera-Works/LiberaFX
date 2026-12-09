@@ -291,6 +291,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuTime = frame.Time;
             parameters->LiberaGpuEmitterSeed = frame.Seed;
             parameters->LiberaGpuFrameIndex = frame.Frame;
+            parameters->LiberaGpuQualityTier = frame.QualityTier;
             parameters->LiberaGpuEmitterPosition = FVector4f(frame.Position, 0.0f);
             for (auto row = 0; row < 4; ++row)
                 parameters->LiberaGpuEmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],

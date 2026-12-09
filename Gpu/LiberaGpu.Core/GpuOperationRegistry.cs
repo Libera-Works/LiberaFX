@@ -7,7 +7,7 @@ public enum TypePolicy
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
     ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide,
-    PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress
+    PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -32,7 +32,7 @@ public static class GpuOperationRegistry
             TypePolicy.FieldSample or TypePolicy.SceneDepth => new[] { Input("position", GpuType.Float3) },
             TypePolicy.PointSetSample => new[] { Input("index", GpuType.Float, -1) },
             TypePolicy.PointSetRead => new[] { Input("location", GpuType.Float4) },
-            TypePolicy.PointSetCount => Array.Empty<GpuInputDescriptor>(),
+            TypePolicy.PointSetCount or TypePolicy.Scalability => Array.Empty<GpuInputDescriptor>(),
             TypePolicy.SceneCollide => new[] { Input("position", GpuType.Float3), Input("velocity", GpuType.Float3),
                 new GpuInputDescriptor("settings", GpuType.Float3, Array.AsReadOnly(new double[] { 0.05, 0.5, 0.1 })) },
             TypePolicy.ArithmeticBroadcast or TypePolicy.ScalarComparison => new[] { Input("a", GpuType.Float), Input("b", GpuType.Float, 1) },
@@ -114,7 +114,8 @@ public static class GpuOperationRegistry
             new(GpuOp.PointSetCount,0,0,TypePolicy.PointSetCount),
             new(GpuOp.Spring,5,5,TypePolicy.Spring),
             new(GpuOp.Arrive,5,5,TypePolicy.Arrive),
-            new(GpuOp.ArriveProgress,3,3,TypePolicy.ArriveProgress)
+            new(GpuOp.ArriveProgress,3,3,TypePolicy.ArriveProgress),
+            new(GpuOp.Scalability,0,0,TypePolicy.Scalability)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -136,7 +137,7 @@ public static class GpuOperationRegistry
             TypePolicy.Cross or TypePolicy.EmitterShape or TypePolicy.Spring or TypePolicy.Arrive => GpuType.Float3,
             TypePolicy.ArriveProgress => GpuType.Float,
             TypePolicy.PointSetSample => GpuType.Float4,
-            TypePolicy.PointSetCount => GpuType.Float,
+            TypePolicy.PointSetCount or TypePolicy.Scalability => GpuType.Float,
             TypePolicy.FractalNoise => op == GpuOp.CurlNoise ? GpuType.Float3 : GpuType.Float,
             TypePolicy.FlowMapSample => inputs[0],
             TypePolicy.ScalarComparison or TypePolicy.ReadByIdFound => GpuType.Bool,
@@ -182,7 +183,7 @@ public static class GpuOperationRegistry
             TypePolicy.SceneCollide => inputs.All(type => type == GpuType.Float3) && result is GpuType.Float or GpuType.Float3,
             TypePolicy.PointSetSample => inputs[0] == GpuType.Float && result == GpuType.Float4,
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
-            TypePolicy.PointSetCount => inputs.Count == 0 && result == GpuType.Float,
+            TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0 && result == GpuType.Float,
             TypePolicy.Spring => result == GpuType.Float3 && inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
                 inputs.Skip(3).All(type => type == GpuType.Float),
             TypePolicy.Arrive => result == GpuType.Float3 && inputs.Count == 5 && inputs.Take(2).All(type => type == GpuType.Float3) &&
@@ -217,7 +218,7 @@ public static class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Scalability))
             { op = d.Op; return true; }
         op = default; return false;
     }
