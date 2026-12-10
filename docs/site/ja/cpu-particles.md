@@ -62,6 +62,8 @@ translation_url: /cpu-particles/
 
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
+描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は常に先頭にあり、画面に描きます。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ 描画 (Renderer) を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[レンダーターゲット](render-targets.md)を参照してください。
+
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
 エンジンは 1 つの描画のパーティクルをまとめて描きます。パーティクルごとにシーンのオブジェクトは作りません。

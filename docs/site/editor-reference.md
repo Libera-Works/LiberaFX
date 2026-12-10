@@ -114,6 +114,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Settings → Undo history | **Edit → Settings** | Choose whether a project saves all of its undo history or only a maximum number of entries. The open document keeps its history until closed. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
+| Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. |
 | Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory and group asset directory. Switching profiles changes future discovery, not the contents of open graphs. |
 | Settings → Inspectors / Extensions | **Edit → Settings** | Manage extensions, inspector providers, default inspectors, and plugin commands. Review the trust prompt before enabling third-party code. |
 | Window layouts | **Window → Window layouts** | Save, select, or manage docking presets, or restore the default layout from the layout menu. Layout changes do not edit the effect graph. |

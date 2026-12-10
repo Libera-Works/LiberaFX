@@ -61,6 +61,8 @@ The renderer cards come last. Choose **+ Add Renderer** to add another, and **Re
 
 **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md), which places each particle for the camera or surface: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data (or blended vertex colors for Metaball), so a material that reads it can tint each particle.
 
+Renderer cards sit under **Target** cards. **Target: Framebuffer** is always first and draws to the screen. **+ Add Target** puts renderers under a Render Texture slot such as **Distortion**, where they write their material's RGBA for a post-process (heat haze, shock waves). Each Target card has its own **+ Add Renderer** that offers only the renderers it can take. See [Render targets](render-targets.md).
+
 [![Sprite renderer selected in the CPU Flow](images/editor/cpu-particles-draw-en.png)](images/editor/cpu-particles-draw-en.png)
 
 The engine draws all particles of a renderer together. It does not create one scene object per particle.

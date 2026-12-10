@@ -73,6 +73,7 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 
 ## 設定と接続
 
+* **ターゲット**：Direct Draw のカードも、パーティクルと同じく Target カードの下に並びます。**+ ターゲットを追加** で **Direct Sprite Renderer** を Render Texture スロットの下に置くと、マテリアルの RGBA をそこへ書きます。たとえば **ディストーションリング (組み込み)** のマテリアルで、衝撃波を 1 つ作れます。[レンダーターゲット](render-targets.md)を参照してください。
 * **World Field に書き込む**：エフェクトにタグがあるとき、描かれるものを World Field へ公開します（既定はオフ）。[World Field](fields.md) を参照してください。
 * **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[パーティクルのアニメーション](sprite-animation.md) を参照してください。
 * **モデルの色**：Render Graph の Color は、インスタンスごとのカスタムデータとしてモデルのマテリアルに届きます。読まないマテリアルでは無視されます（[Model の契約](render-graph.md#model-contract)）。

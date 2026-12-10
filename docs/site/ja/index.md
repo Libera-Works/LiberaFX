@@ -169,6 +169,15 @@ Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きま�
 </div>
 <div class="doc-card" markdown="1">
 
+[レンダーターゲット（歪み）](render-targets.md)
+{: .doc-card-title}
+
+衝撃波の歪みのように、ポストプロセスが読む画面バッファーへパーティクルを描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Fluid 2D（煙・炎・水）](fluid-2d.md)
 {: .doc-card-title}
 

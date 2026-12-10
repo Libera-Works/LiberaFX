@@ -102,6 +102,11 @@
           "ja": "Render Graph"
         },
         {
+          "path": "render-targets.html",
+          "en": "Render targets (distortion)",
+          "ja": "レンダーターゲット（歪み）"
+        },
+        {
           "path": "fluid-2d.html",
           "en": "Fluid 2D: smoke, fire, water",
           "ja": "Fluid 2D：煙・炎・水"

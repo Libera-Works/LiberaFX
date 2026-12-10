@@ -22,6 +22,7 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
+| [Render targets](render-targets.md) (renderers under a Render Texture target, distortion composite) | ✗ | ✗ | ✗ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -62,6 +63,10 @@ checked in all three engines.
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
+* **Render targets, all engines:** the editor and packages carry them, but no
+  engine draws into a slot or runs a slot's consumer yet. Engines still ignore
+  the Target and draw those renderers into the screen like Framebuffer
+  renderers. Unreal comes first, then Godot and Unity.
 
 ## Same feature, different call
 

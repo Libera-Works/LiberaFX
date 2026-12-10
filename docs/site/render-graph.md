@@ -119,6 +119,13 @@ point list or position history.
 | Size (X = width) | Vector2 | Length | Point size |
 | Color | Color | — | Point color |
 
+## Render targets
+
+A Render Graph does not depend on where its renderer draws. Under a Render
+Texture [target](render-targets.md) the same graph places the quads, and the
+material writes its RGBA into the slot instead of the screen. The Color output
+still reaches the material, so its alpha can fade a distortion.
+
 ## Examples
 
 * **Camera-facing billboard** — the default Sprite graph.

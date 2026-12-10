@@ -169,6 +169,15 @@ Control per-particle position, facing, size, radius, and color for each camera v
 </div>
 <div class="doc-card" markdown="1">
 
+[Render Targets](render-targets.md)
+{: .doc-card-title}
+
+Draw particles into a screen buffer that a post-process reads, such as shock-wave distortion.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Fluid2D](fluid-2d.md)
 {: .doc-card-title}
 

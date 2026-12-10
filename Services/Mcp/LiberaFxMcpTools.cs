@@ -489,7 +489,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_parameter", Destructive = false, OpenWorld = false)]
-    [Description("Set one existing node parameter as a JSON value using undo history. Read IDs/types/defaults with libera_graph_list_node_types using summaryOnly=false. Use libera_graph_list_enums for enum values. For Sequence, parameterId='outputs', value=1..32; shrinking removes trailing pins and their connections in the same undo step. Sequence output IDs then_0, then_1, etc. remain stable.")]
+    [Description("Set one existing node parameter as a JSON value using undo history. Read IDs/types/defaults with libera_graph_list_node_types using summaryOnly=false. Use libera_graph_list_enums for enum values. For Sequence, parameterId='outputs', value=1..32; shrinking removes trailing pins and their connections in the same undo step. Sequence output IDs then_0, then_1, etc. remain stable. Renderer cards (CPU, GPU and Direct Draw renderers, Ribbon Draw) have a hidden 'renderTarget' string: '' draws into the Framebuffer, a project render target slot name (for example Distortion) puts the renderer under that Render Texture target, where it writes its material's RGBA (Metaball renderers take the Framebuffer only; an unknown slot fails to compile).")]
     public static async Task<string> SetParameter(
         ActiveGraphProvider activeGraph,
         [Description("Existing node GUID.")] string nodeId,

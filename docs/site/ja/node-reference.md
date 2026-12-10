@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 358 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 359 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -64,6 +64,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Set (10)](#family-group-point-sets)
+  - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2374,7 +2375,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Material `value`: `Material`
 - **設定と既定値:**
-  - Material schema `materialSchema` (`string`): `"[]"`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
 <span id="node-enginemodel"></span>
 #### エンジンモデル (Engine Model)
@@ -2385,7 +2386,7 @@ title: 標準ノード図鑑
 - **出力:** Model `value`: `Model`
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
 <span id="node-enginetexture"></span>
 #### エンジンテクスチャ (Engine Texture)
@@ -2407,7 +2408,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
   - テクスチャ `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - 幅の倍率 `width` (`float`): `1`
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
@@ -3245,7 +3246,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** なし
 - **設定と既定値:**
-  - Material schema `materialSchema` (`string`): `"[]"`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3259,7 +3260,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3668,6 +3669,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `PointSetOutput`
 - **設定と既定値:**
   - Point Set 名 `name` (`string`): `"Mesh"`
+  - 固定した点を使う `useFrozen` (`bool`): `false`
 
 <span id="node-pointsetparticles"></span>
 #### パーティクルの点
@@ -3724,6 +3726,41 @@ title: 標準ノード図鑑
   - ボーン（カンマ区切り。名前* で前方一致） `bones` (`string`): `""`
   - Low（重み 0） `low` (`float`): `0`
   - High（重み 1） `high` (`float`): `1`
+
+<span id="family-group-post-process"></span>
+### ポストプロセス
+
+<span id="node-postprocessscreen"></span>
+#### ポストプロセス（画面）
+
+`PostProcessScreen` — エフェクトに合わせて画面全体を変えます：露出、色、ビネット、色収差、フラッシュ、放射ブラー、ブルーム、ゆがみの強さ。値はすべて「何もしない」からの変化量です（0 = 何もしない）。ウェイトで全部をまとめて強めたり弱めたりします。減衰は、カメラからの距離と、エフェクトが画面の外にあるときに効きます。画面に複数のエフェクトがあるときは、優先度とモードで合わせます。
+
+- **入力:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - 露出（EV） `exposure` (`float`): `0`
+  - 彩度 `saturation` (`float`): `0`
+  - コントラスト `contrast` (`float`): `0`
+  - 色合い R `tintR` (`float`): `0`
+  - 色合い G `tintG` (`float`): `0`
+  - 色合い B `tintB` (`float`): `0`
+  - ビネット `vignette` (`float`): `0`
+  - 色収差 `aberration` (`float`): `0`
+  - フラッシュ R `flashR` (`float`): `0`
+  - フラッシュ G `flashG` (`float`): `0`
+  - フラッシュ B `flashB` (`float`): `0`
+  - 放射ブラー `radialBlur` (`float`): `0`
+  - ブラーの中心 U `blurCenterU` (`float`): `0.5`
+  - ブラーの中心 V `blurCenterV` (`float`): `0.5`
+  - ブルーム `bloom` (`float`): `0`
+  - ゆがみの強さ `distortion` (`float`): `0`
+  - ウェイト `weight` (`float`): `1`
+  - 減衰の開始 `falloffStart` (`float`): `0`
+  - 減衰の終わり `falloffEnd` (`float`): `0`
+  - 画面の外で消す `screenFalloff` (`bool`): `false`
+  - ブラーの中心をエフェクトに `autoBlurCenter` (`bool`): `true`
+  - 優先度 `priority` (`int`): `0`
+  - モード `mode` (`PostProcessMode`): 合わせる (0) — 選択肢: 合わせる / 上書き
 
 <span id="family-group-procedural"></span>
 ### プロシージャル

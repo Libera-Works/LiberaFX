@@ -412,8 +412,24 @@ and refreshes the graph context before the next shared message.
   Unreal, Godot (Forward+, LiberaPostProcessEffect on the camera's
   Compositor, added by the player) and Unity (built-in automatically; URP 17+
   needs Libera Fx Post Process Feature on the renderer) apply it, including
-  radial blur. Not yet: Godot bloom, HDRP, and the distortion buffer. Sample:
+  radial blur. Not yet: Godot bloom, HDRP, and render targets (below). Sample:
   `libera_create_particle_sample` style `HitFlash`.
+- **Render targets** (#112): every renderer card sits under a **Target**:
+  the **Framebuffer** (default, always present) or a **Render Texture** that
+  names one of the project's slots (Settings > Render Targets; at most 8;
+  default `Distortion` = RG signed UV offset, Add, clear 0, depth test on,
+  read by `builtin:distortion-composite`). The card is unchanged; under a
+  Render Texture it writes its material's RGBA into the slot. Set the
+  renderer node's hidden `renderTarget` parameter (`''` = Framebuffer, or a
+  slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
+  **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
+  both targets, Metaball only the Framebuffer. An unknown slot fails to
+  compile. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  B, A each to an operation's channel or a constant (signed allowed). Add
+  Node offers the preset **Distortion Ring (built-in)**
+  (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;
+  Radius 0.65, Width 0.25, Strength 0.03 are material inputs). Engines do not
+  draw Render Texture targets yet (planned R2 Unreal, R3 Godot/Unity).
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

@@ -86,6 +86,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Rendering / preview | Rendering produces visible pixels. Preview lets you inspect the effect before shipping. A connected preview client or a successful transfer does not prove that the engine drew the effect. |
 | Draw call / batching / instancing | A draw call asks the GPU to draw something. Batching groups compatible work; instancing draws copies of the same mesh using different transforms or other supported per-copy values. Different materials or transparent ordering can prevent grouping. |
 | Ribbon / point history | A ribbon is a strip joining a sequence of points. A point history records recent positions, so moving one input can leave a trail. [Ribbon Draw](ribbon-draw.md) turns these points into visible triangles. |
+| Target / render target slot | Every renderer draws into a Target: the Framebuffer (the visible screen) or a Render Texture, a named screen buffer of the project (a slot such as Distortion) that a post-process reads. See [Render targets](render-targets.md). |
 
 <span id="world"></span>
 

@@ -62,6 +62,25 @@ shows the whole texture; play the effect in an engine to see the animation.
 The grid **Flipbook UV** operation is separate: it steps a uniform grid from a
 phase you connect and does not read the renderer.
 
+## Map the RGBA output
+
+A Procedural Material normally writes its colour: the **Output** operation's
+value. When the material is drawn under a [render target](render-targets.md)
+slot, you often need four separate numbers instead, such as a signed screen
+offset in R and G. Select the **Result** card, turn on **Map R, G, B, A
+separately (render targets)** and choose a source for each channel: an
+operation's **X / R**, **Y / G**, **Z / B** or **W / A** value, or a
+**Constant**. Values may be negative or above 1; a signed slot keeps them, and
+the Framebuffer clamps as usual. Turn the option off to go back to the colour.
+
+**Distortion Ring (built-in)** in **Add Node** (`builtin:distortion-ring`) is a
+ready-made material that uses this mapping. Its **Distortion Ring** operation
+gives the shock-wave offset for the quad's UV (**Radius** 0.65, **Width** 0.25,
+**Strength** 0.03 screen UV units); the material multiplies it by the particle
+colour's alpha and maps it to R and G, with B and A set to 0. Radius, Width and
+Strength are material inputs you can wire. The editor preview shows only the
+positive part of R and G.
+
 ## Preview a resource without transferring it
 
 1. Double-click **Procedural Texture** or **Procedural Model** to open its Flow.

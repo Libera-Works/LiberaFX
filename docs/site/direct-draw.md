@@ -73,6 +73,7 @@ A Render Graph has no inputs from the Effect Graph. To drive the item from graph
 
 ## Settings and connections
 
+* **Target**: the Direct Draw's cards sit under Target cards like a particle's. Put a **Direct Sprite Renderer** under a Render Texture slot with **+ Add Target** to write its material's RGBA there, for example the **Distortion Ring (built-in)** material for one shock wave. See [Render targets](render-targets.md).
 * **Write to World Field**: publish the item to the World Field when the effect is tagged (off by default). See [World Fields](fields.md).
 * **Sprite animation**: apply a cell animation from the **Sprite Animation** editor to the Direct Draw; with nothing selected, the editor adds a new Direct Draw. See [Animate particle textures](sprite-animation.md).
 * **Model colour**: the Render Graph's Color reaches the model's material as per-instance custom data; a material that does not read it ignores it ([Model contract](render-graph.md#model-contract)).
