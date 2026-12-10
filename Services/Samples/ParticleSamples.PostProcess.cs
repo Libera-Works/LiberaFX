@@ -18,13 +18,13 @@ public static partial class ParticleSamples
         var phase = root.Add("Fraction", "Time since the hit (0-1)");
         root.Wire(rate, phase, "a");
         var decay = root.Add("Multiply", "Fade speed", ("b", "float", -12d));
-        root.Wire(phase, decay, "a");
+        root.Wire(phase, decay, "a", "value");
         var pulse = root.Add("Exp", "Hit pulse (1 → 0)");
         root.Wire(decay, pulse, "a");
         Guid Scaled(string label, double amount)
         {
             var node = root.Add("Multiply", label, ("b", "float", amount));
-            root.Wire(pulse, node, "a");
+            root.Wire(pulse, node, "a", "value");
             return node;
         }
         var screen = root.Add(PostProcessLowering.KindName, "Hit on the screen",
