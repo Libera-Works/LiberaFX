@@ -276,8 +276,9 @@ UMaterialFunction* FlipbookFunction(FString& error)
         sampleB->TextureObject.Connect(0, input);
         sampleB->Coordinates.Connect(0, uvB);
         auto* mix = graph.Add<UMaterialExpressionLinearInterpolate>();
-        mix->A.Connect(0, sampleA);
-        mix->B.Connect(0, sampleB);
+        // Output 5 is RGBA; output 0 is RGB only (float3), which cannot multiply the float4 tint.
+        mix->A.Connect(5, sampleA);
+        mix->B.Connect(5, sampleB);
         mix->Alpha.Connect(0, blend);
         graph.Output(TEXT("Color"), mix, 0);
         graph.Output(TEXT("UV A"), uvA, 1);
