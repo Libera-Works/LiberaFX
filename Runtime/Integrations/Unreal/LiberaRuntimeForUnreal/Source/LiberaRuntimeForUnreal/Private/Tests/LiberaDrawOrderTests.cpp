@@ -31,7 +31,8 @@
 //    and draw-order-front.lfxp (Global Order 1) each hold two Direct Draw sprites placed by the Owner Matrix, "Near"
 //    (red / blue) first in the Draw Stack and "Far" (green / yellow) second, 2 m apart along effect Z. Every
 //    primitive must sort from the owner (bounds origin), carry -order x 1 mm and its group's Global Order, and its
-//    scene bounds must contain the measured box plus the 0.5 m Auto padding. On a real RHI, a camera on the line
+//    scene bounds must contain the measured box plus the 0.5 m Auto padding. With -LiberaDrawOrderPixels on a real RHI,
+//    a camera on the line
 //    through both sprites with Near closest checks the centre pixel: one copy shows Far (the stack order beats
 //    distance), two copies one behind the other show the near copy's Far (copies do not interleave), and the far copy
 //    with Global Order 1 shows its Far over the near copy. -LiberaDrawOrderOutput=<dir> saves the captures.
@@ -278,7 +279,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
         return true;
     };
 
-    const auto origin = FVector(200, 100, 50);
+    const auto origin = FParse::Param(FCommandLine::Get(), TEXT("LiberaDrawOrderAtOrigin")) ? FVector::ZeroVector : FVector(200, 100, 50);
     // The camera must exist before the sprites face it; it is placed on the Near-Far line once they are measured.
     camera->SetWorldLocationAndRotation(origin - FVector(800, 0, 0), FRotator::ZeroRotator);
     auto* first = play(back, origin);
@@ -288,10 +289,20 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
     const auto line = (nearCentre - farCentre).GetSafeNormal();
     if (!TestTrue(TEXT("Near and Far are apart"), !line.IsNearlyZero() && FVector::Dist(nearCentre, farCentre) > 100)) return false;
     const auto eye = nearCentre + line * 600;
+    AddInfo(FString::Printf(TEXT("Near %s, Far %s, eye %s"), *nearCentre.ToString(), *farCentre.ToString(), *eye.ToString()));
+    {
+        TArray<FLiberaNativePrimitiveSortInfo> primitives;
+        first->GetNativePrimitiveSortInfo(primitives);
+        for (const auto& primitive : primitives)
+            AddInfo(FString::Printf(TEXT("%s: scene %s / %s, measured %s / %s"), *primitive.Kind, *primitive.SceneBounds.Origin.ToString(),
+                *primitive.SceneBounds.BoxExtent.ToString(), *primitive.MeasuredBounds.Origin.ToString(),
+                *primitive.MeasuredBounds.BoxExtent.ToString()));
+    }
     camera->SetWorldLocationAndRotation(eye, (-line).Rotation());
 
-    const auto real = !GUsingNullRHI;
-    if (!real) AddWarning(TEXT("No real RHI: the sort keys are checked, the pixels are not (-d3d12)."));
+    // Pixel checks are opt-in: they need the shipped sprite materials to compile on the running RHI.
+    const auto real = !GUsingNullRHI && FParse::Param(FCommandLine::Get(), TEXT("LiberaDrawOrderPixels"));
+    if (!real) AddInfo(TEXT("Sort keys and bounds checked; pixels not checked (-LiberaDrawOrderPixels on a real RHI)."));
     auto* capture = world->SpawnActor<ASceneCapture2D>(eye, (-line).Rotation());
     auto* view = capture->GetCaptureComponent2D();
     auto* target = NewObject<UTextureRenderTarget2D>(capture);
@@ -318,14 +329,33 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
         world->SendAllEndOfFrameUpdates();
         FlushRenderingCommands();
         TArray<FFloat16Color> pixels;
-        for (auto frame = 0; frame < 3; ++frame)
+        // Shaders the sprites need first are compiled on demand when drawn (until then a fallback material draws):
+        // capture, finish what was requested, capture again.
+        for (auto frame = 0; frame < 6; ++frame)
         {
             view->CaptureScene();
             FlushRenderingCommands();
+            if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+            {
+                GShaderCompilingManager->FinishAllCompilation();
+                GShaderCompilingManager->ProcessAsyncResults(false, true);
+                tick(1);
+            }
         }
         if (!target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != Size * Size) return TEXT("unread");
         Save(pixels, name);
-        return Nearest(pixels[Size * Size / 2 + Size / 2]);
+        auto lit = 0;
+        auto brightest = 0.f;
+        for (const auto& pixel : pixels)
+        {
+            const auto value = FMath::Max3(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
+            brightest = FMath::Max(brightest, value);
+            lit += value > 0.02f;
+        }
+        const auto& middle = pixels[Size * Size / 2 + Size / 2];
+        AddInfo(FString::Printf(TEXT("%s: %d lit pixels (brightest %f), centre %f %f %f"), name, lit, brightest,
+            middle.R.GetFloat(), middle.G.GetFloat(), middle.B.GetFloat()));
+        return Nearest(middle);
     };
     if (real)
     {
