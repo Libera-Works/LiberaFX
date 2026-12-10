@@ -45,15 +45,6 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 {: .doc-card-desc}
 
 </div>
-<div class="doc-card" markdown="1">
-
-[4. 残像サンプルを読む](afterimage-gate.md)
-{: .doc-card-title}
-
-Signal・Spawnable・軌跡リボンを組み合わせた実例グラフの読み解き方。
-{: .doc-card-desc}
-
-</div>
 </div>
 
 ## エフェクトを作る（アーティスト・デザイナー向け）

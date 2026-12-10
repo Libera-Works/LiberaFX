@@ -45,15 +45,6 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 {: .doc-card-desc}
 
 </div>
-<div class="doc-card" markdown="1">
-
-[4. Read Afterimage Gate](afterimage-gate.md)
-{: .doc-card-title}
-
-Walk through a multi-stage sample combining Signals, Spawnables, and particle trails.
-{: .doc-card-desc}
-
-</div>
 </div>
 
 ## Create Effects (Artists & Designers)

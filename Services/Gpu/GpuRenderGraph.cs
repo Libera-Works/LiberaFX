@@ -357,6 +357,13 @@ public static class GpuRenderGraph
                     case "Tan": Output(Emit(GpuOp.Div, type, [Unary(GpuOp.Sin), Unary(GpuOp.Cos)])); break;
                     case "Abs" or "AbsVector2" or "AbsVector3" or "AbsVector4": Output(Unary(GpuOp.Abs)); break;
                     case "Ceil": Output(Unary(GpuOp.Ceil)); break;
+                    case "Truncate":
+                        {
+                            var value = Input("a", type);
+                            Output(Emit(GpuOp.Select, type, [Emit(GpuOp.GreaterThan, GpuType.Bool, [value, Scalar(0)]),
+                                Emit(GpuOp.Floor, type, [value]), Emit(GpuOp.Ceil, type, [value])]));
+                            break;
+                        }
                     case "Round": Output(Unary(GpuOp.Round)); break;
                     case "Fraction": Output(Unary(GpuOp.Frac)); break;
                     case "Sign": Output(Unary(GpuOp.Sign)); break;
@@ -364,6 +371,22 @@ public static class GpuRenderGraph
                     case "Exp": Output(Unary(GpuOp.Exp)); break;
                     case "Log": Output(Unary(GpuOp.Log)); break;
                     case "Saturate": Output(Unary(GpuOp.Saturate)); break;
+                    case "Smoothstep": Output(Emit(GpuOp.Smoothstep, type, [Input("b", type), Input("c", type), Input("a", type)])); break;
+                    case "InverseLerp":
+                        {
+                            var start = Input("b", type);
+                            Output(Emit(GpuOp.Div, type, [Emit(GpuOp.Sub, type, [Input("a", type), start]),
+                                Emit(GpuOp.Sub, type, [Input("c", type), start])]));
+                            break;
+                        }
+                    case "Step":
+                        Output(Emit(GpuOp.Select, type, [Emit(GpuOp.LessThan, GpuType.Bool, [Input("a", type), Input("b", type)]),
+                            Scalar(0), Scalar(1)]));
+                        break;
+                    case "Ease":
+                        Output(Emit(GpuOp.Ease, GpuType.Float, [Input("t", GpuType.Float),
+                            Scalar(Default(definition, node, "type", 1)[0])]));
+                        break;
                     case "Exp2": Output(Emit(GpuOp.Pow, type, [Constant(type, Enumerable.Repeat(2d, Width(type)).ToArray()), Input("a", type)])); break;
                     case "Log10": Output(Emit(GpuOp.Mul, type, [Unary(GpuOp.Log), Scalar(1 / Math.Log(10))])); break;
                     case "DegToRad": Output(Emit(GpuOp.Mul, type, [Input("a", type), Scalar(Math.PI / 180)])); break;

@@ -18,7 +18,7 @@ public static class GpuRenderKernel
         GpuOp.Sin, GpuOp.Cos, GpuOp.Clamp, GpuOp.Min, GpuOp.Max, GpuOp.Normalize, GpuOp.Length,
         GpuOp.Compose, GpuOp.Select, GpuOp.Component, GpuOp.Abs, GpuOp.Floor, GpuOp.Ceil, GpuOp.Round,
         GpuOp.Frac, GpuOp.Mod, GpuOp.Sign, GpuOp.Pow, GpuOp.Sqrt, GpuOp.Exp, GpuOp.Log, GpuOp.Lerp,
-        GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan
+        GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan, GpuOp.Ease
     ];
 
     private static readonly HashSet<string> Uniforms =

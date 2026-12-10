@@ -6,26 +6,37 @@ title: Scalar math nodes
 
 Use these Float nodes to turn time, distance or another value into an effect parameter. For a repeating 0–1 phase, connect time to **Fraction**. To map a range into a blend amount, use **Inverse Lerp → Saturate → Lerp**.
 
-These nodes are evaluated on the CPU, in CPU graphs and CPU Render Graphs. When you edit a GPU particle kernel, add the GPU versions with the kernel's node search. A GPU [Render Graph](render-graph.md) accepts Modulo, Fraction, Ceil, Exp, Exp2 and Saturate from this list.
+All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md), and GPU [Render Graphs](render-graph.md). When you edit a GPU particle kernel directly, add the GPU kernel operations (`mod`, `frac`, `ceil`, `exp`, `smoothstep`, `remap`, `saturate`, `ease`) from the kernel's node search.
 
-| Node | Result |
-|---|---|
-| Modulo | Floating-point remainder `fmod(Value, Divisor)`, with the dividend's sign. A zero divisor fails. |
-| Fraction | `Value - floor(Value)`; `-1.25` produces `0.75`. |
-| Ceil | Integer toward positive infinity: `-1.25` produces `-1`. |
-| Truncate | Integer toward zero: `-1.25` produces `-1`. |
-| Exponential / Power of Two (Exp / Exp2) | `e^Value` / `2^Value`. |
-| Smoothstep | With `t = clamp((Value - Low) / (High - Low), 0, 1)`, produces `t*t*(3-2*t)`; Low must be strictly less than High. |
-| Inverse Lerp | `(Value - Start) / (End - Start)`, without clamping. Equal endpoints fail; reversed endpoints are allowed. |
-| Saturate | Value clamped to `[0, 1]`. |
-| Step | `0` below Edge, otherwise `1`, including at Edge. |
-| Ease | Applies one of 31 easing curves (Linear, In/Out/InOut Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce, as on easings.net) to **Time (0..1)**, which is clamped to `[0, 1]`. Choose the curve in **Type**. Back and Elastic overshoot outside `[0, 1]`. |
+![Scalar math node response curves: Modulo, Fraction, Ceil, Truncate, Exp, Exp2, Smoothstep, Inverse Lerp, Saturate, and Step](images/math/scalar-math-curves.png)
 
-Use Inverse Lerp followed by Lerp to map an input range to an output range;
-add Saturate between them for a clamped remap. All inputs must be finite.
-Non-finite calculations, including overflow, fail with `NonFinite`; Modulo
-and Inverse Lerp report `DivideByZero` for a zero divisor. Smoothstep reports
-`InvalidArgument` for equal or reversed bounds. Underflow may produce zero.
+| Node | Visual shape & designer tip | Result |
+|---|---|---|
+| Modulo | Sawtooth that keeps the input's sign (`-1.25` → `-0.25`) | Floating-point remainder `fmod(Value, Divisor)`, with the dividend's sign. A zero divisor fails. |
+| Fraction | Repeating `0..1` sawtooth even for negative inputs (`-1.25` → `0.75`) | `Value - floor(Value)`. |
+| Ceil | Staircase stepping up toward `+∞` (`-1.25` → `-1`) | Integer toward positive infinity. |
+| Truncate | Staircase stepping toward `0` (`-1.25` → `-1`, `1.25` → `1`) | Integer toward zero. |
+| Exponential / Power of Two (Exp / Exp2) | Slow start followed by rapid acceleration | `e^Value` / `2^Value`. |
+| Smoothstep | Smooth S-curve with zero slope at both ends | With `t = clamp((Value - Low) / (High - Low), 0, 1)`, produces `t*t*(3-2*t)`; Low must be strictly less than High. |
+| Inverse Lerp | Straight line passing through `0` at Start and `1` at End (unclamped) | `(Value - Start) / (End - Start)`. Equal endpoints fail; reversed endpoints are allowed. |
+| Saturate | Diagonal `y = x` clamped flat at `0` and `1` | Value clamped to `[0, 1]`. |
+| Step | Instant hard switch from `0` to `1` at `Edge` | `0` below Edge, otherwise `1`, including at Edge. |
+| Ease | 31 animation curves over `[0, 1]` | Applies one of 31 easing curves (Linear, plus In/Out/InOut for Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce) to **Time (0..1)** clamped to `[0, 1]`. |
+
+## Easing curves (`Ease`)
+
+Choose one of the 31 curves in **Type** to shape how an animation starts, accelerates, and settles:
+
+- **In** (blue): starts slowly and accelerates into the end — good for impacts or objects launching away.
+- **Out** (orange): starts fast and settles gently — most natural for UI, fades, and particles coming to rest.
+- **InOut** (green): smooth at both ends — good for looping or camera/position transitions.
+- **Back** and **Elastic** overshoot outside `[0, 1]` (pulling back before `0` or springing past `1`); **Bounce** rebounds at the end.
+
+![31 easing curves of the Ease node grouped by family](images/math/easing-curves.png)
+
+## Range remapping & error rules
+
+Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite. Non-finite calculations, including overflow, fail with `NonFinite`; Modulo and Inverse Lerp report `DivideByZero` for a zero divisor. Smoothstep reports `InvalidArgument` for equal or reversed bounds. Underflow may produce zero.
 
 ## Next steps
 

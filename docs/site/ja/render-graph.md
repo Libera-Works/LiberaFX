@@ -24,7 +24,7 @@ Render Graph のないレンダラーは不正で、組み込みの代替動作�
 * **GPU パーティクル**：**GPU Sprite Renderer**・**GPU Model Renderer**・
   **GPU Metaball Renderer** のカードの **グラフを編集** を選びます。
 
-Render Graph は通常のノードエディタで開き、パンくず・元に戻す・コピー＆ペーストが使えます。
+Render Graph は通常のノードエディタで開き、階層バー・元に戻す・コピー＆ペーストが使えます。
 新しいレンダラーには既定のグラフが入っています。
 
 * Sprite：カメラに向くビルボード。

@@ -52,6 +52,25 @@ internal static class GpuParticleEditorTests
         edges.Add(new(multiply.Id, output.Id, "size"));
         var scaled = renderer with { ChildGraph = child with { Nodes = [.. child.Nodes, multiply], Connections = edges } };
         Check(GpuRenderGraph.Compile(scaled, state).Outputs.Count == 5, "Math nodes in a GPU Render Graph compile to GPU bytecode");
+        var scalarNodes = new[] { "Truncate", "Smoothstep", "InverseLerp", "Step", "Ease" }.Select(typeName =>
+        {
+            var def = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName);
+            return new GraphNodeSnapshot(Guid.NewGuid(), def.Kind, def.Name, 300, 300, def.PortType, def.PortCategory);
+        }).ToArray();
+        var scalarEdges = child.Connections.Where(e => !(e.TargetNodeId == output.Id && e.TargetPortId == "size")).ToList();
+        var timeDef = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "Time");
+        var timeNode = new GraphNodeSnapshot(Guid.NewGuid(), timeDef.Kind, "Time", 200, 300, timeDef.PortType, timeDef.PortCategory);
+        var toVec2Def = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "ScalarToVector2");
+        var toVec2 = new GraphNodeSnapshot(Guid.NewGuid(), toVec2Def.Kind, toVec2Def.Name, 400, 300, toVec2Def.PortType, toVec2Def.PortCategory);
+        scalarEdges.Add(new(timeNode.Id, scalarNodes[0].Id, "a", "value"));
+        scalarEdges.Add(new(scalarNodes[0].Id, scalarNodes[1].Id, "a", "value"));
+        scalarEdges.Add(new(scalarNodes[1].Id, scalarNodes[2].Id, "a", "value"));
+        scalarEdges.Add(new(scalarNodes[2].Id, scalarNodes[3].Id, "a", "value"));
+        scalarEdges.Add(new(scalarNodes[3].Id, scalarNodes[4].Id, "t", "value"));
+        scalarEdges.Add(new(scalarNodes[4].Id, toVec2.Id, "a", "value"));
+        scalarEdges.Add(new(toVec2.Id, output.Id, "size"));
+        var scalarCompiled = renderer with { ChildGraph = child with { Nodes = [.. child.Nodes, timeNode, .. scalarNodes, toVec2], Connections = scalarEdges } };
+        Check(GpuRenderGraph.Compile(scalarCompiled, state).Outputs.Count == 5, "All scalar math nodes in a GPU Render Graph compile to GPU bytecode");
         var withId = renderer with { ChildGraph = child with { Connections = [.. child.Connections.Where(e =>
             !(e.TargetNodeId == output.Id && e.TargetPortId == "size")), new(particle.Id, output.Id, "size", "id")] } };
         try
