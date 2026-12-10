@@ -1,0 +1,36 @@
+#include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
+// Unreal shade of a render-target sprite: the Procedural module's material evaluator (LiberaPixelMaterial.ush, the
+// interpreter the M_Procedural_Sprite masters call), fed like the sprite master: instance colour, the system
+// channels and, for CPU particles with material links, the particle values texture (6 texels per particle).
+float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
+{
+    uint4 program = LiberaRenderTargetSpriteProgramInfo;
+    if (program.x == 0u) return varyings.color;
+    ParticleMaterialValues particle;
+    particle.index = float(varyings.index);
+    particle.color = varyings.color;
+    particle.standard = ParticleMaterialStandard(varyings.misc.x, varyings.misc.z, varyings.misc.w);
+    particle.spriteCurrent = varyings.current;
+    particle.spriteNext = varyings.next;
+    particle.spriteTime = varyings.timing;
+    particle.custom0 = particle.custom1 = particle.custom2 = particle.custom3 = float4(0, 0, 0, 0);
+    if ((LiberaRenderTargetSpriteInfo.w & 2u) != 0u)
+    {
+        int2 texel = int2(int((varyings.index % 256u) * 6u), int(varyings.index / 256u));
+        particle.custom0 = LiberaRenderTargetSpriteValues.Load(int3(texel.x + 2, texel.y, 0));
+        particle.custom1 = LiberaRenderTargetSpriteValues.Load(int3(texel.x + 3, texel.y, 0));
+        particle.custom2 = LiberaRenderTargetSpriteValues.Load(int3(texel.x + 4, texel.y, 0));
+        particle.custom3 = LiberaRenderTargetSpriteValues.Load(int3(texel.x + 5, texel.y, 0));
+    }
+    PixelProgramContext context;
+    context.count = program.x;
+    context.outputRegister = program.y;
+    context.time = LiberaRenderTargetSpriteOptions.x;
+    context.extraCount = program.z;
+    context.extraWidth = program.w;
+    float4 value = EvaluatePixel(varyings.uv, particle, context, LiberaRenderTargetSpriteProgram, LiberaRenderTargetSpriteTexture0,
+        LiberaRenderTargetSpriteTexture1, LiberaRenderTargetSpriteTexture2, LiberaRenderTargetSpriteTexture3,
+        LiberaRenderTargetSpriteExtra, LiberaRenderTargetSpriteLinear);
+    value.rgb *= LiberaRenderTargetSpriteOptions.y;
+    return value;
+}

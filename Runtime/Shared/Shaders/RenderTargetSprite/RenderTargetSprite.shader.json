@@ -1,0 +1,76 @@
+{
+  // Sprites under a Render Texture target (docs/design/post-process.md §1.2–§1.4, §2.1): one quad per instance
+  // drawn into a render target slot's per-view texture, not into the scene colour. The engine glue clears the
+  // texture to the slot's clear value, sets the slot's blend and draws after translucency; the consumer
+  // (builtin:distortion-composite) reads it afterwards.
+  //   Instances: 4 float4 per instance: three host affine rows of the unit quad (local x, y in -0.5..0.5,
+  //              translation in w, relative to Origin), then the colour. All-zero rows = dead slot (skipped).
+  //   Custom:    CustomStride float4 per instance: the sprite system channels 4-19 (current rect, next rect,
+  //              blend / frame position / frame count / phase, age / normalized age / lifetime / random), and
+  //              when CustomStride is 5 a fifth vector whose x is the particle index.
+  // The material is the engine's procedural material evaluator (the Procedural module's material profile),
+  // reached through the backend's shade snippet: the written value is the material's RGBA (§1.4).
+  "schemaVersion": 1,
+  "id": "render-target-sprite",
+  "version": 1,
+  "prefix": "LiberaRenderTargetSprite",
+  "source": "RenderTargetSprite.lsl",
+  "resources": [
+    { "name": "Instances", "kind": "buffer", "type": "float4" },
+    { "name": "Custom", "kind": "buffer", "type": "float4" },
+    // The view's scene depth (device z) for the slot's depth test.
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "Point" },
+    // Procedural Material program (4 texels per operation), its textures, custom attribute and particle values.
+    { "name": "Program", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Texture0", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Texture1", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Texture2", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Texture3", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Extra", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Values", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" },
+    { "name": "Point", "kind": "sampler" }
+  ],
+  "constants": [
+    // Translated world to clip (row vectors in Unreal), and the instances' origin in translated world (xyz).
+    { "name": "ViewProjection", "type": "float4x4" },
+    { "name": "Origin", "type": "float4" },
+    // x instance count, y CustomStride, z particles per part (the particle index of instance i is i % z when
+    // CustomStride is 4), w flags: 1 depth test, 2 particle values texture bound.
+    { "name": "Info", "type": "uint4" },
+    // Procedural program: x operation count (0 = no program: the instance colour), y output register,
+    // z custom attribute count, w custom attribute texture width.
+    { "name": "ProgramInfo", "type": "uint4" },
+    // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's reversed z),
+    // w unused.
+    { "name": "Options", "type": "float4" },
+    // Fragment position (slot texture pixels) to scene depth uv: uv = position.xy * xy + zw.
+    { "name": "DepthMap", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Sprite",
+      "varyings": [
+        { "name": "uv", "type": "float2" },
+        { "name": "color", "type": "float4" },
+        { "name": "current", "type": "float4" },
+        { "name": "next", "type": "float4" },
+        { "name": "timing", "type": "float4" },
+        { "name": "misc", "type": "float4" },
+        { "name": "index", "type": "uint" },
+        { "name": "valid", "type": "uint" }
+      ],
+      "state": { "blend": "additive", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "backends": {
+        "unreal": { "before": "snippets/unreal-shade.ush" }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaRenderTargetSprite.usf" }
+      }
+    }
+  }
+}

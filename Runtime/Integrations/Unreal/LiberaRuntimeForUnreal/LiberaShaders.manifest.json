@@ -1819,6 +1819,104 @@
       "bindings": []
     },
     {
+      "module": "render-target-sprite",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaRenderTargetSprite.usf",
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "LiberaRenderTargetSpriteInstances",
+          "slot": -1
+        },
+        {
+          "name": "Custom",
+          "engineName": "LiberaRenderTargetSpriteCustom",
+          "slot": -1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "LiberaRenderTargetSpriteSceneDepth",
+          "slot": -1
+        },
+        {
+          "name": "Program",
+          "engineName": "LiberaRenderTargetSpriteProgram",
+          "slot": -1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "LiberaRenderTargetSpriteTexture0",
+          "slot": -1
+        },
+        {
+          "name": "Texture1",
+          "engineName": "LiberaRenderTargetSpriteTexture1",
+          "slot": -1
+        },
+        {
+          "name": "Texture2",
+          "engineName": "LiberaRenderTargetSpriteTexture2",
+          "slot": -1
+        },
+        {
+          "name": "Texture3",
+          "engineName": "LiberaRenderTargetSpriteTexture3",
+          "slot": -1
+        },
+        {
+          "name": "Extra",
+          "engineName": "LiberaRenderTargetSpriteExtra",
+          "slot": -1
+        },
+        {
+          "name": "Values",
+          "engineName": "LiberaRenderTargetSpriteValues",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaRenderTargetSpriteLinear",
+          "slot": -1
+        },
+        {
+          "name": "Point",
+          "engineName": "LiberaRenderTargetSpritePoint",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaRenderTargetSpriteViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "Origin",
+          "engineName": "LiberaRenderTargetSpriteOrigin",
+          "slot": -1
+        },
+        {
+          "name": "Info",
+          "engineName": "LiberaRenderTargetSpriteInfo",
+          "slot": -1
+        },
+        {
+          "name": "ProgramInfo",
+          "engineName": "LiberaRenderTargetSpriteProgramInfo",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "LiberaRenderTargetSpriteOptions",
+          "slot": -1
+        },
+        {
+          "name": "DepthMap",
+          "engineName": "LiberaRenderTargetSpriteDepthMap",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "scene-depth",
       "moduleVersion": 1,
       "profile": "compute",
