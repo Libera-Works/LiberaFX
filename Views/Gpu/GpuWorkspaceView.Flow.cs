@@ -189,13 +189,12 @@ public partial class GpuWorkspaceView : UserControl
                 openRenderGraph.Tag = flow.Id;
                 openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openRenderGraph);
-                // A Model, Metaball or Distortion step: its settings are on its renderer node, shown in the Inspector.
+                // A Model or Metaball step: its settings are on its renderer node, shown in the Inspector.
                 var stepRenderer = vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer;
-                if (stepRenderer is GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball or GpuSpriteRenderer.Distortion)
+                if (stepRenderer is GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball)
                 {
                     var flowId = flow.Id;
-                    var inspectRenderer = Button(resourceText.Get(stepRenderer == GpuSpriteRenderer.Distortion
-                        ? "PostProcess.Distortion.Inspect" : "Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
+                    var inspectRenderer = Button(resourceText.Get("Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
                     inspectRenderer.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                     panel.Children.Add(inspectRenderer);
                 }
@@ -261,11 +260,6 @@ public partial class GpuWorkspaceView : UserControl
             var metaballItem = new MenuItem { Header = resourceText.Get(metaballCard?.DisplayNameKey ?? "RenderGraph.Node.GpuMetaball") };
             metaballItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Metaball));
             addRendererFlyout.Items.Add(metaballItem);
-            // Distortion: camera-facing quads that offset the screen behind them (post-process.md §1.2).
-            var distortionCard = GraphNodeDefinition.Find(GpuRenderGraph.DistortionRendererKind)?.Card(RendererCardContext.GpuParticle);
-            var distortionItem = new MenuItem { Header = resourceText.Get(distortionCard?.DisplayNameKey ?? "PostProcess.Node.GpuDistortion") };
-            distortionItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Distortion));
-            addRendererFlyout.Items.Add(distortionItem);
             addRendererFlyout.Items.Add(ribbonItem);
             if (addRendererFlyout.Items.Count > 0)
             {

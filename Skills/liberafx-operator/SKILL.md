@@ -391,8 +391,8 @@ and refreshes the graph context before the next shared message.
   Render Graphs accept value nodes only: no Signals, Game I/O, lifecycle or
   simulation nodes, because drawing never changes simulation state.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
-  model, metaball, distortion, ribbon; the available cards come from the node definitions). Use
-  **Direct Draw** to draw without particles (sprite, model, metaball, distortion or ribbon card). A
+  model, metaball, ribbon; the available cards come from the node definitions). Use
+  **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Textures go through materials only.** Renderers have no texture pins.
@@ -412,19 +412,8 @@ and refreshes the graph context before the next shared message.
   Unreal, Godot (Forward+, LiberaPostProcessEffect on the camera's
   Compositor, added by the player) and Unity (built-in automatically; URP 17+
   needs Libera Fx Post Process Feature on the renderer) apply it, including
-  radial blur. Not yet: Godot bloom and HDRP. Sample:
+  radial blur. Not yet: Godot bloom, HDRP, and the distortion buffer. Sample:
   `libera_create_particle_sample` style `HitFlash`.
-- **Distortion Renderer** cards (CPU `CpuParticleDistortionRenderer` in a CPU
-  Particle or Direct Draw, GPU `GpuParticleDistortionRenderer` as a GPU step with
-  `spriteRenderer` `Distortion`) bend the screen behind camera-facing quads (shock
-  waves, heat haze). They use the sprite Render Graph outputs; the Color alpha
-  scales the offset, RGB is unused. Params `strength` (fraction of the screen,
-  default 0.03), `ringRadius` (0-1, default 0.65), `ringWidth` (default 0.25).
-  Nothing on the Material pin draws a shock-wave ring; an Engine Material
-  (path `builtin:distortion`) with a texture parameter named `Normal` (a
-  tangent-space normal map) shapes the offset instead. Procedural Materials and
-  particle material links are rejected. Engines do not draw it yet: see
-  `engine-differences.md` before relying on it.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

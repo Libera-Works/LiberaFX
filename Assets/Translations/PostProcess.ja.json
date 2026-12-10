@@ -26,14 +26,5 @@
   "PostProcess.Parameter.Priority": "優先度",
   "PostProcess.Parameter.Mode": "モード",
   "PostProcess.Mode.Blend": "合わせる",
-  "PostProcess.Mode.Override": "上書き",
-  "PostProcess.Node.CpuDistortion": "CPU Distortion Renderer",
-  "PostProcess.Node.DirectDistortion": "Direct Distortion Renderer",
-  "PostProcess.Node.GpuDistortion": "GPU Distortion Renderer",
-  "PostProcess.Help.DistortionRenderer": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）、その奥の画面をゆがませます。衝撃波や陽炎に使います。パーティクルはスプライトと同じく、Render Graph が置くカメラ向きの四角形です。色の代わりに、画面をずらす量を描きます。Render Graph の色のアルファがずらす量に掛かります（RGB は使いません）。Material ピンに何もつながないと衝撃波の輪（Ring Radius、Ring Width）を描きます。'Normal' という名前のテクスチャパラメーター（接空間のノーマルマップ）を持つ Engine Material をつなぐと、その形でずらします。Strength はずらす量の最大値で、画面に対する割合です。",
-  "PostProcess.Help.GpuDistortionRenderer": "生きている GPU パーティクルごとに、その奥の画面をゆがませます。衝撃波や陽炎に使います。パーティクルは GPU スプライトと同じく、Render Graph（GPU 上で評価）が置くカメラ向きの四角形です。色の代わりに、画面をずらす量を描きます。Render Graph の色のアルファがずらす量に掛かります（RGB は使いません）。GPU Particle の Material ピンに何もつながないと衝撃波の輪（Ring Radius、Ring Width）を描きます。'Normal' という名前のテクスチャパラメーター（接空間のノーマルマップ）を持つ Engine Material をつなぐと、その形でずらします。Strength はずらす量の最大値で、画面に対する割合です。",
-  "PostProcess.Parameter.DistortionStrength": "強さ",
-  "PostProcess.Parameter.RingRadius": "輪の半径",
-  "PostProcess.Parameter.RingWidth": "輪の幅",
-  "PostProcess.Distortion.Inspect": "ゆがみの設定"
+  "PostProcess.Mode.Override": "上書き"
 }

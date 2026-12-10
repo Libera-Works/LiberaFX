@@ -831,18 +831,6 @@ internal static class Program
             LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);
             return;
         }
-        if (args is ["--distortion-renderer"])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.DistortionRendererTests.Run();
-            return;
-        }
-        if (args is ["--distortion-fixture", var distortionDirectory])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.DistortionRendererTests.WriteFixtures(distortionDirectory);
-            return;
-        }
         if (args is ["--post-process"])
         {
             LiberaFx.Tests.PostProcessTests.Run();

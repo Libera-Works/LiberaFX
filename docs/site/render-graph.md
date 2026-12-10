@@ -65,11 +65,6 @@ simulation state.
 
 ## Sprite contract
 
-Used by the Sprite renderers and by the **CPU**, **Direct** and **GPU Distortion
-Renderer**. A Distortion Renderer draws the same quad but writes a screen offset
-instead of colour: Color's alpha scales the offset and its RGB is unused (see
-[Distortion Renderer](engine-integration.md#distortion-renderer)).
-
 | Output | Type | Space | Default |
 |---|---|---|---|
 | Position | Vector3 | Position | Particle Position |

@@ -24,7 +24,6 @@ public static class GpuRenderGraph
     public const string SpriteRendererName = "GpuParticleSpriteRenderer";
     public const string ModelRendererName = "GpuParticleModelRenderer";
     public const string MetaballRendererName = "GpuParticleMetaballRenderer";
-    public const string DistortionRendererName = "GpuParticleDistortionRenderer";
     public const string FlowIdParameter = "flowId";
 
     public static GraphNodeKind SpriteRendererKind => GraphNodeDefinition.All.Single(item =>
@@ -37,16 +36,12 @@ public static class GpuRenderGraph
     public static GraphNodeKind MetaballRendererKind => GraphNodeDefinition.All.Single(item =>
         item.Namespace == "LiberaFx" && item.TypeName == MetaballRendererName).Kind;
 
-    public static GraphNodeKind DistortionRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == DistortionRendererName).Kind;
-
-    /// <summary>Renderer node kind for a render step, from its renderer type (Sprite, Model, Metaball or Distortion).</summary>
+    /// <summary>Renderer node kind for a render step, from its renderer type (Sprite, Model or Metaball).</summary>
     public static GraphNodeKind RendererKind(GpuEditorState state, string flowId) =>
         state.RendererSettings.GetValueOrDefault(flowId)?.Renderer switch
         {
             GpuSpriteRenderer.Model => ModelRendererKind,
             GpuSpriteRenderer.Metaball => MetaballRendererKind,
-            GpuSpriteRenderer.Distortion => DistortionRendererKind,
             _ => SpriteRendererKind
         };
 

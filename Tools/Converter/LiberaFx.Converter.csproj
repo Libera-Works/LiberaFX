@@ -80,7 +80,6 @@
     <Compile Include="..\..\Services\Compilation\ParticleModelPayload.cs" Link="Services\ParticleModelPayload.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
-    <Compile Include="..\..\Services\Compilation\DistortionRendererCompilation.cs" Link="Services\DistortionRendererCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />

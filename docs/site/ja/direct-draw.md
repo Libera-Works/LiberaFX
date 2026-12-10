@@ -27,7 +27,6 @@ Direct Draw は **レンダラーカード** を持ちます。CPU パーティ�
 | **Direct Sprite Renderer** | 平らな四角形（既定ではカメラの方を向く） | **Material** |
 | **Direct Model Renderer** | モデル（**エンジンモデル (Engine Model)** または **プロシージャルモデル**） | **Model**・**Material** |
 | **Direct Metaball Renderer** | Marching Cubes による 3D メタボールメッシュ | **Material** |
-| **Direct Distortion Renderer** | 奥の画面をゆがませる、カメラ向きの四角形（[Distortion Renderer](engine-integration.md#distortion-renderer)） | **Material** |
 | **Direct Ribbon Renderer** | 点の列を通るリボン | **Points** |
 
 カードごとに [Render Graph](render-graph.md) があり、どこに、どの大きさで、どの色で描くかを決めます。1 つの Direct Draw に複数のカードを入れられます。たとえば、同じ場所にモデルと光のスプライトを重ねられます。

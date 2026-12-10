@@ -21,7 +21,6 @@ title: エンジンごとの違い
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | ✗ |
 | [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ? | ? | ? |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
-| [Distortion Renderer](engine-integration.md#distortion-renderer) | ✗ | ✗ | ✗ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -38,7 +37,6 @@ title: エンジンごとの違い
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
 * **GPU パーティクルのコンストレイント（全エンジン）：** エンジン上での動作はまだ未検証です。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
-* **Distortion Renderer（全エンジン）：** カードはコンパイルできますが、まだどのエンジンも描きません。カードを含むパッケージは、色の付いた四角形を描くのではなく、エラーで読み込みに失敗します。
 
 ## 同じ機能で、呼び方が違うもの
 

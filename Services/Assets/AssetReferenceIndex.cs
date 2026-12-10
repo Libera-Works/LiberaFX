@@ -169,8 +169,7 @@ public sealed class AssetReferenceIndex
 
     public static ReferenceResource FromBinding(string scope, string binding, string assetClass)
     {
-        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive" or "builtin:unlit-color" or
-            "builtin:distortion")
+        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive" or "builtin:unlit-color")
             return new(binding, ReferenceResourceKind.Builtin, binding, assetClass, binding);
         try
         {

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 361 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 358 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,11 +50,11 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (9)](#family-14)
+  - [Rendering (8)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (11)](#family-group-emitters)
   - [CPU Particles (61)](#family-group-cpu-particles)
-  - [GPU (8)](#family-2)
+  - [GPU (7)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -64,7 +64,6 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Sets (10)](#family-group-point-sets)
-  - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
@@ -2325,18 +2324,6 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 <span id="family-14"></span>
 ### Rendering
 
-<span id="node-cpuparticledistortionrenderer"></span>
-#### CPU Distortion Renderer
-
-`CpuParticleDistortionRenderer` — Bends the screen behind each live CPU particle (or once, in a Direct Draw), for shock waves and heat haze. Each particle is a camera-facing quad placed by its Render Graph, like a sprite; instead of colour it draws a screen offset. The Render Graph colour's alpha scales the offset (RGB is unused). With nothing on the Material pin the quad draws a shock-wave ring (Ring Radius, Ring Width); an Engine Material with a 'Normal' texture parameter (a tangent-space normal map) shapes the offset instead. Strength is the largest offset as a fraction of the screen.
-
-- **Inputs:** Material `material`: `Material`
-- **Outputs:** None
-- **Settings and defaults:**
-  - Strength `strength` (`float`): `0.03`
-  - Ring Radius `ringRadius` (`float`): `0.65`
-  - Ring Width `ringWidth` (`float`): `0.25`
-
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
@@ -2387,7 +2374,7 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Material `value`: `Material`
 - **Settings and defaults:**
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-enginemodel"></span>
 #### Engine Model
@@ -2398,7 +2385,7 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Model `value`: `Model`
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-enginetexture"></span>
 #### Engine Texture
@@ -2420,7 +2407,7 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
   - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Material schema `materialSchema` (`string`): `"[]"`
   - Width multiplier `width` (`float`): `1`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
@@ -3250,18 +3237,6 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
   - Field readback cell `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
-<span id="node-gpuparticledistortionrenderer"></span>
-#### GPU Distortion Renderer
-
-`GpuParticleDistortionRenderer` — Bends the screen behind each live GPU particle, for shock waves and heat haze. Each particle is a camera-facing quad placed by its Render Graph (evaluated on the GPU), like a GPU sprite; instead of colour it draws a screen offset. The Render Graph colour's alpha scales the offset (RGB is unused). With nothing on the GPU Particle's Material pin the quad draws a shock-wave ring (Ring Radius, Ring Width); an Engine Material with a 'Normal' texture parameter (a tangent-space normal map) shapes the offset instead. Strength is the largest offset as a fraction of the screen.
-
-- **Inputs:** None
-- **Outputs:** None
-- **Settings and defaults:**
-  - Strength `strength` (`float`): `0.03`
-  - Ring Radius `ringRadius` (`float`): `0.65`
-  - Ring Width `ringWidth` (`float`): `0.25`
-
 <span id="node-gpuparticlemetaballrenderer"></span>
 #### GPU Metaball Renderer
 
@@ -3270,7 +3245,7 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** None
 - **Settings and defaults:**
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Material schema `materialSchema` (`string`): `"[]"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3284,7 +3259,7 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3693,7 +3668,6 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `PointSetOutput`
 - **Settings and defaults:**
   - Point Set name `name` (`string`): `"Mesh"`
-  - Use Frozen `useFrozen` (`bool`): `false`
 
 <span id="node-pointsetparticles"></span>
 #### Particle Points
@@ -3750,41 +3724,6 @@ This reference covers 361 built-in authoring definitions. Some typed variants ar
   - Bones (comma separated; Name* matches by prefix) `bones` (`string`): `""`
   - Low (weight 0) `low` (`float`): `0`
   - High (weight 1) `high` (`float`): `1`
-
-<span id="family-group-post-process"></span>
-### Post Process
-
-<span id="node-postprocessscreen"></span>
-#### Post Process Screen
-
-`PostProcessScreen` — Screen-wide effects driven by the effect: exposure, colour, vignette, chromatic aberration, flash, radial blur, bloom and distortion strength. Every value is a change from neutral (0 = nothing). Weight scales them all; the falloffs fade it with distance from the camera and when the effect is off screen. Several effects in view merge by Priority and Mode.
-
-- **Inputs:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
-- **Outputs:** None
-- **Settings and defaults:**
-  - Exposure (EV) `exposure` (`float`): `0`
-  - Saturation `saturation` (`float`): `0`
-  - Contrast `contrast` (`float`): `0`
-  - Tint R `tintR` (`float`): `0`
-  - Tint G `tintG` (`float`): `0`
-  - Tint B `tintB` (`float`): `0`
-  - Vignette `vignette` (`float`): `0`
-  - Chromatic Aberration `aberration` (`float`): `0`
-  - Flash R `flashR` (`float`): `0`
-  - Flash G `flashG` (`float`): `0`
-  - Flash B `flashB` (`float`): `0`
-  - Radial Blur `radialBlur` (`float`): `0`
-  - Blur Centre U `blurCenterU` (`float`): `0.5`
-  - Blur Centre V `blurCenterV` (`float`): `0.5`
-  - Bloom `bloom` (`float`): `0`
-  - Distortion Scale `distortion` (`float`): `0`
-  - Weight `weight` (`float`): `1`
-  - Falloff Start `falloffStart` (`float`): `0`
-  - Falloff End `falloffEnd` (`float`): `0`
-  - Fade Off Screen `screenFalloff` (`bool`): `false`
-  - Blur Centre at Effect `autoBlurCenter` (`bool`): `true`
-  - Priority `priority` (`int`): `0`
-  - Mode `mode` (`PostProcessMode`): Blend (0) — Options: Blend / Override
 
 <span id="family-group-procedural"></span>
 ### Procedural
