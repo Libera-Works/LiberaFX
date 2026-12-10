@@ -9,8 +9,8 @@
   "group": "Rendering",
   "rendererTarget": "Cpu",
   "rendererCards": {
-    "cpuParticle": { "name": "CPU Sprite Renderer", "displayNameKey": "Editor.Node.CpuParticleSpriteDraw" },
-    "directDraw": { "name": "Direct Sprite Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleSpriteDraw" }
+    "cpuParticle": { "name": "CPU Sprite Renderer", "displayNameKey": "Editor.Node.CpuParticleSpriteDraw", "targets": ["framebuffer", "renderTexture"] },
+    "directDraw": { "name": "Direct Sprite Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleSpriteDraw", "targets": ["framebuffer", "renderTexture"] }
   },
   "portType": "Float",
   "portCategory": "Parameter",

@@ -9,6 +9,9 @@
   "group": "GPU",
   "groupNameKey": "Gpu.Group",
   "rendererTarget": "Gpu",
+  "rendererCards": {
+    "gpuParticle": { "name": "GPU Sprite Renderer", "displayNameKey": "Gpu.SharedSpriteAdd", "targets": ["framebuffer", "renderTexture"] }
+  },
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [],

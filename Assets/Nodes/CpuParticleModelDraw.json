@@ -9,8 +9,8 @@
   "group": "Rendering",
   "rendererTarget": "Cpu",
   "rendererCards": {
-    "cpuParticle": { "name": "CPU Model Renderer", "displayNameKey": "Editor.Node.CpuParticleModelDraw" },
-    "directDraw": { "name": "Direct Model Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleModelDraw" }
+    "cpuParticle": { "name": "CPU Model Renderer", "displayNameKey": "Editor.Node.CpuParticleModelDraw", "targets": ["framebuffer", "renderTexture"] },
+    "directDraw": { "name": "Direct Model Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleModelDraw", "targets": ["framebuffer", "renderTexture"] }
   },
   "portType": "Float",
   "portCategory": "Parameter",

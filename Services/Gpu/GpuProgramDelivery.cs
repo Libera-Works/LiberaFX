@@ -32,6 +32,8 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
+    /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
+    public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
 }
 /// <summary>
 /// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
@@ -66,6 +68,8 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? DrawMatrixRowNodeIds { get; init; }
+    /// <summary>The Target this Ribbon Draw sits under (post-process.md §2.1).</summary>
+    public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
@@ -675,6 +679,7 @@ public static class GpuProgramDeliveryService
             var renderer = GpuRenderGraph.Renderer(child, f.Id) ?? throw new InvalidDataException(
                 $"GPU sprite step '{f.Id}' of node '{nodeId:D}' has no GPU Sprite Renderer with a Render Graph.");
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
+            var target = RenderTargets.Resolve(renderer);
             if (f.Resource is not null)
                 throw new InvalidDataException($"GPU render step '{f.Id}' of node '{nodeId:D}' must not reference a texture; connect a material instead (sprite-materials.md).");
             if (settings.Renderer == GpuSpriteRenderer.Model)
@@ -683,7 +688,8 @@ public static class GpuProgramDeliveryService
                 var scope = resources?.GetInstancePath(renderer.Id, []) ?? [];
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
                 {
-                    Model = WithMaterialPin(ParticleModelPayload.Create(renderer, resources, scope), drawMaterials)
+                    Model = WithMaterialPin(ParticleModelPayload.Create(renderer, resources, scope), drawMaterials),
+                    Target = target
                 };
             }
             if (settings.Renderer == GpuSpriteRenderer.Metaball)
@@ -709,7 +715,8 @@ public static class GpuProgramDeliveryService
                     drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
                     renderGraph)
                 {
-                    Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution)
+                    Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution),
+                    Target = target
                 };
             }
             var material = proceduralMaterial is not null ? SpriteMaterial.Procedural
@@ -724,7 +731,8 @@ public static class GpuProgramDeliveryService
                 drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
                 renderGraph)
             {
-                FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True
+                FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
+                Target = target
             };
         }).ToArray();
         if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite) ||

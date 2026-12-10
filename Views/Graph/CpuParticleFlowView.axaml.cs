@@ -13,6 +13,12 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     bool IsDraw = false, bool CanRemove = false, string RemoveText = "", bool IsTopology = false)
 {
     public bool CanActivate => Node is not null || IsTopology;
+    /// <summary>A Target card (post-process.md §1.2): the renderers after it draw into its buffer.</summary>
+    public bool IsTarget { get; init; }
+    /// <summary>The Target's render target slot; null for the Framebuffer.</summary>
+    public string? TargetSlot { get; init; }
+    public bool HasAction => !IsTarget;
+    public string AddRendererText { get; init; } = "";
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -117,39 +123,64 @@ public partial class CpuParticleFlowView : UserControl
         var first = direct ? 1 : 5;
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind) ||
             CpuParticleSchema.IsRibbonRenderer(item.Definition.Kind)).ToArray();
-        for (var i = 0; i < draws.Length; i++)
+        // Renderer cards under their Target cards (post-process.md §1.2): the Framebuffer first, then each Render
+        // Texture slot in use. A renderer's number stays its position among all renderers.
+        var number = draws.Select((draw, index) => (draw, index)).ToDictionary(item => item.draw, item => first + item.index);
+        foreach (var slot in RenderTargets.TargetOrder(draws.Select(draw => RenderTargets.Slot(draw.Parameters))))
         {
-            var draw = draws[i];
-            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind) && direct)
-            {
-                // A Direct Draw Ribbon card: the point list on its Points pin, placed by its Render Graph.
-                items.Add(new(draw, $"{first + i}. {draw.Name}", text.Get("DirectDraw.Ribbon.Detail"),
-                    text.Get("Cpu.RenderGraph.Open"), i > 0, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
-                    CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
-                continue;
-            }
-            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
-            {
-                // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
-                var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
-                items.Add(new(draw, $"{first + i}. {draw.Name}",
-                    string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
-                    text.Get("Particle.Ribbon.Select"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
-                    CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
-                continue;
-            }
-            var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
-                ? text.Get("Cpu.Flow.DrawDetail")
-                : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
-            items.Add(new(draw, $"{first + i}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), !direct || i > 0,
-                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
-                CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
+            items.Add(TargetStage(text, slot, !direct || items.Count > 0));
+            foreach (var draw in draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot))
+                items.Add(DrawStage(draw, number[draw]));
         }
 
         StageList.ItemsSource = items;
 
         CpuParticleFlowStage Stage(GraphNodeViewModel? node, string title, string detail, string action, bool hasPredecessor) =>
             new(node, title, detail, action, hasPredecessor, node is not null && ReferenceEquals(node, graph.SelectedNode));
+
+        CpuParticleFlowStage DrawStage(GraphNodeViewModel draw, int index)
+        {
+            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind) && direct)
+            {
+                // A Direct Draw Ribbon card: the point list on its Points pin, placed by its Render Graph.
+                return new(draw, $"{index}. {draw.Name}", text.Get("DirectDraw.Ribbon.Detail"),
+                    text.Get("Cpu.RenderGraph.Open"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
+            }
+            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
+            {
+                // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
+                var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
+                return new(draw, $"{index}. {draw.Name}",
+                    string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
+                    text.Get("Particle.Ribbon.Select"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
+            }
+            var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
+                ? text.Get("Cpu.Flow.DrawDetail")
+                : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
+            return new(draw, $"{index}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), true,
+                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
+        }
+    }
+
+    /// <summary>A Target card: its title and detail come from the target-card definition and the project's slot.</summary>
+    internal static CpuParticleFlowStage TargetStage(LocalizationService text, string? slot, bool hasPredecessor)
+    {
+        var card = RenderTargets.Card(RenderTargets.Kind(slot));
+        var label = string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
+        var definition = RenderTargets.FindSlot(slot);
+        var detail = slot is null ? text.Get("RenderTarget.Flow.FramebufferDetail")
+            : definition is null ? text.Get("RenderTarget.Flow.UnknownSlot", slot)
+            : text.Get("RenderTarget.Flow.SlotDetail", definition.Blend, RenderTargets.ChannelSummary(definition));
+        return new(null, slot is null ? text.Get("RenderTarget.Flow.Target", label) : text.Get("RenderTarget.Flow.TargetSlot", label, slot),
+            detail, "", hasPredecessor, false)
+        {
+            IsTarget = true,
+            TargetSlot = slot,
+            AddRendererText = text.Get("Cpu.Flow.AddRenderer")
+        };
     }
 
     private static (GraphWorkspaceViewModel? Graph, GraphNodeViewModel? Node) Owner(GraphWorkspaceViewModel overview)
@@ -220,15 +251,17 @@ public partial class CpuParticleFlowView : UserControl
     {
         if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
         var text = LocalizationService.Shared;
-        // Every renderer whose definition declares a card for this place (a CPU particle or a Direct Draw),
-        // named and labelled by that card: project-defined renderers appear the same way.
+        // + Add Renderer of one Target card: every renderer whose definition declares a card for this place (a CPU
+        // particle or a Direct Draw) that this Target can take, named and labelled by that card: project-defined
+        // renderers appear the same way.
+        var slot = (sender as Control)?.DataContext is CpuParticleFlowStage { IsTarget: true } target ? target.TargetSlot : null;
         var context = graph.IsDirectDrawOverview ? RendererCardContext.DirectDraw : RendererCardContext.CpuParticle;
         string Label(RendererCard card) => string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
-        var renderers = RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label);
+        var renderers = RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label, RenderTargets.Kind(slot));
         if (renderers.Count == 0) return;
         if (sender is not Button anchor)
         {
-            AddRenderer(graph, renderers[0], renderers[0].Card(context)!.Name);
+            AddRenderer(graph, renderers[0], renderers[0].Card(context)!.Name, slot);
             return;
         }
         var menu = new MenuFlyout();
@@ -236,20 +269,64 @@ public partial class CpuParticleFlowView : UserControl
         {
             var card = def.Card(context)!;
             var item = new MenuItem { Header = Label(card), Tag = def };
-            item.Click += (_, _) => AddRenderer(graph, def, card.Name);
+            item.Click += (_, _) => AddRenderer(graph, def, card.Name, slot);
             menu.Items.Add(item);
         }
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }
 
-    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null)
+    // + Add Target: a Render Texture target for one of the project's free slots, created with its first renderer
+    // (a Target exists while it holds a renderer; at most one per slot here).
+    private void OnAddTargetClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph || sender is not Button anchor) return;
+        var text = LocalizationService.Shared;
+        var context = graph.IsDirectDrawOverview ? RendererCardContext.DirectDraw : RendererCardContext.CpuParticle;
+        string Label(RendererCard card) => string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
+        var menu = BuildAddTargetMenu(graph.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
+                CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind)).Select(node => RenderTargets.Slot(node.Parameters)),
+            RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label, RenderTargets.RenderTexture),
+            def => Label(def.Card(context)!), (def, slot) => AddRenderer(graph, def, def.Card(context)!.Name, slot));
+        anchor.Flyout = menu;
+        menu.ShowAt(anchor);
+    }
+
+    /// <summary>+ Add Target's menu: Render Texture ▸ each free slot ▸ the renderers a Render Texture target takes.</summary>
+    internal static MenuFlyout BuildAddTargetMenu(IEnumerable<string?> slotsInUse, IReadOnlyList<GraphNodeDefinition> renderers,
+        Func<GraphNodeDefinition, string> label, Action<GraphNodeDefinition, string> add)
+    {
+        var text = LocalizationService.Shared;
+        var card = RenderTargets.Card(RenderTargets.RenderTexture);
+        var cardLabel = string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
+        var menu = new MenuFlyout();
+        var free = RenderTargets.FreeSlots(slotsInUse);
+        foreach (var slot in free)
+        {
+            var slotItem = new MenuItem { Header = text.Get("RenderTarget.Flow.AddTargetRenderer", cardLabel, slot.Name), Tag = slot.Name };
+            foreach (var def in renderers)
+            {
+                var item = new MenuItem { Header = label(def), Tag = def };
+                var name = slot.Name;
+                item.Click += (_, _) => add(def, name);
+                slotItem.Items.Add(item);
+            }
+            slotItem.IsEnabled = renderers.Count > 0;
+            menu.Items.Add(slotItem);
+        }
+        if (free.Count == 0) menu.Items.Add(new MenuItem { Header = text.Get("RenderTarget.Flow.NoFreeSlot"), IsEnabled = false });
+        return menu;
+    }
+
+    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null, string? slot = null)
     {
         var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind) || CpuParticleSchema.IsRibbonRenderer(n.Definition.Kind));
         graph.RunAuthoringAction(() =>
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
             if (!string.IsNullOrEmpty(customName)) node.Name = customName;
+            if (!string.IsNullOrEmpty(slot))
+                graph.SetParameter(node, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
             // A Ribbon takes its points (and in a Direct Draw nothing else) from pins, not Material inputs.
             if (!CpuParticleSchema.IsRibbonRenderer(drawDef.Kind)) WireRendererInputs(graph, node);
             graph.SelectNode(node);

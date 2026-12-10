@@ -342,6 +342,24 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="RenderTargetsTab" Header="{DynamicResource Text.RenderTarget.Settings.Title}">
+                <ScrollViewer>
+                <StackPanel Margin="10" Spacing="10">
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.RenderTarget.Settings.Title}" />
+                    <TextBlock Text="{DynamicResource Text.RenderTarget.Settings.Help}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RenderTargetsProject" Classes="editor-label" />
+                    <StackPanel x:Name="RenderTargetRows" Spacing="8" />
+                    <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="AddRenderTargetButton" Content="{DynamicResource Text.RenderTarget.Settings.Add}" Click="OnAddRenderTargetClick" />
+                            <Button Content="{DynamicResource Text.RenderTarget.Settings.Defaults}" Click="OnDefaultRenderTargetsClick" />
+                            <Button x:Name="SaveRenderTargetsButton" Content="{DynamicResource Text.RenderTarget.Settings.Save}" Click="OnSaveRenderTargetsClick" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         <TabItem Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Extensions.Plugins}" />
                 <TabItem Classes="settings-child" Header="{DynamicResource Text.Editor.Inspectors}">
                 <ScrollViewer>

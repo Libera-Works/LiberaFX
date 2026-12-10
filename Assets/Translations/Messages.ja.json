@@ -78,6 +78,8 @@
   "Messages.ProjectMissing": "選択したプロジェクトは存在しません。",
   "Messages.UniqueProjectNames": "プロジェクト名は重複できません。",
   "Messages.TeamProjectSaved": "プロジェクトを保存しました: {0}。",
+  "Messages.RenderTargetsSaved": "{0} のレンダーターゲットのスロットを保存しました。",
+  "Messages.RenderTargetsInvalid": "レンダーターゲットのスロットを保存できません: {0}",
   "Messages.ProjectRequired": "少なくとも 1 つのプロジェクトが必要です。",
   "Messages.ProfilesNeedRepair": "チームプロファイルを読み込めませんでした。保存する前に設定ファイルを復元または修復してください。",
   "Messages.SaveProfilesFailed": "チームプロファイルを保存できませんでした: {0}",

@@ -54,6 +54,7 @@
     <Compile Include="..\..\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />
     <Compile Include="..\..\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
     <Compile Include="..\..\Models\Graph\RendererCards.cs" Link="Models\RendererCards.cs" />
+    <Compile Include="..\..\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
     <Compile Include="..\..\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
@@ -111,6 +112,7 @@
     <Compile Include="..\..\Services\Assets\GroupCompilationResolver.cs" Link="Services\GroupCompilationResolver.cs" />
     <Compile Include="..\..\Services\Compilation\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
+    <Compile Include="..\..\Services\Compilation\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.cs" Link="Services\SpawnableGroupPackageBinary.cs" />
     <Compile Include="..\..\Services\Compilation\EffectBinary.cs" Link="Services\EffectBinary.cs" />
     <Compile Include="..\..\Services\Compilation\SignalTimelineLowering.cs" Link="Services\SignalTimelineLowering.cs" />
@@ -140,6 +142,7 @@
     <EmbeddedResource Include="..\..\Assets\Nodes\*.json" LogicalName="LiberaFx.Assets.Nodes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Enums\*.json" LogicalName="LiberaFx.Assets.Enums.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Assets\RenderTargets\*.json" LogicalName="LiberaFx.Assets.RenderTargets.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
     <None Include="..\..\Assets\Nodes\*.json" Link="Assets\Nodes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

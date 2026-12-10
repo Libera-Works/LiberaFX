@@ -227,6 +227,7 @@ public partial class SettingsWindow : Window
             ProjectNameBox.Text = model.TeamProfiles.Active.Name;
             GroupDirectoryBox.Text = model.TeamProfiles.Active.GroupDirectory;
             NodeDirectoryBox.Text = model.TeamProfiles.Active.NodeDirectory;
+            LoadRenderTargets(model.TeamProfiles.Active);
         }
     }
 

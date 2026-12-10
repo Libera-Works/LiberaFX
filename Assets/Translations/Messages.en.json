@@ -78,6 +78,8 @@
   "Messages.ProjectMissing": "The selected project no longer exists.",
   "Messages.UniqueProjectNames": "Project names must be unique.",
   "Messages.TeamProjectSaved": "Saved project: {0}.",
+  "Messages.RenderTargetsSaved": "Saved the render target slots of {0}.",
+  "Messages.RenderTargetsInvalid": "Render target slots not saved: {0}",
   "Messages.ProjectRequired": "At least one project is required.",
   "Messages.ProfilesNeedRepair": "Team profiles could not be loaded. Restore or repair the settings file before saving.",
   "Messages.SaveProfilesFailed": "Could not save team profiles: {0}",

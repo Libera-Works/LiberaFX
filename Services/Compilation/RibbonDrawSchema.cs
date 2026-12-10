@@ -409,7 +409,8 @@ public static class RibbonDrawSchema
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
             proceduralTexture, proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
-            billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds };
+            billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
+            target = RenderTargets.Resolve(node) };
     }
 
     /// <summary>
@@ -469,6 +470,7 @@ public static class RibbonDrawSchema
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
             Custom = route.GpuProgram,
+            Target = RenderTargets.Resolve(node),
             // #92: the Ribbon Draw's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null

@@ -348,17 +348,20 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         Edit(edits[0], edits.Skip(1).ToArray());
         return ids.Values.ToArray();
     }
-    public void AddFlow(FlowKind kind, GpuSpriteRenderer? spriteRenderer = null)
+    /// <summary>Adds a flow step and returns its id.</summary>
+    public string AddFlow(FlowKind kind, GpuSpriteRenderer? spriteRenderer = null)
     {
         var kernel = kind is FlowKind.Spawn or FlowKind.Update
             ? State.Program.Kernels.FirstOrDefault(k => k.Stage.ToString() == kind.ToString()) : null;
+        var id = "pass_" + Guid.NewGuid().ToString("N");
         Edit(new()
         {
             Action = "flow-add",
             // Render steps have no texture of their own: textures come only through the material.
-            Flow = new() { Id = "pass_" + Guid.NewGuid().ToString("N"), Kind = kind, Kernel = kernel?.Id },
+            Flow = new() { Id = id, Kind = kind, Kernel = kernel?.Id },
             SpriteRenderer = spriteRenderer
         });
+        return id;
     }
     public bool TryCompile(out CompiledGpuProgram? compiled)
     {

@@ -46,6 +46,9 @@ public partial class GpuWorkspaceView : UserControl
             owner is { IsLocked: false } && !owner.IsParameterLocked(GpuParticleEditorService.ParameterId) &&
             !owner.IsParameterLocked(ParticleTopology.ParameterId);
         var topologyShown = false;
+        // Renderer cards go under their Target cards after the simulation steps (post-process.md §1.2).
+        var particleChild = owner?.ChildGraph;
+        var rendererCards = new List<(string? Slot, Control Card)>();
         for (var i = 0; i < map.Steps.Count; i++)
         {
             var step = map.Steps[i];
@@ -98,7 +101,7 @@ public partial class GpuWorkspaceView : UserControl
                 topologyCard.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
                 FlowPanel.Children.Add(topologyCard);
             }
-            if (i != 0)
+            if (i != 0 && flow.Kind != FlowKind.RenderSprite)
                 FlowPanel.Children.Add(new TextBlock
                 {
                     Text = "↓",
@@ -237,42 +240,43 @@ public partial class GpuWorkspaceView : UserControl
                     e.Handled = true;
                 }
             };
-            FlowPanel.Children.Add(border);
+            if (flow.Kind == FlowKind.RenderSprite)
+                rendererCards.Add((RenderTargets.Slot(GpuRenderGraph.Renderer(particleChild, flow.Id)?.Parameters), border));
+            else
+                FlowPanel.Children.Add(border);
         }
 
-        AddRibbonCards(vm, canEditShared, vm.State.Program.Flow.Count + 1);
-        if (canEditShared)
+        rendererCards.AddRange(RibbonCards(vm, canEditShared, vm.State.Program.Flow.Count + 1));
+        foreach (var slot in vm.State.IsFluid ? [] : RenderTargets.TargetOrder(rendererCards.Select(item => item.Slot)))
         {
-            var addRendererFlyout = new MenuFlyout();
-            var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
-            spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite));
-            addRendererFlyout.Items.Add(spriteItem);
-            // Same renderers as CPU: Sprite, Model and Ribbon (a ◆ topology, picked in the Inspector).
-            var ribbonCard = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle);
-            var ribbonItem = new MenuItem { Header = resourceText.Get(ribbonCard?.DisplayNameKey ?? "Particle.Ribbon.Gpu") };
-            ribbonItem.Click += (_, _) => Run(() => AddRibbon(vm));
-            // Model: an engine model at each particle, drawn with engine instancing and the model's own materials.
-            var modelCard = GraphNodeDefinition.Find(GpuRenderGraph.ModelRendererKind)?.Card(RendererCardContext.GpuParticle);
-            var modelItem = new MenuItem { Header = resourceText.Get(modelCard?.DisplayNameKey ?? "RenderGraph.Node.GpuModel") };
-            modelItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Model));
-            addRendererFlyout.Items.Add(modelItem);
-            var metaballCard = GraphNodeDefinition.Find(GpuRenderGraph.MetaballRendererKind)?.Card(RendererCardContext.GpuParticle);
-            var metaballItem = new MenuItem { Header = resourceText.Get(metaballCard?.DisplayNameKey ?? "RenderGraph.Node.GpuMetaball") };
-            metaballItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Metaball));
-            addRendererFlyout.Items.Add(metaballItem);
-            addRendererFlyout.Items.Add(ribbonItem);
-            if (addRendererFlyout.Items.Count > 0)
+            AddTargetCard(vm, slot, canEditShared);
+            foreach (var card in rendererCards.Where(item => item.Slot == slot).Select(item => item.Card))
             {
-                var addRendererButton = new Button
+                FlowPanel.Children.Add(new TextBlock
                 {
-                    Content = resourceText.Get("Cpu.Flow.AddRenderer"),
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-                    Flyout = addRendererFlyout
-                };
-                FlowPanel.Children.Add(addRendererButton);
+                    Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
+                });
+                FlowPanel.Children.Add(card);
             }
         }
-
+        if (canEditShared && !vm.State.IsFluid)
+        {
+            var addTarget = new Button
+            {
+                Name = "AddTargetButton",
+                Content = resourceText.Get("RenderTarget.Flow.AddTarget"),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+            };
+            addTarget.Click += (_, _) =>
+            {
+                var menu = LiberaFx.Views.Graph.CpuParticleFlowView.BuildAddTargetMenu(rendererCards.Select(item => item.Slot),
+                    OfferedRenderers(RenderTargets.RenderTexture), RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)));
+                addTarget.Flyout = menu;
+                menu.ShowAt(addTarget);
+            };
+            FlowPanel.Children.Add(addTarget);
+        }
         if (map.Diagnostics.Count > 0)
         {
             FlowPanel.Children.Add(new TextBlock
@@ -299,12 +303,13 @@ public partial class GpuWorkspaceView : UserControl
     private static LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel ParticleGraph(GpuWorkspaceViewModel vm) =>
         vm.Graph.Document.WorkspaceAtPath([.. vm.Graph.GraphPath, vm.ContainerId]);
 
-    private void AddRibbon(GpuWorkspaceViewModel vm)
+    private void AddRibbon(GpuWorkspaceViewModel vm, string? slot = null)
     {
         var graph = ParticleGraph(vm);
         var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
         var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
         ribbon.Name = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle)?.Name ?? ribbon.Name;
+        if (slot is not null) graph.SetParameter(ribbon, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
         InspectRibbon(vm, ribbon.Id);
         BuildFlow();
     }
@@ -325,20 +330,16 @@ public partial class GpuWorkspaceView : UserControl
     }
 
     // One card per Ribbon renderer: the ◆ topology it draws (none until the user picks one in the Inspector).
-    private void AddRibbonCards(GpuWorkspaceViewModel vm, bool canEdit, int firstNumber)
+    private List<(string? Slot, Control Card)> RibbonCards(GpuWorkspaceViewModel vm, bool canEdit, int firstNumber)
     {
         var text = LocalizationService.Shared;
+        var cards = new List<(string? Slot, Control Card)>();
         var ribbons = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.ChildGraph?.Nodes
             .Where(node => CpuParticleSchema.IsRibbonRenderer(node.Kind)).ToArray() ?? [];
         for (var i = 0; i < ribbons.Length; i++)
         {
             var ribbon = ribbons[i];
             var name = TopologyLayer.Text(ribbon, TopologyLayer.DrawParameter);
-            FlowPanel.Children.Add(new TextBlock
-            {
-                Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-            });
             var panel = new StackPanel { Spacing = 6 };
             panel.Children.Add(new TextBlock { Text = $"{firstNumber + i}. {ribbon.Name}", FontWeight = FontWeight.SemiBold });
             panel.Children.Add(new TextBlock
@@ -369,8 +370,84 @@ public partial class GpuWorkspaceView : UserControl
                 Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray
             };
             border.PointerPressed += (_, e) => { InspectRibbon(vm, id); e.Handled = true; };
-            FlowPanel.Children.Add(border);
+            cards.Add((RenderTargets.Slot(ribbon), border));
         }
+        return cards;
+    }
+
+    // A Target card (post-process.md §1.2) and its + Add Renderer: only the GPU renderers this Target can take.
+    private void AddTargetCard(GpuWorkspaceViewModel vm, string? slot, bool canEdit)
+    {
+        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, true);
+        FlowPanel.Children.Add(new TextBlock
+        {
+            Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
+        });
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(new TextBlock { Text = stage.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = stage.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+        if (canEdit)
+        {
+            var add = new Button
+            {
+                Name = slot is null ? "AddRendererFramebuffer" : "AddRenderer_" + slot,
+                Content = stage.AddRendererText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+            };
+            add.Click += (_, _) =>
+            {
+                var menu = new MenuFlyout();
+                foreach (var def in OfferedRenderers(RenderTargets.Kind(slot)))
+                {
+                    var item = new MenuItem { Header = RendererLabel(def), Tag = def };
+                    item.Click += (_, _) => Run(() => AddRenderer(vm, def, slot));
+                    menu.Items.Add(item);
+                }
+                add.Flyout = menu;
+                menu.ShowAt(add);
+            };
+            panel.Children.Add(add);
+        }
+        FlowPanel.Children.Add(new Border
+        {
+            Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"),
+            Tag = stage
+        });
+    }
+
+    // The GPU renderers a Target can take, from their gpuParticle cards (#121): Sprite, Model, Metaball, Ribbon.
+    internal static IReadOnlyList<GraphNodeDefinition> OfferedRenderers(string targetKind) =>
+        RendererCardContext.Offered(GraphNodeDefinition.All, RendererCardContext.GpuParticle, RendererCardLabel, targetKind)
+            .Where(def => def.Kind == TopologyLayer.DrawKind || GpuRendererOf(def) is not null).ToArray();
+
+    private static string RendererCardLabel(RendererCard card) =>
+        string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : LocalizationService.Shared.Get(card.DisplayNameKey);
+
+    private static string RendererLabel(GraphNodeDefinition def) => RendererCardLabel(def.Card(RendererCardContext.GpuParticle)!);
+
+    private static GpuSpriteRenderer? GpuRendererOf(GraphNodeDefinition def) =>
+        def.Kind == GpuRenderGraph.SpriteRendererKind ? GpuSpriteRenderer.Sprite
+        : def.Kind == GpuRenderGraph.ModelRendererKind ? GpuSpriteRenderer.Model
+        : def.Kind == GpuRenderGraph.MetaballRendererKind ? GpuSpriteRenderer.Metaball : null;
+
+    /// <summary>Adds a GPU renderer under a Target: a render step (Sprite / Model / Metaball) or a Ribbon Draw.</summary>
+    internal void AddRenderer(GpuWorkspaceViewModel vm, GraphNodeDefinition def, string? slot)
+    {
+        if (def.Kind == TopologyLayer.DrawKind)
+        {
+            AddRibbon(vm, slot);
+            return;
+        }
+        var flowId = vm.AddFlow(FlowKind.RenderSprite, GpuRendererOf(def));
+        if (slot is null) return;
+        var graph = ParticleGraph(vm);
+        if (graph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
+                node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value &&
+                value.ToString() == flowId) is { } renderer)
+            graph.SetParameter(renderer, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+        BuildFlow();
     }
 
     private void AddTopologyDraftNotice(GpuWorkspaceViewModel vm)

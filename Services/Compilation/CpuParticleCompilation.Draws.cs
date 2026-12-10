@@ -89,6 +89,7 @@ public static partial class CpuParticleCompilation
                     isoLevel, voxelSize, maxGridResolution)
                 {
                     RendererId = draw.Id,
+                    Target = RenderTargets.Resolve(draw),
                     MaterialNodeId = metaballMaterial.Engine?.Id,
                     ProceduralMaterial = metaballMaterial.Procedural,
                     Materials = metaballMaterial.Materials.Length > 0 ? metaballMaterial.Materials : null,
@@ -122,6 +123,7 @@ public static partial class CpuParticleCompilation
                     Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows, payload)
                 {
                     RendererId = draw.Id,
+                    Target = RenderTargets.Resolve(draw),
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
@@ -164,6 +166,7 @@ public static partial class CpuParticleCompilation
             {
                 FrameBlend = frameBlend,
                 RendererId = draw.Id,
+                Target = RenderTargets.Resolve(draw),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
             };
         })).ToArray();
@@ -176,6 +179,8 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
         [property: JsonPropertyName("model")] object Model)
     {
+        /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -197,6 +202,8 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("voxelSize")] double VoxelSize,
         [property: JsonPropertyName("maxGridResolution")] int MaxGridResolution)
     {
+        /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -311,6 +318,8 @@ public static partial class CpuParticleCompilation
     {
         /// <summary>Crossfade between frames (the flipbook blend channel follows the fractional frame).</summary>
         [JsonPropertyName("frameBlend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FrameBlend { get; init; }
+        /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }

@@ -56,7 +56,12 @@
                                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
                                                 Margin="0,0,8,6"
                                                 AutomationProperties.Name="{Binding Title}"
+                                                IsVisible="{Binding HasAction}"
                                                 IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
+                                        <Button Content="{Binding AddRendererText}"
+                                                Margin="0,0,8,6"
+                                                IsVisible="{Binding IsTarget}"
+                                                Click="OnAddRendererClick" />
                                         <Button Content="{Binding RemoveText}"
                                                 Margin="0,0,8,6"
                                                 IsVisible="{Binding CanRemove}"
@@ -68,9 +73,9 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Content="{DynamicResource Text.Cpu.Flow.AddRenderer}"
+            <Button x:Name="AddTargetButton" Content="{DynamicResource Text.RenderTarget.Flow.AddTarget}"
                     IsEnabled="{Binding !IsReadOnly}"
-                    Click="OnAddRendererClick"
+                    Click="OnAddTargetClick"
                     HorizontalAlignment="Left" />
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
                        TextWrapping="Wrap" />

@@ -1,0 +1,34 @@
+{
+  "targets": [
+    {
+      "kind": "framebuffer",
+      "name": "Framebuffer",
+      "displayNameKey": "RenderTarget.Card.Framebuffer",
+      "removable": false,
+      "picksSlot": false
+    },
+    {
+      "kind": "renderTexture",
+      "name": "Render Texture",
+      "displayNameKey": "RenderTarget.Card.RenderTexture",
+      "removable": true,
+      "picksSlot": true
+    }
+  ],
+  "consumers": [ "builtin:distortion-composite" ],
+  "defaultSlots": [
+    {
+      "name": "Distortion",
+      "channels": [
+        { "label": "U offset", "range": "signed" },
+        { "label": "V offset", "range": "signed" },
+        { "label": "", "range": "unit" },
+        { "label": "", "range": "unit" }
+      ],
+      "blend": "Add",
+      "clear": [ 0, 0, 0, 0 ],
+      "depthTest": true,
+      "consumer": "builtin:distortion-composite"
+    }
+  ]
+}

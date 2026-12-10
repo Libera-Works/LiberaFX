@@ -1,9 +1,18 @@
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Settings;
 
-public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "");
+/// <summary>
+/// A team project. RenderTargetSlots is the project's render target slot list (post-process.md §1.3); null is the
+/// default list (Distortion).
+/// </summary>
+public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "",
+    IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null)
+{
+    public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => RenderTargetSlots ?? RenderTargets.DefaultSlots;
+}
 
 public sealed class TeamProfilesService : ObservableObject
 {
@@ -26,6 +35,7 @@ public sealed class TeamProfilesService : ObservableObject
         var fallback = new TeamProfile(Guid.NewGuid(), LocalizationService.Shared.Get("Messages.DefaultProject"), string.Empty);
         _profiles = [fallback];
         _active = fallback;
+        ApplyRenderTargets();
         try
         {
             if (!File.Exists(_path)) return;
@@ -38,6 +48,7 @@ public sealed class TeamProfilesService : ObservableObject
                 throw new InvalidDataException("Invalid team profiles.");
             _profiles = file.Profiles.AsReadOnly();
             _active = active;
+            ApplyRenderTargets();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
         {
@@ -76,11 +87,32 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.UniqueProjectNames");
             return false;
         }
-        var profile = new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory);
+        var profile = new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory,
+            Profiles.FirstOrDefault(item => item.Id == id)?.RenderTargetSlots);
         var profiles = id is null
             ? Profiles.Append(profile).ToArray()
             : Profiles.Select(item => item.Id == id ? profile : item).ToArray();
         return Commit(profiles, profile, "Messages.TeamProjectSaved", profile.Name);
+    }
+
+    /// <summary>Replaces a project's render target slot list (at most 8 slots; see RenderTargets.Validate).</summary>
+    public bool SaveRenderTargets(Guid id, IReadOnlyList<RenderTargetSlot> slots)
+    {
+        try { RenderTargets.Validate(slots); }
+        catch (InvalidDataException ex)
+        {
+            SetStatus("Messages.RenderTargetsInvalid", ex.Message);
+            return false;
+        }
+        var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
+        if (existing is null)
+        {
+            SetStatus("Messages.ProjectMissing");
+            return false;
+        }
+        var profile = existing with { RenderTargetSlots = slots.ToArray() };
+        var profiles = Profiles.Select(item => item.Id == id ? profile : item).ToArray();
+        return Commit(profiles, Active.Id == id ? profile : Active, "Messages.RenderTargetsSaved", profile.Name);
     }
 
     public bool Remove(Guid id)
@@ -115,6 +147,7 @@ public sealed class TeamProfilesService : ObservableObject
             temporary = null;
             _profiles = Array.AsReadOnly(profiles.ToArray());
             _active = active;
+            ApplyRenderTargets();
             OnPropertyChanged(nameof(Profiles));
             OnPropertyChanged(nameof(Active));
             SetStatus(statusKey, statusArgs);
@@ -136,7 +169,10 @@ public sealed class TeamProfilesService : ObservableObject
         }
     }
 
-    private void SetStatus(string key, params object?[] args)
+    // The compiler and the Target cards read the active project's slot list.
+    private void ApplyRenderTargets() => RenderTargets.Current = Active.EffectiveRenderTargetSlots;
+
+        private void SetStatus(string key, params object?[] args)
     {
         _statusKey = key;
         _statusArgs = args;
@@ -146,7 +182,19 @@ public sealed class TeamProfilesService : ObservableObject
     private static bool IsValid(TeamProfile? profile) =>
         profile is not null && profile.Id != Guid.Empty && !string.IsNullOrWhiteSpace(profile.Name) &&
         profile.Name.Length <= 100 && profile.GroupDirectory is { Length: <= 4096 } directory &&
-        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory);
+        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory) &&
+        ValidSlots(profile.RenderTargetSlots);
+
+    private static bool ValidSlots(IReadOnlyList<RenderTargetSlot>? slots)
+    {
+        if (slots is null) return true;
+        try
+        {
+            RenderTargets.Validate(slots);
+            return true;
+        }
+        catch (InvalidDataException) { return false; }
+    }
 
     private static bool IsValidDirectory(string? directory) =>
         directory is { Length: <= 4096 } && (directory.Length == 0 || Path.IsPathFullyQualified(directory));

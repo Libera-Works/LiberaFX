@@ -837,7 +837,20 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Only renderer definitions declare renderer cards.");
             if (!RendererCardContext.All.Contains(context) || card is null || string.IsNullOrWhiteSpace(card.Name))
                 throw new InvalidDataException($"Renderer card '{context}' needs a known context ({string.Join(", ", RendererCardContext.All)}) and a name.");
-            cards.Add(context, new RendererCard(card.Name, card.DisplayNameKey));
+            var targets = card.Targets ?? [RenderTargets.Framebuffer];
+            if (targets.Count == 0 || targets.Distinct(StringComparer.Ordinal).Count() != targets.Count ||
+                targets.Any(target => target is not (RenderTargets.Framebuffer or RenderTargets.RenderTexture)))
+                throw new InvalidDataException($"Renderer card '{context}' targets must be distinct and among framebuffer, renderTexture.");
+            cards.Add(context, new RendererCard(card.Name, card.DisplayNameKey) { Targets = targets.AsReadOnly() });
+        }
+        // Every renderer card sits under one Target (post-process.md §1.2): its hidden renderTarget parameter
+        // ("" = Framebuffer, else a render target slot name). Project renderers get it the same way.
+        if (cards.Count > 0)
+        {
+            if (parameters.Any(parameter => parameter.Id == RenderTargets.ParameterId))
+                throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{RenderTargets.ParameterId}'.");
+            parameters.Add(new NodeParameterDefinition(RenderTargets.ParameterId, "Render target", "string",
+                JsonSerializer.SerializeToElement("")) { Hidden = true });
         }
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
@@ -905,6 +918,7 @@ public sealed record GraphNodeDefinition(
     {
         public string? Name { get; set; }
         public string? DisplayNameKey { get; set; }
+        public List<string>? Targets { get; set; }
     }
 
     private sealed class DynamicPinFile
