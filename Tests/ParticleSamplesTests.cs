@@ -40,6 +40,7 @@ internal static class ParticleSamplesTests
             {
                 throw new InvalidOperationException("HitFlash must lower its Post Process Screen to the two PostProcess Game I/O ports.");
             }
+            if (name is "DistortionShockwave" or "DistortionTrailFade") RenderTargetSample(name, package);
             if (name == "Fireworks" && (package.Templates.Count != 2 || package.DestroyRoutes.Count != 1 ||
                 package.Templates.Any(template => template.CpuPrograms.Length == 0)))
                 throw new InvalidOperationException("Fireworks must execute a launch-to-burst CPU particle lifecycle.");
@@ -151,5 +152,26 @@ internal static class ParticleSamplesTests
             GraphValidator.ValidateDocument(graph);
             _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         }
+    }
+
+    // #132 render target samples: every renderer draws into the Distortion slot with a Procedural Material (the ring,
+    // the fade factor); the trail's fade quad draws first in the slot with Slot blend Multiply, the trail after it.
+    private static void RenderTargetSample(string name, SpawnableGroupPackage package)
+    {
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        var draws = render.RootElement.GetProperty("cpuParticles").EnumerateArray()
+            .OrderBy(draw => draw.GetProperty("target").GetProperty("order").GetInt32()).ToArray();
+        if (draws.Length != (name == "DistortionTrailFade" ? 2 : 1) ||
+            draws.Any(draw => draw.GetProperty("target").GetProperty("kind").GetString() != "renderTexture" ||
+                draw.GetProperty("target").GetProperty("slot").GetString() != ParticleSamples.DistortionSlot ||
+                draw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty) ||
+            !render.RootElement.GetProperty(RenderTargetCompilation.SlotsProperty).EnumerateArray()
+                .Select(slot => slot.GetString()).SequenceEqual([ParticleSamples.DistortionSlot]))
+            throw new InvalidOperationException(name + " must draw only into the Distortion slot with Procedural Materials.");
+        if (name != "DistortionTrailFade") return;
+        if (!draws[0].GetProperty("target").TryGetProperty("blend", out var blend) || blend.GetString() != "Multiply" ||
+            draws[1].GetProperty("target").TryGetProperty("blend", out _) ||
+            draws[0].GetProperty("target").GetProperty("order").GetInt32() == draws[1].GetProperty("target").GetProperty("order").GetInt32())
+            throw new InvalidOperationException("DistortionTrailFade must draw its Multiply fade quad first in the slot, then the trail with the slot's blend.");
     }
 }

@@ -45,13 +45,23 @@ CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが T
   **スロットのブレンド** は、既定では **スロットの設定** で、Add・Max・Alpha・Multiply も選べます。
   フレームバッファーの下では無効になり、レンダラー自身のブレンドが使われます。
 
-## スロットを時間で薄くする
+## スロットを時間で薄くする {#fade-a-slot-over-time}
 
 毎フレームクリアするスロットには、そのフレームに描いたものしか残りません。消えていく残像を残すには、
 スロットの **クリア** を **InUse** にし、ビューを覆う四角形を **スロットのブレンド：Multiply** で最初に描きます。
 そのマテリアルは係数 `exp(−rate × Δt)` を出します。係数は Effect Graph で Delta Time から計算し、
 Material ピンから渡すので、薄くなる速さはフレームレートに左右されません。
 乗算済みの色なら全チャンネルに、そうでなければアルファだけに係数を入れます。
+
+[DistortionTrailFade サンプル](#samples)は、この手順を Distortion スロットで組んだものです。
+フェード用の四角形は Direct Draw で、Render Graph でスプライトをカメラのニアプレーンのすぐ先
+（Render View の Forward × ニア距離の 2 倍）に置き、ビューを覆う大きさにしています。
+また、残像の強さをフレームレートに左右されないようにする方法も示しています。毎フレームスロットに描くものは、
+値に `1 − 係数` を掛けて足します。
+
+**クリア** はエフェクトではなくスロットの設定です。スロットが InUse の間は、そこに描くすべてのエフェクトの
+古い中身も残ります。フェード用の四角形がないと、Add で描いたものがフレームごとに積み重なります。
+薄くしたいエフェクトには専用のスロットを使うか、スロットを使う間は必ずフェード用の四角形を描いてください。
 
 ## 衝撃波の歪みを作る
 
@@ -70,6 +80,23 @@ Material ピンから渡すので、薄くなる速さはフレームレート�
 
 GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Renderer**）でも同じ手順です。
 スプライト 1 枚とリングのマテリアルを持つ Direct Draw は、Draw Matrix の位置に置く 1 つの衝撃波になります。
+
+## サンプル {#samples}
+
+`Assets/Samples` の 2 つのサンプルが、既定の Distortion スロットに描きます。**File → Open** で開くか、
+AI クライアントにスタイル名を指定して `libera_create_particle_sample` を頼んでください。
+
+| サンプル | 内容 |
+| --- | --- |
+| `DistortionShockwave.lfxproj` | CPU Particle が 2 秒ごとに四角形を 1 つ出し、**レンダーテクスチャー: Distortion** の下でディストーションリングのマテリアルで描きます。Render Graph で、1.2 秒の寿命の間に四角形を 0.5 m から 6.5 m に広げ、色のアルファを 1 から 0 に下げるので、リングは広がりながら消えます。 |
+| `DistortionTrailFade.lfxproj` | Direct Draw の四角形がオーナーのまわりを回り、毎フレームリングをスロットに描きます。もう 1 つの Direct Draw **Fade quad** はビューを覆い、**スロットのブレンド：Multiply** でスロットの最初に描きます。その Procedural Material は、Delta Time からマテリアルのピンに渡した `exp(−1.5 × Δt)` を R・G・B・A に出します。残像のリングの強度（Strength）ピンには `0.05 × (1 − 係数)` を渡します。 |
+
+残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
+スロットを変えられないので、自分で設定してください。エディターでは **Settings** ▸ **Render Targets**、
+エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `SetSlotDefinitions`、
+Godot の `set_slot_definitions`）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
+既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
+InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ## Render Texture の下でのマテリアル出力
 

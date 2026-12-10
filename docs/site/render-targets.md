@@ -60,6 +60,18 @@ view first, with **Slot blend: Multiply**. Its material outputs the factor
 a Material pin, so the fade does not depend on the frame rate. Put the factor
 in every channel for premultiplied colour, or in alpha only.
 
+The [DistortionTrailFade sample](#samples) is this recipe on the Distortion
+slot. Its fade quad is a Direct Draw whose Render Graph puts the sprite just
+past the camera's near plane (Render View: Forward × twice the near distance)
+and makes it large enough to cover the view. It also shows how to keep the
+trail's strength independent of the frame rate: what draws into the slot
+every frame adds its value times `1 − factor`.
+
+**Clear** belongs to the slot, not to the effect: while the slot is InUse,
+every effect that draws into it keeps its old content too. Without a fade
+quad, Add draws pile up frame after frame. Keep fading effects in a slot of
+their own, or make sure a fade quad draws whenever the slot is in use.
+
 ## Make a shock-wave distortion
 
 1. Open **Add Node** and add **Distortion Ring (built-in)**
@@ -81,6 +93,26 @@ R and G; B and A are 0.
 The same steps work under a GPU Particle (**GPU Sprite Renderer**) and a
 Direct Draw (**Direct Sprite Renderer**). A Direct Draw with one sprite and the
 ring material is a single shock wave placed by its Draw Matrix.
+
+## Samples
+
+Two bundled samples in `Assets/Samples` draw into the default Distortion slot.
+Open them with **File → Open**, or ask an AI client for
+`libera_create_particle_sample` with the style name.
+
+| Sample | What it shows |
+| --- | --- |
+| `DistortionShockwave.lfxproj` | A CPU Particle spawns one quad every two seconds under **Render Texture: Distortion**, with the Distortion Ring material. Its Render Graph grows the quad from 0.5 m to 6.5 m and lowers the colour's alpha from 1 to 0 over the 1.2 s life, so the ring widens and fades. |
+| `DistortionTrailFade.lfxproj` | A Direct Draw quad orbits the owner and draws the ring into the slot every frame. A second Direct Draw, **Fade quad**, covers the view and draws first in the slot with **Slot blend: Multiply**; its Procedural Material outputs `exp(−1.5 × Δt)` in R, G, B and A, from Delta Time through the material's pins. The trail's Strength pin gets `0.05 × (1 − factor)`. |
+
+The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
+cannot change the project's slots, so do it yourself: in the editor
+**Settings** ▸ **Render Targets**, and in the engine the slot list it reads
+(Unreal **Slot Definitions**, Unity `SetSlotDefinitions`, Godot
+`set_slot_definitions`), with `"clearMode": "InUse"` on the Distortion slot.
+With the default **EveryFrame**, the slot is cleared every frame and only a
+faint haze follows the quad. See the warning about InUse
+[above](#fade-a-slot-over-time).
 
 ## Material output under a Render Texture
 

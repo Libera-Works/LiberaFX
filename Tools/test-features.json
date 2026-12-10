@@ -2721,6 +2721,7 @@
       "summary": "Built-in sample effects and templates authored in code and shipped as .lfxproj samples.",
       "paths": [
         "Services/Samples/ParticleSamples.cs",
+        "Services/Samples/ParticleSamples.RenderTargets.cs",
         "Services/Samples/EffectSampleAuthoring.cs",
         "Services/Samples/GameEffectTemplates.cs",
         "Assets/Samples/**",
@@ -2731,7 +2732,7 @@
         "Tests/Issue71E2EFixtures.cs",
         "Tests/Invoke-Issue71Acceptance.ps1"
       ],
-      "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "point-sets"],
+      "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
         "dotnet": ["--particle-samples", "--asset-render"]
       },

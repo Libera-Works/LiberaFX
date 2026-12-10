@@ -210,6 +210,7 @@ flowchart LR
   samples --> splines_curves
   samples --> metaball
   samples --> post_process
+  samples --> render_targets
   samples --> point_sets
   past_assets --> project_files
   past_assets --> samples
@@ -446,9 +447,9 @@ Project documents, archives and dependencies, graph revision diff and file compa
 
 Built-in sample effects and templates authored in code and shipped as .lfxproj samples.
 
-- Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `point-sets`
+- Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
 - Used by: `past-assets`
-- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
+- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
 
 | Engine | Tests |
 | --- | --- |
@@ -847,7 +848,7 @@ Screen-space Post Process nodes lowered to a native post-process program and com
 Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots; in Unity also models, ribbons, metaballs and Engine Material sprites; slot registry and settings, distortion composite input).
 
 - Depends on: `post-process`, `render-graph`, `cpu-particles`, `gpu-particles`, `direct-draw`, `procedural-resources`, `shader-sdk`
-- Used by: `bounds`, `draw-order`, `past-assets`
+- Used by: `bounds`, `draw-order`, `past-assets`, `samples`
 - Files: `Assets/RenderTargets/**`, `Models/Graph/RenderTargets.cs`, `Models/Graph/RendererCards.cs`, `Services/Compilation/RenderTargetCompilation.cs`, `Services/Compilation/ProceduralPixelCompilation.cs`, `Services/Settings/TeamProfilesService.cs`, `Views/Windows/SettingsWindow.RenderTargets.cs`, `Views/Graph/CpuParticleFlowView.axaml*`, `Views/Gpu/GpuWorkspaceView.Flow.cs`, `Runtime/Shared/Shaders/Distortion/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush`, `Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuRenderTargets.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotRenderTargetPass.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuRenderTargets.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaRenderTargetSprite.h`, `Runtime/Integrations/Godot/RenderTargets.json`, `Runtime/Integrations/Godot/Tests/render_target_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTarget*.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaRenderTarget*`, `Runtime/Integrations/Unity/Runtime/Universal/LiberaFxRenderTargetPass.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification*.cs`, `Tests/RenderTargetTests.cs`, `Tests/RenderTargetMeshFixtures.cs`, `Runtime/Shared/Shaders/RenderTargetDepth/**`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Slots.cs`, `Runtime/Shared/Shaders/RenderTargetSprite/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Resources/RenderTargets.json`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetSprite.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetMeshes.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetDepth.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuRenderTargetMeshes.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderTargets.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderTargetPass.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderTargets.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargetRegistry.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRenderTargetTests.cpp`
 
 | Engine | Tests |

@@ -26,6 +26,10 @@ Frozen on 2026-12-11 (commit ff5d1dae):
   renderer order and group, a Spawnable started by On Start with its own Sort Groups), `FeatureBounds` (CPU Fixed,
   CPU Auto with padding, GPU Fixed).
 
+Added later (each frozen at the commit that added the sample):
+- 2026-12-11: `DistortionShockwave` and `DistortionTrailFade` (#132; render targets: the Distortion slot, a Multiply
+  fade quad first in the slot).
+
 ## What one run does
 
 For each folder, `--past-assets`:
