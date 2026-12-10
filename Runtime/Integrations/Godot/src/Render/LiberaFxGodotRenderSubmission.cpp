@@ -66,8 +66,11 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
 {
     for (auto& renderable : renderables)
     {
-        const auto transform = renderable.hasDrawWorld ? renderable.drawWorld : scope.get_global_transform();
-        if (scope.is_inside_tree() && (!renderable.boundsValid ||
+        // Outside the tree (spawned before entering it, or exiting) the scope has no global transform.
+        const auto inTree = scope.is_inside_tree();
+        const auto transform = renderable.hasDrawWorld ? renderable.drawWorld
+            : inTree ? scope.get_global_transform() : godot::Transform3D{};
+        if (inTree && (!renderable.boundsValid ||
             renderable.boundsBasis != transform.basis))
         {
             renderable.boundsValid = updateCpuBounds(renderable, transform.basis);
