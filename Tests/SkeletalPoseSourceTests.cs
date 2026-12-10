@@ -183,7 +183,8 @@ internal static class SkeletalPoseSourceTests
                 var scale = Node("MultiplyVector3",
                     ("b", "vector3", new[] { 0.18, 0.18, 0.18 }));
                 var placement = Node("Transform");
-                var marker = LiberaFx.Services.Samples.DirectDrawAuthoring.Model("Marker", "/Engine/BasicShapes/Cube.Cube", "", 0, 0);
+                var marker = LiberaFx.Services.Samples.DirectDrawAuthoring.Model("Marker", "/Engine/BasicShapes/Cube.Cube",
+                    RenderNodeSchema.EncodeMaterials([]), 0, 0);
                 nodes.AddRange([point, visibility, scale, placement, .. marker.Nodes]);
                 connections.AddRange(marker.Connections);
                 connections.Add(new(source.Id, point.Id, "matrix", "value"));

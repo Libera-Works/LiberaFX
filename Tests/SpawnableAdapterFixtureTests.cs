@@ -67,9 +67,11 @@ internal static class SpawnableAdapterFixtureTests
         }
         GraphNodeViewModel Draw(GraphNodeViewModel position)
         {
-            var draw = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube").Placement;
-            Connect(position, draw, "position");
-            return draw;
+            // The Direct Draw is the draw engines report (its id names the CPU model renderer); the Transform
+            // placing it takes the position.
+            var placed = DrawJson.PlacedModel(graph, "/Engine/BasicShapes/Cube.Cube");
+            Connect(position, placed.Placement, "position");
+            return placed.Draw;
         }
     }
 }
