@@ -74,6 +74,7 @@ public partial class SettingsWindow
         private readonly CheckBox _depthTest = new();
         private readonly ComboBox _consumer = new() { MinWidth = 220 };
         private readonly TextBox _clear = new() { Width = 140 };
+        private readonly ComboBox _clearMode = new() { Width = 120, ItemsSource = RenderTargetSlot.ClearModes };
         private readonly TextBox[] _labels = new TextBox[4];
         private readonly CheckBox[] _signed = new CheckBox[4];
 
@@ -92,6 +93,8 @@ public partial class SettingsWindow
             _consumer.ItemsSource = new[] { none }.Concat(RenderTargets.Consumers).ToArray();
             _consumer.SelectedItem = string.IsNullOrEmpty(slot.Consumer) ? none : slot.Consumer;
             _clear.Text = string.Join(", ", slot.Clear.Select(value => value.ToString(CultureInfo.InvariantCulture)));
+            _clearMode.SelectedItem = slot.ClearMode;
+            Avalonia.Automation.AutomationProperties.SetName(_clearMode, text.Get("RenderTarget.Settings.ClearMode"));
             var removeButton = new Button { Content = text.Get("RenderTarget.Settings.Remove") };
             removeButton.Click += (_, _) => remove(this);
             var header = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -99,7 +102,8 @@ public partial class SettingsWindow
                      {
                          Label(text.Get("RenderTarget.Settings.Name")), _name, Label(text.Get("RenderTarget.Settings.Blend")), _blend,
                          _depthTest, Label(text.Get("RenderTarget.Settings.Consumer")), _consumer,
-                         Label(text.Get("RenderTarget.Settings.Clear")), _clear, removeButton
+                         Label(text.Get("RenderTarget.Settings.Clear")), _clear,
+                         Label(text.Get("RenderTarget.Settings.ClearMode")), _clearMode, removeButton
                      })
             {
                 item.Margin = new Avalonia.Thickness(0, 0, 8, 4);
@@ -143,7 +147,8 @@ public partial class SettingsWindow
                 Enumerable.Range(0, 4).Select(c => new RenderTargetChannel(_labels[c].Text?.Trim() ?? "",
                     _signed[c].IsChecked == true ? RenderTargetChannel.Signed : RenderTargetChannel.Unit)).ToArray(),
                 _blend.SelectedItem as string ?? RenderTargetSlot.BlendAdd, values, _depthTest.IsChecked == true,
-                consumer is not null && RenderTargets.Consumers.Contains(consumer) ? consumer : null);
+                consumer is not null && RenderTargets.Consumers.Contains(consumer) ? consumer : null,
+                _clearMode.SelectedItem as string ?? RenderTargetSlot.ClearEveryFrame);
         }
     }
 }

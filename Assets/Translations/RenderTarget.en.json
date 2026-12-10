@@ -23,7 +23,14 @@
   "RenderTarget.Settings.Consumer": "Consumer",
   "RenderTarget.Settings.NoConsumer": "(none)",
   "RenderTarget.Settings.Clear": "Clear RGBA",
+  "RenderTarget.Settings.ClearMode": "Clear",
   "RenderTarget.Settings.Remove": "Remove",
   "RenderTarget.Settings.ChannelLabel": "label",
-  "RenderTarget.Settings.Signed": "signed"
+  "RenderTarget.Settings.Signed": "signed",
+  "RenderTarget.Parameter.SlotBlend": "Slot blend",
+  "RenderTarget.Blend.Slot": "Slot's blend",
+  "RenderTarget.Blend.Add": "Add",
+  "RenderTarget.Blend.Max": "Max",
+  "RenderTarget.Blend.Alpha": "Alpha",
+  "RenderTarget.Blend.Multiply": "Multiply"
 }

@@ -22,12 +22,20 @@ public sealed record RenderTargetChannel(string Label = "", string Range = Rende
 /// one per slot name; an unbound slot skips its renderers and its consumer.
 /// </summary>
 public sealed record RenderTargetSlot(string Name, IReadOnlyList<RenderTargetChannel> Channels, string Blend,
-    IReadOnlyList<double> Clear, bool DepthTest, string? Consumer)
+    IReadOnlyList<double> Clear, bool DepthTest, string? Consumer, string ClearMode = RenderTargetSlot.ClearEveryFrame)
 {
     public const string BlendAdd = "Add";
     public const string BlendMax = "Max";
     public const string BlendAlpha = "Alpha";
-    public static readonly IReadOnlyList<string> Blends = [BlendAdd, BlendMax, BlendAlpha];
+    /// <summary>dst × src: a fade draws a view-covering quad first with exp(−rate × Δt) (post-process.md §4).</summary>
+    public const string BlendMultiply = "Multiply";
+    public static readonly IReadOnlyList<string> Blends = [BlendAdd, BlendMax, BlendAlpha, BlendMultiply];
+
+    /// <summary>Cleared to Clear at the start of every frame (the default).</summary>
+    public const string ClearEveryFrame = "EveryFrame";
+    /// <summary>Kept between frames while something draws into it; cleared once and its consumer skipped when nothing does.</summary>
+    public const string ClearInUse = "InUse";
+    public static readonly IReadOnlyList<string> ClearModes = [ClearEveryFrame, ClearInUse];
 }
 
 /// <summary>A Target card (framebuffer or render texture) as the definition file declares it.</summary>
@@ -36,6 +44,11 @@ public sealed record RenderTargetCardDefinition(string Kind, string Name, string
 public static class RenderTargets
 {
     public const string ParameterId = "renderTarget";
+    /// <summary>
+    /// Hidden per-renderer blend override for a Render Texture target (post-process.md §4): "" uses the slot's blend,
+    /// otherwise Add, Max, Alpha or Multiply. Ignored under the Framebuffer (the renderer's own blend applies).
+    /// </summary>
+    public const string BlendParameterId = "targetBlend";
     public const string Framebuffer = "framebuffer";
     public const string RenderTexture = "renderTexture";
     public const int MaximumSlots = 8;
@@ -96,7 +109,9 @@ public static class RenderTargets
                     channel.Range is not (RenderTargetChannel.Signed or RenderTargetChannel.Unit)))
                 throw new InvalidDataException($"Render target slot '{slot.Name}' needs four channels (R, G, B, A), each signed or unit.");
             if (!RenderTargetSlot.Blends.Contains(slot.Blend))
-                throw new InvalidDataException($"Render target slot '{slot.Name}' blends Add, Max or Alpha.");
+                throw new InvalidDataException($"Render target slot '{slot.Name}' blends Add, Max, Alpha or Multiply.");
+            if (!RenderTargetSlot.ClearModes.Contains(slot.ClearMode))
+                throw new InvalidDataException($"Render target slot '{slot.Name}' clears EveryFrame or InUse.");
             if (slot.Clear is not { Count: 4 } || slot.Clear.Any(value => !double.IsFinite(value) || Math.Abs(value) > 65504))
                 throw new InvalidDataException($"Render target slot '{slot.Name}' needs a finite RGBA clear value.");
             if (!string.IsNullOrEmpty(slot.Consumer) && !Consumers.Contains(slot.Consumer))
@@ -125,11 +140,17 @@ public static class RenderTargets
 
     public static string? Slot(GraphNodeSnapshot node) => Slot(node.Parameters);
 
+    /// <summary>A renderer's blend override for its slot, or null for the slot's own blend.</summary>
+    public static string? BlendOverride(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        parameters?.FirstOrDefault(parameter => parameter.Id == BlendParameterId)?.Value is { ValueKind: JsonValueKind.String } value &&
+        value.GetString() is { Length: > 0 } blend ? blend : null;
+
     /// <summary>The Target kind of a renderer: framebuffer, or renderTexture when it names a slot.</summary>
     public static string Kind(string? slot) => string.IsNullOrEmpty(slot) ? Framebuffer : RenderTexture;
 
     /// <summary>The package's "target" of a renderer entry: {kind:"framebuffer"} or {kind:"renderTexture", slot}.</summary>
-    public static RenderTargetPayload Payload(string? slot) => new(Kind(slot), string.IsNullOrEmpty(slot) ? null : slot);
+    public static RenderTargetPayload Payload(string? slot, string? blend = null) =>
+        new(Kind(slot), string.IsNullOrEmpty(slot) ? null : slot, string.IsNullOrEmpty(slot) ? null : blend);
 
     /// <summary>
     /// Checks a renderer's Target at compile time: the slot must be one of the project's slots, and the renderer must
@@ -139,6 +160,10 @@ public static class RenderTargets
     {
         var slot = Slot(renderer);
         if (slot is null) return Payload(null);
+        var blend = BlendOverride(renderer.Parameters);
+        if (blend is not null && !RenderTargetSlot.Blends.Contains(blend))
+            throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) overrides its slot blend with '{blend}'; " +
+                $"use one of {string.Join(", ", RenderTargetSlot.Blends)}.");
         if (FindSlot(slot) is null)
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) draws into render target slot '{slot}', " +
                 $"which this project does not define. Known slots: {(Current.Count == 0 ? "none" : string.Join(", ", Current.Select(item => item.Name)))}.");
@@ -146,7 +171,7 @@ public static class RenderTargets
         if (definition is not null && !definition.RendererCards.Values.Any(card => card.Accepts(RenderTexture)))
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) cannot draw into a Render Texture target; " +
                 "move it under the Framebuffer.");
-        return Payload(slot);
+        return Payload(slot, blend);
     }
 
     /// <summary>The slot names a set of renderer nodes draws into, in the project's slot order.</summary>
@@ -233,4 +258,5 @@ public static class RenderTargets
 /// <summary>A renderer entry's "target" in a package (post-process.md §2.1).</summary>
 public sealed record RenderTargetPayload(
     [property: JsonPropertyName("kind")] string Kind,
-    [property: JsonPropertyName("slot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Slot);
+    [property: JsonPropertyName("slot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Slot,
+    [property: JsonPropertyName("blend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null);

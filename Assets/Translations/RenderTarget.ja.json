@@ -23,7 +23,14 @@
   "RenderTarget.Settings.Consumer": "読み手",
   "RenderTarget.Settings.NoConsumer": "（なし）",
   "RenderTarget.Settings.Clear": "クリア値 RGBA",
+  "RenderTarget.Settings.ClearMode": "クリア",
   "RenderTarget.Settings.Remove": "削除",
   "RenderTarget.Settings.ChannelLabel": "名前",
-  "RenderTarget.Settings.Signed": "符号付き"
+  "RenderTarget.Settings.Signed": "符号付き",
+  "RenderTarget.Parameter.SlotBlend": "スロットのブレンド",
+  "RenderTarget.Blend.Slot": "スロットの設定",
+  "RenderTarget.Blend.Add": "加算 (Add)",
+  "RenderTarget.Blend.Max": "最大 (Max)",
+  "RenderTarget.Blend.Alpha": "アルファ (Alpha)",
+  "RenderTarget.Blend.Multiply": "乗算 (Multiply)"
 }

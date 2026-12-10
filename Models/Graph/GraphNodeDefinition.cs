@@ -849,8 +849,23 @@ public sealed record GraphNodeDefinition(
         {
             if (parameters.Any(parameter => parameter.Id == RenderTargets.ParameterId))
                 throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{RenderTargets.ParameterId}'.");
+            if (parameters.Any(parameter => parameter.Id == RenderTargets.BlendParameterId))
+                throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{RenderTargets.BlendParameterId}'.");
             parameters.Add(new NodeParameterDefinition(RenderTargets.ParameterId, "Render target", "string",
                 JsonSerializer.SerializeToElement("")) { Hidden = true });
+            // The slot-blend override (post-process.md §4): shown in the Inspector, enabled only under a Render Texture target.
+            parameters.Add(new NodeParameterDefinition(RenderTargets.BlendParameterId, "Slot blend", "string",
+                JsonSerializer.SerializeToElement(""))
+            {
+                DisplayNameKey = "RenderTarget.Parameter.SlotBlend",
+                Advanced = true,
+                EnabledWhen = new NodeParameterCondition(RenderTargets.ParameterId, JsonSerializer.SerializeToElement(""), Negate: true),
+                Editor = new NodeParameterEditorDefinition("choices", null, null, null,
+                [
+                    new NodeParameterChoice("", "Slot", "RenderTarget.Blend.Slot"),
+                    .. RenderTargetSlot.Blends.Select(blend => new NodeParameterChoice(blend, blend, "RenderTarget.Blend." + blend))
+                ])
+            });
         }
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)

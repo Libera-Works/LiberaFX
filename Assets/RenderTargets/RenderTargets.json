@@ -27,6 +27,7 @@
       ],
       "blend": "Add",
       "clear": [ 0, 0, 0, 0 ],
+      "clearMode": "EveryFrame",
       "depthTest": true,
       "consumer": "builtin:distortion-composite"
     }
