@@ -237,19 +237,20 @@ their English names, independent of the interface language.
 
 ![History panel showing the Main branch of CpuFountain](images/editor/history-en.png)
 
-**History** shows edits as connected nodes in a branching tree. The highlighted
-path marks the current state; select an earlier node to navigate there. Pin
-states you want to find again.
-If you edit after going back, the new edit belongs to a branch instead of
-overwriting the original trail. Use revision history or graph comparison for
-saved files rather than for these in-editor states.
+Open **Window → History** to browse edits in the current session as a connected,
+branching tree. The highlighted path marks the active state. Select an earlier
+node to jump back to that point, or pin states you want to revisit. Editing after
+moving back starts a new branch without overwriting the original trail.
+
+### Revision history and graph diff
 
 ![Revision history and graph diff window with Git and two revision selectors](images/editor/revision-history-en.png)
 
-For a Git-tracked project, refresh the revision list, choose two saved
-revisions, and run the comparison. If a bundled sample has no revisions
-listed, use **Compare Graph Files** with two saved copies instead. Neither
-view replaces the in-editor undo history or merges changes.
+Open **Edit → Revision history and graph diff** to inspect differences between
+saved files. For a Git-tracked project, refresh the revision list, choose two
+saved revisions, and run the comparison. To compare two saved copies directly
+(such as unversioned files or bundled samples), use **Compare Graph Files**.
+This view is read-only and does not merge changes or modify files.
 
 ## Animation
 
