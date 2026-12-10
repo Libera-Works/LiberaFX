@@ -54,7 +54,7 @@ public static partial class CpuParticleCompilation
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite, Model, Metaball or Distortion Renderer.");
+                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, CPU Metaball Renderer or CPU Distortion Renderer.");
                 }
             }
         }
