@@ -24,6 +24,8 @@ namespace LiberaFx.Unity
         // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
         // it applies on top of the system's Draw Matrix. Empty: identity.
         public string[] drawMatrixRowNodeIds;
+        // The Ribbon Draw's Target (LiberaFxRenderTargets.cs); one under a render texture is not drawn yet.
+        public LiberaFxRenderTargetPayload target;
         [NonSerialized] internal byte[][] DrawRowBytes;
 
         static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };

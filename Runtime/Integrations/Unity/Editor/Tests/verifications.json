@@ -606,6 +606,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip": {
+      "env": {
+        "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt",
+        "LIBERAFX_RENDER_TARGET_ARTIFACTS": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "Render targets are not implemented in Unity yet (post-process.md R3): renderers under a Render Texture target are skipped."
+    },
     "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
       "env": {
         "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural",

@@ -69,6 +69,8 @@ namespace LiberaFx.Unity
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxRenderInputPayload[] inputs;
+        // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        public LiberaFxRenderTargetPayload target;
     }
 
     [Serializable] internal sealed class LiberaFxGpuDrawTransformPayload
@@ -98,6 +100,9 @@ namespace LiberaFx.Unity
         public string rotationConvention;
         public bool previewOnly;
         public int debugVersion;
+        // The Target a Ribbon draw sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        public LiberaFxRenderTargetPayload target;
+
         public string text;
         public double size;
     }
@@ -206,6 +211,8 @@ namespace LiberaFx.Unity
         public LiberaFxRenderNodePayload model;
         // "builtin:metaball": the GPU Metaball Renderer's Marching Cubes settings.
         public LiberaFxGpuMetaballSettings metaball;
+        // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        public LiberaFxRenderTargetPayload target;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -267,6 +274,8 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
         public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;
         public int metaballMaxGridResolution = 48;
+        // The renderer sits under a Render Texture target: the particles simulate, nothing is drawn yet.
+        public bool drawSkipped;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source

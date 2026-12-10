@@ -680,6 +680,7 @@ namespace LiberaFx.Unity
             }
             if (!IsConfigured) return;
             DrawTopologies(camera, emitterPosition);
+            if (particleDrawSkipped) return;
             if (spriteAnimation?.partCount == 0)
             {
                 return;
@@ -711,6 +712,11 @@ namespace LiberaFx.Unity
                 (!material.HasProperty("_UsePixelProgram") || material.GetInteger("_UsePixelProgram") == 0))
                 block.SetBuffer("_Operations", operationsStandIn);
         }
+
+        // The renderer sits under a Render Texture target (LiberaFxRenderTargets.cs): the particles simulate and
+        // their Ribbon Draws still draw, but the sprite, model or metaball itself is not drawn until R3.
+        bool particleDrawSkipped;
+        internal void ConfigureDrawSkipped(bool skipped) => particleDrawSkipped = skipped;
 
         public void StartSimulation() { RejectSelectedMutation(); if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
         public void StopSimulation()

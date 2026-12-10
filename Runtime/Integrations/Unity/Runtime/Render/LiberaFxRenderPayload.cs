@@ -110,6 +110,18 @@ namespace LiberaFx.Unity
             byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false)
         {
             var renderConfiguration = ParseRender(renderBytes);
+            // Renderers under a Render Texture target are not drawn in Unity yet (SkipsRenderTarget).
+            var skippedRenderers = new HashSet<string>(StringComparer.Ordinal);
+            bool Drawn(LiberaFxRenderTargetPayload target, string nodeId)
+            {
+                if (!SkipsRenderTarget(target)) return true;
+                skippedRenderers.Add(nodeId);
+                return false;
+            }
+            renderConfiguration.cpuParticles = renderConfiguration.cpuParticles
+                .Where(particle => Drawn(particle.target, CanonicalGuid(particle.nodeId))).ToArray();
+            renderConfiguration.nodes = renderConfiguration.nodes
+                .Where(node => node.kind != "ribbon" || Drawn(node.target, node.nodeId)).ToArray();
             var renderNodes = renderConfiguration.nodes;
             var cpuParticles = ResolveCpuParticles(renderConfiguration.cpuParticles, renderNodes);
             var authoredGpuIds = ParseGpuContainerIds(gpuContainerBytes);
@@ -124,7 +136,7 @@ namespace LiberaFx.Unity
             // cpuParticles entry (generatedTextures); the rest target render nodes.
             var cpuModelIds = new HashSet<string>(cpuParticles.Where(particle => particle.model != null).Select(particle => particle.nodeId), StringComparer.Ordinal);
             foreach (var binding in generatedDrawBindings)
-                if (!renderIds.ContainsKey(binding.nodeId) && !cpuModelIds.Contains(binding.nodeId))
+                if (!renderIds.ContainsKey(binding.nodeId) && !cpuModelIds.Contains(binding.nodeId) && !skippedRenderers.Contains(binding.nodeId))
                     throw new InvalidOperationException("Generated texture target is outside this render scope.");
             foreach (var node in renderNodes)
                 node.generatedTextures = generatedDrawBindings.Where(binding => binding.nodeId == CanonicalGuid(node.nodeId)).ToArray();
