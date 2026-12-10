@@ -357,37 +357,10 @@ struct FInput
     bool bMaterial = false;
 };
 
-struct FSpriteCell
-{
-    FGuid Id;
-    int32 PixelWidth = 0, PixelHeight = 0;
-    float U = 0, V = 0, Width = 0, Height = 0;
-};
-
-struct FSpriteFrame
-{
-    FGuid Id, CellId;
-    int32 CellIndex = INDEX_NONE;
-    double DurationFrames = 0;
-};
-
-struct FSpriteAnimation
-{
-    bool bPresent = false, bLoop = true;
-    int32 TextureWidth = 0, TextureHeight = 0, StartFrame = 0, EndFrame = 0;
-    double Fps = 0;
-    int32 Version = 0;
-    FLiberaSpriteCompositionRender Composition;
-    TArray<FSpriteCell> Cells;
-    TArray<FSpriteFrame> Frames;
-    TArray<double> Durations;
-};
-
 struct FDraw
 {
     FGuid Id;
-    bool bSprite = false, bBillboard = false, bOpaqueBatchCandidate = false, bGeneratedMain = false;
-    FSpriteAnimation SpriteAnimation;
+    bool bBillboard = false, bOpaqueBatchCandidate = false;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     struct FTexture { int32 Slot; FMaterialParameterInfo Parameter; TStrongObjectPtr<UTexture> Texture; };
@@ -640,7 +613,6 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool ReadParameter(const TSharedPtr<FJsonObject>& object, FMaterialParameterInfo& info, int32& slot);
 
-    bool ReadSpriteAnimation(const TSharedPtr<FJsonObject>& object, FSpriteAnimation& animation, bool billboard);
 
     TStrongObjectPtr<UTexture2D> RadialGlow;
     UTexture2D* MakeWhiteTexture(bool radial = false);

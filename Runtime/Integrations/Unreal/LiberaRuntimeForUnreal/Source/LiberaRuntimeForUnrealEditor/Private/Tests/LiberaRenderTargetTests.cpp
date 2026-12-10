@@ -128,7 +128,14 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         TArray<FLiberaRenderTargetSlotDefinition> slots;
         FString error;
         TestFalse(TEXT("An unknown blend is rejected"), ParseLiberaRenderTargetSlots(
-            TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Multiply\",\"clear\":[0,0,0,0]}]"), slots, error));
+            TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Subtract\",\"clear\":[0,0,0,0]}]"), slots, error));
+        // #129: Multiply and the clear modes.
+        TestTrue(TEXT("Multiply and InUse parse"), ParseLiberaRenderTargetSlots(
+            TEXT("[{\"name\":\"Fade\",\"channels\":[{},{},{},{}],\"blend\":\"Multiply\",\"clear\":[0,0,0,0],\"clearMode\":\"InUse\"}]"), slots, error) &&
+            slots.Num() == 1 && slots[0].Blend == TEXT("Multiply") && slots[0].ClearMode == TEXT("InUse"));
+        TestFalse(TEXT("An unknown clear mode is rejected"), ParseLiberaRenderTargetSlots(
+            TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Add\",\"clear\":[0,0,0,0],\"clearMode\":\"Never\"}]"), slots, error));
+        TestEqual(TEXT("Blend names map to the pass blends"), int32(LiberaRenderTargetBlendIndex(TEXT("Multiply"))), 3);
         TestTrue(TEXT("A slot array parses"), ParseLiberaRenderTargetSlots(
             TEXT("[{\"name\":\"Mask\",\"channels\":[{\"label\":\"m\"},{},{},{}],\"blend\":\"Max\",\"clear\":[0,0,0,1],\"depthTest\":false}]"),
             slots, error) && slots.Num() == 1 && slots[0].UsedChannels == 1 && !slots[0].bDepthTest);

@@ -375,7 +375,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 if (!binding->TryGetStringField(TEXT("flowId"), flowId) || !binding->TryGetObjectField(TEXT("model"), model))
                     return Fail(TEXT("A GPU model renderer has no model."));
                 if (!ReadDrawNode(*model, gpuModel.Draw, modelIds)) return false;
-                if (gpuModel.Draw.bSprite) return Fail(TEXT("A GPU model renderer must draw a model."));
                 gpuModel.GpuIndex = definition.Gpu.Num();
                 gpuModel.FlowId = flowId;
                 definition.GpuModels.Add(MoveTemp(gpuModel));
@@ -483,11 +482,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         {
             const auto object = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
             auto ancestor = FAncestorProducer{};
-            auto node = FString{}, kind = FString{}, container = FString{};
+            auto node = FString{}, kind = FString{}, containerText = FString{};
             if (!object || !object->TryGetStringField(TEXT("nodeId"), node) || !FGuid::Parse(node, ancestor.NodeId) ||
                 !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("Fluid2D") && kind != TEXT("Fluid3D")) ||
                 (object->HasTypedField<EJson::String>(TEXT("containerId"))
-                    ? !object->TryGetStringField(TEXT("containerId"), container) || !FGuid::Parse(container, ancestor.Container)
+                    ? !object->TryGetStringField(TEXT("containerId"), containerText) || !FGuid::Parse(containerText, ancestor.Container)
                     : object->HasField(TEXT("containerId")) && !object->HasTypedField<EJson::Null>(TEXT("containerId"))) ||
                 definition.AncestorProducers.ContainsByPredicate([&](const auto& item) { return item.NodeId == ancestor.NodeId; }))
                 return Fail(TEXT("Invalid ancestor producer."));
@@ -557,15 +556,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
             if (binding.bMainTexture)
             {
-                if (!((draw && draw->bSprite && draw->bGeneratedMain) ||
-                    (plane && plane->Definition.assetPath == TEXT("builtin:generated-texture"))))
+                if (!(plane && plane->Definition.assetPath == TEXT("builtin:generated-texture")))
                 {
                     return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
                 }
                 binding.Slot = 0;
                 binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
             }
-            else if (!draw || draw->bSprite || name.IsEmpty() || !draw->Materials.IsValidIndex(binding.Slot) ||
+            else if (!draw || name.IsEmpty() || !draw->Materials.IsValidIndex(binding.Slot) ||
                 !HasParameter(draw->Materials[binding.Slot].Get(), binding.Parameter, TEXT("texture")))
             {
                 return Fail(TEXT("Generated material texture parameter is unavailable."));
@@ -586,14 +584,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 cpuModel->ModelDraw.Textures.Add({binding.Slot, binding.Parameter, nullptr});
             }
             definition.GeneratedDrawTextures.Add(MoveTemp(binding));
-        }
-    }
-    for (const auto& draw : definition.Draws)
-    {
-        if (draw.bGeneratedMain && !definition.GeneratedDrawTextures.ContainsByPredicate(
-            [&](const auto& binding) { return binding.NodeId == draw.Id && binding.bMainTexture; }))
-        {
-            return Fail(TEXT("Generated sprite marker has no executable source binding."));
         }
     }
     for (const auto& plane : definition.Ribbons)

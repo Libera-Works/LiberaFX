@@ -62,101 +62,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadParameter(const TSharedPtr<FJsonObj
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadSpriteAnimation(const TSharedPtr<FJsonObject>& object, FSpriteAnimation& animation, bool billboard)
-{
-    const TSharedPtr<FJsonObject>* data = nullptr;
-    if (!object->TryGetObjectField(TEXT("spriteAnimation"), data)) return true;
-    animation.bPresent = true;
-    auto version = int32{}, start = int32{}, end = int32{};
-    auto fps = double{};
-    auto cells = static_cast<const TArray<TSharedPtr<FJsonValue>>*>(nullptr);
-    auto frames = static_cast<const TArray<TSharedPtr<FJsonValue>>*>(nullptr);
-    if (!Integer(*data, TEXT("version"), version) || (version != 1 && version != 2) ||
-        !Integer(*data, TEXT("textureWidth"), animation.TextureWidth) ||
-        !Integer(*data, TEXT("textureHeight"), animation.TextureHeight) ||
-        animation.TextureWidth < 1 || animation.TextureWidth > 8192 ||
-        animation.TextureHeight < 1 || animation.TextureHeight > 8192 ||
-        !(*data)->TryGetNumberField(TEXT("fps"), fps) || !FMath::IsFinite(fps) ||
-        fps <= 0 || fps > 10000 || !Integer(*data, TEXT("startFrame"), start) ||
-        !Integer(*data, TEXT("endFrame"), end) ||
-        !(*data)->TryGetBoolField(TEXT("loop"), animation.bLoop) ||
-        !(*data)->TryGetArrayField(TEXT("cells"), cells) || cells->Num() < 1 || cells->Num() > 512 ||
-        !(*data)->TryGetArrayField(TEXT("frames"), frames) || frames->Num() < 1 || frames->Num() > 4096)
-        return Fail(TEXT("Sprite animation metadata is missing, unsupported or out of range."));
-    animation.Fps = fps;
-    animation.Version = version;
-    animation.StartFrame = start;
-    animation.EndFrame = end;
-    if (start < 0 || end < start || end >= frames->Num())
-        return Fail(TEXT("Sprite playback range is outside its frame sequence."));
-
-    auto cellIds = TSet<FGuid>{};
-    auto names = TSet<FString>{};
-    for (const auto& value : *cells)
-    {
-        auto cellObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto cell = FSpriteCell{};
-        auto identity = FString{}, name = FString{};
-        auto x = int32{}, y = int32{}, width = int32{}, height = int32{};
-        auto u = double{}, v = double{}, uvWidth = double{}, uvHeight = double{};
-        if (!cellObject || !cellObject->TryGetStringField(TEXT("id"), identity) ||
-            !FGuid::Parse(identity, cell.Id) || !cell.Id.IsValid() ||
-            !cellObject->TryGetStringField(TEXT("name"), name) || name.TrimStartAndEnd().IsEmpty() ||
-            name.Len() > 80 || names.Contains(name.TrimStartAndEnd().ToLower()) ||
-            !Integer(cellObject, TEXT("x"), x) || !Integer(cellObject, TEXT("y"), y) ||
-            !Integer(cellObject, TEXT("width"), width) || !Integer(cellObject, TEXT("height"), height) ||
-            x < 0 || y < 0 || width <= 0 || height <= 0 ||
-            static_cast<int64>(x) + width > animation.TextureWidth ||
-            static_cast<int64>(y) + height > animation.TextureHeight ||
-            !cellObject->TryGetNumberField(TEXT("u"), u) ||
-            !cellObject->TryGetNumberField(TEXT("v"), v) ||
-            !cellObject->TryGetNumberField(TEXT("uvWidth"), uvWidth) ||
-            !cellObject->TryGetNumberField(TEXT("uvHeight"), uvHeight) ||
-            !FMath::IsFinite(u) || !FMath::IsFinite(v) ||
-            !FMath::IsFinite(uvWidth) || !FMath::IsFinite(uvHeight) ||
-            FMath::Abs(u - static_cast<double>(x) / animation.TextureWidth) > 1e-9 ||
-            FMath::Abs(v - static_cast<double>(y) / animation.TextureHeight) > 1e-9 ||
-            FMath::Abs(uvWidth - static_cast<double>(width) / animation.TextureWidth) > 1e-9 ||
-            FMath::Abs(uvHeight - static_cast<double>(height) / animation.TextureHeight) > 1e-9 ||
-            cellIds.Contains(cell.Id))
-            return Fail(TEXT("Sprite animation contains an invalid or duplicate pixel/UV rectangle."));
-        names.Add(name.TrimStartAndEnd().ToLower());
-        cellIds.Add(cell.Id);
-        cell.U = static_cast<float>(u);
-        cell.V = static_cast<float>(v);
-        cell.Width = static_cast<float>(uvWidth);
-        cell.Height = static_cast<float>(uvHeight);
-        cell.PixelWidth = width;
-        cell.PixelHeight = height;
-        animation.Cells.Add(cell);
-    }
-
-    auto frameIds = TSet<FGuid>{};
-    for (const auto& value : *frames)
-    {
-        auto frameObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto frame = FSpriteFrame{};
-        auto identity = FString{}, cellIdentity = FString{};
-        if (!frameObject || !frameObject->TryGetStringField(TEXT("id"), identity) ||
-            !FGuid::Parse(identity, frame.Id) || !frame.Id.IsValid() || frameIds.Contains(frame.Id) ||
-            !frameObject->TryGetStringField(TEXT("cellId"), cellIdentity) ||
-            !FGuid::Parse(cellIdentity, frame.CellId) || !frame.CellId.IsValid() ||
-            !frameObject->TryGetNumberField(TEXT("durationFrames"), frame.DurationFrames) ||
-            !FMath::IsFinite(frame.DurationFrames) || frame.DurationFrames <= 0 ||
-            frame.DurationFrames > 1000000)
-            return Fail(TEXT("Sprite animation contains an invalid frame identity or duration."));
-        frame.CellIndex = animation.Cells.IndexOfByPredicate(
-            [&](const auto& cell) { return cell.Id == frame.CellId; });
-        if (frame.CellIndex == INDEX_NONE)
-            return Fail(TEXT("Sprite animation frame references a missing stable cell ID."));
-        frameIds.Add(frame.Id);
-        animation.Durations.Add(frame.DurationFrames);
-        animation.Frames.Add(frame);
-    }
-    return version != 2 || animation.Composition.Read(*data, fps, animation.bLoop,
-        animation.Durations, start, end, billboard) || Fail(TEXT("Invalid layered sprite clock, order or pose keys."));
-}
-
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
 {
     if (radial && RadialGlow.IsValid()) return RadialGlow.Get();
@@ -427,7 +332,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             continue;
         }
         const auto found = definition.Draws.IndexOfByPredicate([&](const auto& draw) { return draw.Id == modelId; });
-        if (found == INDEX_NONE || definition.Draws[found].bSprite) return Fail(TEXT("CPU model renderer has no model draw."));
+        if (found == INDEX_NONE) return Fail(TEXT("CPU model renderer has no model draw."));
         modelDraws.Add(MoveTemp(definition.Draws[found]));
         definition.Draws.RemoveAt(found);
     }
@@ -465,22 +370,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     return true;
 }
 
-// One model or sprite draw node of a render configuration (also the model a particle model renderer carries).
+// One model draw node of a render configuration (also the model a particle model renderer carries).
 bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids)
 {
     using EKind = ELiberaPackageResourceKind;
     auto id = FString{}, kind = FString{}, asset = FString{};
     if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) ||
         !draw.Id.IsValid() || ids.Contains(draw.Id) ||
-        !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("model") && kind != TEXT("sprite")) ||
+        !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
         !object->TryGetStringField(TEXT("assetPath"), asset))
         return Fail(TEXT("Invalid or duplicate render node."));
     ids.Add(draw.Id);
-    draw.bSprite = kind == TEXT("sprite");
     object->TryGetBoolField(TEXT("billboard"), draw.bBillboard);
-    if (draw.bSprite && !ReadSpriteAnimation(object, draw.SpriteAnimation, draw.bBillboard)) return false;
-    draw.Mesh.Reset(Resolve<UStaticMesh>(draw.bSprite ? TEXT("/Engine/BasicShapes/Plane.Plane") : asset,
-        EKind::Model, !draw.bSprite));
+    draw.Mesh.Reset(Resolve<UStaticMesh>(asset, EKind::Model, true));
     if (!draw.Mesh.IsValid() || draw.Mesh->GetStaticMaterials().Num() < 1 ||
         draw.Mesh->GetStaticMaterials().Num() > 256)
         return Fail(TEXT("Missing StaticMesh binding: ") + asset);
@@ -500,19 +402,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObje
         slots.Add(slot);
         draw.Materials[slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
         if (!draw.Materials[slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
-    }
-    if (draw.bSprite)
-    {
-        if (!slots.Contains(0)) draw.Materials[0].Reset(
-            Resolve<UMaterialInterface>(TEXT("builtin:sprite"), EKind::Material));
-        draw.bGeneratedMain = asset == TEXT("builtin:generated-texture");
-        auto texture = draw.bGeneratedMain ? nullptr : Resolve<UTexture>(asset, EKind::Texture);
-        if (!texture && !draw.bGeneratedMain) return Fail(TEXT("Missing sprite Texture binding: ") + asset);
-        if (!draw.Materials[0].IsValid() ||
-            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("Texture")), TEXT("texture")) ||
-            !HasParameter(draw.Materials[0].Get(), FMaterialParameterInfo(TEXT("AtlasRect")), TEXT("vector")))
-            return Fail(TEXT("Sprites require a Texture binding and a material exposing Texture and AtlasRect."));
-        draw.Textures.Add({0, FMaterialParameterInfo(TEXT("Texture")), TStrongObjectPtr<UTexture>(texture)});
     }
     for (const auto& material : draw.Materials)
         if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
@@ -589,7 +478,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObje
         if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
         draw.Textures.Add(MoveTemp(texture));
     }
-    draw.bOpaqueBatchCandidate = !draw.bSprite && !draw.bBillboard;
+    draw.bOpaqueBatchCandidate = !draw.bBillboard;
     for (const auto& material : draw.Materials)
     {
         const auto blendMode = material->GetBlendMode();

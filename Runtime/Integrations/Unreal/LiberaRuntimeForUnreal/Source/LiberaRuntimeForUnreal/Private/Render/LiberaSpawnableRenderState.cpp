@@ -549,8 +549,7 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
             }
             draw.LocalTransform = instance->DrawLocalTransforms[drawIndex];
             draw.WorldTransform = draw.LocalTransform * instance->PresentationRootTransform;
-            draw.TranslucentSortPriority = definition.SpriteAnimation.Version == 2
-                ? definition.SpriteAnimation.Composition.Order : 0;
+            draw.TranslucentSortPriority = 0;
             if (const auto& primitive = instance->Draws[drawIndex])
             {
                 draw.bHasSceneProxy = primitive->HasSceneProxy();

@@ -243,69 +243,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
             }
             static const auto positionId = FString(TEXT("position")), rotationId = FString(TEXT("rotation")),
-                scaleId = FString(TEXT("scale")), frameId = FString(TEXT("frame")), playingId = FString(TEXT("playing")),
-                fpsId = FString(TEXT("fps")), columnsId = FString(TEXT("columns")), rowsId = FString(TEXT("rows")),
-                tintId = FString(TEXT("tint"));
+                scaleId = FString(TEXT("scale")), tintId = FString(TEXT("tint"));
             auto position = values.FindRef(positionId);
             auto rotation = values.FindRef(rotationId);
             auto scale = values.Contains(scaleId) ? values[scaleId] : FVector4(1, 1, 1, 0);
             auto pose = FTransform(FRotator(rotation.Y, rotation.Z, rotation.X),
                 FVector(position.X, position.Y, position.Z), FVector(scale.X, scale.Y, scale.Z));
-            if (draw.bSprite)
-            {
-                pose.SetScale3D(pose.GetScale3D() / 100);
-                if (draw.bBillboard)
-                    if (auto player = Owner.GetWorld()->GetFirstPlayerController(); player && player->PlayerCameraManager)
-                    {
-                        auto direction = player->PlayerCameraManager->GetCameraLocation() -
-                            Owner.EffectToHostMatrix().TransformPosition(pose.GetLocation());
-                        if (!direction.IsNearlyZero())
-                            pose.SetRotation(FQuat::FindBetweenNormals(FVector::UpVector, direction.GetSafeNormal()));
-                    }
-                auto frame = values.FindRef(frameId).X;
-                auto frameConnected = draw.Inputs.ContainsByPredicate(
-                    [](const auto& input) { return input.Id == TEXT("frame") && input.Source.IsValid(); });
-                auto atlas = liberafx::AtlasFrame{};
-                if (draw.SpriteAnimation.bPresent)
-                {
-                    if (frameConnected && frame < 0)
-                        return Fail(TEXT("Connected Sprite Frame input must be a non-negative sequence index."));
-                    auto sequenceFrame = uint32{};
-                    auto elapsed = time - instance->Started;
-                    auto keyedPose = liberafx::SpritePose{};
-                    const auto sampled = draw.SpriteAnimation.Version == 2
-                        ? draw.SpriteAnimation.Composition.Sample(elapsed, draw.SpriteAnimation.Fps,
-                            draw.SpriteAnimation.bLoop, draw.SpriteAnimation.Durations, sequenceFrame, keyedPose)
-                        : liberafx::sampleSpriteSequence(frame, elapsed, draw.SpriteAnimation.Fps,
-                        draw.SpriteAnimation.Durations.GetData(),
-                        static_cast<uint32>(draw.SpriteAnimation.Durations.Num()),
-                        static_cast<uint32>(draw.SpriteAnimation.StartFrame),
-                        static_cast<uint32>(draw.SpriteAnimation.EndFrame),
-                        draw.SpriteAnimation.bLoop, values.FindRef(playingId).X >= 0.5,
-                        sequenceFrame);
-                    if (!sampled || !draw.SpriteAnimation.Frames.IsValidIndex(sequenceFrame))
-                        return Fail(TEXT("Invalid sprite animation sequence or playback time."));
-                    const auto& cell = draw.SpriteAnimation.Cells[
-                        draw.SpriteAnimation.Frames[sequenceFrame].CellIndex];
-                    if (draw.SpriteAnimation.Version == 2)
-                        pose = FLiberaSpriteCompositionRender::Transform(keyedPose, cell.PixelWidth, cell.PixelHeight);
-                    if (!liberafx::sampleSpriteRect(sequenceFrame, cell.U, cell.V,
-                            cell.Width, cell.Height, atlas))
-                        return Fail(TEXT("Invalid arbitrary sprite UV rectangle."));
-                }
-                else
-                {
-                    if (frame < 0 && !frameConnected && values.FindRef(playingId).X >= 0.5)
-                        frame = (time - instance->Started) * values.FindRef(fpsId).X;
-                    auto columns = values.FindRef(columnsId).X, rows = values.FindRef(rowsId).X;
-                    if (columns < 1 || columns > MAX_uint32 || rows < 1 || rows > MAX_uint32 ||
-                        FMath::FloorToDouble(columns) != columns || FMath::FloorToDouble(rows) != rows ||
-                        !liberafx::sampleSpriteAtlas(frame, uint32(columns), uint32(rows), atlas))
-                        return Fail(TEXT("Invalid legacy sprite atlas settings."));
-                }
-                materials[0].Get()->SetVectorParameterValue(
-                    TEXT("AtlasRect"), FLinearColor(atlas.uvRect[0], atlas.uvRect[1], atlas.uvRect[2], atlas.uvRect[3]));
-            }
             if (auto tint = values.Find(tintId))
                 for (const auto& target : draw.TintTargets)
                 {
@@ -318,14 +261,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(TEXT("Native mesh rendering lost its actor owner."));
             }
             const auto coordinates = Owner.EffectToHostMatrix();
-            if (draw.bSprite && draw.bBillboard)
-            {
-                pose.SetTranslation(coordinates.TransformPosition(pose.GetTranslation()));
-                pose.SetScale3D(pose.GetScale3D() * coordinates.GetScaledAxis(EAxis::X).Size());
-            }
-            else
-                pose = FTransform((draw.bSprite ? FMatrix::Identity : coordinates.Inverse()) *
-                    pose.ToMatrixWithScale() * coordinates);
+            pose = FTransform(coordinates.Inverse() * pose.ToMatrixWithScale() * coordinates);
             instance->DrawLocalTransforms[index] = pose;
             if (primitive)
             {

@@ -240,7 +240,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto primitive = MakeUnique<FLiberaNativeMeshPrimitive>();
         if (!primitive->Create(Owner, draw.Mesh.Get(), MakeArrayView(materialOverrides),
             FTransform::Identity,
-            draw.SpriteAnimation.Version == 2 ? draw.SpriteAnimation.Composition.Order : 0,
+            0,
             draw.Id, container, id))
         {
             return Fail(TEXT("Could not register a native StaticMesh scene primitive."));
@@ -428,7 +428,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateOpaqueDrawBatches(FInstance* inst
             instance->Draws[drawIndex] = MakeUnique<FLiberaNativeMeshPrimitive>();
             if (!instance->Draws[drawIndex]->Create(Owner, draw.Mesh.Get(),
                 MakeArrayView(materials), instance->DrawLocalTransforms[drawIndex] * rootTransform,
-                draw.SpriteAnimation.Version == 2 ? draw.SpriteAnimation.Composition.Order : 0,
+                0,
                 draw.Id, instance->Container, instance->Id))
             {
                 return Fail(TEXT("Could not restore a native primitive for an unbatched Draw."));

@@ -505,12 +505,10 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         auto node = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
         auto kind = FString{}, identity = FString{};
         if (!node || !node->TryGetStringField(TEXT("kind"), kind) ||
-            (kind != TEXT("model") && kind != TEXT("sprite")) ||
+            kind != TEXT("model") ||
             !node->TryGetStringField(TEXT("assetPath"), identity) ||
-            !AddLiberaPackageResourceKey(keys, identity, kind == TEXT("model")
-                ? ELiberaPackageResourceKind::Model : ELiberaPackageResourceKind::Texture))
+            !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Model))
             return false;
-        auto hasMaterialZero = false;
         for (auto field : { TEXT("materials"), TEXT("textures") })
         {
             const FLiberaPackageResourceJsonArray* entries = nullptr;
@@ -519,18 +517,12 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
             for (const auto& entry : *entries)
             {
                 auto object = entry && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
-                auto slot = double{};
                 if (!object || !object->TryGetStringField(TEXT("path"), identity) ||
                     !AddLiberaPackageResourceKey(keys, identity, isMaterial
                         ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
                     return false;
-                if (isMaterial && object->TryGetNumberField(TEXT("slot"), slot) && slot == 0)
-                    hasMaterialZero = true;
             }
         }
-        if (kind == TEXT("sprite") && !hasMaterialZero &&
-            !AddLiberaPackageResourceKey(keys, TEXT("builtin:sprite"), ELiberaPackageResourceKind::Material))
-            return false;
     }
     const FLiberaPackageResourceJsonArray* cpuParticles = nullptr;
     if (root->HasField(TEXT("cpuParticles")) &&
