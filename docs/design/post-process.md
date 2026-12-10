@@ -80,7 +80,7 @@ A slot definition (project data, shipped with the engine plugin like the engine 
 | --- | --- |
 | `name` | Unique, shown in the Target menu (for example `Distortion`) |
 | `channels` | R, G, B, A: label and value range (signed or 0..1); documentation for material authors |
-| `blend` | Add, Max, Alpha (Alpha is draw-order dependent; Add and Max are not) |
+| `blend` | Default blend: Add, Max, Alpha or Multiply (Alpha and Multiply depend on draw order, see Sort Order in §4); a material may override it per draw |
 | `clear` | Value at the start of each view (RGBA) |
 | `clearMode` | Every Frame (default) or In Use (§4) |
 | `depthTest` | Fragments behind the scene depth are discarded (the target sits in the world) |
@@ -191,10 +191,16 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
 - [x] **When a slot is cleared** (decided 2026-12-10): a slot's `clearMode` is **Every Frame** (default; Libera clears
   to `clear` at the start of each view) or **In Use** (the content is kept while any effect writes the slot; when none
   does, Libera clears it and stops its consumer, so a finished effect leaves no stale image). There is no mode where
-  Libera never clears. Still open: Fade (frame-rate independent decay) as an In Use option and which channels it
-  multiplies (premultiplied colour: all channels by the same factor; straight colour: alpha only, since decaying RGB
-  under a straight-alpha composite fades to black), and reading a slot while drawing it (two textures). R2/R3
-  implement Every Frame; In Use lands with R4.
+  Libera never clears. There is no Fade mode either (decided 2026-12-10): a fade is an ordinary draw, a quad covering the
+  view placed through the Render Graph's view rows (#94), drawn first (Sort Order) with a Multiply blend. Its material
+  outputs the factor `exp(−rate × Δt)`, computed in the Effect Graph from Delta Time and fed through a Material pin
+  input (updated every frame, #122), so it is frame-rate independent. The author picks the channels: all of them for
+  premultiplied colour, alpha only for straight colour (decaying RGB under a straight-alpha composite fades to black).
+  Still open: reading a slot while drawing it (two textures). R2/R3 implement Every Frame; In Use lands with R4.
+- [x] **Blend override and Sort Order** (decided 2026-12-10, for the fade above and in general): a slot's `blend` is
+  the default; a material may override it per draw (Add, Max, Alpha, **Multiply**). Every renderer has a **Sort
+  Order** (int, default 0); within a target, lower draws first, ties keep the package order. The Framebuffer target
+  uses Sort Order for translucent ordering where the engine allows it.
 
 ## 5. Later (implementation)
 
