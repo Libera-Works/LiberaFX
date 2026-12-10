@@ -301,6 +301,14 @@ namespace LiberaFx.Unity
                 item.model.textures = item.textures ?? Array.Empty<LiberaFxRenderTexturePayload>();
                 item.model.inputs = (item.model.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
                     .Concat(item.inputs ?? Array.Empty<LiberaFxRenderInputPayload>()).ToArray();
+                // The card's inputs were not validated with the model draw: resolve their graph sources here.
+                foreach (var input in item.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
+                {
+                    if (input == null || string.IsNullOrEmpty(input.sourceNodeId)) continue;
+                    if (!TryCanonicalGuid(input.sourceNodeId, out var source) || input.sourceComponent < 0 || input.sourceComponent > 3)
+                        throw new InvalidOperationException("CPU model Material pin input has an invalid source.");
+                    input.sourceNodeBytes = new NativeSignal(source).Id;
+                }
             }
             // JsonUtility materializes an omitted material parameter as an empty one.
             foreach (var input in item.model.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())

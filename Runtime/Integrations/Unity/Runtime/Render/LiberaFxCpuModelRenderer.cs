@@ -24,6 +24,7 @@ namespace LiberaFx.Unity
         private readonly List<LiberaFxDrawPropertyState[]> states = new List<LiberaFxDrawPropertyState[]>();
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
+        private Vector4[] drivenInputs = Array.Empty<Vector4>();
         private readonly Mesh mesh;
         private readonly Material[] materials;
         private readonly Texture[] generatedTextures;
@@ -125,6 +126,7 @@ namespace LiberaFx.Unity
                 renderGraph.SetQuality(host.HostQuality);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
+            ReadDrivenInputs(host, containerId, instanceId);
             var stride = renderGraph.Stride;
             for (var index = 0; index < total; ++index)
             {
@@ -142,6 +144,7 @@ namespace LiberaFx.Unity
                 {
                     states[index][slot].SetVector(CustomDataId, customData);
                     if (ownedMaterial) states[index][slot].SetVector(ColorId, customData);
+                    SetDrivenInputs(states[index][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * pivot);
                     submissions[slot].enabled = true;
@@ -186,6 +189,41 @@ namespace LiberaFx.Unity
                 states.Add(slotStates);
             }
             return pool[index];
+        }
+
+        // Graph-driven material inputs (the card's Material pin wired to graph values): this instance's
+        // source values, read once per update and shared by every particle of the renderer.
+        private void ReadDrivenInputs(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
+        {
+            if (drivenInputs.Length != model.inputs.Length) drivenInputs = new Vector4[model.inputs.Length];
+            for (var input = 0; input < model.inputs.Length; ++input)
+            {
+                var item = model.inputs[input];
+                if (item.materialParameter == null || item.sourceNodeBytes == null) continue;
+                var result = containerId == null
+                    ? host.ReadRootValue(item.sourceNodeBytes, out var value)
+                    : host.ReadChildValue(containerId, instanceId, item.sourceNodeBytes, out value);
+                if (result != NativeResult.Ok)
+                    throw new InvalidOperationException("A CPU model cannot read its material input's source value: " + result);
+                if (value.ComponentCount > 4 || item.sourceComponent + item.width > value.ComponentCount)
+                    throw new InvalidOperationException("CPU model material input selects lanes beyond its source value.");
+                var lanes = new[] { value.X, value.Y, value.Z, value.W };
+                var driven = Vector4.zero;
+                for (var lane = 0; lane < item.width; ++lane) driven[lane] = ToFloat(lanes[item.sourceComponent + lane]);
+                drivenInputs[input] = driven;
+            }
+        }
+
+        private void SetDrivenInputs(LiberaFxDrawPropertyState state, int slot)
+        {
+            for (var input = 0; input < model.inputs.Length; ++input)
+            {
+                var parameter = model.inputs[input].materialParameter;
+                if (parameter == null || parameter.slot != slot || model.inputs[input].sourceNodeBytes == null) continue;
+                var id = Shader.PropertyToID(model.materialParameterPropertyNames[input]);
+                if (parameter.kind == "scalar") state.SetFloat(id, drivenInputs[input].x);
+                else state.SetVector(id, drivenInputs[input]);
+            }
         }
 
         private static float Lane(double[] lanes, int lane) => lanes.Length > lane ? ToFloat(lanes[lane]) : 0;
