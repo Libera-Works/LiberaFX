@@ -33,7 +33,7 @@ same time range. The second cue moves while the first remains at ignition.
 Nodes that define variable pins (such as **Ribbon Point List**) show
 **+** / **-** controls on both the node and the inspector. Increasing the count
 adds numbered pins up to the node's limit; decreasing it also disconnects any
-edges on the removed pins as a single undoable edit.
+edges on the removed pins.
 
 ## Use time, curves, and lifetime
 

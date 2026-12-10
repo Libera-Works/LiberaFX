@@ -19,7 +19,7 @@ Create volumetric smoke, fire and water on a 3D simulation grid, and connect the
 ## Make a smoke, fire or water volume
 
 1. Add a **Fluid 3D** node (GPU group) and open its workspace.
-2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water (fraction, free surface)**. Changing model loads its preset at the current grid; force nodes and World forces are kept, and Undo restores the previous settings.
+2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water (fraction, free surface)**. Changing model loads its preset at the current grid; force nodes and World forces are kept.
 3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Each cell owns 144 bytes of GPU memory, and one Fluid 3D may own at most 256 MiB, so a grid can have about 1.86 million cells: 64³ owns about 36 MiB and 120³ about 237 MiB, while 128³ (288 MiB) is rejected. All GPU programs of a scope share the same 256 MiB budget, so start small.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
 5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.

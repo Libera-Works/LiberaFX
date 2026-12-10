@@ -29,7 +29,7 @@ This editor capture shows how to select a step and edit its settings. It shows t
    Flow workspace in the main window.
 2. In **Procedural Model**, choose a base shape, then add and arrange modifiers.
    They run from top to bottom. Select a step to edit it in the inspector;
-   reorder, duplicate, remove and Undo/Redo are supported.
+   steps can be reordered, duplicated, and removed.
 3. Add a **Direct Draw**, double-click it, add a **Direct Model Renderer** with
    **+ Add Renderer**, and connect the model output to the **Model** pin that
    appears on the Direct Draw node (the same pin also takes an **Engine Model**).

@@ -25,7 +25,7 @@ renderer without one is invalid: there is no built-in fallback.
 * **GPU Particle**: choose **Edit Graph** on a **GPU Sprite Renderer**,
   **GPU Model Renderer** or **GPU Metaball Renderer** card.
 
-The Render Graph opens in the normal node editor, with breadcrumbs, Undo and
+The Render Graph opens in the normal node editor, with breadcrumbs and
 copy/paste. A new renderer starts with a default graph:
 
 * Sprite: a camera-facing billboard,

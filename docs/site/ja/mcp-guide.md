@@ -48,11 +48,11 @@ http://127.0.0.1:8765/mcp
 | ドキュメント操作 | `libera_graph_status`、`libera_graph_open_project`、`libera_graph_save_project` | ファイルダイアログを使わず、絶対パスで `.lfxproj` を開く・保存します。既存ファイルへの上書きには `overwrite: true` が必要です。 |
 | グラフを読む | `libera_graph_read`、`libera_graph_list_node_types`、`libera_graph_describe_node_ports`、`libera_graph_list_enums`、`libera_graph_describe_group`、`libera_graph_describe_spawnable`、`libera_graph_describe_runtime_outputs`、`libera_spawnable_runtime_capabilities`、`libera_graph_particle_capabilities` | 読み取り専用です。ノードの種類・ピン・パラメーター・既定値は、インストール済みの定義から返します。 |
 | 階層の移動 | `libera_graph_enter`、`libera_graph_up` | Group、Spawnable Group、ルートのカードのグラフ（World Field・World Topology・Attribute）に出入りします。 |
-| 編集 | `libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_disconnect_nodes`、`libera_graph_set_parameter`、`libera_graph_rename_node`、`libera_graph_move_node`、`libera_graph_delete_node`、`libera_graph_replace_unknown_node`、`libera_graph_apply_plan`、`libera_graph_insert_reroute`、`libera_graph_remove_reroute` | 1回の呼び出しが1回の取り消せる編集です。`libera_graph_apply_plan` は複数のノードと配線を1回の編集で追加します。 |
+| 編集 | `libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_disconnect_nodes`、`libera_graph_set_parameter`、`libera_graph_rename_node`、`libera_graph_move_node`、`libera_graph_delete_node`、`libera_graph_replace_unknown_node`、`libera_graph_apply_plan`、`libera_graph_insert_reroute`、`libera_graph_remove_reroute` | `libera_graph_apply_plan` は複数のノードと配線を1回の呼び出しでまとめて追加します。 |
 | 元に戻す・やり直す | `libera_graph_undo`、`libera_graph_redo` | ドキュメントの履歴を1編集ずつ戻す・進めます。別の階層で行った編集も対象です。 |
 | Group と時間 | `libera_graph_move_into_group`、`libera_graph_expose_parameter`、`libera_graph_expose_curves`、`libera_graph_configure_group_item`、`libera_graph_set_group_instance_value`、`libera_graph_reset_group_instance_value`、`libera_graph_set_curve`、`libera_graph_set_signal_keys`、`libera_graph_list_modules`、`libera_graph_insert_module` | **ワールド CPU パーティクル** などの標準モジュールは、リンクしたインスタンスとして追加されます。 |
 | レイアウト | `libera_graph_preview_layout`、`libera_graph_apply_layout` | 指定したノードを左から右へ整列する案を確認してから適用します。 |
-| 焼き込み | `libera_field_bake` | Simulation Field ノードを（0 秒から焼き込み秒数ぶん）ノードに焼き込み、「焼き込みを再生」をオンにします。`clear` で焼き込みを消します。SDF Field ノードなら、形状またはメッシュファイルを距離の格子に焼き込みます（ソース = 焼き込み）。Flow Map Field ノードなら、焼き込み元の World Field を `Baked/<ノード名>.png` に焼き込んでスケールを設定します。Point Set Output ノードなら、0 秒の時点の点を固定し、「固定した点を使う」をオンにします。1 回の取り消し可能な編集です。 |
+| 焼き込み | `libera_field_bake` | Simulation Field ノードを（0 秒から焼き込み秒数ぶん）ノードに焼き込み、「焼き込みを再生」をオンにします。`clear` で焼き込みを消します。SDF Field ノードなら、形状またはメッシュファイルを距離の格子に焼き込みます（ソース = 焼き込み）。Flow Map Field ノードなら、焼き込み元の World Field を `Baked/<ノード名>.png` に焼き込んでスケールを設定します。Point Set Output ノードなら、0 秒の時点の点を固定し、「固定した点を使う」をオンにします。 |
 | Topology | `libera_graph_create_topology`、`libera_graph_bind_renderer_topology`、`libera_graph_inspect_particle_topology`、`libera_graph_read_particle_topology`、`libera_graph_delete_topology_draft` など `*_topology*` のツール | 線は通常、パーティクルの Topology Graph に普通のノードとして組みます。一部のツールは古い Topology の下書きを扱います。各ツールの説明を確認してください。 |
 | サンプル | `libera_create_particle_sample`、`libera_create_game_effect`、`libera_create_effect_sample` | 動作するサンプルを、開いているドキュメントに追加します。 |
 | GPU パーティクル | `gpu_describe`、`gpu_create_particle`、`gpu_read_program`、`gpu_apply_plan`、`gpu_compile`、`gpu_export_source`、`gpu_export_bundle`、`gpu_open_workspace`、`gpu_runtime_status` | GPU カーネルを編集・検証します。コンパイルしても GPU 上では何も実行しません。 |
@@ -125,7 +125,7 @@ Copilot CLI のユーザー設定には `$COPILOT_HOME/mcp-config.json`（未設
 
 > **依頼：** 開いているドキュメントに GpuCurlTurbulence サンプルを追加してください。
 >
-> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフに 1 回の取り消せる編集として貼り付けられます（World Field / World Topology / Attribute グラフの分がもう 1 回）。`libera_create_game_effect` は編集できるゲーム用エフェクトの試作（打撃・斬撃・炎・魔法陣・爆発・雨・雪・雷など）を、`libera_create_effect_sample` はエンジンのアセットを使う小さなサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
+> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフ（および World Field / World Topology / Attribute グラフ）に貼り付けられます。`libera_create_game_effect` は編集できるゲーム用エフェクトの試作（打撃・斬撃・炎・魔法陣・爆発・雨・雪・雷など）を、`libera_create_effect_sample` はエンジンのアセットを使う小さなサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
 
 ### 機能の意味をたずねる
 
@@ -137,7 +137,7 @@ Copilot CLI のユーザー設定には `$COPILOT_HOME/mcp-config.json`（未設
 
 > **依頼：** 指定した2つのノード間にある配線へ reroute を追加してください。他の接続は変更しないでください。
 >
-> **クライアント：** `libera_graph_read` で正確な送信元・接続先 GUID とピン ID を確認し、`libera_graph_insert_reroute` を呼び出してからグラフを再確認します。この編集はドキュメントの Undo 履歴に入ります。`libera_graph_undo` で1回分戻し、`libera_graph_redo` でやり直せます。
+> **クライアント：** `libera_graph_read` で正確な送信元・接続先 GUID とピン ID を確認し、`libera_graph_insert_reroute` を呼び出してからグラフを再確認します。
 
 ### ライブプレビュー中に値を調整する
 

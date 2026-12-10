@@ -51,7 +51,7 @@ title: Local Field
 | **+ Fluid 3D** | [3D フルイド](fluid-3d.md)。Volume Velocity・Volume Density・Volume Temperature を出します。 |
 | **+ Flow Map** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
 
-新しいノードは、そのスコープのグラフ（ルートの Effect Graph または Spawnable Group）に入ります。追加は 1 回の取り消しで戻せます。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
+新しいノードは、そのスコープのグラフ（ルートの Effect Graph または Spawnable Group）に入ります。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
 
 <a id="read-a-field-from-gpu-particles"></a>
 ## GPU パーティクルから読む

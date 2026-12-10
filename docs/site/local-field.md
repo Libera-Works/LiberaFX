@@ -51,7 +51,7 @@ Under each column:
 | **+ Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
 | **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
 
-The new node goes into that scope's graph (the root Effect Graph or the Spawnable Group). Each addition is one undoable step. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
+The new node goes into that scope's graph (the root Effect Graph or the Spawnable Group). Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
 
 ## Read a field from GPU particles
 

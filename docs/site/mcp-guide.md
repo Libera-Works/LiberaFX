@@ -50,11 +50,11 @@ The tool list comes from the editor; a client discovers it with `tools/list`, an
 | Documents | `libera_graph_status`, `libera_graph_open_project`, `libera_graph_save_project` | Open or save a `.lfxproj` by absolute path without the file dialogs. Saving over an existing file needs `overwrite: true`. |
 | Read the graph | `libera_graph_read`, `libera_graph_list_node_types`, `libera_graph_describe_node_ports`, `libera_graph_list_enums`, `libera_graph_describe_group`, `libera_graph_describe_spawnable`, `libera_graph_describe_runtime_outputs`, `libera_spawnable_runtime_capabilities`, `libera_graph_particle_capabilities` | Read-only. Node types, ports, parameters and defaults come from the installed definitions. |
 | Navigate | `libera_graph_enter`, `libera_graph_up` | Enter or leave a group, Spawnable Group or a root card's graph (World Field, World Topology, Attribute). |
-| Edit | `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_disconnect_nodes`, `libera_graph_set_parameter`, `libera_graph_rename_node`, `libera_graph_move_node`, `libera_graph_delete_node`, `libera_graph_replace_unknown_node`, `libera_graph_apply_plan`, `libera_graph_insert_reroute`, `libera_graph_remove_reroute` | Each call is one undoable edit; `libera_graph_apply_plan` adds several nodes and wires as one edit. |
+| Edit | `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_disconnect_nodes`, `libera_graph_set_parameter`, `libera_graph_rename_node`, `libera_graph_move_node`, `libera_graph_delete_node`, `libera_graph_replace_unknown_node`, `libera_graph_apply_plan`, `libera_graph_insert_reroute`, `libera_graph_remove_reroute` | `libera_graph_apply_plan` adds several nodes and wires in one call. |
 | Undo and Redo | `libera_graph_undo`, `libera_graph_redo` | Step the document's history one edit at a time, including edits made at another graph level. |
 | Groups and time | `libera_graph_move_into_group`, `libera_graph_expose_parameter`, `libera_graph_expose_curves`, `libera_graph_configure_group_item`, `libera_graph_set_group_instance_value`, `libera_graph_reset_group_instance_value`, `libera_graph_set_curve`, `libera_graph_set_signal_keys`, `libera_graph_list_modules`, `libera_graph_insert_module` | Standard modules such as **World CPU Particle** are inserted as linked instances. |
 | Layout | `libera_graph_preview_layout`, `libera_graph_apply_layout` | Preview a tidy left-to-right layout for chosen nodes, then apply it. |
-| Bake | `libera_field_bake` | Bake a Simulation Field node (its Bake Seconds from 0 s) into the node and turn Play Baked on; `clear` removes the bake. For an SDF Field node, bake its shapes or mesh file into a distance grid (Source = Baked). For a Flow Map Field node, bake its Bake from World Field into `Baked/<node>.png` and set its Scale. For a Point Set Output node, freeze the set as built at 0 s and turn Use Frozen on. One undoable edit. |
+| Bake | `libera_field_bake` | Bake a Simulation Field node (its Bake Seconds from 0 s) into the node and turn Play Baked on; `clear` removes the bake. For an SDF Field node, bake its shapes or mesh file into a distance grid (Source = Baked). For a Flow Map Field node, bake its Bake from World Field into `Baked/<node>.png` and set its Scale. For a Point Set Output node, freeze the set as built at 0 s and turn Use Frozen on. |
 | Topology | `libera_graph_create_topology`, `libera_graph_bind_renderer_topology`, `libera_graph_inspect_particle_topology`, `libera_graph_read_particle_topology`, `libera_graph_delete_topology_draft` and the other `*_topology*` tools | Lines are normally built as ordinary nodes in a particle's Topology Graph. Some of these tools manage older topology drafts; see the tool descriptions. |
 | Samples | `libera_create_particle_sample`, `libera_create_game_effect`, `libera_create_effect_sample` | Append a working sample to the open document. |
 | GPU particles | `gpu_describe`, `gpu_create_particle`, `gpu_read_program`, `gpu_apply_plan`, `gpu_compile`, `gpu_export_source`, `gpu_export_bundle`, `gpu_open_workspace`, `gpu_runtime_status` | Edit and check GPU kernels; compiling does not run anything on the GPU. |
@@ -127,7 +127,7 @@ These examples show the intent, not fixed node names or IDs. Ask the client to i
 
 > **You:** Add the GpuCurlTurbulence sample to the open document.
 >
-> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph as one undoable edit (plus one for its World Field / World Topology / Attribute graphs). `libera_create_game_effect` adds editable game-effect prototypes (hit impact, slash, fire, magic circle, explosion, rain, snow, lightning and others), and `libera_create_effect_sample` adds small samples driven by engine assets (color box, sprite, sprite animation, hit mark).
+> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph (along with its World Field / World Topology / Attribute graphs). `libera_create_game_effect` adds editable game-effect prototypes (hit impact, slash, fire, magic circle, explosion, rain, snow, lightning and others), and `libera_create_effect_sample` adds small samples driven by engine assets (color box, sprite, sprite animation, hit mark).
 
 ### Ask what a feature does
 
@@ -139,7 +139,7 @@ These examples show the intent, not fixed node names or IDs. Ask the client to i
 
 > **You:** Add a reroute to the existing wire between these two nodes. Preserve other connections.
 >
-> **Client:** Uses `libera_graph_read` to identify the exact source/target GUIDs and port IDs, then calls `libera_graph_insert_reroute` and reads the graph again. This edit participates in the document's Undo history; `libera_graph_undo` undoes one edit and `libera_graph_redo` reapplies it.
+> **Client:** Uses `libera_graph_read` to identify the exact source/target GUIDs and port IDs, then calls `libera_graph_insert_reroute` and reads the graph again.
 
 ### Tune a parameter during Live Preview
 

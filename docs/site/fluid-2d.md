@@ -21,7 +21,7 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 ## Make a water or fire effect
 
 1. Add a **Fluid 2D** node and open it. Its **Fluid Flow** screen shows five cards from top to bottom: **Grid and domain**, **Source**, **Forces**, **Outputs (Local Field)** and **Display**. Click a card (or **Show settings**) to jump to its settings in the Inspector. The solver's compute passes and resources are under **Solver steps (advanced)**. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
-2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes; Undo restores them.
+2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes.
 3. Adjust the grid, domain, source and model settings. Start with a small grid. Source coordinates are normalized; radius and depth use simulation-domain distance units.
 4. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer. For a continuous root effect, disable **End automatically when idle**. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
 5. Export the effect as `.lfxp` and play it in the engine. Compiling alone does not run the simulation.

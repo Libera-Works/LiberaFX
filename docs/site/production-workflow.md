@@ -57,8 +57,7 @@ Set mesh) holds one asset per target engine:
 
 - **Pick from the connected engine.** Under each asset parameter the inspector lists the target engines with the
   asset each one has, and a pick button (open icon), enabled while that engine is connected. It opens **View → Content** on that
-  engine; choosing an asset there (or with **Assign to selected target**) sets it for that engine in one undo
-  step. With three engines connected you set three assets, with one connected only that one, and with none an
+  engine; choosing an asset there (or with **Assign to selected target**) sets it for that engine. With three engines connected you set three assets, with one connected only that one, and with none an
   asset cannot be set. What is already set stays.
 - The editor stores each engine's own reference: an Unreal object path, a Unity GUID and local file ID, a Godot
   `res://` path. The engine project is registered on the first pick.
@@ -126,8 +125,7 @@ Direct Draw that draws it; **Add sprite** adds a Direct Draw that draws the
 texture through the built-in sprite material. To use the asset on an existing
 node, select that node, choose the **Assignment target**, then
 **Assign to selected target**. Wait for details before assigning; with multiple
-texture/material targets, choose the exact slot or resource. Undo/Redo applies
-to the graph edit.
+texture/material targets, choose the exact slot or resource.
 
 The engine resolves its `/Game` or `/Engine` references. A file with the same
 name in another project is not automatically equivalent. Local PNG/JPEG

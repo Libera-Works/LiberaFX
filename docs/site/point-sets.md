@@ -187,7 +187,7 @@ Double-click the **Point Set Output** to open the viewer. For a Procedural Splin
 * **In the 3D view:** drag a knot, or a Bezier handle, to move it in the plane facing you. Drag empty space to turn the view, and use the wheel to zoom. Click a knot or a segment to select its row.
 * **Add knot** puts a knot in the middle of the selected knot's segment (after the last knot when none is selected). **Delete knots** deletes the selected knots; a curve keeps at least two.
 
-Every edit is written to the node's Knots and can be undone. A selected knot shows its frame: normal (red), binormal (green) and tangent (blue). The small red ticks along the curve show how the normal turns.
+Every edit is written to the node's Knots. A selected knot shows its frame: normal (red), binormal (green) and tangent (blue). The small red ticks along the curve show how the normal turns.
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 

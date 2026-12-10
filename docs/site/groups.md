@@ -59,7 +59,7 @@ To let the parent change a setting without opening the group, select a node insi
 
 * The padlock locks or unlocks the asset. A locked asset cannot be edited or saved over; values exposed on each use can still be changed.
 * **Make Unique** detaches one use from the asset, so later edits change only that node.
-* When the library has newer versions, **Group updates available** lists them. Unchanged uses can be updated together; uses with local changes are kept. Updates can be undone.
+* When the library has newer versions, **Group updates available** lists them. Unchanged uses can be updated together; uses with local changes are kept.
 * Bundled standard modules (motion, forces, emitters, **Start / Loop / End** and others; see [Standard Group Modules](node-reference.md#standard-group-modules)) are read-only. Use **Clone to Project Library** to make an editable copy.
 
 ## Spawnable Groups

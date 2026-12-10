@@ -54,7 +54,7 @@ advanced support to GPU kernels.
 | --- | --- | --- |
 | Main window and document tabs | **File → New / Open** | Open multiple documents, switch tabs, save the current document, and use **Save As** for an experimental copy. Each document opens on its [root cards](#a-new-document-the-root-cards). On Windows (MSI) and macOS, double-clicking a `.lfxproj` file also opens it. Docking a tool elsewhere does not change the document. |
 | Graph canvas | Open a document | Place nodes, connect compatible pins, and enter a Group to see its child graph. Use the breadcrumb to return to the parent. See [Graph authoring](authoring.md). |
-| Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Signal outputs still allow only one destination. Undo restores the original connection. |
+| Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Signal outputs still allow only one destination. |
 | Named Reroute | Node List → **Named Reroute Declaration / Usage** | Pass a named value (`name ▶`) across a graph without drawing a long physical wire. Declaration accepts one input (with optional passthrough); Usage outputs the matching declaration's value. |
 | Search anything | **Edit → Search anything** or `Ctrl+P` by default | Search across commands, nodes, and assets. Use the arrow keys to select a result and Enter to run or open it. |
 | Outliner | **Window → Outliner** | Browse graph nodes and select one without locating it manually on the canvas. |
@@ -73,8 +73,7 @@ advanced support to GPU kernels.
 
 Select a connection by clicking its wire; Ctrl-click toggles individual wires and
 nodes. Drag a selection box across nodes or wires to select them; hold Ctrl to
-extend the selection. Delete removes the selected nodes and wires in one undoable
-edit. Right-click a selected wire and choose **Add reroute** to insert a routing
+extend the selection. Delete removes the selected nodes and wires. Right-click a selected wire and choose **Add reroute** to insert a routing
 point on each selected wire. During a drag, affected wires are drawn above the
 nodes, including outside an expanded child canvas; settled wires stay below nodes.
 
@@ -85,7 +84,7 @@ a segment to return to it. Navigation does not add an edit to History.
 For MCP, `libera_graph_read` lists node IDs and connection port IDs.
 `libera_graph_insert_reroute` inserts a point on the specified connection;
 `libera_graph_remove_reroute` removes a connected point and reconnects its source
-and destinations. Both edits can be undone. Use the exact IDs returned by the graph.
+and destinations. Use the exact IDs returned by the graph.
 
 ## Projects, assets, and shared groups
 
