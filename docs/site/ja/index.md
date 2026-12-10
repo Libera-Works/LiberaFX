@@ -212,6 +212,15 @@ Field とつながる立体の煙・炎・格子の水。
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[AI に言葉でエフェクトを作ってもらう](mcp-guide.md)
+{: .doc-card-title}
+
+「青い魔法の爆発を作って」「もう少し軽くして」「色とタイミングを調整して」と話しかけるだけで、AI がノードを組んで調整してくれます（あとから手動でも編集できます）。
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## 操作・ノードを調べる

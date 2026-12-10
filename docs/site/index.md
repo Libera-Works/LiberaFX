@@ -212,6 +212,15 @@ Generate procedural meshes, textures, and materials directly inside the node gra
 {: .doc-card-desc}
 
 </div>
+<div class="doc-card" markdown="1">
+
+[Create & Tune with AI](mcp-guide.md)
+{: .doc-card-title}
+
+Ask an AI assistant in plain language to build a fountain, adjust colors and timing, or lighten heavy effects—all as editable nodes you can tweak yourself.
+{: .doc-card-desc}
+
+</div>
 </div>
 
 ## Reference & Look Up
