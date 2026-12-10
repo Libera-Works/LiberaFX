@@ -1,4 +1,5 @@
 #include "LiberaQualityContext.h"
+#include "LiberaFluidPool.h"
 #include "Scalability.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -103,6 +104,7 @@ uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback)
 void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options)
 {
     EnsureProfile();
+    ApplyLiberaFluidPoolProfile(); // #123: fluidMemoryMiB caps the fluid grid pool
     if (!GProfile) return;
     liberafx::HostQualitySnapshot Snapshot;
     const auto Tier = ReadLiberaQualitySnapshot(GFrameCounter, Snapshot) == liberafx::Result::Ok &&

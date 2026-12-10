@@ -9,6 +9,22 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
     auto frame = Fluid3DFrame{};
     auto plan = Fluid3DPlan{};
     if (!makeFluid3DFrame(Settings, delta, frame) || !makeFluid3DPlan(Settings, plan)) return;
+    if (!HasPublished() || !Fields[0])
+    {
+        // #123: the grids come from the pool (an idle set after Prewarm or a previous play).
+        if (bDropped) return;
+        auto acquired = FluidGridAcquire{};
+        Grid = AcquireLiberaFluidGrid(fluidGridKey(Settings), acquired);
+        if (!Grid)
+        {
+            bDropped = true;
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Fluid 3D (%ux%ux%u) did not start: %s."), Settings.width, Settings.height,
+                Settings.depth, acquired == FluidGridAcquire::Dropped ? TEXT("the fluid memory cap (fluidMemoryMiB) is full")
+                    : TEXT("its grid could not be allocated"));
+            return;
+        }
+        Fields = Grid->Grid.Fields;
+    }
     DiscardedDelta += frame.discardedDelta;
     FRDGBuilder graph(commandList);
     AddPasses(graph, frame, plan, worldFieldWords, readback, fluidField);
@@ -20,25 +36,15 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
 {
     using namespace liberafx::gpu;
     RDG_EVENT_SCOPE(graph, "LiberaFluid3D");
-    const auto cells = uint32(fluid3DCellCount(Settings));
-    const auto first = !HasPublished() || !Fields[0];
+    // The first step after Play: the pooled grids are cleared (a reused set holds the last play).
+    const auto first = !Started;
+    Started = true;
     auto fields = TArray<FRDGBufferRef>{};
     fields.SetNum(fluid3DFieldCount);
-    if (first)
+    for (auto index = 0; index < fluid3DFieldCount; ++index)
     {
-        Fields.SetNum(fluid3DFieldCount);
-        for (auto index = 0; index < fluid3DFieldCount; ++index)
-        {
-            const auto published = index == int32(Fluid3DField::Published);
-            fields[index] = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f),
-                published ? cells * 2 : cells), *FString::Printf(TEXT("LiberaFluid3D.Field%d"), index));
-            AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0u);
-        }
-    }
-    else
-    {
-        for (auto index = 0; index < fluid3DFieldCount; ++index)
-            fields[index] = graph.RegisterExternalBuffer(Fields[index]);
+        fields[index] = graph.RegisterExternalBuffer(Fields[index]);
+        if (first) AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0u);
     }
     if (!Nodes)
     {

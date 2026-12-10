@@ -362,6 +362,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bFluidVisible = true;
     double FluidDiscardedDelta = 0;
     TArray<TRefCountPtr<FRDGPooledBuffer>> FluidFields;
+    // #123: the pooled grid set behind FluidFields and the outputs; returned on Stop or destruction.
+    TUniquePtr<FLiberaFluidGridLease> FluidGrid;
+    // The pool cap refused the grid: the fluid does not run (counted once, never retried).
+    bool bFluidDropped = false;
     // Effect space in Unreal world for World forces.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the World force rows and word count of the last fluid step.

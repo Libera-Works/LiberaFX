@@ -171,51 +171,43 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
 
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
     FluidDiscardedDelta += frame.discardedDelta;
-    FRDGBuilder graph(commandList);
-    auto fields = TArray<FRDGBufferRef>{};
-    auto output = FRDGTextureRef{};
     auto firstUse = FluidFields.Num() != 7 || !FluidFields.IsValidIndex(0) || !FluidFields[0];
     if (firstUse)
     {
-        FluidFields.SetNum(7);
-        fields.SetNum(7);
-        const auto cellCount = FluidSettings.width * FluidSettings.height;
-        for (auto index = 0; index < FluidFields.Num(); ++index)
+        // #123: the grids and outputs come from the pool (an idle set after Prewarm or a previous play).
+        if (bFluidDropped) return;
+        auto acquired = FluidGridAcquire{};
+        FluidGrid = AcquireLiberaFluidGrid(fluidGridKey(FluidSettings), acquired);
+        if (!FluidGrid)
         {
-            fields[index] = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(
-                sizeof(FVector4f), cellCount), *FString::Printf(TEXT("LiberaFluid.Field%d"), index));
-            AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0);
-            FluidFields[index] = graph.ConvertToExternalBuffer(fields[index]);
+            bFluidDropped = true;
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Fluid 2D (%ux%u) did not start: %s."), FluidSettings.width, FluidSettings.height,
+                acquired == FluidGridAcquire::Dropped ? TEXT("the fluid memory cap (fluidMemoryMiB) is full")
+                    : TEXT("its grid could not be allocated"));
+            return;
         }
-        auto textureDescription = FRDGTextureDesc::Create2D(
-            FIntPoint(FluidSettings.width, FluidSettings.height), PF_FloatRGBA,
-            FClearValueBinding::Transparent, TexCreate_UAV | TexCreate_ShaderResource);
-        output = graph.CreateTexture(textureDescription, TEXT("LiberaFluid.DyeOutput"));
-        AddClearUAVPass(graph, graph.CreateUAV(output), FLinearColor::Transparent);
+        FluidFields = FluidGrid->Grid.Fields;
+        FluidOutput = FluidGrid->Grid.Outputs[0];
+        FluidFieldOutput = FluidGrid->Grid.Outputs[1];
+        FluidColorOutput = FluidGrid->Grid.Outputs[2];
     }
-    else
+    FRDGBuilder graph(commandList);
+    auto fields = TArray<FRDGBufferRef>{};
+    fields.SetNum(7);
+    for (auto index = 0; index < fields.Num(); ++index)
     {
-        fields.SetNum(7);
-        for (auto index = 0; index < fields.Num(); ++index)
-            fields[index] = graph.RegisterExternalBuffer(FluidFields[index]);
-        if (FluidOutput) output = graph.RegisterExternalTexture(FluidOutput.GetReference());
+        fields[index] = graph.RegisterExternalBuffer(FluidFields[index]);
+        if (firstUse) AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0);
     }
-    if (!output)
+    auto output = graph.RegisterExternalTexture(FluidOutput.GetReference());
+    auto fieldOutput = graph.RegisterExternalTexture(FluidFieldOutput.GetReference());
+    auto colorOutput = graph.RegisterExternalTexture(FluidColorOutput.GetReference());
+    if (firstUse)
     {
-        auto textureDescription = FRDGTextureDesc::Create2D(
-            FIntPoint(FluidSettings.width, FluidSettings.height), PF_FloatRGBA,
-            FClearValueBinding::Transparent, TexCreate_UAV | TexCreate_ShaderResource);
-        output = graph.CreateTexture(textureDescription, TEXT("LiberaFluid.DyeOutput"));
         AddClearUAVPass(graph, graph.CreateUAV(output), FLinearColor::Transparent);
+        AddClearUAVPass(graph, graph.CreateUAV(fieldOutput), FLinearColor::Transparent);
+        AddClearUAVPass(graph, graph.CreateUAV(colorOutput), FLinearColor::Transparent);
     }
-    auto fieldOutput = FluidFieldOutput ? graph.RegisterExternalTexture(FluidFieldOutput.GetReference()) :
-        graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(FluidSettings.width, FluidSettings.height),
-            PF_A32B32G32R32F, FClearValueBinding::Transparent, TexCreate_UAV | TexCreate_ShaderResource), TEXT("LiberaFluid.FieldOutput"));
-    auto colorOutput = FluidColorOutput ? graph.RegisterExternalTexture(FluidColorOutput.GetReference()) :
-        graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(FluidSettings.width, FluidSettings.height),
-            PF_FloatRGBA, FClearValueBinding::Transparent, TexCreate_UAV | TexCreate_ShaderResource), TEXT("LiberaFluid.ColorOutput"));
-    if (!FluidFieldOutput) AddClearUAVPass(graph, graph.CreateUAV(fieldOutput), FLinearColor::Transparent);
-    if (!FluidColorOutput) AddClearUAVPass(graph, graph.CreateUAV(colorOutput), FLinearColor::Transparent);
 
     auto plan = Fluid2DPlan{};
     if (!makeFluid2DPlan(FluidSettings, plan)) return;
