@@ -12,22 +12,34 @@ An effect needs two kinds of ordering, so a single Sort Order number is not enou
 
 ## 1. Draw Stack (authoring)
 
-Each graph scope (the effect root, and each Spawnable, since every Spawnable instance is placed and sorted on its own)
-has a **Draw Order** card. It opens the **Draw Stack**: an ordered list of the scope's renderer cards, under headers.
+The root card view gets a **Draw Order** card: a wide card along the bottom, below the Effect Graph card, with an
+arrow from the Effect Graph down to it (drawing is the last step of the flow). The card shows a summary per scope
+(group names and draw counts, for example `Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)`).
+Its Edit button enters the **Draw Stack** like any Edit Graph button (breadcrumb `… › Draw Order`).
+
+The Draw Stack is one ordered list for the whole document. Each graph scope (the effect root, and each Spawnable,
+since every Spawnable instance is placed and sorted on its own) is a top-level header; under it come the scope's
+targets, Sort Groups and renderer cards.
 
 ```
-Draw Stack (effect)
- ▾ Sort Group "Front"   Global Order 0
-     ≡ Smoke    CPU Particle / Sprite
-     ≡ Sparks   GPU Particle / Sprite
-     ≡ Flash    Direct Draw / Sprite
-     ≡ Sparks   GPU Particle / Ribbon      (card level: interleaving across nodes is fine)
- ▾ Sort Group "Water"   Global Order 10
-     ≡ Surface  Fluid 2D
- ▾ Slot: Distortion
-     ≡ Fade quad
-     ≡ Shock-wave ring
+Draw Order
+ ▾ Effect
+    ▾ Sort Group "Front"   Global Order 0
+        ≡ Smoke    CPU Particle / Sprite
+        ≡ Sparks   GPU Particle / Sprite
+        ≡ Flash    Direct Draw / Sprite
+        ≡ Sparks   GPU Particle / Ribbon      (card level: interleaving across nodes is fine)
+    ▾ Sort Group "Water"   Global Order 10
+        ≡ Surface  Fluid 2D
+    ▾ Slot: Distortion
+        ≡ Fade quad
+        ≡ Shock-wave ring
+ ▾ Spawnable "Debris"
+    ▾ Sort Group "Default"   Global Order 0
+        ≡ Chunks   CPU Particle / Model
 ```
+
+- Entries move only inside their scope (each scope is sorted on its own at runtime).
 
 - Order is changed by dragging; there are no numbers to keep consistent.
 - Entries are renderer cards (Sprite, Model, Ribbon, Metaball, Fluid surfaces, standalone Ribbon Draw), not nodes.
