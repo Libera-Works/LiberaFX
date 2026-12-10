@@ -176,9 +176,12 @@ void SolveMain(uint3 id)
         float3 x0 = LiberaConstraintStepStart(i);
         LiberaGpuConstraintPositions[LiberaConstraintRow(4u, i)]=float4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
     }
-    float4 multipliers[2];
-    multipliers[0] = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LiberaGpuConstraintPositions[LiberaConstraintRow(2u, i)];
-    multipliers[1] = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LiberaGpuConstraintPositions[LiberaConstraintRow(3u, i)];
+    // A scalar array: FXC indexes it dynamically, not the components of a vector.
+    float4 lowLinks = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LiberaGpuConstraintPositions[LiberaConstraintRow(2u, i)];
+    float4 highLinks = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LiberaGpuConstraintPositions[LiberaConstraintRow(3u, i)];
+    float multipliers[8];
+    multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
+    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     uint k = bound - 1u;
     float wi = LiberaConstraintInvMass(i);
     float h = LiberaGpuConstraintSubstepTime;
@@ -211,15 +214,15 @@ void SolveMain(uint3 id)
         float alpha = (link >= 4u ? LiberaGpuConstraintBendCompliance : LiberaGpuConstraintCompliance) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link >> 2u][link & 3u];
+        float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
         float3 correction = d * (wi * dlambda / len);
         if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
-        multipliers[link >> 2u][link & 3u] = lambda + dlambda;
+        multipliers[link] = lambda + dlambda;
         sum += correction;
     }
-    LiberaGpuConstraintPositions[LiberaConstraintRow(2u, i)]=multipliers[0];
-    LiberaGpuConstraintPositions[LiberaConstraintRow(3u, i)]=multipliers[1];
+    LiberaGpuConstraintPositions[LiberaConstraintRow(2u, i)]=float4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
+    LiberaGpuConstraintPositions[LiberaConstraintRow(3u, i)]=float4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
     float3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
     if (lastIteration && !lastPass)

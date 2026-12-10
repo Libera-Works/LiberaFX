@@ -205,9 +205,12 @@ void SolveMain(uvec3 id)
         vec3 x0 = LiberaConstraintStepStart(i);
         _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
     }
-    vec4 multipliers[2];
-    multipliers[0] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-    multipliers[1] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    // A scalar array: FXC indexes it dynamically, not the components of a vector.
+    vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    float multipliers[8];
+    multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
+    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     uint k = bound - 1u;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
@@ -240,15 +243,15 @@ void SolveMain(uvec3 id)
         float alpha = (link >= 4u ? pc.BendCompliance : pc.Compliance) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link >> 2u][link & 3u];
+        float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
         vec3 correction = d * (wi * dlambda / len);
         if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
-        multipliers[link >> 2u][link & 3u] = lambda + dlambda;
+        multipliers[link] = lambda + dlambda;
         sum += correction;
     }
-    _Positions[LiberaConstraintRow(2u, i)]=multipliers[0];
-    _Positions[LiberaConstraintRow(3u, i)]=multipliers[1];
+    _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
+    _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
     if (lastIteration && !lastPass)
@@ -272,7 +275,8 @@ void FinishMain(uvec3 id)
     uint passIndex = pc.Pass;
     if (i >= capacity || passIndex == 0u) return;
     LiberaConstraintParticle p = _Particles[i];
-    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+)LFX"
+R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
     vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
     float time = pc.SubstepTime;
@@ -282,8 +286,7 @@ void FinishMain(uvec3 id)
         start = LiberaConstraintStepStart(i);
         time = pc.DeltaTime;
     }
-)LFX"
-R"LFX(    if (time > 0.0 && LiberaConstraintFinite(start))
+    if (time > 0.0 && LiberaConstraintFinite(start))
     {
         vec3 velocity = (x - start) * ((1.0 - saturate(pc.Damping)) / time);
         if (LiberaConstraintFinite(velocity)) p.velocityLifetime.xyz = velocity;
@@ -501,9 +504,12 @@ void SolveMain(uvec3 id)
         vec3 x0 = LiberaConstraintStepStart(i);
         _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
     }
-    vec4 multipliers[2];
-    multipliers[0] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-    multipliers[1] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    // A scalar array: FXC indexes it dynamically, not the components of a vector.
+    vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    float multipliers[8];
+    multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
+    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     uint k = bound - 1u;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
@@ -536,15 +542,15 @@ void SolveMain(uvec3 id)
         float alpha = (link >= 4u ? pc.BendCompliance : pc.Compliance) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link >> 2u][link & 3u];
+        float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
         vec3 correction = d * (wi * dlambda / len);
         if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
-        multipliers[link >> 2u][link & 3u] = lambda + dlambda;
+        multipliers[link] = lambda + dlambda;
         sum += correction;
     }
-    _Positions[LiberaConstraintRow(2u, i)]=multipliers[0];
-    _Positions[LiberaConstraintRow(3u, i)]=multipliers[1];
+    _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
+    _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
     if (lastIteration && !lastPass)
@@ -568,7 +574,8 @@ void FinishMain(uvec3 id)
     uint passIndex = pc.Pass;
     if (i >= capacity || passIndex == 0u) return;
     LiberaConstraintParticle p = _Particles[i];
-    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+)LFX"
+R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
     vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
     float time = pc.SubstepTime;
@@ -578,8 +585,7 @@ void FinishMain(uvec3 id)
         start = LiberaConstraintStepStart(i);
         time = pc.DeltaTime;
     }
-)LFX"
-R"LFX(    if (time > 0.0 && LiberaConstraintFinite(start))
+    if (time > 0.0 && LiberaConstraintFinite(start))
     {
         vec3 velocity = (x - start) * ((1.0 - saturate(pc.Damping)) / time);
         if (LiberaConstraintFinite(velocity)) p.velocityLifetime.xyz = velocity;
@@ -797,9 +803,12 @@ void SolveMain(uvec3 id)
         vec3 x0 = LiberaConstraintStepStart(i);
         _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
     }
-    vec4 multipliers[2];
-    multipliers[0] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-    multipliers[1] = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    // A scalar array: FXC indexes it dynamically, not the components of a vector.
+    vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    float multipliers[8];
+    multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
+    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     uint k = bound - 1u;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
@@ -832,15 +841,15 @@ void SolveMain(uvec3 id)
         float alpha = (link >= 4u ? pc.BendCompliance : pc.Compliance) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link >> 2u][link & 3u];
+        float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
         vec3 correction = d * (wi * dlambda / len);
         if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
-        multipliers[link >> 2u][link & 3u] = lambda + dlambda;
+        multipliers[link] = lambda + dlambda;
         sum += correction;
     }
-    _Positions[LiberaConstraintRow(2u, i)]=multipliers[0];
-    _Positions[LiberaConstraintRow(3u, i)]=multipliers[1];
+    _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
+    _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
     if (lastIteration && !lastPass)
@@ -864,7 +873,8 @@ void FinishMain(uvec3 id)
     uint passIndex = pc.Pass;
     if (i >= capacity || passIndex == 0u) return;
     LiberaConstraintParticle p = _Particles[i];
-    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+)LFX"
+R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
     vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
     float time = pc.SubstepTime;
@@ -874,8 +884,7 @@ void FinishMain(uvec3 id)
         start = LiberaConstraintStepStart(i);
         time = pc.DeltaTime;
     }
-)LFX"
-R"LFX(    if (time > 0.0 && LiberaConstraintFinite(start))
+    if (time > 0.0 && LiberaConstraintFinite(start))
     {
         vec3 velocity = (x - start) * ((1.0 - saturate(pc.Damping)) / time);
         if (LiberaConstraintFinite(velocity)) p.velocityLifetime.xyz = velocity;
