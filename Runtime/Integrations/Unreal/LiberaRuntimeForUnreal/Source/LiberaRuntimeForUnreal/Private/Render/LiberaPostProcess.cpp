@@ -2,6 +2,7 @@
 
 #include "Components/LiberaSpawnableComponent.h"
 #include "LiberaPostProcessViewExtension.h"
+#include "Render/LiberaRenderTargets.h"
 #include "Engine/World.h"
 #include "SceneView.h"
 #include "UObject/UObjectIterator.h"
@@ -36,7 +37,10 @@ bool ULiberaPostProcessSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void ULiberaPostProcessSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    Extension = FSceneViewExtensions::NewExtension<FLiberaPostProcessViewExtension>(GetWorld(), this);
+    // #112 render targets: the view extension draws the world's slots before the composite reads the Distortion slot.
+    auto* renderTargets = Collection.InitializeDependency<ULiberaRenderTargetSubsystem>();
+    Extension = FSceneViewExtensions::NewExtension<FLiberaPostProcessViewExtension>(GetWorld(), this,
+        renderTargets ? renderTargets->GetRegistry() : nullptr);
 }
 
 void ULiberaPostProcessSubsystem::Deinitialize()

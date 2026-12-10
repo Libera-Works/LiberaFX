@@ -5,15 +5,18 @@
 #include "SceneViewExtension.h"
 
 class FLiberaPostProcessViewBlocks;
+class FLiberaRenderTargetRegistry;
 class ULiberaPostProcessSubsystem;
 
 /** #112 Post Process per view: SetupView merges the world's Screens for the view's camera, applies the colour part
-    to the view's final post-process settings and hands the block to the render thread; PrePostProcessPass runs the
-    Libera pass (radial blur, distortion) after translucency, before tone mapping. */
+    to the view's final post-process settings and hands the block to the render thread; PrePostProcessPass draws the
+    world's render target slots (sprites under Render Texture targets) and runs the Libera pass (radial blur,
+    distortion composite) after translucency, before tone mapping. */
 class FLiberaPostProcessViewExtension final : public FWorldSceneViewExtension
 {
 public:
-    FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld, const ULiberaPostProcessSubsystem* InOwner);
+    FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld, const ULiberaPostProcessSubsystem* InOwner,
+        TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> InRenderTargets);
 
     void SetupViewFamily(FSceneViewFamily&) override {}
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
@@ -24,10 +27,12 @@ private:
     /** The merged block for this view's camera; false when no Screen takes part (Block is then neutral). */
     bool MergeView(const FSceneView& View, float Block[16]) const;
 
-    /** Render thread: the view's distortion buffer (RG16F UV offsets), or null when nothing drew into it.
-        Seam for the Distortion card (docs/design/post-process.md §1.2); always null until it lands. */
-    FRDGTextureRef FindDistortion(FRDGBuilder& GraphBuilder, const FSceneView& View) const;
+    /** Render thread: draws every bound render target slot of this view (docs/design/post-process.md §1.3) and
+        returns the Distortion slot's texture (RG = UV offsets) for the composite, or null when nothing drew into it. */
+    FRDGTextureRef DrawRenderTargets(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs,
+        float& OutDistortionScale) const;
 
     TWeakObjectPtr<const ULiberaPostProcessSubsystem> Owner;
     TSharedRef<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe> Blocks;
+    TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> RenderTargets;
 };

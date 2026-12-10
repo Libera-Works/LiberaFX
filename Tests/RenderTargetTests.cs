@@ -134,10 +134,35 @@ public static class RenderTargetTests
             UnknownSlot();
             OutputMapping();
             DistortionRing();
+            EngineCopies();
         }
         finally
         {
             RenderTargets.ResetCurrent();
+        }
+    }
+
+    /// <summary>
+    /// Engines ship the default slot list beside their plugin (Unreal: Resources/RenderTargets.json, read by
+    /// ULiberaRenderTargetSubsystem); the copy must equal Assets/RenderTargets/RenderTargets.json.
+    /// </summary>
+    private static void EngineCopies()
+    {
+        string? root = null;
+        foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+            for (var directory = new DirectoryInfo(start); directory is not null && root is null; directory = directory.Parent)
+                if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) root = directory.FullName;
+        if (root is null)
+        {
+            Console.WriteLine("Render target engine copies not checked: run from the repository to compare them.");
+            return;
+        }
+        var source = File.ReadAllText(Path.Combine(root, "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
+        foreach (var copy in new[] { Path.Combine("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json") })
+        {
+            var path = Path.Combine(root, copy);
+            Require(File.Exists(path) && File.ReadAllText(path).ReplaceLineEndings("\n") == source,
+                $"{copy} must be a copy of Assets/RenderTargets/RenderTargets.json (engines read the default slots from it).");
         }
     }
 

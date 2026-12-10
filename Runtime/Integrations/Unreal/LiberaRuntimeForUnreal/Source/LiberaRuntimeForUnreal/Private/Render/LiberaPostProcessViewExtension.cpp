@@ -1,6 +1,7 @@
 #include "LiberaPostProcessViewExtension.h"
 
 #include "LiberaGpuPostProcessPass.h"
+#include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaPostProcess.h"
 #include "Render/LiberaPostProcessViewBlocks.h"
 #include "SceneView.h"
@@ -8,10 +9,11 @@
 #include "liberafx/LbPostProcess.h"
 
 FLiberaPostProcessViewExtension::FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld,
-    const ULiberaPostProcessSubsystem* InOwner)
+    const ULiberaPostProcessSubsystem* InOwner, TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> InRenderTargets)
     : FWorldSceneViewExtension(AutoRegister, InWorld)
     , Owner(InOwner)
     , Blocks(MakeShared<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe>())
+    , RenderTargets(MoveTemp(InRenderTargets))
 {
 }
 
@@ -41,9 +43,11 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
     Blocks->Submit(View.GetViewKey(), active, block);
 }
 
-FRDGTextureRef FLiberaPostProcessViewExtension::FindDistortion(FRDGBuilder&, const FSceneView&) const
+FRDGTextureRef FLiberaPostProcessViewExtension::DrawRenderTargets(FRDGBuilder& GraphBuilder, const FSceneView& View,
+    const FPostProcessingInputs& Inputs, float& OutDistortionScale) const
 {
-    return nullptr;
+    OutDistortionScale = 1.0f;
+    return RenderTargets ? RenderTargets->Render(GraphBuilder, View, Inputs, OutDistortionScale) : nullptr;
 }
 
 void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View,
@@ -57,11 +61,12 @@ void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilde
         const auto neutralBlock = neutral();
         FMemory::Memcpy(block, neutralBlock.data(), sizeof(float) * 16);
     }
-    const FRDGTextureRef distortion = FindDistortion(GraphBuilder, View);
+    float distortionScale = 1.0f;
+    const FRDGTextureRef distortion = DrawRenderTargets(GraphBuilder, View, Inputs, distortionScale);
     // The colour part is already in the view's settings; the pass is only needed for blur or distortion.
     if (block[RadialBlur] <= 0.0f && !distortion)
     {
         return;
     }
-    AddLiberaPostProcessPass(GraphBuilder, View, Inputs, block, distortion);
+    AddLiberaPostProcessPass(GraphBuilder, View, Inputs, block, distortion, distortionScale);
 }
