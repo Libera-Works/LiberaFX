@@ -360,6 +360,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         if (object && object->TryGetStringField(TEXT("kind"), kind) &&
             kind == TEXT("ribbon"))
         {
+            // #112: a Ribbon Draw under a Render Texture target is not drawn yet (R4), never into the scene.
+            auto targetSlot = FName{};
+            if (!ReadRenderTarget(object, targetSlot)) return false;
+            if (SkipRenderTarget(targetSlot, TEXT("A Ribbon Draw"))) continue;
             auto plane = FRibbonDraw{};
             auto error = FString{};
             if (!FLiberaRibbonRenderer::Prepare(object, plane.Definition, error) ||
@@ -435,8 +439,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
             auto draw = FCpuParticleDraw{};
             auto particleKind = FString{};
+            // #112: the renderer's Target. Sprites with Procedural or default materials draw into the slot;
+            // the other renderers under a Render Texture target are skipped for now (R4).
+            if (!ReadRenderTarget(object, draw.TargetSlot)) return false;
             if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("metaball"))
             {
+                if (SkipRenderTarget(draw.TargetSlot, TEXT("A CPU Metaball Renderer"))) continue;
                 if (!ReadCpuMetaball(object, draw)) return false;
                 definition.CpuParticles.Add(MoveTemp(draw));
                 continue;
@@ -444,11 +452,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("model"))
             {
                 draw.ModelDraw = MoveTemp(modelDraws[nextModel++]);
+                if (SkipRenderTarget(draw.TargetSlot, TEXT("A CPU Model Renderer"))) continue;
                 if (!ReadCpuModel(object, draw)) return false;
                 definition.CpuParticles.Add(MoveTemp(draw));
                 continue;
             }
             if (!ReadCpuSprite(object, draw)) return false;
+            if (draw.bCustomMaterial && SkipRenderTarget(draw.TargetSlot, TEXT("A CPU Sprite with an Engine Material"))) continue;
             definition.CpuParticles.Add(MoveTemp(draw));
         }
     }

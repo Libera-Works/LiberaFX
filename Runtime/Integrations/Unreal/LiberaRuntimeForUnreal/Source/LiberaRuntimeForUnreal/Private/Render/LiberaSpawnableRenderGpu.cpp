@@ -313,6 +313,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
                 auto renderer = FString{}, flowId = FString{};
                 if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
+                // #112: the renderer's Target; only sprites with Procedural or default materials draw into a slot (R2).
+                auto targetSlot = FName{};
+                if (!ReadRenderTarget(binding, targetSlot)) return false;
+                if (renderer == TEXT("builtin:metaball") && SkipRenderTarget(targetSlot, TEXT("A GPU Metaball Renderer"))) continue;
+                if (renderer == TEXT("builtin:model") && SkipRenderTarget(targetSlot, TEXT("A GPU Model Renderer"))) continue;
                 if (renderer == TEXT("builtin:metaball"))
                 {
                     // A GPU Metaball Renderer: a surface the compute builds, drawn with its Material pin.
@@ -355,6 +360,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                     sprite.bSprite = true;
                     sprite.Sprite.bAdditive = material == TEXT("builtin:default-sprite-additive");
                     if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
+                    if (sprite.Sprite.bCustomMaterial && SkipRenderTarget(targetSlot, TEXT("A GPU Sprite with an Engine Material"))) continue;
+                    sprite.Sprite.TargetSlot = targetSlot;
                     sprite.GpuIndex = definition.Gpu.Num();
                     definition.GpuModels.Add(MoveTemp(sprite));
                     continue;
@@ -376,6 +383,17 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         const TArray<TSharedPtr<FJsonValue>>* topologyDraws = nullptr;
         if ((*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws))
         {
+            // #112: a GPU Ribbon Draw under a Render Texture target is not drawn yet (R4): the program does not get it.
+            auto kept = TArray<TSharedPtr<FJsonValue>>{};
+            for (const auto& value : *topologyDraws)
+            {
+                const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto targetSlot = FName{};
+                if (!draw || !ReadRenderTarget(draw, targetSlot)) return draw ? false : Fail(TEXT("Invalid GPU topology draw."));
+                if (!SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw"))) kept.Add(value);
+            }
+            if (kept.Num() != topologyDraws->Num()) (*delivery)->SetArrayField(TEXT("topologyDraws"), kept);
+            (*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws);
             for (const auto& value : *topologyDraws)
             {
                 const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
@@ -749,6 +767,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         if (!runtime || !(model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
                 runtime->GetModelSteps()).Contains(model.FlowId))
             return Fail(TEXT("A GPU model, sprite or metaball renderer lost its GPU program."));
+        instance.GpuRenderTargets.Emplace();
         if (model.bMetaball)
         {
             // The surface the metaball compute writes, drawn by a dynamic primitive in host space.
@@ -772,6 +791,15 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         }
         instance.GpuMetaballSurfaces.Emplace();
         instance.GpuMetaballs.Emplace();
+        if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
+        {
+            // #112: drawn into its render target slot per view (no primitive, no GPU Scene instances).
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Emplace();
+            instance.GpuSpriteMaterials.Emplace();
+            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot);
+            continue;
+        }
         if (model.bSprite)
         {
             // The sprite quad: colour plus the system channels 4-19 per instance.
@@ -816,12 +844,20 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
     }
     const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
+    const auto* actor = Owner.GetOwner();
+    const auto* root = actor ? actor->GetRootComponent() : nullptr;
+    const auto visible = actor && !actor->IsHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
             const auto& model = instance->Definition->GpuModels[index];
             const auto& primitive = instance->GpuModels[index];
+            if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
+            {
+                SubmitGpuSpriteTarget(*instance, index, visible);
+                continue;
+            }
             if ((model.bSprite || model.bMetaball) && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {

@@ -15,6 +15,7 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaRenderTargetRegistry.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -89,6 +90,9 @@ struct FBatch
     uint32 ExtraCount = 0;
     TStrongObjectPtr<UTexture2D> ExtraTexture;
     TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
+    // #112: a sprite renderer under a Render Texture target submits its quads to the world's slot instead of a
+    // primitive (null when the world has no render targets: such renderers draw nothing).
+    TUniquePtr<FLiberaRenderTargetHandle> RenderTarget;
     // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
@@ -415,6 +419,8 @@ struct FCpuParticleDraw
     bool bCustomMaterial = false;
     // Scene identity of the slot-0 custom material; empty otherwise.
     FString MaterialIdentity;
+    // #112: the render target slot of a renderer under a Render Texture target; None for the Framebuffer.
+    FName TargetSlot;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
     // A CPU Model Renderer draws ModelDraw's mesh and materials at each particle; its Render Graph
@@ -536,6 +542,8 @@ struct FInstance
     // GPU Metaball Renderers, by Definition->GpuModels entry (null for models and sprites): the surface the
     // compute writes and the primitive that draws it (declared last: removed from the scene first).
     TArray<TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>> GpuMetaballSurfaces;
+    // #112: GPU sprites under a Render Texture target, by Definition->GpuModels entry (null otherwise).
+    TArray<TUniquePtr<FLiberaRenderTargetHandle>> GpuRenderTargets;
     TArray<TUniquePtr<FLiberaNativeRibbonPrimitive>> GpuMetaballs;
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
@@ -679,6 +687,17 @@ struct FLiberaSpawnableRenderState::FImpl
     UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+
+    // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer entry's "target" (None = Framebuffer; an
+    // unknown slot fails the load), whether a renderer kind under a Render Texture target is skipped for now (R4:
+    // models, ribbons, metaballs, Engine Material sprites; logged once), the world's handle for a slot, and the
+    // per-frame submissions of CPU and GPU sprites.
+    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot);
+    static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
+    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot) const;
+    void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
+        const FVector& origin, bool visible);
+    void SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible);
 
     bool StageUpdate(double time, bool boundaryOnly = false);
 

@@ -420,6 +420,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         }
     }
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    if (!system.TargetSlot.IsNone())
+    {
+        // #112: under a Render Texture target the quads go to the slot, never to the scene.
+        SubmitCpuSpriteTarget(instance, system, batch, drawWorld.GetOrigin(), visible);
+        return true;
+    }
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!batch.Primitive.IsValid())
