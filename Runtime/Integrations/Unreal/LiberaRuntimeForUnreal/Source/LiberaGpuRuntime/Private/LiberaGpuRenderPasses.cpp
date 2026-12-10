@@ -94,9 +94,9 @@ FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& 
         right.Z, up.Z, forward.Z, origin.Z, 0, 0, 0, 1};
     if (basis)
     {
-        // Same conversion as the CPU Render Graph: host camera with Unreal axes (X forward, Y right, Z up).
-        const double host[16]{forward.X, right.X, up.X, origin.X, forward.Y, right.Y, up.Y, origin.Y,
-            forward.Z, right.Z, up.Z, origin.Z, 0, 0, 0, 1};
+        // Same conversion as the CPU Render Graph: host camera columns Right, Up, Forward, Position.
+        const double host[16]{right.X, up.X, forward.X, origin.X, right.Y, up.Y, forward.Y, origin.Y,
+            right.Z, up.Z, forward.Z, origin.Z, 0, 0, 0, 1};
         double converted[16]{};
         if (liberafx::renderViewFromHost(*basis, host, converted) == liberafx::Result::Ok)
             FMemory::Memcpy(camera, converted, sizeof(camera));

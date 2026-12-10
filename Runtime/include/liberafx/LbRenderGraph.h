@@ -102,11 +102,11 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-// Converts a host camera transform (host local to host world, row-major,
-// column-vector, host units) to the Render View matrix by basis conjugation.
-// Its local axes use host conventions, so for Unreal pass the view's
-// rotation/translation matrix (local X forward, Y right, Z up): the result's
-// columns are then Right, Up, Forward and Position in effect space.
+// Converts a host camera (row-major, column vectors) to the Render View matrix.
+// The columns are the camera's Right, Up and Forward unit directions and its
+// Position, in host world space and host units, whatever the engine's camera
+// convention (Unreal: Y, Z, X of the view rotation; Godot: x, y, -z; Unity: x,
+// y, z). The result has the same columns in effect space (#126: any effect axes).
 LIBERA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
     const double hostCameraToWorld[16], double out[16]) noexcept;
 

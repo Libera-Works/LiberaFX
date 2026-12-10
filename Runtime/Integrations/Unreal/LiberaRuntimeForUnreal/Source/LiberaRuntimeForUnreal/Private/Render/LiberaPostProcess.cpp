@@ -54,8 +54,8 @@ bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const 
 {
     const auto axes = FRotationMatrix(Rotation);
     const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
-    const double camera[16]{forward.X, right.X, up.X, Location.X, forward.Y, right.Y, up.Y, Location.Y,
-        forward.Z, right.Z, up.Z, Location.Z, 0, 0, 0, 1};
+    const double camera[16]{right.X, up.X, forward.X, Location.X, right.Y, up.Y, forward.Y, Location.Y,
+        right.Z, up.Z, forward.Z, Location.Z, 0, 0, 0, 1};
     TArray<Entry> entries;
     const auto* world = GetWorld();
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)

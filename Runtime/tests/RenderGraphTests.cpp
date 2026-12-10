@@ -153,13 +153,28 @@ void verifyScalability(const std::filesystem::path& folder)
 
 void verifyHostView()
 {
-    // Unreal camera at (100,200,300) cm looking down +X: local X forward, Y right, Z up.
-    constexpr double host[16]{1, 0, 0, 100, 0, 1, 0, 200, 0, 0, 1, 300, 0, 0, 0, 1};
+    // Unreal camera at (100,200,300) cm looking down +X: Right +Y, Up +Z, Forward +X (columns Right, Up, Forward, Position).
+    constexpr double host[16]{0, 0, 1, 100, 1, 0, 0, 200, 0, 1, 0, 300, 0, 0, 0, 1};
     double effect[16]{};
     require(renderViewFromHost(CoordinateBasis::unreal(), host, effect) == Result::Ok, "View conversion failed.");
     requireVector(effect + 0, {1, 0, 0, 2}, "Row 0: Right.x Up.x Forward.x Position.x");
     requireVector(effect + 4, {0, 1, 0, 3}, "Row 1");
     requireVector(effect + 8, {0, 0, 1, 1}, "Row 2");
+
+    // #126: effect axes (1,2,3) on Unreal (effect = host axes, cm): Right, Up and Forward stay the camera's own
+    // directions instead of being permuted by the basis.
+    const auto axes = CoordinateBasis{{1, 2, 3}, 100};
+    require(renderViewFromHost(axes, host, effect) == Result::Ok, "View conversion with effect axes (1,2,3) failed.");
+    requireVector(effect + 0, {0, 0, 1, 1}, "Axes (1,2,3) row 0: Right.x Up.x Forward.x Position.x");
+    requireVector(effect + 4, {1, 0, 0, 2}, "Axes (1,2,3) row 1");
+    requireVector(effect + 8, {0, 1, 0, 3}, "Axes (1,2,3) row 2");
+
+    // Godot: a camera looking down -z passes Forward = -z.
+    constexpr double godotHost[16]{1, 0, 0, 1, 0, 1, 0, 2, 0, 0, -1, 3, 0, 0, 0, 1};
+    require(renderViewFromHost(CoordinateBasis::godot(), godotHost, effect) == Result::Ok, "Godot view conversion failed.");
+    requireVector(effect + 0, {1, 0, 0, 1}, "Godot row 0");
+    requireVector(effect + 4, {0, 1, 0, 2}, "Godot row 1");
+    requireVector(effect + 8, {0, 0, 1, -3}, "Godot row 2: forward -z is effect +z");
 }
 
 void verifyRejects(const std::filesystem::path& folder)

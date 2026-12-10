@@ -747,7 +747,9 @@ static auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D
     auto lanes = std::array<double, 16>{};
     for (auto row = 0; row < 3; ++row)
     {
-        for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = local.basis.rows[row][column];
+        // Columns Right, Up, Forward (Godot cameras look down -z), Position: renderViewFromHost (#126).
+        for (auto column = 0; column < 3; ++column)
+            lanes[row * 4 + column] = column == 2 ? -local.basis.rows[row][column] : local.basis.rows[row][column];
         lanes[row * 4 + 3] = local.origin[row];
     }
     lanes[15] = 1;

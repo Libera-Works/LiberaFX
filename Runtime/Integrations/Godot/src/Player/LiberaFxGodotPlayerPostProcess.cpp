@@ -26,7 +26,8 @@ Result LiberaEffectPlayer::publishPostProcess(SpawnableHost& host) const
     auto lanes = std::array<double, 16>{};
     for (auto row = 0; row < 3; ++row) {
         for (auto column = 0; column < 3; ++column) {
-            lanes[row * 4 + column] = transform.basis.rows[row][column];
+            // Columns Right, Up, Forward (Godot cameras look down -z), Position (#126).
+            lanes[row * 4 + column] = column == 2 ? -transform.basis.rows[row][column] : transform.basis.rows[row][column];
         }
         lanes[row * 4 + 3] = transform.origin[row];
     }

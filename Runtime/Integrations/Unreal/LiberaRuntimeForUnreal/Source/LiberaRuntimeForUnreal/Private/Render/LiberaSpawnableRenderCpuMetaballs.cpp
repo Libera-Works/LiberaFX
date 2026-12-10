@@ -243,8 +243,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     {
         const auto axes = FRotationMatrix(rotation.Rotator());
         const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
-        const double host[16]{forward.X, right.X, up.X, location.X, forward.Y, right.Y, up.Y, location.Y,
-            forward.Z, right.Z, up.Z, location.Z, 0, 0, 0, 1};
+        const double host[16]{right.X, up.X, forward.X, location.X, right.Y, up.Y, forward.Y, location.Y,
+            right.Z, up.Z, forward.Z, location.Z, 0, 0, 0, 1};
         if (liberafx::renderViewFromHost(basis, host, view.data()) != liberafx::Result::Ok)
             return Fail(TEXT("Invalid CPU metaball Render View."));
     }

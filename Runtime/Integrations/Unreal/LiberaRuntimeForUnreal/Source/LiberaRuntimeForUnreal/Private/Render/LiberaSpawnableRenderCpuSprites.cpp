@@ -300,8 +300,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     {
         const auto axes = FRotationMatrix(cameraRotation.Rotator());
         const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
-        const double host[16]{forward.X, right.X, up.X, cameraLocation.X, forward.Y, right.Y, up.Y, cameraLocation.Y,
-            forward.Z, right.Z, up.Z, cameraLocation.Z, 0, 0, 0, 1};
+        const double host[16]{right.X, up.X, forward.X, cameraLocation.X, right.Y, up.Y, forward.Y, cameraLocation.Y,
+            right.Z, up.Z, forward.Z, cameraLocation.Z, 0, 0, 0, 1};
         if (liberafx::renderViewFromHost(basis, host, view.data()) != liberafx::Result::Ok)
             return Fail(TEXT("Invalid CPU Sprite Render View."));
     }
