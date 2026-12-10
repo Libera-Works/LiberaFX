@@ -71,9 +71,10 @@ namespace LiberaFx.Unity.Universal
                 data.block2 = rows[2];
                 data.block3 = rows[3];
                 data.options = rows[4];
-                data.distortion = Texture2D.blackTexture;
+                data.distortion = renderGraph.defaultResources.blackTexture;
                 data.distortionInverseSize = Vector2.one;
                 builder.UseTexture(source, AccessFlags.Read);
+                builder.UseTexture(data.distortion, AccessFlags.Read);
                 builder.UseTexture(output, AccessFlags.Write);
                 builder.SetRenderFunc<LiberaFxPostProcessPassData>(Execute);
             }
@@ -84,8 +85,7 @@ namespace LiberaFx.Unity.Universal
         {
             var commands = context.cmd;
             commands.SetComputeTextureParam(data.shader, data.kernel, LiberaFxPostProcess.SceneColorId, data.source);
-            commands.SetComputeTextureParam(data.shader, data.kernel, LiberaFxPostProcess.DistortionId,
-                new RenderTargetIdentifier(data.distortion));
+            commands.SetComputeTextureParam(data.shader, data.kernel, LiberaFxPostProcess.DistortionId, data.distortion);
             commands.SetComputeTextureParam(data.shader, data.kernel, LiberaFxPostProcess.OutputId, data.output);
             commands.SetComputeIntParams(data.shader, LiberaFxPostProcess.SizeId, data.width, data.height, 0, 0);
             commands.SetComputeVectorParam(data.shader, LiberaFxPostProcess.InverseSizeId,

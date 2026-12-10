@@ -2,5 +2,6 @@
   "name": "LiberaFx.Unity.Contracts",
   "rootNamespace": "LiberaFx.Unity.Tests",
   "references": ["LiberaFx.Unity"],
-  "includePlatforms": ["Editor"]
+  "includePlatforms": ["Editor"],
+  "allowUnsafeCode": true
 }
