@@ -93,7 +93,7 @@ bool FLiberaPostProcessTest::RunTest(const FString &)
 }
 // #112 Post Process: the per-view block SetupView submits on the game thread reaches the render-thread store the
 // Libera pass reads (radial blur, distortion), and an inactive view drops it. No fixture, no rendering.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessViewBlocksTest, "Libera.Runtime.PostProcess.ViewBlocks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessViewBlocksTest, "Libera.Runtime.PostProcessViewBlocks",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiberaPostProcessViewBlocksTest::RunTest(const FString &)
 {

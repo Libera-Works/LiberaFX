@@ -121,5 +121,5 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
 - [ ] Distortion card, the per-view RG16F buffer in each engine (seams: Unreal `FindDistortion`, Godot
   `ensurePipeline`, Unity `TryGetDistortion`), shock-wave sample.
-- [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess.*`, Godot `post_process_smoke.gd`
+- [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).

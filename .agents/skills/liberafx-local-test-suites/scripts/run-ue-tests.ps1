@@ -13,7 +13,7 @@ param(
     [string]$Extra = "")
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }
-New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm" | Out-Null
+New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball" | Out-Null
 $a = @(
  "`"$Project`"", "-d3d12", "-unattended", "-nopause", "-nosplash", "-abslog=`"$Log`"",
  "-LiberaParticleSpriteFixtures=$S\particle-sprite",
@@ -26,7 +26,7 @@ $a = @(
  "-LiberaParticleMaterialFixtures=$S\pm", "-LiberaParticleMaterialOutput=$O\pm",
  "-LiberaInstanceGameIoFixture=$S\gameio\InstanceGameIo.lfxp",
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
- "-LiberaMetaballFixtures=$S\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
+ "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
  "-LiberaWorldFieldFixtures=$S\wf", "-LiberaPostProcessFixtures=$S\pp", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo",
  "-LiberaResourceProject=`"$Project`"", "-LiberaModelDrawVerificationProject=`"$Project`"")
