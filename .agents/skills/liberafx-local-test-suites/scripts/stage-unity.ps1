@@ -6,6 +6,32 @@ $src = Join-Path $Repo "Runtime\Integrations\Unity"
 $dst = Join-Path $UnityProject "Assets\LiberaFx"
 # Tracked .meta files carry fixed GUIDs and must come along; build outputs must not.
 robocopy $src $dst /E /XD bin obj Native /XF *.csproj package.json | Out-Null
+# robocopy exit codes below 8 mean success.
+if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+# Remove what was deleted or renamed in the repository: a file whose source is gone, and a .meta whose
+# asset is gone. Unity writes the untracked .meta files itself, so those stay while their asset exists
+# (deleting them would change GUIDs and reimport everything).
+$srcRoot = (Resolve-Path $src).Path
+$dstRoot = (Resolve-Path $dst).Path
+$removed = 0
+foreach ($file in Get-ChildItem -LiteralPath $dstRoot -Recurse -File) {
+    $relative = $file.FullName.Substring($dstRoot.Length).TrimStart('\', '/')
+    if ($relative -match '^Tests[\\/](bin|obj)[\\/]') { continue }
+    if (Test-Path -LiteralPath (Join-Path $srcRoot $relative)) { continue }
+    if ($relative.EndsWith('.meta')) {
+        $asset = Join-Path $srcRoot $relative.Substring(0, $relative.Length - 5)
+        if (Test-Path -LiteralPath $asset) { continue }
+    }
+    Remove-Item -LiteralPath $file.FullName -Force
+    "  removed $relative"
+    $removed++
+}
+foreach ($folder in Get-ChildItem -LiteralPath $dstRoot -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) {
+    $relativeFolder = $folder.FullName.Substring($dstRoot.Length).TrimStart('\', '/')
+    if (Test-Path -LiteralPath (Join-Path $srcRoot $relativeFolder)) { continue }
+    if (-not (Get-ChildItem -LiteralPath $folder.FullName -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $folder.FullName -Force; "  removed empty folder $($folder.FullName.Substring($dstRoot.Length))"; $removed++ }
+}
+if ($removed) { "Removed $removed stale file(s) or folder(s) from $dst" }
 foreach ($stale in @("Tests\bin", "Tests\obj")) {
     $path = Join-Path $dst $stale
     if (Test-Path $path) { Remove-Item -Recurse -Force $path }
@@ -16,3 +42,4 @@ if ($NativeDll) {
     Copy-Item $NativeDll $plugins -Force
 }
 "Staged $src -> $dst"
+exit 0
