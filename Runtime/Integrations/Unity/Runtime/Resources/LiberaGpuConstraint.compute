@@ -40,6 +40,7 @@ uint _Iterations;
 uint _Substeps;
 uint _Reserved0;
 uint _Reserved1;
+uint _Reserved2;
 
 bool LiberaConstraintFinite(float3 v)
 {

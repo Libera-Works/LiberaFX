@@ -493,6 +493,11 @@
           "name": "Reserved1",
           "engineName": "LiberaGpuConstraintReserved1",
           "slot": -1
+        },
+        {
+          "name": "Reserved2",
+          "engineName": "LiberaGpuConstraintReserved2",
+          "slot": -1
         }
       ]
     },
