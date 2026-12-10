@@ -1,6 +1,7 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRenderTarget.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -73,6 +74,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         return code(result);
     }
     auto candidate = std::make_unique<Playback>();
+    render_targets::beginPackage(); // Each skipped render target slot is reported once per package.
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
         [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,

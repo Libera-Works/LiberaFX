@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbRenderMath.h"
 #include <godot_cpp/classes/image.hpp>
@@ -161,6 +162,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         if (cpuNodes[index].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
         const auto item = godot::Dictionary(cpuNodes[index]);
         if (item.get("kind", godot::Variant{}) != godot::Variant("model")) continue;
+        auto skip = false;
+        if (!render_targets::skips(item, skip)) return Result::InvalidBinary;
+        if (skip) continue; // Under a Render Texture target: not drawn in Godot yet (render_targets::skips).
         // A Procedural Model is drawn from its procedural scope: there is no model asset to read.
         if (item.get("proceduralModel", godot::Variant{}).get_type() != godot::Variant::NIL) continue;
         const auto modelValue = item.get("model", godot::Variant{});
@@ -218,6 +222,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         if (kind == "proceduralModel")
         {
             continue; // The procedural renderer validates and owns these draws.
+        }
+        if (kind == "ribbon")
+        {
+            auto skip = false;
+            if (!render_targets::skips(node, skip)) return Result::InvalidBinary;
+            if (skip) continue; // Under a Render Texture target: not drawn in Godot yet.
         }
         // Sprites are CPU particle quads drawn with a material (sprite-materials.md); no sprite draw node.
         if (kind != "model" && kind != "ribbon") {
@@ -702,6 +712,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             }
             auto item = godot::Dictionary{};
             item = cpuNodes[index];
+            auto skip = false;
+            if (!render_targets::skips(item, skip)) return Result::InvalidBinary;
+            if (skip) continue; // Under a Render Texture target: not drawn in Godot yet.
             if (item.get("kind", godot::Variant{}) == godot::Variant("metaball")) {
                 auto draw = CpuParticleDraw{};
                 auto result = readCpuMetaball(item, textureBindings, materialBindings, generated, draw);

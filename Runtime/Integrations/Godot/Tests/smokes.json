@@ -1057,6 +1057,38 @@
       "timeoutSeconds": 180,
       "$comment": "Optional user arg [0] is the proof folder (default res://proof)."
     },
+    "render_target_skip_smoke": {
+      "files": [
+        {
+          "from": "rt/framebuffer-default.lfxp",
+          "to": "framebuffer-default.lfxp"
+        },
+        {
+          "from": "rt/cpu-distortion.lfxp",
+          "to": "cpu-distortion.lfxp"
+        },
+        {
+          "from": "rt/gpu-distortion.lfxp",
+          "to": "gpu-distortion.lfxp"
+        },
+        {
+          "from": "rt/direct-distortion.lfxp",
+          "to": "direct-distortion.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Render targets are not implemented in Godot yet (post-process.md R3): renderers under a Render Texture target are skipped."
+    },
     "real_graphics_render_smoke": {
       "files": [
         {

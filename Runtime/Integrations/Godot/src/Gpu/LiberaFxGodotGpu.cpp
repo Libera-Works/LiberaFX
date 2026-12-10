@@ -404,6 +404,15 @@ auto gpuDrawBounds() -> godot::AABB
     constexpr auto extent = 1.0e5f;
     return godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
 }
+
+// A renderer under a Render Texture target (render_targets::skips) is not drawn in Godot yet: its particles
+// still simulate, but the scene node stays hidden. R3 replaces this with drawing into the slot's texture.
+void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId)
+{
+    if (!emitter.drawSkipped) return;
+    if (auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(visualId)))
+        node->hide();
+}
 } // namespace
 
 auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result
@@ -437,6 +446,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.material = material;
             resourceOwner.visualId = attachMetaball(root, material, resourceOwner.metaballSurface);
             attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+            hideSkippedDraw(emitter, resourceOwner.visualId);
             return Result::Ok;
         }
         if (emitter.model)
@@ -469,6 +479,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.visualId = node->get_instance_id();
             root.add_child(node);
             attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+            hideSkippedDraw(emitter, resourceOwner.visualId);
             return Result::Ok;
         }
         // A GPU Sprite Renderer (sprite-materials.md): a MultiMesh of the built-in unit quad drawn with the
@@ -518,6 +529,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         resourceOwner.visualId = node->get_instance_id();
         root.add_child(node);
         attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+        hideSkippedDraw(emitter, resourceOwner.visualId);
         return Result::Ok;
 }
 

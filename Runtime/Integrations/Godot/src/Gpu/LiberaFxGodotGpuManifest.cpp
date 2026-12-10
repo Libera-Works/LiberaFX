@@ -1,6 +1,7 @@
 // GPU containers, draw matrices, emitters and generated draw bindings of a package.
 #include "LiberaFxGodotGpuManifestDetail.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "LiberaFxGodotRenderTarget.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
@@ -415,6 +416,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if (!object(renderers[0], renderer) || text(renderer, "flowId") != renderId) {
         return fail(error, "LGPK renderer binding does not match the sprite flow");
     }
+    // Under a Render Texture target the particles simulate but their renderer is not drawn in Godot yet.
+    if (!render_targets::skips(renderer, emitter.drawSkipped)) {
+        return fail(error, "Invalid GPU renderer target");
+    }
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
     // A sprite quad draws with the built-in default sprite material, a procedural or an engine material.
@@ -530,6 +535,9 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         auto id = NodeId{};
         if (!object(entries[index], entry) || !nodeId(text(entry, "nodeId"), id))
             return fail(error, "Invalid GPU topology draw identity");
+        auto skip = false;
+        if (!render_targets::skips(entry, skip)) return fail(error, "Invalid GPU topology draw target");
+        if (skip) continue; // Under a Render Texture target: not built or drawn in Godot yet.
         auto draw = GpuTopologyDraw{};
         const auto rule = text(entry, "rule");
         const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};

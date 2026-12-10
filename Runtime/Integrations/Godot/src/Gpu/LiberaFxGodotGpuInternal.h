@@ -65,6 +65,8 @@ struct EmitterConfig {
     std::uint32_t seed = 0;
     float sizeScale = 1.0f;
     bool additive = false;
+    // The renderer sits under a Render Texture target (render_targets::skips): its scene node is hidden.
+    bool drawSkipped = false;
     // A sprite quad's renderer binding (material, materials, textures, inputs), its frame blending and
     // its resolved material: the default or Engine Material (null for a procedural one).
     godot::Dictionary spritePayload;
