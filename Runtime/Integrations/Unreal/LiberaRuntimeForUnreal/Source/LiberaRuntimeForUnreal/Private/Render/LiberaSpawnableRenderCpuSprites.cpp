@@ -452,9 +452,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         }
     }
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
-    if (!system.TargetSlot.IsNone())
+    if (!system.TargetSlot.IsNone() && !system.bCustomMaterial)
     {
-        // #112: under a Render Texture target the quads go to the slot, never to the scene.
+        // #112: under a Render Texture target the quads go to the slot, never to the scene. Engine Material
+        // sprites take the primitive path below; their primitive draws into the slot (#132, Placement.Slot).
         SubmitCpuSpriteTarget(instance, system, batch, drawWorld.GetOrigin(), visible);
         return true;
     }

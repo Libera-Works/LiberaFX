@@ -1,0 +1,21 @@
+// Render targets R4 (#132), Unreal glue: the scene depth at a slot's resolution, so mesh draws into a scaled slot
+// texture depth-test against the scene with the hardware depth test. Each slot pixel takes the scene depth at the
+// scene pixel it covers, as the sprite pass samples it (RenderTargetSprite: slot pixel / scale).
+#include "/Engine/Public/Platform.ush"
+
+Texture2D<float> LiberaRenderTargetDepthScene;
+// x, y: 1 / scale (slot pixel -> scene pixel); z, w: the scene depth's extent - 1.
+float4 LiberaRenderTargetDepthMap;
+
+void DepthVS(uint VertexId : SV_VertexID, out float4 Position : SV_POSITION)
+{
+	// One triangle that covers the viewport.
+	const float2 Corner = float2((VertexId << 1) & 2, VertexId & 2);
+	Position = float4(Corner * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+
+void DepthPS(float4 Position : SV_POSITION, out float OutDepth : SV_DEPTH)
+{
+	const int2 Pixel = min(int2(Position.xy * LiberaRenderTargetDepthMap.xy), int2(LiberaRenderTargetDepthMap.zw));
+	OutDepth = LiberaRenderTargetDepthScene.Load(int3(Pixel, 0));
+}

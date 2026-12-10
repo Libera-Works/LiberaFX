@@ -40,8 +40,8 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetSlotDefinition
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FLinearColor Clear = FLinearColor::Transparent;
 
-    /** "EveryFrame" (cleared every frame) or "InUse" (kept while drawn into; the kept behaviour lands with #132 —
-        until then InUse clears every frame too). */
+    /** "EveryFrame" (cleared at the start of every view) or "InUse" (each view keeps its texture while any renderer
+        draws into the slot; when none does, it is cleared once and the consumer stops). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FString ClearMode = TEXT("EveryFrame");
 
@@ -82,6 +82,10 @@ public:
     per process; an unreadable or invalid file leaves the list empty and logs an error. */
 LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots();
 
+/** Game thread: replaces the process's slot list (tools and tests; parse it with ParseLiberaRenderTargetSlots). Worlds
+    created afterwards bind and draw the new list; packages are checked against it when they load. */
+LIBERARUNTIMEFORUNREAL_API void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots);
+
 /** Parses a slot list (RenderTargets.json object with "defaultSlots", or a slot array). False with Error on invalid
     data (the editor's rules: at most 8 slots, unique names, Add / Max / Alpha / Multiply, EveryFrame / InUse, four
     channels, finite clear). */
@@ -94,7 +98,7 @@ LIBERARUNTIMEFORUNREAL_API int8 LiberaRenderTargetBlendIndex(const FString& Blen
 /**
  * Render targets at runtime (docs/design/post-process.md §1.3, §2.1): the runtime, not an effect, owns the textures.
  * Register a texture per slot name; renderers under a Render Texture target draw into it with the slot's blend and
- * depth test after translucency, cleared each view, then the slot's consumer runs (Distortion: the composite
+ * depth test after translucency, cleared each view (In Use slots: kept while drawn into), then the slot's consumer runs (Distortion: the composite
  * resamples the scene colour). An unbound slot skips its renderers and its consumer (not an error).
  */
 UCLASS()

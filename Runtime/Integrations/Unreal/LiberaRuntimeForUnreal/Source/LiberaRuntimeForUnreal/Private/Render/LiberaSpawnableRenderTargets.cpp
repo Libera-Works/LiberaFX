@@ -68,23 +68,24 @@ bool FLiberaSpawnableRenderState::FImpl::SkipRenderTarget(FName slot, const TCHA
     {
         logged.Add(key);
         UE_LOG(LogLiberaSpawnableRenderTargets, Log,
-            TEXT("%s under the render target slot '%s' is not drawn yet (only sprites with Procedural or default materials "
-                 "draw into render targets); it is skipped and never drawn into the scene."), renderer, *slot.ToString());
+            TEXT("%s under the render target slot '%s' is not drawn yet (GPU Ribbon Draws have no render target path); "
+                 "it is skipped and never drawn into the scene."), renderer, *slot.ToString());
     }
     return true;
 }
 
-TUniquePtr<FLiberaRenderTargetHandle> FLiberaSpawnableRenderState::FImpl::MakeRenderTargetHandle(FName slot, int8 blend) const
+TUniquePtr<FLiberaRenderTargetHandle> FLiberaSpawnableRenderState::FImpl::MakeRenderTargetHandle(FName slot, int8 blend,
+    int32 order) const
 {
     const auto* subsystem = ULiberaRenderTargetSubsystem::Find(Owner.GetWorld());
     const auto registry = subsystem ? subsystem->GetRegistry() : nullptr;
-    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot, blend) : nullptr;
+    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot, blend, order) : nullptr;
 }
 
 void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch, const FVector& origin, bool visible)
 {
-    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend);
+    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement.Order);
     if (!batch.RenderTarget) return;
     const auto count = batch.Matrices.Num();
     if (!visible || count == 0 || batch.Colors.Num() != count || batch.SpriteChannels.Num() != count * SpriteChannelStride)

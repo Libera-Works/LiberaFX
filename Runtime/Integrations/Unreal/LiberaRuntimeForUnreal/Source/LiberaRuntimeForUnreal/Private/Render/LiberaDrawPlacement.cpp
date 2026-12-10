@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
+#include "Render/LiberaRenderTargets.h"
 
 namespace
 {
@@ -62,6 +63,13 @@ bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TA
         // Render Texture slots are drawn by Libera's own pass in stack order; only Framebuffer draws sort here.
         placement.bSorted = kind != TEXT("renderTexture") && (*target)->HasField(TEXT("order"));
         if (kind != TEXT("renderTexture") && groups.IsValidIndex(placement.Group)) placement.Priority = groups[placement.Group];
+        // The slot itself is validated where the renderer reads its target (an unknown slot fails the load).
+        auto slot = FString{}, blend = FString{};
+        if (kind == TEXT("renderTexture") && (*target)->TryGetStringField(TEXT("slot"), slot) && !slot.IsEmpty())
+        {
+            placement.Slot = FName(*slot);
+            if ((*target)->TryGetStringField(TEXT("blend"), blend)) placement.SlotBlend = LiberaRenderTargetBlendIndex(blend);
+        }
     }
     if (!renderer->HasField(TEXT("bounds"))) return true;
     const TSharedPtr<FJsonObject>* bounds = nullptr;

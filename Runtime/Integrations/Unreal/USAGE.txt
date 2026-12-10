@@ -591,6 +591,11 @@ CPU particle Sprite billboards
     M_LiberaSprite_Additive). A binding of that identity replaces it.
   - Procedural Material: the plugin's generated sprite master material.
   - Engine Material: exactly one slot, with Used with Instanced Static Meshes.
+    Under a Render Texture target (render targets, #132) the material draws
+    into the slot instead of the scene: its emissive colour goes to R, G, B
+    and its opacity to A, so it must be unlit or translucent (a lit opaque
+    material draws nothing there; logged once). The same holds for Model
+    Renderers' and CPU/Direct Ribbons' materials under a Render Texture target.
     Read the colour with MF_LiberaColor and the flipbook (current/next cell,
     blend, phase, frame position, age) with MF_LiberaFlipbook. Bind the
     textures it uses as material texture parameters.

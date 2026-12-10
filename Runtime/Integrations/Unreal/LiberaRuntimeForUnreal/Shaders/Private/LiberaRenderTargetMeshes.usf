@@ -1,0 +1,70 @@
+// Render targets R4 (docs/design/post-process.md §1.4, #132), Unreal glue (not Shader SDK output: it is a mesh
+// material shader built on the engine's material and vertex factory templates). Model, Ribbon and Metaball renderers
+// and Engine Material sprites under a Render Texture target draw their meshes into the slot's texture with their own
+// material: RGB = the material's emissive (negative values kept, so signed slots such as Distortion work), A = its
+// opacity (1 for opaque and masked materials). Lighting is not evaluated: Unlit materials are the intended input.
+// The slot's blend, depth test and viewport are set by the pass (LiberaGpuRenderTargetMeshes.cpp).
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Generated/Material.ush"
+#include "/Engine/Generated/VertexFactory.ush"
+
+struct FLiberaRenderTargetMeshVSToPS
+{
+	FVertexFactoryInterpolantsVSToPS FactoryInterpolants;
+	float4 Position : SV_POSITION;
+};
+
+void MainVS(FVertexFactoryInput Input, out FLiberaRenderTargetMeshVSToPS Output)
+{
+	ResolvedView = ResolveView();
+	FVertexFactoryIntermediates Intermediates = GetVertexFactoryIntermediates(Input);
+	float4 WorldPosition = VertexFactoryGetWorldPosition(Input, Intermediates);
+	const float3x3 TangentToLocal = VertexFactoryGetTangentToLocal(Input, Intermediates);
+	FMaterialVertexParameters VertexParameters = GetMaterialVertexParameters(Input, Intermediates, WorldPosition.xyz, TangentToLocal);
+	WorldPosition.xyz += GetMaterialWorldPositionOffset(VertexParameters);
+	Output.FactoryInterpolants = VertexFactoryGetInterpolantsVSToPS(Input, Intermediates, VertexParameters);
+	Output.Position = mul(WorldPosition, ResolvedView.TranslatedWorldToClip);
+}
+
+// Emissive and coverage of the material at this pixel.
+float4 LiberaRenderTargetMaterialOutput(in FPixelMaterialInputs PixelMaterialInputs, in FMaterialPixelParameters MaterialParameters)
+{
+	float3 Emissive = 0;
+	float Opacity = 1;
+#if TEMPLATE_USES_SUBSTRATE
+	FSubstrateData SubstrateData = PixelMaterialInputs.GetFrontSubstrateData();
+	FSubstratePixelHeader Header = MaterialParameters.GetFrontSubstrateHeader();
+	Opacity = 0;
+	if (Header.SubstrateTree.BSDFCount > 0)
+	{
+		const FSubstrateIntegrationSettings Settings = InitSubstrateIntegrationSettings(false, true, 0, false);
+		float Coverage = 1;
+		float3 TransmittancePreCoverage = 0;
+		Header.SubstrateUpdateTree(SubstrateData, MaterialParameters.CameraVector, Settings, Coverage, TransmittancePreCoverage);
+		Opacity = Coverage;
+		Substrate_for_unroll(int Index = 0, Index < Header.SubstrateTree.BSDFCount, ++Index)
+		{
+			if (SubstrateIsBSDFVisible(Header.SubstrateTree.BSDFs[Index]))
+			{
+				Emissive += Header.SubstrateTree.BSDFs[Index].LuminanceWeightV * BSDF_GETEMISSIVE(Header.SubstrateTree.BSDFs[Index]);
+			}
+		}
+	}
+#else
+	Emissive = GetMaterialEmissiveRaw(PixelMaterialInputs);
+#if MATERIALBLENDING_ANY_TRANSLUCENT
+	Opacity = GetMaterialOpacity(PixelMaterialInputs);
+#endif
+#endif
+	return float4(Emissive, Opacity);
+}
+
+void MainPS(FLiberaRenderTargetMeshVSToPS Input OPTIONAL_IsFrontFace, out float4 OutColor : SV_Target0)
+{
+	ResolvedView = ResolveView();
+	FMaterialPixelParameters MaterialParameters = GetMaterialPixelParameters(Input.FactoryInterpolants, Input.Position);
+	FPixelMaterialInputs PixelMaterialInputs;
+	CalcMaterialParameters(MaterialParameters, PixelMaterialInputs, Input.Position, bIsFrontFace);
+	GetMaterialCoverageAndClipping(MaterialParameters, PixelMaterialInputs);
+	OutColor = LiberaRenderTargetMaterialOutput(PixelMaterialInputs, MaterialParameters);
+}

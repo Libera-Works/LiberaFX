@@ -246,7 +246,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   need no engine material; a default sprite writes its instance colour. CPU / Direct sprites upload their instance
   rows per frame; GPU sprites build theirs per view on the render thread (`GetRenderTargetSpriteSource`). The
   Distortion slot texture then feeds `AddLiberaPostProcessPass` (resolution scale aware). Models, Ribbons,
-  Metaballs and Engine Material sprites under a Render Texture target are skipped with one log line (R4). Test:
+  Metaballs and Engine Material sprites under a Render Texture target draw since #132 (R4, below). Test:
   `Libera.Runtime.RenderTargets` (`-LiberaRenderTargetFixtures`).
 - [x] R3 Unity (#131): built-in (camera command buffer at `BeforeImageEffects`, `_CameraDepthTexture`) and URP 17
   (`LiberaFxRenderTargetPass`, an unsafe Render Graph pass after the transparents; the composite pass imports the
@@ -295,5 +295,19 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   (blend `dynamic`) expose these properties. Metaball cards stay Framebuffer-only in the editor; the runtime
   path is tested with a hand-made submission. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks plus
   the model, GPU model, ribbon and Engine Material sprite fixtures from `--render-target-fixtures`).
+  Unreal done (#132): a native primitive whose placement names a slot (`FLiberaDrawPlacement::Slot`) stays in the
+  scene (GPU Scene instances, mesh gathering) but out of every scene pass (main, depth, shadows, captures, ray
+  tracing) and registers a mesh source with the world's registry (`LiberaNativeRenderTargets`). Static proxies (CPU /
+  GPU / Direct models, Engine Material sprites) give their LOD 0 static batches; the dynamic proxy (CPU / Direct
+  ribbons, metaball surfaces) gives the batches it added to the view's collector (captured per view render, stamped
+  in `PreRenderView`). The slot pass (`LiberaGpuRenderTargetMeshes.cpp`) draws them with a mesh material shader
+  (`LiberaRenderTargetMeshes.usf`: emissive → RGB, opacity → A; unlit or translucent Surface materials on the local
+  or instanced static mesh vertex factory only, others logged once and skipped) through `AddSimpleMeshPass`, with
+  the hardware depth test against scene depth (a point-sampled copy when the slot is scaled), interleaved with sprite
+  draws in `target.order`. In Use: each (slot, view key) keeps its pooled texture while draws exist and drops it when
+  none, so the slot clears once and the consumer stops (views without a view state behave as Every Frame);
+  `SetLiberaRenderTargetSlots` replaces the slot list (tests). GPU Ribbon Draws (global-shader topology pass) are
+  still skipped with one log line. Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
+  fixtures, host bindings to an unlit material, and an In Use run).
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).

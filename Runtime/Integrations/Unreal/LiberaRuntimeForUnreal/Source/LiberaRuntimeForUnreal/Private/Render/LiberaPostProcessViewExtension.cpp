@@ -1,6 +1,7 @@
 #include "LiberaPostProcessViewExtension.h"
 
 #include "LiberaGpuPostProcessPass.h"
+#include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaPostProcess.h"
 #include "Render/LiberaPostProcessViewBlocks.h"
@@ -42,6 +43,11 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
         ApplyLiberaPostProcess(View.FinalPostProcessSettings, block);
     }
     Blocks->Submit(View.GetViewKey(), active, block);
+}
+
+void FLiberaPostProcessViewExtension::PreRenderView_RenderThread(FRDGBuilder&, FSceneView& View)
+{
+    LiberaNativeRenderTargets::BeginView(View);
 }
 
 FRDGTextureRef FLiberaPostProcessViewExtension::DrawRenderTargets(FRDGBuilder& GraphBuilder, const FSceneView& View,

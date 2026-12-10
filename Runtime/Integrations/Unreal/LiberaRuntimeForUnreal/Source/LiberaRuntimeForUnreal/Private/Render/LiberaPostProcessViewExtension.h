@@ -21,6 +21,8 @@ public:
     void SetupViewFamily(FSceneViewFamily&) override {}
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
     void SetupView(FSceneViewFamily& ViewFamily, FSceneView& View) override;
+    // #132: stamps the view before it gathers meshes (render target mesh captures, LiberaNativeRenderTargets.h).
+    void PreRenderView_RenderThread(FRDGBuilder& GraphBuilder, FSceneView& View) override;
     void PrePostProcessPass_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs) override;
 
 private:

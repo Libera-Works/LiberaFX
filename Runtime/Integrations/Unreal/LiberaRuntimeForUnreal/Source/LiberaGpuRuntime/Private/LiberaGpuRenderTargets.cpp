@@ -1,6 +1,8 @@
-// Render targets (docs/design/post-process.md §1.2–§1.4, §2.1, #112): the slot texture of one view and the sprite
-// draws into it with the generated LiberaRenderTargetSprite.usf (Shader SDK module RenderTargetSprite).
+// Render targets (docs/design/post-process.md §1.2–§1.4, §2.1, #112, #132): the slot texture of one view and the draws
+// into it in order: sprites with the generated LiberaRenderTargetSprite.usf (Shader SDK module RenderTargetSprite),
+// meshes with their own materials (LiberaGpuRenderTargetMeshes.cpp).
 #include "Render/LiberaRenderTargetPass.h"
+#include "LiberaGpuRenderTargetMeshes.h"
 
 #include "DataDrivenShaderPlatformInfo.h"
 #include "FXRenderingUtils.h"
@@ -89,10 +91,9 @@ FIntRect Scaled(const FIntRect& rect, float scale)
 }
 
 FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneView& View, const FPostProcessingInputs& Inputs,
-    const FLiberaRenderTargetSlotPass& Slot, TConstArrayView<TSharedRef<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>> Sprites,
-    FIntRect& OutRect)
+    const FLiberaRenderTargetSlotPass& Slot, TConstArrayView<FLiberaRenderTargetDraw> Draws, FRDGTextureRef Kept, FIntRect& OutRect)
 {
-    if (!Inputs.SceneTextures || Sprites.IsEmpty())
+    if (!Inputs.SceneTextures || (Draws.IsEmpty() && !Kept))
     {
         return nullptr;
     }
@@ -107,21 +108,41 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     const FIntPoint extent(FMath::Max(FMath::CeilToInt(sceneExtent.X * scale), 1), FMath::Max(FMath::CeilToInt(sceneExtent.Y * scale), 1));
     const FIntRect rect = Scaled(viewRect, scale);
     OutRect = rect;
+    // #132 In Use: the view's texture from its previous frame, kept while its extent and format still match.
+    if (Kept && (Kept->Desc.Extent != extent || Kept->Desc.Format != Slot.Format))
+    {
+        Kept = nullptr;
+    }
     RDG_EVENT_SCOPE(Graph, "Libera.RenderTarget %s", *Slot.Slot.ToString());
 
-    // Instances for this view: uploaded CPU arrays, or the GPU renderer's Render Graph for this camera.
+    // Instances for this view: uploaded CPU arrays, or the GPU renderer's Render Graph for this camera. Meshes: a
+    // primitive's batches drawn with their materials (#132).
     struct FDraw
     {
         FRDGBufferRef Instances = nullptr, Custom = nullptr;
         uint32 Count = 0, CustomStride = 4, Capacity = 0;
         FVector Origin = FVector::ZeroVector;
         const FLiberaRenderTargetSprites* Sprites = nullptr;
+        const FLiberaRenderTargetMeshes* Meshes = nullptr;
+        int8 Blend = -1;
     };
     TArray<FDraw> draws;
-    for (const auto& sprites : Sprites)
+    auto hasMeshes = false;
+    for (const auto& item : Draws)
     {
         auto draw = FDraw{};
-        draw.Sprites = &sprites.Get();
+        draw.Blend = item.Blend;
+        if (item.Meshes)
+        {
+            if (!item.Meshes->Proxy || (!item.Meshes->bStaticMeshes && item.Meshes->Batches.IsEmpty())) continue;
+            draw.Meshes = item.Meshes;
+            hasMeshes = true;
+            draws.Add(draw);
+            continue;
+        }
+        const auto* sprites = item.Sprites;
+        if (!sprites) continue;
+        draw.Sprites = sprites;
         if (sprites->Gpu)
         {
             auto gpu = FLiberaRenderTargetGpuInstances{};
@@ -148,11 +169,20 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     }
     if (draws.IsEmpty())
     {
-        return nullptr;
+        // In Use with nothing drawn this frame: the kept content stays (its consumer still reads it).
+        return Kept;
     }
 
-    const FRDGTextureRef texture = Graph.CreateTexture(FRDGTextureDesc::Create2D(extent, Slot.Format, FClearValueBinding(Slot.Clear),
-        TexCreate_ShaderResource | TexCreate_RenderTargetable), TEXT("Libera.RenderTarget.Slot"));
+    FRDGTextureRef texture = Kept;
+    if (!texture)
+    {
+        texture = Graph.CreateTexture(FRDGTextureDesc::Create2D(extent, Slot.Format, FClearValueBinding(Slot.Clear),
+            TexCreate_ShaderResource | TexCreate_RenderTargetable), TEXT("Libera.RenderTarget.Slot"));
+        AddClearRenderTargetPass(Graph, texture, Slot.Clear);
+    }
+    // Mesh draws test against the slot's depth: the scene depth, point-sampled at the slot's resolution.
+    const FRDGTextureRef meshDepth = hasMeshes && Slot.bDepthTest ?
+        LiberaRenderTargetMeshes::AddDepthPass(Graph, sceneDepth, extent, rect, scale) : nullptr;
     const auto shaderMap = GetGlobalShaderMap(View.GetFeatureLevel());
     const TShaderMapRef<FLiberaRenderTargetSpriteVS> vertexShader(shaderMap);
     const TShaderMapRef<FLiberaRenderTargetSpritePS> pixelShader(shaderMap);
@@ -160,11 +190,15 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     const auto preViewTranslation = View.ViewMatrices.GetPreViewTranslation();
     auto* white = GWhiteTexture->TextureRHI.GetReference();
     auto* black = GBlackTexture->TextureRHI.GetReference();
-    auto first = true;
     for (const auto& draw : draws)
     {
+        auto* blend = BlendState(draw.Blend >= 0 ? ELiberaRenderTargetBlend(draw.Blend) : Slot.Blend);
+        if (draw.Meshes)
+        {
+            LiberaRenderTargetMeshes::AddMeshPass(Graph, View, Inputs, texture, meshDepth, rect, blend, *draw.Meshes);
+            continue;
+        }
         const auto& material = draw.Sprites->Material;
-        auto* blend = BlendState(draw.Sprites->Blend >= 0 ? ELiberaRenderTargetBlend(draw.Sprites->Blend) : Slot.Blend);
         auto* parameters = Graph.AllocParameters<FLiberaRenderTargetSpriteParameters>();
         parameters->LiberaRenderTargetSpriteInstances = Graph.CreateSRV(draw.Instances);
         parameters->LiberaRenderTargetSpriteCustom = Graph.CreateSRV(draw.Custom);
@@ -192,8 +226,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         // Slot pixel -> scene pixel (÷ scale) -> scene depth uv.
         parameters->LiberaRenderTargetSpriteDepthMap = FVector4f(1.0f / (scale * float(FMath::Max(sceneExtent.X, 1))),
             1.0f / (scale * float(FMath::Max(sceneExtent.Y, 1))), 0.0f, 0.0f);
-        parameters->RenderTargets[0] = FRenderTargetBinding(texture, first ? ERenderTargetLoadAction::EClear : ERenderTargetLoadAction::ELoad);
-        first = false;
+        parameters->RenderTargets[0] = FRenderTargetBinding(texture, ERenderTargetLoadAction::ELoad);
         const auto vertices = draw.Count;
         Graph.AddPass(RDG_EVENT_NAME("Libera.RenderTarget.Sprites %u", vertices), parameters, ERDGPassFlags::Raster,
             [parameters, vertexShader, pixelShader, rect, blend, vertices](FRHICommandList& commandList)

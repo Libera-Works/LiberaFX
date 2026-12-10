@@ -80,8 +80,9 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
   負の値も使えます。Distortion のような符号付きスロットには、そのままの値が入ります。オフのときは
   マテリアルの色を書きます（Framebuffer と同じ動き）。
   [プロシージャル素材](procedural-resources.md#map-the-rgba-output) を参照してください。
-- **Engine Material：** マテリアルの出力そのものです。Godot は Engine Material を
-  Render Texture ターゲットへ描きます。Unreal と Unity が描けるようになるのは、後の段階です（下記）。
+- **Engine Material：** マテリアルの出力そのものです。Godot と Unreal は Engine Material を
+  Render Texture ターゲットへ描きます（Unreal ではエミッシブを R・G・B に、不透明度を A に書くので、
+  アンリットか半透明のマテリアルに限ります）。Unity は下記のとおりです。
 - **既定のスプライトマテリアル：** パーティクルの色（RGBA）です。
 
 ## レンダーターゲットのスロット（プロジェクト設定）
@@ -117,14 +118,17 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 
 ## エンジンの対応
 
-**Unreal** はスプライトをスロットへ描きます。対象は、Procedural Material か既定のスプライトマテリアルを
-使う CPU・GPU・Direct の Sprite Renderer です。ビューごとにスロットをクリアし、半透明の描画のあとで
-スロットのブレンド（レンダラーの上書きがあればそれ。Multiply も含む）と深度テストを使ってスプライトを描き、
-続けてスロットの読み手を実行します
-（Distortion の合成が映像をゆがめます）。Render Texture ターゲットの下のレンダラーが画面へ描くことは
-ありません。Model・Ribbon・Metaball のレンダラーと、Engine Material を使うスプライトは、今のところ
-Render Texture ターゲットの下では飛ばされます。何も描かず、レンダラーとスロットを 1 回ログに出します。
-**InUse** のスロットも、今はまだ毎フレームクリアされます。内容を残す動きは #132 で入ります。
+**Unreal** はスロットへ描きます。対象は、Procedural Material か既定のスプライトマテリアルを使う
+CPU・GPU・Direct の Sprite Renderer、Model Renderer（CPU・GPU・Direct）、CPU と Direct の Ribbon、
+Engine Material を使うスプライトです。ビューごとにスロットをクリアし、半透明の描画のあとで `target.order` の
+順に、スロットのブレンド（レンダラーの上書きがあればそれ。Multiply も含む）と深度テストを使って描き、続けて
+スロットの読み手を実行します（Distortion の合成が映像をゆがめます）。Render Texture ターゲットの下の
+レンダラーが画面や影、反射へ描くことはありません。メッシュはマテリアルのエミッシブの色を R・G・B に、
+不透明度を A に書くので、マテリアルは **アンリットか半透明** にしてください。ライティングする不透明の
+マテリアル（エンジンのメッシュの既定のマテリアルなど）はスロットに何も描かず、1 回ログに出します。
+GPU パーティクルの Ribbon は、今のところ Render Texture ターゲットの下では飛ばします（1 回ログに出します）。
+**InUse** のスロットは、どれかのレンダラーが描いている間はビューごとに内容を残し、描くものがなくなると
+1 回クリアして読み手を止めます。
 
 **Godot** も同じスプライト（CPU・GPU・Direct。Procedural Material か既定のスプライトマテリアル）を、半透明の
 描画のあとでスロットへ描きます。スロットのブレンド（レンダラーの上書きがあればそれ）、深度テスト、スロット内の

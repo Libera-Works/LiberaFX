@@ -1,4 +1,6 @@
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaNativeRenderTargets.h"
+#include "LiberaRenderTargetRegistry.h"
 #include "LiberaProceduralGeometry.h"
 #include "LiberaGpuMetaballSurface.h"
 
@@ -184,26 +186,26 @@ public:
                     continue;
                 }
             }
+            // #132: under a Render Texture target the proxy is in no scene pass; the slot pass draws what it adds here.
+            const auto begun = bRenderTargetSlot ? FLiberaRenderTargetCapture::Begin(collector, viewIndex) : 0;
             if (ProceduralGeometry)
             {
                 ProceduralGeometry->Draw(*this, MaterialProxy, viewIndex, collector);
-                continue;
             }
-            if (GpuSurface)
+            else if (GpuSurface)
             {
                 GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector);
-                continue;
             }
-            if (Vertices.IsEmpty())
+            else if (!Vertices.IsEmpty())
             {
-                continue;
+                auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel());
+                builder.ReserveVertices(Vertices.Num());
+                builder.AddVertices(Vertices);
+                builder.AddTriangles(Indices);
+                builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, true, false,
+                    viewIndex, collector);
             }
-            auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel());
-            builder.ReserveVertices(Vertices.Num());
-            builder.AddVertices(Vertices);
-            builder.AddTriangles(Indices);
-            builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, true, false,
-                viewIndex, collector);
+            if (bRenderTargetSlot) SlotCapture.End(*views[viewIndex], collector, viewIndex, begun);
         }
     }
 
@@ -234,6 +236,10 @@ public:
         Swap(Vertices, vertices);
         Swap(Indices, indices);
     }
+
+    // #132: set before the proxy is added when it draws into a render target slot.
+    bool bRenderTargetSlot = false;
+    mutable FLiberaRenderTargetCapture SlotCapture;
 
 private:
     TArray<FDynamicMeshVertex> Vertices;
@@ -335,6 +341,8 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     FUploadBuffer UploadBuffers[2];
     int32 NextUploadBuffer = 0;
     FBoxSphereBounds MeshBounds;
+    // #132: the slot entry of a primitive under a Render Texture target (removed before the primitive).
+    TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;
     bool bRemovalPending = false;
 };
@@ -480,6 +488,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     proxyDesc.bRenderInMainPass = true;
     proxyDesc.bIsInstancedStaticMesh = true;
     LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
+    LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     impl.SceneData.SceneProxy = new FLiberaInstancedStaticMeshSceneProxy(proxyDesc,
         world->Scene->GetFeatureLevel());
     if (!impl.SceneData.SceneProxy)
@@ -488,6 +497,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     }
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
+    impl.SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, impl.SceneData.SceneProxy);
     LiveInstanceCount = worldTransforms.Num();
     SubmittedBytes = uint64(LiveInstanceCount) *
         (sizeof(FRenderTransform) + sizeof(float) * impl.CustomStride) + sizeof(FTransform) +
@@ -652,6 +662,7 @@ void FLiberaNativeInstancedMeshPrimitive::Remove()
     check(IsInGameThread());
     if (Impl && Impl->bAdded && Impl->Scene)
     {
+        Impl->SlotHandle.Reset();
         Impl->Scene->RemovePrimitive(&Impl->SceneDesc);
         Impl->Scene->ReleasePrimitive(&Impl->SceneDesc);
         Impl->bAdded = false;
@@ -706,6 +717,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     proxyDesc.bRenderInMainPass = true;
     LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
     if (Placement.Priority == 0) proxyDesc.TranslucencySortPriority = translucentSortPriority;
+    LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     Scene = world->Scene;
     OwnerObject.Reset(&owner);
     MeshObject.Reset(mesh);
@@ -727,6 +739,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     }
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
+    SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, SceneData.SceneProxy);
     return true;
 }
 
@@ -773,6 +786,7 @@ void FLiberaNativeMeshPrimitive::Remove()
     check(IsInGameThread());
     if (bAdded && Scene)
     {
+        SlotHandle.Reset();
         Scene->RemovePrimitive(&SceneDesc);
         Scene->ReleasePrimitive(&SceneDesc);
         bAdded = false;
@@ -820,19 +834,23 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxyDesc.bCastStaticShadow = false;
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;
+    LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     Scene = world->Scene;
     OwnerObject.Reset(&owner);
     MaterialObject.Reset(material);
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
-    SceneData.SceneProxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
+    auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
         MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
-    if (!SceneData.SceneProxy)
-    {
-        return false;
-    }
+    proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
+    SceneData.SceneProxy = proxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
+    // #132: the batches the proxy gathers for a view are drawn into the slot.
+    SlotHandle = LiberaNativeRenderTargets::Register(world, Placement, [proxy](const FSceneView& view, FLiberaRenderTargetMeshes& out)
+    {
+        proxy->SlotCapture.Gather(*proxy, view, out);
+    });
     return true;
 }
 
@@ -919,6 +937,7 @@ void FLiberaNativeRibbonPrimitive::Remove()
     check(IsInGameThread());
     if (bAdded && Scene)
     {
+        SlotHandle.Reset();
         Scene->RemovePrimitive(&SceneDesc);
         Scene->ReleasePrimitive(&SceneDesc);
         bAdded = false;

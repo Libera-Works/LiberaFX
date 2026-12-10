@@ -18,6 +18,7 @@ class UMaterialInterface;
 class FLiberaProceduralGeometry;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
+class FLiberaRenderTargetHandle;
 
 struct FLiberaNativePrimitiveSortInfo;
 
@@ -113,6 +114,8 @@ private:
     TStrongObjectPtr<UObject> OwnerObject;
     TStrongObjectPtr<UStaticMesh> MeshObject;
     TArray<TStrongObjectPtr<UMaterialInterface>> MaterialObjects;
+    // #132: the slot entry under a Render Texture target (LiberaNativeRenderTargets.h).
+    TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;
     bool bRemovalPending = false;
 };
@@ -154,6 +157,7 @@ private:
     FRenderCommandFence RemovalFence;
     TStrongObjectPtr<UObject> OwnerObject;
     TStrongObjectPtr<UMaterialInterface> MaterialObject;
+    TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;
     bool bRemovalPending = false;
 };

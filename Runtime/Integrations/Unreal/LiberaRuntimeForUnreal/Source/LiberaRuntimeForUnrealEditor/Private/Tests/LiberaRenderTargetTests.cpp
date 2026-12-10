@@ -39,6 +39,12 @@
 //  - cpu / gpu / direct-distortion.lfxp: over a flat background the capture is unchanged (nothing in the scene
 //    colour, and a flat image distorts to itself) while the slot holds non-zero RG; over a patterned background the
 //    composite moves pixels; unregistering the slot skips renderers and composite (no error, scene as before play).
+//  - #132 cpu-engine / direct-ribbon-distortion.lfxp (RenderTargetMeshFixtures): a CPU sprite with an Engine Material
+//    and a Direct Ribbon draw their meshes into the slot with their material (both bound here to the plugin's unlit
+//    sprite material), the same checks. direct-model / gpu-model-distortion.lfxp draw the engine cube with its lit
+//    default material: nothing reaches the scene colour, and a lit opaque material writes nothing into the slot.
+//  - #132 In Use: with the Distortion slot switched to clearMode InUse, the Engine Material sprites' Add draws
+//    accumulate in the view's kept texture across captures; after Stop the slot is cleared once and the composite stops.
 // Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.ps1: -LiberaRenderTargetFixtures);
 // -LiberaRenderTargetOutput=<dir> saves the captures and slot textures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRenderTargetTest, "Libera.Runtime.RenderTargets",
@@ -48,6 +54,8 @@ namespace
 {
 constexpr int32 CaptureSize = 256;
 const FName DistortionSlot(TEXT("Distortion"));
+// The Engine Material identity of the #132 fixtures (RenderTargetMeshFixtures.EngineMaterialPath), bound to an unlit material.
+const TCHAR* SlotUnlitIdentity = TEXT("/Game/LiberaTests/M_SlotSprite");
 
 UMaterial* MakeBackground(bool pattern)
 {
@@ -166,7 +174,11 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
     if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
 
-    const auto run = [&](const TCHAR* file, bool distortion) -> bool
+    auto* unlit = LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/LiberaRuntimeForUnreal/Materials/M_LiberaSprite_Additive.M_LiberaSprite_Additive"));
+    if (!TestNotNull(TEXT("The plugin's unlit sprite material"), unlit)) return false;
+
+    const auto run = [&](const TCHAR* file, bool distortion, bool inUse = false, bool litModel = false) -> bool
     {
         TArray<uint8> bytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
@@ -202,9 +214,12 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
+        effect->AssetBindings.Add({SlotUnlitIdentity, unlit});
+        // Ribbons draw with the host's builtin:ribbon material (it needs a Texture parameter, which this one has).
+        effect->AssetBindings.Add({TEXT("builtin:ribbon"), unlit});
         // The default effect axes (effect Y up = host Z) and 100 host units per metre: particles rise from the origin;
         // the Direct Draw sits at (1, 2, 3) m in effect space.
-        const auto direct = FString(file).StartsWith(TEXT("direct"));
+        const auto direct = FString(file).Contains(TEXT("direct"));
         const auto aim = effect->EffectToHostMatrix().TransformPosition(direct ? FVector(1, 2, 3) : FVector(0, .6, 0));
         constexpr auto distance = 250.0;
         // Looking along host +X at the camera-facing quads, the background behind them.
@@ -235,6 +250,8 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         view->FOVAngle = 90;
         // Final colour runs the post-process chain, where the slots are drawn and composited; stable frames only.
         view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+        // A view state, so an In Use slot keeps one texture for this view across captures.
+        view->bAlwaysPersistRenderingState = true;
         view->ShowFlags.SetTemporalAA(false);
         view->ShowFlags.SetAntiAliasing(false);
         view->ShowFlags.SetEyeAdaptation(false);
@@ -318,6 +335,35 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         const auto covered = slotCoverage(slot, largestSlot);
         AddInfo(FString::Printf(TEXT("%s over a flat background: %d scene pixels changed (largest %f), %d slot pixels (largest |RG| %f)"),
             file, sceneChanged, largest, covered, largestSlot));
+        if (litModel)
+        {
+            // A lit opaque material has no slot shaders (logged once): the slot stays empty, the scene untouched.
+            TestEqual(TEXT("A slot model draws nothing into the scene colour"), sceneChanged, 0);
+            TestEqual(TEXT("A lit opaque material writes nothing into the slot"), covered, 0);
+            TestTrue(*FString::Printf(TEXT("%s runs without error: %s"), file, *effect->LastError), effect->LastError.IsEmpty());
+            effect->Stop();
+            return true;
+        }
+        if (inUse)
+        {
+            // Add accumulates into the kept texture: one more capture without clearing grows the values.
+            TestEqual(TEXT("In Use: nothing is drawn into the scene colour"), sceneChanged, 0);
+            const auto first = largestSlot;
+            if (!TestTrue(TEXT("Capture In Use again"), capturePixels(scene, slot))) return false;
+            const auto again = slotCoverage(slot, largestSlot);
+            AddInfo(FString::Printf(TEXT("In Use: largest |RG| %f, then %f (%d slot pixels)"), first, largestSlot, again));
+            TestTrue(TEXT("In Use keeps the slot while drawn into (Add accumulates)"), covered > 20 && largestSlot > first * 1.5f);
+            // Nothing draws any more: cleared once, the composite stops (scene as before play).
+            effect->Stop();
+            tick(1);
+            if (!TestTrue(TEXT("Capture In Use after Stop"), capturePixels(scene, slot))) return false;
+            const auto stopped = CountDifferent(scene, flatBefore, 2e-3f, largest);
+            TestEqual(TEXT("In Use: the slot is cleared once nothing draws"), slotCoverage(slot, largestSlot), 0);
+            TestEqual(TEXT("In Use: the consumer stops"), stopped, 0);
+            if (!TestTrue(TEXT("Capture In Use stopped again"), capturePixels(scene, slot))) return false;
+            TestEqual(TEXT("In Use: the slot stays clear"), slotCoverage(slot, largestSlot), 0);
+            return true;
+        }
         if (!distortion)
         {
             TestTrue(TEXT("A Framebuffer renderer draws into the scene"), sceneChanged > 20);
@@ -352,6 +398,21 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     run(TEXT("cpu-distortion.lfxp"), true);
     run(TEXT("direct-distortion.lfxp"), true);
     run(TEXT("gpu-distortion.lfxp"), true);
+    // #132: renderers that draw meshes (their primitives stay out of the scene passes).
+    run(TEXT("cpu-engine-distortion.lfxp"), true);
+    run(TEXT("direct-ribbon-distortion.lfxp"), true);
+    run(TEXT("direct-model-distortion.lfxp"), true, false, true);
+    run(TEXT("gpu-model-distortion.lfxp"), true, false, true);
+    {
+        // In Use: the process's slot list with Distortion kept while drawn into; restored afterwards.
+        const auto saved = GetLiberaRenderTargetSlots();
+        ON_SCOPE_EXIT { SetLiberaRenderTargetSlots(saved); };
+        auto slots = saved;
+        for (auto& definition : slots)
+            if (definition.Name == DistortionSlot) definition.ClearMode = TEXT("InUse");
+        SetLiberaRenderTargetSlots(MoveTemp(slots));
+        run(TEXT("cpu-engine-distortion.lfxp"), true, true);
+    }
     return !HasAnyErrors();
 }
 #endif

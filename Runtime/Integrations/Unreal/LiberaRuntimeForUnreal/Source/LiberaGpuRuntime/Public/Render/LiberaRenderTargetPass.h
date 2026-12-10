@@ -1,7 +1,9 @@
-// Render targets (docs/design/post-process.md §1.2–§1.4, §2.1, #112): sprites under a Render Texture target draw
-// into their slot's per-view texture instead of the scene colour. This is the render-thread half: the slot texture
-// of one view, the sprite draws into it (the Shader SDK RenderTargetSprite pass, which evaluates Procedural
-// Materials with the Procedural module's interpreter) and the copy into a game-registered texture.
+// Render targets (docs/design/post-process.md §1.2–§1.4, §2.1, #112, #132): renderers under a Render Texture target
+// draw into their slot's per-view texture instead of the scene colour. This is the render-thread half: the slot
+// texture of one view, the sprite draws into it (the Shader SDK RenderTargetSprite pass, which evaluates Procedural
+// Materials with the Procedural module's interpreter), the mesh draws of Model, Ribbon and Metaball renderers and
+// Engine Material sprites with their own (Unlit) materials (LiberaRenderTargetMeshes.usf), and the copy into a
+// game-registered texture.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -11,6 +13,8 @@
 #include "Templates/Function.h"
 
 class FSceneView;
+class FPrimitiveSceneProxy;
+struct FMeshBatch;
 struct FPostProcessingInputs;
 
 enum class ELiberaRenderTargetBlend : uint8
@@ -66,6 +70,32 @@ struct FLiberaRenderTargetSprites
     FLiberaRenderTargetMaterial Material;
     // The renderer's blend override (ELiberaRenderTargetBlend, the package's target.blend), or -1 for the slot's blend.
     int8 Blend = -1;
+    // The package's target.order: lower draws first within the slot, ties in submission order.
+    int32 Order = 0;
+};
+
+/** One primitive's meshes for a slot draw in one view (#132, render thread, valid while the view renders): a Model,
+    Ribbon or Metaball renderer or an Engine Material sprite whose primitive stays out of the scene's passes. Static
+    primitives (instanced and static meshes) draw their LOD 0 static mesh batches; dynamic ones the batches they
+    gathered for this view. Each batch draws with its own material, which must be Unlit (emissive -> RGB, opacity -> A). */
+struct FLiberaRenderTargetMeshes
+{
+    const FPrimitiveSceneProxy* Proxy = nullptr;
+    bool bStaticMeshes = false;
+    TArray<const FMeshBatch*, TInlineAllocator<4>> Batches;
+};
+
+/** Render thread: fills a primitive's meshes for the view; leaves them empty when it draws nothing there (hidden,
+    culled, no geometry). */
+using FLiberaRenderTargetMeshSource = TFunction<void(const FSceneView&, FLiberaRenderTargetMeshes&)>;
+
+/** One draw into a slot, in draw order: a sprite renderer's quads or a primitive's meshes, with the renderer's blend
+    override (-1 for the slot's blend). */
+struct FLiberaRenderTargetDraw
+{
+    const FLiberaRenderTargetSprites* Sprites = nullptr;
+    const FLiberaRenderTargetMeshes* Meshes = nullptr;
+    int8 Blend = -1;
 };
 
 /** How one slot is drawn in a view: the slot definition's blend, clear and depth test, and the game's format and
@@ -81,12 +111,13 @@ struct FLiberaRenderTargetSlotPass
 };
 
 /** Render thread, after translucency (PrePostProcessPass_RenderThread). Creates the slot's texture for this view
-    (the scene colour's extent × Scale, cleared to the slot's clear value) and draws every sprite renderer into the
-    view's rect × Scale with the slot's blend (or each renderer's override) and depth test. Returns null when no renderer drew (nothing to clear
-    or consume). OutRect is the view's rect in the slot texture. */
+    (the scene colour's extent × Scale, cleared to the slot's clear value), or loads Kept (an In Use slot's texture
+    from this view's previous frame, used when its extent and format still match), and draws Draws in order into the
+    view's rect × Scale with the slot's blend (or each draw's override) and depth test. Returns null when nothing drew
+    and nothing was kept (nothing to clear or consume). OutRect is the view's rect in the slot texture. */
 LIBERAGPURUNTIME_API FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneView& View,
-    const FPostProcessingInputs& Inputs, const FLiberaRenderTargetSlotPass& Slot,
-    TConstArrayView<TSharedRef<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>> Sprites, FIntRect& OutRect);
+    const FPostProcessingInputs& Inputs, const FLiberaRenderTargetSlotPass& Slot, TConstArrayView<FLiberaRenderTargetDraw> Draws,
+    FRDGTextureRef Kept, FIntRect& OutRect);
 
 /** Render thread: copies (resamples) the view's slot texture into a game-registered texture, or clears it to the
     slot's clear value when nothing drew (SlotTexture null). Destination is the texture's RHI render target. */

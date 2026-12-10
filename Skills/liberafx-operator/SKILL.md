@@ -441,11 +441,13 @@ and refreshes the graph context before the next shared message.
   **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
   both targets, Metaball only the Framebuffer. An unknown slot fails to
   compile. Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame`
-  (default) or `InUse` (kept while drawn into; Unreal still clears it every
-  frame until #132). Engines: Unreal and Unity (built-in; URP with the Libera
+  (default) or `InUse` (kept while drawn into, cleared once when nothing
+  draws). Engines: Unreal and Unity (built-in; URP with the Libera
   Fx Post Process Feature) draw CPU/GPU/Direct sprites with a Procedural or
-  default material into slots; models, ribbons, metaballs and Engine
-  Material sprites under a Render Texture are skipped there. Unity draws them
+  default material into slots. Unreal also draws models, CPU/Direct ribbons
+  and Engine Material sprites there with their material (unlit or
+  translucent only: emissive to RGB, opacity to A; GPU particle ribbons are
+  skipped). Unity draws them
   into slots with their own material (slot blend set through the material's
   blend properties). Godot also
   draws Model/Ribbon renderers and Engine Material sprites into slots through
@@ -487,9 +489,9 @@ and refreshes the graph context before the next shared message.
   Radius 0.65, Width 0.25, Strength 0.03 are material inputs). Unreal draws
   CPU, GPU and Direct sprites with a Procedural or default material into the
   slot and runs the Distortion composite (slots bound by Libera Render Target
-  Subsystem; Auto Create Default Slots is on by default); Model, Ribbon,
-  Metaball and Engine Material sprites under a Render Texture are skipped there
-  (R4). Godot draws the same sprites (slots bound by the LiberaRenderTargets
+  Subsystem; Auto Create Default Slots is on by default), plus Model, CPU and
+  Direct Ribbon renderers and Engine Material sprites (unlit or translucent
+  materials; GPU particle ribbons are skipped). Godot draws the same sprites (slots bound by the LiberaRenderTargets
   static methods, default slots automatic; the composite needs Forward+).
   Unity skips every renderer under a Render Texture (nothing drawn, one log
   line per slot per package) until R3.

@@ -93,9 +93,10 @@ renderer card sets a strength.
   negative; a signed slot such as Distortion stores them as they are. With the
   option off, the material writes its colour (the Framebuffer behaviour). See
   [Procedural resources](procedural-resources.md#map-the-rgba-output).
-- **Engine Material:** whatever the material outputs. Godot draws Engine
-  Materials into Render Texture targets; Unreal and Unity do so in a later
-  phase (see below).
+- **Engine Material:** whatever the material outputs. Godot and Unreal draw
+  Engine Materials into Render Texture targets (in Unreal: emissive to R, G, B,
+  opacity to A, unlit or translucent materials only); Unity does so as
+  described below.
 - **Default sprite material:** the particle's colour (RGBA).
 
 ## Render target slots (project settings)
@@ -134,16 +135,20 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 
 ## Engine support
 
-**Unreal** draws sprites into slots: CPU, GPU and Direct Sprite Renderers
-with a Procedural Material or the default sprite material. Each view clears
-the slot, draws its sprites with the slot's blend (or each renderer's
-override, Multiply included) and depth test after
-translucency, then runs the slot's consumer (the Distortion composite bends
-the image). A renderer under a Render Texture target never draws into the
-screen. Model, Ribbon and Metaball renderers, and sprites with an Engine
-Material, are skipped under a Render Texture target for now: nothing is drawn,
-and the log names the renderer and slot once. **InUse** slots are still
-cleared every frame; keeping them comes with #132.
+**Unreal** draws into slots: CPU, GPU and Direct Sprite Renderers with a
+Procedural Material or the default sprite material, Model Renderers (CPU,
+GPU, Direct), CPU and Direct Ribbons, and sprites with an Engine Material.
+Each view clears the slot, draws its renderers in `target.order` with the
+slot's blend (or each renderer's override, Multiply included) and depth test
+after translucency, then runs the slot's consumer (the Distortion composite
+bends the image). A renderer under a Render Texture target never draws into
+the screen, shadows or reflections. Meshes write their material's emissive
+colour to R, G, B and its opacity to A, so the material must be **unlit or
+translucent**; a lit opaque material (an engine mesh's default material, for
+example) draws nothing into the slot and the log says so once. Ribbons of a
+GPU particle are skipped under a Render Texture target for now (logged once).
+**InUse** slots keep each view's content while any renderer draws into them;
+when none does, the slot is cleared once and its consumer stops.
 
 **Godot** draws the same sprites into slots (CPU, GPU and Direct, Procedural
 Material or default sprite material) after transparency, with the slot's

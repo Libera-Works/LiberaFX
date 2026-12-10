@@ -23,7 +23,7 @@ checked in all three engines.
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
-| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✓ | ✓ |
+| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 
@@ -70,16 +70,19 @@ checked in all three engines.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
   Procedural or default material into their slot and run the Distortion
-  composite. Under a Render Texture target, Unreal skips Model, Ribbon and
-  Metaball renderers and Engine Material sprites (nothing drawn, logged once).
+  composite. Under a Render Texture target, Unreal draws Model and Ribbon
+  renderers and Engine Material sprites into the slot with their own material,
+  unlit or translucent only (emissive to RGB, opacity to A; a lit opaque
+  material, such as an engine mesh's default, draws nothing there, logged
+  once); GPU particle Ribbons are still skipped (logged once).
   Unity draws them into the slot with their own material (the slot blend is
   set on a material copy through its blend properties). Godot draws Model and
   Ribbon renderers and Engine Material sprites into their slot through a layer
   view (their own Godot materials; signed values and the depth test need
   Forward+). Godot's Distortion composite needs Forward+ (on Mobile the slots
-  are drawn but the composite is skipped). Godot and Unity keep **InUse**
-  slots while something draws into them; Unreal still clears every slot each
-  frame. Framebuffer renderers draw as usual everywhere.
+  are drawn but the composite is skipped). All three keep **InUse** slots
+  while something draws into them. Framebuffer renderers draw as usual
+  everywhere.
 * **Draw order:** Global Order becomes Unreal's translucency sort priority,
   Godot's materials' `render_priority` and Unity's render queue (3000 + Global
   Order); in Godot and Unity a non-zero Global Order draws with a copy of the

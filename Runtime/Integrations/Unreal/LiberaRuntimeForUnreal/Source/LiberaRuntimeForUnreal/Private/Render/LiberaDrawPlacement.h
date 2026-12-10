@@ -31,6 +31,10 @@ struct FLiberaDrawPlacement
     int32 Order = 0;
     int32 Group = 0;
     int32 Priority = 0;
+    // #132: a Render Texture target's slot (None for the Framebuffer) and blend override (-1: the slot's blend). A
+    // primitive created with a slot stays out of the scene's passes and draws its meshes into the slot instead.
+    FName Slot;
+    int8 SlotBlend = -1;
     ELiberaBoundsMode BoundsMode = ELiberaBoundsMode::Legacy;
     // Metres in the scope owner's effect space.
     double Padding = 0;

@@ -10,7 +10,9 @@
 #include "Internationalization/Regex.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RenderGraphBuilder.h"
 #include "RenderingThread.h"
+#include "SceneView.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
@@ -195,10 +197,24 @@ bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTarge
     return true;
 }
 
+namespace
+{
+TArray<FLiberaRenderTargetSlotDefinition>& SlotList()
+{
+    static TArray<FLiberaRenderTargetSlotDefinition> slots = LoadSlots();
+    return slots;
+}
+}
+
 const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots()
 {
-    static const TArray<FLiberaRenderTargetSlotDefinition> slots = LoadSlots();
-    return slots;
+    return SlotList();
+}
+
+void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots)
+{
+    check(IsInGameThread());
+    SlotList() = MoveTemp(Slots);
 }
 
 // Registry ---------------------------------------------------------------------------------------------------------
@@ -225,14 +241,33 @@ void FLiberaRenderTargetRegistry::Submit(uint64 Key, TSharedPtr<const FLiberaRen
     }
     ENQUEUE_RENDER_COMMAND(LiberaRenderTargetSprites)([Self = AsShared(), Key, Sprites](FRHICommandListImmediate&)
     {
-        if (Sprites)
+        if (!Sprites)
         {
-            Self->RenderSprites.Add(Key, Sprites.ToSharedRef());
+            Self->RenderEntries.Remove(Key);
+            return;
         }
-        else
-        {
-            Self->RenderSprites.Remove(Key);
-        }
+        auto& entry = Self->RenderEntries.FindOrAdd(Key);
+        entry.Slot = Sprites->Slot;
+        entry.Blend = Sprites->Blend;
+        entry.Order = Sprites->Order;
+        entry.Sprites = Sprites;
+        entry.Meshes = nullptr;
+    });
+}
+
+void FLiberaRenderTargetRegistry::SubmitMeshes(uint64 Key, FName Slot, int8 Blend, int32 Order, FLiberaRenderTargetMeshSource Source)
+{
+    check(IsInGameThread());
+    GameThreadSlots.Add(Key, Slot);
+    ENQUEUE_RENDER_COMMAND(LiberaRenderTargetMeshes)([Self = AsShared(), Key, Slot, Blend, Order, Source = MoveTemp(Source)](
+        FRHICommandListImmediate&) mutable
+    {
+        auto& entry = Self->RenderEntries.FindOrAdd(Key);
+        entry.Slot = Slot;
+        entry.Blend = Blend;
+        entry.Order = Order;
+        entry.Sprites.Reset();
+        entry.Meshes = MoveTemp(Source);
     });
 }
 
@@ -245,18 +280,68 @@ TSet<FName> FLiberaRenderTargetRegistry::GetSlotsInUse() const
 }
 
 FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSceneView& View, const FPostProcessingInputs& Inputs,
-    float& OutDistortionScale) const
+    float& OutDistortionScale)
 {
     check(IsInRenderingThread());
     FRDGTextureRef distortion = nullptr;
     OutDistortionScale = 1.0f;
+    // In Use textures of views that stopped rendering are released after a while.
+    const auto frame = uint64(GFrameCounterRenderThread);
+    for (auto it = Kept.CreateIterator(); it; ++it)
+        if (it->Value.Frame + 120 < frame) it.RemoveCurrent();
+    const auto viewKey = View.GetViewKey();
     for (const auto& slot : RenderSlots)
     {
-        auto sprites = TArray<TSharedRef<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>>{};
-        for (const auto& pair : RenderSprites)
-            if (pair.Value->Slot == slot.Pass.Slot) sprites.Add(pair.Value);
+        // The slot's entries in target.order (#130), ties in submission order (keys grow with each new renderer).
+        auto entries = TArray<TPair<uint64, const FEntry*>>{};
+        for (const auto& pair : RenderEntries)
+            if (pair.Value.Slot == slot.Pass.Slot) entries.Emplace(pair.Key, &pair.Value);
+        entries.Sort([](const TPair<uint64, const FEntry*>& a, const TPair<uint64, const FEntry*>& b)
+        {
+            return a.Value->Order != b.Value->Order ? a.Value->Order < b.Value->Order : a.Key < b.Key;
+        });
+        // Mesh entries gather this view's batches into storage that outlives the pass setup (draws point into it).
+        auto meshes = TArray<FLiberaRenderTargetMeshes>{};
+        meshes.Reserve(entries.Num());
+        auto draws = TArray<FLiberaRenderTargetDraw>{};
+        for (const auto& pair : entries)
+        {
+            const auto* entry = pair.Value;
+            auto draw = FLiberaRenderTargetDraw{};
+            draw.Blend = entry->Blend;
+            if (entry->Sprites)
+            {
+                draw.Sprites = entry->Sprites.Get();
+                draws.Add(draw);
+                continue;
+            }
+            auto& item = meshes.AddDefaulted_GetRef();
+            if (entry->Meshes) entry->Meshes(View, item);
+            if (!item.Proxy || (!item.bStaticMeshes && item.Batches.IsEmpty())) continue;
+            draw.Meshes = &item;
+            draws.Add(draw);
+        }
+        // #132 In Use: a view's texture survives while anything draws into the slot; with nothing to draw it is
+        // dropped, so the consumer stops and the next draw starts from the clear value.
+        const auto keepKey = TPair<FName, uint32>(slot.Pass.Slot, viewKey);
+        const auto keeps = slot.bInUse && viewKey != 0;
+        FRDGTextureRef kept = nullptr;
+        if (keeps && draws.IsEmpty())
+        {
+            Kept.Remove(keepKey);
+        }
+        else if (const auto* stored = keeps ? Kept.Find(keepKey) : nullptr; stored && stored->Texture)
+        {
+            kept = Graph.RegisterExternalTexture(stored->Texture, TEXT("Libera.RenderTarget.Kept"));
+        }
         auto rect = FIntRect{};
-        const auto texture = AddLiberaRenderTargetSlotPasses(Graph, View, Inputs, slot.Pass, sprites, rect);
+        const auto texture = AddLiberaRenderTargetSlotPasses(Graph, View, Inputs, slot.Pass, draws, kept, rect);
+        if (keeps && texture)
+        {
+            auto& stored = Kept.FindOrAdd(keepKey);
+            stored.Texture = Graph.ConvertToExternalTexture(texture);
+            stored.Frame = frame;
+        }
         if (slot.Texture)
             AddLiberaRenderTargetCopyPass(Graph, View, texture, rect, slot.Texture->GetRenderTargetTexture(), slot.Pass.Clear);
         if (texture && slot.bDistortion && !distortion)
@@ -272,7 +357,14 @@ void FLiberaRenderTargetHandle::Submit(FLiberaRenderTargetSprites&& Sprites)
 {
     Sprites.Slot = Slot;
     Sprites.Blend = Blend;
+    Sprites.Order = Order;
     Registry->Submit(Key, MakeShared<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>(MoveTemp(Sprites)));
+    bSubmitted = true;
+}
+
+void FLiberaRenderTargetHandle::SubmitMeshes(FLiberaRenderTargetMeshSource&& Source)
+{
+    Registry->SubmitMeshes(Key, Slot, Blend, Order, MoveTemp(Source));
     bSubmitted = true;
 }
 
@@ -388,6 +480,7 @@ void ULiberaRenderTargetSubsystem::PublishBindings()
         slot.Pass.Format = PixelFormat(binding->Format);
         slot.Pass.Scale = binding->Scale;
         slot.bDistortion = definition.Consumer == DistortionComposite;
+        slot.bInUse = definition.ClearMode == TEXT("InUse");
         if (auto* texture = binding->Texture.Get())
         {
             slot.Pass.Format = texture->GetFormat();
