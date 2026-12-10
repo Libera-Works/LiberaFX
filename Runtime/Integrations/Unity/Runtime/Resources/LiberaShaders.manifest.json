@@ -1596,6 +1596,69 @@
       "bindings": []
     },
     {
+      "module": "post-process",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaPostProcess.compute",
+      "bindings": [
+        {
+          "name": "SceneColor",
+          "engineName": "_SceneColor",
+          "slot": -1
+        },
+        {
+          "name": "Distortion",
+          "engineName": "_Distortion",
+          "slot": -1
+        },
+        {
+          "name": "LinearClamp",
+          "engineName": "sampler_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": -1
+        },
+        {
+          "name": "Size",
+          "engineName": "_Size",
+          "slot": -1
+        },
+        {
+          "name": "InverseSize",
+          "engineName": "_InverseSize",
+          "slot": -1
+        },
+        {
+          "name": "Block0",
+          "engineName": "_Block0",
+          "slot": -1
+        },
+        {
+          "name": "Block1",
+          "engineName": "_Block1",
+          "slot": -1
+        },
+        {
+          "name": "Block2",
+          "engineName": "_Block2",
+          "slot": -1
+        },
+        {
+          "name": "Block3",
+          "engineName": "_Block3",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "_Options",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

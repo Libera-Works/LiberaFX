@@ -1681,6 +1681,64 @@
       "bindings": []
     },
     {
+      "module": "post-process",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaPostProcess.h",
+      "bindings": [
+        {
+          "name": "SceneColor",
+          "engineName": "_SceneColor",
+          "slot": 0
+        },
+        {
+          "name": "Distortion",
+          "engineName": "_Distortion",
+          "slot": 1
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 2
+        },
+        {
+          "name": "Size",
+          "engineName": "pc.Size",
+          "slot": -1
+        },
+        {
+          "name": "InverseSize",
+          "engineName": "pc.InverseSize",
+          "slot": -1
+        },
+        {
+          "name": "Block0",
+          "engineName": "pc.Block0",
+          "slot": -1
+        },
+        {
+          "name": "Block1",
+          "engineName": "pc.Block1",
+          "slot": -1
+        },
+        {
+          "name": "Block2",
+          "engineName": "pc.Block2",
+          "slot": -1
+        },
+        {
+          "name": "Block3",
+          "engineName": "pc.Block3",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "pc.Options",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

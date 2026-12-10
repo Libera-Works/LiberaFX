@@ -1,0 +1,46 @@
+{
+  // Post Process composite (docs/design/post-process.md #112). One pass per drawing view, after
+  // translucency and before tone mapping, on linear HDR scene colour. It reads the merged
+  // 16-float Screen block (libera_post_process_merge) and the optional RG16F distortion buffer.
+  // Block layout (Block0..Block3 = parameters 0-3, 4-7, 8-11, 12-15):
+  //   0 exposure EV, 1 saturation, 2 contrast, 3-5 tint RGB, 6 vignette, 7 chromatic aberration,
+  //   8-10 flash RGB, 11 radial blur strength, 12-13 radial blur centre (UV), 14 bloom, 15 distortion scale.
+  // Bloom (14) is the engine's own bloom; this pass never applies it.
+  "schemaVersion": 1,
+  "id": "post-process",
+  "version": 1,
+  "prefix": "LiberaPostProcess",
+  "source": "PostProcess.lsl",
+  "resources": [
+    { "name": "SceneColor", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "Distortion", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "LinearClamp", "kind": "sampler", "bindingName": "sampler_linear_clamp" },
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" }
+  ],
+  "constants": [
+    // x width, y height (output texels), z, w = the view rect's corner in SceneColor / Distortion texels.
+    { "name": "Size", "type": "uint4" },
+    // x, y = 1 / the SceneColor texture size in texels; z, w = 1 / the Distortion texture size.
+    { "name": "InverseSize", "type": "float4" },
+    { "name": "Block0", "type": "float4" },
+    { "name": "Block1", "type": "float4" },
+    { "name": "Block2", "type": "float4" },
+    { "name": "Block3", "type": "float4" },
+    // x = 1: apply the colour part (exposure, saturation, contrast, tint, vignette, aberration, flash);
+    //     0 when the engine applies those through its own post-process settings (Unreal).
+    // y = 1: a distortion buffer is bound. z, w unused.
+    { "name": "Options", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Composite", "threads": [8, 8, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaPostProcess.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaPostProcess.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaPostProcess.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "postProcess" }
+      }
+    }
+  }
+}

@@ -1679,6 +1679,69 @@
       "bindings": []
     },
     {
+      "module": "post-process",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaPostProcess.usf",
+      "bindings": [
+        {
+          "name": "SceneColor",
+          "engineName": "LiberaPostProcessSceneColor",
+          "slot": -1
+        },
+        {
+          "name": "Distortion",
+          "engineName": "LiberaPostProcessDistortion",
+          "slot": -1
+        },
+        {
+          "name": "LinearClamp",
+          "engineName": "sampler_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LiberaPostProcessOutput",
+          "slot": -1
+        },
+        {
+          "name": "Size",
+          "engineName": "LiberaPostProcessSize",
+          "slot": -1
+        },
+        {
+          "name": "InverseSize",
+          "engineName": "LiberaPostProcessInverseSize",
+          "slot": -1
+        },
+        {
+          "name": "Block0",
+          "engineName": "LiberaPostProcessBlock0",
+          "slot": -1
+        },
+        {
+          "name": "Block1",
+          "engineName": "LiberaPostProcessBlock1",
+          "slot": -1
+        },
+        {
+          "name": "Block2",
+          "engineName": "LiberaPostProcessBlock2",
+          "slot": -1
+        },
+        {
+          "name": "Block3",
+          "engineName": "LiberaPostProcessBlock3",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "LiberaPostProcessOptions",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",
