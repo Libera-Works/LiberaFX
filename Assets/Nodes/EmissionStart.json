@@ -9,6 +9,7 @@
   "group": "Emission",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "emission": "usable" },
   "inputPorts": [],
   "outputPorts": [
     {

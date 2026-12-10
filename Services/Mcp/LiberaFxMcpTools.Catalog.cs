@@ -304,14 +304,15 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_list_node_types", ReadOnly = true, OpenWorld = false)]
-    [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes.")]
+    [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
     public static Task<string> ListNodeTypes(ActiveGraphProvider activeGraph,
         [Description("Optional substring of kind, type name, display name, qualified name, group or enum name.")] string? query = null,
         [Description("Optional exact catalog group (original or localized name).")] string? group = null,
         [Description("Return brief entries only (default). Set false for full details.")] bool summaryOnly = true,
-        [Description("Optional exact list of kind IDs returned by this tool.")] string[]? kinds = null,
+        [Description("Optional exact list of kind IDs returned by this tool. Listed kinds are returned even when they are not usable here.")] string[]? kinds = null,
         [Description("Number of matching rows to skip, starting at zero.")] int offset = 0,
-        [Description("Maximum rows per page, 1–100. A shorter page means there are no more matches.")] int limit = 50) =>
+        [Description("Maximum rows per page, 1–100. A shorter page means there are no more matches.")] int limit = 50,
+        [Description("Only types that can be added to the active graph (default true; ignored when kinds is given).")] bool usableHereOnly = true) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
             if (offset < 0 || limit is < 1 or > 100)
@@ -320,8 +321,11 @@ public sealed partial class LiberaFxMcpTools
             }
 
             var requested = kinds?.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var rows = activeGraph.Graph.AvailableNodeDefinitions
-                .Where(definition => requested is null || requested.Contains(definition.Kind.Value))
+            var graph = activeGraph.Graph;
+            var creatable = graph.CreatableNodeKinds();
+            var rows = graph.AvailableNodeDefinitions
+                .Where(definition => requested is null ? !usableHereOnly || creatable.Contains(definition.Kind)
+                    : requested.Contains(definition.Kind.Value))
                 .Select(definition => (Definition: definition, Entry: new NodeCatalogEntryViewModel(definition)))
                 .Where(row => MatchesGroup(row.Definition, group) &&
                     (string.IsNullOrWhiteSpace(query) || new[] { row.Definition.Kind.Value, row.Definition.TypeName,
@@ -329,7 +333,12 @@ public sealed partial class LiberaFxMcpTools
                         row.Entry.Group }.Any(text => text.Contains(query, StringComparison.OrdinalIgnoreCase))))
                 .OrderBy(row => row.Definition.QualifiedName, StringComparer.OrdinalIgnoreCase)
                 .Skip(offset).Take(limit)
-                .Select(row => EncodeDefinition(row.Definition, row.Entry.Name, summaryOnly));
+                .Select(row =>
+                {
+                    var encoded = EncodeDefinition(row.Definition, row.Entry.Name, summaryOnly);
+                    encoded["usableHere"] = creatable.Contains(row.Definition.Kind);
+                    return encoded;
+                });
             return JsonSerializer.Serialize(rows, JsonOptions);
         });
 
@@ -382,6 +391,10 @@ public sealed partial class LiberaFxMcpTools
             }, JsonOptions)!.AsObject()
             : JsonSerializer.SerializeToNode(definition, JsonOptions)!.AsObject();
         result["name"] = displayName;
+        // #121: the places where the type is usable (node JSON "places"), as place ids.
+        result.Remove("Places");
+        result["places"] = new JsonArray(NodeAvailability.UsablePlaces(definition)
+            .Select(place => (JsonNode)JsonValue.Create(NodePlaces.Id(place))).ToArray());
         if (GraphEnumBranchSchema.TryGetEnumDefinition(definition.Kind, out var enumeration))
         {
             result["enumType"] = $"enum:{enumeration.TypeId:D}";

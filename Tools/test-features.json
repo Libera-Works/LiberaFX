@@ -2524,6 +2524,28 @@
       }
     },
     {
+      "id": "node-availability",
+      "title": "Node availability (places)",
+      "group": "authoring",
+      "summary": "Where each node is usable (node JSON places): menus, paste red frames, wire types, compile errors at the node, MCP catalog, GPU Render Graph agreement and the generated usable-node docs (#121).",
+      "paths": [
+        "Models/Graph/NodePlaces.cs",
+        "Models/Graph/NodeAvailability.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",
+        "Assets/Translations/NodeAvailability.*.json",
+        "Tools/Write-NodeAvailability.py",
+        "docs/design/node-availability.md",
+        "Tests/NodeAvailabilityTests.cs"
+      ],
+      "dependsOn": ["graph-model", "builtin-nodes", "graph-editor", "render-graph"],
+      "tests": {
+        "dotnet": ["--node-availability"]
+      },
+      "smoke": {
+        "dotnet": ["--node-availability"]
+      }
+    },
+    {
       "id": "graph-groups",
       "title": "Groups and Modules",
       "group": "authoring",

@@ -140,11 +140,17 @@ public static class GpuRenderGraph
     /// Particle Size is doubled to the full sprite size (times the renderer's size scale, a
     /// uniform) to keep the Sprite contract identical to CPU renderers.
     /// </summary>
-    public static GpuRenderProgram Compile(GraphNodeSnapshot renderer, GpuEditorState state)
+    public static GpuRenderProgram Compile(GraphNodeSnapshot renderer, GpuEditorState state) => Compile(renderer, state, requireUsable: true);
+
+    /// <summary>
+    /// <paramref name="requireUsable"/> false skips the node places check (#121), so a test can see which nodes
+    /// the register compiler translates and compare them with the definitions.
+    /// </summary>
+    internal static GpuRenderProgram Compile(GraphNodeSnapshot renderer, GpuEditorState state, bool requireUsable)
     {
         if (!IsRenderer(renderer.Kind))
             throw new InvalidDataException($"'{renderer.Name}' is not a GPU renderer.");
-        var lowered = RenderGraphCompilation.Lower(renderer);
+        var lowered = RenderGraphCompilation.Lower(renderer, requireUsable);
         var kernel = new GpuRenderKernelBuilder(renderer).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, state.Program.Attributes);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
@@ -160,10 +166,33 @@ public static class GpuRenderGraph
     public static GpuRenderProgram CompileTopology(GraphNodeSnapshot custom, RenderGraphCompilation.LoweredGraph lowered,
         IReadOnlyList<AttributeDeclaration> attributes)
     {
+        RequireGpuUsable(custom);
         var kernel = new GpuRenderKernelBuilder(custom, topology: true).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, attributes, topology: true);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
+    }
+
+    /// <summary>
+    /// A Custom Topology of GPU particles runs on the GPU register evaluator: besides its own context nodes, every
+    /// node must be usable in a GPU Render Graph (node places, #121).
+    /// </summary>
+    private static void RequireGpuUsable(GraphNodeSnapshot custom)
+    {
+        foreach (var node in RenderGraphSchema.Flatten(custom.ChildGraph ?? new GraphSnapshot([], [])))
+        {
+            if (GraphNodeDefinition.Find(node.Kind) is not { } definition || UnknownNodes.IsUnknown(definition) ||
+                CustomTopologyCompilation.IsContextNode(node.Kind) || node.Kind.Value == RenderGraphSchema.OutputKind)
+            {
+                continue;
+            }
+            if (!NodeAvailability.IsUsable(definition, NodePlace.GpuRender))
+            {
+                throw NodeAvailability.NodeError(
+                    $"Custom Topology '{custom.Name}' runs on GPU particles: '{node.Name}' ({definition.Name}) is not usable in " +
+                    $"{NodeAvailability.PlaceName(NodePlace.GpuRender)}. Node {node.Id:D}.", node.Id, [custom.Id]);
+            }
+        }
     }
 
     private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false)
@@ -443,8 +472,11 @@ public static class GpuRenderGraph
                         Output(Coerce(Input("a", Vector(name[6] - '0')), type));
                         break;
                     case "ColorToVector4" or "Vector4ToColor": Output(Input("a", GpuType.Float4)); break;
+                    // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
+                    // lowering; NodeAvailabilityTests check that every such node has a translation here.
                     default:
-                        throw new InvalidDataException($"'{node.Name}' ({definition.Name}) is not available in a GPU Render Graph.");
+                        throw new InvalidDataException(
+                            $"'{node.Name}' ({definition.Name}) has no GPU translation; it is not usable in {NodeAvailability.PlaceName(NodePlace.GpuRender)}.");
                 }
             }
             return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes };

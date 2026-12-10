@@ -150,7 +150,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_create_node", Destructive = false, OpenWorld = false)]
-    [Description("Create one editable node. Default layout='flow' appends to the right without viewport wrapping when coordinates are omitted; compact or manual preserves legacy/explicit placement. Explicit coordinates are always retained. For connected batches prefer apply_plan with layout='flow'. This never creates a runtime instance.")]
+    [Description("Create one editable node. Default layout='flow' appends to the right without viewport wrapping when coordinates are omitted; compact or manual preserves legacy/explicit placement. Explicit coordinates are always retained. For connected batches prefer apply_plan with layout='flow'. This never creates a runtime instance. A type that is not usable in the active graph (its place, from the node definition) is refused with the reason; libera_graph_list_node_types lists the usable ones.")]
     public static async Task<string> CreateNode(
         ActiveGraphProvider activeGraph,
         [Description("Copy the exact kind field from libera_graph_list_node_types (either a name like Float or a UUID). The qualifiedName is also accepted; typeName alone is not a general identifier.")] string kind,

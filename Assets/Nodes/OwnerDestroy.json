@@ -9,6 +9,7 @@
   "group": "Spawnable Group",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "spawnable": "usable" },
   "inputPorts": [],
   "outputPorts": [{ "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }]
 }

@@ -9,6 +9,7 @@
   "group": "Emission",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "emission": "usable" },
   "inputPorts": [
     {
       "id": "signal",

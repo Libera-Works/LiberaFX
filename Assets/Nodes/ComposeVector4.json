@@ -7,6 +7,7 @@
   "group": "Vectors",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [
     { "id": "r", "name": "R", "portType": "Float", "category": "Parameter" },

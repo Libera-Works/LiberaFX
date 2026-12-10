@@ -2,6 +2,7 @@
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-000000000036",
   "namespace": "LiberaFx", "kind": "InverseLerp", "name": "Inverse Lerp", "displayNameKey": "ScalarMath.Node.InverseLerp", "descriptionKey": "ScalarMath.Help.InverseLerp",
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "name": "Value" }, { "id": "b", "name": "Start" }, { "id": "c", "name": "End" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],

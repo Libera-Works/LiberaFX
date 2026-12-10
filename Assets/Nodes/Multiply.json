@@ -9,6 +9,7 @@
   "group": "Math",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "a", "name": "A" }, { "id": "b", "name": "B" }],
   "parameters": [
     { "id": "a", "name": "A", "type": "float", "defaultValue": 1.0 },

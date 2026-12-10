@@ -78,7 +78,8 @@
       "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
-        { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] }
+        { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] }
       ]
     },
     "docs-pages": {
@@ -319,7 +320,8 @@
     {
       "name": "Documentation site",
       "globs": [
-        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Stage-ReleaseNotes.py",
+        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py",
+        "Tools/Stage-ReleaseNotes.py",
         "Tools/Test-RenderedDocumentation.py", ".github/workflows/pages.yml"
       ],
       "suites": ["docs-links", "docs-pages"]

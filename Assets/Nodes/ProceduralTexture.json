@@ -10,6 +10,7 @@
   "group": "Procedural",
   "portType": "ProceduralTexture",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     {

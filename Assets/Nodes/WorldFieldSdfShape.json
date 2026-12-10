@@ -8,11 +8,9 @@
   "descriptionKey": "Field.Help.SdfShape",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": [
-    "field"
-  ],
   "portType": "SdfShape",
   "portCategory": "Parameter",
+  "places": { "field": "usable" },
   "inputPorts": [
     {
       "id": "previous",

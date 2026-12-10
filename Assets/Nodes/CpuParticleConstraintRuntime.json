@@ -7,6 +7,7 @@
   "group": "CPU Particles",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "signal", "name": "Solve", "portType": "Signal", "category": "Signal" },
     { "id": "layout", "name": "Layout", "portType": "FloatX4", "category": "Parameter" },

@@ -1,0 +1,180 @@
+using System.Text.Json;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// The kinds of graph a node can sit in (#121, docs/design/node-availability.md). A place is decided by the
+/// owners on the way from the document root: Graph Groups keep their parent's place, every other owner with a
+/// child graph starts its own (NodeAvailability.ChildPlace).
+/// </summary>
+public enum NodePlace
+{
+    /// <summary>The Effect Graph: the document root and the Graph Groups in it.</summary>
+    Effect,
+    /// <summary>Inside a Spawnable Group.</summary>
+    Spawnable,
+    /// <summary>A CPU or GPU Particle's Emission graph.</summary>
+    Emission,
+    /// <summary>A CPU or GPU Particle's or a Direct Draw's own level: stages, renderers, material inputs.</summary>
+    Particle,
+    /// <summary>A CPU Particle's Spawn or Update stage.</summary>
+    CpuStage,
+    /// <summary>A GPU Particle's Spawn or Update kernel (reserved: kernels use the GPU operation palette).</summary>
+    GpuStage,
+    /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw, Ribbon Draw).</summary>
+    CpuRender,
+    /// <summary>The Render Graph of a GPU renderer, compiled to a GPU register program.</summary>
+    GpuRender,
+    /// <summary>A Custom Topology's rule graph.</summary>
+    CustomTopology,
+    /// <summary>A Point Attributes card's value graph.</summary>
+    PointAttributes,
+    /// <summary>The World Field graph.</summary>
+    Field,
+    /// <summary>The World Topology graph and a particle's Topology Graph.</summary>
+    Topology,
+    /// <summary>The Attribute Graph (Point Sets).</summary>
+    Attribute
+}
+
+/// <summary>How a node can be used in one place.</summary>
+public enum PlaceUse : byte
+{
+    Unusable,
+    Usable,
+    /// <summary>Usable: the compiler replaces the node with another form that works there.</summary>
+    Lowered
+}
+
+/// <summary>
+/// Where a node definition is usable, read from the node JSON <c>places</c> object: place name (or the group
+/// <c>default</c> / <c>all</c>) to <c>usable</c>, <c>lowered</c> or <c>unusable</c>. Groups apply first, then
+/// single places. A definition without <c>places</c> is usable in the default places.
+/// </summary>
+public sealed class NodePlaces
+{
+    public const string DefaultGroup = "default";
+    public const string AllGroup = "all";
+    private static readonly NodePlace[] Every = Enum.GetValues<NodePlace>();
+
+    /// <summary>The places of an ordinary node: every graph the CPU node evaluators run.</summary>
+    public static readonly IReadOnlyList<NodePlace> DefaultPlaces = Array.AsReadOnly(new[]
+    {
+        NodePlace.Effect, NodePlace.Spawnable, NodePlace.Emission, NodePlace.CpuStage,
+        NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes
+    });
+
+    /// <summary>Per-element graphs: one pure function per particle, point or view. They carry no Signals.</summary>
+    public static bool IsPure(NodePlace place) =>
+        place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
+
+    public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute);
+
+    public static NodePlaces Default { get; } = new(Every.ToDictionary(place => place,
+        place => DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable));
+    public static NodePlaces All { get; } = new(Every.ToDictionary(place => place, _ => PlaceUse.Usable));
+    /// <summary>Every node canvas of the Effect layer, not the World Field, Topology or Attribute flows (Reroutes, group boundaries).</summary>
+    public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,
+        place => IsEffectLayer(place) ? PlaceUse.Usable : PlaceUse.Unusable));
+
+    private readonly PlaceUse[] _uses = new PlaceUse[Every.Length];
+
+    private NodePlaces(IReadOnlyDictionary<NodePlace, PlaceUse> uses)
+    {
+        foreach (var (place, use) in uses) _uses[(int)place] = use;
+        Layers = Array.AsReadOnly(new[]
+        {
+            Every.Any(place => IsEffectLayer(place) && IsUsable(place)) ? "effect" : null,
+            IsUsable(NodePlace.Field) ? "field" : null,
+            IsUsable(NodePlace.Topology) ? "topology" : null,
+            IsUsable(NodePlace.Attribute) ? "attribute" : null
+        }.OfType<string>().ToArray());
+    }
+
+    public PlaceUse Use(NodePlace place) => _uses[(int)place];
+    public bool IsUsable(NodePlace place) => Use(place) != PlaceUse.Unusable;
+    public IEnumerable<NodePlace> Usable => Every.Where(IsUsable);
+
+    /// <summary>The graph layers (effect, field, topology, attribute) some place of this node belongs to.</summary>
+    public IReadOnlyList<string> Layers { get; }
+
+    public static string Id(NodePlace place) => place switch
+    {
+        NodePlace.CpuStage => "cpuStage",
+        NodePlace.GpuStage => "gpuStage",
+        NodePlace.CpuRender => "cpuRender",
+        NodePlace.GpuRender => "gpuRender",
+        NodePlace.CustomTopology => "customTopology",
+        NodePlace.PointAttributes => "pointAttributes",
+        _ => char.ToLowerInvariant(place.ToString()[0]) + place.ToString()[1..]
+    };
+
+    public static bool TryParsePlace(string? id, out NodePlace place)
+    {
+        place = Every.FirstOrDefault(item => Id(item) == id);
+        return id is not null && Id(place) == id;
+    }
+
+    public static string Id(PlaceUse use) => use switch
+    {
+        PlaceUse.Usable => "usable",
+        PlaceUse.Lowered => "lowered",
+        _ => "unusable"
+    };
+
+    /// <summary>Reads a definition's <c>places</c> object. Undefined (absent) means <see cref="Default"/>.</summary>
+    public static NodePlaces Parse(JsonElement places)
+    {
+        if (places.ValueKind == JsonValueKind.Undefined || places.ValueKind == JsonValueKind.Null) return Default;
+        if (places.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Node places must be an object of place names to usable, lowered or unusable.");
+        var entries = new List<(string Key, PlaceUse Use)>();
+        foreach (var property in places.EnumerateObject())
+        {
+            var use = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() switch
+            {
+                "usable" => PlaceUse.Usable,
+                "lowered" => PlaceUse.Lowered,
+                "unusable" => (PlaceUse?)PlaceUse.Unusable,
+                _ => null
+            } : null;
+            if (use is null)
+                throw new InvalidDataException($"Node place '{property.Name}' must be usable, lowered or unusable.");
+            if (property.Name is not (DefaultGroup or AllGroup) && !TryParsePlace(property.Name, out _))
+                throw new InvalidDataException(
+                    $"Unknown node place '{property.Name}'. Places: {DefaultGroup}, {AllGroup}, {string.Join(", ", Every.Select(Id))}.");
+            if (entries.Any(entry => entry.Key == property.Name))
+                throw new InvalidDataException($"Node place '{property.Name}' is listed twice.");
+            entries.Add((property.Name, use.Value));
+        }
+        var uses = Every.ToDictionary(place => place, _ => PlaceUse.Unusable);
+        foreach (var (key, use) in entries.Where(entry => entry.Key == AllGroup))
+            foreach (var place in Every) uses[place] = use;
+        foreach (var (key, use) in entries.Where(entry => entry.Key == DefaultGroup))
+            foreach (var place in DefaultPlaces) uses[place] = use;
+        foreach (var (key, use) in entries.Where(entry => entry.Key is not (DefaultGroup or AllGroup)))
+            uses[Every.First(place => Id(place) == key)] = use;
+        if (uses.Values.All(use => use == PlaceUse.Unusable))
+            throw new InvalidDataException("Node places must make the node usable somewhere.");
+        return new NodePlaces(uses);
+    }
+
+    /// <summary>The compact JSON form: a group when it fits, then the places that differ from it.</summary>
+    public IReadOnlyDictionary<string, string> ToJson()
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Every.All(place => Use(place) == PlaceUse.Usable)) return new Dictionary<string, string> { [AllGroup] = "usable" };
+        var useDefault = DefaultPlaces.Count(place => Use(place) == PlaceUse.Usable) * 2 > DefaultPlaces.Count;
+        if (useDefault) result[DefaultGroup] = "usable";
+        foreach (var place in Every)
+        {
+            var baseline = useDefault && DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable;
+            if (Use(place) != baseline) result[Id(place)] = Id(Use(place));
+        }
+        return result;
+    }
+
+    public override bool Equals(object? obj) => obj is NodePlaces other && _uses.SequenceEqual(other._uses);
+    public override int GetHashCode() => _uses.Aggregate(17, (hash, use) => hash * 31 + (int)use);
+    public override string ToString() => string.Join(", ", ToJson().Select(pair => $"{pair.Key}: {pair.Value}"));
+}

@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Matrix",
   "portCategory": "Parameter",
+  "places": { "cpuStage": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "matrix", "name": "Emitter Matrix", "displayNameKey": "Cpu.EmitterInput.Matrix", "portType": "Matrix", "category": "Parameter" },

@@ -338,52 +338,44 @@ public sealed partial class GraphWorkspaceViewModel
               _graphPath.Count >= MaxGraphDepth) && SpawnPlacementError([d.Kind]) is null).Select(d => d.Kind).ToHashSet();
     }
 
-    private void ValidateSpawnPlacement(IEnumerable<GraphNodeKind> kinds)
+    private void ValidateSpawnPlacement(IEnumerable<GraphNodeKind> kinds, bool pasting = false)
     {
-        if (SpawnPlacementError(kinds) is { } reason) throw new InvalidOperationException(reason);
+        if (SpawnPlacementError(kinds, pasting) is { } reason) throw new InvalidOperationException(reason);
     }
 
-    private string? SpawnPlacementError(IEnumerable<GraphNodeKind> kinds)
+    /// <summary>
+    /// Why <paramref name="kinds"/> cannot be added here, or null. Where a node is usable comes from its definition's
+    /// places (#121, NodeAvailability); the rest are structural rules (direct parents, counts). With
+    /// <paramref name="pasting"/>, a node that is merely not usable here is accepted (it gets a red frame) when the
+    /// document stays valid.
+    /// </summary>
+    private string? SpawnPlacementError(IEnumerable<GraphNodeKind> kinds, bool pasting = false)
     {
         var additions = kinds.ToArray();
         var parent = _rootSnapshot;
         GraphNodeSnapshot? owner = null;
         var insideCpuStage = false;
-        var insideRenderGraph = false;
-        var insideTopologyRule = false;
-        var insidePointRule = false;
         foreach (var id in _graphPath)
         {
             owner = parent.Nodes.First(node => node.Id == id);
             insideCpuStage |= CpuParticleSchema.IsStage(owner.Kind);
-            insideRenderGraph = RenderGraphSchema.IsRenderer(owner.Kind) ||
-                insideRenderGraph && owner.Kind == GraphNodeKind.GraphGroup;
-            insideTopologyRule = Services.Compilation.CustomTopologyCompilation.IsCustom(owner.Kind) ||
-                insideTopologyRule && owner.Kind == GraphNodeKind.GraphGroup;
-            insidePointRule = Services.Compilation.PointAttributeCompilation.IsOwner(owner.Kind) ||
-                insidePointRule && owner.Kind == GraphNodeKind.GraphGroup;
             parent = owner.ChildGraph!;
         }
-        var layer = GraphLayers.LayerOf(_rootSnapshot, _graphPath);
-        if (additions.Select(kind => GraphLayers.PlacementError(kind, layer)).FirstOrDefault(error => error is not null) is { } layerError)
+        if (additions.Any(GraphLayers.IsLayer))
         {
-            return layerError;
+            return "Field, Topology and Attribute graphs are created with the document and cannot be added.";
         }
         // Render Output is owned by its renderer: exactly one, never placed by hand.
         if (additions.Any(kind => kind.Value == RenderGraphSchema.OutputKind))
         {
             return "Render Output is created with its renderer and cannot be added.";
         }
-        if (additions.Select(kind => RenderGraphSchema.PlacementError(kind, insideRenderGraph, insideTopologyRule, insidePointRule))
-                .FirstOrDefault(error => error is not null) is { } renderGraphError)
+        var place = NodeAvailability.PlaceOf(_rootSnapshot, _graphPath);
+        if (additions.Where(kind => !pasting || !MayStayUnusable(kind, place))
+                .Select(kind => PlacementMessage(kind, place))
+                .FirstOrDefault(error => error is not null) is { } placeError)
         {
-            return renderGraphError;
-        }
-
-        if (additions.Any(CpuParticleSchema.IsStageOnly) &&
-            !insideCpuStage)
-        {
-            return "Particle attributes and boundaries belong inside a CPU Spawn/Update stage.";
+            return placeError;
         }
         if (additions.Any(kind => (CpuParticleSchema.IsBoundary(kind) &&
                 !CpuParticleSchema.IsRendererInput(kind)) ||
@@ -409,20 +401,6 @@ public sealed partial class GraphWorkspaceViewModel
             return "CPU Spawn/Update, Renderer, and Particle Input Material belong directly inside CpuParticle.";
         }
 
-        var addsSimulationContainer = additions.Any(kind =>
-            kind == GraphNodeKind.SpawnableGroup || CpuParticleSchema.IsContainer(kind) ||
-            GpuParticleEditorService.IsGpu(kind));
-        if (insideCpuStage && addsSimulationContainer)
-        {
-            return "Particle kernels cannot contain Spawnable, CPU Particle, or GPU simulation containers.";
-        }
-        if (owner is not null && CpuParticleSchema.IsContainer(owner.Kind) &&
-            additions.Any(kind => kind == GraphNodeKind.SpawnableGroup ||
-                CpuParticleSchema.IsContainer(kind) || GpuParticleEditorService.IsGpu(kind)))
-        {
-            return "A CPU Particle container can contain only its Spawn/Update stages and Sprite Draw.";
-        }
-
         var ownerDestroyCount = additions.Count(kind => kind.Value == "OwnerDestroy");
         if (ownerDestroyCount != 0 && (owner?.Kind != GraphNodeKind.SpawnableGroup ||
             Nodes.Count(node => node.Definition.Kind.Value == "OwnerDestroy") + ownerDestroyCount > 1))
@@ -437,7 +415,10 @@ public sealed partial class GraphWorkspaceViewModel
             return LocalizationService.Shared.Get("Messages.OnDestroyPlacement");
         }
 
-        if (additions.Any(kind => GameIoSchema.IsNode(kind) && !GameIoSchema.IsInstanceNode(kind)) && owner is not null)
+        // Owner Matrix may also sit in a Graph Group or Spawnable Group (GraphValidator, OwnerMatrixLowering).
+        if (additions.Any(kind => GameIoSchema.IsNode(kind) && !GameIoSchema.IsInstanceNode(kind) &&
+                !(OwnerMatrixLowering.IsNode(kind) && (owner?.Kind == GraphNodeKind.GraphGroup || owner?.Kind == GraphNodeKind.SpawnableGroup))) &&
+            owner is not null)
         {
             return "Game I/O nodes must be placed directly in the root graph.";
         }

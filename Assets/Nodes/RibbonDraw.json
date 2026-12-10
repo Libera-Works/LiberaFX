@@ -10,6 +10,7 @@
   "group": "Rendering",
   "portType": "RenderInstance",
   "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable", "particle": "usable" },
   "rendererTarget": "Ribbon",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Ribbon Renderer", "displayNameKey": "Particle.Ribbon.Cpu", "targets": ["framebuffer", "renderTexture"] },

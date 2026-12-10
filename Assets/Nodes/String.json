@@ -9,6 +9,7 @@
   "group": "Parameter nodes",
   "portType": "String",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "parameters": [
     { "id": "value", "name": "Value", "displayNameKey": "Editor.Parameter.Value", "type": "string", "defaultValue": "" }
   ]

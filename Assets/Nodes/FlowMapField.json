@@ -9,7 +9,7 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
-  "layers": ["effect"],
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [],
   "outputPorts": [],
   "parameters": [

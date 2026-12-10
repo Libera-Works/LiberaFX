@@ -14,6 +14,7 @@
   },
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "particle": "usable" },
   "inputPorts": [
     { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
   ],

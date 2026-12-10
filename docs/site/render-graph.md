@@ -151,13 +151,17 @@ Differences from the CPU Render Graph:
   Age, Life, Normalized Age and Seed. **ID** is not available on GPU; use Seed
   for a stable per-particle value.
 * **Render Particle Custom** reads the GPU custom slots 0–2 (Custom0–Custom2).
-* Supported nodes: constants and Time; Scalability and Quality Tier (they follow
-  the live quality tier, see [Quality and platform limits](scalability.md#in-render-graphs)); Add, Subtract, Multiply, Divide, Min,
-  Max, Clamp, Lerp, Mad; Sin, Cos, Tan, Abs, Floor, Ceil, Round, Fraction,
-  Sign, Modulo, Pow, Sqrt, Exp, Exp2, Log, Log10, Saturate; degree/radian
-  conversion, PI and 2 PI; vector compose, break and convert, Normalize,
-  Length, Dot, Cross; Matrix Axes and the context nodes. Other nodes are
-  reported as compile errors.
+* Usable nodes: the menus of a GPU Render Graph offer only the nodes whose
+  definition says they are usable there. Scalability and Quality Tier follow the
+  live quality tier (see [Quality and platform limits](scalability.md#in-render-graphs)).
+  The list below is generated from the node definitions; Reroutes, Named Reroutes,
+  Groups and Comments are usable too. A node that is not usable (pasted or loaded)
+  gets a red frame with the reason and fails the compile, pointing at the node; see
+  [where nodes are usable](editor-reference.md#node-availability).
+
+<!-- node-availability:gpuRender:begin -->
+Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
+<!-- node-availability:gpuRender:end -->
 
 ## Camera Matrix in simulation graphs
 

@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "FloatX3",
   "portCategory": "Parameter",
+  "places": { "cpuStage": "usable" },
   "inputPorts": [
     { "id": "target", "name": "Target", "displayNameKey": "Goal.Port.Target", "portType": "FloatX3", "category": "Parameter" },
     { "id": "stiffness", "name": "Stiffness", "displayNameKey": "Goal.Port.Stiffness", "portType": "Float", "category": "Parameter" },

@@ -8,8 +8,8 @@
   "groupNameKey": "Editor.NodeGroup.Utilities",
   "group": "Utilities",
   "portType": "Comment",
-  "layers": ["effect", "field", "topology", "attribute"],
   "portCategory": "Parameter",
+  "places": { "all": "usable" },
   "parameters": [
     { "id": "text", "name": "Text", "displayNameKey": "Editor.Parameter.Text", "type": "string", "defaultValue": "", "editor": { "kind": "multiline" } },
     { "id": "format", "name": "Format", "displayNameKey": "Comments.Format", "type": "enum:c1c90dae-c39c-46c9-bc67-c0b6fd7cf06b", "defaultValue": 0 },

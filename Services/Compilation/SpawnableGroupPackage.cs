@@ -97,6 +97,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // #121: every node is usable where it sits (node places); the error names the node.
+        NodeAvailability.RequireUsable(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
         PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
         // #130: every renderer's Sort Group index and rank inside its section, from the authored document.

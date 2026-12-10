@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "value", "name": "Value", "portType": "FloatX4", "category": "Parameter", "defaultValue": [0, 0, 0, 0] },
     { "id": "signal", "name": "Capture", "portType": "Signal", "category": "Signal" }

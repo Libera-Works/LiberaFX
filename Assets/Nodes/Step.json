@@ -2,6 +2,7 @@
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-000000000038",
   "namespace": "LiberaFx", "kind": "Step", "name": "Step", "displayNameKey": "ScalarMath.Node.Step", "descriptionKey": "ScalarMath.Help.Step",
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "name": "Value" }, { "id": "b", "name": "Edge" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],

@@ -8,6 +8,7 @@
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "cpuStage": "usable" },
   "inputPorts": [
     {
       "id": "signal",

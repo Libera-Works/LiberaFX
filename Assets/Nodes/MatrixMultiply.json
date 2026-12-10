@@ -4,6 +4,7 @@
   "namespace": "LiberaFx", "kind": "MatrixMultiply", "name": "Matrix Multiply (Parent x Local)",
   "displayNameKey": "Matrix.Node.Multiply", "group": "Matrices", "groupNameKey": "Matrix.Group",
   "portType": "Matrix", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [
     { "id": "parent", "name": "Parent", "portType": "Matrix" },
     { "id": "local", "name": "Local", "portType": "Matrix" }

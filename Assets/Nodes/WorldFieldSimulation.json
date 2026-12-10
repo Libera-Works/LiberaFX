@@ -8,11 +8,9 @@
   "descriptionKey": "Field.Help.Simulation",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": [
-    "field"
-  ],
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "field": "usable" },
   "inputPorts": [
     {
       "id": "source",

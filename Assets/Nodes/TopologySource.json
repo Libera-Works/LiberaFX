@@ -8,9 +8,9 @@
   "descriptionKey": "Topology.Help.Source",
   "group": "Topology",
   "groupNameKey": "Topology.Group",
-  "layers": ["topology"],
   "portType": "Topology",
   "portCategory": "Parameter",
+  "places": { "topology": "usable" },
   "parameters": [
     { "id": "source", "name": "Source name", "displayNameKey": "Topology.SourceName", "type": "string", "defaultValue": "" }
   ]

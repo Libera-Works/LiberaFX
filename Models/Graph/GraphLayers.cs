@@ -27,8 +27,6 @@ public static class GraphLayers
     public const string ParticleTopologyLayerKind = "ParticleTopologyLayer";
     public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
     public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
-    public static readonly IReadOnlyList<string> EffectOnly = Array.AsReadOnly(["effect"]);
-    public static readonly IReadOnlyList<string> All = Array.AsReadOnly(["effect", "field", "topology", "attribute"]);
 
     // Effect-level tags live on the Field layer container: they describe how the
     // effect meets the world. Node tags use the same parameter on any node.
@@ -68,15 +66,6 @@ public static class GraphLayers
         GraphLayer.Attribute => "attribute",
         _ => "effect"
     };
-
-    public static IReadOnlyList<string> ParseDefinitionLayers(IReadOnlyList<string>? layers)
-    {
-        if (layers is null) return EffectOnly;
-        if (layers.Count == 0 || layers.Any(layer => layer is not ("effect" or "field" or "topology" or "attribute")) ||
-            layers.Distinct(StringComparer.Ordinal).Count() != layers.Count)
-            throw new InvalidDataException("Node layers must be a non-empty set of effect, field, topology and attribute.");
-        return Array.AsReadOnly(layers.ToArray());
-    }
 
     public static bool Allows(GraphNodeDefinition definition, GraphLayer layer) =>
         definition.Layers.Contains(Name(layer), StringComparer.Ordinal);

@@ -9,5 +9,6 @@
   "group": "Emission",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "particle": "usable" },
   "inputPorts": []
 }

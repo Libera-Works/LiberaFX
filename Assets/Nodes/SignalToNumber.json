@@ -10,6 +10,7 @@
   "group": "Logic",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" },
     { "id": "reset", "name": "Reset", "portType": "Signal", "category": "Signal" }

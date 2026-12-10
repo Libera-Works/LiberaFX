@@ -8,9 +8,9 @@
   "descriptionKey": "Topology.Help.Output",
   "group": "Topology",
   "groupNameKey": "Topology.Group",
-  "layers": ["topology"],
   "portType": "TopologyOutput",
   "portCategory": "Parameter",
+  "places": { "topology": "usable" },
   "inputPorts": [
     { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
   ],

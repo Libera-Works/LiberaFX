@@ -5,6 +5,7 @@
   "displayNameKey": "RenderGraph.Node.ParticleCustom", "descriptionKey": "RenderGraph.Help.ParticleCustom",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "Float", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Value", "displayNameKey": "RenderGraph.Port.Value", "portType": "Float" }

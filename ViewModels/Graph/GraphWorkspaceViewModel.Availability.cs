@@ -1,0 +1,89 @@
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.ViewModels.Graph;
+
+// #121 (docs/design/node-availability.md): which nodes are usable where comes from the node definitions'
+// places. Menus offer only usable nodes; a node that arrives by paste or load where it is not usable is kept
+// and shown with a red frame and the reason (tooltip, Inspector, Problems).
+public sealed partial class GraphWorkspaceViewModel
+{
+    /// <summary>The place of the graph this workspace shows.</summary>
+    public NodePlace CurrentPlace => NodeAvailability.PlaceOf(_rootSnapshot, _graphPath);
+
+    public static string PlaceLabel(NodePlace place) => LocalizationService.Shared.Get("NodeAvailability.Place." + place);
+
+    public static string AvailabilityMessage(NodeAvailabilityProblem problem) => problem.PortType is { } type
+        ? LocalizationService.Shared.Get("NodeAvailability.UnusableType", problem.Node.Name,
+            GraphNodeDefinition.DisplayPortType(type), PlaceLabel(problem.Place))
+        : LocalizationService.Shared.Get("NodeAvailability.Unusable", problem.Node.Name, PlaceLabel(problem.Place));
+
+    /// <summary>Why <paramref name="kind"/> cannot be added to a graph at <paramref name="place"/> (localized), or null.</summary>
+    private static string? PlacementMessage(GraphNodeKind kind, NodePlace place)
+    {
+        if (RenderGraphSchema.PlacementError(kind, place) is not { } error) return null;
+        if (GraphNodeDefinition.Find(kind) is not { } definition || definition.RendererTarget == "Gpu") return error;
+        var name = string.IsNullOrEmpty(definition.DisplayNameKey)
+            ? definition.Name
+            : LocalizationService.Shared.GetOrDefault(definition.DisplayNameKey, definition.Name);
+        return NodeAvailability.UncarriedType(definition, place) is { } type && definition.Places.IsUsable(place)
+            ? LocalizationService.Shared.Get("NodeAvailability.UnusableType", name, GraphNodeDefinition.DisplayPortType(type), PlaceLabel(place))
+            : LocalizationService.Shared.Get("NodeAvailability.NotHere", name, PlaceLabel(place));
+    }
+
+    /// <summary>
+    /// Availability problems of the nodes of <paramref name="level"/> (this workspace's graph): the nodes that are
+    /// not usable here, and the owners whose graphs hold such nodes, so the way to them is visible.
+    /// </summary>
+    internal IEnumerable<(Guid NodeId, string Message)> AvailabilityProblems(GraphSnapshot level)
+    {
+        var place = CurrentPlace;
+        foreach (var problem in NodeAvailability.Problems(level, place, _graphPath, recursive: false))
+        {
+            yield return (problem.Node.Id, AvailabilityMessage(problem));
+        }
+        foreach (var owner in level.Nodes.Where(node => node.ChildGraph is not null && !GraphLayers.IsHidden(node.Kind)))
+        {
+            var nested = NodeAvailability.Problems(owner.ChildGraph!, NodeAvailability.ChildPlace(owner.Kind, place),
+                [.. _graphPath, owner.Id]).ToArray();
+            if (nested.Length > 0)
+            {
+                yield return (owner.Id, LocalizationService.Shared.Get("NodeAvailability.Contains", nested.Length,
+                    AvailabilityMessage(nested[0])));
+            }
+        }
+    }
+
+    /// <summary>
+    /// A pasted node may stay where it is not usable (red frame, compile error) when the document stays valid:
+    /// not for containers, stage-bound or boundary nodes, Game I/O or nodes of another graph layer.
+    /// </summary>
+    private static bool MayStayUnusable(GraphNodeKind kind, NodePlace place)
+    {
+        if (GraphNodeDefinition.Find(kind) is not { } definition) return false;
+        var layer = place switch
+        {
+            NodePlace.Field => "field",
+            NodePlace.Topology => "topology",
+            NodePlace.Attribute => "attribute",
+            _ => "effect"
+        };
+        return definition.Layers.Contains(layer, StringComparer.Ordinal) && IsLeafNode(kind);
+    }
+
+    /// <summary>
+    /// A node that only the places decide about: no container, stage-bound, boundary, renderer, Game I/O or
+    /// spawn-lane node (those also follow structural rules, GraphWorkspaceViewModel.Navigation SpawnPlacementError).
+    /// </summary>
+    internal static bool IsLeafNode(GraphNodeKind kind)
+    {
+        if (GraphNodeDefinition.Find(kind) is not { } definition) return false;
+        return definition.RenderGraph is null &&
+            !CpuParticleSchema.HasChild(kind) && kind != GraphNodeKind.GraphGroup && kind != GraphNodeKind.SpawnableGroup &&
+            !GraphLayers.IsHidden(kind) && !CpuParticleSchema.IsStageOnly(kind) && !CpuParticleSchema.IsBoundary(kind) &&
+            !CpuParticleSchema.IsRendererInput(kind) && !CpuParticleSchema.IsRenderer(kind) && !GameIoSchema.IsNode(kind) &&
+            !SpawnableGroupSchema.IsInput(kind) && !SpawnableGroupSchema.IsOutput(kind) &&
+            !SpawnableGroupSchema.IsSignalInput(kind) && !SpawnableGroupSchema.IsSignalOutput(kind) &&
+            kind.Value is not ("EmitterContext" or "LifeTime" or "OnStart" or "OnDestroy" or "OwnerDestroy");
+    }
+}

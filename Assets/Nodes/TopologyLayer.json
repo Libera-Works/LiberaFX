@@ -7,5 +7,6 @@
   "displayNameKey": "Layers.Topology",
   "group": "Layers",
   "portType": "Float",
-  "portCategory": "Parameter"
+  "portCategory": "Parameter",
+  "places": { "effect": "usable" }
 }

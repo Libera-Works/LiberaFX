@@ -9,6 +9,7 @@
   "group": "Vectors",
   "portType": "FloatX2",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "conversions": [{ "inputPortId": "a", "mode": "explicit" }],
   "inputPorts": [{ "id": "a", "name": "Value", "portType": "FloatX4" }]
 }

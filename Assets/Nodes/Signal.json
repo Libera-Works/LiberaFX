@@ -8,5 +8,6 @@
   "groupNameKey": "Editor.NodeGroup.Signals",
   "group": "Signal nodes",
   "portType": "Signal",
-  "portCategory": "Signal"
+  "portCategory": "Signal",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" }
 }

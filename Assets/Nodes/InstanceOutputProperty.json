@@ -9,6 +9,7 @@
   "group": "Instance Game I/O",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "spawnable": "usable" },
   "inputPorts": [
     { "id": "value", "name": "Value", "portType": "Float", "category": "Parameter" }
   ],

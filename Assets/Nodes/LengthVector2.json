@@ -8,6 +8,7 @@
   "group": "Vectors",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": {
     "kind": "custom",
     "abiVersion": 1,

@@ -38,11 +38,11 @@ public static partial class TopologyLayerTests
             "A new Custom Topology links each point to the previous one.");
         var point = GraphNodeDefinition.Find(new GraphNodeKind(CustomTopologyCompilation.PointKind))!.Kind;
         var view = GraphNodeDefinition.Find(new GraphNodeKind(RenderGraphSchema.ViewKind))!.Kind;
-        Require(RenderGraphSchema.PlacementError(point, false) is not null, "Topology Point is not placed outside a Custom Topology.");
-        Require(RenderGraphSchema.PlacementError(point, true) is not null, "Topology Point is not placed in a renderer's Render Graph.");
-        Require(RenderGraphSchema.PlacementError(point, true, true) is null, "Topology Point is placed in a Custom Topology.");
-        Require(RenderGraphSchema.PlacementError(view, true, true) is not null, "Render View is not placed in a Custom Topology.");
-        Require(RenderGraphSchema.PlacementError(GraphNodeKind.Add, true, true) is null, "Math nodes are placed in a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(point, NodePlace.Effect) is not null, "Topology Point is not placed outside a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(point, NodePlace.CpuRender) is not null, "Topology Point is not placed in a renderer's Render Graph.");
+        Require(RenderGraphSchema.PlacementError(point, NodePlace.CustomTopology) is null, "Topology Point is placed in a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(view, NodePlace.CustomTopology) is not null, "Render View is not placed in a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(GraphNodeKind.Add, NodePlace.CustomTopology) is null, "Math nodes are placed in a Custom Topology.");
 
         // In the editor: a Custom Topology added to a particle's Topology Graph opens as a node canvas.
         var history = new UndoRedoManager();

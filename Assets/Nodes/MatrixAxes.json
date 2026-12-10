@@ -5,6 +5,7 @@
   "displayNameKey": "Matrix.Node.Axes", "descriptionKey": "Matrix.Help.Axes",
   "group": "Matrices", "groupNameKey": "Matrix.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],
   "outputPorts": [
     { "id": "xAxis", "name": "X Axis", "displayNameKey": "Matrix.Port.XAxis", "portType": "FloatX3" },

@@ -10,6 +10,7 @@
   "descriptionKey": "Cpu.Help.Container",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     {
       "id": "emitterMatrix",

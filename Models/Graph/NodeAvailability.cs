@@ -1,0 +1,216 @@
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>A node that is not usable in the place it sits in (#121).</summary>
+public sealed record NodeAvailabilityProblem(GraphNodeSnapshot Node, IReadOnlyList<Guid> Path, NodePlace Place,
+    string? PortType);
+
+/// <summary>
+/// Which nodes are usable where (#121, docs/design/node-availability.md). The menus, the placement check,
+/// the compilers, MCP and the documentation all read the node definitions' places through this class.
+/// </summary>
+public static class NodeAvailability
+{
+    private const string NodeIdKey = "LiberaFx.NodeId";
+    private const string NodePathKey = "LiberaFx.NodePath";
+
+    /// <summary>A compile error that points at a node: <see cref="TryGetNode"/> reads the node id and its graph path back.</summary>
+    public static InvalidDataException NodeError(string message, Guid nodeId, IReadOnlyList<Guid> path)
+    {
+        var error = new InvalidDataException(message);
+        error.Data[NodeIdKey] = nodeId;
+        error.Data[NodePathKey] = path.ToArray();
+        return error;
+    }
+
+    /// <summary>The node a compile error points at (<see cref="NodeError"/>), with the owner ids from the document root.</summary>
+    public static bool TryGetNode(Exception error, out Guid nodeId, out IReadOnlyList<Guid> path)
+    {
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            if (current.Data[NodeIdKey] is Guid id && current.Data[NodePathKey] is Guid[] owners)
+            {
+                nodeId = id;
+                path = owners;
+                return true;
+            }
+        }
+        nodeId = Guid.Empty;
+        path = [];
+        return false;
+    }
+
+    /// <summary>Value types a GPU Render Graph evaluates (matrices are lowered to rows first).</summary>
+    private static readonly HashSet<string> GpuRenderTypes = new(StringComparer.Ordinal)
+        { "Float", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix" };
+
+    /// <summary>The place of the child graph of <paramref name="owner"/>, whose own graph is in <paramref name="parent"/>.</summary>
+    public static NodePlace ChildPlace(GraphNodeKind owner, NodePlace parent)
+    {
+        if (owner == GraphLayers.FieldKind) return NodePlace.Field;
+        if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind) return NodePlace.Topology;
+        if (owner == GraphLayers.AttributeKind) return NodePlace.Attribute;
+        if (owner == GraphNodeKind.GraphGroup) return parent;
+        if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
+        if (ParticleEmission.IsStage(owner)) return NodePlace.Emission;
+        if (CpuParticleSchema.IsStage(owner)) return NodePlace.CpuStage;
+        if (CustomTopologyCompilation.IsCustom(owner)) return NodePlace.CustomTopology;
+        if (PointAttributeCompilation.IsOwner(owner)) return NodePlace.PointAttributes;
+        if (GraphNodeDefinition.Find(owner) is { RenderGraph: not null } renderer)
+            return renderer.RendererTarget == "Gpu" ? NodePlace.GpuRender : NodePlace.CpuRender;
+        if (CpuParticleSchema.IsContainer(owner) || GpuParticleEditorService.IsGpu(owner) || DirectDrawSchema.IsNode(owner))
+            return NodePlace.Particle;
+        return parent;
+    }
+
+    /// <summary>The place of the graph at <paramref name="path"/> (owner ids from the document root).</summary>
+    public static NodePlace PlaceOf(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        var place = NodePlace.Effect;
+        var graph = root;
+        foreach (var id in path)
+        {
+            if (graph?.Nodes.FirstOrDefault(node => node.Id == id) is not { } owner) break;
+            place = ChildPlace(owner.Kind, place);
+            graph = owner.ChildGraph;
+        }
+        return place;
+    }
+
+    /// <summary>Whether values of <paramref name="portType"/> can flow in <paramref name="place"/>.</summary>
+    public static bool Carries(NodePlace place, string portType) =>
+        !(NodePlaces.IsPure(place) && portType == "Signal") &&
+        (place != NodePlace.GpuRender || GpuRenderTypes.Contains(portType));
+
+    /// <summary>The first port type of <paramref name="definition"/> that <paramref name="place"/> cannot carry, or null.</summary>
+    public static string? UncarriedType(GraphNodeDefinition definition, NodePlace place)
+    {
+        IEnumerable<(string? Type, GraphPortCategory? Category)> ports =
+        [
+            (definition.PortType, definition.PortCategory),
+            .. (definition.InputPorts ?? []).Select(port => (port.PortType, port.Category)),
+            .. (definition.OutputPorts ?? []).Select(port => (port.PortType, port.Category))
+        ];
+        foreach (var (type, category) in ports)
+        {
+            var effective = category == GraphPortCategory.Signal ? "Signal" : type ?? definition.PortType;
+            if (!Carries(place, effective)) return effective;
+        }
+        return null;
+    }
+
+    /// <summary>How <paramref name="definition"/> can be used in <paramref name="place"/>: its places, then the value types.</summary>
+    public static PlaceUse Use(GraphNodeDefinition definition, NodePlace place) =>
+        definition.Places.Use(place) is var use && use != PlaceUse.Unusable && UncarriedType(definition, place) is null
+            ? use : PlaceUse.Unusable;
+
+    public static bool IsUsable(GraphNodeDefinition definition, NodePlace place) => Use(definition, place) != PlaceUse.Unusable;
+
+    /// <summary>The places <paramref name="definition"/> is usable in (data and value types), in declaration order.</summary>
+    public static IEnumerable<NodePlace> UsablePlaces(GraphNodeDefinition definition) =>
+        Enum.GetValues<NodePlace>().Where(place => IsUsable(definition, place));
+
+    /// <summary>English name of a place for messages and generated documentation, with an article.</summary>
+    public static string PlaceName(NodePlace place) => place switch
+    {
+        NodePlace.Effect => "the Effect Graph",
+        NodePlace.Spawnable => "a Spawnable Group",
+        NodePlace.Emission => "an Emission graph",
+        NodePlace.Particle => "a particle's or Direct Draw's own level",
+        NodePlace.CpuStage => "a CPU Spawn or Update stage",
+        NodePlace.GpuStage => "a GPU Spawn or Update kernel",
+        NodePlace.CpuRender => "a CPU Render Graph",
+        NodePlace.GpuRender => "a GPU Render Graph",
+        NodePlace.CustomTopology => "a Custom Topology",
+        NodePlace.PointAttributes => "a Point Attributes graph",
+        NodePlace.Field => "the World Field graph",
+        NodePlace.Topology => "a Topology Graph",
+        NodePlace.Attribute => "the Attribute Graph",
+        _ => place.ToString()
+    };
+
+    /// <summary>Why <paramref name="definition"/> is not usable in <paramref name="place"/>, or null when it is.</summary>
+    public static string? Reason(GraphNodeDefinition definition, NodePlace place)
+    {
+        if (definition.Places.Use(place) == PlaceUse.Unusable)
+            return $"'{definition.Name}' is not usable in {PlaceName(place)}.";
+        return UncarriedType(definition, place) is { } type
+            ? $"'{definition.Name}' uses {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(place)} cannot carry."
+            : null;
+    }
+
+    /// <summary>
+    /// The nodes of <paramref name="scope"/> (in <paramref name="place"/>, at <paramref name="path"/>) that are not
+    /// usable there; with <paramref name="recursive"/>, also those in every child graph. Reroutes and group
+    /// boundaries are checked with the value type their wires give them.
+    /// </summary>
+    public static IEnumerable<NodeAvailabilityProblem> Problems(GraphSnapshot scope, NodePlace place,
+        IReadOnlyList<Guid> path, bool recursive = true)
+    {
+        IReadOnlyDictionary<Guid, GraphNodeDefinition>? effective = null;
+        foreach (var node in scope.Nodes)
+        {
+            if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))
+            {
+                if (definition.Places.Use(place) == PlaceUse.Unusable)
+                {
+                    yield return new NodeAvailabilityProblem(node, path, place, null);
+                }
+                else
+                {
+                    if (effective is null)
+                    {
+                        try { effective = GraphPolymorphism.Resolve(scope); }
+                        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or KeyNotFoundException)
+                        {
+                            effective = new Dictionary<Guid, GraphNodeDefinition>();
+                        }
+                    }
+                    if (UncarriedType(effective.GetValueOrDefault(node.Id) ?? definition, place) is { } type)
+                        yield return new NodeAvailabilityProblem(node, path, place, type);
+                }
+            }
+            if (recursive && node.ChildGraph is { } child)
+            {
+                foreach (var problem in Problems(child, ChildPlace(node.Kind, place), [.. path, node.Id]))
+                    yield return problem;
+            }
+        }
+    }
+
+    /// <summary>The message of one problem: what the node is, where it is, and why it cannot be used there.</summary>
+    public static string Describe(NodeAvailabilityProblem problem)
+    {
+        var definition = GraphNodeDefinition.Find(problem.Node.Kind);
+        var name = definition?.Name ?? problem.Node.Kind.Value;
+        return problem.PortType is { } type
+            ? $"'{problem.Node.Name}' ({name}) carries {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(problem.Place)} cannot carry."
+            : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}.";
+    }
+
+    /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>
+    public static void RequireUsable(GraphSnapshot root)
+    {
+        if (Problems(root, NodePlace.Effect, []).FirstOrDefault() is not { } problem) return;
+        var where = OwnerNames(root, problem.Path);
+        throw NodeAvailability.NodeError(
+            $"{Describe(problem)} Node {problem.Node.Id:D}{(where.Length == 0 ? "" : $" in '{where}'")}. " +
+            "Remove it or move it to a graph where it is usable.", problem.Node.Id, problem.Path);
+    }
+
+    /// <summary>The names of the owners on <paramref name="path"/>, joined with " / ".</summary>
+    public static string OwnerNames(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        var names = new List<string>();
+        var graph = root;
+        foreach (var id in path)
+        {
+            if (graph?.Nodes.FirstOrDefault(node => node.Id == id) is not { } owner) break;
+            if (!GraphLayers.IsHidden(owner.Kind) || GraphLayers.IsLayer(owner.Kind)) names.Add(owner.Name);
+            graph = owner.ChildGraph;
+        }
+        return string.Join(" / ", names);
+    }
+}

@@ -202,7 +202,13 @@ and `libera_graph_read` before changing anything. Use
 `libera_graph_list_node_types` with `query` or `group` to find node types
 (`summaryOnly: false` for ports and parameters), `libera_graph_describe_node_ports`
 for the effective pins of an existing node, and `libera_graph_list_enums` for
-enum values. Preserve unrelated nodes, connections, names, values and document
+enum values. `libera_graph_list_node_types` lists only the types usable in the
+active graph (each node definition says where it is usable: Effect Graph,
+Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); each row has
+`usableHere` and `places`, and `usableHereOnly: false` lists every type.
+`libera_graph_create_node` and plans refuse a type that is not usable here; open
+the right graph instead. A node framed red in `libera_graph_status` problems is
+not usable where it is: remove it or move it. Preserve unrelated nodes, connections, names, values and document
 tabs. Use readable node names in explanations; UUIDs are tool identifiers.
 
 For groups and runtime mapping use `libera_graph_describe_group`,

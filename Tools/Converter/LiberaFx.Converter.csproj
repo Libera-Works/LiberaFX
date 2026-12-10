@@ -57,6 +57,8 @@
     <Compile Include="..\..\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
     <Compile Include="..\..\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
+    <Compile Include="..\..\Models\Graph\NodePlaces.cs" Link="Models\NodePlaces.cs" />
+    <Compile Include="..\..\Models\Graph\NodeAvailability.cs" Link="Models\NodeAvailability.cs" />
     <Compile Include="..\..\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
     <Compile Include="..\..\Models\Graph\LiberaTags.cs" Link="Models\LiberaTags.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphContract.cs" Link="Models\RenderGraphContract.cs" />

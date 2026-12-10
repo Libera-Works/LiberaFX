@@ -1,0 +1,20 @@
+{
+  "NodeAvailability.Unusable": "「{0}」は{1}では使えません。削除するか、使えるグラフへ移してください。",
+  "NodeAvailability.UnusableType": "「{0}」は {1} の値を通しますが、{2}ではこの型を扱えません。",
+  "NodeAvailability.NotHere": "「{0}」は{1}では使えません。",
+  "NodeAvailability.WireType": "{1}では {0} の値を扱えません。",
+  "NodeAvailability.Contains": "中のグラフに、その場所で使えないノードが {0} 個あります。最初のノード：{1}",
+  "NodeAvailability.Place.Effect": "Effect Graph",
+  "NodeAvailability.Place.Spawnable": "Spawnable Group の中",
+  "NodeAvailability.Place.Emission": "Emission グラフ",
+  "NodeAvailability.Place.Particle": "パーティクルや Direct Draw の直下",
+  "NodeAvailability.Place.CpuStage": "CPU の Spawn・Update ステージ",
+  "NodeAvailability.Place.GpuStage": "GPU の Spawn・Update カーネル",
+  "NodeAvailability.Place.CpuRender": "CPU の Render Graph",
+  "NodeAvailability.Place.GpuRender": "GPU の Render Graph",
+  "NodeAvailability.Place.CustomTopology": "Custom Topology",
+  "NodeAvailability.Place.PointAttributes": "Point Attributes のグラフ",
+  "NodeAvailability.Place.Field": "World Field グラフ",
+  "NodeAvailability.Place.Topology": "Topology Graph",
+  "NodeAvailability.Place.Attribute": "Attribute Graph"
+}

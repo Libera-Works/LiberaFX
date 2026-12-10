@@ -44,6 +44,10 @@
                    IsVisible="{Binding ShowEmptyHint}"
                    Foreground="{DynamicResource EffectMutedForegroundBrush}"
                    TextWrapping="Wrap" Margin="2,4" />
+        <!-- #121: why the selected node is framed red (not usable here, type mismatch, ...). -->
+        <TextBlock x:Name="NodeDiagnosticText" Text="{Binding InspectorNode.DiagnosticText, FallbackValue=''}"
+                   IsVisible="{Binding InspectorNode.HasDiagnostics, FallbackValue=False}"
+                   Foreground="#ef7474" TextWrapping="Wrap" Margin="2,4" />
         <Border x:Name="EffectTagsCard" Classes="editor-card" IsVisible="{Binding ShowEffectTags}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Layers.EffectTags}" />

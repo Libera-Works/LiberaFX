@@ -8,11 +8,9 @@
   "descriptionKey": "PointSet.Help.ProceduralSpline",
   "group": "Point Sets",
   "groupNameKey": "PointSet.Group",
-  "layers": [
-    "attribute"
-  ],
   "portType": "Model",
   "portCategory": "Parameter",
+  "places": { "attribute": "usable" },
   "outputPorts": [
     {
       "id": "points",

@@ -2,10 +2,10 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
   push:
     branches: [main]
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
   workflow_dispatch:
 
 permissions:

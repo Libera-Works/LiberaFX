@@ -80,7 +80,7 @@ internal static class GpuParticleEditorTests
         }
         catch (InvalidDataException) { }
         Check(GraphNodeDefinition.Find(renderer.Kind) is { } definition &&
-            RenderGraphSchema.PlacementError(definition.Kind, false) is not null && !RenderNodeSchema.IsRenderNode(definition),
+            RenderGraphSchema.PlacementError(definition.Kind, NodePlace.Effect) is not null && !RenderNodeSchema.IsRenderNode(definition),
             "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");
     }
 

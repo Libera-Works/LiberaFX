@@ -9,6 +9,7 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     {
       "id": "drawMatrix",

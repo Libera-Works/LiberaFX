@@ -10,6 +10,7 @@
   "group": "Debug (Preview Only)",
   "portType": "RenderInstance",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "outputPorts": [],
   "inputPorts": [
     { "id": "matrix", "name": "World Matrix", "displayNameKey": "DebugDraw.Matrix", "portType": "Matrix" },

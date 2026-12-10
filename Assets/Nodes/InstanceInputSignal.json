@@ -9,6 +9,7 @@
   "group": "Instance Game I/O",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "spawnable": "usable" },
   "outputPorts": [
     { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
   ],

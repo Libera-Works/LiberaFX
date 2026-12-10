@@ -93,7 +93,7 @@ public static class UnknownNodes
                 Namespace, kind, portType, GraphPortCategory.Parameter, "Unknown")
             {
                 TypeName = kind,
-                Layers = GraphLayers.All,
+                Places = NodePlaces.All,
                 InputPorts = inputs.Count == 0 && defaultInput is not null ? null :
                     inputs.Select(port => new GraphInputPortDefinition(port.Key, port.Key, port.Value, Category(port.Value))).ToArray(),
                 OutputPorts = outputs.Count == 0 && defaultOutput is not null ? null :

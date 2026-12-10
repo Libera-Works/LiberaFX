@@ -10,6 +10,7 @@
   "groupNameKey": "PostProcess.Group",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     {
       "id": "exposure",

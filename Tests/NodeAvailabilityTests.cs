@@ -1,0 +1,392 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Avalonia.Threading;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Mcp;
+using LiberaFx.Services.Project;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+// #121 (docs/design/node-availability.md): node definitions say where they are usable; the menus, the
+// placement check, paste, the compilers, MCP and the generated docs all read that data.
+internal static class NodeAvailabilityTests
+{
+    private static readonly HashSet<string> Plumbing = new(StringComparer.Ordinal)
+    {
+        "Comment", "GraphGroup", "Reroute", "NamedRerouteDeclaration", "NamedRerouteUsage"
+    };
+
+    public static void Run()
+    {
+        VerifyFormat();
+        VerifyDefinitionsAgreeWithTypes();
+        var world = World.Create();
+        VerifyMenus(world);
+        VerifyPasteAndCompile(world);
+        VerifyWireTypes(world);
+        VerifyMcp(world);
+        VerifyGpuCompilerAgrees(world);
+        VerifyDocs();
+        VerifySamples();
+        Console.WriteLine("Node availability: places format, type rule, menus per place, paste red frame, compile errors, " +
+                          "wire types, MCP catalog, GPU compiler agreement, generated docs and samples passed.");
+    }
+
+    private static void VerifyFormat()
+    {
+        static NodePlaces Parse(string json)
+        {
+            using var document = JsonDocument.Parse("{\"places\":" + json + "}");
+            return NodePlaces.Parse(document.RootElement.GetProperty("places").Clone());
+        }
+
+        Require(NodePlaces.Parse(default).Equals(NodePlaces.Default), "An absent places field must mean the default places.");
+        foreach (var place in Enum.GetValues<NodePlace>())
+        {
+            var expected = place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission or NodePlace.CpuStage or
+                NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
+            Require(NodePlaces.Default.IsUsable(place) == expected, $"Default places disagree for {place}.");
+        }
+        var places = Parse("{ \"default\": \"usable\", \"gpuRender\": \"usable\", \"cpuRender\": \"unusable\", \"field\": \"lowered\" }");
+        Require(places.Use(NodePlace.GpuRender) == PlaceUse.Usable && places.Use(NodePlace.CpuRender) == PlaceUse.Unusable &&
+                places.Use(NodePlace.Field) == PlaceUse.Lowered && places.IsUsable(NodePlace.Field) &&
+                places.Use(NodePlace.Effect) == PlaceUse.Usable && places.Use(NodePlace.Topology) == PlaceUse.Unusable,
+            "Groups must apply first and single places override them; lowered counts as usable.");
+        Require(Parse(JsonSerializer.Serialize(places.ToJson())).Equals(places), "Places must round-trip through JSON.");
+        Require(Parse("{ \"all\": \"usable\" }").Equals(NodePlaces.All), "'all' must cover every place.");
+        foreach (var bad in new[] { "[]", "{ \"cpu\": \"usable\" }", "{ \"effect\": \"maybe\" }", "{ \"effect\": \"unusable\" }", "{}",
+                     "{ \"effect\": \"usable\", \"effect\": \"usable\" }" })
+        {
+            var refused = false;
+            try { Parse(bad); }
+            catch (InvalidDataException) { refused = true; }
+            Require(refused, $"Places {bad} must be refused.");
+        }
+    }
+
+    // The data never marks a node usable where its value types cannot flow (no Signals in Render Graphs, only GPU
+    // value types in a GPU Render Graph), so tools that read only the JSON (docs) agree with the editor.
+    private static void VerifyDefinitionsAgreeWithTypes()
+    {
+        var wrong = new List<string>();
+        foreach (var definition in GraphNodeDefinition.AuthoringCore.Concat(GraphNodeDefinition.Core).Distinct())
+        {
+            if (Plumbing.Contains(definition.Kind.Value) || definition.Group == "Group boundary") continue;
+            foreach (var place in Enum.GetValues<NodePlace>())
+            {
+                if (definition.Places.IsUsable(place) && NodeAvailability.UncarriedType(definition, place) is { } type)
+                    wrong.Add($"{definition.Kind.Value}\t{NodePlaces.Id(place)}\t{type}");
+            }
+        }
+        Require(wrong.Count == 0, "Node places mark nodes usable where their value types cannot flow:\n" + string.Join("\n", wrong));
+        Require(!GraphNodeDefinition.AuthoringCore.Any(definition => definition.Places.IsUsable(NodePlace.GpuStage) &&
+                    !Plumbing.Contains(definition.Kind.Value) && definition.Group != "Group boundary"),
+            "GPU kernels use the GPU operation palette; no node definition is usable there yet.");
+    }
+
+    private static void VerifyMenus(World world)
+    {
+        var graph = world.Workspace;
+        foreach (var (place, path) in world.Places)
+        {
+            graph.EnterScopeGraph(path);
+            Require(graph.CurrentPlace == place, $"The graph at {place} reports {graph.CurrentPlace}.");
+            var menu = graph.CreatableNodeKinds();
+            foreach (var kind in menu)
+            {
+                var definition = graph.AvailableNodeDefinitions.FirstOrDefault(item => item.Kind == kind) ?? GraphNodeDefinition.Find(kind);
+                Require(definition is null || NodeAvailability.IsUsable(definition, place),
+                    $"The {place} menu offers {kind}, which is not usable there.");
+            }
+            // Every usable leaf node is offered (structural rules only restrict containers, contexts and boundaries).
+            foreach (var definition in GraphNodeDefinition.AuthoringCore.Where(definition =>
+                         NodeAvailability.IsUsable(definition, place) && IsLeaf(definition)))
+            {
+                Require(menu.Contains(definition.Kind), $"The {place} menu misses {definition.TypeName}.");
+            }
+        }
+
+        bool Offers(NodePlace place, string kind)
+        {
+            graph.EnterScopeGraph(world.Places[place]);
+            return graph.CreatableNodeKinds().Contains(new GraphNodeKind(kind));
+        }
+        Require(Offers(NodePlace.GpuRender, "Sin") && !Offers(NodePlace.GpuRender, "DebugText") &&
+                !Offers(NodePlace.GpuRender, "EmitterBurst") && !Offers(NodePlace.GpuRender, "CpuParticle"),
+            "The GPU Render Graph menu must offer GPU math only.");
+        Require(Offers(NodePlace.CpuRender, "Noise") || Offers(NodePlace.CpuRender, "Add"), "The CPU Render Graph menu lost its math.");
+        Require(!Offers(NodePlace.CpuRender, "OnStart") && !Offers(NodePlace.CpuRender, "DebugText"),
+            "Render Graphs must not offer Signal or preview-only nodes.");
+        Require(Offers(NodePlace.CpuStage, "CpuParticleAge") && !Offers(NodePlace.Effect, "CpuParticleAge"),
+            "CPU stage nodes belong to CPU stages only.");
+        Require(Offers(NodePlace.Spawnable, "LifeTime") && !Offers(NodePlace.Effect, "LifeTime"),
+            "Life Time belongs to Spawnable Groups.");
+        Require(Offers(NodePlace.Emission, "EmitterContext") && !Offers(NodePlace.Effect, "EmitterContext"),
+            "Emitter Context belongs to Emission graphs.");
+        Require(Offers(NodePlace.Effect, "OwnerMatrix") && Offers(NodePlace.Spawnable, "OwnerMatrix"),
+            "Owner Matrix is usable in the effect root and in a Spawnable.");
+        Require(!Offers(NodePlace.Field, "Add") && Offers(NodePlace.GpuRender, "Add"),
+            "World Field menus must offer only Field nodes.");
+        graph.EnterScopeGraph([]);
+    }
+
+    private static bool IsLeaf(GraphNodeDefinition definition) =>
+        !GraphPolymorphism.IsHiddenVariant(definition.Kind) && !CpuParticleSchema.HasChild(definition.Kind) && !Plumbing.Contains(definition.Kind.Value) &&
+        definition.Group != "Group boundary" && definition.Kind.Value != RenderGraphSchema.OutputKind &&
+        !RenderGraphSchema.IsRenderer(definition.Kind) && !GpuRenderGraph.IsRenderer(definition.Kind) &&
+        GraphWorkspaceViewModel.IsLeafNode(definition.Kind);
+
+    private static void VerifyPasteAndCompile(World world)
+    {
+        var graph = world.Workspace;
+        var debug = GraphNodeDefinition.Find(new GraphNodeKind("DebugText"))!;
+        var gpuOnlyNot = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticle"))!;
+        graph.EnterScopeGraph(world.Places[NodePlace.GpuRender]);
+
+        // A leaf node that is not usable here arrives by paste: it is kept, framed red, with the reason.
+        var pasted = Snapshot(debug);
+        graph.PasteSnapshot(new GraphSnapshot([pasted], []), 400, 400);
+        graph.RefreshTypeDiagnostics();
+        var node = graph.Nodes.Single(item => item.Definition.Kind == debug.Kind);
+        Require(node.HasDiagnostics && node.DiagnosticText.Contains("Debug", StringComparison.OrdinalIgnoreCase) &&
+                node.DiagnosticText.Contains("GPU", StringComparison.Ordinal),
+            $"A pasted unusable node must carry the reason: '{node.DiagnosticText}'.");
+        Require(graph.TypeProblems.Any(problem => problem.Node == node), "The Problems list must point at the pasted node.");
+
+        // A container is never pasted where it is not usable.
+        var refused = false;
+        try { graph.PasteSnapshot(new GraphSnapshot([Snapshot(gpuOnlyNot)], []), 500, 500); }
+        catch (InvalidOperationException) { refused = true; }
+        Require(refused, "A CPU Particle must not be pasted into a GPU Render Graph.");
+
+        // The owner one level up shows that its graph holds an unusable node.
+        var root = graph.CreateSnapshot();
+        graph.EnterScopeGraph([]);
+        graph.RefreshTypeDiagnostics();
+        var gpu = graph.Nodes.Single(item => item.Id == world.Places[NodePlace.GpuRender][0]);
+        Require(gpu.HasDiagnostics && graph.TypeProblems.Any(problem => problem.Node == gpu),
+            "The GPU Particle must show that its graph holds an unusable node.");
+
+        // The compilers refuse it and point at the node.
+        var document = graph.CreateSnapshot();
+        var problems = NodeAvailability.Problems(document, NodePlace.Effect, []).ToArray();
+        Require(problems.Length == 1 && problems[0].Node.Id == node.Id && problems[0].Place == NodePlace.GpuRender,
+            "NodeAvailability.Problems must find the pasted node in the GPU Render Graph.");
+        RequireNodeError(() => NodeAvailability.RequireUsable(document), node.Id, world.Places[NodePlace.GpuRender]);
+        var gpuNode = document.Nodes.Single(item => item.Id == gpu.Id);
+        var renderer = gpuNode.ChildGraph!.Nodes.Single(item => item.Id == world.Places[NodePlace.GpuRender][1]);
+        RequireNodeError(() => GpuRenderGraph.Compile(renderer, GpuParticleEditorService.ReadState(gpuNode)), node.Id, null);
+
+        // Undo the paste so the remaining checks start clean.
+        graph.EnterScopeGraph(world.Places[NodePlace.GpuRender]);
+        graph.DeleteNode(graph.Nodes.Single(item => item.Id == node.Id));
+        graph.EnterScopeGraph([]);
+        Require(!NodeAvailability.Problems(graph.CreateSnapshot(), NodePlace.Effect, []).Any(), "Deleting the node must clear the problem.");
+        _ = root;
+    }
+
+    private static void RequireNodeError(Action compile, Guid nodeId, IReadOnlyList<Guid>? path)
+    {
+        try
+        {
+            compile();
+        }
+        catch (InvalidDataException error)
+        {
+            Require(NodeAvailability.TryGetNode(error, out var id, out var owners) && id == nodeId &&
+                    (path is null || owners.SequenceEqual(path)),
+                $"The compile error must point at the node: {error.Message}");
+            return;
+        }
+        throw new InvalidOperationException("Compiling a graph with an unusable node must fail.");
+    }
+
+    private static void VerifyWireTypes(World world)
+    {
+        Require(!NodeAvailability.Carries(NodePlace.CpuRender, "Signal") && NodeAvailability.Carries(NodePlace.Effect, "Signal") &&
+                !NodeAvailability.Carries(NodePlace.GpuRender, "Int32") && NodeAvailability.Carries(NodePlace.GpuRender, "FloatX3") &&
+                NodeAvailability.Carries(NodePlace.CpuRender, "Int32"),
+            "Carries disagrees with the type rule.");
+        var graph = world.Workspace;
+        graph.EnterScopeGraph(world.Places[NodePlace.CpuRender]);
+        var signal = GraphNodeDefinition.Find(new GraphNodeKind("Delay"))!;
+        graph.PasteSnapshot(new GraphSnapshot([Snapshot(signal)], []), 600, 600);
+        var start = graph.Nodes.Single(item => item.Definition.Kind == signal.Kind);
+        {
+            var reroute = graph.CreateNode(new GraphNodeKind("Reroute"), 700, 600);
+            var output = start.Definition.OutputPorts?.FirstOrDefault()?.Id;
+            Require(!graph.CanConnectNodes(start, reroute, out var error, sourcePortId: output) && error is not null,
+                "A Reroute in a Render Graph must refuse a Signal wire.");
+            graph.DeleteNode(reroute);
+            graph.DeleteNode(start);
+        }
+        graph.EnterScopeGraph([]);
+    }
+
+    private static void VerifyMcp(World world)
+    {
+        var graph = world.Workspace;
+        graph.EnterScopeGraph(world.Places[NodePlace.GpuRender]);
+        var provider = new ActiveGraphProvider(graph);
+        string Call(Task<string> task)
+        {
+            Dispatcher.UIThread.RunJobs();
+            return task.GetAwaiter().GetResult();
+        }
+        var rows = new List<JsonElement>();
+        for (var offset = 0; ; offset += 100)
+        {
+            using var page = JsonDocument.Parse(Call(LiberaFxMcpTools.ListNodeTypes(provider, offset: offset, limit: 100)));
+            rows.AddRange(page.RootElement.EnumerateArray().Select(row => row.Clone()));
+            if (page.RootElement.GetArrayLength() < 100) break;
+        }
+        Require(rows.Count > 50 && rows.All(row => row.GetProperty("usableHere").GetBoolean() &&
+                    row.GetProperty("places").EnumerateArray().Any(place => place.GetString() == "gpuRender")),
+            "MCP must list only the types usable in the active GPU Render Graph.");
+        Require(rows.Any(row => row.GetProperty("kind").GetString() == "Sin") &&
+                rows.All(row => row.GetProperty("kind").GetString() != "DebugText"), "MCP GPU list is wrong.");
+        using (var all = JsonDocument.Parse(Call(LiberaFxMcpTools.ListNodeTypes(provider, kinds: ["DebugText"]))))
+        {
+            Require(all.RootElement.GetArrayLength() == 1 && !all.RootElement[0].GetProperty("usableHere").GetBoolean(),
+                "MCP must still describe a named type and say it is not usable here.");
+        }
+        var refused = false;
+        try { Call(LiberaFxMcpTools.CreateNode(provider, "DebugText")); }
+        catch (Exception error) when (error is ModelContextProtocol.McpException or InvalidOperationException) { refused = true; }
+        Require(refused && graph.Nodes.All(node => node.Definition.Kind.Value != "DebugText"),
+            "MCP must refuse to create a node that is not usable in the active graph.");
+        graph.EnterScopeGraph([]);
+    }
+
+    // Every node the GPU Render Graph compiler translates is marked usable there, and vice versa.
+    private static void VerifyGpuCompilerAgrees(World world)
+    {
+        var document = world.Workspace.CreateSnapshot();
+        var gpuNode = document.Nodes.Single(item => item.Id == world.Places[NodePlace.GpuRender][0]);
+        var renderer = gpuNode.ChildGraph!.Nodes.Single(item => item.Id == world.Places[NodePlace.GpuRender][1]);
+        var state = GpuParticleEditorService.ReadState(gpuNode);
+        var mismatches = new List<string>();
+        foreach (var definition in GraphNodeDefinition.AuthoringCore)
+        {
+            if (Plumbing.Contains(definition.Kind.Value) || definition.Group == "Group boundary" ||
+                definition.Kind.Value == RenderGraphSchema.OutputKind || CpuParticleSchema.HasChild(definition.Kind) ||
+                GpuRenderGraph.IsRenderer(definition.Kind) || RenderGraphSchema.IsRenderer(definition.Kind)) continue;
+            var node = Snapshot(definition);
+            var test = renderer with { ChildGraph = renderer.ChildGraph! with { Nodes = [.. renderer.ChildGraph.Nodes, node] } };
+            bool compiles;
+            try
+            {
+                GpuRenderGraph.Compile(test, state, requireUsable: false);
+                compiles = true;
+            }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or
+                                          KeyNotFoundException or ArgumentException)
+            {
+                compiles = false;
+            }
+            // Owner Matrix lowers to a matrix input the kernel builder accepts, but the Render Graph runtimes do not
+            // feed the owner transform; it stays unusable in Render Graphs as before #121.
+            if (definition.Kind.Value == "OwnerMatrix") compiles = false;
+            if (compiles != definition.Places.IsUsable(NodePlace.GpuRender))
+                mismatches.Add($"{definition.TypeName} (compiles {compiles}, marked {definition.Places.Use(NodePlace.GpuRender)})");
+        }
+        Require(mismatches.Count == 0, "GPU Render Graph compiler and node places disagree: " + string.Join(", ", mismatches));
+    }
+
+    // docs/site/render-graph.md (+ ja) list the GPU Render Graph nodes from the definitions (Tools/Write-NodeAvailability.py).
+    private static void VerifyDocs()
+    {
+        var english = Path.Combine("Assets", "Translations");
+        var names = Directory.EnumerateFiles(english, "*.en.json")
+            .SelectMany(path => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))!)
+            .GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value);
+        var expected = GraphNodeDefinition.Core
+            .Where(definition => definition.Places.IsUsable(NodePlace.GpuRender) && !Plumbing.Contains(definition.Kind.Value) &&
+                                 definition.Group != "Group boundary")
+            .Select(definition => names.GetValueOrDefault(definition.DisplayNameKey ?? "", definition.Name))
+            .ToHashSet(StringComparer.Ordinal);
+        var page = File.ReadAllText(Path.Combine("docs", "site", "render-graph.md"));
+        var block = Regex.Match(page, "<!-- node-availability:gpuRender:begin -->\\r?\\n(.*?)\\r?\\n<!-- node-availability:gpuRender:end -->",
+            RegexOptions.Singleline);
+        Require(block.Success, "render-graph.md lost its generated GPU node list.");
+        var listed = block.Groups[1].Value.Split(", ").ToHashSet(StringComparer.Ordinal);
+        Require(listed.SetEquals(expected),
+            "render-graph.md's GPU node list is out of date (python Tools/Write-NodeAvailability.py). Missing: " +
+            string.Join(", ", expected.Except(listed)) + "; extra: " + string.Join(", ", listed.Except(expected)));
+    }
+
+    private static void VerifySamples()
+    {
+        var count = 0;
+        foreach (var file in Directory.EnumerateFiles(Path.Combine("Assets", "Samples"), "*.lfxproj"))
+        {
+            using var stream = File.OpenRead(file);
+            var loaded = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult();
+            var problems = NodeAvailability.Problems(loaded.Graph, NodePlace.Effect, []).ToArray();
+            Require(problems.Length == 0, $"{Path.GetFileName(file)}: " + string.Join("; ", problems.Select(NodeAvailability.Describe)));
+            count++;
+        }
+        Require(count > 10, "The samples were not found (run from the repository root).");
+    }
+
+    private static GraphNodeSnapshot Snapshot(GraphNodeDefinition definition) =>
+        new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    // A document with one graph of every place, entered through the editor's own navigation.
+    private sealed record World(GraphWorkspaceViewModel Workspace, Dictionary<NodePlace, Guid[]> Places)
+    {
+        public static World Create()
+        {
+            var builder = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var spawnable = builder.CreateNode(GraphNodeKind.SpawnableGroup, 0, 200);
+            var cpu = builder.CreateNode(new GraphNodeKind("CpuParticle"), 0, 400);
+            var gpu = GpuParticleEditorService.Create(builder, 0, 600);
+            var root = builder.CreateSnapshot();
+            root = GraphLayers.Ensure(root, GraphLayer.Field, out var field);
+            root = GraphLayers.Ensure(root, GraphLayer.Topology, out var topology);
+            root = GraphLayers.Ensure(root, GraphLayer.Attribute, out var attribute);
+            var custom = WithRule(GraphNodeDefinition.Find(TopologyLayer.CustomKind)!);
+            var points = WithRule(GraphNodeDefinition.Find(new GraphNodeKind(PointAttributeCompilation.OwnerKind))!);
+            root = root with
+            {
+                Nodes = root.Nodes.Select(node =>
+                    node.Id == topology.Id ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, custom] } } :
+                    node.Id == attribute.Id ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, points] } } :
+                    node).ToArray()
+            };
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(root);
+            var cpuNode = root.Nodes.Single(node => node.Id == cpu.Id);
+            var gpuNode = root.Nodes.Single(node => node.Id == gpu.Id);
+            Guid Child(GraphNodeSnapshot owner, Func<GraphNodeSnapshot, bool> match) => owner.ChildGraph!.Nodes.First(match).Id;
+            return new World(workspace, new Dictionary<NodePlace, Guid[]>
+            {
+                [NodePlace.Effect] = [],
+                [NodePlace.Spawnable] = [spawnable.Id],
+                [NodePlace.Particle] = [cpu.Id],
+                [NodePlace.Emission] = [cpu.Id, Child(cpuNode, node => ParticleEmission.IsStage(node.Kind))],
+                [NodePlace.CpuStage] = [cpu.Id, Child(cpuNode, node => CpuParticleSchema.IsStage(node.Kind))],
+                [NodePlace.CpuRender] = [cpu.Id, Child(cpuNode, node => RenderGraphSchema.IsRenderer(node.Kind))],
+                [NodePlace.GpuRender] = [gpu.Id, Child(gpuNode, node => GpuRenderGraph.IsRenderer(node.Kind))],
+                [NodePlace.CustomTopology] = [topology.Id, custom.Id],
+                [NodePlace.PointAttributes] = [attribute.Id, points.Id],
+                [NodePlace.Field] = [field.Id],
+                [NodePlace.Topology] = [topology.Id],
+                [NodePlace.Attribute] = [attribute.Id],
+            });
+        }
+
+        private static GraphNodeSnapshot WithRule(GraphNodeDefinition definition) =>
+            new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
+    }
+}

@@ -61,9 +61,13 @@ public static class RenderGraphCompilation
         return Write(renderer, program, inputs, outputs, offset);
     }
 
-    public static LoweredGraph Lower(GraphNodeSnapshot renderer)
+    public static LoweredGraph Lower(GraphNodeSnapshot renderer) => Lower(renderer, requireUsable: true);
+
+    /// <summary><paramref name="requireUsable"/> false skips the node places check (#121); only tests compare the compilers with the definitions.</summary>
+    internal static LoweredGraph Lower(GraphNodeSnapshot renderer, bool requireUsable)
     {
         RenderGraphSchema.Validate(renderer);
+        if (requireUsable) RenderGraphSchema.RequireUsable(renderer);
         var contract = RenderGraphSchema.Contract(renderer);
         var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(renderer.ChildGraph!));
         graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };

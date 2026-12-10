@@ -539,13 +539,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
                 " " + GraphConversionPresentation.Describe(diagnostic.Conversion);
             problems.Add(new GraphProblemViewModel(target, text));
         }
-        if (!IsCurrentGraphSpawnable)
+        // #121: nodes that are not usable here (pasted or loaded), and owners whose graphs hold such nodes.
+        foreach (var (nodeId, message) in AvailabilityProblems(snapshot))
         {
-            foreach (var node in Nodes.Where(node => node.Definition.Kind.Value == "LifeTime"))
-            {
-                problems.Add(new GraphProblemViewModel(node,
-                    LocalizationService.Shared.Get("Messages.LifeTimeSpawnableOnly")));
-            }
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
 
         var byTarget = problems.ToLookup(problem => problem.Node);

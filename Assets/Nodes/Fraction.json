@@ -2,6 +2,7 @@
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-000000000031",
   "namespace": "LiberaFx", "kind": "Fraction", "name": "Fraction", "displayNameKey": "ScalarMath.Node.Fraction", "descriptionKey": "ScalarMath.Help.Fraction",
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "name": "Value" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],

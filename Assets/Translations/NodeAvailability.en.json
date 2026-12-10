@@ -1,0 +1,20 @@
+{
+  "NodeAvailability.Unusable": "'{0}' is not usable in {1}. Remove it or move it to a graph where it is usable.",
+  "NodeAvailability.UnusableType": "'{0}' carries {1} values, which {2} cannot carry.",
+  "NodeAvailability.NotHere": "'{0}' is not usable in {1}.",
+  "NodeAvailability.WireType": "{0} values cannot flow in {1}.",
+  "NodeAvailability.Contains": "Its graph holds {0} node(s) that are not usable where they are. First: {1}",
+  "NodeAvailability.Place.Effect": "the Effect Graph",
+  "NodeAvailability.Place.Spawnable": "a Spawnable Group",
+  "NodeAvailability.Place.Emission": "an Emission graph",
+  "NodeAvailability.Place.Particle": "a particle's or Direct Draw's own level",
+  "NodeAvailability.Place.CpuStage": "a CPU Spawn or Update stage",
+  "NodeAvailability.Place.GpuStage": "a GPU Spawn or Update kernel",
+  "NodeAvailability.Place.CpuRender": "a CPU Render Graph",
+  "NodeAvailability.Place.GpuRender": "a GPU Render Graph",
+  "NodeAvailability.Place.CustomTopology": "a Custom Topology",
+  "NodeAvailability.Place.PointAttributes": "a Point Attributes graph",
+  "NodeAvailability.Place.Field": "the World Field graph",
+  "NodeAvailability.Place.Topology": "a Topology Graph",
+  "NodeAvailability.Place.Attribute": "the Attribute Graph"
+}

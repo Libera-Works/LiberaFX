@@ -7,6 +7,7 @@
   "group": "Internal runtime",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
   ],

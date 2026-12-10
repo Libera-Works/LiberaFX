@@ -10,6 +10,7 @@
   "group": "Logic",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "a", "name": "A", "portType": "Float", "category": "Parameter" },
     { "id": "b", "name": "B", "portType": "Float", "category": "Parameter" }

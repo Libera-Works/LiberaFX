@@ -8,11 +8,9 @@
   "descriptionKey": "Field.Help.CollectExternal",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": [
-    "field"
-  ],
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "field": "usable" },
   "outputPorts": [
     {
       "id": "field",

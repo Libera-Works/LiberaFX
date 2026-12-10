@@ -191,87 +191,48 @@ public static class RenderGraphSchema
         {
             throw new InvalidDataException($"The Render Output of '{renderer.Name}' belongs to another renderer type.");
         }
-        foreach (var node in Flatten(graph))
+        // Which nodes are usable in the graph is checked when they are added and when the graph is compiled
+        // (RequireUsable, #121): a pasted or loaded node that is not usable gets a red frame instead.
+    }
+
+    /// <summary>
+    /// Compile check (#121): every node of the renderer's graph is usable in its place (CPU or GPU Render Graph,
+    /// Custom Topology, Point Attributes), read from the node definitions.
+    /// </summary>
+    public static void RequireUsable(GraphNodeSnapshot renderer, IReadOnlyList<Guid>? path = null)
+    {
+        if (renderer.ChildGraph is not { } graph) return;
+        var place = NodeAvailability.ChildPlace(renderer.Kind, NodePlace.Effect);
+        if (NodeAvailability.Problems(graph, place, [.. path ?? [], renderer.Id]).FirstOrDefault() is { } problem)
         {
-            // Context nodes are checked when they are placed (Render or Topology context, by owner).
-            var error = node.PortCategory == GraphPortCategory.Signal ? SignalError
-                : IsContextNode(node.Kind) ? null : PlacementError(node.Kind, insideRenderGraph: true);
-            if (error is not null)
-            {
-                throw new InvalidDataException($"Render Graph node '{node.Name}': {error}");
-            }
+            throw NodeAvailability.NodeError(
+                $"The graph of '{renderer.Name}': {NodeAvailability.Describe(problem)} Node {problem.Node.Id:D}.",
+                problem.Node.Id, problem.Path);
         }
     }
 
-    private const string SignalError = "Signals are not available; a Render Graph is a pure per-view function.";
-
-    /// <summary>Why a node kind cannot be placed here, or null. Shared by the editor and validation.</summary>
-    public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph, bool insideTopologyRule = false,
-        bool insidePointRule = false)
+    /// <summary>
+    /// Why a node kind cannot be added to a graph in <paramref name="place"/>, or null: the node's places
+    /// (NodeAvailability) and the renderer cards the GPU Particle flow owns. Shared by the editor and MCP.
+    /// </summary>
+    public static string? PlacementError(GraphNodeKind kind, NodePlace place)
     {
-        var definition = GraphNodeDefinition.Find(kind);
-        var topologyContext = Services.Compilation.CustomTopologyCompilation.IsContextNode(kind);
-        var pointContext = Services.Compilation.PointAttributeCompilation.IsContextNode(kind);
-        if (topologyContext && !insideTopologyRule)
-        {
-            return "Topology Point nodes can only be placed in a Custom Topology's graph.";
-        }
-        if (pointContext && !insidePointRule)
-        {
-            return "Point Set Point and Point Noise can only be placed in a Point Attributes card's graph.";
-        }
-        if (insideTopologyRule && IsContextNode(kind) && !topologyContext)
-        {
-            return "Render Graph nodes are not available in a Custom Topology; use Topology Point.";
-        }
-        if (insidePointRule && IsContextNode(kind) && !pointContext)
-        {
-            return "Render Graph nodes are not available in Point Attributes; use Point Set Point.";
-        }
-        if (definition?.RendererTarget == "Gpu")
+        if (GraphNodeDefinition.Find(kind) is not { } definition) return null;
+        if (definition.RendererTarget == "Gpu")
         {
             return "GPU renderers are added from the GPU Particle flow.";
         }
-        if (!insideRenderGraph)
-        {
-            return IsContextNode(kind) ? "Render Graph nodes can only be placed in a renderer's Render Graph." : null;
-        }
-        if (definition is null || definition.PortCategory == GraphPortCategory.Signal ||
-            definition.InputPorts?.Any(port => port.Category == GraphPortCategory.Signal) == true ||
-            definition.OutputPorts?.Any(port => port.Category == GraphPortCategory.Signal) == true)
-        {
-            return SignalError;
-        }
-        if (GameIoSchema.IsNode(kind) || CpuParticleSchema.Name(kind).StartsWith(CpuParticleSchema.Prefix, StringComparison.Ordinal) ||
-            definition.IsParticleRenderer || kind == GraphNodeKind.SpawnableGroup || CpuParticleSchema.IsContainer(kind) ||
-            kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" or "LifeTime" or "OnStart" or "OnDestroy" or "OwnerDestroy" or "Delay")
-        {
-            return "This node reads or changes simulation state and is not available in a Render Graph.";
-        }
-        return null;
+        return NodeAvailability.Reason(definition, place);
     }
 
-    /// <summary>Render Graph context nodes are valid only inside a renderer's Render Graph.</summary>
-    public static void ValidateLocations(GraphSnapshot graph, bool insideRenderGraph = false)
+    /// <summary>Renderers keep their structural rules on load: one Render Output of their own type.</summary>
+    public static void ValidateLocations(GraphSnapshot graph)
     {
         foreach (var node in graph.Nodes)
         {
-            if (IsContextNode(node.Kind) && !insideRenderGraph)
-            {
-                throw new InvalidDataException($"'{node.Name}' can only be placed in a renderer's Render Graph.");
-            }
-            if (node.ChildGraph is { } child)
-            {
-                if (IsRenderer(node.Kind))
-                {
-                    Validate(node);
-                    ValidateLocations(child, true);
-                }
-                else
-                {
-                    ValidateLocations(child, insideRenderGraph && node.Kind == GraphNodeKind.GraphGroup);
-                }
-            }
+            if (node.ChildGraph is not { } child) continue;
+            if (IsRenderer(node.Kind)) Validate(node);
+            ValidateLocations(child);
         }
     }
 

@@ -371,31 +371,6 @@ public sealed partial class GraphWorkspaceViewModel
 
     internal void RestoreSnapshotForCommand(GraphSnapshot snapshot) => _document.RestoreFromHistory(snapshot);
 
-    private bool IsCurrentGraphSpawnable
-    {
-        get
-        {
-            if (_graphPath.Count == 0)
-            {
-                return false;
-            }
-
-            var graph = _rootSnapshot;
-            GraphNodeSnapshot? owner = null;
-            foreach (var id in _graphPath)
-            {
-                owner = graph.Nodes.FirstOrDefault(node => node.Id == id);
-                if (owner?.ChildGraph is not { } child)
-                {
-                    return false;
-                }
-
-                graph = child;
-            }
-            return owner?.Kind == GraphNodeKind.SpawnableGroup;
-        }
-    }
-
     private void CacheCurrentHierarchy(string key) =>
         _hierarchyCache[key] = new CachedHierarchyState(Nodes.ToArray(), Connections.ToArray());
 

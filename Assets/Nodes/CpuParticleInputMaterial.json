@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Material",
   "portCategory": "Parameter",
+  "places": { "particle": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Material", "portType": "Material", "category": "Parameter" }

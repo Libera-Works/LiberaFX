@@ -8,11 +8,9 @@
   "descriptionKey": "PointSet.Help.Weight",
   "group": "Point Sets",
   "groupNameKey": "PointSet.Group",
-  "layers": [
-    "attribute"
-  ],
   "portType": "Model",
   "portCategory": "Parameter",
+  "places": { "attribute": "usable" },
   "inputPorts": [
     {
       "id": "value",

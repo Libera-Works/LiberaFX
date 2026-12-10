@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [],
   "outputPorts": [{ "id": "value", "name": "Tier (0 Low to 4 Cinematic)", "displayNameKey": "Scalability.TierValue", "portType": "Float", "category": "Parameter" }]

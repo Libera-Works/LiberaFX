@@ -4,6 +4,7 @@
   "namespace": "LiberaFx", "kind": "TransformPoint", "name": "Transform Point",
   "displayNameKey": "Matrix.Node.Point", "group": "Matrices", "groupNameKey": "Matrix.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [
     { "id": "matrix", "name": "Matrix", "portType": "Matrix" },
     { "id": "point", "name": "Point (W=1)", "portType": "FloatX3" }

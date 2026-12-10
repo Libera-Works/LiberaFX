@@ -434,8 +434,10 @@ public sealed record GraphNodeDefinition(
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
     public string? RendererTarget { get; init; }
-    /// <summary>Graphs this node may be placed in (world-layers.md §6.2): effect, field, topology. Default: effect.</summary>
-    public IReadOnlyList<string> Layers { get; init; } = GraphLayers.EffectOnly;
+    /// <summary>#121: where the node is usable (node JSON "places", node-availability.md). Default: the default places.</summary>
+    public NodePlaces Places { get; init; } = NodePlaces.Default;
+    /// <summary>Graph layers some place of this node belongs to (world-layers.md §6.2): effect, field, topology, attribute.</summary>
+    public IReadOnlyList<string> Layers => Places.Layers;
     public bool IsCpuRenderer => RendererTarget is "Cpu" or "Both";
     public bool IsGpuRenderer => RendererTarget is "Gpu" or "Both";
     public bool IsParticleRenderer => IsCpuRenderer || IsGpuRenderer;
@@ -854,7 +856,7 @@ public sealed record GraphNodeDefinition(
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
             RendererTarget = node.RendererTarget,
-            Layers = GraphLayers.ParseDefinitionLayers(node.Layers),
+            Places = NodePlaces.Parse(node.Places),
             RenderGraph = renderGraph,
             RendererCards = cards,
             Parameters = parameters.AsReadOnly(),
@@ -895,7 +897,7 @@ public sealed record GraphNodeDefinition(
         public string? GroupNameKey { get; set; }
         public string? Group { get; set; }
         public string? RendererTarget { get; set; }
-        public List<string>? Layers { get; set; }
+        public JsonElement Places { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }
         public List<NodeParameterFile>? Parameters { get; set; }

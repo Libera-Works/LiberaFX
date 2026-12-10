@@ -131,9 +131,9 @@ public static class GraphEnumBranchSchema
                 "Group boundary", [new NodeParameterDefinition("value", "Default", enumType,
                     JsonSerializer.SerializeToElement(enumeration.Values[0].Value))
                     { DisplayNameKey = "EnumBranches.Default" }],
-                displayNameKey: "EnumBranches.GroupInput");
+                displayNameKey: "EnumBranches.GroupInput") with { Places = NodePlaces.EffectLayer };
             var groupOutput = Definition(groupOutputKind, enumeration.TypeId, "Group Output (Enum)", enumType,
-                "Group boundary", [], displayNameKey: "EnumBranches.GroupOutput");
+                "Group boundary", [], displayNameKey: "EnumBranches.GroupOutput") with { Places = NodePlaces.EffectLayer };
             var selectors = new Dictionary<string, GraphNodeDefinition>(StringComparer.Ordinal);
             foreach (var outputType in new[] { "Float", "FloatX2", "FloatX3", "FloatX4", "Color" })
             {

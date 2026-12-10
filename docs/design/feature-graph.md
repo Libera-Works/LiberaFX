@@ -26,6 +26,7 @@ flowchart LR
   end
   subgraph authoring_group ["Editor and authoring"]
     graph_editor["Graph Editor UI"]
+    node_availability["Node availability (places)"]
     graph_groups["Groups and Modules"]
     editor_shell["Editor Shell and Settings"]
     project_files["Project Files and Revisions"]
@@ -188,6 +189,10 @@ flowchart LR
   live_game --> execution_debugger
   runtime_profiling --> runtime_host
   graph_editor --> graph_model
+  node_availability --> graph_model
+  node_availability --> builtin_nodes
+  node_availability --> graph_editor
+  node_availability --> render_graph
   graph_groups --> graph_model
   graph_groups --> vfx_program
   graph_groups --> graph_editor
@@ -236,7 +241,7 @@ Version constants and compatibility contract shared by the editor, the package w
 Node definitions, value types, polymorphism, conversions, validation, tags and the graph snapshot every editor and compiler feature reads.
 
 - Depends on: nothing
-- Used by: `engine-resources`, `graph-editor`, `graph-groups`, `project-files`, `vfx-program`
+- Used by: `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `project-files`, `vfx-program`
 - Files: `Models/Graph/BuiltInAssets.cs`, `Models/Graph/CommentImage.cs`, `Models/Graph/CommentMarkup.cs`, `Models/Graph/DynamicPinSchema.cs`, `Models/Graph/GraphConversionRegistry.cs`, `Models/Graph/GraphDefaults.cs`, `Models/Graph/GraphEnumDefinition.cs`, `Models/Graph/GraphLayers.cs`, `Models/Graph/GraphNodeDefinition.cs`, `Models/Graph/GraphPolymorphism.cs`, `Models/Graph/GraphSnapshot.cs`, `Models/Graph/GraphTypeDiagnostics.cs`, `Models/Graph/GraphValidator.cs`, `Models/Graph/GraphValueType.cs`, `Models/Graph/LiberaGraphEditPlan.cs`, `Models/Graph/LiberaTags.cs`, `Models/Graph/NodeParameter.cs`, `Models/Graph/RgbaColor.cs`, `Models/Graph/UnknownNodes.cs`, `Models/Graph/ParticleAuthoringCapabilities.cs`, `Models/Commands/**`, `Assets/Polymorphism/**`, `Assets/Enums/**`, `Assets/Tags/**`, `Services/Assets/NodeDefinitionCatalog.cs`, `Services/Assets/TagCatalog.cs`, `Tests/GraphTypeDiagnosticsTests.cs`, `Tests/GraphConversionRegistryTests.cs`, `Tests/PolymorphicMathTests.cs`, `Tests/UnknownNodeTests.cs`, `Tests/LiberaTagTests.cs`, `Tests/Fixtures/PolymorphicQuaternion.json`, `Tests/UndoHistoryArchiveTests.cs`, `Tests/GraphLayerTests.cs`, `Tests/EnumCatalogTests.cs`, `Tests/CommentMarkupTests.cs`
 
 | Engine | Tests |
@@ -275,7 +280,7 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 Scalar, vector, integer, quaternion and random nodes with their native implementations.
 
 - Depends on: `vfx-program`
-- Used by: `cpu-particles`, `matrix-transforms`
+- Used by: `cpu-particles`, `matrix-transforms`, `node-availability`
 - Files: `Runtime/Core/LbBuiltinNodes.cpp`, `Runtime/Core/LbBuiltinNodesInternal.h`, `Runtime/Core/LbBuiltinMathNodes.cpp`, `Runtime/Core/ScalarNodes/**`, `Runtime/Core/QuaternionRandom/**`, `Models/Graph/QuaternionRandomNodeCatalog.cs`, `Runtime/include/liberafx/math/LbVectorMath.h`, `Runtime/include/liberafx/math/LbQuaternionMath.h`, `Runtime/include/liberafx/math/LbRandomMath.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealBuiltinMathNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LiberaBuiltinNodesNative.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealQuaternion*.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRandom*.cpp`, `Tests/BuiltinMathCompilationTests.cs`, `Tests/QuaternionRandomCompilationTests.cs`, `Runtime/tests/BuiltinMathTests.cpp`, `Runtime/tests/VectorMathTests.cpp`, `Runtime/tests/QuaternionRandomTests.cpp`, `Assets/Nodes/Abs*.json`, `Assets/Nodes/Add*.json`, `Assets/Nodes/Break*.json`, `Assets/Nodes/Divide*.json`, `Assets/Nodes/Dot*.json`, `Assets/Nodes/Int32*.json`, `Assets/Nodes/Length*.json`, `Assets/Nodes/Lerp*.json`, `Assets/Nodes/Mask*.json`, `Assets/Nodes/Max*.json`, `Assets/Nodes/Min*.json`, `Assets/Nodes/Multiply*.json`, `Assets/Nodes/Normalize*.json`, `Assets/Nodes/Quaternion*.json`, `Assets/Nodes/Random*.json`, `Assets/Nodes/Scalar*.json`, `Assets/Nodes/Subtract*.json`, `Assets/Nodes/Vector4*.json`, `Assets/Nodes/ATan.json`, `Assets/Nodes/ATan2.json`, `Assets/Nodes/Bool.json`, `Assets/Nodes/BoolToFloat.json`, `Assets/Nodes/Ceil.json`, `Assets/Nodes/Clamp.json`, `Assets/Nodes/Color.json`, `Assets/Nodes/ColorToVector4.json`, `Assets/Nodes/Compare.json`, `Assets/Nodes/ComposeVector4.json`, `Assets/Nodes/Cos.json`, `Assets/Nodes/CrossVector3.json`, `Assets/Nodes/DegToRad.json`, `Assets/Nodes/Ease.json`, `Assets/Nodes/Exp.json`, `Assets/Nodes/Exp2.json`, `Assets/Nodes/Float.json`, `Assets/Nodes/FloatToInt32.json`, `Assets/Nodes/FloatX2.json`, `Assets/Nodes/FloatX3.json`, `Assets/Nodes/FloatX4.json`, `Assets/Nodes/Floor.json`, `Assets/Nodes/Fraction.json`, `Assets/Nodes/InverseLerp.json`, `Assets/Nodes/Log.json`, `Assets/Nodes/Log10.json`, `Assets/Nodes/Mad.json`, `Assets/Nodes/Modulo.json`, `Assets/Nodes/PI.json`, `Assets/Nodes/Pow.json`, `Assets/Nodes/RadToDeg.json`, `Assets/Nodes/Round.json`, `Assets/Nodes/Saturate.json`, `Assets/Nodes/Sign.json`, `Assets/Nodes/Sin.json`, `Assets/Nodes/Smoothstep.json`, `Assets/Nodes/Sqrt.json`, `Assets/Nodes/Step.json`, `Assets/Nodes/Tan.json`, `Assets/Nodes/Truncate.json`, `Assets/Nodes/TwoPI.json`, `Assets/Nodes/Vector2ToVector3.json`, `Assets/Nodes/Vector2ToVector4.json`, `Assets/Nodes/Vector3ToVector2.json`, `Assets/Nodes/Vector3ToVector4.json`
 
 | Engine | Tests |
@@ -366,12 +371,24 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 Node graph editor: workspace view models, node views, connections and snapping, reroutes, layout, outliner, properties and history panes.
 
 - Depends on: `graph-model`
-- Used by: `docs-capture`, `editor-shell`, `graph-groups`, `mcp`
+- Used by: `docs-capture`, `editor-shell`, `graph-groups`, `mcp`, `node-availability`
 - Files: `Views/Graph/GraphEditorView*`, `Views/Graph/GraphNodeView.axaml*`, `Views/Graph/GraphNodeView.Comments.cs`, `Views/Graph/GraphNodeView.Connections.cs`, `Views/Graph/GraphNodeView.Dragging.cs`, `Views/Graph/GraphNodeView.InputDrag.cs`, `Views/Graph/GraphInteractionOverlay.cs`, `Views/Graph/GraphPortBrushConverter.cs`, `Views/Graph/GraphPositionConverter.cs`, `Views/Graph/GraphSceneLayer.cs`, `Views/Graph/PortSnapFeedback.cs`, `Views/Graph/EffectOverviewView*`, `Views/Graph/TagPickerView*`, `ViewModels/Graph/ActiveGraphProvider.cs`, `ViewModels/Graph/GraphConnectionViewModel.cs`, `ViewModels/Graph/GraphDocumentViewModel.cs`, `ViewModels/Graph/GraphItemCollection.cs`, `ViewModels/Graph/GraphNodeViewModel*.cs`, `ViewModels/Graph/GraphProblemViewModel.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Connections.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Editing.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Layout.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Navigation.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Plan.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Reparent.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Selection.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Snapshots.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.UnknownNodes.cs`, `ViewModels/Graph/NodeCatalogViewModel.cs`, `ViewModels/Graph/NodeParameterEditorViewModel.cs`, `ViewModels/Graph/TagPickerViewModel.cs`, `ViewModels/Panels/HistoryPaneViewModel.cs`, `ViewModels/Panels/LogViewerViewModel.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.cs`, `ViewModels/Panels/OutlinerViewModel.cs`, `Views/Panels/HistoryView*`, `Views/Panels/NodeCatalogView*`, `Views/Panels/NodePropertiesView*`, `Views/Panels/OutlinerView*`, `Views/Panels/ProblemsWindow*`, `Views/Controls/ColorSwatch.cs`, `Views/Controls/CommentMarkupView.cs`, `Views/Controls/EditorIconView.cs`, `Views/Controls/FontNameText.cs`, `Views/Controls/IconButton.cs`, `Views/Controls/LocalizedOptionText.cs`, `Views/Controls/UeColorPicker*`, `Views/Controls/UeColorWheel.cs`, `Views/Controls/VectorComponentPanel.cs`, `Services/Project/GraphFlowLayout.cs`, `Services/Assets/NodeFavoritesService.cs`, `Services/Assets/LocalProjectCatalog.cs`, `Tests/GraphUxTests.cs`, `Tests/GraphRerouteTests.cs`, `Tests/GraphFlowLayoutTests.cs`, `Tests/ConnectionSnapTests.cs`, `Tests/WorkspaceNavigationTests.cs`, `Tests/EditorInterfaceTests.cs`, `Tests/ProjectNodeCatalogTests.cs`, `Tests/LogViewerTests.cs`, `Tests/LocalProjectCatalogTests.cs`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--graph-ux`, `--graph-reroute` (smoke), `--authoring-batch`, `--mcp-authoring-transitions`, `--asset-render` |
+
+#### Node availability (places) (`node-availability`)
+
+Where each node is usable (node JSON places): menus, paste red frames, wire types, compile errors at the node, MCP catalog, GPU Render Graph agreement and the generated usable-node docs (#121).
+
+- Depends on: `graph-model`, `builtin-nodes`, `graph-editor`, `render-graph`
+- Used by: nothing
+- Files: `Models/Graph/NodePlaces.cs`, `Models/Graph/NodeAvailability.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs`, `Assets/Translations/NodeAvailability.*.json`, `Tools/Write-NodeAvailability.py`, `docs/design/node-availability.md`, `Tests/NodeAvailabilityTests.cs`
+
+| Engine | Tests |
+| --- | --- |
+| .NET | `--node-availability` (smoke) |
 
 #### Groups and Modules (`graph-groups`)
 
@@ -673,7 +690,7 @@ Topology graphs over points (chain, radial, spatial, shortest path, propagation,
 Mandatory Render Graph between simulation and renderers: contract, compilation, native evaluator, render queue and generic engine submission.
 
 - Depends on: `runtime-host`, `vfx-program`
-- Used by: `direct-draw`, `metaball`, `model-renderers`, `particle-material`, `post-process`, `render-targets`, `ribbon`, `sprite-material`
+- Used by: `direct-draw`, `metaball`, `model-renderers`, `node-availability`, `particle-material`, `post-process`, `render-targets`, `ribbon`, `sprite-material`
 - Files: `Models/Graph/RenderGraphContract.cs`, `Models/Graph/RenderGraphSchema.cs`, `Models/Graph/RenderNodeSchema.cs`, `Services/Compilation/RenderGraphCompilation.cs`, `Services/Compilation/RenderProgramBindings.cs`, `Services/Gpu/GpuRenderGraph.cs`, `Services/Samples/RenderNodeAuthoring.cs`, `Runtime/Core/RenderGraph/**`, `Runtime/include/liberafx/LbRenderGraph.h`, `Runtime/include/liberafx/LbRenderMath.h`, `Runtime/include/liberafx/platform/LbRenderQueue.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRenderGraph*.cpp`, `Runtime/Shared/Shaders/GpuRenderGraph/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRenderGraph.usf`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuRenderGraph.h`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuRenderGraph.compute`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderDispatcher.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderDispatcher.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDraws.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderSpawn.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderUpdate.cpp`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRender.cpp`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRender.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderConfig.cpp`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderDetail.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderScopes.cpp`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderServer.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderSubmission.cpp`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTaskQueue.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderables.cpp`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderGraph.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderNodeResolution.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderOrdering.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderParsing.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderPayload*.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderSubmission.cs`, `Runtime/Integrations/Unity/Runtime/LiberaGpuModelUnlit.shader`, `Tests/RenderGraphTests.cs`, `Tests/RealRhiFixtures.cs`, `Tests/DrawJson.cs`, `Runtime/tests/RenderGraphTests.cpp`, `Runtime/tests/RenderQueueTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderPrimitiveTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTest*`, `Runtime/Integrations/Godot/Tests/real_graphics_render_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxRenderSubmissionVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxSpawnableRenderVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/*.shader`, `Assets/Nodes/Render*.json`, `Assets/Nodes/CurrentCamera.json`
 
 | Engine | Tests |

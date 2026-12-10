@@ -8,6 +8,7 @@
   "group": "Flow",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "all": "usable", "field": "unusable", "topology": "unusable", "attribute": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "out", "name": "Out" }

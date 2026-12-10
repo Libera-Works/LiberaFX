@@ -148,10 +148,15 @@ CPU の Render Graph との違い:
 * **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
   Normalized Age、Seed を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
 * **Render Particle Custom** は GPU のカスタムスロット 0〜2（Custom0〜Custom2）を読みます。
-* 使えるノード：定数と Time、Scalability と品質ティア（実行中の品質ティアに追従します。[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）、Add・Subtract・Multiply・Divide・Min・Max・Clamp・Lerp・Mad、
-  Sin・Cos・Tan・Abs・Floor・Ceil・Round・Fraction・Sign・Modulo・Pow・Sqrt・Exp・Exp2・Log・Log10・Saturate、
-  度とラジアンの変換、PI と 2 PI、ベクトルの合成・分解・変換、Normalize・Length・Dot・Cross、
-  Matrix Axes とコンテキストノード。それ以外はコンパイルエラーになります。
+* 使えるノード：GPU の Render Graph のメニューには、定義でここで使えるとされたノードだけが出ます。
+  Scalability と品質ティアは実行中の品質ティアに追従します（[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）。
+  下の一覧はノード定義から生成しています。Reroute・Named Reroute・Group・Comment も使えます。
+  使えないノードを貼り付けたり読み込んだりすると、理由付きの赤枠になり、コンパイルはそのノードを指すエラーになります。
+  [ノードを使える場所](editor-reference.md#node-availability) を参照してください。
+
+<!-- node-availability:gpuRender:begin -->
+0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、PI、Pow、RadToDeg、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
+<!-- node-availability:gpuRender:end -->
 
 <a id="camera-matrix-in-simulation-graphs"></a>
 ## シミュレーショングラフでのカメラ行列

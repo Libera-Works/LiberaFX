@@ -8,10 +8,10 @@
   "descriptionKey": "Topology.Help.Custom",
   "group": "Topology",
   "groupNameKey": "Topology.Group",
-  "layers": ["topology"],
   "rendererTarget": "Topology",
   "portType": "Topology",
   "portCategory": "Parameter",
+  "places": { "topology": "usable" },
   "inputPorts": [
     { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
   ],

@@ -46,7 +46,7 @@ http://127.0.0.1:8765/mcp
 | 分類 | ツール | 補足 |
 | --- | --- | --- |
 | ドキュメント操作 | `libera_graph_status`、`libera_graph_open_project`、`libera_graph_save_project` | ファイルダイアログを使わず、絶対パスで `.lfxproj` を開く・保存します。既存ファイルへの上書きには `overwrite: true` が必要です。 |
-| グラフを読む | `libera_graph_read`、`libera_graph_list_node_types`、`libera_graph_describe_node_ports`、`libera_graph_list_enums`、`libera_graph_describe_group`、`libera_graph_describe_spawnable`、`libera_graph_describe_runtime_outputs`、`libera_spawnable_runtime_capabilities`、`libera_graph_particle_capabilities` | 読み取り専用です。ノードの種類・ピン・パラメーター・既定値は、インストール済みの定義から返します。 |
+| グラフを読む | `libera_graph_read`、`libera_graph_list_node_types`、`libera_graph_describe_node_ports`、`libera_graph_list_enums`、`libera_graph_describe_group`、`libera_graph_describe_spawnable`、`libera_graph_describe_runtime_outputs`、`libera_spawnable_runtime_capabilities`、`libera_graph_particle_capabilities` | 読み取り専用です。ノードの種類・ピン・パラメーター・既定値は、インストール済みの定義から返します。種類の一覧は、今いるグラフで使える型だけを返します（`usableHere`・`places`。すべて見るには `usableHereOnly: false`）。使えない型の作成は拒否されます。 |
 | 階層の移動 | `libera_graph_enter`、`libera_graph_up` | Group、Spawnable Group、ルートのカードのグラフ（World Field・World Topology・Attribute）に出入りします。 |
 | 編集 | `libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_disconnect_nodes`、`libera_graph_set_parameter`、`libera_graph_rename_node`、`libera_graph_move_node`、`libera_graph_delete_node`、`libera_graph_replace_unknown_node`、`libera_graph_apply_plan`、`libera_graph_insert_reroute`、`libera_graph_remove_reroute` | `libera_graph_apply_plan` は複数のノードと配線を1回の呼び出しでまとめて追加します。 |
 | 元に戻す・やり直す | `libera_graph_undo`、`libera_graph_redo` | ドキュメントの履歴を1編集ずつ戻す・進めます。別の階層で行った編集も対象です。 |

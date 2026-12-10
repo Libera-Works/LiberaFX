@@ -9,6 +9,7 @@
   "group": "Parameter nodes",
   "portType": "Color",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "parameters": [
     { "id": "value", "name": "Value", "displayNameKey": "Editor.Parameter.Value", "type": "color", "defaultValue": [1.0, 1.0, 1.0, 1.0] }
   ]

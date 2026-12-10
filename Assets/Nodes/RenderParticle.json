@@ -5,6 +5,7 @@
   "displayNameKey": "RenderGraph.Node.Particle", "descriptionKey": "RenderGraph.Help.Particle",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },

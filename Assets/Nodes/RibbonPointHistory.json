@@ -10,6 +10,7 @@
   "group": "Ribbon",
   "portType": "RibbonPoints",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "position", "name": "Position", "displayNameKey": "Ribbon.Position", "portType": "FloatX3" },
     { "id": "width", "name": "Width", "displayNameKey": "Ribbon.Width", "portType": "Float" },

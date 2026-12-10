@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "time", "name": "Time (-1: instance age)", "portType": "Float", "category": "Parameter", "defaultValue": -1 },
     { "id": "length", "name": "Interval", "portType": "Float", "category": "Parameter", "defaultValue": 1 },

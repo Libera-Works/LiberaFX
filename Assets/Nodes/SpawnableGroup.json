@@ -10,6 +10,7 @@
   "group": "Graph nodes",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     { "id": "spawn", "name": "Spawn", "portType": "Signal", "category": "Signal" }
   ],

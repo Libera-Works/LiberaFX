@@ -8,11 +8,9 @@
   "descriptionKey": "Topology.Help.Merge",
   "group": "Topology",
   "groupNameKey": "Topology.Group",
-  "layers": [
-    "topology"
-  ],
   "portType": "Topology",
   "portCategory": "Parameter",
+  "places": { "topology": "usable" },
   "inputPorts": [
     {
       "id": "a",

@@ -7,6 +7,7 @@
   "group": "Vectors",
   "portType": "FloatX3",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": {
     "kind": "custom",
     "abiVersion": 1,

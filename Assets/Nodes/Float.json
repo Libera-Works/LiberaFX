@@ -9,6 +9,7 @@
   "group": "Parameter nodes",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "parameters": [
     { "id": "value", "name": "Value", "displayNameKey": "Editor.Parameter.Value", "type": "float", "defaultValue": 0.0 }
   ]

@@ -215,6 +215,28 @@ Node List, the canvas node-add search and Search anything accept the original
 English node and category names as well as translated names. User-named nodes
 and assets keep their own names.
 
+<a id="node-availability"></a>
+#### Where nodes are usable
+
+Every node type says in its definition where it is usable: the Effect Graph, a
+Spawnable Group, an Emission graph, a CPU stage, a CPU or GPU Render Graph, a
+Custom Topology or Point Attributes rule, or the World Field, Topology and
+Attribute graphs. The Node List, the right-click **Add Node** menu, the node
+search, the candidates when you drop a wire on empty canvas and the MCP node
+tools offer only the types usable in the graph you are in (the Node List dims
+the others and shows why). The [node reference](node-reference.md) lists the
+places of each node under **Usable in**.
+
+A node can still arrive where it is not usable, by paste or in an older file. It
+stays, with a **red frame**; its tooltip, the Inspector and **Graph problems** say why.
+The node that owns that graph shows a red frame too, so you can follow the way
+down from the root. Compiling or previewing fails with an error that names the
+node and its graphs until you remove it or move it. A paste that would put a
+container, a stage-only node or a boundary node in the wrong graph is refused.
+Reroutes and group boundaries are usable everywhere, but a wire whose type the
+graph cannot carry (a Signal in a Render Graph, an integer in a GPU Render Graph)
+is refused.
+
 ### Search anything
 
 ![Search anything with Emission typed, listing matching nodes of CpuFountain](images/editor/search-en.png)

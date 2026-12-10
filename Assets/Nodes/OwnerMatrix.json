@@ -9,6 +9,7 @@
   "group": "Matrices / Transforms",
   "portType": "Matrix",
   "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable" },
   "outputPorts": [
     { "id": "value", "name": "Matrix", "portType": "Matrix", "category": "Parameter" }
   ]

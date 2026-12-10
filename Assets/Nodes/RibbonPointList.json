@@ -10,6 +10,7 @@
   "group": "Ribbon",
   "portType": "RibbonPoints",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "dynamicPins": [
     {
       "parameterId": "pointCount",

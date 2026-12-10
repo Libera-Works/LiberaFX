@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "effect": "usable", "spawnable": "usable", "emission": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "signal" },
   "inputPorts": [
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" },

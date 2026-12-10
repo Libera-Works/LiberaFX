@@ -10,6 +10,7 @@
   "groupNameKey": "Topology.Custom.Group",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "customTopology": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "point", "name": "Point", "displayNameKey": "Topology.Custom.Point", "portType": "Float" }

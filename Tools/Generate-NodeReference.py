@@ -1,6 +1,8 @@
 """Generate the public, bilingual reference for built-in authoring nodes."""
 
 import argparse
+import importlib.util
+import sys
 import json
 import re
 from pathlib import Path
@@ -8,6 +10,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
+sys.dont_write_bytecode = True
+_SPEC = importlib.util.spec_from_file_location("node_availability", Path(__file__).with_name("Write-NodeAvailability.py"))
+AVAILABILITY = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(AVAILABILITY)
+PLACE_NAMES = {
+    "effect": ("Effect Graph", "Effect Graph"), "spawnable": ("Spawnable Group", "Spawnable Group"),
+    "emission": ("Emission", "Emission"), "particle": ("particle level", "パーティクル直下"),
+    "cpuStage": ("CPU stage", "CPU ステージ"), "gpuStage": ("GPU kernel", "GPU カーネル"),
+    "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
+    "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
+    "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
+}
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
                      "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime",
@@ -252,6 +266,20 @@ CATEGORIES = [
 ]
 
 
+def usable_in(node, japanese):
+    """Where the node is usable, from its definition's places (#121, docs/design/node-availability.md)."""
+    uses = AVAILABILITY.places(node)
+    if all(use != "unusable" for use in uses.values()):
+        return "すべてのグラフ" if japanese else "every graph"
+    names = []
+    for place in AVAILABILITY.PLACES:
+        if uses[place] == "unusable":
+            continue
+        name = PLACE_NAMES[place][1 if japanese else 0]
+        names.append(name + ("（置き換え）" if japanese else " (lowered)") if uses[place] == "lowered" else name)
+    return ("、" if japanese else ", ").join(names)
+
+
 def subfamily(group, kind):
     if group == "Math":
         if kind.startswith("Int32") or kind == "FloatToInt32":
@@ -362,6 +390,7 @@ def render(nodes, enums, modules, language):
                         f"`{identifier}` — {note(node, strings, language)}", "",
                         f"- **{'入力' if japanese else 'Inputs'}:** {ports(node, 'inputPorts', strings, japanese)}",
                         f"- **{'出力' if japanese else 'Outputs'}:** {ports(node, 'outputPorts', strings, japanese)}",
+                        f"- **{'使える場所' if japanese else 'Usable in'}:** {usable_in(node, japanese)}",
                     ]
                     if items := parameters(node, strings, enums, japanese):
                         text += [f"- **{'設定と既定値' if japanese else 'Settings and defaults'}:**"] + [

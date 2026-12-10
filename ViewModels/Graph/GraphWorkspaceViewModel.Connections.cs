@@ -239,6 +239,21 @@ public sealed partial class GraphWorkspaceViewModel
             : (Category: target.Definition.GetInputPortCategory(targetPortId),
                PortType: target.Definition.GetInputPortType(targetPortId) ?? target.PortType);
 
+        // #121: a wire carries only value types this place can carry (no Signals in a Render Graph, only GPU values
+        // in a GPU Render Graph). Reroutes and group boundaries take their type from the wire, so this guards them.
+        var place = CurrentPlace;
+        foreach (var end in new[] { sourceEffective, targetEffective })
+        {
+            if (end is not { } carried) continue;
+            var type = carried.Category == GraphPortCategory.Signal ? "Signal" : carried.PortType;
+            if (!NodeAvailability.Carries(place, type))
+            {
+                error = LocalizationService.Shared.Get("NodeAvailability.WireType",
+                    GraphNodeDefinition.DisplayPortType(type), PlaceLabel(place));
+                return false;
+            }
+        }
+
         if (sourceEffective?.Category == GraphPortCategory.Signal &&
             Connections.Any(connection => connection.Source == source && connection.SourcePortId == sourcePortId))
         {

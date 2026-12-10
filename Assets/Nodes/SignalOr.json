@@ -10,6 +10,7 @@
   "group": "Logic",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
     { "id": "a", "name": "A", "portType": "Signal", "category": "Signal" },
     { "id": "b", "name": "B", "portType": "Signal", "category": "Signal" },

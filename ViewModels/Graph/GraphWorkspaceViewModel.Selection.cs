@@ -149,7 +149,7 @@ public sealed partial class GraphWorkspaceViewModel
         // the copies and the originals have the same children and ports.
         snapshot = ParticleEmission.Migrate(snapshot);
         ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count);
-        ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind));
+        ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind), pasting: true);
 
         if (snapshot.Nodes.Count == 0 || !double.IsFinite(x) || !double.IsFinite(y))
         {

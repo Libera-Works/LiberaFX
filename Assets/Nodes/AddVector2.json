@@ -9,6 +9,7 @@
   "group": "Vectors",
   "portType": "FloatX2",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "a", "name": "A" }, { "id": "b", "name": "B" }],
   "parameters": [
     { "id": "a", "name": "A", "displayNameKey": "Vectors.Parameter.A", "type": "vector2", "defaultValue": [0.0, 0.0] },

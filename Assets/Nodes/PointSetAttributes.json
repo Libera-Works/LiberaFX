@@ -8,12 +8,10 @@
   "descriptionKey": "PointSet.Help.Attributes",
   "group": "Point Sets",
   "groupNameKey": "PointSet.Group",
-  "layers": [
-    "attribute"
-  ],
   "rendererTarget": "Attribute",
   "portType": "Model",
   "portCategory": "Parameter",
+  "places": { "attribute": "usable" },
   "inputPorts": [
     {
       "id": "value",

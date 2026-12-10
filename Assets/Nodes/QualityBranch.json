@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [{ "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }],
   "outputPorts": [
     { "id": "condition", "name": "Last comparison (0/1)", "portType": "Float", "category": "Parameter" },

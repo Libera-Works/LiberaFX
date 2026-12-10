@@ -542,7 +542,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 
 - W1（2026-12-06）:
   - タグ: `Models/Graph/LiberaTags.cs`（書式検査、行番号つき診断、マージ、親の補完、転送、Any/All/None）、`Assets/Tags/Core.tags.json`、`Services/Assets/TagCatalog.cs`（アクティブなプロジェクトのグループライブラリのフォルダーにある `Project.tags.json` を、起動時・プロジェクト切り替え時・ファイル変更時にマージ）。
-  - 3 つのグラフ: `Models/Graph/GraphLayers.cs`。Field / Topology グラフは、ルートにある非表示のコンテナノード（`FieldLayer` / `TopologyLayer`）の子グラフとして持つ。既存のパス処理、Undo、保存、コピー、MCP がそのまま使える。Effect のキャンバスには出さず、コンパイル時に外す。ノード定義の `layers`（既定は `effect`）で置けるグラフを決め、検証と Add Node で照合する。プロジェクト形式 30。
+  - 3 つのグラフ: `Models/Graph/GraphLayers.cs`。Field / Topology グラフは、ルートにある非表示のコンテナノード（`FieldLayer` / `TopologyLayer`）の子グラフとして持つ。既存のパス処理、Undo、保存、コピー、MCP がそのまま使える。Effect のキャンバスには出さず、コンパイル時に外す。ノード定義の `places`（#121、[node-availability.md](node-availability.md)。旧 `layers` を置き換え）で置けるグラフを決め、検証と Add Node で照合する。プロジェクト形式 30。
   - タグの保存: ノードのパラメーター `liberafxTags`（型 `liberaTags`）。エフェクトのタグは Field コンテナに付ける。
   - 画面: グラフ上部の Field / Topology / Effect タブ、新規作成時の 3 枚のカード（矢印なし）、タグのチェックボックスの木（検索、タグを追加、一覧にないタグを赤で表示）。
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。

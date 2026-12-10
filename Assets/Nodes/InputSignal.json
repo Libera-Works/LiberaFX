@@ -9,6 +9,7 @@
   "group": "Game I/O",
   "portType": "Signal",
   "portCategory": "Signal",
+  "places": { "effect": "usable" },
   "outputPorts": [
     { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
   ],

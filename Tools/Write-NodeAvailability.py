@@ -1,0 +1,113 @@
+"""Write the generated "usable nodes" lists in the documentation from the node definitions' places (#121).
+
+Every node definition (Assets/Nodes/*.json) says where it is usable in its "places" object
+(docs/design/node-availability.md). This script rewrites the blocks between
+
+    <!-- node-availability:<place>:begin -->
+    <!-- node-availability:<place>:end -->
+
+in the English and Japanese pages listed in PAGES with the display names of the nodes usable in <place>.
+Run it after changing a node's places; --check fails when a page is out of date (the .NET suite
+--node-availability also compares the GPU Render Graph list with the C# reading of the definitions).
+"""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "Assets"
+PAGES = ("render-graph.md",)
+
+PLACES = ("effect", "spawnable", "emission", "particle", "cpuStage", "gpuStage", "cpuRender", "gpuRender",
+          "customTopology", "pointAttributes", "field", "topology", "attribute")
+DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuStage", "cpuRender", "customTopology", "pointAttributes")
+USES = ("usable", "lowered", "unusable")
+# Graph plumbing that is usable everywhere; the pages say so once instead of listing it.
+PLUMBING_GROUPS = {"Group boundary"}
+PLUMBING_KINDS = {"Comment", "GraphGroup", "Reroute", "NamedRerouteDeclaration", "NamedRerouteUsage"}
+BLOCK = re.compile(r"(<!-- node-availability:(?P<place>\w+):begin -->\n)(?P<body>.*?)(<!-- node-availability:(?P=place):end -->)",
+                   re.S)
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def places(node):
+    """The use of every place, read like NodePlaces.Parse: absent = default; groups first, then single places."""
+    raw = node.get("places")
+    if raw is None:
+        return {place: ("usable" if place in DEFAULT_PLACES else "unusable") for place in PLACES}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{node['kind']}: places must be an object")
+    result = {place: "unusable" for place in PLACES}
+    for group, members in (("all", PLACES), ("default", DEFAULT_PLACES)):
+        if group in raw:
+            for place in members:
+                result[place] = raw[group]
+    for key, use in raw.items():
+        if use not in USES:
+            raise ValueError(f"{node['kind']}: unknown use '{use}' for '{key}'")
+        if key in PLACES:
+            result[key] = use
+        elif key not in ("all", "default"):
+            raise ValueError(f"{node['kind']}: unknown place '{key}'")
+    if all(use == "unusable" for use in result.values()):
+        raise ValueError(f"{node['kind']}: usable nowhere")
+    return result
+
+
+def usable(node, place):
+    return places(node)[place] in ("usable", "lowered")
+
+
+def nodes():
+    return [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
+
+
+def translations(language):
+    return {key: value for path in sorted((ASSETS / "Translations").glob(f"*.{language}.json"))
+            for key, value in load(path).items()}
+
+
+def listing(place, language):
+    strings = translations(language)
+    names = sorted({strings.get(node.get("displayNameKey"), node["name"]) for node in nodes()
+                    if usable(node, place) and node["kind"] not in PLUMBING_KINDS and
+                    node.get("group") not in PLUMBING_GROUPS and not node.get("hidden")},
+                   key=str.casefold)
+    separator = "、" if language == "ja" else ", "
+    return separator.join(names) + "\n"
+
+
+def render(text, language):
+    return BLOCK.sub(lambda match: match.group(1) + listing(match.group("place"), language) + match.group(4), text)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="Fail when a page is out of date instead of writing it.")
+    check = parser.parse_args().check
+    stale = []
+    for page in PAGES:
+        for language, path in (("en", ROOT / "docs" / "site" / page), ("ja", ROOT / "docs" / "site" / "ja" / page)):
+            text = path.read_text(encoding="utf-8")
+            if not BLOCK.search(text):
+                raise SystemExit(f"{path}: no node-availability block")
+            updated = render(text, language)
+            if updated != text:
+                stale.append(path)
+                if not check:
+                    path.write_text(updated, encoding="utf-8", newline="\n")
+    if check and stale:
+        print("Out of date (run python Tools/Write-NodeAvailability.py): " + ", ".join(map(str, stale)), file=sys.stderr)
+        return 1
+    print(("Checked" if check else "Wrote") + f" the node-availability blocks of {len(PAGES)} page(s) in English and Japanese.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

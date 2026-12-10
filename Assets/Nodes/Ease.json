@@ -2,6 +2,7 @@
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-00000000003a",
   "namespace": "LiberaFx", "kind": "Ease", "name": "Ease", "displayNameKey": "ScalarMath.Node.Ease", "descriptionKey": "ScalarMath.Help.Ease",
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "t", "name": "Time (0..1)" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],

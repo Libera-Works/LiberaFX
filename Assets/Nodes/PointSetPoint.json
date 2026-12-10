@@ -10,6 +10,7 @@
   "groupNameKey": "PointSet.Attributes.Group",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "pointAttributes": "usable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "position", "name": "Position", "displayNameKey": "PointSet.Attribute.Position", "portType": "FloatX3" },
