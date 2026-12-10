@@ -1,0 +1,240 @@
+// LiberaPostProcessEffect (#112, docs/design/post-process.md §1.2, §2): the composite pass for one camera.
+#include "LiberaFxGodotPostProcess.h"
+#include "Shaders/LiberaPostProcess.h"
+#include <godot_cpp/classes/rd_sampler_state.hpp>
+#include <godot_cpp/classes/rd_shader_source.hpp>
+#include <godot_cpp/classes/rd_shader_spirv.hpp>
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
+#include <godot_cpp/classes/rd_uniform.hpp>
+#include <godot_cpp/classes/render_scene_buffers_rd.hpp>
+#include <godot_cpp/classes/render_scene_data.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <cstring>
+
+namespace liberafx::godot_adapter {
+using namespace godot;
+
+namespace {
+// The generated GLSL's push-constant block: uvec4 Size, then InverseSize, Block0..Block3 and Options (vec4 each).
+constexpr auto kPushConstantBytes = 112;
+
+RenderingDevice* device()
+{
+    return RenderingServer::get_singleton() ? RenderingServer::get_singleton()->get_rendering_device() : nullptr;
+}
+
+Ref<RDUniform> uniform(RenderingDevice::UniformType type, int binding, const RID& a, const RID& b = RID{})
+{
+    auto value = Ref<RDUniform>{};
+    value.instantiate();
+    value->set_uniform_type(type);
+    value->set_binding(binding);
+    value->add_id(a);
+    if (b.is_valid()) {
+        value->add_id(b);
+    }
+    return value;
+}
+
+void freeRid(RenderingDevice& rd, RID& rid)
+{
+    if (rid.is_valid()) {
+        rd.free_rid(rid);
+    }
+    rid = RID{};
+}
+}
+
+void LiberaPostProcessEffect::_bind_methods()
+{
+    ClassDB::bind_method(D_METHOD("set_camera_id", "id"), &LiberaPostProcessEffect::set_camera_id);
+    ClassDB::bind_method(D_METHOD("get_camera_id"), &LiberaPostProcessEffect::get_camera_id);
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "camera_id"), "set_camera_id", "get_camera_id");
+}
+
+LiberaPostProcessEffect::LiberaPostProcessEffect()
+{
+    set_effect_callback_type(EFFECT_CALLBACK_TYPE_POST_TRANSPARENT);
+}
+
+LiberaPostProcessEffect::~LiberaPostProcessEffect()
+{
+    if (auto* rd = device()) {
+        freeRid(*rd, source_);
+        freeRid(*rd, distortion_);
+        freeRid(*rd, pipeline_);
+        freeRid(*rd, shader_);
+        freeRid(*rd, sampler_);
+    }
+}
+
+bool LiberaPostProcessEffect::ensurePipeline()
+{
+    if (pipeline_.is_valid()) {
+        return true;
+    }
+    auto* rd = device();
+    if (failed_ || !rd) {
+        return false;
+    }
+    auto source = Ref<RDShaderSource>{};
+    source.instantiate();
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::postProcess);
+    const auto spirv = rd->shader_compile_spirv_from_source(source);
+    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) {
+        failed_ = true;
+        UtilityFunctions::push_error("Libera FX Post Process shader failed to compile: ",
+                                     spirv.is_null() ? String() : spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE));
+        return false;
+    }
+    shader_ = rd->shader_create_from_spirv(spirv, "LiberaFX Post Process");
+    pipeline_ = shader_.is_valid() ? rd->compute_pipeline_create(shader_) : RID{};
+    auto samplerState = Ref<RDSamplerState>{};
+    samplerState.instantiate();
+    samplerState->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+    samplerState->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+    samplerState->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+    samplerState->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+    sampler_ = rd->sampler_create(samplerState);
+    // Distortion seam: until the Distortion card draws into a per-view RG16F buffer (owned by this effect, cleared
+    // each view), slot 1 holds a 1x1 zero texture and Options.y stays 0.
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_format(RenderingDevice::DATA_FORMAT_R16G16_SFLOAT);
+    format->set_width(1);
+    format->set_height(1);
+    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    auto zero = PackedByteArray{};
+    zero.resize(4);
+    zero.fill(0);
+    auto data = TypedArray<PackedByteArray>{};
+    data.append(zero);
+    distortion_ = rd->texture_create(format, view, data);
+    if (!pipeline_.is_valid() || !sampler_.is_valid() || !distortion_.is_valid()) {
+        failed_ = true;
+        UtilityFunctions::push_error("Libera FX Post Process: could not create the composite pipeline.");
+        return false;
+    }
+    return true;
+}
+
+// The sampled copy of the scene colour (same format, so texture_copy is a plain copy).
+bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t dataFormat)
+{
+    if (source_.is_valid() && sourceWidth_ == width && sourceHeight_ == height) {
+        return true;
+    }
+    auto* rd = device();
+    if (!rd) {
+        return false;
+    }
+    freeRid(*rd, source_);
+    sourceWidth_ = sourceHeight_ = 0;
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_format(static_cast<RenderingDevice::DataFormat>(dataFormat));
+    format->set_width(width);
+    format->set_height(height);
+    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    source_ = rd->texture_create(format, view);
+    if (!source_.is_valid()) {
+        return false;
+    }
+    sourceWidth_ = width;
+    sourceHeight_ = height;
+    return true;
+}
+
+void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
+{
+    auto* rd = device();
+    if (type != EFFECT_CALLBACK_TYPE_POST_TRANSPARENT || !rd || !data) {
+        return;
+    }
+    auto* buffers = Object::cast_to<RenderSceneBuffersRD>(data->get_render_scene_buffers().ptr());
+    auto* scene = data->get_render_scene_data();
+    if (!buffers || !scene) {
+        return;
+    }
+    auto block = post_process::Block{};
+    if (!mergedPostProcessBlock(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), block)) {
+        return;
+    }
+    // TODO(#112): Bloom (parameter 14) should raise the camera Environment's glow intensity; Godot applies glow
+    // after this callback, so it needs a main-thread Environment change (and a baseline to restore), not this pass.
+    const auto size = buffers->get_internal_size();
+    if (size.x <= 0 || size.y <= 0 || !ensurePipeline()) {
+        return;
+    }
+    const auto color = buffers->get_color_texture(false);
+    if (!color.is_valid()) {
+        return;
+    }
+    const auto colorFormat = rd->texture_get_format(color);
+    if (colorFormat.is_null()) {
+        return;
+    }
+    // The generated shader stores rgba16f; the scene colour must be that format and writable as storage
+    // (Forward+). Other renderers skip the pass.
+    const auto usage = colorFormat->get_usage_bits();
+    if (colorFormat->get_format() != RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT ||
+        !usage.has_flag(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) || !usage.has_flag(RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT)) {
+        if (!warnedFormat_) {
+            warnedFormat_ = true;
+            UtilityFunctions::push_warning("Libera FX Post Process needs an RGBA16F storage scene colour (Forward+); skipped.");
+        }
+        return;
+    }
+    if (!ensureSource(size.x, size.y, static_cast<std::int64_t>(colorFormat->get_format()))) {
+        return;
+    }
+
+    auto constants = PackedByteArray{};
+    constants.resize(kPushConstantBytes);
+    const std::uint32_t sizeWords[4] = {std::uint32_t(size.x), std::uint32_t(size.y), 0, 0};
+    const float inverseSize[4] = {1.0f / float(size.x), 1.0f / float(size.y), 1.0f, 1.0f};
+    // Options.x = 1: this pass applies the colour part; Options.y = 0: no distortion buffer yet.
+    const float options[4] = {1, 0, 0, 0};
+    std::memcpy(constants.ptrw(), sizeWords, 16);
+    std::memcpy(constants.ptrw() + 16, inverseSize, 16);
+    std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kParameters);
+    std::memcpy(constants.ptrw() + 96, options, 16);
+
+    const auto views = buffers->get_view_count();
+    for (auto view = 0u; view < views; ++view) {
+        const auto target = buffers->get_color_layer(view, false);
+        if (!target.is_valid()) {
+            continue;
+        }
+        const auto extent = Vector3(float(size.x), float(size.y), 1);
+        if (rd->texture_copy(color, source_, Vector3(), Vector3(), extent, 0, 0, view, 0) != OK) {
+            continue;
+        }
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, source_));
+        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, sampler_, distortion_));
+        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 2, target));
+        const auto set = rd->uniform_set_create(bindings, shader_, 0);
+        if (!set.is_valid()) {
+            continue;
+        }
+        const auto list = rd->compute_list_begin();
+        rd->compute_list_bind_compute_pipeline(list, pipeline_);
+        rd->compute_list_bind_uniform_set(list, set, 0);
+        rd->compute_list_set_push_constant(list, constants, uint32_t(constants.size()));
+        rd->compute_list_dispatch(list, uint32_t((size.x + 7) / 8), uint32_t((size.y + 7) / 8), 1);
+        rd->compute_list_end();
+        rd->free_rid(set);
+    }
+}
+
+}

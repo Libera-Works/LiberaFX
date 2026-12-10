@@ -2,6 +2,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
+#include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotFluid3D.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
@@ -64,6 +65,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_class<LiberaEffectPlayer>();
         registerFieldNodes();
         registerSceneDepthClasses();
+        registerPostProcessClasses();
         registerGodotDebugPlayback();
     }
 }

@@ -1,0 +1,51 @@
+// Post Process Screens in Godot (docs/design/post-process.md #112). Every LiberaEffectPlayer publishes its root
+// Screens as seen by the camera it draws with (main thread, after each advance); LiberaPostProcessEffect (a
+// CompositorEffect, after transparent and before tone mapping) merges every player's entries for its camera and
+// applies the whole block with the shared composite shader (Shader SDK post-process, Options.x = 1: Godot has no
+// native equivalent for most of the colour part). The views live in a mutex-guarded registry because the
+// compositor runs on the render thread.
+#pragma once
+#include "liberafx/LbPostProcess.h"
+#include <godot_cpp/classes/compositor_effect.hpp>
+#include <godot_cpp/classes/render_data.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/transform3d.hpp>
+#include <cstddef>
+#include <cstdint>
+
+namespace godot { class Camera3D; }
+
+namespace liberafx::godot_adapter {
+
+// Replaces everything `player` published before with its entries for `camera` (count 0 withdraws). Main thread.
+void publishPostProcessEntries(std::uint64_t player, std::uint64_t camera, const godot::Transform3D& cameraTransform,
+                               const post_process::Entry* entries, std::size_t count);
+// Removes the player's entries from every view (stop, finish, exit tree).
+void withdrawPostProcessEntries(std::uint64_t player);
+// The merged block for a drawing camera: by instance id when the effect knows it, else the published view whose
+// camera is nearest to the render transform. False when nothing takes part (skip the pass). Any thread.
+bool mergedPostProcessBlock(std::uint64_t camera, const godot::Transform3D& renderTransform, post_process::Block& block);
+// Puts a LiberaPostProcessEffect on the compositor that draws `camera`: the camera's own, else the World3D's
+// (WorldEnvironment), else a new Compositor on the camera. Main thread; no-op when one is already there.
+void ensurePostProcessEffect(godot::Camera3D* camera);
+void registerPostProcessClasses();
+
+class LiberaPostProcessEffect final : public godot::CompositorEffect {
+    GDCLASS(LiberaPostProcessEffect, godot::CompositorEffect)
+    godot::RID shader_, pipeline_, sampler_, distortion_, source_;
+    int sourceWidth_ = 0, sourceHeight_ = 0;
+    std::int64_t camera_ = 0; // Camera3D instance id; 0 = match the published view by camera transform
+    bool failed_ = false, warnedFormat_ = false;
+    bool ensurePipeline();
+    bool ensureSource(int width, int height, std::int64_t format);
+protected:
+    static void _bind_methods();
+public:
+    LiberaPostProcessEffect();
+    ~LiberaPostProcessEffect() override;
+    void set_camera_id(std::int64_t id) { camera_ = id; }
+    std::int64_t get_camera_id() const { return camera_; }
+    void _render_callback(int32_t type, godot::RenderData* data) override;
+};
+
+}

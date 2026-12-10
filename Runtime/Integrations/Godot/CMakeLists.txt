@@ -24,6 +24,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerTestHooks.cpp
+    src/Player/LiberaFxGodotPlayerPostProcess.cpp
     src/Player/LiberaFxGodotFieldNodes.cpp
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp
@@ -37,6 +38,8 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRibbon.cpp
     src/Gpu/LiberaFxGodotGpu.cpp
     src/Gpu/LiberaFxGodotSceneDepth.cpp
+    src/Gpu/LiberaFxGodotPostProcess.cpp
+    src/Gpu/LiberaFxGodotPostProcessViews.cpp
     src/Gpu/LiberaFxGodotGpuResources.cpp
     src/Gpu/LiberaFxGodotGpuSprites.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp

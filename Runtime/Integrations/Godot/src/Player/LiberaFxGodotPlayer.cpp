@@ -1,5 +1,6 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotPostProcess.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -247,6 +248,8 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
             if (generation != playbackGeneration_) {
                 return code(Result::Ok);
             }
+            // A Screen never stops playback: a failed query only leaves this effect out of the post process.
+            static_cast<void>(publishPostProcess(*playback_->packageHost));
             if (playback_->packageHost->hasCpuParticleEvents()) {
                 emit_signal("cpu_particle_events_ready");
                 if (generation != playbackGeneration_) {
@@ -266,6 +269,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                 }
                 ++playbackGeneration_;
                 playback_.reset();
+                withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
                 set_process(false);
             }
         }
@@ -280,6 +284,7 @@ void LiberaEffectPlayer::stop()
             ++playbackGeneration_;
         }
         playback_.reset();
+        withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
         set_process(false);
         sharedFrameEffects_ = sharedFrameWorkers_ = 0;
     }

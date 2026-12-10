@@ -324,6 +324,9 @@ public:
     void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
 private:
     Result publishOwnerMatrix(SpawnableHost& host) const;
+    // #112: the root Post Process Screens seen by the drawing camera, after every advance
+    // (LiberaFxGodotPlayerPostProcess.cpp).
+    Result publishPostProcess(SpawnableHost& host) const;
 
 
     static auto hasCpuPrograms(const SpawnablePackage& package) -> bool
