@@ -8,7 +8,7 @@ Use these Float nodes to turn time, distance or another value into an effect par
 
 All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md), and GPU [Render Graphs](render-graph.md). When you edit a GPU particle kernel directly, add the GPU kernel operations (`mod`, `frac`, `ceil`, `exp`, `smoothstep`, `remap`, `saturate`, `ease`) from the kernel's node search.
 
-![Scalar math node response curves: Modulo, Fraction, Ceil, Truncate, Exp, Exp2, Smoothstep, Inverse Lerp, Saturate, and Step](images/math/scalar-math-curves.png)
+## Node list & response curves
 
 | Node | Visual shape & designer tip | Result |
 |---|---|---|
@@ -22,6 +22,8 @@ All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md),
 | Saturate | Diagonal `y = x` clamped flat at `0` and `1` | Value clamped to `[0, 1]`. |
 | Step | Instant hard switch from `0` to `1` at `Edge` | `0` below Edge, otherwise `1`, including at Edge. |
 | Ease | 31 animation curves over `[0, 1]` | Applies one of 31 easing curves (Linear, plus In/Out/InOut for Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce) to **Time (0..1)** clamped to `[0, 1]`. |
+
+![Scalar math node response curves: Modulo, Fraction, Ceil, Truncate, Exp, Exp2, Smoothstep, Inverse Lerp, Saturate, and Step](images/math/scalar-math-curves.png)
 
 ## Easing curves (`Ease`)
 

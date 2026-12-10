@@ -8,7 +8,7 @@ title: スカラー数学ノード
 
 以下のノードはすべて、CPU グラフ・CPU の [Render Graph](render-graph.md)・GPU の [Render Graph](render-graph.md) のいずれでも使えます。GPU パーティクルのカーネルを直接編集するときは、カーネルのノード検索から GPU 版（`mod`・`frac`・`ceil`・`exp`・`smoothstep`・`remap`・`saturate`・`ease` など）を追加します。
 
-![スカラー数学ノードの数値変化カーブ（Modulo・Fraction・Ceil・Truncate・Exp・Exp2・Smoothstep・Inverse Lerp・Saturate・Step）](../images/math/scalar-math-curves.png)
+## ノード一覧と数値変化カーブ
 
 | ノード | 変化のイメージ（デザイナー向け） | 結果 |
 |---|---|---|
@@ -22,6 +22,8 @@ title: スカラー数学ノード
 | 0〜1に制限（Saturate） | `y = x` の直線を `0` と `1` で平らに止める | 値を `[0, 1]` に制限します。 |
 | Step（ステップ） | `Edge` を境に `0` から `1` へ一瞬で切り替わる | Edge 未満なら `0`、Edge 以上なら `1`。 |
 | イージング (Ease) | `0〜1` の進行度に 31 種のアニメーションカーブを適用 | **進行度 (0〜1)** を `[0, 1]` に制限し、31 種類のイージングカーブのどれかを適用します。 |
+
+![スカラー数学ノードの数値変化カーブ（Modulo・Fraction・Ceil・Truncate・Exp・Exp2・Smoothstep・Inverse Lerp・Saturate・Step）](../images/math/scalar-math-curves.png)
 
 ## イージングカーブ（Ease）
 
