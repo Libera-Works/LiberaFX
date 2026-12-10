@@ -49,6 +49,8 @@ Call prewarm during loading (level load, game start) for the packages that conta
 
 - Fluid Field coarse grids and World Field readback rings (small, per instance).
 - Render-thread allocation of the per-instance small buffers listed above.
+- A dropped fluid that another program reads (a generated texture or GPU particles sampling its Field) still fails that consumer as before; only fluids nobody reads are skipped cleanly. Authors keep such pairs within the cap.
+- Unity reads the capacity at the profile's default tier (High when none).
 - Godot: a pooled RID outlives its fluid; a GPU particle consumer must stop with its producer's scope (it does).
 - Godot and Unity first-frame costs that are not grids or pipelines (for example Unity instantiates its compute shader per fluid).
 
