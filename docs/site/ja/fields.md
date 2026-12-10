@@ -13,6 +13,8 @@ translation_url: /fields/
 
 フルイドの速度のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。
 
+![World Field の仕組み：タグ付きエフェクト・Primitive Field・ゲーム物理が World Field グラフに集まり、名前で読み出される](../images/diagrams/world-fields-flow.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

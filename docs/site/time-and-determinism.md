@@ -9,6 +9,8 @@ title: Time and determinism
 This page is the promise LIBERA FX makes about time and repeatable results.
 Tests check every item marked **promised**.
 
+![Time and determinism: identical steps produce bit-identical CPU results, seeks replay from t=0, timeline loops do not rewind effect time](images/diagrams/time-determinism-steps.png)
+
 ## How time reaches an effect
 
 Each frame the engine calls the effect with two numbers:

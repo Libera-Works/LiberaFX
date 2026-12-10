@@ -10,6 +10,8 @@ title: Graph Authoring Guide
 
 New to node graphs? Start with [nodes, pins, and Signals](glossary.md#graphs).
 
+![Signal wires vs Parameter wires and world placement with Owner Matrix](images/diagrams/authoring-world-placement.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

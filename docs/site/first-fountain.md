@@ -7,6 +7,8 @@ title: Build your first fountain
 Make small glow particles rise, curve downward under gravity and disappear.
 First explore the bundled sample, then build a simple version from an empty graph. Neither route requires code.
 
+![Anatomy of CpuFountain: Emission, Spawn, Update, Render and parabolic trajectory](images/diagrams/first-fountain-anatomy.png)
+
 ## Before starting
 
 - Finish the [engine connection walkthrough](production-workflow.md) so you can see rendered particles.

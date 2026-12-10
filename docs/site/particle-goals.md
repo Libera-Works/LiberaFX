@@ -8,6 +8,8 @@ title: Particle Goals
 
 Each particle can remember where it should go (its **Target**, and a **Target Color**) and where it was born (its **Home**). Two motions use them: **Spring** pulls a particle toward its goal like a rubber band, and **Arrive** moves it so it lands on the goal exactly at a set time. Use them for swarms that scatter and come back, sparks that gather into a shape, or particles that fly to a point on time.
 
+![Particle Goals curves: Spring damping ratios (0.3 wobble, 1.0 smooth, 2.2 slow) and Arrive easing to Target at Arrival Time](images/diagrams/particle-goals-curves.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

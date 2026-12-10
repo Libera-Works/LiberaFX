@@ -8,6 +8,8 @@ title: 導入と最初の起動
 グラフを見るだけなら、エンジンの準備は後でも構いません。
 パーティクルの描画も確認する場合は、使うエンジンのプレビューを用意します。
 
+![LIBERA FX のワークフロー：導入 → .lfxproj を開く → ライブプレビュー → .lfxp 書き出し](../images/diagrams/getting-started-workflow.png)
+
 <span id="エディターを導入する"></span>
 
 ## 1. エディターを導入する

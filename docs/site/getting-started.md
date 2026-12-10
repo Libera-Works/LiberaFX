@@ -7,6 +7,8 @@ title: Install and start
 Go from a download to your first editable effect. Explore graphs before connecting
 an engine; set up an engine preview when you want to see particle rendering.
 
+![LIBERA FX workflow: install editor, open .lfxproj, live preview, export .lfxp](images/diagrams/getting-started-workflow.png)
+
 <span id="install-the-editor"></span>
 
 ## 1. Install the editor

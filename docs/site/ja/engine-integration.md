@@ -16,6 +16,8 @@ title: SDK・ランタイムの詳細
 
 SDK、ランタイム、編集用プロジェクト、配布用バイナリーの意味は[エンジンとファイルの用語](glossary.md#engine)を参照してください。
 
+![SDK とランタイムの構成：共通の C++ Core と Shader SDK を Unreal・Unity・Godot の各アダプターが利用](../images/diagrams/engine-architecture-layers.png)
+
 [最新 Preview](https://github.com/Libera-Works/LiberaFX/releases)
 から対応する SDK をダウンロードします。エンジンを閉じて ZIP を展開し、
 以下に示すインストール用フォルダーだけをプロジェクトにコピーします。

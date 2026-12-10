@@ -11,6 +11,8 @@ One effect package runs on every platform. Two things decide how much it does:
 - **The quality tier** (Low, Medium, High, Ultra, Cinematic) follows the game's quality setting while it runs. Effect authors choose what changes per tier with the **Scalability** node.
 - **A platform profile** (`.lfxprofile`), written by the game team, sets hard limits per platform: how many effects, how much memory, how many particles.
 
+![Quality tiers (Low to Cinematic) with live Scalability switching and .lfxprofile platform caps](images/diagrams/scalability-tiers.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

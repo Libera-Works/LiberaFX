@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - name: Stage reviewed documentation
         run: |
-          mkdir -p pages-source/{images/editor,images/math,ja,_layouts,assets/css}
+          mkdir -p pages-source/{images/editor,images/math,images/diagrams,ja,_layouts,assets/css}
           cp docs/site/_config.yml pages-source/
           python3 Tools/Stage-Documentation.py pages-source
           cp docs/site/_layouts/bilingual.html pages-source/_layouts/
@@ -31,6 +31,7 @@ jobs:
           cp docs/images/{afterimage-gate-editor,sprite-animation-en,sprite-animation-ja}.png pages-source/images/
           cp docs/site/images/editor/*.png pages-source/images/editor/
           cp docs/site/images/math/*.png pages-source/images/math/
+          cp docs/site/images/diagrams/*.png pages-source/images/diagrams/
           python3 Tools/Generate-NodeReference.py pages-source
           python3 Tools/Stage-ReleaseNotes.py pages-source
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
@@ -66,6 +67,9 @@ jobs:
           done
           for image in pages-source/images/math/*.png; do
             test -s "pages-output/images/math/${image##*/}"
+          done
+          for image in pages-source/images/diagrams/*.png; do
+            test -s "pages-output/images/diagrams/${image##*/}"
           done
           for lang in en ja; do
             rendered="pages-output/cpu-particles.html"

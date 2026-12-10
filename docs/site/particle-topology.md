@@ -12,6 +12,8 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 
 To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon Draw through the World Topology graph.
 
+![Particle topology rules: Trail, Chain, Radial, Spatial, Shortest Path, and Propagation](images/diagrams/particle-topology-rules.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

@@ -8,6 +8,8 @@ title: 3D fluids: smoke, fire and water
 
 Create volumetric smoke, fire and water on a 3D simulation grid, and connect them to Fields: GPU particles ride the fluid, World Fields push it, and the fluid can itself become a World Field source.
 
+![Fluid 3D architecture: 3D domain grid, forces, ray march volume, and Local/World Field outputs](images/diagrams/fluid-3d-architecture.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

@@ -10,6 +10,8 @@ title: グラフ制作ガイド
 
 初めてグラフを作る方は、[ノード・ピン・Signal の意味](glossary.md#graphs)から確認できます。
 
+![Signal と Parameter の線の違い、および Owner Matrix によるワールド配置](../images/diagrams/authoring-world-placement.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

@@ -8,6 +8,8 @@ title: Signal とライフサイクル
 
 値はエフェクトの「見た目」を決め、**Signal** は「いつ起きるか」を決めます。バーストを出す、0.5 秒後に次の演出を続ける、ループを繰り返す、エフェクトを終わらせる、といったことです。このページでは、処理の始め方、順番の付け方、待ち方、イベントの組み合わせ方、時間の使い方、フェーズの分け方、きれいな終わらせ方を説明します。[残像サンプル](afterimage-gate.md) を並べて開くと分かりやすくなります。開始時・シーケンス・遅延・寿命を使っています。
 
+![Signal・Sequence と Delay のタイミング・Start/Loop/End フェーズ・自然な終了と強制終了](../images/diagrams/signals-lifecycle-timeline.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

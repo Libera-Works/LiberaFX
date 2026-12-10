@@ -8,6 +8,8 @@ Use Quaternion nodes to rotate a direction or interpolate orientation. Use seede
 
 These are portable CPU parameter nodes. They are separate from GPU shader nodes and engine-specific quaternion types.
 
+![Quaternion rotation/SLERP and seeded deterministic Random Unit Sphere vs In Sphere](images/diagrams/quaternion-random-visual.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

@@ -8,6 +8,8 @@ title: ロープ・布（Constraint）
 
 **Constraint Solver** はパーティクル同士をつなぎとめます。各粒を近くの粒とつなぎ、毎ステップ、つながった粒どうしを最初にそろったときの距離へ引き戻します。一列に並べた粒はロープや鎖に、面に並べた粒は布や旗になります。粒をその場に固定したり、伸びすぎたつながりを切ったりもできます。
 
+![Constraint の例：CpuConstraintRope（先頭を InvMass=0 で固定）と CpuConstraintCloth（上端行を固定した 14×10 の布）](../images/diagrams/constraints-rope-cloth.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

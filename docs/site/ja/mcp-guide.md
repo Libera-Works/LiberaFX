@@ -8,6 +8,8 @@ title: MCP クライアントを接続する
 
 LIBERA FX は、現在の制作グラフをローカルの Model Context Protocol（MCP）サーバーで公開します。MCP クライアントからグラフを確認・編集できます。これはエンジンのライブプレビュー接続とは別の仕組みです。編集対象のドキュメントをアクティブにして、エディターを起動したままにしてください。
 
+![MCP AI アシスタントの流れ：自然な言葉の指示 → ローカル MCP サーバー → 編集可能な .lfxproj グラフ → エンジンプレビュー](../images/diagrams/mcp-ai-workflow.png)
+
 ## 安全に接続する
 
 既定の Streamable HTTP エンドポイントは次のとおりです。

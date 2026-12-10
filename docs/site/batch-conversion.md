@@ -20,6 +20,8 @@ package per target engine (`Spark.unreal.lfxp`, `Spark.unity.lfxp`,
 `Spark.godot.lfxp`), with the engine assets set for each engine (see
 [Engine resources per engine](production-workflow.md#engine-resources)).
 
+![Headless batch conversion: .lfxproj -> LiberaFxConverter CLI -> per-engine .lfxp packages](images/diagrams/batch-conversion-cli.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

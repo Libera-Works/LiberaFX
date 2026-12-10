@@ -16,6 +16,8 @@ For unattended builds, see [Batch conversion](batch-conversion.md).
 The [installation reference](engine-integration.md) and
 [release notes](release-notes.md) cover versions and platform limits.
 
+![Production workflow: Install SDK -> Launch & Connect -> Bind Resources -> Export .lfxp -> Ship & Play](images/diagrams/production-workflow-pipeline.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

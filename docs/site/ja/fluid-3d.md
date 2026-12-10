@@ -8,6 +8,8 @@ title: 3D フルイド：煙・炎・水
 
 3D の計算格子で、立体の煙・炎・水を作ります。Field とつながります。GPU パーティクルが流れに乗り、世界の Field が流体を押し、流体そのものが世界の Field のソースにもなります。
 
+![Fluid 3D の構成：3D 格子ドメイン・力ノード・レイマーチ描画・Local/World Field 連携](../images/diagrams/fluid-3d-architecture.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

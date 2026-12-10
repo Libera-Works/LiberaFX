@@ -8,6 +8,8 @@ title: クォータニオンとシード付き乱数
 
 ここでは共通ランタイムで計算する CPU パラメーターノードを説明します。GPU シェーダーノードやエンジン固有のクォータニオン型とは別です。
 
+![クォータニオン回転・SLERP とシード付き乱数（球面上 / 球内部）のイメージ](../images/diagrams/quaternion-random-visual.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

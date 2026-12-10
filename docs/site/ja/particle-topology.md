@@ -12,6 +12,8 @@ title: パーティクル Topology・リボン
 
 つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の Ribbon Draw で描かれます。
 
+![パーティクル Topology のルール一覧：Trail・Chain・Radial・Spatial・Shortest Path・Propagation](../images/diagrams/particle-topology-rules.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

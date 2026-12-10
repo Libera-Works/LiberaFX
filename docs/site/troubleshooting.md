@@ -7,6 +7,8 @@ title: Troubleshooting
 Start with the symptom that matches your result. Change one setting at a time and
 replay the same short range. Find panels in [Windows and panels](editor-reference.md).
 
+![Troubleshooting checklist when nothing appears: preview connection, log errors, rate/burst/life, bindings, Emitter/Draw Matrix, and signals](images/diagrams/troubleshooting-checklist.png)
+
 ## The timeline moves, but nothing appears
 
 1. Check the engine preview connection. The graph timeline can run without a renderer.

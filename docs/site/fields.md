@@ -12,6 +12,8 @@ A **World Field** lets an effect react to other effects and to the game world: s
 
 Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).
 
+![World Fields flow: tagged effects, Primitive Fields, and game shapes feed the World Field graph, which named effects read](images/diagrams/world-fields-flow.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

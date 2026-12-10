@@ -11,6 +11,8 @@ title: 品質とプラットフォームの上限
 - **品質ティア**（Low・Medium・High・Ultra・Cinematic）は、実行中のゲームの品質設定に従います。ティアごとに何を変えるかは、エフェクト作者が **スケーラビリティ** ノードで決めます。
 - **プラットフォームプロファイル**（`.lfxprofile`）は、ゲームチームがプラットフォームごとに書く上限です。エフェクトの数、メモリ、パーティクル数を決めます。
 
+![品質ティア（Low〜Cinematic）のライブ切り替えと .lfxprofile によるプラットフォーム上限](../images/diagrams/scalability-tiers.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

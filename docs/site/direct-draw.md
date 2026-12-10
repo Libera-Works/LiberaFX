@@ -10,6 +10,8 @@ title: Direct Draw
 
 Not everything in an effect is a swarm of particles. A shockwave ring, a beam, a slash mesh, a glowing core or a planet is **one** thing placed somewhere. **Direct Draw** draws exactly that: one item at its **Draw Matrix**, with no emission and no simulation. You will place one, choose what it draws, move it with a matrix and animate it in its Render Graph.
 
+![Direct Draw overview: Draw Matrix, Direct Draw node, Renderer Cards, and Parent x Local matrix multiply](images/diagrams/direct-draw-overview.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

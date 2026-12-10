@@ -17,6 +17,8 @@ CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジ
 エディターと同じく、対象エンジンごとにパッケージを書き出します（`Spark.unreal.lfxp`・`Spark.unity.lfxp`・
 `Spark.godot.lfxp`）。各エンジン用に設定したエンジンアセットが入ります（[エンジンごとのリソース](production-workflow.md#engine-resources)）。
 
+![一括コンバーターの流れ：.lfxproj → LiberaFxConverter（CLI）→ エンジン別の .lfxp パッケージ](../images/diagrams/batch-conversion-cli.png)
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
