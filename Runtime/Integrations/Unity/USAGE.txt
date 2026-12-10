@@ -471,3 +471,11 @@ Engine-specific packages (#97)
 LIBERA FX writes one package per target engine: Name.unreal.lfxp, Name.unity.lfxp,
 Name.godot.lfxp. They differ only in their asset references. Use Name.unity.lfxp; a package
 exported for another engine is refused on import with a message naming that engine.
+
+Fluid grid pool (#123)
+----------------------
+Fluid 2D and Fluid 3D grids come from a process-wide pool keyed by grid size and return to it after
+Stop. Call LiberaFxFluidPool.Prewarm(asset, copies) while loading to create the grids of a package ahead
+of the first play, LiberaFxFluidPool.Trim() to free idle grids, and read LiberaFxFluidPool.Statistics for the
+counters. The Runtime Profile key fluidMemoryMiB caps live + idle grids; a fluid that does not fit does not
+start (counted, warned once). See docs/design/fluid-prealloc.md.

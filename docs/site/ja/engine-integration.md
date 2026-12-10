@@ -253,6 +253,36 @@ Spawnable のネストと[プロシージャルメッシュの放出](cpu-partic
 事前確保は、すべてのフレームで確保がゼロになるという意味ではありません。
 エンジンのメッシュ、テクスチャ、マテリアルの通常の準備も必要です。
 
+<a id="preallocate-fluid-grids"></a>
+
+### 流体の格子を事前に確保する
+
+Fluid 2D と Fluid 3D の格子は、再生中の流体ごとに持ちます。準備しないと、
+エフェクトを最初に再生したときに作られ、大きな格子ではそのフレームが止まることがあります。
+流体を含むパッケージは、ロード中に事前確保してください。
+
+| エンジン | 事前確保 | 待機中の格子を解放する・数値を読む |
+| --- | --- | --- |
+| Unreal | `ULiberaFluidPoolLibrary::PrewarmFluids(Package, Copies)`（Blueprint からも呼べます） | `TrimFluidPool()`、`GetFluidPoolStatistics()` |
+| Unity | `LiberaFxFluidPool.Prewarm(asset, copies)` | `LiberaFxFluidPool.Trim()`、`LiberaFxFluidPool.Statistics` |
+| Godot | `LiberaFxFluidPool.prewarm(package_bytes, copies)` | `LiberaFxFluidPool.trim()`、`LiberaFxFluidPool.statistics()` |
+
+- 事前確保では、パッケージ内のすべての Fluid 2D・Fluid 3D（ルートと子のテンプレート）を読み、
+  大きさごとに `copies` 組の格子を先に作ります（既定は 1）。流体のシェーダーも準備します。
+- 格子は大きさが同じなら、パッケージをまたいで使い回します。再生すると同じ大きさの待機中の格子を使い
+  （ゼロに戻すので、新しく作ったときと同じ状態から始まります）、停止すると戻します。
+- 待機中の格子は Trim を呼ぶまで残ります（レベルを閉じるときなど）。待機中に残すのは最大 256 MiB で、
+  古いものから解放します。
+- 格子 1 組はセルあたり約 144 バイトです（64 × 64 × 64 のボリュームで 36 MiB、
+  256 × 256 の Fluid 2D で 9 MiB）。
+- プラットフォームプロファイルの `fluidMemoryMiB`（[スケーラビリティ](scalability.md)）は、
+  再生中と待機中の格子の合計の上限です。ほかの大きさの待機中の格子を解放しても新しい流体が入らないときは、
+  その流体は始まりません。ドロップとして数え、警告を 1 回出し、エフェクトのほかの部分は再生を続けます。
+  事前確保も上限で止まります。キーがなければ上限はありません。Unreal では、キーのないプロファイルは
+  ゲームが設定した容量（`LiberaSetFluidPoolCapacity`）をそのまま残します。
+- Unreal は流体のコンピュートパイプラインを準備します。ボリュームと水面を描くパイプラインは、
+  最初に描くときに作られます。
+
 ### 独自のネイティブノード
 
 `CustomNodePolicy` で、`reusable`（再利用）、`workerSafe`（ワーカー実行）、

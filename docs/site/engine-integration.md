@@ -262,6 +262,39 @@ and hierarchical routing may allocate during simulation: preparation does not
 make every possible frame allocation-free. Engine meshes, textures and materials
 still require their normal resource setup.
 
+<a id="preallocate-fluid-grids"></a>
+
+### Preallocate fluid grids
+
+Fluid 2D and Fluid 3D grids belong to each playing fluid. Without preparation
+they are created the first time the effect plays, which can stall that frame
+for large grids. Prewarm the packages that contain fluids while loading:
+
+| Engine | Prewarm | Release idle grids / read counters |
+| --- | --- | --- |
+| Unreal | `ULiberaFluidPoolLibrary::PrewarmFluids(Package, Copies)` (also in Blueprint) | `TrimFluidPool()`, `GetFluidPoolStatistics()` |
+| Unity | `LiberaFxFluidPool.Prewarm(asset, copies)` | `LiberaFxFluidPool.Trim()`, `LiberaFxFluidPool.Statistics` |
+| Godot | `LiberaFxFluidPool.prewarm(package_bytes, copies)` | `LiberaFxFluidPool.trim()`, `LiberaFxFluidPool.statistics()` |
+
+- Prewarm reads every Fluid 2D and Fluid 3D in the package (root and child
+  templates) and creates `copies` grid sets of each size ahead of time
+  (default 1). It also prepares the fluid shaders.
+- Grid sets are shared by size, across packages. Play takes an idle set of
+  the same size (cleared, so it starts like a new one); Stop returns it.
+- Idle sets stay until you call Trim (for example when a level unloads).
+  At most 256 MiB of idle sets is kept; the oldest go first.
+- A grid set costs about 144 bytes per cell (a 64 × 64 × 64 volume is 36 MiB,
+  a 256 × 256 Fluid 2D is 9 MiB).
+- The platform profile's `fluidMemoryMiB` ([Scalability](scalability.md)) caps
+  playing plus idle grids. When a new fluid does not fit even after idle sets
+  of other sizes are released, that fluid does not start: it is counted as a
+  drop and warned once, and the rest of the effect keeps playing. Prewarm
+  stops at the cap. Without the key there is no cap. In Unreal, a profile
+  without the key keeps the capacity set by the game
+  (`LiberaSetFluidPoolCapacity`).
+- Unreal prepares the fluid compute pipelines; the volume and surface draw
+  pipelines are still created when they first draw.
+
 ### Native project callbacks
 
 Custom native nodes can separately declare `reusable`, `workerSafe` and

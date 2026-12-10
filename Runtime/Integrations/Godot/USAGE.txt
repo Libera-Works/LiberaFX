@@ -253,7 +253,14 @@ domainWidth*sizeScale by domainHeight*sizeScale and is centered on its local
 origin. The logical fluid grid is Y-up; the spatial material maps its output
 so positive source Y and buoyancy travel along local +Y. Stop, Destroy, reload,
 world removal and owner visibility changes synchronize or clear the relevant
-instance and native RIDs.
+instance and native RIDs. Fluid grids (seven fields + the three outputs for
+Fluid2D, eight fields for Fluid3D) come from a process-wide pool keyed by grid
+size and return to it on Stop; all fluids share one compiled set of Fluid2D and
+Fluid3D pipelines (#123, docs/design/fluid-prealloc.md). Call
+LiberaFxFluidPool.prewarm(package_bytes, copies) while loading to create them
+ahead of the first play, trim() to free idle grids and statistics() for the
+counters. runtime_profile fluidMemoryMiB caps live + idle grids; a fluid that
+does not fit does not start (counted, warned once). Smoke: fluid_pool_smoke.
 At most 16 fluid programs may be active for one player. Unsupported renderers,
 invalid settings and devices unable to provide the required storage/sampleable
 RGBA16F texture fail visibly through `get_gpu_error()`.

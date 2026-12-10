@@ -288,6 +288,13 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   fluid back from the GPU 2 to 3 frames late; the editor preview shows no
   fluid flow in the Field, so verify it in a connected engine (sample
   `FieldFluidCarry`).
+- Fluid grids belong to each playing fluid and are sized by its grid
+  resolution (about 144 bytes per cell). Games prewarm packages that contain
+  fluids during loading and reuse grids from a size-keyed pool; a fluid that
+  would exceed the profile's `fluidMemoryMiB` does not start (dropped and
+  counted, the rest of the effect runs). When asked about first-play hitches or
+  fluid memory, point to "Preallocate fluid grids" in
+  docs/site/engine-integration.md instead of lowering the resolution.
 - To draw lines: each CPU/GPU Particle's child graph holds its **Topology
   Graph** (a `ParticleTopologyLayer` container). Enter it with
   `libera_graph_enter`, then create ordinary nodes (`TopologySource`, rules

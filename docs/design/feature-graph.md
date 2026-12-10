@@ -45,6 +45,7 @@ flowchart LR
     local_field["Local Field and Flow Maps"]
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
+    fluid_grid_pool["Fluid grid pool and prewarm"]
     fluid_field["Fluid Field"]
     scene_depth["Scene Depth Collision"]
     bake["Bake"]
@@ -127,6 +128,9 @@ flowchart LR
   fluid_3d --> gpu_particles
   fluid_3d --> shader_sdk
   fluid_3d --> world_field
+  fluid_grid_pool --> fluid_2d
+  fluid_grid_pool --> fluid_3d
+  fluid_grid_pool --> scalability
   fluid_field --> world_field
   fluid_field --> fluid_2d
   fluid_field --> fluid_3d
@@ -525,7 +529,7 @@ Distance/spring constraint solving between particles (ropes, cloth) on CPU and G
 Quality tiers, quality branches and authored scalability applied by the compiler and the engine quality context.
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`
-- Used by: nothing
+- Used by: `fluid-grid-pool`
 - Files: `Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxAuthoredRuntimeVerification.cs`, `Assets/Nodes/QualityBranch.json`, `Assets/Nodes/QualityTier.json`, `Assets/Nodes/Scalability.json`
 
 | Engine | Tests |
@@ -584,7 +588,7 @@ Per-instance Local Field scopes and the Flow Map Field with its flow visualisati
 2D grid fluid simulation (forces, vorticity, wind) with draw and field consumers on every engine.
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
-- Used by: `fluid-field`
+- Used by: `fluid-field`, `fluid-grid-pool`
 - Files: `Gpu/LiberaGpu.Core/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2DShading/**`, `Runtime/Shared/Shaders/Fluid2DSurface/**`, `Runtime/include/liberafx/gpu/LbFluid2D.h`, `Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Views/Gpu/GpuWorkspaceView.FluidFlow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaFluidOutputTexture.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Fluid2D/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaFluid2DJson.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid2D*`, `Runtime/Integrations/Godot/src/Fluid2D/**`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuFluid2DManifest.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid2D/**`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid2D*`, `Tests/Fluid2DAuthoringTests.cs`, `Tests/ResourcePlanAuthoringTests.cs`, `Runtime/tests/Fluid2DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_2d_*.gd`, `Runtime/Integrations/Godot/Tests/RunFluid2DBatch.ps1`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid2D*.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidWindVerification.cs`, `Assets/Nodes/Fluid2D.json`
 
 | Engine | Tests |
@@ -600,7 +604,7 @@ Per-instance Local Field scopes and the Flow Map Field with its flow visualisati
 3D volumetric fluid simulation and volume rendering on every engine.
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
-- Used by: `fluid-field`
+- Used by: `fluid-field`, `fluid-grid-pool`
 - Files: `Gpu/LiberaGpu.Core/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3DVolume/**`, `Runtime/include/liberafx/gpu/LbFluid3D.h`, `Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaFluid3DJson.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Runtime/Integrations/Godot/src/Fluid3D/**`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuFluid3DManifest.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid3D/**`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid3D*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Runtime/tests/Fluid3DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_3d_samples_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid3DVerification.cs`, `Assets/Nodes/Fluid3D.json`
 
 | Engine | Tests |
@@ -610,6 +614,21 @@ Per-instance Local Field scopes and the Flow Map Field with its flow visualisati
 | Unreal | `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke) |
 | Godot | `fluid_3d_samples_smoke` (smoke) |
 | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
+
+#### Fluid grid pool and prewarm (`fluid-grid-pool`)
+
+Size-keyed pool of Fluid 2D / 3D grid sets: package prewarm, reuse on play, idle limit and the profile fluidMemoryMiB cap (#123).
+
+- Depends on: `fluid-2d`, `fluid-3d`, `scalability`
+- Used by: nothing
+- Files: `Runtime/include/liberafx/gpu/LbFluidGridPool.h`, `Runtime/tests/FluidGridPoolTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidPool.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidGrids.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuFluidPool.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaFluidPool.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaFluidPool.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFluidPoolTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotFluidPool.*`, `Runtime/Integrations/Godot/Tests/fluid_pool_smoke.gd`, `Runtime/Integrations/Unity/Runtime/FluidPool/**`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidPoolVerification.cs`, `docs/design/fluid-prealloc.md`
+
+| Engine | Tests |
+| --- | --- |
+| ctest | `liberafx_fluid_grid_pool_tests` (smoke) |
+| Unreal | `Libera.Runtime.Spawnable.FluidPoolPrewarm` (smoke) |
+| Godot | `fluid_pool_smoke` (smoke) |
+| Unity | `LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run` (smoke) |
 
 #### Fluid Field (`fluid-field`)
 

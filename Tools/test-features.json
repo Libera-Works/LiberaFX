@@ -1279,6 +1279,40 @@
       }
     },
     {
+      "id": "fluid-grid-pool",
+      "title": "Fluid grid pool and prewarm",
+      "group": "fields",
+      "summary": "Size-keyed pool of Fluid 2D / 3D grid sets: package prewarm, reuse on play, idle limit and the profile fluidMemoryMiB cap (#123).",
+      "paths": [
+        "Runtime/include/liberafx/gpu/LbFluidGridPool.h",
+        "Runtime/tests/FluidGridPoolTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidPool.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidGrids.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuFluidPool.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaFluidPool.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaFluidPool.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFluidPoolTests.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotFluidPool.*",
+        "Runtime/Integrations/Godot/Tests/fluid_pool_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/FluidPool/**",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFluidPoolVerification.cs",
+        "docs/design/fluid-prealloc.md"
+      ],
+      "dependsOn": ["fluid-2d", "fluid-3d", "scalability"],
+      "tests": {
+        "ctest": ["liberafx_fluid_grid_pool_tests"],
+        "unreal": ["Libera.Runtime.Spawnable.FluidPoolPrewarm"],
+        "godot": ["fluid_pool_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_fluid_grid_pool_tests"],
+        "unreal": ["Libera.Runtime.Spawnable.FluidPoolPrewarm"],
+        "godot": ["fluid_pool_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run"]
+      }
+    },
+    {
       "id": "fluid-field",
       "title": "Fluid Field",
       "group": "fields",

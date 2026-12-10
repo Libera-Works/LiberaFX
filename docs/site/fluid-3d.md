@@ -75,6 +75,10 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
 | Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
 
+## Avoid a hitch on the first play
+
+Each playing volume owns its grids (about 144 bytes per cell: 36 MiB at 64³). The game can create them while loading and reuse them between plays; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a volume that does not fit does not start, and the rest of the effect keeps playing.
+
 ## Limits
 
 - The volume is drawn over the scene after opaque objects and is not hidden behind them.

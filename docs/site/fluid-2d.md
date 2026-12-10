@@ -61,7 +61,7 @@ A Fluid 2D node publishes three outputs that other nodes can use:
 
 It also provides the **fields** Velocity, Density and Temperature, which GPU particles read by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
 
-Higher grid resolutions use more GPU memory per playing instance.
+Higher grid resolutions use more GPU memory per playing instance (about 144 bytes per cell, 9 MiB at 256 × 256). To avoid a hitch the first time a large fluid plays, the game can create the grids while loading and reuse them; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a fluid that does not fit does not start.
 
 **Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. **Pressure iterations** affect smoke, side-view water and fire. **Vorticity** adds swirl; 0 turns it off.
 

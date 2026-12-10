@@ -99,7 +99,14 @@ GPU Fluid2D smoke/ink
   evaluated. The runtime creates no fluid actor/component per node. Domain size
   uses domainWidth/domainHeight * renderer.sizeScale (default 100 Unreal cm).
   Pause holds simulation while owner transform/visibility presentation remains
-  updated; Stop, reset and child retirement release the fluid GPU state.
+  updated; Stop, reset and child retirement return the fluid grid set to the
+  process-wide fluid grid pool (#123, docs/design/fluid-prealloc.md).
+  ULiberaFluidPoolLibrary::PrewarmFluids(Package, Copies) creates the grid sets
+  of a package's Fluid 2D / Fluid 3D programs and the fluid compute pipelines
+  while loading; TrimFluidPool frees idle sets; GetFluidPoolStatistics reads the
+  counters. The profile key fluidMemoryMiB caps live + idle grids; a fluid that
+  does not fit does not start (counted, warned once). Test:
+  Libera.Runtime.Spawnable.FluidPoolPrewarm.
   Focused automation is Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer and
   Libera.Runtime.Spawnable.Fluid2DCompilerFixtures. It requires a real SM5 GPU
   and fails on NullRHI. See the GPU module USAGE for isolated fixture and build
