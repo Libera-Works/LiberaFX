@@ -110,5 +110,16 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 - [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
   `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
   `Libera.Runtime.PostProcess` (2026-12-10).
-- [ ] Radial blur and distortion scale in Unreal (the Libera pass); Godot and Unity glue.
-- [ ] Samples (shock wave, hit flash); MCP notes for the engines' passes.
+- [x] Composite module `Runtime/Shared/Shaders/PostProcess` (distortion, radial blur, aberration, colour;
+  Options.x = 0 skips the colour part for Unreal, which applies it natively) (2026-12-10).
+- [x] Unreal radial blur: `AddLiberaPostProcessPass` in LiberaGpuRuntime from `PrePostProcessPass_RenderThread`;
+  blocks reach the render thread per `FSceneView::GetViewKey()` (`FLiberaPostProcessViewBlocks`).
+- [x] Godot: `LiberaPostProcessEffect` (CompositorEffect, POST_TRANSPARENT, RGBA16F colour), players publish entries
+  per camera after each advance; bloom not applied yet.
+- [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
+  (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
+- [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
+- [ ] Distortion card, the per-view RG16F buffer in each engine (seams: Unreal `FindDistortion`, Godot
+  `ensurePipeline`, Unity `TryGetDistortion`), shock-wave sample.
+- [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess.*`, Godot `post_process_smoke.gd`
+  Forward+, Unity `LiberaPostProcessVerification.Run`).

@@ -338,7 +338,13 @@ for each playing effect host:
 libera_post_process_merge(entries, used, block, &active);  // active == 0: skip the pass
 ```
 
-`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). **Unreal** applies the block by itself: the plugin's view extension merges every playing Libera effect for each view and changes its final post-process settings (exposure bias, saturation, contrast, scene tint, vignette, fringe for chromatic aberration, colour offset for the flash, bloom intensity). Radial blur and the distortion scale need the Libera pass, which comes later. Unity and Godot do not apply the block yet.
+`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). The engine plugins apply the block by themselves. Each merges every playing Libera effect for each drawing camera:
+
+- **Unreal**: the plugin's view extension changes the view's final post-process settings (exposure bias, saturation, contrast, scene tint, vignette, fringe for chromatic aberration, colour offset for the flash, bloom intensity). The radial blur runs in a Libera pass after translucency and before tone mapping.
+- **Godot**: a `LiberaPostProcessEffect` compositor effect runs after transparent objects and before tone mapping (Forward+; it needs an RGBA16F scene colour). The player adds it to its camera's Compositor, or to the WorldEnvironment's Compositor when there is one. You can also add it yourself. Bloom is not applied yet.
+- **Unity**: the built-in pipeline gets a camera command buffer automatically. For URP 17 or later, add **Libera Fx Post Process Feature** to the renderer asset. URP also adds the bloom change to the camera's Bloom. HDRP is not supported.
+
+Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get no Screen. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. The distortion buffer (particles and ribbons that bend the image behind them) is not available yet.
 
 ## Ribbon geometry in a custom host
 

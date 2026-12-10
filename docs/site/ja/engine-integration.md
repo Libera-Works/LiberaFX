@@ -326,7 +326,13 @@ LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; fl
 libera_post_process_merge(entries, used, block, &active);  // active == 0 ならパスを飛ばす
 ```
 
-`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。**Unreal** では、プラグインが自動で反映します。ビューごとに、再生中のすべての Libera エフェクトを合わせ、そのビューの最終的なポストプロセス設定を変えます。変えるのは、露出のバイアス、彩度、コントラスト、シーンの色合い、ビネット、色収差（フリンジ）、フラッシュ（カラーオフセット）、ブルームの強さです。放射ブラーとゆがみの強さには Libera 独自のパスが要るので、あとで対応します。Unity と Godot は、まだブロックを反映しません。
+`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。各エンジンのプラグインが、このブロックを自動で反映します。描画するカメラごとに、再生中のすべての Libera エフェクトを合わせます。
+
+- **Unreal**：プラグインのビュー拡張が、そのビューの最終的なポストプロセス設定を変えます。変えるのは、露出のバイアス、彩度、コントラスト、シーンの色合い、ビネット、色収差（フリンジ）、フラッシュ（カラーオフセット）、ブルームの強さです。放射ブラーは、半透明の描画のあと、トーンマッピングの前に、Libera 独自のパスでかけます。
+- **Godot**：コンポジターエフェクト `LiberaPostProcessEffect` が、半透明の描画のあと、トーンマッピングの前に動きます（Forward+。シーンの色が RGBA16F である必要があります）。プレイヤーが、カメラの Compositor（WorldEnvironment に Compositor があればそちら）に自動で足します。自分で足してもかまいません。ブルームはまだ反映しません。
+- **Unity**：ビルトインのパイプラインでは、カメラのコマンドバッファーが自動で足されます。URP 17 以降では、レンダラーのアセットに **Libera Fx Post Process Feature** を足してください。URP では、ブルームの変化量もカメラの Bloom に足します。HDRP には対応していません。
+
+Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラには反映しません。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。ゆがみのバッファー（粒子やリボンが、うしろの画像をゆがめる機能）はまだ使えません。
 
 ## 独自ホストでのリボンの頂点生成
 

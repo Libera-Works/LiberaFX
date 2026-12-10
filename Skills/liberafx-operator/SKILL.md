@@ -409,9 +409,11 @@ and refreshes the graph context before the next shared message.
   `blurCenterU/V`, `bloom`, `distortion`, plus `weight`; wire curves or time
   into them. Params `falloffStart`/`falloffEnd` (metres from the camera),
   `screenFalloff`, `autoBlurCenter`, `priority`, `mode` (0 Blend, 1 Override).
-  Unreal applies it (exposure, colour, vignette, aberration, flash, bloom; not
-  yet radial blur or distortion); Unity and Godot do not yet: say so when a
-  user asks to see it there.
+  Unreal, Godot (Forward+, LiberaPostProcessEffect on the camera's
+  Compositor, added by the player) and Unity (built-in automatically; URP 17+
+  needs Libera Fx Post Process Feature on the renderer) apply it, including
+  radial blur. Not yet: Godot bloom, HDRP, and the distortion buffer. Sample:
+  `libera_create_particle_sample` style `HitFlash`.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 
