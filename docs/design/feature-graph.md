@@ -846,19 +846,11 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 
 #### Draw Order (`draw-order`)
 
-<<<<<<< HEAD
 Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).
 
 - Depends on: `render-targets`
 - Used by: `bounds`
-- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs`
-=======
-Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot applying the order (shared sort point at the owner, stack offsets, Global Order as render_priority), Unreal applying it (bounds centred on the owner, TranslucencySortDistanceOffset, TranslucencySortPriority).
-
-- Depends on: `render-targets`
-- Used by: `bounds`
-- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawOrderTests.cpp`
->>>>>>> e69dc51f (Unreal draw order (#130) and bounds (#133): every Framebuffer primitive sorts from the effect owner with its stack offset and Sort Group Global Order; renderer bounds (Auto / Fixed) set the scene bounds)
+- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawOrderTests.cpp`
 
 | Engine | Tests |
 | --- | --- |
@@ -869,11 +861,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 #### Renderer Bounds (`bounds`)
 
-<<<<<<< HEAD
 Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot and Unity culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
-=======
-Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Unreal's scene bounds from them (Auto: measured + padding, Fixed: the box in the owner's space; centred on the owner when sorted).
->>>>>>> e69dc51f (Unreal draw order (#130) and bounds (#133): every Framebuffer primitive sorts from the effect owner with its stack offset and Sort Group Global Order; renderer bounds (Auto / Fixed) set the scene bounds)
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: nothing
@@ -882,12 +870,9 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 | Engine | Tests |
 | --- | --- |
 | .NET | `--bounds` (smoke) |
-<<<<<<< HEAD
+| Unreal | `Libera.Runtime.DrawOrder` |
 | Godot | `bounds_smoke` |
 | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
-=======
-| Unreal | `Libera.Runtime.DrawOrder` |
->>>>>>> e69dc51f (Unreal draw order (#130) and bounds (#133): every Framebuffer primitive sorts from the effect owner with its stack offset and Sort Group Global Order; renderer bounds (Auto / Fixed) set the scene bounds)
 
 ### Preview, live sessions and debugging
 
