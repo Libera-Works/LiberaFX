@@ -61,7 +61,7 @@ func run() -> void:
 				break
 			if not check(player.advance(0.1) == 0, "CPU particles finish naturally"):
 				return
-		if not check(not player.is_playing() and player.get_render_stats().is_empty(),
+		if not check(not player.is_playing() and render_state_retired(player.get_render_stats()),
 				"Natural particle death retires both nested scopes and their render state"):
 			return
 		image = await capture(viewport)
@@ -93,6 +93,13 @@ func colored_pixels(image: Image) -> int:
 			if color.a > 0.1 and maxf(color.r, maxf(color.g, color.b)) > 0.1:
 				count += 1
 	return count
+
+
+# get_render_stats() always reports the simulation keys (shared frame, workers, prepared host); the render
+# keys exist only while a renderer is alive.
+func render_state_retired(stats: Dictionary) -> bool:
+	return not stats.has("render_server_instances") and not stats.has("allocated_cpu_particle_instances") and \
+			not stats.has("cpu_multimesh_batches")
 
 
 func has_render_nodes(parent: Node) -> bool:

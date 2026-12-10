@@ -419,15 +419,8 @@ internal static class SpawnableHierarchyTests
             Parameter("rate", "float", 0d),
             Parameter("burst", "int", 3)
         ]);
-        return system with { ChildGraph = WithDefaultDrawAsset(CpuParticleSchema.CreateChild(system.Kind)) };
+        return system with { ChildGraph = CpuParticleSchema.CreateChild(system.Kind) };
     }
-
-    private static GraphSnapshot WithDefaultDrawAsset(GraphSnapshot child) => child with
-    {
-        Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw"
-            ? node with { Parameters = [Parameter("assetPath", "string", "builtin:white")] }
-            : node).ToArray()
-    };
 
     private static GraphSnapshot CreateCaptureFixture()
     {
@@ -531,17 +524,22 @@ internal static class SpawnableHierarchyTests
             Parameter("rate", "float", 0d),
             Parameter("burst", "int", 3)
         ]);
-        var stableChild = WithStableIds(WithDefaultDrawAsset(CpuParticleSchema.CreateChild(cpuSystem.Kind)), "cpu-only-retention-kernel");
+        var stableChild = WithStableIds(CpuParticleSchema.CreateChild(cpuSystem.Kind), "cpu-only-retention-kernel");
         var spawnStage = stableChild.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
         var velocity = spawnStage.ChildGraph!.Nodes.Single(node =>
             CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var setLife = Node("CpuParticleSetLife", Id("40000000-0000-4000-8000-000000000009"),
             "Four second particle", parameters: [Parameter("value", "float", 4d)]);
+        // The engine smokes frame the effect with an orthographic camera 128 units tall over 256 px; the default
+        // 0.16 unit sprite would cover a third of a pixel, so the particles are drawn 4 units wide (8 px).
+        var spawnNodes = spawnStage.ChildGraph.Nodes.Select(node => node.Kind.Value == "FloatX2"
+            ? node with { Parameters = [Parameter("value", "vector2", new[] { 4d, 4d })] }
+            : node);
         spawnStage = spawnStage with
         {
             ChildGraph = spawnStage.ChildGraph with
             {
-                Nodes = [.. spawnStage.ChildGraph.Nodes, setLife],
+                Nodes = [.. spawnNodes, setLife],
                 Connections = [.. spawnStage.ChildGraph.Connections,
                     new(velocity.Id, setLife.Id, "signal", "then")]
             }
