@@ -29,12 +29,12 @@ All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md),
 
 Choose one of the 31 curves in **Type** to shape how an animation starts, accelerates, and settles:
 
+![31 easing curves of the Ease node grouped by family](images/math/easing-curves.png)
+
 - **In** (blue): starts slowly and accelerates into the end — good for impacts or objects launching away.
 - **Out** (orange): starts fast and settles gently — most natural for UI, fades, and particles coming to rest.
 - **InOut** (green): smooth at both ends — good for looping or camera/position transitions.
 - **Back** and **Elastic** overshoot outside `[0, 1]` (pulling back before `0` or springing past `1`); **Bounce** rebounds at the end.
-
-![31 easing curves of the Ease node grouped by family](images/math/easing-curves.png)
 
 ## Range remapping & error rules
 
