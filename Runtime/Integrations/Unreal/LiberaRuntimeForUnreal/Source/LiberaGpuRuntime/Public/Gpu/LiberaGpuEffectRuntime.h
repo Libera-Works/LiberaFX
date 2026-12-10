@@ -5,6 +5,7 @@
 #include <array>
 #include <memory>
 #include "liberafx/LbCoordinateBasis.h"
+#include "Render/LiberaRenderTargetPass.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
 class AActor;
@@ -139,6 +140,10 @@ public:
     /// slots are hidden. Call once per frame on the game thread, after the frame's simulation.
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
+    /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
+    /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
+    /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.
+    FLiberaRenderTargetGpuSource GetRenderTargetSpriteSource(const FString& flowId) const;
     /// GPU Metaball Renderer steps (flow IDs): fused iso-surfaces (docs/design/metaball-renderer.md).
     TArray<FString> GetMetaballSteps() const;
     /// Vertex capacity of a metaball step's surface (liberafx::metaball::GpuVertexBudget); 0 for other steps.

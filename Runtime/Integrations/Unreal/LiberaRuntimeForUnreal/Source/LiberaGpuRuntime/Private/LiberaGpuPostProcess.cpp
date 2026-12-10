@@ -14,7 +14,7 @@
 #include "SystemTextures.h"
 
 void AddLiberaPostProcessPass(FRDGBuilder& Graph, const FSceneView& View, const FPostProcessingInputs& Inputs,
-    const float Block[16], FRDGTextureRef Distortion)
+    const float Block[16], FRDGTextureRef Distortion, float DistortionScale)
 {
     if (!Inputs.SceneTextures)
     {
@@ -43,8 +43,8 @@ void AddLiberaPostProcessPass(FRDGBuilder& Graph, const FSceneView& View, const 
     parameters->LiberaPostProcessOutput = Graph.CreateUAV(output);
     parameters->LiberaPostProcessSize = FUintVector4(uint32(size.X), uint32(size.Y), uint32(rect.Min.X), uint32(rect.Min.Y));
     parameters->LiberaPostProcessInverseSize = FVector4f(1.0f / float(FMath::Max(sceneExtent.X, 1)),
-        1.0f / float(FMath::Max(sceneExtent.Y, 1)), 1.0f / float(FMath::Max(distortionExtent.X, 1)),
-        1.0f / float(FMath::Max(distortionExtent.Y, 1)));
+        1.0f / float(FMath::Max(sceneExtent.Y, 1)), DistortionScale / float(FMath::Max(distortionExtent.X, 1)),
+        DistortionScale / float(FMath::Max(distortionExtent.Y, 1)));
     parameters->LiberaPostProcessBlock0 = FVector4f(Block[0], Block[1], Block[2], Block[3]);
     parameters->LiberaPostProcessBlock1 = FVector4f(Block[4], Block[5], Block[6], Block[7]);
     parameters->LiberaPostProcessBlock2 = FVector4f(Block[8], Block[9], Block[10], Block[11]);

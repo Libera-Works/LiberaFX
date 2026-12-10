@@ -86,6 +86,53 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuModelSceneWriterCS, "/LiberaGpu/Private/LiberaGpuModelSceneWriter.usf", "WriteInstances", SF_Compute);
 
+namespace
+{
+// A GPU Sprite Renderer's instances (rows and colour) and system channels 4-19 from one Render Graph evaluation:
+// LiberaGpuSpriteInstances.usf over every particle slot and composition part. Returns the channels buffer.
+FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FLiberaGpuState& state, const FLiberaGpuFlowStep& step,
+    FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances)
+{
+    const auto instanceCount = count * parts;
+    auto extra = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u), TEXT("LiberaGpu.SpriteChannels"));
+    auto timeline = state.SpriteBuffer(graph, step);
+    if (!timeline)
+    {
+        const auto zero = FVector4f(0, 0, 0, 0);
+        timeline = CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoSpriteTimeline"), sizeof(FVector4f), 1, &zero, sizeof(zero));
+    }
+    auto build = graph.AllocParameters<FLiberaGpuSpriteInstancesCS::FParameters>();
+    build->LiberaGpuSpriteParticles = particles;
+    build->LiberaGpuSpriteOutputs = graph.CreateSRV(outputs);
+    build->LiberaGpuSpriteTimeline = graph.CreateSRV(timeline);
+    build->LiberaGpuSpriteInstances = graph.CreateUAV(instances);
+    build->LiberaGpuSpriteCustom = graph.CreateUAV(extra);
+    build->LiberaGpuSpriteCapacity = uint32(count);
+    build->LiberaGpuSpriteOutputStride = uint32(step.RenderStride);
+    build->LiberaGpuSpriteSlots = FUintVector4(step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, 0);
+    build->LiberaGpuSpriteMoreSlots = FUintVector4(step.RenderSizeSlot, step.RenderColorSlot, 0, 0);
+    build->LiberaGpuSpriteSpriteInfo = FUintVector4(uint32(parts), step.bFrameBlend ? 1u : 0u, step.bSpriteAnimation ? 1u : 0u, 0);
+    for (auto row = 0; row < 6; ++row) build->LiberaGpuSpriteRows[row] = rows[row];
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
+        TShaderMapRef<FLiberaGpuSpriteInstancesCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), build,
+        FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
+    return extra;
+}
+
+// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
+// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
+void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVector4f rows[6])
+{
+    const auto& host = render.EffectToHost;
+    const auto inverse = sprite ? FMatrix44f::Identity : host.Inverse();
+    for (auto row = 0; row < 3; ++row)
+    {
+        rows[row] = FVector4f(host.M[row][0], host.M[row][1], host.M[row][2], host.M[row][3]);
+        rows[row + 3] = FVector4f(inverse.M[row][0], inverse.M[row][1], inverse.M[row][2], 0);
+    }
+}
+}
+
 TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
 {
     auto steps = TArray<FString>{};
@@ -147,42 +194,13 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         const auto instanceCount = count * parts;
         auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u),
             sprite ? TEXT("LiberaGpu.SpriteInstances") : TEXT("LiberaGpu.ModelInstances"));
-        // Effect world to host world (rows 0-2), then the model's own space back to effect space
-        // (rows 3-5): a model keeps its host size (the CPU Model Renderer's conjugation); the sprite
-        // quad is authored in effect units, so its rows are the identity.
-        const auto& host = render.EffectToHost;
-        const auto inverse = sprite ? FMatrix44f::Identity : host.Inverse();
         FVector4f rows[6];
-        for (auto row = 0; row < 3; ++row)
-        {
-            rows[row] = FVector4f(host.M[row][0], host.M[row][1], host.M[row][2], host.M[row][3]);
-            rows[row + 3] = FVector4f(inverse.M[row][0], inverse.M[row][1], inverse.M[row][2], 0);
-        }
+        LiberaGpuInstanceRows(render, sprite, rows);
         auto shaderMap = GetGlobalShaderMap(featureLevel);
         FRDGBufferRef extra = nullptr;
         if (sprite)
         {
-            extra = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u), TEXT("LiberaGpu.SpriteChannels"));
-            auto timeline = state->SpriteBuffer(graph, *step);
-            if (!timeline)
-            {
-                const auto zero = FVector4f(0, 0, 0, 0);
-                timeline = CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoSpriteTimeline"), sizeof(FVector4f), 1, &zero, sizeof(zero));
-            }
-            auto build = graph.AllocParameters<FLiberaGpuSpriteInstancesCS::FParameters>();
-            build->LiberaGpuSpriteParticles = particles;
-            build->LiberaGpuSpriteOutputs = graph.CreateSRV(outputs);
-            build->LiberaGpuSpriteTimeline = graph.CreateSRV(timeline);
-            build->LiberaGpuSpriteInstances = graph.CreateUAV(instances);
-            build->LiberaGpuSpriteCustom = graph.CreateUAV(extra);
-            build->LiberaGpuSpriteCapacity = uint32(count);
-            build->LiberaGpuSpriteOutputStride = uint32(step->RenderStride);
-            build->LiberaGpuSpriteSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, 0);
-            build->LiberaGpuSpriteMoreSlots = FUintVector4(step->RenderSizeSlot, step->RenderColorSlot, 0, 0);
-            build->LiberaGpuSpriteSpriteInfo = FUintVector4(uint32(parts), step->bFrameBlend ? 1u : 0u, step->bSpriteAnimation ? 1u : 0u, 0);
-            for (auto row = 0; row < 6; ++row) build->LiberaGpuSpriteRows[row] = rows[row];
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
-                TShaderMapRef<FLiberaGpuSpriteInstancesCS>(shaderMap), build, FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
+            extra = AddLiberaGpuSpriteInstancesBuild(graph, *state, *step, particles, outputs, count, parts, rows, instances);
         }
         else
         {
@@ -216,4 +234,39 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;
+}
+
+FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSource(const FString& flowId) const
+{
+    check(IsInGameThread());
+    if (!State || !bIsPlaying) return {};
+    auto state = State.ToSharedRef();
+    return [state, flowId](FRDGBuilder& graph, const FSceneView& view, FLiberaRenderTargetGpuInstances& output) -> bool
+    {
+        // Private selected verification draws through its own path; render targets use the shared particles.
+        if (state->PrivateSelection.load()) return false;
+        const auto* step = state->Flow.FindByPredicate([&](const auto& item)
+            { return item.Id == flowId && item.Kind == TEXT("RenderSprite") && !item.bModel && !item.bMetaball; });
+        const auto count = state->Capacity;
+        if (!step || count <= 0) return false;
+        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        if (!consumer || !consumer->Owner->Particles) return false;
+        RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderTargetSprites");
+        const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+        // The Render Graph for this view's camera (a camera-facing quad faces every view it is drawn in).
+        const auto render = state->RenderView(view, *step);
+        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, view.GetFeatureLevel(), *state->ProfileName);
+        if (!outputs) return false;
+        const auto parts = step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
+        FVector4f rows[6];
+        LiberaGpuInstanceRows(render, true, rows);
+        const auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count * parts) * 4u),
+            TEXT("LiberaGpu.RenderTargetSpriteInstances"));
+        output.Custom = AddLiberaGpuSpriteInstancesBuild(graph, *state, *step, particles, outputs, count, parts, rows, instances);
+        output.Instances = instances;
+        output.Count = uint32(count * parts);
+        output.CustomStride = 4;
+        output.Capacity = uint32(count);
+        return true;
+    };
 }
