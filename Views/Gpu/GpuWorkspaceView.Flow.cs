@@ -211,8 +211,7 @@ public partial class GpuWorkspaceView : UserControl
                     Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
                 });
 
-            var rendererCount = vm.State.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite);
-            if (flow.Kind == FlowKind.RenderSprite && rendererCount > 1)
+            if (flow.Kind == FlowKind.RenderSprite)
             {
                 var remove = Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id }));
                 remove.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
@@ -247,7 +246,13 @@ public partial class GpuWorkspaceView : UserControl
         }
 
         rendererCards.AddRange(RibbonCards(vm, canEditShared, vm.State.Program.Flow.Count + 1));
-        foreach (var slot in vm.State.IsFluid ? [] : RenderTargets.TargetOrder(rendererCards.Select(item => item.Slot)))
+        var targets = vm.State.IsFluid ? [] : RenderTargets.TargetOrder(rendererCards.Select(item => item.Slot));
+        if (targets.Count == 0 && !vm.State.IsFluid)
+            FlowPanel.Children.Add(new TextBlock
+            {
+                Text = resourceText.Get("RenderTarget.Flow.Empty"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
+            });
+        foreach (var slot in targets)
         {
             AddTargetCard(vm, slot, canEditShared);
             foreach (var card in rendererCards.Where(item => item.Slot == slot).Select(item => item.Card))
@@ -271,7 +276,7 @@ public partial class GpuWorkspaceView : UserControl
             addTarget.Click += (_, _) =>
             {
                 var menu = LiberaFx.Views.Graph.CpuParticleFlowView.BuildAddTargetMenu(rendererCards.Select(item => item.Slot),
-                    OfferedRenderers(RenderTargets.RenderTexture), RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)));
+                    OfferedRenderers, RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)));
                 addTarget.Flyout = menu;
                 menu.ShowAt(addTarget);
             };
@@ -378,7 +383,7 @@ public partial class GpuWorkspaceView : UserControl
     // A Target card (post-process.md §1.2) and its + Add Renderer: only the GPU renderers this Target can take.
     private void AddTargetCard(GpuWorkspaceViewModel vm, string? slot, bool canEdit)
     {
-        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, true);
+        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, true, canEdit);
         FlowPanel.Children.Add(new TextBlock
         {
             Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
@@ -408,6 +413,17 @@ public partial class GpuWorkspaceView : UserControl
             };
             panel.Children.Add(add);
         }
+        if (stage.CanRemove)
+        {
+            // Remove target: removes its renderers (render steps and Ribbon Draws), the Framebuffer's included.
+            var remove = new Button
+            {
+                Name = slot is null ? "RemoveTargetFramebuffer" : "RemoveTarget_" + slot,
+                Content = stage.RemoveText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+            };
+            remove.Click += (_, _) => Run(() => RemoveTarget(vm, slot));
+            panel.Children.Add(remove);
+        }
         FlowPanel.Children.Add(new Border
         {
             Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
@@ -415,6 +431,22 @@ public partial class GpuWorkspaceView : UserControl
             BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"),
             Tag = stage
         });
+    }
+
+    private void RemoveTarget(GpuWorkspaceViewModel vm, string? slot)
+    {
+        var graph = ParticleGraph(vm);
+        var renderers = graph.Nodes.Where(node => RenderTargets.Slot(node.Parameters) == slot &&
+            (GpuRenderGraph.IsRenderer(node.Definition.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind))).ToArray();
+        foreach (var flowId in renderers.Where(node => GpuRenderGraph.IsRenderer(node.Definition.Kind))
+                     .Select(node => node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value.ToString())
+                     .OfType<string>().ToArray())
+            if (vm.State.Program.Flow.Any(flow => flow.Id == flowId)) vm.Edit(new() { Action = "flow-remove", NodeId = flowId });
+        graph = ParticleGraph(vm);
+        foreach (var ribbon in graph.Nodes.Where(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind) &&
+                     RenderTargets.Slot(node.Parameters) == slot).ToArray())
+            graph.DeleteNode(ribbon);
+        BuildFlow();
     }
 
     // The GPU renderers a Target can take, from their gpuParticle cards (#121): Sprite, Model, Metaball, Ribbon.

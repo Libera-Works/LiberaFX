@@ -415,7 +415,7 @@ and refreshes the graph context before the next shared message.
   radial blur. Not yet: Godot bloom, HDRP, and render targets (below). Sample:
   `libera_create_particle_sample` style `HitFlash`.
 - **Render targets** (#112): every renderer card sits under a **Target**:
-  the **Framebuffer** (default, always present) or a **Render Texture** that
+  the **Framebuffer** (a new node's default; removable, at most one) or a **Render Texture** that
   names one of the project's slots (Settings > Render Targets; at most 8;
   default `Distortion` = RG signed UV offset, Add, clear 0, depth test on,
   read by `builtin:distortion-composite`). The card is unchanged; under a
@@ -424,7 +424,8 @@ and refreshes the graph context before the next shared message.
   slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
   **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
   both targets, Metaball only the Framebuffer. An unknown slot fails to
-  compile. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  compile. A node with no renderers (no targets) draws nothing; that is
+  valid, for example a particle that only writes Fields. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;

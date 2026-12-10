@@ -4,7 +4,7 @@
       "kind": "framebuffer",
       "name": "Framebuffer",
       "displayNameKey": "RenderTarget.Card.Framebuffer",
-      "removable": false,
+      "removable": true,
       "picksSlot": false
     },
     {

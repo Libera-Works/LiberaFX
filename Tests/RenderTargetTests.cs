@@ -130,6 +130,7 @@ public static class RenderTargetTests
             Cpu();
             Direct();
             Gpu();
+            NoTargets();
             UnknownSlot();
             OutputMapping();
             DistortionRing();
@@ -173,17 +174,20 @@ public static class RenderTargetTests
         // The project's list is what the compiler resolves against.
         RenderTargets.Current = [distortion, Make("Mask")];
         Require(RenderTargets.FindSlot("Mask") is not null && RenderTargets.FreeSlots([Slot]).Single().Name == "Mask" &&
-            RenderTargets.TargetOrder(["Mask", null, "Gone", Slot]).SequenceEqual([null, Slot, "Mask", "Gone"]),
-            "Target order: Framebuffer, project slots in order, unknown last; free slots exclude those in use.");
+            RenderTargets.TargetOrder(["Mask", null, "Gone", Slot]).SequenceEqual([null, Slot, "Mask", "Gone"]) &&
+            RenderTargets.TargetOrder([Slot]).SequenceEqual([Slot]) && RenderTargets.TargetOrder([]).Count == 0 &&
+            RenderTargets.FramebufferFree([Slot]) && !RenderTargets.FramebufferFree([null, Slot]),
+            "Target order: Framebuffer (only when a renderer draws into it), project slots in order, unknown last; " +
+            "free slots exclude those in use.");
         RenderTargets.ResetCurrent();
     }
 
     private static void Cards()
     {
         Require(RenderTargets.Cards.Count == 2 &&
-            RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: false, PicksSlot: false } &&
+            RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: true, PicksSlot: false } &&
             RenderTargets.Card(RenderTargets.RenderTexture) is { Removable: true, PicksSlot: true },
-            "Target cards come from Assets/RenderTargets: Framebuffer (always, unremovable) and Render Texture (picks a slot).");
+            "Target cards come from Assets/RenderTargets: Framebuffer and Render Texture (picks a slot), both removable.");
         foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "RibbonDraw", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer" })
         {
             var definition = Definition(typeName);
@@ -221,19 +225,28 @@ public static class RenderTargetTests
 
         // Target card text and + Add Target.
         var text = LocalizationService.Shared;
-        var framebufferStage = CpuParticleFlowView.TargetStage(text, null, true);
-        var slotStage = CpuParticleFlowView.TargetStage(text, Slot, true);
-        Require(framebufferStage is { IsTarget: true, TargetSlot: null, HasAction: false } && framebufferStage.Title.Contains("Framebuffer") &&
-            slotStage is { IsTarget: true, TargetSlot: Slot } && slotStage.Title.Contains(Slot) && slotStage.Detail.Contains("Add"),
-            $"Target cards name their target: '{framebufferStage.Title}', '{slotStage.Title}' ({slotStage.Detail}).");
-        var cpuTexture = RendererCardContext.Offered(all, RendererCardContext.CpuParticle, Label, RenderTargets.RenderTexture);
-        var menu = CpuParticleFlowView.BuildAddTargetMenu([null], cpuTexture, def => def.Name, (_, _) => { });
+        var framebufferStage = CpuParticleFlowView.TargetStage(text, null, true, canRemove: true);
+        var slotStage = CpuParticleFlowView.TargetStage(text, Slot, true, canRemove: true);
+        Require(framebufferStage is { IsTarget: true, TargetSlot: null, HasAction: false, CanRemove: true } && framebufferStage.Title.Contains("Framebuffer") &&
+            slotStage is { IsTarget: true, TargetSlot: Slot, CanRemove: true } && slotStage.Title.Contains(Slot) && slotStage.Detail.Contains("Add") &&
+            !CpuParticleFlowView.TargetStage(text, null, true).CanRemove,
+            $"Target cards name their target and every one is removable when editable: '{framebufferStage.Title}', '{slotStage.Title}' ({slotStage.Detail}).");
+        IReadOnlyList<GraphNodeDefinition> Cpu(string kind) => RendererCardContext.Offered(all, RendererCardContext.CpuParticle, Label, kind);
+        var menu = CpuParticleFlowView.BuildAddTargetMenu([null], Cpu, def => def.Name, (_, _) => { });
         var slotItem = menu.Items.OfType<Avalonia.Controls.MenuItem>().Single();
-        Require(slotItem.Tag as string == Slot && slotItem.Items.Count == cpuTexture.Count,
+        Require(slotItem.Tag as string == Slot && slotItem.Items.Count == Cpu(RenderTargets.RenderTexture).Count,
             "+ Add Target offers each free slot with the renderers a Render Texture takes.");
-        var full = CpuParticleFlowView.BuildAddTargetMenu([Slot], cpuTexture, def => def.Name, (_, _) => { });
+        var withoutFramebuffer = CpuParticleFlowView.BuildAddTargetMenu([Slot], Cpu, def => def.Name, (_, _) => { })
+            .Items.OfType<Avalonia.Controls.MenuItem>().ToArray();
+        Require(withoutFramebuffer.Single().Tag as string == RenderTargets.Framebuffer &&
+            withoutFramebuffer[0].Items.Count == Cpu(RenderTargets.Framebuffer).Count,
+            "Without a Framebuffer target, + Add Target offers it (Metaball included).");
+        var empty = CpuParticleFlowView.BuildAddTargetMenu([], Cpu, def => def.Name, (_, _) => { })
+            .Items.OfType<Avalonia.Controls.MenuItem>().Select(item => item.Tag as string).ToArray();
+        Require(empty.SequenceEqual([RenderTargets.Framebuffer, Slot]), "With no targets, both the Framebuffer and Distortion are offered.");
+        var full = CpuParticleFlowView.BuildAddTargetMenu([null, Slot], Cpu, def => def.Name, (_, _) => { });
         Require(full.Items.OfType<Avalonia.Controls.MenuItem>().Single() is { IsEnabled: false, Tag: null },
-            "With every slot in use, + Add Target offers nothing (one Target per slot per node).");
+            "With the Framebuffer and every slot in use, + Add Target offers nothing (one Framebuffer, one Target per slot per node).");
     }
 
     private static JsonElement Render(GraphSnapshot graph)
@@ -287,6 +300,39 @@ public static class RenderTargetTests
         using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(GpuSample(out _, null)).RootGpuPrograms);
         RequireTarget(plain.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0], null,
             "A default GPU sprite binding");
+    }
+
+    // A place with no Targets (no renderers) draws nothing; it is not an error (it may only write Fields).
+    private static void NoTargets()
+    {
+        CpuSample(out var system, null, material: false);
+        var bare = system with
+        {
+            ChildGraph = system.ChildGraph! with
+            {
+                Nodes = system.ChildGraph.Nodes.Where(node => !CpuParticleSchema.IsRenderer(node.Kind) && !CpuParticleSchema.IsRibbonRenderer(node.Kind)).ToArray(),
+                Connections = system.ChildGraph.Connections.Where(edge => system.ChildGraph.Nodes.Any(node => node.Id == edge.TargetNodeId &&
+                    !CpuParticleSchema.IsRenderer(node.Kind) && !CpuParticleSchema.IsRibbonRenderer(node.Kind))).ToArray()
+            }
+        };
+        var render = Render(new GraphSnapshot([bare], []) { AutoDestroyWhenIdle = false });
+        Require(!render.TryGetProperty(RenderTargetCompilation.SlotsProperty, out _) &&
+            (!render.TryGetProperty("cpuParticles", out var draws) || draws.EnumerateArray().All(entry => !entry.TryGetProperty("target", out _) || entry.GetProperty("nodeId").GetGuid() != bare.Id)),
+            "A CPU particle without renderers compiles and draws nothing: " + render.GetRawText());
+
+        GpuSample(out var gpu);
+        var state = GpuParticleEditorService.ReadState(gpu);
+        state.Program.Flow.RemoveAll(flow => flow.Kind == FlowKind.RenderSprite);
+        state.RendererSettings.Clear();
+        var gpuBare = gpu with
+        {
+            ChildGraph = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id),
+            Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId),
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
+        };
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(new GraphSnapshot([gpuBare], []) { AutoDestroyWhenIdle = false }).RootGpuPrograms);
+        Require(payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").GetArrayLength() == 0,
+            "A GPU particle without render steps compiles and draws nothing.");
     }
 
     private static void UnknownSlot()

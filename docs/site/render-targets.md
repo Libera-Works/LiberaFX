@@ -26,7 +26,7 @@ The Flow of a CPU Particle, a GPU Particle and a Direct Draw shows the
 renderers under their Target cards:
 
 ```
-Target: Framebuffer              (always there, cannot be removed)
+Target: Framebuffer              (a new particle starts with this one)
   1. CPU Sprite Renderer
 Target: Render Texture “Distortion”
   2. CPU Sprite Renderer
@@ -35,11 +35,15 @@ Target: Render Texture “Distortion”
 - Each Target card has its own **+ Add Renderer**. It offers only the
   renderers that Target can take: Sprite, Model and Ribbon under any Target,
   Metaball under the Framebuffer only.
-- **+ Add Target** at the bottom adds a Render Texture target: pick a slot,
-  then the first renderer under it. Each slot appears at most once per
-  particle or Direct Draw, so the menu lists only slots that are not used yet.
-- A Render Texture target exists while it holds a renderer. Remove its last
-  renderer to remove the target.
+- **+ Add Target** at the bottom adds a target: pick **Framebuffer** or a
+  Render Texture slot, then the first renderer under it. A particle or Direct
+  Draw has at most one Framebuffer target and one target per slot, so the menu
+  lists only targets that are not there yet.
+- **Remove target** removes a target with all its renderers, the Framebuffer
+  included: a shock-wave particle can have only a Distortion target. A target
+  also goes away when you remove its last renderer.
+- A particle or Direct Draw with no targets (no renderers) draws nothing. That
+  is not an error: a particle may exist only to write Fields, for example.
 - The card shows the slot's blend and channel labels, so you know what each
   of R, G, B and A means there.
 

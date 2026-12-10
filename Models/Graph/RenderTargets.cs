@@ -159,15 +159,21 @@ public static class RenderTargets
 
     /// <summary>
     /// The Target cards of one place (a CPU particle, a GPU particle or a Direct Draw) in display order: the Framebuffer
-    /// (null, always present) first, then each Render Texture slot its renderers use, in the project's slot order;
-    /// slots the project does not define come last (they fail to compile until defined).
+    /// (null) first when a renderer draws into it, then each Render Texture slot its renderers use, in the project's
+    /// slot order; slots the project does not define come last (they fail to compile until defined). A Target exists
+    /// while it holds a renderer, so a place with no renderers has no Targets and draws nothing (not an error).
     /// </summary>
     public static IReadOnlyList<string?> TargetOrder(IEnumerable<string?> slotsInUse)
     {
-        var used = slotsInUse.OfType<string>().Where(slot => slot.Length > 0).ToHashSet(StringComparer.Ordinal);
-        return [null, .. Current.Select(slot => slot.Name).Where(used.Contains),
+        var all = slotsInUse.ToArray();
+        var used = all.OfType<string>().Where(slot => slot.Length > 0).ToHashSet(StringComparer.Ordinal);
+        IEnumerable<string?> framebuffer = all.Any(string.IsNullOrEmpty) ? [null] : [];
+        return [.. framebuffer, .. Current.Select(slot => slot.Name).Where(used.Contains),
             .. used.Where(name => FindSlot(name) is null).Order(StringComparer.Ordinal)];
     }
+
+    /// <summary>Whether a place still lacks a Framebuffer target (+ Add Target offers it; at most one per place).</summary>
+    public static bool FramebufferFree(IEnumerable<string?> slotsInUse) => !slotsInUse.Any(string.IsNullOrEmpty);
 
     /// <summary>The project's slots that have no Target in this place yet (+ Add Target: at most one per slot).</summary>
     public static IReadOnlyList<RenderTargetSlot> FreeSlots(IEnumerable<string?> slotsInUse)
@@ -192,9 +198,9 @@ public static class RenderTargets
             ?? throw new InvalidDataException("The render target definitions are empty.");
         var cards = (file.Targets ?? []).Select(card => new RenderTargetCardDefinition(card.Kind ?? "", card.Name ?? "",
             card.DisplayNameKey, card.Removable, card.PicksSlot)).ToArray();
-        if (cards.Length != 2 || cards[0].Kind != Framebuffer || cards[0].Removable || cards[0].PicksSlot ||
+        if (cards.Length != 2 || cards[0].Kind != Framebuffer || cards[0].PicksSlot ||
             cards[1].Kind != RenderTexture || !cards[1].PicksSlot || cards.Any(card => string.IsNullOrWhiteSpace(card.Name)))
-            throw new InvalidDataException("The render target definitions need a fixed Framebuffer card and a Render Texture card that picks a slot.");
+            throw new InvalidDataException("The render target definitions need a Framebuffer card and a Render Texture card that picks a slot.");
         var definitions = new DefinitionFile(cards, file.Consumers ?? [], []);
         _definitions = definitions;
         var slots = file.DefaultSlots ?? [];

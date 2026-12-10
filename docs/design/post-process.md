@@ -49,14 +49,19 @@ Every parameter is a delta from neutral, so "nothing" is all zeros and weights s
 
 ```
 CPU Particle / GPU Particle / Direct Draw
- ├ Target: Framebuffer          (always present, cannot be removed; the default)
+ ├ Target: Framebuffer          (the default target of a new node)
  │   └ Sprite / Model / Metaball / Ribbon renderers
  └ Target: Render Texture "Distortion"
      └ Sprite / Model / Ribbon renderers (unchanged cards)
 ```
 
-- Every renderer card sits under exactly one Target. Existing renderers sit under **Framebuffer**; prerelease
-  packages are rewritten to that shape (no old-format reader, version policy).
+- Every renderer card sits under exactly one Target. A new CPU Particle, GPU Particle or Direct Draw starts with a
+  Framebuffer target (the default behaviour); existing renderers sit under **Framebuffer**; prerelease packages are
+  rewritten to that shape (no old-format reader, version policy).
+- The Framebuffer target is not mandatory: it can be removed like any other Target (a shock-wave particle with only
+  a Distortion target, for example). + Add Target offers Framebuffer when the node has none; at most one Framebuffer
+  per node. A node with no targets or no renderers draws nothing, which is not an error (such a particle may exist
+  only to write Fields, for example).
 - **Render Texture** targets pick a slot by name from the project's slot list (§1.3). A node may hold several Render
   Texture targets, at most one per slot.
 - A renderer card is the same card under any Target: the Render Graph, the geometry and the material pin do not
@@ -199,8 +204,15 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
 - [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
   (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
-- [ ] R1 core: slot list in project settings, Target cards, `target` in packages, Procedural Material RGBA output
-  mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures.
+- [x] R1 core: slot list in project settings, Target cards, `target` in packages, Procedural Material RGBA output
+  mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures (2026-12-10).
+  As built: slots live in the active team project (`team-profiles.json`, `RenderTargetSlots`; defaults and the two
+  target-card definitions in `Assets/RenderTargets/RenderTargets.json`); a renderer's Target is its hidden
+  `renderTarget` string (`""` = Framebuffer, else a slot name), card eligibility is `rendererCards.<place>.targets`
+  in node JSON; each scope's render configuration lists `renderTargetSlots`; the RGBA mapping is lowered to pixel
+  operation 46 (Output Channels) and the ring is operation 47 (Distortion Ring, `LiberaDistortionRing`). Engines get
+  slot names from packages only: shipping the full slot list to engine plugins is R2. `--render-targets`,
+  `--render-target-fixtures`.
 - [ ] R2 Unreal: slot registration API, Render Texture draws for sprites (CPU / GPU / Direct), the consumer pass.
 - [ ] R3 Godot and Unity: the same.
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
