@@ -187,6 +187,11 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   runtime, unbound = skipped; material RGBA is the written value; post-process materials consume slots.
 - [x] Distortion = slot `Distortion` (RG signed, Add) + `builtin:distortion-ring` + `builtin:distortion-composite`.
 
+- [ ] **Open (before RC): when a slot is cleared.** Today `clear` is a value written at the start of each view.
+  Persistent slots would allow accumulation effects (afterimages of one particle system, layered motion blur), so
+  candidates are a clear mode such as Every Frame / Fade (frame-rate independent decay) / Keep, a reset API for camera
+  cuts and resizes, and whether a slot may be read while drawn (two textures). Undecided; R2/R3 implement Every Frame.
+
 ## 5. Later (implementation)
 
 - [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
