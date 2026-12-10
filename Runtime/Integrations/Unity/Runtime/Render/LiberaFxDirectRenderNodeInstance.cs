@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    internal sealed class LiberaFxDirectRenderNodeInstance : IDisposable
+    internal sealed class LiberaFxDirectRenderNodeInstance : ILiberaFxDrawInspection, IDisposable
     {
         private readonly LiberaFxPreparedRenderNode definition;
         private readonly Transform parent;
@@ -55,12 +55,12 @@ namespace LiberaFx.Unity
             }
         }
 
-        internal Matrix4x4 worldMatrix { get; private set; }
-        internal Vector3 LocalPosition => localPosition;
-        internal Vector3 LocalScale => localScale;
-        internal Quaternion LocalRotation => localRotation;
-        internal IReadOnlyList<LiberaFxRenderSubmission> Submissions => submissions;
-        internal string nodeId => definition.nodeId;
+        public Matrix4x4 worldMatrix { get; private set; }
+        public Vector3 LocalPosition => localPosition;
+        public Vector3 LocalScale => localScale;
+        public Quaternion LocalRotation => localRotation;
+        public IReadOnlyList<LiberaFxRenderSubmission> Submissions => submissions;
+        public string nodeId => definition.nodeId;
 
         internal static LiberaFxDirectRenderNodeInstance Create(Transform parent,
             LiberaFxPreparedRenderNode prepared, LiberaFxRenderStatisticsCounter statistics,

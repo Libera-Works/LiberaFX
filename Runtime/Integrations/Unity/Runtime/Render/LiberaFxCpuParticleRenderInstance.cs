@@ -54,6 +54,8 @@ namespace LiberaFx.Unity
         internal Material Material => metaballRenderer?.Material ?? spriteMaterial?.material;
         // A CPU Metaball Renderer's surface (null for sprites and models).
         internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
+        // A CPU Model Renderer (null for sprites and metaballs).
+        internal LiberaFxCpuModelRenderer Model => modelRenderer;
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
 
         public static LiberaFxCpuParticleRenderInstance Create(

@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // A Direct Draw model card may draw a Procedural Model instead of the model asset (with the card's Engine
     // Material, or else the procedural shader and its Procedural Material), and binds generated textures
     // (Fluid 2D outputs) to its Engine Material.
-    internal sealed class LiberaFxCpuModelRenderer : IDisposable
+    internal sealed class LiberaFxCpuModelRenderer : ILiberaFxDrawInspection, IDisposable
     {
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly LiberaFxPreparedRenderNode model;
@@ -88,6 +88,26 @@ namespace LiberaFx.Unity
 
         internal int ActiveParticles { get; private set; }
 
+        // Inspection (ILiberaFxDrawInspection): the first live particle's transform and every live submission.
+        private Matrix4x4 firstLocal = Matrix4x4.identity;
+        private readonly List<LiberaFxRenderSubmission> liveSubmissions = new List<LiberaFxRenderSubmission>();
+        public string nodeId => definition.nodeId;
+        public Matrix4x4 worldMatrix { get; private set; } = Matrix4x4.identity;
+        public Vector3 LocalPosition => firstLocal.GetColumn(3);
+        public Vector3 LocalScale => new Vector3(firstLocal.GetColumn(0).magnitude, firstLocal.GetColumn(1).magnitude,
+            firstLocal.GetColumn(2).magnitude);
+        public Quaternion LocalRotation
+        {
+            get
+            {
+                var scale = LocalScale;
+                var forward = scale.z > 0 ? (Vector3)firstLocal.GetColumn(2) / scale.z : Vector3.forward;
+                var up = scale.y > 0 ? (Vector3)firstLocal.GetColumn(1) / scale.y : Vector3.up;
+                return Quaternion.LookRotation(forward, up);
+            }
+        }
+        public IReadOnlyList<LiberaFxRenderSubmission> Submissions => liveSubmissions;
+
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
@@ -127,6 +147,7 @@ namespace LiberaFx.Unity
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
             ReadDrivenInputs(host, containerId, instanceId);
+            liveSubmissions.Clear();
             var stride = renderGraph.Stride;
             for (var index = 0; index < total; ++index)
             {
@@ -137,6 +158,11 @@ namespace LiberaFx.Unity
                 var local = new Matrix4x4(Vector3At(row + xSlot) * scale.x, Vector3At(row + ySlot) * scale.y,
                     Vector3At(row + zSlot) * scale.z, Vector3At(row + positionSlot));
                 local.m33 = 1;
+                if (index == 0)
+                {
+                    firstLocal = local;
+                    worldMatrix = effectToWorld * local * pivot;
+                }
                 var customData = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
                     ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
                 var submissions = Acquire(index);
@@ -148,6 +174,7 @@ namespace LiberaFx.Unity
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * pivot);
                     submissions[slot].enabled = true;
+                    liveSubmissions.Add(submissions[slot]);
                 }
             }
             for (var index = total; index < pool.Count; ++index)
@@ -245,6 +272,7 @@ namespace LiberaFx.Unity
             foreach (var submissions in pool)
                 foreach (var submission in submissions) submission.Dispose();
             pool.Clear();
+            liveSubmissions.Clear();
             renderGraph?.Dispose();
             if (ownedMaterial)
             {

@@ -59,7 +59,9 @@ namespace LiberaFx.Unity
         private double gpuEmissionSeconds;
         private bool gpuEmissionOpen = true;
         private bool disposed;
-        internal IReadOnlyList<LiberaFxDirectRenderNodeInstance> DrawNodes => renderNodes;
+        // Model draws: direct render nodes, then CPU Model Renderers (Direct Draw model cards among them).
+        internal IEnumerable<ILiberaFxDrawInspection> DrawNodes => renderNodes.Cast<ILiberaFxDrawInspection>()
+            .Concat(cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => renderer.Model));
 
         private LiberaFxRenderScope(Transform owner, bool isRoot, byte[] id, ulong instance, double time,
             LiberaFxRenderStatisticsCounter statistics)
@@ -465,6 +467,15 @@ namespace LiberaFx.Unity
                 if (node.nodeId == nodeId)
                 {
                     matrix = node.worldMatrix;
+                    return true;
+                }
+            }
+            // A CPU model draw (a Direct Draw model card): its first live particle.
+            foreach (var renderer in cpuParticleRenderers)
+            {
+                if (renderer.Model != null && renderer.Model.nodeId == nodeId && renderer.Model.ActiveParticles > 0)
+                {
+                    matrix = renderer.Model.worldMatrix;
                     return true;
                 }
             }

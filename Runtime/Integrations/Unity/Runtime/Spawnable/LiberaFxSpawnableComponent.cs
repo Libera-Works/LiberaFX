@@ -177,7 +177,19 @@ namespace LiberaFx.Unity
             return false;
         }
         public LiberaFxRenderStatistics RenderStatistics => renderStatistics.value;
-        internal IEnumerable<LiberaFxDirectRenderNodeInstance> InspectDrawNodes()
+        // Whether the root (instance 0) or a child instance currently has a render scope. Scopes own no
+        // scene object unless they run GPU work, so this is the way to observe one.
+        internal bool HasRenderScope(ulong instanceId)
+        {
+            if (instanceId == 0) return rootRenderScope != null;
+            foreach (var scope in instanceScopes.Values)
+            {
+                if (scope.ScopeInstanceId == instanceId) return true;
+            }
+            return false;
+        }
+
+        internal IEnumerable<ILiberaFxDrawInspection> InspectDrawNodes()
         {
             if (rootRenderScope != null)
             {
