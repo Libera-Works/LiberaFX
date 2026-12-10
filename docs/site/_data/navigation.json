@@ -24,11 +24,6 @@
           "path": "first-fountain.html",
           "en": "Make a fountain",
           "ja": "最初の噴水を作る"
-        },
-        {
-          "path": "afterimage-gate.html",
-          "en": "Read Afterimage Gate",
-          "ja": "残像サンプルを読む"
         }
       ]
     },
@@ -40,6 +35,11 @@
           "path": "authoring.html",
           "en": "Graph fundamentals",
           "ja": "グラフ制作の基本"
+        },
+        {
+          "path": "afterimage-gate.html",
+          "en": "Afterimage Gate sample",
+          "ja": "残像サンプル"
         },
         {
           "path": "signals-and-lifecycle.html",
