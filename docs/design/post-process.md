@@ -195,6 +195,10 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   view), **In Use** (kept while any effect writes the slot; when none does, Libera clears it and stops its consumer,
   so a finished effect leaves no stale image), **For Runtime** (Libera never clears; the game decides, e.g. marks that
   outlive effects, so no reset API is needed). Still open: Fade as a mode or as an In Use option; read while drawn.
+  Fade and colour: decaying RGB under a straight-alpha composite darkens the image (fades to black). Either store
+  premultiplied colour and decay all channels by the same factor (composite `scene × (1 − a) + rgb`; recommended,
+  also right for distortion offsets and for overlapping draws), or store straight colour and decay alpha only. So a
+  slot would name the channels Fade multiplies (default all).
 
 ## 5. Later (implementation)
 
