@@ -351,7 +351,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.
     FLiberaGpuRenderView RenderView(const FMatrix& inverseView, const FVector& origin, float time,
-        const FLiberaGpuFlowStep& step) const;
+        const FLiberaGpuFlowStep& step, const FVector4d& hostProjection) const;
     TMap<FString, TRefCountPtr<FRDGPooledBuffer>> SpriteBuffers;
     FRDGBufferRef SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step);
     TArray<TRefCountPtr<FRDGPooledBuffer>> Programs;

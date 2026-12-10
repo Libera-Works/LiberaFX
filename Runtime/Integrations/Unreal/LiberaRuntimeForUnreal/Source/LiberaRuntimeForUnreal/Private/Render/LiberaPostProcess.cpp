@@ -49,17 +49,18 @@ void ULiberaPostProcessSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
-bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const FRotator& Rotation, double FovY, double Aspect,
+bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection,
     float OutBlock[16]) const
 {
     const auto axes = FRotationMatrix(Rotation);
     const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
     const double camera[16]{right.X, up.X, forward.X, Location.X, right.Y, up.Y, forward.Y, Location.Y,
         right.Z, up.Z, forward.Z, Location.Z, 0, 0, 0, 1};
+    const double projection[4]{Projection.X, Projection.Y, Projection.Z, Projection.W};
     TArray<Entry> entries;
     const auto* world = GetWorld();
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
-        if (it->GetWorld() == world && it->IsRegistered()) it->CollectPostProcess(camera, FovY, Aspect, entries);
+        if (it->GetWorld() == world && it->IsRegistered()) it->CollectPostProcess(camera, projection, entries);
     auto active = std::uint32_t{};
     const auto block = merge(entries.GetData(), static_cast<std::size_t>(entries.Num()), active);
     FMemory::Memcpy(OutBlock, block.data(), sizeof(float) * 16);

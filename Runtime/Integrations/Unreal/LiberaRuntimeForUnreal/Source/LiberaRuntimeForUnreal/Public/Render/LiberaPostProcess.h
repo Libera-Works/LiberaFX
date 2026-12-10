@@ -25,9 +25,10 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-    /** The merged block for one camera (Unreal location, rotation, vertical FOV radians, aspect); false when no
-        Screen takes part. */
-    bool MergeForCamera(const FVector& Location, const FRotator& Rotation, double FovY, double Aspect, float OutBlock[16]) const;
+    /** The merged block for one camera (Unreal location, rotation and host projection: mode 0 perspective /
+        1 orthographic, vertical FOV radians or orthographic height, aspect, near; LiberaCameraProjection.h, #124);
+        false when no Screen takes part. */
+    bool MergeForCamera(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection, float OutBlock[16]) const;
 
 private:
     TSharedPtr<FLiberaPostProcessViewExtension, ESPMode::ThreadSafe> Extension;

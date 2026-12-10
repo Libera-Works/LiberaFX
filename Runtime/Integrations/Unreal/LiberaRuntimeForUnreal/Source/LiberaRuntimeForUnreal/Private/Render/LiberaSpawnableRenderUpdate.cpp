@@ -122,29 +122,21 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         for (auto planeIndex = 0; planeIndex < instance->Ribbons.Num(); ++planeIndex)
         {
             auto& plane = instance->Ribbons[planeIndex];
-            auto cameraPosition = FVector::ZeroVector;
             // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
             // effect basis maps it to host world, without the owner actor's transform.
             const auto transform = FTransform(Owner.EffectToHostMatrix());
-            auto* overrideCamera = Owner.EffectCameraOverride.Get();
-            auto* world = Owner.GetWorld();
-            auto* controller = world ? world->GetFirstPlayerController() : nullptr;
-            auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr;
-            if (IsValid(overrideCamera))
+            // The effect's camera override, the player camera or the editor viewport, with its projection (#124).
+            auto ribbonCamera = FLiberaRibbonCamera{};
+            auto cameraRotation = FQuat::Identity;
+            auto hostProjection = LiberaDefaultHostProjection();
+            if (ReadRenderCamera(ribbonCamera.Location, cameraRotation, hostProjection))
             {
-                cameraPosition = overrideCamera->GetComponentLocation();
+                ribbonCamera.Forward = cameraRotation.GetForwardVector();
+                const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
+                if (liberafx::renderProjectionFromHost(Owner.EffectCoordinateBasis(), lens, ribbonCamera.Projection) !=
+                    liberafx::Result::Ok)
+                    return Fail(TEXT("Invalid ribbon camera projection."));
             }
-            else if (IsValid(camera))
-            {
-                cameraPosition = camera->GetCameraLocation();
-            }
-#if WITH_EDITOR
-            else if (GCurrentLevelEditingViewportClient &&
-                (!world || world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview))
-            {
-                cameraPosition = GCurrentLevelEditingViewportClient->GetViewLocation();
-            }
-#endif
             else if (instance->Definition->Ribbons[planeIndex].Definition.native.options.facing == 1)
             {
                 return Fail(TEXT("Ribbon rendering requires a current effect or player camera."));
@@ -162,7 +154,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     plane->SetTexture(procTexture, FName(TEXT("Texture")));
                 }
             }
-            if (!plane->Update(time - instance->Started, transform, cameraPosition,
+            if (!plane->Update(time - instance->Started, transform, ribbonCamera,
                 [this, &instance](const uint8* source, double* output, uint8& width) -> LiberaResult
                 {
                     auto id = std::array<uint8, 16>{};

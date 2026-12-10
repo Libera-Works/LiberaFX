@@ -3,6 +3,7 @@
 // LiberaSpawnableComponentControl.cpp, LiberaSpawnableComponentInspection.cpp.
 #pragma once
 #include "LiberaSpawnableComponent.h"
+#include "Render/LiberaCameraProjection.h"
 #include <string>
 #include "LiberaProceduralMaterial.h"
 #include "Materials/MaterialInterface.h"
@@ -82,7 +83,8 @@ inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponen
     Sample.Transform = FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation());
     Sample.bValid = true;
     Sample.bOrthographic = Camera->ProjectionMode == ECameraProjectionMode::Orthographic;
-    Sample.Fov = FMath::DegreesToRadians(static_cast<double>(Camera->FieldOfView));
+    // Unreal's field of view is horizontal; the Projection is vertical (#124).
+    Sample.Fov = LiberaHostProjection(false, Camera->FieldOfView, 0, Camera->AspectRatio, 0).Y;
     Sample.Aspect = Camera->AspectRatio;
     Sample.OrthoHeight = Camera->AspectRatio > 0 ? Camera->OrthoWidth / Camera->AspectRatio : Camera->OrthoWidth;
     Sample.Near = Sample.bOrthographic ? Camera->OrthoNearClipPlane : GNearClippingPlane;
@@ -117,7 +119,7 @@ inline FLiberaCameraViewSample SampleLiberaGameView(const ULiberaSpawnableCompon
     Sample.Transform = FTransform(manager->GetCameraRotation(), manager->GetCameraLocation());
     Sample.bValid = true;
     Sample.bOrthographic = pov.ProjectionMode == ECameraProjectionMode::Orthographic;
-    Sample.Fov = FMath::DegreesToRadians(static_cast<double>(manager->GetFOVAngle()));
+    Sample.Fov = LiberaHostProjection(false, manager->GetFOVAngle(), 0, pov.AspectRatio, 0).Y;
     Sample.Aspect = pov.AspectRatio;
     Sample.OrthoHeight = pov.AspectRatio > 0 ? pov.OrthoWidth / pov.AspectRatio : pov.OrthoWidth;
     Sample.Near = Sample.bOrthographic ? pov.OrthoNearClipPlane : GNearClippingPlane;

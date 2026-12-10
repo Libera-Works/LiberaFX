@@ -3,6 +3,7 @@
 // its color goes to per-instance custom data 0-3.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
+#include "Render/LiberaCameraProjection.h"
 
 namespace
 {
@@ -258,6 +259,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return Fail(TEXT("Invalid CPU model Draw Matrix."));
     // The Render View: the player camera when there is one.
     auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto projection = std::array<double, 4>{liberafx::defaultRenderProjection[0], liberafx::defaultRenderProjection[1],
+        liberafx::defaultRenderProjection[2], liberafx::defaultRenderProjection[3]};
     auto* world = Owner.GetWorld();
     auto* controller = world ? world->GetFirstPlayerController() : nullptr;
     if (auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr)
@@ -269,8 +272,16 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
             right.Z, up.Z, forward.Z, location.Z, 0, 0, 0, 1};
         if (liberafx::renderViewFromHost(basis, host, view.data()) != liberafx::Result::Ok)
             return Fail(TEXT("Invalid CPU model Render View."));
+        // #124: the player camera's projection.
+        const auto& pov = camera->GetCameraCacheView();
+        const auto orthographic = pov.ProjectionMode == ECameraProjectionMode::Orthographic;
+        const auto hostProjection = LiberaHostProjection(orthographic, camera->GetFOVAngle(), pov.OrthoWidth, pov.AspectRatio,
+            orthographic ? pov.OrthoNearClipPlane : GNearClippingPlane);
+        const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
+        if (liberafx::renderProjectionFromHost(basis, lens, projection.data()) != liberafx::Result::Ok)
+            return Fail(TEXT("Invalid CPU model Render View projection."));
     }
-    if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU model Render View."));
+    if (evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU model Render View."));
     if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());

@@ -5,6 +5,7 @@
 #include "Render/LiberaPostProcess.h"
 #include "Render/LiberaPostProcessViewBlocks.h"
 #include "SceneView.h"
+#include "Render/LiberaCameraProjection.h"
 
 #include "liberafx/LbPostProcess.h"
 
@@ -23,13 +24,13 @@ bool FLiberaPostProcessViewExtension::MergeView(const FSceneView& View, float Bl
     FMemory::Memcpy(Block, neutral.data(), sizeof(float) * 16);
     const auto* owner = Owner.Get();
     const auto& projection = View.ViewMatrices.GetProjectionMatrix();
-    if (!owner || !View.IsPerspectiveProjection() || projection.M[1][1] <= 0 || projection.M[0][0] <= 0)
+    if (!owner || projection.M[1][1] <= 0 || projection.M[0][0] <= 0)
     {
         return false;
     }
-    const auto fovY = 2.0 * FMath::Atan(1.0 / projection.M[1][1]);
-    const auto aspect = projection.M[1][1] / projection.M[0][0];
-    return owner->MergeForCamera(View.ViewLocation, View.ViewRotation, fovY, aspect, Block);
+    // #124: perspective and orthographic views (screen falloff and blur centre by the orthographic height).
+    return owner->MergeForCamera(View.ViewLocation, View.ViewRotation,
+        LiberaHostProjection(projection, View.NearClippingDistance), Block);
 }
 
 void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& View)

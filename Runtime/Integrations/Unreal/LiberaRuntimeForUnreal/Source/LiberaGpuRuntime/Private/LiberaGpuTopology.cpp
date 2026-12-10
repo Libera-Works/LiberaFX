@@ -175,7 +175,10 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     const auto translation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
     const auto camera = FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation());
     parameters->VS.LiberaGpuTopologyDrawPreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
-    parameters->VS.LiberaGpuTopologyDrawCamera = FVector4f(camera.X, camera.Y, camera.Z, 1);
+    // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
+    const auto back = -FVector3f(view.ViewMatrices.GetInvViewMatrix().GetUnitAxis(EAxis::Z));
+    parameters->VS.LiberaGpuTopologyDrawCamera = view.IsPerspectiveProjection() ? FVector4f(camera.X, camera.Y, camera.Z, 1)
+        : FVector4f(back.X, back.Y, back.Z, 0);
     parameters->VS.LiberaGpuTopologyDrawUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);
     parameters->VS.LiberaGpuTopologyDrawFacing = draw.bCameraFacing && !draw.bCrossRibbon ? 1u : 0u;
     parameters->VS.LiberaGpuTopologyDrawPlanes = draw.Planes();

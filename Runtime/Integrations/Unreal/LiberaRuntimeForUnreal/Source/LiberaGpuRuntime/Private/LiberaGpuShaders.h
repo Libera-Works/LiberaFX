@@ -5,6 +5,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbRenderGraph.h"
+#include "Render/LiberaCameraProjection.h"
 #include "LiberaGpuDeferredRetirement.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaFluidOutputTexture.h"
@@ -376,6 +377,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER(float, LiberaGpuRenderSizeScale)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuRenderRows, [8])
         SHADER_PARAMETER(uint32, LiberaGpuRenderQualityTier)
+        SHADER_PARAMETER(FVector4f, LiberaGpuRenderViewProjection)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -396,7 +398,15 @@ struct FLiberaGpuRenderView
     float Time = 0;
     // #109: the render-graph QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
+    // #124: the Render View's projection in effect space (mode, vertical FOV or orthographic height in metres, aspect,
+    // near in metres); liberafx::defaultRenderProjection until a camera sets it.
+    FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);
 };
+
+/// #124: a host projection (Unreal units, LiberaCameraProjection.h) in effect space. Without a basis, lengths are
+/// divided by unitsPerMetre.
+FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liberafx::CoordinateBasis* basis,
+    float unitsPerMetre);
 
 /// Host camera (Unreal view) to the Render View matrix in effect space: columns Right, Up, Forward, Position.
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,

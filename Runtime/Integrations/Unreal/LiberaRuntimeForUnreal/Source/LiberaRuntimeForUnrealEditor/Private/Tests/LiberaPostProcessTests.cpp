@@ -77,8 +77,10 @@ bool FLiberaPostProcessTest::RunTest(const FString &)
     auto *subsystem = world->GetSubsystem<ULiberaPostProcessSubsystem>();
     if (!TestNotNull(TEXT("Post Process subsystem"), subsystem)) return false;
     float block[16];
+    // 90 degrees vertical, 16:9, 10 cm near (#124 host projection).
+    const auto perspective = FVector4d(0, FMath::DegreesToRadians(90.0), 16.0 / 9.0, 10);
     if (!TestTrue(TEXT("The Screens take part"), subsystem->MergeForCamera(FVector::ZeroVector, FRotator::ZeroRotator,
-            FMath::DegreesToRadians(90.0), 16.0 / 9.0, block)))
+            perspective, block)))
         return false;
     AddInfo(FString::Printf(TEXT("Post Process exposure %f vignette %f flash %f blur %f,%f (time %f)"), block[0], block[6], block[8],
         block[12], block[13], effect->TimeSeconds));
@@ -87,7 +89,7 @@ bool FLiberaPostProcessTest::RunTest(const FString &)
     TestTrue(TEXT("Flash follows time at weight .5"), FMath::IsNearlyEqual(block[8], static_cast<float>(effect->TimeSeconds) * .5f, 2e-2f));
     TestTrue(TEXT("Blur centre on the effect"), FMath::IsNearlyEqual(block[12], .5f, 1e-3f) && FMath::IsNearlyEqual(block[13], .5f, 1e-3f));
     TestFalse(TEXT("Facing away, the flash fades off screen"), subsystem->MergeForCamera(FVector::ZeroVector, FRotator(0, 180, 0),
-        FMath::DegreesToRadians(90.0), 16.0 / 9.0, block) && block[0] > 1e-3f);
+        perspective, block) && block[0] > 1e-3f);
     effect->Stop();
     return !HasAnyErrors();
 }

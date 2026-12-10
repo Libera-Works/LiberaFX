@@ -107,6 +107,18 @@ FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& 
     return matrix;
 }
 
+FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liberafx::CoordinateBasis* basis,
+    float unitsPerMetre)
+{
+    const double host[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
+    double effect[4]{};
+    auto fallback = liberafx::CoordinateBasis{};
+    fallback.unitsPerMetre = unitsPerMetre > 0 ? unitsPerMetre : 1;
+    if (liberafx::renderProjectionFromHost(basis ? *basis : fallback, host, effect) != liberafx::Result::Ok)
+        FMemory::Memcpy(effect, liberafx::defaultRenderProjection, sizeof(effect));
+    return FVector4f(float(effect[0]), float(effect[1]), float(effect[2]), float(effect[3]));
+}
+
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep()
 {
     static const FLiberaGpuFlowStep step = []
@@ -214,6 +226,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     evaluate->LiberaGpuRenderTime = render.Time;
     evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
     evaluate->LiberaGpuRenderQualityTier = render.QualityTier;
+    evaluate->LiberaGpuRenderViewProjection = render.Projection;
     for (auto row = 0; row < 4; ++row)
     {
         evaluate->LiberaGpuRenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);

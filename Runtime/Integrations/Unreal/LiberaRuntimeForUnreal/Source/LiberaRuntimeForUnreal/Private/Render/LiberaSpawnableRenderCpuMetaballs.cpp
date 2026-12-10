@@ -236,19 +236,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         return Fail(TEXT("Invalid CPU metaball Draw Matrix."));
 
     // The Render View: the effect's camera override, the player camera or the editor viewport.
-    auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    auto location = FVector::ZeroVector;
-    auto rotation = FQuat::Identity;
-    if (ReadRenderCamera(location, rotation))
-    {
-        const auto axes = FRotationMatrix(rotation.Rotator());
-        const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
-        const double host[16]{right.X, up.X, forward.X, location.X, right.Y, up.Y, forward.Y, location.Y,
-            right.Z, up.Z, forward.Z, location.Z, 0, 0, 0, 1};
-        if (liberafx::renderViewFromHost(basis, host, view.data()) != liberafx::Result::Ok)
-            return Fail(TEXT("Invalid CPU metaball Render View."));
-    }
-    if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU metaball Render View."));
+    auto view = std::array<double, 16>{};
+    auto projection = std::array<double, 4>{};
+    if (!ReadRenderGraphView(view.data(), projection.data()) ||
+        evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
+        return Fail(TEXT("Invalid CPU metaball Render View."));
     if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU metaball quality tier."));
 
     const auto& program = evaluator.program();

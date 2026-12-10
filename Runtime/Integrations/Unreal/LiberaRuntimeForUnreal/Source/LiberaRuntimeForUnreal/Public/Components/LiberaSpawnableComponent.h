@@ -289,9 +289,9 @@ public:
 
     bool SharedFrameIsCurrent(liberafx::SpawnableHost* host, uint64 generation) const;
     void CompleteSharedFrame(liberafx::SpawnableHost* host, uint64 generation, double delta, uint8 result, int32 batchSize = 1);
-    /** #112: appends this effect's Post Process Screens as seen by one camera (Unreal camera-to-world: local X
-        forward, Y right, Z up; vertical field of view in radians; width / height). False when nothing plays. */
-    bool CollectPostProcess(const double CameraToWorld[16], double FovY, double Aspect,
+    /** #112: appends this effect's Post Process Screens as seen by one camera (Unreal world, columns Right, Up,
+        Forward, Position; Projection: the host projection of LiberaCameraProjection.h, #124). False when nothing plays. */
+    bool CollectPostProcess(const double CameraToWorld[16], const double Projection[4],
         TArray<liberafx::post_process::Entry>& Out) const;
     /** Broadcast after a shared simulation frame for this component completes (game thread). */
     FSimpleMulticastDelegate OnSharedFrameCompleted;

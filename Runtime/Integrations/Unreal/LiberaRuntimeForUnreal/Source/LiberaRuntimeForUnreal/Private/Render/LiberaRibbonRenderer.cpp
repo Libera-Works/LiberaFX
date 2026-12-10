@@ -485,11 +485,11 @@ uint64 FLiberaRibbonRenderer::GetSubmittedBytes() const
 }
 
 bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform,
-    const FVector& cameraWorld, const FLiberaRibbonRead& read,
+    const FLiberaRibbonCamera& view, const FLiberaRibbonRead& read,
     FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles)
 {
     check(IsInGameThread());
-    if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || cameraWorld.ContainsNaN())
+    if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || view.Location.ContainsNaN() || view.Forward.ContainsNaN())
     {
         error = TEXT("Ribbon has no native primitive, source reader or finite camera.");
         return false;
@@ -502,7 +502,16 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         error = TEXT("Ribbon camera transform is singular.");
         return false;
     }
-    const auto camera = worldTransform.InverseTransformPosition(cameraWorld);
+    // The camera in the ribbon's space; an orthographic camera faces strips along back (-Forward, #124).
+    const auto local = worldTransform.InverseTransformPosition(view.Location);
+    const auto back = worldTransform.InverseTransformVector(-view.Forward).GetSafeNormal();
+    auto camera = liberafx::ribbon_adapter::Camera{};
+    camera.position[0] = float(local.X); camera.position[1] = float(local.Y); camera.position[2] = float(local.Z);
+    if (!back.IsNearlyZero())
+    {
+        camera.back[0] = float(back.X); camera.back[1] = float(back.Y); camera.back[2] = float(back.Z);
+    }
+    FMemory::Memcpy(camera.projection, view.Projection, sizeof(camera.projection));
     const auto reader = [&read](const liberafx::ribbon_adapter::Id& id, double* values,
         std::uint8_t& width) -> LiberaResult { return read(id.data(), values, width); };
     const auto particleReader = definition_.native.particles && readParticles
@@ -513,8 +522,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     auto quality = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
     geometry_.setQuality(quality);
-    const auto result = geometry_.update(definition_.native, history, reader, time,
-        static_cast<float>(camera.X), static_cast<float>(camera.Y), static_cast<float>(camera.Z), particleReader);
+    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader);
     if (result != LIBERA_OK)
     {
         error = FString::Printf(TEXT("Ribbon native evaluation failed: %d."), result);

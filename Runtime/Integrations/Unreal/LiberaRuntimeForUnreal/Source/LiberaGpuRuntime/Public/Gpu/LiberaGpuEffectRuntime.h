@@ -136,10 +136,11 @@ public:
     /// Queues the GPU Scene write of a model or sprite step's instances into its ISM primitive (already
     /// in the scene, with GetStepInstanceCount() instances and 4 custom data floats, 20 for a sprite:
     /// colour, then the system channels 4-19): its Render Graph is
-    /// evaluated for this camera (host world) and every particle slot becomes one instance; dead
-    /// slots are hidden. Call once per frame on the game thread, after the frame's simulation.
+    /// evaluated for this camera (host world; cameraProjection in Unreal units, LiberaCameraProjection.h) and every
+    /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
+    /// frame's simulation.
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
     /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.
@@ -152,7 +153,8 @@ public:
     /// Shader SDK metaball kernels and the vertex factory buffers plus indirect arguments the surface
     /// draws. Call once per frame on the game thread, after the frame's simulation.
     bool WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
-        const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time);
+        const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
+        float time);
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
 
     void LoadSoftEffect();

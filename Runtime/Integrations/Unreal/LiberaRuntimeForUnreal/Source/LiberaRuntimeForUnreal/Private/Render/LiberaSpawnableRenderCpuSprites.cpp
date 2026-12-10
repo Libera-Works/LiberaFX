@@ -7,6 +7,9 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
 #include "liberafx/LbCoordinateBasis.h"
+#include "Render/LiberaCameraProjection.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/GameViewportClient.h"
 
 namespace
 {
@@ -27,12 +30,16 @@ float Random01(std::uint64_t id)
 }
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQuat& rotation) const
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection) const
 {
+    projection = LiberaDefaultHostProjection();
     if (auto* overrideCamera = Owner.EffectCameraOverride.Get(); IsValid(overrideCamera))
     {
         location = overrideCamera->GetComponentLocation();
         rotation = overrideCamera->GetComponentQuat();
+        const auto orthographic = overrideCamera->ProjectionMode == ECameraProjectionMode::Orthographic;
+        projection = LiberaHostProjection(orthographic, overrideCamera->FieldOfView, overrideCamera->OrthoWidth,
+            overrideCamera->AspectRatio, orthographic ? overrideCamera->OrthoNearClipPlane : GNearClippingPlane);
         return true;
     }
     auto* world = Owner.GetWorld();
@@ -41,18 +48,51 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQu
     {
         location = camera->GetCameraLocation();
         rotation = camera->GetCameraRotation().Quaternion();
+        // The drawn aspect is the game viewport's unless the camera constrains it.
+        const auto& pov = camera->GetCameraCacheView();
+        auto aspect = double(pov.AspectRatio);
+        const auto* viewport = world->GetGameViewport() ? world->GetGameViewport()->Viewport : nullptr;
+        if (!pov.bConstrainAspectRatio && viewport && viewport->GetSizeXY().X > 0 && viewport->GetSizeXY().Y > 0)
+            aspect = double(viewport->GetSizeXY().X) / double(viewport->GetSizeXY().Y);
+        const auto orthographic = pov.ProjectionMode == ECameraProjectionMode::Orthographic;
+        projection = LiberaHostProjection(orthographic, camera->GetFOVAngle(), pov.OrthoWidth, aspect,
+            orthographic ? pov.OrthoNearClipPlane : GNearClippingPlane);
         return true;
     }
 #if WITH_EDITOR
-    if (GCurrentLevelEditingViewportClient &&
-        (!world || world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview))
+    if (auto* client = GCurrentLevelEditingViewportClient;
+        client && (!world || world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview))
     {
-        location = GCurrentLevelEditingViewportClient->GetViewLocation();
-        rotation = GCurrentLevelEditingViewportClient->GetViewRotation().Quaternion();
+        location = client->GetViewLocation();
+        rotation = client->GetViewRotation().Quaternion();
+        const auto size = client->Viewport ? client->Viewport->GetSizeXY() : FIntPoint(16, 9);
+        const auto aspect = size.X > 0 && size.Y > 0 ? double(size.X) / double(size.Y) : 16.0 / 9.0;
+        // Orthographic editor views (Top, Front, ...) keep the default: their rotation is not the drawn one.
+        if (client->IsPerspective())
+            projection = LiberaHostProjection(false, client->ViewFOV, 0, aspect, GNearClippingPlane);
         return true;
     }
 #endif
     return false;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], double projection[4]) const
+{
+    static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    FMemory::Memcpy(view, identity, sizeof(identity));
+    FMemory::Memcpy(projection, liberafx::defaultRenderProjection, sizeof(double) * 4);
+    auto location = FVector::ZeroVector;
+    auto rotation = FQuat::Identity;
+    auto hostProjection = LiberaDefaultHostProjection();
+    if (!ReadRenderCamera(location, rotation, hostProjection)) return true;
+    const auto basis = Owner.EffectCoordinateBasis();
+    const auto axes = FRotationMatrix(rotation.Rotator());
+    const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
+    const double host[16]{right.X, up.X, forward.X, location.X, right.Y, up.Y, forward.Y, location.Y,
+        right.Z, up.Z, forward.Z, location.Z, 0, 0, 0, 1};
+    const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
+    return liberafx::renderViewFromHost(basis, host, view) == liberafx::Result::Ok &&
+        liberafx::renderProjectionFromHost(basis, lens, projection) == liberafx::Result::Ok;
 }
 
 // A renderer's Engine Material (slot 0), its textures and parameter defaults, in the model draw format.
@@ -293,19 +333,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     auto& evaluator = *batch.ModelEvaluator;
     if (evaluator.setContext(context, static_cast<double>(system.DrawScale) * ownerScale / basis.unitsPerMetre) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Draw Matrix."));
-    auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    auto cameraLocation = FVector::ZeroVector;
-    auto cameraRotation = FQuat::Identity;
-    if (ReadRenderCamera(cameraLocation, cameraRotation))
-    {
-        const auto axes = FRotationMatrix(cameraRotation.Rotator());
-        const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
-        const double host[16]{right.X, up.X, forward.X, cameraLocation.X, right.Y, up.Y, forward.Y, cameraLocation.Y,
-            right.Z, up.Z, forward.Z, cameraLocation.Z, 0, 0, 0, 1};
-        if (liberafx::renderViewFromHost(basis, host, view.data()) != liberafx::Result::Ok)
-            return Fail(TEXT("Invalid CPU Sprite Render View."));
-    }
-    if (evaluator.setView(view.data()) != liberafx::Result::Ok) return Fail(TEXT("Invalid CPU Sprite Render View."));
+    auto view = std::array<double, 16>{};
+    auto projection = std::array<double, 4>{};
+    if (!ReadRenderGraphView(view.data(), projection.data()) ||
+        evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
+        return Fail(TEXT("Invalid CPU Sprite Render View."));
     if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());

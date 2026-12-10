@@ -391,7 +391,7 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!knownOp || !refs || type > 6 || (op != 18 && dst >= registers) ||
-            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 22)) ||
+            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 23)) ||
             (op == 18 && (aux + width > uint32(step.RenderStride))))
         {
             error = TEXT("GPU Render Graph packet contains an unsupported instruction.");

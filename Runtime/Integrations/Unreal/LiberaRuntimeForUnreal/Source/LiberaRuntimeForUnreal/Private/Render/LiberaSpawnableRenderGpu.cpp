@@ -829,7 +829,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     auto inverseView = FMatrix::Identity;
     auto origin = FVector::ZeroVector;
     auto rotation = FQuat::Identity;
-    if (ReadRenderCamera(origin, rotation))
+    auto projection = LiberaDefaultHostProjection();
+    if (ReadRenderCamera(origin, rotation, projection))
     {
         // Unreal view axes: X right, Y up, Z forward.
         const auto axes = FRotationMatrix(rotation.Rotator());
@@ -862,7 +863,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             {
                 auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);
                 if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
-                    runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin, time);
+                    runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin, projection, time);
                 continue;
             }
             if (!model.bSprite && instance->GpuModelMaterials.IsValidIndex(index) &&
@@ -872,7 +873,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             }
             if (auto* runtime = primitive ? GpuModelRuntime(*instance, model.GpuIndex) : nullptr)
                 runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
-                    model.FlowId, inverseView, origin, time);
+                    model.FlowId, inverseView, origin, projection, time);
         }
     }
 }

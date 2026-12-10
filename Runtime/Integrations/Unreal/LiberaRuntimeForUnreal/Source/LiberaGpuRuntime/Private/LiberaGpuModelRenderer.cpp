@@ -164,7 +164,8 @@ int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
 }
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
-    const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, float time)
+    const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
+    float time)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -173,7 +174,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     auto state = State.ToSharedRef();
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [state, flowId, cameraInverseView, cameraOrigin, time](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
+        [state, flowId, cameraInverseView, cameraOrigin, cameraProjection, time](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
     {
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
         const auto count = state->Capacity;
@@ -186,7 +187,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
-        const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step);
+        const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
         const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, featureLevel, *state->ProfileName);
         if (!outputs) return;
         const auto sprite = !step->bModel;

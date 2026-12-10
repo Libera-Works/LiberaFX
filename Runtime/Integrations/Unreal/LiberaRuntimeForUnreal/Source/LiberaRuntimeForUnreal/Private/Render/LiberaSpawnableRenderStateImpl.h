@@ -59,6 +59,7 @@
 #include "liberafx/LbRenderMath.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbRenderGraph.h"
+#include "Render/LiberaCameraProjection.h"
 #include "Transport/LiberaQualityContext.h"
 #include "liberafx/LbMetaballMesher.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
@@ -646,7 +647,11 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
-    bool ReadRenderCamera(FVector& location, FQuat& rotation) const;
+    // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
+    bool ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection) const;
+    // The camera as the Render Graph reads it: the effect-space view (columns Right, Up, Forward, Position) and
+    // projection; identity and the default projection without a camera. False when the conversion fails.
+    bool ReadRenderGraphView(double view[16], double projection[4]) const;
     bool SpawnGpuModels(FInstance& instance);
     void WriteGpuModels();
     // A model's Material pin inputs wired to graph values: this instance's source values, every frame.

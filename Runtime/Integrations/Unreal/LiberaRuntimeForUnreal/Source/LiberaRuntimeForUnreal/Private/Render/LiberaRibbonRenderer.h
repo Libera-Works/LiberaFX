@@ -16,6 +16,16 @@ class FJsonObject;
 
 using FLiberaRibbonHistoryScope = liberafx::ribbon_adapter::HistoryScope;
 using FLiberaRibbonRead = TFunction<LiberaResult(const uint8*, double*, uint8&)>;
+
+// The camera a ribbon is drawn for (#124): location and unit forward in host world, and the Render View projection in
+// effect space (liberafx::renderProjectionFromHost) that the ribbon's Render Graph reads.
+struct FLiberaRibbonCamera
+{
+    FVector Location = FVector::ZeroVector;
+    FVector Forward = FVector::ForwardVector;
+    double Projection[4]{liberafx::defaultRenderProjection[0], liberafx::defaultRenderProjection[1],
+        liberafx::defaultRenderProjection[2], liberafx::defaultRenderProjection[3]};
+};
 // Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
 using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
 
@@ -53,7 +63,8 @@ public:
 
     // Callback reads a root or a particular child VM; history is shared only
     // within that same root/child instance scope and reset on reuse/seek.
-    bool Update(double time, const FTransform& worldTransform, const FVector& cameraWorld,
+    // camera: the drawing camera in host world (#124: camera-facing strips turn along -Forward when orthographic).
+    bool Update(double time, const FTransform& worldTransform, const FLiberaRibbonCamera& camera,
         const FLiberaRibbonRead& read,
         FLiberaRibbonHistoryScope& history, FString& error,
         const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead());
