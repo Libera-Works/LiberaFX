@@ -103,7 +103,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                     return fail(error, "The GPU sprite renderer's procedural material disagrees with its binding");
                 continue;
             }
-            if (!resolveModel || resolveModel(config.modelPayload, config.modelMesh) != Result::Ok || config.modelMesh.is_null())
+            if (!resolveModel || resolveModel(config.modelPayload, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
         }
         return Result::Ok;
@@ -449,7 +449,12 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.multiMesh->set_use_colors(false);
             resourceOwner.multiMesh->set_use_custom_data(true);
             resourceOwner.multiMesh->set_instance_count(emitter.capacity);
-            resourceOwner.multiMesh->set_mesh(emitter.modelMesh);
+            const auto materials = prepareGpuModelInputMaterials(emitter);
+            if (materials != Result::Ok)
+            {
+                return fail(error, "Could not prepare the GPU model's driven material inputs", materials);
+            }
+            resourceOwner.multiMesh->set_mesh(emitter.modelInputMesh.is_valid() ? emitter.modelInputMesh : emitter.modelMesh);
             auto zero = godot::PackedFloat32Array{};
             zero.resize(static_cast<int64_t>(emitter.capacity) * 16);
             zero.fill(0.0f);
@@ -782,6 +787,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         emitter.emissionOpen = previous < endTime;
         emitter.emissionSeconds = emitter.emissionOpen ? std::max(0.0, std::min(elapsed, endTime) - previous) : 0.0;
         if (!emitter.emissionOpen) emitter.pendingBurst = 0;
+    }
+    for (auto& emitter : impl_->emitters)
+    {
+        const auto inputs = updateGpuModelInputs(emitter, host);
+        if (inputs != Result::Ok)
+        {
+            return fail(error, "Could not read a GPU model's material input source", inputs);
+        }
     }
     for (auto& emitter : impl_->emitters)
     {

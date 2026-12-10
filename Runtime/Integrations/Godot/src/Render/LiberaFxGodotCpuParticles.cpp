@@ -168,6 +168,14 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), drawTransform * kMirror);
         renderable.drawWorld = drawTransform;
         renderable.hasDrawWorld = !draw.drawRows.empty();
+        if (draw.model && draw.proceduralModel.empty())
+        {
+            const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
+            if (inputs != Result::Ok)
+            {
+                return inputs;
+            }
+        }
         const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
         // A Procedural Material sprite blends as its material says (resolved once its scope exists).
         if (procedural_ && !draw.model && !draw.proceduralMaterial.empty() && !renderable.proceduralBlendResolved)

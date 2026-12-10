@@ -29,12 +29,25 @@ struct GeneratedGpuDrawTexture final {
     bool mainTexture = false;
 };
 
+// A GPU model's Material pin input wired to a graph value: the material slot and parameter it drives
+// and the source value's node and lanes, read for each scope every frame.
+struct GpuModelInput final {
+    std::int32_t slot = 0;
+    godot::StringName name;
+    godot::Variant::Type type = godot::Variant::VECTOR4;
+    std::array<std::uint8_t, 16> source{};
+    std::uint8_t component = 0;
+    std::uint8_t width = 0;
+};
+
 // Main-thread .lfxp GPU controller. Trusted compute and publication run on the
 // render thread's global RenderingDevice; delivered shader text is never executed.
 class PackageGpuRenderer final {
 public:
     // resolveModel turns a GPU Model Renderer's model draw node into its mesh with material overrides.
-    using ModelResolver = std::function<Result(const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh)>;
+    // inputs receives the model's graph-driven Material pin inputs.
+    using ModelResolver = std::function<Result(const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh,
+        std::vector<GpuModelInput>& inputs)>;
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
     using SpriteMaterialResolver = std::function<Result(const godot::Dictionary& renderer, sprites::MaterialChoice& choice)>;

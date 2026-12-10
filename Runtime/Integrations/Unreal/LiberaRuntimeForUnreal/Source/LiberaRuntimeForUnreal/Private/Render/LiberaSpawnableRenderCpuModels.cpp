@@ -179,6 +179,50 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
     return true;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
+    const TArray<TStrongObjectPtr<UMaterialInterface>>& materials)
+{
+    for (const auto& input : draw.Inputs)
+    {
+        if (!input.bMaterial || !input.Source.IsValid() || !materials.IsValidIndex(input.Slot))
+        {
+            continue;
+        }
+        auto* material = Cast<UMaterialInstanceDynamic>(materials[input.Slot].Get());
+        if (!material)
+        {
+            continue;
+        }
+        auto value = input.Defaults;
+        auto source = FVector4{};
+        auto width = int32{};
+        const auto read = instance.Container.IsValid()
+            ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, width)
+            : Owner.ReadRootValue(input.Source, source, width);
+        if (read != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
+        {
+            return Fail(TEXT("A model cannot read its material input's source value."));
+        }
+        for (auto lane = 0; lane < input.Width; ++lane)
+        {
+            value[lane] = source[input.Component + lane];
+        }
+        if (!Finite(value))
+        {
+            return Fail(TEXT("A model material input is not finite."));
+        }
+        if (input.Kind == TEXT("scalar"))
+        {
+            material->SetScalarParameterValueByInfo(input.Parameter, value.X);
+        }
+        else
+        {
+            material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
+        }
+    }
+    return true;
+}
+
 bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch, int32 count)
 {
@@ -283,23 +327,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return true;
     }
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
-    for (const auto& input : system.ModelDraw.Inputs)
+    if (!UpdateModelMaterialInputs(instance, system.ModelDraw, batch.ModelMaterials))
     {
-        if (!input.bMaterial || !input.Source.IsValid() || !batch.ModelMaterials.IsValidIndex(input.Slot)) continue;
-        auto* material = Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[input.Slot].Get());
-        if (!material) continue;
-        auto value = input.Defaults;
-        auto source = FVector4{};
-        auto width = int32{};
-        const auto read = instance.Container.IsValid()
-            ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, width)
-            : Owner.ReadRootValue(input.Source, source, width);
-        if (read != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
-            return Fail(TEXT("A CPU model cannot read its material input's source value."));
-        for (auto lane = 0; lane < input.Width; ++lane) value[lane] = source[input.Component + lane];
-        if (!Finite(value)) return Fail(TEXT("A CPU model material input is not finite."));
-        if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, value.X);
-        else material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
+        return false;
     }
     if (!batch.Primitive.IsValid())
     {

@@ -27,6 +27,31 @@ namespace LiberaFx.Unity
 
         internal int ModelDrawCount { get; private set; }
 
+        // Material pin inputs wired to graph values (their source resolved), set every frame by the scope.
+        LiberaFxRenderInputPayload[] modelInputs = Array.Empty<LiberaFxRenderInputPayload>();
+        string[] modelInputProperties = Array.Empty<string>();
+
+        internal int DrivenModelInputCount => modelInputs.Length;
+
+        internal LiberaFxRenderInputPayload DrivenModelInput(int index) => modelInputs[index];
+
+        // One driven input's value for this frame: written into its slot's property block.
+        internal void SetDrivenModelInput(int index, Vector4 value)
+        {
+            var input = modelInputs[index];
+            var parameter = input.materialParameter;
+            if (modelProperties == null || parameter.slot < 0 || parameter.slot >= modelProperties.Length) return;
+            var id = Shader.PropertyToID(modelInputProperties[index]);
+            if (parameter.kind == "scalar")
+            {
+                modelProperties[parameter.slot].SetFloat(id, value.x);
+            }
+            else
+            {
+                modelProperties[parameter.slot].SetVector(id, value);
+            }
+        }
+
         // The model of a configured builtin:model program: its mesh, one material per submesh (instancing
         // enabled; a copy when the bound one has it off) and each slot's static parameters and textures.
         internal void ConfigureModel(LiberaFxPreparedRenderNode model)
@@ -82,6 +107,17 @@ namespace LiberaFx.Unity
                 }
                 modelProperties[slot] = block;
             }
+            var driven = new System.Collections.Generic.List<LiberaFxRenderInputPayload>();
+            var drivenProperties = new System.Collections.Generic.List<string>();
+            for (var input = 0; input < (model.inputs?.Length ?? 0); ++input)
+            {
+                var item = model.inputs[input];
+                if (item.materialParameter == null || item.sourceNodeBytes == null) continue;
+                driven.Add(item);
+                drivenProperties.Add(model.materialParameterPropertyNames[input]);
+            }
+            modelInputs = driven.ToArray();
+            modelInputProperties = drivenProperties.ToArray();
             modelKernel.SetBuffer(modelKernelIndex, OutputsId, renderOutputs);
             modelKernel.SetBuffer(modelKernelIndex, ModelInstancesId, modelInstances);
             modelKernel.SetInt(CapacityId, program.capacity);
@@ -155,6 +191,8 @@ namespace LiberaFx.Unity
             ownedModelMaterials = null;
             modelMaterials = null;
             modelProperties = null;
+            modelInputs = Array.Empty<LiberaFxRenderInputPayload>();
+            modelInputProperties = Array.Empty<string>();
             modelMesh = null;
             ModelDrawCount = 0;
         }

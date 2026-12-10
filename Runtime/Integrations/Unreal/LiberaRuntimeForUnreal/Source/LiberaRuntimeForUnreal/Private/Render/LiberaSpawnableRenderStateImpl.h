@@ -667,6 +667,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadRenderCamera(FVector& location, FQuat& rotation) const;
     bool SpawnGpuModels(FInstance& instance);
     void WriteGpuModels();
+    // A model's Material pin inputs wired to graph values: this instance's source values, every frame.
+    bool UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
+        const TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     // CPU Metaball Renderer (LiberaSpawnableRenderCpuMetaballs.cpp).

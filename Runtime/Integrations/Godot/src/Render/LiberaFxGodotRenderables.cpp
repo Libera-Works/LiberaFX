@@ -158,6 +158,23 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     return Result::Ok;
 }
 
+namespace
+{
+// A material parameter's value from its lanes, as the parameter's Godot type.
+auto parameterValue(godot::Variant::Type type, const std::array<double, 4>& lanes) -> godot::Variant
+{
+    if (type == godot::Variant::FLOAT)
+    {
+        return godot::Variant(lanes[0]);
+    }
+    if (type == godot::Variant::COLOR)
+    {
+        return godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]));
+    }
+    return godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
+}
+} // namespace
+
 // A CPU model renderer: one MultiMesh of the bound model (with its material overrides and
 // authored parameters); each instance is a particle placed and coloured by the Render Graph.
 // A Procedural Model takes its mesh from the procedural scope on the first update.
@@ -181,11 +198,8 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     if (result != Result::Ok) return result;
     for (const auto& parameter : draw.modelDraw.parameters) {
         if (parameter.texture.is_valid()) continue;
-        const auto& lanes = parameter.input.defaults;
-        const auto value = parameter.type == godot::Variant::FLOAT ? godot::Variant(lanes[0])
-            : parameter.type == godot::Variant::COLOR ? godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]))
-            : godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
-        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, value);
+        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
+            parameterValue(parameter.type, parameter.input.defaults));
     }
     // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
     for (const auto& binding : draw.modelDraw.generatedTextures)
@@ -197,10 +211,53 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         if (texture.is_null() || material == materials.shaderMaterials.end()) return Result::InvalidArgument;
         material->second->set_shader_parameter(godot::StringName(binding.name), texture);
     }
+    out.modelMaterials = materials.shaderMaterials;
     out.modelMesh = mesh;
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
     return makeCpuBatch(parent, mesh, out);
+}
+
+auto PackageRenderRenderer::updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,
+    const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) -> Result
+{
+    for (const auto& parameter : draw.modelDraw.parameters)
+    {
+        if (parameter.texture.is_valid() || !parameter.input.connected)
+        {
+            continue;
+        }
+        const auto material = renderable.modelMaterials.find(parameter.slot);
+        if (material == renderable.modelMaterials.end() || material->second.is_null())
+        {
+            return Result::InvalidBinary;
+        }
+        auto source = std::array<double, 4>{};
+        auto width = std::uint8_t{};
+        const auto& input = parameter.input;
+        const auto result = scope.kind == SpawnableScopeKind::Effect
+            ? host.rootValue(input.sourceNodeId.data(), source.data(), width)
+            : host.childValue(scope.containerId, scope.instanceId, input.sourceNodeId.data(), source.data(), width);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+        if (static_cast<std::size_t>(input.sourceComponent) + input.width > width)
+        {
+            return Result::InvalidBinary;
+        }
+        auto lanes = std::array<double, 4>{};
+        for (auto lane = std::size_t{}; lane < input.width; ++lane)
+        {
+            lanes[lane] = source[input.sourceComponent + lane];
+            if (!std::isfinite(lanes[lane]))
+            {
+                return Result::NonFinite;
+            }
+        }
+        material->second->set_shader_parameter(parameter.name, parameterValue(parameter.type, lanes));
+    }
+    return Result::Ok;
 }
 
 auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
@@ -244,8 +301,9 @@ auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const 
 namespace liberafx::godot_adapter {
 auto PackageRenderRenderer::prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
     const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-    godot::Ref<godot::Mesh>& mesh) -> Result
+    godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result
 {
+    inputs.clear();
     // Read the node exactly like a model draw of a render configuration.
     auto config = godot::Dictionary{};
     config["type"] = "render_config";
@@ -269,11 +327,19 @@ auto PackageRenderRenderer::prepareModelMesh(const godot::Dictionary& model, con
     for (const auto& parameter : draw.parameters)
     {
         if (parameter.texture.is_valid()) continue;
-        const auto& lanes = parameter.input.defaults;
-        const auto value = parameter.type == godot::Variant::FLOAT ? godot::Variant(lanes[0])
-            : parameter.type == godot::Variant::COLOR ? godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]))
-            : godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
-        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name, value);
+        materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
+            parameterValue(parameter.type, parameter.input.defaults));
+        if (parameter.input.connected)
+        {
+            auto input = GpuModelInput{};
+            input.slot = parameter.slot;
+            input.name = parameter.name;
+            input.type = parameter.type;
+            input.source = parameter.input.sourceNodeId;
+            input.component = parameter.input.sourceComponent;
+            input.width = parameter.input.width;
+            inputs.push_back(input);
+        }
     }
     mesh = prepared;
     return Result::Ok;

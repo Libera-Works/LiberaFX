@@ -90,6 +90,7 @@ struct EmitterConfig {
     GpuConstraintConfig constraints;
     godot::Dictionary modelPayload;
     godot::Ref<godot::Mesh> modelMesh;
+    std::vector<GpuModelInput> modelInputs;
     MatrixRows matrixRows{};
     MatrixRows emitterRows{};
     bool hasEmitterMatrix = false;
@@ -338,6 +339,10 @@ struct EmitterFrame {
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.
     std::array<float, 12> effectToHost{1,0,0,0, 0,1,0,0, 0,0,1,0};
+    // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven
+    // materials (one per modelInputs entry), updated every frame.
+    godot::Ref<godot::Mesh> modelInputMesh;
+    std::vector<godot::Ref<godot::ShaderMaterial>> modelInputMaterials;
 };
 
 struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
@@ -359,6 +364,11 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
         return *this;
     }
 };
+
+// Copy the model mesh and the materials its driven inputs set, for this scope (LiberaFxGodotGpuModelInputs.cpp).
+auto prepareGpuModelInputMaterials(Emitter& emitter) -> Result;
+// Read this scope's driven Material pin input values and set them on its materials.
+auto updateGpuModelInputs(Emitter& emitter, SpawnableHost& host) -> Result;
 
 static_assert(std::is_copy_constructible_v<EmitterConfig>);
 static_assert(std::is_copy_constructible_v<EmitterFrame>);

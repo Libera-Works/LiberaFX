@@ -168,6 +168,8 @@ private:
         std::vector<double> renderOutputs;
         // A model renderer's mesh (materials applied) and the radius of its bounds around its origin.
         godot::Ref<godot::Mesh> modelMesh;
+        // The model's per-renderer material instances by slot, for Material pin inputs driven by the graph.
+        std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> modelMaterials;
         double modelRadius = 0;
         godot::Vector3 modelPivot;
         OwnedRenderingRid multiMesh;
@@ -228,7 +230,7 @@ public:
     // duplicated with its material overrides, authored material parameters and textures.
     static auto prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-        godot::Ref<godot::Mesh>& mesh) -> Result;
+        godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result;
 private:
     static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
     static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
@@ -287,6 +289,9 @@ private:
         std::vector<CpuParticleRenderInstance>& renderables, bool enabled, bool exiting);
     auto updateInput(SpawnableHost& host, const Input& input, const VisualScope* child,
                      std::array<double, 4>& values) const -> Result;
+    // A CPU model renderer's Material pin inputs wired to graph values, read for this scope every update.
+    static auto updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,
+        const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) -> Result;
     auto handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result;
     auto findTemplate(const std::uint8_t containerId[16]) const -> const TemplateDraws*;
     auto findChild(const std::uint8_t containerId[16], std::uint64_t instanceId)

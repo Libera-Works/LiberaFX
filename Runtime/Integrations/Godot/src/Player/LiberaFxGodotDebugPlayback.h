@@ -261,8 +261,9 @@ public:
             auto& package = candidate->package->runtime().package();
             result = PackageGpuRenderer::create(package, textureBindings_,
                 candidate->gpu, gpuError_,
-                [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh) {
-                    return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh);
+                [this](const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
+                    return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
+                        inputs);
                 },
                 [this](const godot::Dictionary& renderer, sprites::MaterialChoice& choice) {
                     return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);

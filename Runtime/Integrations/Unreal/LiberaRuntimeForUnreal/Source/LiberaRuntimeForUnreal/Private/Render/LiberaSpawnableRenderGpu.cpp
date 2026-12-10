@@ -837,6 +837,11 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin, time);
                 continue;
             }
+            if (!model.bSprite && instance->GpuModelMaterials.IsValidIndex(index) &&
+                !UpdateModelMaterialInputs(*instance, model.Draw, instance->GpuModelMaterials[index]))
+            {
+                continue;
+            }
             if (auto* runtime = primitive ? GpuModelRuntime(*instance, model.GpuIndex) : nullptr)
                 runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
                     model.FlowId, inverseView, origin, time);
