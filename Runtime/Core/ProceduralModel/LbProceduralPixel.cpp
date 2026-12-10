@@ -236,9 +236,9 @@ static auto evaluateRange(
         case LIBERA_PIXEL_DISTORTION_RING:
         {
             // The quad's Right / Up basis in its UV directions (v grows against Up): (x, -y).
-            float x = 0, y = 0;
-            distortionRing(a[0], a[1], p[0], p[1], x, y);
-            result = {x * p[2], -y * p[2], 0, 0};
+            float ringX = 0, ringY = 0;
+            distortionRing(a[0], a[1], p[0], p[1], ringX, ringY);
+            result = {ringX * p[2], -ringY * p[2], 0, 0};
             break;
         }
         case LIBERA_PIXEL_TRANSFORM_UV:
