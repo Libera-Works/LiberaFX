@@ -1,0 +1,23 @@
+{
+  // Distortion Renderer (docs/design/post-process.md §1.2, #112): the per-fragment screen offset of a
+  // camera-facing distortion quad, written additively into the view's RG16F distortion buffer that the
+  // Post Process composite (module PostProcess) reads. Each engine's distortion quad shader calls
+  // LiberaDistortionOffset; the engine keeps only the quad expansion (shared with sprites), the projection
+  // of the quad's right/up axes to screen UV, the depth test against the scene and the Normal texture read.
+  // Units: the result is in UV units (fraction of the view's width and height), signed; the composite
+  // samples the scene at uv - offset × distortionScale.
+  "schemaVersion": 1,
+  "id": "distortion",
+  "version": 1,
+  "prefix": "LiberaDistortion",
+  "source": "Distortion.lsl",
+  "profiles": {
+    "material": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaDistortion.ush", "guard": "LIBERA_DISTORTION_INCLUDED" },
+        "unity": { "path": "Runtime/LiberaDistortion.hlsl", "guard": "LIBERA_DISTORTION_INCLUDED" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaDistortion.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "distortion" }
+      }
+    }
+  }
+}

@@ -372,6 +372,14 @@ ParticleMaterialValues MakeParticle()
                         " LiberaFlipbookUV(uv, LiberaFlipbookRect(a), b, a.x, uvA, uvB, blend); return LiberaFlipbookMix(float4(uvA, 0, 1), float4(uvB, 0, 1), blend); }\n";
                     variants.Add(("material", text + entry, "Main", "ps_6_0"));
                 }
+                else if (shader.Module.Id == "distortion")
+                {
+                    // The Distortion Renderer's per-fragment offset, once for the ring and once for a normal map.
+                    const string entry = "float2 Main(float2 uv : TEXCOORD0, float4 axes : TEXCOORD1, float2 rg : TEXCOORD2) : SV_Target" +
+                        " { return LiberaDistortionOffset(uv, axes.xy, axes.zw, rg, false, 0.03, 1.0, 0.65, 0.25) +" +
+                        " LiberaDistortionOffset(uv, axes.xy, axes.zw, rg, true, 0.03, 0.5, 0.65, 0.25); }\n";
+                    variants.Add(("material", text + entry, "Main", "ps_6_0"));
+                }
                 else if (shader.Module.Id == "fluid-2d-shading")
                 {
                     const string entry = "float4 Main(float3 n : TEXCOORD0) : SV_Target { float2 s = LiberaFluid2DSlope(0.0, 1.0, 0.0, 1.0, float2(0.01, 0.01), float2(1.0, 1.0));" +

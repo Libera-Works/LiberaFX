@@ -5,6 +5,13 @@
   "backend": "unity",
   "shaders": [
     {
+      "module": "distortion",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/LiberaDistortion.hlsl",
+      "bindings": []
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",

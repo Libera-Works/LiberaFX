@@ -5,6 +5,13 @@
   "backend": "godot",
   "shaders": [
     {
+      "module": "distortion",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LiberaDistortion.h",
+      "bindings": []
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",
