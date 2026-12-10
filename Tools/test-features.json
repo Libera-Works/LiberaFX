@@ -679,6 +679,9 @@
         "Runtime/tests/CpuParticleBatchTests.cpp",
         "Runtime/Integrations/Godot/Tests/cpu_render_submission_smoke.gd",
         "Runtime/Integrations/Godot/Tests/sort_order_spike_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.shader",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSortOrderSpikeTests.cpp",
         "Assets/Nodes/CpuParticleDelta*.json",
         "Assets/Nodes/CpuParticleEmitter*.json",
         "Assets/Nodes/CpuParticleOutput*.json",
@@ -729,8 +732,10 @@
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle"
-        ]
+          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle",
+          "LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike"
+        ],
+        "unreal": ["Libera.Runtime.SortOrderSpike"]
       },
       "smoke": {
         "dotnet": ["--cpu-particles"],

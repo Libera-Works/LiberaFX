@@ -1,6 +1,6 @@
 # Draw order: Sort Groups, the Draw Stack and shared sort distance (#130)
 
-Status: proposal, 2026-12-10 (before RC). Engine checks (§5) come before the contract is frozen. Bounds (#133) are
+Status: decided, 2026-12-10 (before RC). Engine checks (§5) passed in Godot, Unreal and Unity (spike tests 5958642a, 4545e3c2, 231d3f45). Bounds (#133) are
 designed together with this.
 
 An effect needs two kinds of ordering, so a single Sort Order number is not enough:
@@ -66,13 +66,31 @@ interleave effects (all smokes of every effect, then all sparks). Instead:
 - **Only the sort key is false.** Geometry is drawn at its real position; bounds stay true, so the engine's culling
   (frustum, occlusion, per view in split screen and VR) is unchanged.
 
-| Engine | Shared sort point | Distance offset | Risk |
-| --- | --- | --- | --- |
-| Godot | `sorting_use_aabb_center = false` (sorts by origin) | `sorting_offset` | low |
-| Unreal | to verify (sorting uses bounds origin) | `TranslucencySortDistanceOffset` | medium |
-| Unity | bounds centre moved to the anchor, shifted by *i* × ε toward the camera, extents padded by the shift | none dedicated | high (per-camera shift; split screen) |
+| Engine | Shared sort point | Distance offset (member *i*) | Global Order | Verified (§5) |
+| --- | --- | --- | --- | --- |
+| Godot | instance transform origin = anchor; geometry placed relative to it (MultiMesh element transforms or vertices); `RenderingServer.instance_set_pivot_data(rid, i×ε, false)` (= `VisualInstance3D.sorting_use_aabb_center = false`) | `sorting_offset` = i×ε (scalar subtracted from the camera distance, per view) | material `render_priority` (per material: groups that share a material need a copy each) | 5958642a: Forward+, Mobile, Compatibility; all checks pass |
+| Unreal | primitive bounds centred on the anchor, extent padded to contain the geometry (the translucent sort distance is `|bounds origin − view origin|`; there is no separate sort point) | `TranslucencySortDistanceOffset` = −i×ε, constant, set at proxy creation | `TranslucencySortPriority` (int16) | 4545e3c2: D3D12, three eyes; all checks pass |
+| Unity | the world bounds passed to `Graphics.DrawMeshInstancedProcedural` / `Graphics.RenderMeshPrimitives` (`RenderParams.worldBounds`), centred on the anchor shifted i×ε toward the camera, **per camera** in the per-camera submission hook; extents padded to contain the geometry (both pipelines sort and cull by the centre of those bounds) | the i×ε shift of the bounds centre (no dedicated offset) | `material.renderQueue` = 3000 + order per group (`RenderParams` has no sortingOrder; `rendererPriority` is ignored by built-in and URP) | 231d3f45: built-in and URP 17.3 (Unity 6.3), two cameras, 1 km and 10 km; all checks pass |
 
-The names above are from memory and are verified in §5.
+Findings that change the plan:
+
+- **Unreal: the offset is not a per-view mechanism.** An offset computed as d(anchor) − d(bounds origin) is right
+  only for the view it was computed for (a second eye: 2158 pixels in the wrong order) and is baked into the proxy.
+  The bounds origin must be the anchor; the price is looser culling (bounds padded around the anchor), never a wrong
+  image. This is why #133 (Bounds) is designed with this: in Unreal the engine bounds of a sorted draw are
+  centred on its anchor.
+- **Godot: the instance origin is the sort point.** Paths that put a Draw Matrix into the instance transform
+  (CPU particles with `drawRows`, ribbons, metaballs, procedural draws) must move the origin to the anchor and fold the
+  draw transform into the element transforms or vertices. Culling keeps the true AABB.
+- **Exact ties interleave** (Unreal measured 983 pixels when two groups share one anchor distance; Godot's sort is not
+  stable). Two effects at exactly the same distance are rare, but "not visible" in the text above is too strong:
+  ties are visible when they overlap.
+- **Unity: the shift must be per camera.** A fixed shift direction fails for a second camera on the other side
+  (1805 pixels wrong); Libera already submits per camera, so the cost is one bounds computation per draw and camera.
+  `SortingGroup` also works but applies only to Renderer components, not to Libera's `Graphics.*` instanced draws.
+- **All three engines: the engine bounds become a box around the anchor** (Unreal, Unity) or keep the true box
+  (Godot). Culling stays correct but is looser when particles drift far from the owner. #133 sizes these boxes.
+- **Precision:** the key is a 32-bit float (Unreal in cm, Godot in m); ε = 1 mm holds to roughly 8–10 km.
 
 - Opaque draws ignore order.
 - Render Texture slots: Libera's own pass (#112 R2) draws in the Draw Stack order exactly; groups of several effects in
