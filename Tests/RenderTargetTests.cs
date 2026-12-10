@@ -145,7 +145,8 @@ public static class RenderTargetTests
 
     /// <summary>
     /// Engines ship the default slot list beside their plugin (Unreal: Resources/RenderTargets.json, read by
-    /// ULiberaRenderTargetSubsystem); the copy must equal Assets/RenderTargets/RenderTargets.json.
+    /// ULiberaRenderTargetSubsystem; Godot: RenderTargets.json, compiled into the GDExtension); the copy must equal
+    /// Assets/RenderTargets/RenderTargets.json.
     /// </summary>
     private static void EngineCopies()
     {
@@ -159,7 +160,8 @@ public static class RenderTargetTests
             return;
         }
         var source = File.ReadAllText(Path.Combine(root, "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
-        foreach (var copy in new[] { Path.Combine("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json") })
+        foreach (var copy in new[] { Path.Combine("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
+                     Path.Combine("Runtime", "Integrations", "Godot", "RenderTargets.json") })
         {
             var path = Path.Combine(root, copy);
             Require(File.Exists(path) && File.ReadAllText(path).ReplaceLineEndings("\n") == source,

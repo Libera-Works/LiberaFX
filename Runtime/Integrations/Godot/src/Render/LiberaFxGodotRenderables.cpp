@@ -133,7 +133,12 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         return Result::InvalidBinary;
     }
     out.renderEvaluator = std::move(evaluator);
-    return makeCpuBatch(parent, quad, out);
+    const auto batch = makeCpuBatch(parent, quad, out);
+    if (batch != Result::Ok || !draw.target.renderTexture) return batch;
+    // Under a Render Texture target (#131): the quads go to the slot, never into the scene (no camera sees layer 0).
+    godot::RenderingServer::get_singleton()->instance_set_layer_mask(out.instance.get(), 0);
+    out.renderTarget = std::make_unique<render_targets::Handle>(draw.target.slot, draw.target.blend, draw.target.order);
+    return Result::Ok;
 }
 
 auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh,

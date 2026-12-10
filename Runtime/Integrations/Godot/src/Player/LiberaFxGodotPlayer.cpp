@@ -245,6 +245,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                         stop();
                         return code(result);
                     }
+                    playback_->gpu->submitRenderTargets(); // #131: GPU sprites under Render Texture targets
                 }
             }
             drainGameIoEvents();

@@ -269,6 +269,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             renderable.activeCount = 0;
             renderable.mirrorCount = 0;
             renderable.boundsValid = false;
+            if (renderable.renderTarget) renderable.renderTarget->clear();
             continue;
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
@@ -534,6 +535,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraLayout.width));
             }
         }
+        if (renderable.renderTarget)
+            submitCpuRenderTarget(draw, renderable, node, sourceCount, count, extraCount, extraCount ? extraLayout.width : 0u);
         renderable.boundsValid = updateCpuBounds(renderable, renderable.placed);
         if (!renderable.boundsValid) {
             return Result::NonFinite;

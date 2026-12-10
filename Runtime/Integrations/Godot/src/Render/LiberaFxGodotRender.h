@@ -6,6 +6,8 @@
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotRenderServer.h"
+#include "LiberaFxGodotRenderTarget.h"
+#include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotSprites.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
@@ -120,6 +122,8 @@ private:
         std::string nodeName;
         draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // Its package bounds (bounds.md).
+        // A sprite under a Render Texture target (#131) draws into its slot, never into the scene.
+        render_targets::Target target;
         double drawScale = 1;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
@@ -195,6 +199,8 @@ private:
         OwnedRenderingRid mirrorMultiMesh;
         OwnedRenderingRid mirrorInstance;
         godot::Ref<godot::ArrayMesh> metaballMesh;
+        // A sprite under a Render Texture target: its entry in the slot registry (#131).
+        std::unique_ptr<render_targets::Handle> renderTarget;
     };
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
@@ -292,6 +298,10 @@ private:
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
     static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    // #131: a CPU or Direct Draw sprite under a Render Texture target submits this frame's quads (the batch's
+    // buffer, channels and material) to its slot (LiberaFxGodotCpuRenderTargets.cpp).
+    static void submitCpuRenderTarget(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable, godot::Node3D& node,
+        std::size_t sourceCount, std::size_t count, std::size_t extraCount, std::uint32_t extraWidth);
     // The custom AABB of each MultiMesh of the batch (bounds.md): measured, or the package box, at `instance`.
     auto updateCpuBounds(CpuParticleRenderInstance& renderable, const godot::Transform3D& instance) const -> bool;
     static void updateInstance(const OwnedRenderingRid& instance, godot::Node3D& scope,

@@ -357,6 +357,31 @@ and compares readback:
 
   Runtime\Integrations\Godot\Tests\RunGpuCanonical.ps1 -ArtifactDirectory C:\LiberaBuild\GodotCanonical -GodotExecutable C:\Godot\godot_console.exe
 
+Render targets
+--------------
+
+CPU, GPU and Direct Draw sprites (Procedural Material or default sprite
+material) under a Render Texture target draw into their slot, never into the
+scene. The GDExtension embeds the default slot list (RenderTargets.json, a copy
+of Assets/RenderTargets/RenderTargets.json); every slot gets a texture of each
+view's size unless auto-create is turned off. Bind slots with the static methods
+of LiberaRenderTargets:
+
+  ClassDB.class_call_static("LiberaRenderTargets", "register_render_target", "Distortion", rd_texture_rid)
+  ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", "Distortion",
+      LiberaRenderTargets.FORMAT_RG16F, 0.5)
+  ClassDB.class_call_static("LiberaRenderTargets", "unregister_render_target", "Distortion")
+
+also set_slot_definitions(json), set_auto_create_default_slots(bool),
+is_render_target_bound, get_slot_names and get_unbound_slots_in_use. A game
+texture is a RenderingDevice texture with sampling and colour attachment usage;
+it is drawn at its own size. A player with slot draws adds LiberaPostProcessEffect
+to its camera's compositor; the effect draws the slots after transparency and
+feeds the Distortion slot to the composite (Forward+ only). Models, ribbons,
+metaballs and Engine Material sprites under a Render Texture target are skipped
+with one log line (#132). Smoke: Tests\render_target_smoke.gd
+(fixtures: CommentImageSmokeTests --render-target-fixtures <dir>).
+
 Local package preview and execution debugging
 ----------------------------------------------
 

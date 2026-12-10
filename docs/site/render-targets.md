@@ -144,7 +144,16 @@ Material, are skipped under a Render Texture target for now: nothing is drawn,
 and the log names the renderer and slot once. **InUse** slots are still
 cleared every frame; keeping them comes with #132.
 
-**Godot and Unity** do not draw into slots yet. They skip renderers under a
+**Godot** draws the same sprites into slots (CPU, GPU and Direct, Procedural
+Material or default sprite material) after transparency, with the slot's
+blend or the renderer's override, the depth test, and the renderers' order
+within the slot. **InUse** slots keep their content while any effect draws
+into them and are cleared once when none does. The Distortion composite needs
+the Forward+ renderer; on Mobile the slots are drawn but the composite is
+skipped with a warning. Other renderers under a Render Texture target are
+skipped as in Unreal.
+
+**Unity** does not draw into slots yet. It skips renderers under a
 Render Texture target: they are not drawn, and the log names the slot once per
 package. See [Engine differences](engine-differences.md).
 
@@ -174,6 +183,29 @@ Bind slots with the world subsystem **Libera Render Target Subsystem**
 - `UnregisterRenderTarget(Slot)`: the slot is skipped.
 - `IsRenderTargetBound`, `GetSlotNames`, and `GetUnboundSlotsInUse` (slots
   that playing effects draw into but nothing is bound to).
+
+### Slots in Godot
+
+The GDExtension carries the default slot list (the same Distortion slot as
+the editor). A player whose renderers draw into a slot puts the Libera post
+process effect on the compositor of the camera that draws it, so you need no
+setup for samples. Bind slots with the static methods of
+**LiberaRenderTargets** (from GDScript:
+`ClassDB.class_call_static("LiberaRenderTargets", ...)`):
+
+- `set_slot_definitions(json)`: your project's slot list (a
+  `RenderTargets.json` or the team project's slot array).
+- `set_auto_create_default_slots(enabled)` (on by default): every slot is
+  bound to a texture of each view's size (RG16F when the slot uses only R and
+  G, otherwise RGBA16F).
+- `register_render_target_format(slot, format, resolution_scale)`: a texture
+  per view, `FORMAT_RG16F`, `FORMAT_RGBA16F` or `FORMAT_RGBA8`, 0.0625 to 1 of
+  the view's size.
+- `register_render_target(slot, rid)`: your own RenderingDevice texture
+  (sampling and colour attachment usage). It is drawn at its own size; with
+  several cameras it holds the last view.
+- `unregister_render_target(slot)`: the slot is skipped.
+- `is_render_target_bound`, `get_slot_names`, and `get_unbound_slots_in_use`.
 
 ## Next steps
 

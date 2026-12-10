@@ -1,6 +1,8 @@
 // Post Process views (#112): the players' Screen entries per drawing camera, merged per view, and how the
 // composite effect gets onto a camera's compositor.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRenderTargetSlots.h"
+#include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -167,6 +169,9 @@ void ensurePostProcessEffect(Camera3D* camera)
     effect.instantiate();
     // A shared compositor draws every camera of the world: match the view by transform there.
     effect->set_camera_id(shared ? 0 : cameraId);
+    if (const auto world = camera->get_world_3d(); world.is_valid()) {
+        effect->setScenario(world->get_scenario().get_id());
+    }
     effects.append(effect);
     compositor->set_compositor_effects(effects);
 }
@@ -174,6 +179,7 @@ void ensurePostProcessEffect(Camera3D* camera)
 void registerPostProcessClasses()
 {
     ClassDB::register_class<LiberaPostProcessEffect>();
+    render_targets::registerClasses();
 }
 
 }

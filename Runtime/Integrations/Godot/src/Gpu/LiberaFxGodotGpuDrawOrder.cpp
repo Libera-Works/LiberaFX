@@ -93,7 +93,7 @@ auto gpuDrawBounds() -> godot::AABB
 
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId)
 {
-    if (!emitter.drawSkipped) return;
+    if (!emitter.drawSkipped && !emitter.target.renderTexture) return;
     if (auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(visualId)))
         node->hide();
 }

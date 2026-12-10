@@ -366,6 +366,8 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(LiberaProceduralOutputRegister,LiberaProceduralOperationCount),32u)];
 }
+
+// The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.
 void GenerateMain(uint3 id)
 {
     if(id.x>=LiberaProceduralResolution || id.y>=LiberaProceduralResolution) return;

@@ -69,6 +69,9 @@ public:
     // Scalability and Quality Tier read in GPU programs from the next advance on.
     void setQualityTier(int tier) noexcept;
     auto bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result;
+    // #131, main thread after advance: every GPU sprite renderer under a Render Texture target submits its instance
+    // buffers and material to its slot (LiberaFxGodotGpuRenderTargets.cpp); hidden or stopped ones draw nothing.
+    void submitRenderTargets();
     auto drawBindings(const std::array<std::uint8_t, 16>& container) const
         -> const std::vector<GeneratedGpuDrawTexture>&;
     auto outputTexture(const std::array<std::uint8_t, 16>& producer,

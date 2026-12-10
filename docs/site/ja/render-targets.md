@@ -126,7 +126,14 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 Render Texture ターゲットの下では飛ばされます。何も描かず、レンダラーとスロットを 1 回ログに出します。
 **InUse** のスロットも、今はまだ毎フレームクリアされます。内容を残す動きは #132 で入ります。
 
-**Godot と Unity** は、まだスロットへ描けません。Render Texture ターゲットの下のレンダラーは描かずに飛ばし、
+**Godot** も同じスプライト（CPU・GPU・Direct。Procedural Material か既定のスプライトマテリアル）を、半透明の
+描画のあとでスロットへ描きます。スロットのブレンド（レンダラーの上書きがあればそれ）、深度テスト、スロット内の
+レンダラーの順序を使います。**InUse** のスロットは、どれかのエフェクトが描いている間は内容を残し、描くものが
+なくなると 1 回クリアします。ディストーション合成には Forward+ レンダラーが必要です。Mobile ではスロットは
+描きますが、合成は警告を出して飛ばします。ほかのレンダラーは、Unreal と同じく Render Texture ターゲットの下では
+飛ばします。
+
+**Unity** は、まだスロットへ描けません。Render Texture ターゲットの下のレンダラーは描かずに飛ばし、
 スロット名をパッケージごとに 1 回ログに出します。[エンジンごとの違い](engine-differences.md) を参照してください。
 
 ### Unreal でのスロット {#slots-in-unreal}
@@ -150,6 +157,24 @@ Render Texture ターゲットの下では飛ばされます。何も描かず�
 - `UnregisterRenderTarget(Slot)`：スロットを飛ばします。
 - `IsRenderTargetBound`、`GetSlotNames`、`GetUnboundSlotsInUse`（再生中のエフェクトが描いているのに、
   何も割り当てられていないスロット）。
+
+### Godot でのスロット {#slots-in-godot}
+
+GDExtension には既定のスロット一覧（エディターと同じ Distortion スロット）が入っています。レンダラーがスロットへ
+描くプレイヤーは、それを描くカメラのコンポジターへ Libera のポストプロセスエフェクトを自動で追加するので、
+サンプルでは準備はいりません。スロットの割り当ては **LiberaRenderTargets** の static メソッドで行います
+（GDScript では `ClassDB.class_call_static("LiberaRenderTargets", ...)`）。
+
+- `set_slot_definitions(json)`：プロジェクトのスロット一覧（`RenderTargets.json` か、チームプロジェクトの
+  スロットの配列）。
+- `set_auto_create_default_slots(enabled)`（既定でオン）：すべてのスロットを、ビューごとにビューと同じ大きさの
+  テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。
+- `register_render_target_format(slot, format, resolution_scale)`：ビューごとのテクスチャを使います
+  （`FORMAT_RG16F`・`FORMAT_RGBA16F`・`FORMAT_RGBA8`。大きさはビューの 0.0625〜1 倍）。
+- `register_render_target(slot, rid)`：自分の RenderingDevice テクスチャ（サンプリングとカラーアタッチメントの
+  用途）を使います。そのテクスチャの大きさで描き、カメラが複数あるときは最後のビューの内容が残ります。
+- `unregister_render_target(slot)`：スロットを飛ばします。
+- `is_render_target_bound`、`get_slot_names`、`get_unbound_slots_in_use`。
 
 ## 次のステップ
 

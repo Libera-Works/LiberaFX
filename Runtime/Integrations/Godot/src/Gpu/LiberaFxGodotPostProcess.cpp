@@ -1,5 +1,6 @@
 // LiberaPostProcessEffect (#112, docs/design/post-process.md §1.2, §2): the composite pass for one camera.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRenderTargetPass.h"
 #include "Shaders/LiberaPostProcess.h"
 #include <godot_cpp/classes/rd_sampler_state.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -14,6 +15,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <algorithm>
 #include <cstring>
 
 namespace liberafx::godot_adapter {
@@ -58,12 +60,14 @@ void LiberaPostProcessEffect::_bind_methods()
 }
 
 LiberaPostProcessEffect::LiberaPostProcessEffect()
+    : renderTargets_(std::make_unique<render_targets::RenderTargetPass>())
 {
     set_effect_callback_type(EFFECT_CALLBACK_TYPE_POST_TRANSPARENT);
 }
 
 LiberaPostProcessEffect::~LiberaPostProcessEffect()
 {
+    renderTargets_.reset();
     if (auto* rd = device()) {
         freeRid(*rd, source_);
         freeRid(*rd, distortion_);
@@ -101,8 +105,7 @@ bool LiberaPostProcessEffect::ensurePipeline()
     samplerState->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
     samplerState->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
     sampler_ = rd->sampler_create(samplerState);
-    // Distortion seam: until the Distortion card draws into a per-view RG16F buffer (owned by this effect, cleared
-    // each view), slot 1 holds a 1x1 zero texture and Options.y stays 0.
+    // Without a drawn Distortion slot (render targets, #131) slot 1 holds a 1x1 zero texture and Options.y stays 0.
     auto format = Ref<RDTextureFormat>{};
     format.instantiate();
     format->set_format(RenderingDevice::DATA_FORMAT_R16G16_SFLOAT);
@@ -157,11 +160,11 @@ bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t d
 
 // One Composite dispatch: SceneColor sampled from `from`, Output written to `to` (same size).
 void LiberaPostProcessEffect::dispatch(RenderingDevice& rd, const RID& from, const RID& to, const PackedByteArray& constants,
-    int width, int height)
+    int width, int height, const RID& distortion)
 {
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, from));
-    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, sampler_, distortion_));
+    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, sampler_, distortion.is_valid() ? distortion : distortion_));
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 2, to));
     const auto set = rd.uniform_set_create(bindings, shader_, 0);
     if (!set.is_valid()) {
@@ -187,9 +190,15 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     if (!buffers || !scene) {
         return;
     }
+    // Render target slots first (#131): every bound slot of this view is drawn; the Distortion slot feeds the composite.
+    auto distortionSize = Vector2i{};
+    const auto slotDistortion = renderTargets_ ? renderTargets_->render(*rd, *buffers, *scene, scenario_.load(), distortionSize) : RID{};
     auto block = post_process::Block{};
     if (!mergedPostProcessBlock(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), block)) {
-        return;
+        if (!slotDistortion.is_valid()) {
+            return;
+        }
+        block = post_process::neutral(); // a distortion with no Screen: the colour part stays neutral
     }
     // TODO(#112): Bloom (parameter 14) should raise the camera Environment's glow intensity; Godot applies glow
     // after this callback, so it needs a main-thread Environment change (and a baseline to restore), not this pass.
@@ -224,9 +233,12 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     auto constants = PackedByteArray{};
     constants.resize(kPushConstantBytes);
     const std::uint32_t sizeWords[4] = {std::uint32_t(size.x), std::uint32_t(size.y), 0, 0};
-    const float inverseSize[4] = {1.0f / float(size.x), 1.0f / float(size.y), 1.0f, 1.0f};
-    // Options.x = 1: this pass applies the colour part; Options.y = 0: no distortion buffer yet.
-    const float options[4] = {1, 0, 0, 0};
+    // The Distortion slot covers the whole view at its own size (resolution scale or the game's texture).
+    const float inverseSize[4] = {1.0f / float(size.x), 1.0f / float(size.y),
+        slotDistortion.is_valid() ? 1.0f / float(std::max(distortionSize.x, 1)) : 1.0f,
+        slotDistortion.is_valid() ? 1.0f / float(std::max(distortionSize.y, 1)) : 1.0f};
+    // Options.x = 1: this pass applies the colour part; Options.y = 1: a distortion buffer is bound.
+    const float options[4] = {1, slotDistortion.is_valid() ? 1.0f : 0.0f, 0, 0};
     std::memcpy(constants.ptrw(), sizeWords, 16);
     std::memcpy(constants.ptrw() + 16, inverseSize, 16);
     std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kParameters);
@@ -244,8 +256,8 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
         if (!target.is_valid()) {
             continue;
         }
-        dispatch(*rd, target, source_, constants, size.x, size.y);
-        dispatch(*rd, source_, target, copyConstants, size.x, size.y);
+        dispatch(*rd, target, source_, constants, size.x, size.y, slotDistortion);
+        dispatch(*rd, source_, target, copyConstants, size.x, size.y, RID{});
     }
 }
 

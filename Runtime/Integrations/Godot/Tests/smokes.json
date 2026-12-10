@@ -1116,7 +1116,7 @@
       "timeoutSeconds": 180,
       "$comment": "Optional user arg [0] is the proof folder (default res://proof)."
     },
-    "render_target_skip_smoke": {
+    "render_target_smoke": {
       "files": [
         {
           "from": "rt/framebuffer-default.lfxp",
@@ -1146,7 +1146,7 @@
       },
       "args": [],
       "timeoutSeconds": 180,
-      "$comment": "Render targets are not implemented in Godot yet (post-process.md R3): renderers under a Render Texture target are skipped."
+      "$comment": "#131: sprites under the Distortion target draw into the slot (game texture read back, runtime texture) and the composite distorts the scene (Forward+)."
     },
     "real_graphics_render_smoke": {
       "files": [

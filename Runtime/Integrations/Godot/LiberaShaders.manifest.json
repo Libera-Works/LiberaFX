@@ -1816,6 +1816,99 @@
       "bindings": []
     },
     {
+      "module": "render-target-sprite",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h",
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": 0
+        },
+        {
+          "name": "Custom",
+          "engineName": "_Custom",
+          "slot": 1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
+          "slot": 2
+        },
+        {
+          "name": "Program",
+          "engineName": "_Program",
+          "slot": 3
+        },
+        {
+          "name": "Texture0",
+          "engineName": "_Texture0",
+          "slot": 4
+        },
+        {
+          "name": "Texture1",
+          "engineName": "_Texture1",
+          "slot": 5
+        },
+        {
+          "name": "Texture2",
+          "engineName": "_Texture2",
+          "slot": 6
+        },
+        {
+          "name": "Texture3",
+          "engineName": "_Texture3",
+          "slot": 7
+        },
+        {
+          "name": "Extra",
+          "engineName": "_Extra",
+          "slot": 8
+        },
+        {
+          "name": "Values",
+          "engineName": "_Values",
+          "slot": 9
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 10
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "Origin",
+          "engineName": "pc.Origin",
+          "slot": -1
+        },
+        {
+          "name": "Info",
+          "engineName": "pc.Info",
+          "slot": -1
+        },
+        {
+          "name": "ProgramInfo",
+          "engineName": "pc.ProgramInfo",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "pc.Options",
+          "slot": -1
+        },
+        {
+          "name": "DepthMap",
+          "engineName": "pc.DepthMap",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "scene-depth",
       "moduleVersion": 1,
       "profile": "compute",

@@ -66,6 +66,8 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
 {
     for (auto& renderable : renderables)
     {
+        // A hidden or exiting scope draws nothing into its render target slots (#131).
+        if (renderable.renderTarget && (!enabled || exiting)) renderable.renderTarget->clear();
         // Outside the tree (spawned before entering it, or exiting) the scope has no global transform. After an
         // update the instance keeps that update's placement (draw_order::place): its positions are relative to it.
         const auto inTree = scope.is_inside_tree();

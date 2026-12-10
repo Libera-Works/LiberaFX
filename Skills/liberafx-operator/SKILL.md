@@ -481,8 +481,10 @@ and refreshes the graph context before the next shared message.
   slot and runs the Distortion composite (slots bound by Libera Render Target
   Subsystem; Auto Create Default Slots is on by default); Model, Ribbon,
   Metaball and Engine Material sprites under a Render Texture are skipped there
-  (R4). Godot and Unity skip every renderer under a Render Texture (nothing
-  drawn, one log line per slot per package) until R3.
+  (R4). Godot draws the same sprites (slots bound by the LiberaRenderTargets
+  static methods, default slots automatic; the composite needs Forward+).
+  Unity skips every renderer under a Render Texture (nothing drawn, one log
+  line per slot per package) until R3.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

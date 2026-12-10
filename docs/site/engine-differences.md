@@ -22,7 +22,7 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
-| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✗ | ✗ |
+| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✗ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
@@ -71,7 +71,10 @@ checked in all three engines.
   Procedural or default material into their slot and runs the Distortion
   composite. Under a Render Texture target, Unreal skips Model, Ribbon and
   Metaball renderers and Engine Material sprites (nothing drawn, logged once).
-  Godot and Unity do not draw into slots yet: they skip every renderer under a
+  Godot does the same, keeps **InUse** slots between frames and orders the
+  draws of a slot by their order; its Distortion composite needs Forward+ (on
+  Mobile the slots are drawn but the composite is skipped). Unity does not draw
+  into slots yet: it skips every renderer under a
   Render Texture target (its particles still simulate), and the log says once
   per package that the slot is not supported yet. Framebuffer renderers draw
   as usual everywhere.

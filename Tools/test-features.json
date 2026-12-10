@@ -2103,7 +2103,7 @@
       "id": "render-targets",
       "title": "Render Targets",
       "group": "render",
-      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal slot drawing (sprites into slots, slot registry and settings, distortion composite input).",
+      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal and Godot slot drawing (sprites into slots, slot registry and settings, distortion composite input).",
       "paths": [
         "Assets/RenderTargets/**",
         "Models/Graph/RenderTargets.cs",
@@ -2118,8 +2118,13 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush",
         "Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h",
-        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget.*",
-        "Runtime/Integrations/Godot/Tests/render_target_skip_smoke.gd",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget*",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuRenderTargets.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotRenderTargetPass.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuRenderTargets.*",
+        "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaRenderTargetSprite.h",
+        "Runtime/Integrations/Godot/RenderTargets.json",
+        "Runtime/Integrations/Godot/Tests/render_target_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTargets.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification.cs",
         "Tests/RenderTargetTests.cs",
@@ -2138,13 +2143,13 @@
       "tests": {
         "dotnet": ["--render-targets"],
         "unreal": ["Libera.Runtime.RenderTargets"],
-        "godot": ["render_target_skip_smoke"],
+        "godot": ["render_target_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       },
       "smoke": {
         "dotnet": ["--render-targets"],
         "unreal": ["Libera.Runtime.RenderTargets"],
-        "godot": ["render_target_skip_smoke"],
+        "godot": ["render_target_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       }
     },

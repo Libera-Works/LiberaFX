@@ -32,7 +32,8 @@
     { "name": "Point", "kind": "sampler" }
   ],
   "constants": [
-    // Translated world to clip (row vectors in Unreal), and the instances' origin in translated world (xyz).
+    // Translated world to clip (row vectors in Unreal; Godot: world to clip, column vectors), and the instances'
+    // origin in translated world (Godot: world) (xyz).
     { "name": "ViewProjection", "type": "float4x4" },
     { "name": "Origin", "type": "float4" },
     // x instance count, y CustomStride, z particles per part (the particle index of instance i is i % z when
@@ -41,7 +42,7 @@
     // Procedural program: x operation count (0 = no program: the instance colour), y output register,
     // z custom attribute count, w custom attribute texture width.
     { "name": "ProgramInfo", "type": "uint4" },
-    // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's reversed z),
+    // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's and Godot's reversed z),
     // w unused.
     { "name": "Options", "type": "float4" },
     // Fragment position (slot texture pixels) to scene depth uv: uv = position.xy * xy + zw.
@@ -66,10 +67,21 @@
   "profiles": {
     "raster": {
       "backends": {
-        "unreal": { "before": "snippets/unreal-shade.ush" }
+        "unreal": { "before": "snippets/unreal-shade.ush" },
+        // Godot's RenderingDevice GLSL has no include: the Procedural module's pixel interpreter is imported here,
+        // reading its program from the Program texture (4 texels per operation) and its counts from ProgramInfo.
+        "godot": {
+          "imports": [ "../Distortion/Distortion.lsl", "../Procedural/PixelInterpreter.lsl" ],
+          "inserts": { "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+          "loads": { "Operations": "LiberaRenderTargetSpriteReadOperation({0})" },
+          "constants": { "OperationCount": "pc.ProgramInfo.x", "OutputRegister": "pc.ProgramInfo.y", "LocalTime": "pc.Options.x" },
+          "before": "snippets/godot-before.glsl",
+          "after": "snippets/godot-shade.glsl"
+        }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaRenderTargetSprite.usf" }
+        "unreal": { "path": "Shaders/Private/LiberaRenderTargetSprite.usf" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "renderTargetSprite" }
       }
     }
   }

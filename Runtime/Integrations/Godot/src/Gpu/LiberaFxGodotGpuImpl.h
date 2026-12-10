@@ -2,6 +2,7 @@
 // LiberaFxGodotGpuImpl.cpp (release, stop) and LiberaFxGodotGpuSelected.cpp (test hooks).
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuRenderTargets.h"
 
 namespace liberafx::godot_adapter {
 
@@ -41,6 +42,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::atomic<std::uint64_t> spatialConsumersCreated{0}, spatialConsumersCompleted{0}, spatialRetirementsUnproved{0};
 #endif
     std::vector<Emitter> emitters;
+    GpuRenderTargetHandles renderTargetHandles; // #131: sprites under Render Texture targets (submitRenderTargets)
     // #109: the live quality tier + 1 for every emitter's simulation (0 = not provided).
     std::uint32_t qualityTier = 0;
     std::vector<EmitterTemplate> templates;

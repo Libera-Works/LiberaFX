@@ -164,8 +164,8 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         const auto item = godot::Dictionary(cpuNodes[index]);
         if (item.get("kind", godot::Variant{}) != godot::Variant("model")) continue;
         auto skip = false;
-        if (!render_targets::skips(item, skip)) return Result::InvalidBinary;
-        if (skip) continue; // Under a Render Texture target: not drawn in Godot yet (render_targets::skips).
+        if (!render_targets::skips(item, "A CPU Model Renderer", skip)) return Result::InvalidBinary;
+        if (skip) continue; // Under a Render Texture target: not drawn in Godot yet (#132, render_targets::skips).
         // A Procedural Model is drawn from its procedural scope: there is no model asset to read.
         if (item.get("proceduralModel", godot::Variant{}).get_type() != godot::Variant::NIL) continue;
         const auto modelValue = item.get("model", godot::Variant{});
@@ -227,8 +227,8 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         if (kind == "ribbon")
         {
             auto skip = false;
-            if (!render_targets::skips(node, skip)) return Result::InvalidBinary;
-            if (skip) continue; // Under a Render Texture target: not drawn in Godot yet.
+            if (!render_targets::skips(node, "A Ribbon Renderer", skip)) return Result::InvalidBinary;
+            if (skip) continue; // Under a Render Texture target: not drawn in Godot yet (#132).
         }
         // Sprites are CPU particle quads drawn with a material (sprite-materials.md); no sprite draw node.
         if (kind != "model" && kind != "ribbon") {
@@ -718,9 +718,16 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             }
             auto item = godot::Dictionary{};
             item = cpuNodes[index];
-            auto skip = false;
-            if (!render_targets::skips(item, skip)) return Result::InvalidBinary;
-            if (skip) continue; // Under a Render Texture target: not drawn in Godot yet.
+            // Sprites draw into a Render Texture target's slot (#131); models and metaballs there are skipped (#132).
+            auto target = render_targets::Target{};
+            if (!render_targets::read(item, target)) return Result::InvalidBinary;
+            const auto sprite = item.get("kind", godot::Variant{}) != godot::Variant("metaball") &&
+                item.get("kind", godot::Variant{}) != godot::Variant("model");
+            if (target.renderTexture && !sprite) {
+                render_targets::noticeSkipped(item.get("kind", godot::Variant{}) == godot::Variant("model") ? "A CPU Model Renderer"
+                    : "A CPU Metaball Renderer", target.slot);
+                continue;
+            }
             if (item.get("kind", godot::Variant{}) == godot::Variant("metaball")) {
                 auto draw = CpuParticleDraw{};
                 auto result = readCpuMetaball(item, textureBindings, materialBindings, generated, draw);
@@ -753,6 +760,11 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             auto draw = CpuParticleDraw{};
             const auto result = readCpuSprite(item, textureBindings, materialBindings, draw);
             if (result != Result::Ok) return result;
+            if (target.renderTexture && draw.material.kind == sprites::MaterialKind::Engine) {
+                render_targets::noticeSkipped("A Sprite Renderer with an Engine Material", target.slot);
+                continue;
+            }
+            draw.target = target;
             draw.sort = draw_order::read(item, sortGroups);
             draw.bounds = bounds::read(item);
             if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))

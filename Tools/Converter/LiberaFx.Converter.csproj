@@ -42,6 +42,11 @@
     <Compile Include="..\..\Services\Compilation\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />
     <Compile Include="..\..\Models\Graph\CommentImage.cs" Link="Models\CommentImage.cs" />
+    <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
+    <Compile Include="..\..\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />
+    <Compile Include="..\..\Models\Graph\RendererBounds.cs" Link="Models\RendererBounds.cs" />
+    <Compile Include="..\..\Models\Graph\RendererParameters.cs" Link="Models\RendererParameters.cs" />
+    <Compile Include="..\..\Services\Compilation\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
     <Compile Include="..\..\Models\Graph\FCurve.cs" Link="Models\FCurve.cs" />
     <Compile Include="..\..\Models\Graph\SignalTimeline.cs" Link="Models\SignalTimeline.cs" />
     <Compile Include="..\..\Models\Graph\GraphEnumDefinition.cs" Link="Models\GraphEnumDefinition.cs" />

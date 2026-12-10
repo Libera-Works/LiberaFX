@@ -1,0 +1,137 @@
+// Render targets at runtime in Godot (docs/design/post-process.md §1.3, §2.1, #112, #131): the project's slot
+// definitions, the game's slot bindings (LiberaRenderTargets) and the draw registry. Players submit each sprite
+// renderer's draw on the main thread (one entry per renderer, replaced every frame); the CompositorEffect
+// (LiberaPostProcessEffect, LiberaFxGodotRenderTargetPass) reads a snapshot on the render thread, draws every bound
+// slot of its view after transparency and hands the distortion composite its input. Everything here is guarded by
+// one mutex.
+#pragma once
+
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace liberafx::godot_adapter::render_targets {
+
+enum class Format : std::int32_t { RG16F = 0, RGBA16F = 1, RGBA8 = 2 };
+
+// A slot of the project (RenderTargets.json "defaultSlots", or the game's set_slot_definitions).
+struct SlotDefinition final {
+    std::string name;
+    std::int8_t blend = 0; // Add, Max, Alpha, Multiply
+    std::array<float, 4> clear{};
+    bool inUse = false; // clearMode InUse: kept while any effect draws into it
+    bool depthTest = true;
+    bool distortion = false; // consumer builtin:distortion-composite
+    std::int32_t usedChannels = 4;
+};
+
+// How a bound slot is drawn: its definition, and the game's format and resolution scale of the per-view texture,
+// or the game's own RenderingDevice texture (drawn at that texture's size).
+struct SlotPass final {
+    SlotDefinition definition;
+    Format format = Format::RG16F;
+    float scale = 1.0f;
+    godot::RID texture;
+};
+
+// A sprite renderer's material for a render target draw: a Procedural Material program (count > 0) evaluated by the
+// pixel interpreter, or none (count 0: the instance colour). RenderingServer texture RIDs, resolved to
+// RenderingDevice textures on the render thread.
+struct MaterialBinding final {
+    godot::RID program;
+    std::array<godot::RID, 4> textures;
+    godot::RID extra, values;
+    std::uint32_t count = 0, outputRegister = 0, extraCount = 0, extraWidth = 0;
+    float time = 0, emission = 1;
+};
+
+// One sprite renderer's draw into a slot, as of the last game frame (immutable once submitted).
+struct Sprites final {
+    std::string slot;
+    std::int8_t blend = -1; // the renderer's override (#129), or -1 for the slot's blend
+    std::int32_t order = 0; // #130: lower draws first within the slot; ties keep the submission order (key)
+    std::uint64_t key = 0;
+    std::uint64_t scenario = 0; // the World3D scenario the renderer plays in (0: any)
+    // CPU and Direct Draw sprites: 16 floats per instance (three host affine rows of the unit quad relative to
+    // origin, then the colour) and customStride float4 per instance (channels 4-19).
+    std::vector<float> instances;
+    std::vector<float> custom;
+    std::array<double, 3> origin{};
+    // GPU sprites: the instance and channel buffers the sprite instance kernel writes (RenderingDevice RIDs).
+    godot::RID gpuInstances, gpuCustom;
+    std::uint32_t count = 0;
+    std::uint32_t customStride = 4;
+    // Particles per composition part: instance i reads the particle values of i % particlesPerPart (0: i).
+    std::uint32_t particlesPerPart = 0;
+    MaterialBinding material;
+};
+
+// Whether the project defines a slot of this name (case-sensitive, as the editor's names).
+auto slotDefined(const std::string& name) -> bool;
+
+// Main thread: a renderer's entry in the registry; destroying the handle removes its draw.
+class Handle final {
+public:
+    Handle(std::string slot, std::int8_t blend, std::int32_t order);
+    ~Handle();
+    Handle(const Handle&) = delete;
+    auto operator=(const Handle&) -> Handle& = delete;
+
+    // This frame's draw (its slot, blend override, order and key are set here).
+    void submit(Sprites&& sprites);
+    // Puts the slot pass (LiberaPostProcessEffect) on the compositor of the camera that draws `node`, once per camera.
+    void ensureView(godot::Node& node);
+    // Draws nothing until the next submit.
+    void clear();
+
+private:
+    std::string slot_;
+    std::int8_t blend_ = -1;
+    std::int32_t order_ = 0;
+    std::uint64_t key_ = 0;
+    std::uint64_t camera_ = 0;
+    bool submitted_ = false;
+};
+
+// Render thread: the bound slots and, per slot, the draws for a scenario (0: every draw), ordered by (order, key).
+struct Frame final {
+    std::vector<SlotPass> slots;
+    std::vector<std::vector<std::shared_ptr<const Sprites>>> sprites; // per slot
+};
+auto snapshot(std::uint64_t scenario) -> Frame;
+
+// Unbound slots any submitted draw uses (the debugger's list).
+auto unboundSlotsInUse() -> std::vector<std::string>;
+
+void registerClasses();
+
+} // namespace liberafx::godot_adapter::render_targets
+
+namespace liberafx::godot_adapter {
+
+// The game's slot API (static methods; docs/site/render-targets.md "Slots in Godot").
+class LiberaRenderTargets final : public godot::Object {
+    GDCLASS(LiberaRenderTargets, godot::Object)
+protected:
+    static void _bind_methods();
+public:
+    static godot::PackedStringArray get_slot_names();
+    static bool set_slot_definitions(const godot::String& json);
+    static void set_auto_create_default_slots(bool enabled);
+    static bool get_auto_create_default_slots();
+    static bool register_render_target_format(const godot::String& slot, int format, double resolution_scale);
+    static bool register_render_target(const godot::String& slot, const godot::RID& texture);
+    static void unregister_render_target(const godot::String& slot);
+    static bool is_render_target_bound(const godot::String& slot);
+    static godot::PackedStringArray get_unbound_slots_in_use();
+};
+
+} // namespace liberafx::godot_adapter

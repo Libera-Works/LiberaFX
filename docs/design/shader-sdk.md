@@ -83,7 +83,7 @@
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
   - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBERA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
   - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
-- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。
+- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。バックエンドごとの `backends.<id>.imports` も同じ規則で、そのバックエンドの出力にだけ入る（例：`RenderTargetSprite` の godot 出力は `Procedural/PixelInterpreter.lsl` を差し込み、そのリソースと定数をバックエンドの `loads` / `constants` テンプレートで自分のものに読み替える。#131）。
 - **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
   ```json
   "passes": [ { "name": "Ribbon",

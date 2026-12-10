@@ -63,7 +63,8 @@ internal static class ModuleAssembler
         var compute = profileName == ShaderProfiles.Compute;
 
         // Code after a LIBERA_KERNELS line (the kernels' *Main functions) exists only in compute output.
-        var sourceText = module.SourceText;
+        var sourceText = options.Imports.Count == 0 ? module.SourceText
+            : ShaderModule.Compose(module.SourceText, options.Imports.Select(item => (item, module.ImportTexts[item])), module.Id);
         var kernels = Regex.Match(sourceText, @"^[ \t]*" + PortableSource.Kernels + @"[ \t]*\n", RegexOptions.Multiline);
         if (kernels.Success)
             sourceText = compute ? sourceText.Remove(kernels.Index, kernels.Length) : sourceText[..kernels.Index];
@@ -94,6 +95,9 @@ internal static class ModuleAssembler
         source = PortableSource.ExpandCalls(source, PortableSource.Load, arguments =>
         {
             Require(arguments.Count == 2, PortableSource.Load, module);
+            // A backend template may stand for a resource the module does not declare (code imported for one backend).
+            if (!compute && !module.Resources.Any(item => item.Name == arguments[0]) && options.Loads.TryGetValue(arguments[0], out var own))
+                return PortableSource.Format(own, [arguments[1]]);
             var resource = module.Resource(arguments[0]);
             if (resource.IsWritable) usage.ReadWritable.Add(resource.Name);
             return !compute && options.Loads.TryGetValue(resource.Name, out var template)
@@ -185,6 +189,8 @@ internal static class ModuleAssembler
         source = PortableSource.ExpandCalls(source, PortableSource.Const, arguments =>
         {
             Require(arguments.Count == 1, PortableSource.Const, module);
+            if (!compute && !module.Constants.Any(item => item.Name == arguments[0]) && options.Constants.TryGetValue(arguments[0], out var own))
+                return own;
             var constant = module.Constants.SingleOrDefault(item => item.Name == arguments[0])
                 ?? throw new InvalidDataException($"Shader module '{module.Id}' has no constant '{arguments[0]}'.");
             return !compute && options.Constants.TryGetValue(constant.Name, out var template)

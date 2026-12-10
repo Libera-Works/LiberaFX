@@ -54,6 +54,8 @@ public sealed record ShaderProfileBackend
     public Dictionary<string, string> Loads { get; init; } = [];
     public Dictionary<string, string> Samples { get; init; } = [];
     public Dictionary<string, string> Constants { get; init; } = [];
+    /// <summary>Shared .lsl files spliced into the source for this backend only (as the module's "imports").</summary>
+    public List<string> Imports { get; init; } = [];
 }
 
 /// <summary>Where a backend writes a profile, relative to its plugin root.</summary>
@@ -92,6 +94,8 @@ public sealed record ShaderModule
     [JsonIgnore] public string Directory { get; init; } = "";
     [JsonIgnore] public string SourceText { get; init; } = "";
     [JsonIgnore] public Dictionary<string, string> Snippets { get; init; } = [];
+    // Backend imports (profile backends' "imports"), by their path as written.
+    [JsonIgnore] public Dictionary<string, string> ImportTexts { get; init; } = [];
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -115,6 +119,8 @@ public sealed record ShaderModule
             return File.ReadAllText(path).Replace("\r\n", "\n");
         }
         var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
+        var shadersRoot = Path.GetDirectoryName(directory)!;
+        var importTexts = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var profile in module.Profiles.Values)
         {
             foreach (var file in profile.Inserts.Values) snippets[file] = Read(file);
@@ -123,11 +129,11 @@ public sealed record ShaderModule
                 foreach (var file in backend.Inserts.Values) snippets[file] = Read(file);
                 if (backend.Before is { } before) snippets[before] = Read(before);
                 if (backend.After is { } after) snippets[after] = Read(after);
+                foreach (var file in backend.Imports) importTexts[file] = Read(file, shadersRoot);
             }
         }
-        var shadersRoot = Path.GetDirectoryName(directory)!;
         var source = Compose(Read(module.Source), module.Imports.Select(item => (item, Read(item, shadersRoot))), declarationPath);
-        module = module with { Directory = directory, SourceText = source, Snippets = snippets };
+        module = module with { Directory = directory, SourceText = source, Snippets = snippets, ImportTexts = importTexts };
         module.Validate(declarationPath);
         return module;
     }
@@ -139,7 +145,8 @@ public sealed record ShaderModule
         return marker.Success ? (source[..marker.Index], source[(marker.Index + marker.Length)..]) : ("", source);
     }
 
-    private static string Compose(string own, IEnumerable<(string Path, string Text)> imports, string declarationPath)
+    /// <summary>Splices imports into a source: their types before the declarations, their functions after them.</summary>
+    public static string Compose(string own, IEnumerable<(string Path, string Text)> imports, string declarationPath)
     {
         var parts = imports.ToArray();
         if (parts.Length == 0) return own;

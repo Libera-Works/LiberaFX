@@ -35,6 +35,8 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRenderScopes.cpp
     src/Render/LiberaFxGodotRenderConfig.cpp
     src/Render/LiberaFxGodotRenderTarget.cpp
+    src/Render/LiberaFxGodotRenderTargetSlots.cpp
+    src/Render/LiberaFxGodotCpuRenderTargets.cpp
     src/Render/LiberaFxGodotBounds.cpp
     src/Render/LiberaFxGodotDrawOrder.cpp
     src/Render/LiberaFxGodotRenderSubmission.cpp
@@ -44,6 +46,8 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotSceneDepth.cpp
     src/Gpu/LiberaFxGodotPostProcess.cpp
     src/Gpu/LiberaFxGodotPostProcessViews.cpp
+    src/Gpu/LiberaFxGodotRenderTargetPass.cpp
+    src/Gpu/LiberaFxGodotGpuRenderTargets.cpp
     src/Gpu/LiberaFxGodotGpuResources.cpp
     src/Gpu/LiberaFxGodotGpuSprites.cpp
     src/Gpu/LiberaFxGodotGpuDrawOrder.cpp
@@ -84,6 +88,20 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaSpriteInclude.h"
 inline constexpr auto include = R\"LIBERA(
 "
     "${LIBERAFX_SPRITE_INCLUDE_TEXT})LIBERA\";
+}
+")
+# #112: the default render target slots (a copy of Assets/RenderTargets/RenderTargets.json; --render-targets checks it).
+set(LIBERAFX_RENDER_TARGETS "${CMAKE_CURRENT_SOURCE_DIR}/RenderTargets.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_RENDER_TARGETS}")
+file(READ "${LIBERAFX_RENDER_TARGETS}" LIBERAFX_RENDER_TARGETS_TEXT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaRenderTargetDefaults.h"
+    "// Generated from RenderTargets.json by CMake. DO NOT EDIT.
+#pragma once
+"
+    "namespace liberafx::godot_adapter::render_targets {
+inline constexpr auto defaultSlotsJson = R\"LIBERA(
+"
+    "${LIBERAFX_RENDER_TARGETS_TEXT})LIBERA\";
 }
 ")
 target_include_directories(liberafx_godot PRIVATE

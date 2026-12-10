@@ -249,6 +249,17 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Metaballs and Engine Material sprites under a Render Texture target are skipped with one log line (R4). Test:
   `Libera.Runtime.RenderTargets` (`-LiberaRenderTargetFixtures`).
 - [ ] R3 Godot and Unity: the same.
+  - [x] Godot (#131): `RenderTargetSprite` gains a godot output (`src/Gpu/Shaders/LiberaRenderTargetSprite.h`; the
+    pixel interpreter is now `Procedural/PixelInterpreter.lsl`, shared through the new per-backend `imports`).
+    The GDExtension embeds `RenderTargets.json` (a copy, checked by `--render-targets`); `LiberaRenderTargets`
+    (static methods) binds slots (auto default slots, format + resolution scale, or a game RenderingDevice texture).
+    Players submit CPU / Direct sprites (batch rows, channels, material read back from the ShaderMaterial) and GPU
+    sprites (the MultiMesh buffer and `spriteCustom`, no copy) to a mutex registry per frame; their scene instances
+    are hidden. `LiberaPostProcessEffect` draws every bound slot of its view first (`RenderTargetPass`: one pipeline
+    per blend, ordered by `target.order`, depth test against the view's depth texture) and feeds the Distortion slot
+    to the composite (Forward+ only; a distortion without a Screen runs the composite with a neutral block). In Use
+    is implemented here: kept while draws exist, cleared once when none. Test: `render_target_smoke.gd` (game
+    texture read back and upright, scene distorted, nothing drawn into the scene).
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
   Render Texture targets in each engine.
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`

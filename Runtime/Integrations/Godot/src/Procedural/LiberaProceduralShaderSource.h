@@ -395,6 +395,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(pc.OutputRegister,pc.OperationCount),32u)];
 }
+
+// The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.
 void GenerateMain(uvec3 id)
 {
     if(id.x>=pc.Resolution || id.y>=pc.Resolution) return;
