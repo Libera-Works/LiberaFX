@@ -219,6 +219,7 @@ namespace LiberaFx.Unity.Editor
             camera.farClipPlane = 100;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
+            camera.aspect = (float)Width / Height;
             cameraObject.transform.position = position;
             cameraObject.transform.LookAt(target);
             foreach (var copy in copies)
@@ -229,11 +230,12 @@ namespace LiberaFx.Unity.Editor
                 copy.gameObject.transform.position = copy.owner;
                 copy.gameObject.SetActive(false);
                 copy.component = copy.gameObject.AddComponent<LiberaFxSpawnableComponent>();
-                var serialized = new SerializedObject(copy.component);
-                serialized.FindProperty("effect").objectReferenceValue = asset;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
+                // Manual preview time: each advance publishes the Owner Matrix (the fixtures place their sprites by it).
+                Require(copy.component.ConfigureForSession(asset, null, true) == NativeResult.Ok, copy.name + ": configuration failed.");
                 copy.gameObject.SetActive(true);
                 Require(copy.component.Play() == NativeResult.Ok, copy.name + " (" + copy.package + ") does not play: " + copy.component.LastError);
+                for (var frame = 1; frame <= 3; ++frame)
+                    Require(copy.component.AdvancePreview(frame / 60d) == NativeResult.Ok, copy.name + ": advance failed: " + copy.component.LastError);
             }
             return copies;
         }
@@ -317,7 +319,7 @@ namespace LiberaFx.Unity.Editor
                     Directory.CreateDirectory(artifacts);
                     File.WriteAllBytes(Path.Combine(artifacts, label + ".png"), image.EncodeToPNG());
                 }
-                Debug.Log("DRAWORDER " + label + ": order " + string.Join(" ", order.Select(q => q.name)) + " sampled " + sampled +
+                Debug.Log("DRAWORDER " + label + ": order " + string.Join(" ", order.Select(q => q.name + "@" + q.center.ToString("F2"))) + " sampled " + sampled +
                     " mismatched " + mismatched + " discriminating " + string.Join(", ", discriminating.Select(p => p.Key + "=" + p.Value)));
                 Check(sampled >= MinimumSampled && mismatched <= sampled / 100,
                     label + ": " + mismatched + " of " + sampled + " pixels differ from the Draw Stack order; first " + first);
@@ -378,7 +380,12 @@ namespace LiberaFx.Unity.Editor
         // 1 inside, 0 outside, -1 within 2 px of an edge (pixel coordinates from the bottom left, as ReadPixels).
         static int Coverage(Camera camera, Quad quad, Vector2 pixel)
         {
-            var corners = quad.corners.Select(corner => (Vector2)camera.WorldToScreenPoint(corner)).ToArray();
+            // Viewport, not screen: the camera has no target texture here and the batch-mode screen differs.
+            var corners = quad.corners.Select(corner =>
+            {
+                var viewport = camera.WorldToViewportPoint(corner);
+                return new Vector2(viewport.x * Width, viewport.y * Height);
+            }).ToArray();
             float area = 0;
             for (var i = 0; i < 4; ++i) area += Cross(corners[i], corners[(i + 1) % 4]);
             var sign = area > 0 ? 1f : -1f;
