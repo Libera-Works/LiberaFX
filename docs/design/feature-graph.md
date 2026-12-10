@@ -812,11 +812,13 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 
 - Depends on: `post-process`, `render-graph`, `cpu-particles`, `gpu-particles`, `direct-draw`, `procedural-resources`, `shader-sdk`
 - Used by: nothing
-- Files: `Assets/RenderTargets/**`, `Models/Graph/RenderTargets.cs`, `Models/Graph/RendererCards.cs`, `Services/Compilation/RenderTargetCompilation.cs`, `Services/Compilation/ProceduralPixelCompilation.cs`, `Services/Settings/TeamProfilesService.cs`, `Views/Windows/SettingsWindow.RenderTargets.cs`, `Views/Graph/CpuParticleFlowView.axaml*`, `Views/Gpu/GpuWorkspaceView.Flow.cs`, `Runtime/Shared/Shaders/Distortion/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush`, `Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h`, `Tests/RenderTargetTests.cs`
+- Files: `Assets/RenderTargets/**`, `Models/Graph/RenderTargets.cs`, `Models/Graph/RendererCards.cs`, `Services/Compilation/RenderTargetCompilation.cs`, `Services/Compilation/ProceduralPixelCompilation.cs`, `Services/Settings/TeamProfilesService.cs`, `Views/Windows/SettingsWindow.RenderTargets.cs`, `Views/Graph/CpuParticleFlowView.axaml*`, `Views/Gpu/GpuWorkspaceView.Flow.cs`, `Runtime/Shared/Shaders/Distortion/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush`, `Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget.*`, `Runtime/Integrations/Godot/Tests/render_target_skip_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTargets.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification.cs`, `Tests/RenderTargetTests.cs`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--render-targets` (smoke) |
+| Godot | `render_target_skip_smoke` (smoke) |
+| Unity | `LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip` (smoke) |
 
 ### Preview, live sessions and debugging
 

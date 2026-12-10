@@ -104,8 +104,9 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 ## エンジンの対応
 
 エディター・コンパイラー・パッケージは、すでにレンダーターゲットに対応しています。
-エンジンがスロットへ描けるようになるのはこれからです。それまでエンジンは Target を無視し、
-Render Texture ターゲットの下のレンダラーもほかと同じように画面へ描きます。
+エンジンがスロットへ描けるようになるのはこれからです。それまで Unreal は Target を無視し、
+Render Texture ターゲットの下のレンダラーもほかと同じように画面へ描きます。Godot と Unity は
+そのレンダラーを描かずに飛ばし、スロット名をパッケージごとに 1 回ログに出します。
 Unreal が先、Godot と Unity が続きます。[エンジンごとの違い](engine-differences.md) を参照してください。
 
 ## 次のステップ

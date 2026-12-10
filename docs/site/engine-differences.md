@@ -64,9 +64,12 @@ checked in all three engines.
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
 * **Render targets, all engines:** the editor and packages carry them, but no
-  engine draws into a slot or runs a slot's consumer yet. Engines still ignore
-  the Target and draw those renderers into the screen like Framebuffer
-  renderers. Unreal comes first, then Godot and Unity.
+  engine draws into a slot or runs a slot's consumer yet. Unreal still ignores
+  the Target and draws those renderers into the screen like Framebuffer
+  renderers. Godot and Unity skip them: a renderer under a Render Texture
+  target is not drawn at all (its particles still simulate), and the log says
+  once per package that the slot is not supported yet. Framebuffer renderers
+  draw as usual. Unreal comes first, then Godot and Unity.
 
 ## Same feature, different call
 

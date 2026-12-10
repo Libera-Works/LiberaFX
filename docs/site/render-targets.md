@@ -118,9 +118,10 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 ## Engine support
 
 The editor, the compiler and the packages support render targets now. The
-engines do not draw into slots yet: until they do, they ignore the Target and
-draw renderers under a Render Texture target into the screen like any other.
-Unreal comes first, then Godot and Unity. See
+engines do not draw into slots yet. Until they do, Unreal ignores the Target
+and draws renderers under a Render Texture target into the screen like any
+other. Godot and Unity skip those renderers: they are not drawn, and the log
+names the slot once per package. Unreal comes first, then Godot and Unity. See
 [Engine differences](engine-differences.md).
 
 ## Next steps

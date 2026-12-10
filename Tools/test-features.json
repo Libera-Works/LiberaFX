@@ -2112,14 +2112,22 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush",
         "Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget.*",
+        "Runtime/Integrations/Godot/Tests/render_target_skip_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTargets.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification.cs",
         "Tests/RenderTargetTests.cs"
       ],
       "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk"],
       "tests": {
-        "dotnet": ["--render-targets"]
+        "dotnet": ["--render-targets"],
+        "godot": ["render_target_skip_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       },
       "smoke": {
-        "dotnet": ["--render-targets"]
+        "dotnet": ["--render-targets"],
+        "godot": ["render_target_skip_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       }
     },
     {
