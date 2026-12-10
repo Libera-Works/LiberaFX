@@ -124,8 +124,8 @@ int main()
         assert(validate(a) && validate(b));
         auto history = HistoryScope{};
         auto ga = Geometry(a), gb = Geometry(b);
-        assert(ga.update(a, history, read, 0, 0, 0, 1, particlesOf(simulation)) == LIBERA_OK);
-        assert(gb.update(b, history, read, 0, 0, 0, 1, particlesOf(simulation)) == LIBERA_OK);
+        assert(ga.update(a, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
+        assert(gb.update(b, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
         const auto pa = centres(ga), pb = centres(gb);
         assert(pa.size() == 2 && pb.size() == 2);
         assert(contains(pa, 10, 0, 0) && contains(pa, 11, 0, 0));
@@ -134,11 +134,11 @@ int main()
         auto missing = a;
         missing.sourceDrawRows = rowsOf(90);
         auto gm = Geometry(missing);
-        assert(gm.update(missing, history, read, 0, 0, 0, 1, particlesOf(simulation)) == LIBERA_NODE_NOT_FOUND);
+        assert(gm.update(missing, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_NODE_NOT_FOUND);
         // Unconnected: identity (simulation space is effect world).
         auto plain = ribbon(LIBERA_RIBBON_TOPOLOGY_CHAIN, 3);
         auto gp = Geometry(plain);
-        assert(gp.update(plain, history, Read{}, 0, 0, 0, 1, particlesOf(simulation)) == LIBERA_OK);
+        assert(gp.update(plain, history, Read{}, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
         assert(contains(centres(gp), 0, 0, 0) && contains(centres(gp), 1, 0, 0));
         // Source rows need a particle topology.
         auto list = Definition{};
@@ -156,9 +156,9 @@ int main()
         auto geometry = Geometry(trail);
         const auto still = std::vector<std::array<float, 3>>{{0, 0, 0}};
         matrices.set(40, translate(10, 0, 0));
-        assert(geometry.update(trail, history, read, 0, 0, 0, 1, particlesOf(still)) == LIBERA_OK);
+        assert(geometry.update(trail, history, read, 0, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
         matrices.set(40, translate(20, 0, 0));
-        assert(geometry.update(trail, history, read, 1, 0, 0, 1, particlesOf(still)) == LIBERA_OK);
+        assert(geometry.update(trail, history, read, 1, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
         const auto points = centres(geometry);
         assert(points.size() >= 2);
         assert(contains(points, 10, 0, 0) && contains(points, 20, 0, 0));

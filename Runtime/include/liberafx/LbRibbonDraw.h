@@ -27,7 +27,9 @@ typedef struct LiberaRibbonPoint {
    headRatio / tailRatio of the length). 3-Slice maps the head to U 0..headU,
    the tail to 1 - tailU..1 and stretches the body between them. */
 typedef struct LiberaRibbonOptions {
-    uint32_t facing; /* 0: fixed up, 1: camera position */
+    /* 0: fixed up; 1: toward the camera position (camera = position); 2: along a camera direction (camera = the
+       unit direction toward the viewer, -Forward: what 1 becomes under an orthographic camera, #124) */
+    uint32_t facing;
     uint32_t uvMode; /* LIBERA_RIBBON_UV_* */
     float upX, upY, upZ;
     float cameraX, cameraY, cameraZ;

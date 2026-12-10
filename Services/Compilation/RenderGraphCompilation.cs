@@ -12,7 +12,9 @@ public enum RenderGraphInputSource : byte
     Particle = 0,
     ParticleCustom = 1,
     ViewRow = 2,
-    DrawRow = 3
+    DrawRow = 3,
+    /// <summary>#124: the Render View's projection, one Float4 (mode, vertical size, aspect, near).</summary>
+    ViewProjection = 4
 }
 
 public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index);
@@ -30,6 +32,8 @@ public static class RenderGraphCompilation
     public const uint Magic = 0x4752464c; // "LFRG" little-endian
     public const ushort Version = 1;
     public const int MaximumBinaryBytes = 1024 * 1024;
+    /// <summary>What a Render View's Projection reads before the engine sets a view (C++ defaultRenderProjection).</summary>
+    public static readonly double[] DefaultProjection = [0, Math.PI / 2, 1, 0.1];
 
     public sealed record Result(byte[] Binary, IReadOnlyList<RenderGraphInputBinding> Inputs,
         IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
@@ -135,6 +139,27 @@ public static class RenderGraphCompilation
                 {
                     edges[index] = edges[index] with { SourceNodeId = id, SourcePortId = null };
                 }
+            }
+        }
+
+        // #124: Render View's Projection is one host-sampled Float4 shared by every Render View node.
+        Guid? projection = null;
+        foreach (var view in graph.Nodes.Where(node => node.Kind.Value == RenderGraphSchema.ViewKind))
+        {
+            for (var index = 0; index < edges.Count; index++)
+            {
+                var edge = edges[index];
+                if (edge.SourceNodeId != view.Id || edge.SourcePortId != "projection")
+                {
+                    continue;
+                }
+                if (projection is null)
+                {
+                    projection = Id($"LiberaFx.render.projection:{renderer.Id:D}");
+                    nodes.Add(Value(projection.Value, "FloatX4", "Render View: projection", view.X, view.Y, DefaultProjection));
+                    inputs.Add(new(projection.Value, RenderGraphInputSource.ViewProjection, 4, 0));
+                }
+                edges[index] = edge with { SourceNodeId = projection.Value, SourcePortId = null };
             }
         }
 

@@ -134,7 +134,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     }
     *counts = {};
     if (!options || ribbonMode > 1 || pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) ||
-        options->facing > 1 || !validUvOptions(*options) || !std::isfinite(options->upX) ||
+        options->facing > 2 || !validUvOptions(*options) || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
         !std::isfinite(options->cameraZ))

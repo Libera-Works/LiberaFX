@@ -7,6 +7,7 @@
   "portType": "Matrix", "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "matrix", "name": "View Matrix", "displayNameKey": "RenderGraph.Port.ViewMatrix", "portType": "Matrix" }
+    { "id": "matrix", "name": "View Matrix", "displayNameKey": "RenderGraph.Port.ViewMatrix", "portType": "Matrix" },
+    { "id": "projection", "name": "Projection", "displayNameKey": "RenderGraph.Port.ViewProjection", "portType": "FloatX4" }
   ]
 }

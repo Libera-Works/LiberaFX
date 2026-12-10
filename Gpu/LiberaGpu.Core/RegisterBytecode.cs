@@ -39,6 +39,8 @@ public enum GpuUniformSlot : uint
     // #109: the live quality tier as a Float 0..4 in Spawn, Update and Render Graph kernels. Engines pass the
     // gpu-particle / gpu-render-graph constant QualityTier = tier + 1, where 0 means "not provided" and reads as High (2).
     QualityTier = 22,
+    // #124, render stage only: the view's projection (Float4, effect space; docs/design/camera-views.md).
+    ViewProjection = 23,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32
 }
@@ -162,6 +164,7 @@ public sealed class CompiledRegisterKernel
                     "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
                     "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,
+                    "viewProjection" when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
                     // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
                     _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
                     _ => throw new InvalidOperationException() },

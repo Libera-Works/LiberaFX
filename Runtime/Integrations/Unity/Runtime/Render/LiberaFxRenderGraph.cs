@@ -55,19 +55,33 @@ namespace LiberaFx.Unity
             throw new InvalidOperationException("The Render Graph does not declare output '" + id + "'.");
         }
 
-        public void SetView(Matrix4x4 cameraToEffectWorld) => Check(Apply(cameraToEffectWorld, null), "view");
+        // The drawing camera in effect world (columns Right, Up, Forward, Position) and its effect-space projection
+        // (#124: mode, vertical FOV or orthographic height, aspect, near).
+        public void SetView(Matrix4x4 cameraToEffectWorld, double[] projection)
+        {
+            if (projection == null || projection.Length != 4) throw new ArgumentException("A Render View projection has four lanes.");
+            fixed (double* lens = projection) Check(Apply(cameraToEffectWorld, null, lens), "view");
+        }
+
+        // Camera (Camera.main when null) and the effect's placement in Unity world, as every CPU renderer passes it.
+        public void SetView(Camera camera, Matrix4x4 effectToWorld)
+        {
+            LiberaGpuParticleRuntime.RenderProjection(camera, effectToWorld, projection);
+            SetView(LiberaGpuParticleRuntime.RenderView(camera, effectToWorld), projection);
+        }
+        readonly double[] projection = new double[4];
         public void SetContext(Matrix4x4 drawMatrix, double drawScale) => Check(Apply(drawMatrix, drawScale), "context");
         // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
         public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
 
-        NativeResult Apply(Matrix4x4 matrix, double? scale)
+        NativeResult Apply(Matrix4x4 matrix, double? scale, double* lens = null)
         {
             var values = stackalloc double[16];
             for (var row = 0; row < 4; ++row)
                 for (var column = 0; column < 4; ++column) values[row * 4 + column] = matrix[row, column];
             return scale.HasValue ? Native.libera_render_graph_set_context(Handle, values, scale.Value)
-                : Native.libera_render_graph_set_view(Handle, values);
+                : Native.libera_render_graph_set_view(Handle, values, lens);
         }
 
         public void Evaluate(NativeRenderParticle[] particles, int count, double[] custom, int customStride, double[] output)

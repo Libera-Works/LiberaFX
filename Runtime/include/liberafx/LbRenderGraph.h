@@ -20,7 +20,19 @@ namespace liberafx {
 enum class RenderGraphSpace : std::uint8_t { None = 0, Position = 1, Direction = 2, Vector = 3, Length = 4 };
 
 // Where a Render Graph input is sampled from. Matches the C# RenderGraphInputSource.
-enum class RenderGraphInputSource : std::uint8_t { Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3 };
+// ViewProjection (#124) is the Render View's projection, one Float4 (see RenderProjection).
+enum class RenderGraphInputSource : std::uint8_t { Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3, ViewProjection = 4 };
+
+// The camera projection of a view (#124, docs/design/camera-views.md): four doubles
+// (mode, vertical size, aspect, near). Mode 0 perspective: vertical size is the vertical field of
+// view in radians (0 < fov < pi). Mode 1 orthographic: vertical size is the full view height.
+// Aspect is width / height (> 0); near is the near plane distance (>= 0). In effect space the
+// height and near are metres; a host projection (renderProjectionFromHost) uses host units.
+enum class RenderProjectionMode : std::uint8_t { Perspective = 0, Orthographic = 1 };
+inline constexpr std::size_t renderProjectionLanes = 4;
+// What an evaluator reads before the engine sets a view: 90 degrees, square, 0.1 m near.
+inline constexpr double defaultRenderProjection[renderProjectionLanes]{0, 1.5707963267948966, 1, 0.1};
+LIBERA_RUNTIME_CORE_API bool validRenderProjection(const double projection[4]) noexcept;
 
 // Particle attribute indices of RenderGraphInputSource::Particle (C# RenderGraphContract.ParticleAttributes).
 enum class RenderParticleAttribute : std::uint8_t {
@@ -81,8 +93,9 @@ public:
     ~RenderGraphEvaluator();
     const RenderGraphProgram& program() const noexcept;
     // The view's camera in effect world space: row-major, column-vector matrix
-    // whose columns are Right, Up, Forward and Position.
-    Result setView(const double cameraToWorld[16]) noexcept;
+    // whose columns are Right, Up, Forward and Position; and its projection in
+    // effect space (RenderProjection layout: orthographic height and near in metres).
+    Result setView(const double cameraToWorld[16], const double projection[4]) noexcept;
     // Simulation space to effect world space, and the renderer's draw scale.
     Result setContext(const double drawMatrix[16], double drawScale) noexcept;
     // The host quality snapshot read by Scalability / Quality Tier nodes. Without
@@ -109,6 +122,11 @@ private:
 // y, z). The result has the same columns in effect space (#126: any effect axes).
 LIBERA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
     const double hostCameraToWorld[16], double out[16]) noexcept;
+
+// Converts a host projection (orthographic height and near in host units) to effect space
+// (metres, dividing by the basis' unitsPerMetre). Angles and aspect are unchanged.
+LIBERA_RUNTIME_CORE_API Result renderProjectionFromHost(const CoordinateBasis& basis,
+    const double hostProjection[4], double out[4]) noexcept;
 
 // Converts evaluated outputs of count particles from effect space to host space
 // in place, by each slot's declared RenderGraphSpace. Colours and None slots are unchanged.

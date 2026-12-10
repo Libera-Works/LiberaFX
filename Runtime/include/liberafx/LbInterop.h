@@ -285,8 +285,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_info(
     LiberaRenderGraphHandle graph, uint32_t* stride, uint32_t* outputCount, uint32_t* customSlotCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_output(
     LiberaRenderGraphHandle graph, uint32_t index, LiberaRenderGraphOutput* out);
+/* The drawing view in effect space: cameraToWorld is row-major with columns Right, Up, Forward and Position;
+   projection (#124, docs/design/camera-views.md) is mode (0 perspective / 1 orthographic), vertical field of view
+   in radians or orthographic height in metres, aspect = width / height, near in metres. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_view(
-    LiberaRenderGraphHandle graph, const double cameraToWorld[16]);
+    LiberaRenderGraphHandle graph, const double cameraToWorld[16], const double projection[4]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_context(
     LiberaRenderGraphHandle graph, const double drawMatrix[16], double drawScale);
 /* Host quality for Scalability / Quality Tier nodes, same values as
@@ -991,11 +994,12 @@ typedef struct LiberaPostProcessEntry {
     uint32_t mode;
     uint32_t reserved;
 } LiberaPostProcessEntry;
-/* The root Post Process Screens for one drawing camera: cameraToWorld as for libera_render_graph_set_view (host
-   convention), fovY the vertical field of view in radians, aspect = width / height. *count is always set;
+/* The root Post Process Screens for one drawing camera, in host convention: cameraToWorld row-major with columns
+   Right, Up, Forward and Position in host world and units; projection as for libera_render_graph_set_view but with
+   the orthographic height and near in host units (the host's coordinate basis converts them). *count is always set;
    LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). At most 16 Screens. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(
-    LiberaSpawnableHostHandle host, const double cameraToWorld[16], double fovY, double aspect,
+    LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],
     LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count);
 /* Merges every effect's entries for one view into the 16-float block (priority, Override / Blend, sum or max,
    clamped). out is neutral and *active 0 when nothing takes part, so the engine can skip the pass. */

@@ -62,10 +62,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_output(LiberaRenderGraphHan
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_view(LiberaRenderGraphHandle graph, const double cameraToWorld[16])
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_view(LiberaRenderGraphHandle graph, const double cameraToWorld[16],
+    const double projection[4])
 {
-    if (!graph || !cameraToWorld) return LIBERA_INVALID_ARGUMENT;
-    return toLiberaResult(graph->evaluator->setView(cameraToWorld));
+    if (!graph || !cameraToWorld || !projection) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(graph->evaluator->setView(cameraToWorld, projection));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_context(LiberaRenderGraphHandle graph, const double drawMatrix[16], double drawScale)

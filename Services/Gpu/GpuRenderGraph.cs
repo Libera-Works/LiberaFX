@@ -327,6 +327,7 @@ public static class GpuRenderGraph
                             : throw new InvalidDataException("GPU particles expose Render Particle Custom slots 0 to 2 (Custom0-2)."),
                         RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
                         RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
+                        RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),
                         _ => throw new InvalidDataException("Unknown Render Graph input.")
                     });
                     continue;

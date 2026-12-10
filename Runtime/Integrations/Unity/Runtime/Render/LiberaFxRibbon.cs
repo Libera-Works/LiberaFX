@@ -669,6 +669,7 @@ namespace LiberaFx.Unity
             // basis, never the owner's transform (an unconnected Draw Matrix is identity).
             var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
             var camera = Vector3.zero;
+            var facing = definition.payload.facing == "camera" ? 1u : 0u;
             if (definition.payload.facing == "camera")
             {
                 if (!definition.camera)
@@ -681,14 +682,23 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Ribbon camera transform is singular.");
                 }
                 camera = effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position);
+                // #124: an orthographic camera faces every point along -Forward (facing 2: camera = that direction).
+                if (definition.camera.orthographic)
+                {
+                    facing = 2;
+                    var back = effectToWorld.inverse.MultiplyVector(-definition.camera.transform.forward).normalized;
+                    if (!(back.sqrMagnitude > 0.5f)) throw new InvalidOperationException("Ribbon camera direction is invalid.");
+                    camera = back;
+                }
             }
             if (renderGraph != null && !definition.particles)
             {
-                EvaluateRenderGraph(host, root, container, instance, (int)count, camera);
+                EvaluateRenderGraph(host, root, container, instance, (int)count,
+                    facing == 2 ? effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position) : camera);
             }
             var options = new LiberaFxRibbonOptions
             {
-                facing = definition.payload.facing == "camera" ? 1u : 0u,
+                facing = facing,
                 uvMode = (uint)LiberaFxRibbonPayload.UvMode(definition.payload.uvMode),
                 upX = Checked(definition.payload.up[0]), upY = Checked(definition.payload.up[1]),
                 upZ = Checked(definition.payload.up[2]), cameraX = Checked(camera.x),
@@ -790,6 +800,8 @@ namespace LiberaFx.Unity
 
         // Places each point with the Render Graph, in the ribbon's own space (as the points): the Draw
         // Matrix rows are its context and the view sits at the camera. Outputs replace position, width and color.
+        readonly double[] renderProjection = new double[4];
+
         private unsafe void EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
             ulong instance, int count, Vector3 camera)
         {
@@ -808,7 +820,9 @@ namespace LiberaFx.Unity
             var view = Matrix4x4.identity;
             view.SetColumn(3, new Vector4(camera.x, camera.y, camera.z, 1));
             renderGraph.SetContext(draw, 1);
-            renderGraph.SetView(view);
+            // #124: the ribbon's camera projection (effect space), the default without a camera.
+            LiberaGpuParticleRuntime.RenderProjection(definition.camera, host.CoordinateBasis.EffectToHostMatrix(), renderProjection);
+            renderGraph.SetView(view, renderProjection);
             renderGraph.SetQuality(host.HostQuality);
             if (renderParticles.Length < count) renderParticles = new NativeRenderParticle[count];
             if (renderOutputs.Length < count * renderGraph.Stride) renderOutputs = new double[count * renderGraph.Stride];

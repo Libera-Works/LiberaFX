@@ -20,7 +20,8 @@
     { "name": "ViewProjection", "type": "float4x4" },
     // xyz host world to translated world (added after SimToHost).
     { "name": "PreViewTranslation", "type": "float4" },
-    // xyz camera in translated world.
+    // xyz camera in translated world with w = 1 (perspective); orthographic cameras (#124) pass the unit direction
+    // toward the viewer (-Forward) with w = 0, so every strip faces along the view direction.
     { "name": "Camera", "type": "float4" },
     // xyz fixed up in effect world (Facing 0).
     { "name": "Up", "type": "float4" },

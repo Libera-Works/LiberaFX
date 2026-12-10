@@ -4,7 +4,7 @@
   // simulation interpreter) for every live particle and writes its output row. It never writes particles.
   "schemaVersion": 1,
   "id": "gpu-render-graph",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
@@ -24,7 +24,11 @@
     { "name": "Rows", "type": "float4", "arrayLength": 8 },
     // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. After Rows,
     // so the earlier offsets are unchanged (Godot's std140 block grows from 144 to 160 bytes).
-    { "name": "QualityTier", "type": "uint" }
+    { "name": "QualityTier", "type": "uint" },
+    // #124: the view's projection, effect space (render uniform 23): mode 0 perspective / 1 orthographic, vertical
+    // FOV in radians or orthographic height in metres, aspect = width / height, near in metres. After QualityTier
+    // (Godot's std140 block grows from 160 to 176 bytes, the projection at offset 160).
+    { "name": "ViewProjection", "type": "float4" }
   ],
   "kernels": [
     { "name": "Render", "threads": [64, 1, 1] }

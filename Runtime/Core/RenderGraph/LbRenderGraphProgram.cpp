@@ -86,7 +86,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
         input.width = reader.read<std::uint8_t>();
         const auto padding = reader.read<std::uint16_t>();
         input.index = reader.read<std::uint32_t>();
-        if (!reader.ok || padding != 0 || source > 3 || input.width == 0 || input.width > 4) return Result::InvalidBinary;
+        if (!reader.ok || padding != 0 || source > 4 || input.width == 0 || input.width > 4) return Result::InvalidBinary;
         std::memcpy(input.node.data(), node, 16);
         input.source = static_cast<RenderGraphInputSource>(source);
         switch (input.source) {
@@ -106,6 +106,11 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
             impl->view = impl->view || input.source == RenderGraphInputSource::ViewRow;
             break;
         }
+        case RenderGraphInputSource::ViewProjection:
+            // #124: the Render View's projection, one Float4 (mode, vertical size, aspect, near).
+            if (input.width != 4 || input.index != 0) return Result::InvalidBinary;
+            impl->view = true;
+            break;
         }
     }
     // A matrix context is always sampled as all four rows (possibly several nodes).

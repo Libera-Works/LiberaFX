@@ -72,6 +72,7 @@ namespace LiberaFx.Unity
         bool hasPrevEmitterTransform;
         readonly Vector4[] emitterRows = new Vector4[4];
         readonly Vector4[] renderRows = new Vector4[8];
+        readonly double[] renderProjection = new double[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
         {
             RejectSelectedMutation();
@@ -118,6 +119,7 @@ namespace LiberaFx.Unity
             WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
             TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
+            ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
@@ -649,12 +651,47 @@ namespace LiberaFx.Unity
             return view;
         }
 
+        // #124: the camera's projection in host convention (Unity units): mode 0 perspective / 1 orthographic,
+        // vertical FOV in radians or orthographic height, aspect = width / height, near. False without a usable camera.
+        internal static bool HostProjection(Camera camera, double[] into)
+        {
+            if (!camera || into == null || into.Length != 4) return false;
+            var orthographic = camera.orthographic;
+            into[0] = orthographic ? 1 : 0;
+            into[1] = orthographic ? camera.orthographicSize * 2.0 : camera.fieldOfView * Mathf.Deg2Rad;
+            into[2] = camera.aspect;
+            into[3] = Math.Max(0.0, camera.nearClipPlane);
+            return into[1] > 0 && (orthographic || into[1] < Math.PI) && into[2] > 0 &&
+                !double.IsInfinity(into[1]) && !double.IsInfinity(into[2]) && !double.IsNaN(into[3]) && !double.IsInfinity(into[3]);
+        }
+
+        // #124: the projection of the Render View in effect space: the host projection with its lengths (orthographic
+        // height, near) scaled like RenderView's axes, effect units per Unity unit. The default without a camera.
+        internal static void RenderProjection(Camera camera, Matrix4x4 effectWorldToWorld, double[] into)
+        {
+            if (HostProjection(camera, into))
+            {
+                var scale = (double)effectWorldToWorld.inverse.MultiplyVector(camera.transform.up).magnitude;
+                if (scale > 1e-20 && !double.IsInfinity(scale))
+                {
+                    if (into[0] == 1) into[1] *= scale;
+                    into[3] *= scale;
+                    return;
+                }
+            }
+            Array.Copy(DefaultProjection, into, 4);
+        }
+
+        // What a Render View reads without a camera (the Core's defaultRenderProjection).
+        internal static readonly double[] DefaultProjection = { 0, Math.PI / 2, 1, 0.1 };
+
         // Evaluates the sprite's Render Graph for every particle of state into the output rows.
         bool EvaluateRenderGraph(LiberaGpuParticleResources state, Camera camera, float time, float sizeScale,
             Matrix4x4 worldMatrix, Matrix4x4 rows)
         {
             if (!gpuProgram.HasRenderGraph) return false;
             var view = RenderView(camera, worldMatrix);
+            RenderProjection(camera, worldMatrix, renderProjection);
             for (var row = 0; row < 4; ++row)
             {
                 renderRows[row] = view.GetRow(row);
@@ -666,6 +703,9 @@ namespace LiberaFx.Unity
             render.SetVectorArray(RowsId, renderRows);
             // #109: Scalability / Quality Tier in the Render Graph read the same tier + 1 as the simulation.
             render.SetInt(QualityTierId, qualityTier);
+            // #124: Render View Projection (render uniform 23), effect space.
+            render.SetVector(ViewProjectionId, new Vector4((float)renderProjection[0], (float)renderProjection[1],
+                (float)renderProjection[2], (float)renderProjection[3]));
             state.MarkSubmitted();
             render.Dispatch(renderKernel, (program.capacity + 63) / 64, 1, 1);
             return true;

@@ -62,6 +62,7 @@ struct RenderGraphEvaluator::Impl final {
         }
         return Result::Ok;
     }
+    // Matrix rows (index = row) or the view projection (index 0, one Float4).
     auto setRows(RenderGraphInputSource source, const double* matrix) noexcept -> Result
     {
         for (const auto& input : inputs) {
@@ -118,6 +119,7 @@ auto RenderGraphEvaluator::create(std::shared_ptr<const RenderGraphProgram> prog
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     status = impl->setRows(RenderGraphInputSource::ViewRow, identity);
     if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::DrawRow, identity);
+    if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::ViewProjection, defaultRenderProjection);
     if (status != Result::Ok) return status;
     impl->program = std::move(program);
     out.reset(new (std::nothrow) RenderGraphEvaluator(std::move(impl)));
@@ -126,12 +128,15 @@ auto RenderGraphEvaluator::create(std::shared_ptr<const RenderGraphProgram> prog
 
 auto RenderGraphEvaluator::program() const noexcept -> const RenderGraphProgram& { return *impl_->program; }
 
-auto RenderGraphEvaluator::setView(const double cameraToWorld[16]) noexcept -> Result
+auto RenderGraphEvaluator::setView(const double cameraToWorld[16], const double projection[4]) noexcept -> Result
 {
-    if (!cameraToWorld) return Result::InvalidArgument;
-    if (!std::all_of(cameraToWorld, cameraToWorld + 16, [](double value) { return std::isfinite(value); }))
+    if (!cameraToWorld || !projection) return Result::InvalidArgument;
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!std::all_of(cameraToWorld, cameraToWorld + 16, finite) || !std::all_of(projection, projection + 4, finite))
         return Result::NonFinite;
-    return impl_->setRows(RenderGraphInputSource::ViewRow, cameraToWorld);
+    if (!validRenderProjection(projection)) return Result::InvalidArgument;
+    const auto status = impl_->setRows(RenderGraphInputSource::ViewRow, cameraToWorld);
+    return status == Result::Ok ? impl_->setRows(RenderGraphInputSource::ViewProjection, projection) : status;
 }
 
 auto RenderGraphEvaluator::setContext(const double drawMatrix[16], double drawScale) noexcept -> Result
@@ -166,6 +171,7 @@ auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t
             switch (input.source->source) {
             case RenderGraphInputSource::ViewRow:
             case RenderGraphInputSource::DrawRow:
+            case RenderGraphInputSource::ViewProjection:
                 continue;
             case RenderGraphInputSource::ParticleCustom:
                 values[0] = custom[particleIndex * customStride + input.source->index];

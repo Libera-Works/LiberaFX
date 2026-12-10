@@ -44,6 +44,7 @@ inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t c
     }
     auto tangent = normalized(direction);
     auto reference = options.facing == 0 ? Vec3{options.upX, options.upY, options.upZ}
+        : options.facing == 2 ? Vec3{options.cameraX, options.cameraY, options.cameraZ}
         : subtract(Vec3{options.cameraX, options.cameraY, options.cameraZ}, p);
     auto side = normalized(cross(tangent, reference));
     if (length(side) <= 1e-12)

@@ -143,9 +143,10 @@ public:
                             const char*& name) const noexcept;
     Result setOwnerMatrix(const double* values, std::size_t width);
     // #112 Post Process (docs/design/post-process.md): the root Post Process Screens as seen by one drawing camera
-    // (host camera-to-world as for libera_render_graph_set_view, vertical field of view in radians, width/height).
+    // (host camera-to-world, columns Right, Up, Forward, Position in host units, and the host projection: mode,
+    // vertical FOV in radians or orthographic height in host units, width/height, near in host units; #124).
     // Each entry's weight already includes the distance and screen falloffs; merge them with post_process::merge.
-    Result postProcessEntries(const double hostCameraToWorld[16], double fovY, double aspect,
+    Result postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
         post_process::Entry* out, std::size_t capacity, std::size_t& count) const;
     // EffectWorld use only: owner thread, before any host of the frame runs.
     void captureWorldFields(world_field::Frame& frame) const;

@@ -116,6 +116,19 @@ internal static class RenderGraphTests
         var withCustom = RenderGraphCompilation.Compile(Renderer(scaled));
         Require(withCustom.Inputs.Any(item => item.Source == RenderGraphInputSource.ParticleCustom && item.Index == 3),
             "Render Particle Custom samples its declared slot.");
+
+        // #124: Render View's Projection is one host-sampled Float4; graphs that do not read it sample none.
+        Require(compiled.Inputs.All(item => item.Source != RenderGraphInputSource.ViewProjection),
+            "The default graph does not sample the projection.");
+        var projected = RenderGraphCompilation.Compile(ProjectionRenderer());
+        Require(projected.Inputs.Count(item => item.Source == RenderGraphInputSource.ViewProjection && item.Width == 4 && item.Index == 0) == 1,
+            "Render View Projection samples one Float4.");
+        var gpu = LiberaFx.Services.Gpu.GpuRenderGraph.Compile(ProjectionRenderer("GpuParticleSpriteRenderer"), new LiberaFx.Services.Gpu.GpuEditorState());
+        var packet = Convert.FromBase64String(gpu.Base64);
+        Require(Enumerable.Range(1, packet.Length / 64 - 1).Count(index =>
+                BitConverter.ToUInt32(packet, index * 64) == (uint)LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
+                BitConverter.ToUInt32(packet, index * 64 + 24) == (uint)LiberaGpu.Core.GpuUniformSlot.ViewProjection) == 1,
+            "A GPU Render Graph reads the projection from render uniform 23.");
     }
 
     private static void VerifyValidation()
@@ -182,9 +195,28 @@ internal static class RenderGraphTests
         // #109: size = Scalability(0.5, 1, 2, 4, 8); the Core test sets the quality per tier.
         File.WriteAllBytes(Path.Combine(directory, "SpriteScalability.lfrg"),
             RenderGraphCompilation.Compile(ScalabilityTests.ScalableRenderer(Definition("CpuParticleSpriteDraw").Kind)).Binary);
+        // #124: color = Render View Projection; the Core test sets perspective and orthographic views.
+        File.WriteAllBytes(Path.Combine(directory, "SpriteProjection.lfrg"), RenderGraphCompilation.Compile(ProjectionRenderer()).Binary);
         var graph = Effect();
         File.WriteAllBytes(Path.Combine(directory, "CpuSpriteRenderGraph.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+    }
+
+    /// <summary>#124: a sprite whose colour is the Render View's Projection (mode, vertical size, aspect, near).</summary>
+    internal static GraphNodeSnapshot ProjectionRenderer(string rendererType = "CpuParticleSpriteDraw")
+    {
+        var graph = RenderGraphSchema.CreateDefault(Definition(rendererType).Kind);
+        var view = graph.Nodes.First(node => node.Kind.Value == RenderGraphSchema.ViewKind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var color = Node("Vector4ToColor");
+        var renderer = Definition(rendererType);
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Sprite", 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with
+            {
+                Nodes = [.. graph.Nodes, color],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
+                    new(view.Id, color.Id, "a", "projection"), new(color.Id, output.Id, "color", null)]
+            });
     }
 
     private static GraphNodeSnapshot Node(string typeName, params (string Id, object Value)[] values)

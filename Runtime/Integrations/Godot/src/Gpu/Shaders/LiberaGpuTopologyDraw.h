@@ -147,7 +147,8 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
     vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
-    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
+    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
@@ -326,7 +327,8 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
     vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
-    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
+    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;

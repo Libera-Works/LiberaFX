@@ -25,7 +25,9 @@ public static class GpuRenderKernel
     [
         "time", "sizeScale", "viewRow0", "viewRow1", "viewRow2", "viewRow3", "drawRow0", "drawRow1", "drawRow2", "drawRow3",
         // #109: the live quality tier (render slot 22, QualityTier constant = tier + 1, 0 reads High). Render Graphs only.
-        GpuScalabilityLowering.TierUniform
+        GpuScalabilityLowering.TierUniform,
+        // #124: the view's projection (render slot 23): mode, vertical FOV or orthographic height, aspect, near.
+        "viewProjection"
     ];
 
     public const int MaximumTopologyInputs = 32;

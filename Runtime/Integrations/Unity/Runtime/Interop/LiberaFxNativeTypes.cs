@@ -488,7 +488,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_output(IntPtr graph, uint index, out NativeRenderGraphOutput output);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_render_graph_set_view(IntPtr graph, double* cameraToWorld);
+        internal static extern NativeResult libera_render_graph_set_view(IntPtr graph, double* cameraToWorld, double* projection);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -515,8 +515,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fluid_field_source_collected(ulong host, uint source, out uint collected);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double fovY,
-            double aspect, NativePostProcessEntry* entries, uint capacity, out uint count);
+        internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double* projection,
+            NativePostProcessEntry* entries, uint capacity, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_post_process_merge(NativePostProcessEntry* entries, uint count, float* block, out uint active);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

@@ -135,7 +135,8 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float u = lerp(strip.x, _Points[b * 3u + 2u].x, t);
     float3 host = mul(_SimToHost,float4(position, 1.0)).xyz + _PreViewTranslation.xyz;
     float3 tangent = LiberaTopologyStripSafeNormal(mul(_SimToHost,float4(derivative, 0.0)).xyz, float3(1.0, 0.0, 0.0));
-    float3 reference = _Facing != 0u ? _Camera.xyz - host
+    // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
+    float3 reference = _Facing != 0u ? _Camera.xyz - host * _Camera.w
         : mul(_SimToHost,float4(_Up.xyz, 0.0)).xyz;
     float3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * _WidthToHost;

@@ -19,6 +19,27 @@ namespace liberafx::ribbon_adapter {
 
 using Id = std::array<std::uint8_t, 16>;
 
+// The drawing camera in the ribbon's coordinate system (#124). Camera-facing strips turn toward position under a
+// perspective camera and along back (the unit direction toward the viewer, -Forward) under an orthographic one.
+// projection is the effect-space RenderProjection the ribbon's Render Graph reads.
+struct Camera {
+    float position[3]{};
+    float back[3]{0, 0, 1};
+    double projection[4]{defaultRenderProjection[0], defaultRenderProjection[1], defaultRenderProjection[2],
+        defaultRenderProjection[3]};
+    auto orthographic() const noexcept -> bool { return projection[0] == 1; }
+};
+
+// A perspective camera at a position (the default projection).
+inline auto cameraAt(float x, float y, float z) -> Camera
+{
+    auto camera = Camera{};
+    camera.position[0] = x;
+    camera.position[1] = y;
+    camera.position[2] = z;
+    return camera;
+}
+
 struct Input {
     std::string id;
     Id source{};
@@ -355,7 +376,7 @@ class Geometry final {
 
     // Places each point with the Render Graph: Draw Matrix context, a view at the camera.
     auto evaluateRenderGraph(const Definition& definition, const Read& read, std::uint32_t count,
-                             float cameraX, float cameraY, float cameraZ) -> LiberaResult
+                             const Camera& camera) -> LiberaResult
     {
         const auto& program = *definition.renderGraph;
         if (!evaluator_ || &evaluator_->program() != &program)
@@ -377,8 +398,9 @@ class Geometry final {
                 std::copy(values.begin(), values.end(), draw + row * 4);
             }
         }
-        const double view[16] = {1, 0, 0, cameraX, 0, 1, 0, cameraY, 0, 0, 1, cameraZ, 0, 0, 0, 1};
-        if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view) != Result::Ok ||
+        const double view[16] = {1, 0, 0, camera.position[0], 0, 1, 0, camera.position[1], 0, 0, 1, camera.position[2],
+            0, 0, 0, 1};
+        if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
             evaluator_->setQuality(quality_) != Result::Ok)
             return LIBERA_INVALID_ARGUMENT;
         renderParticles_.resize(count);
@@ -528,24 +550,32 @@ public:
     {
         if (topology_) libera_ribbon_topology_reset(topology_.get());
     }
+    // Camera facing under an orthographic camera faces every point along the view direction (facing 2).
+    static auto withCamera(LiberaRibbonOptions options, const Camera& camera) noexcept -> LiberaRibbonOptions
+    {
+        const auto direction = options.facing == 1 && camera.orthographic();
+        const auto* source = direction ? camera.back : camera.position;
+        if (direction) options.facing = 2;
+        options.cameraX = source[0];
+        options.cameraY = source[1];
+        options.cameraZ = source[2];
+        return options;
+    }
     auto vertices() const -> const std::vector<LiberaSpriteVertex>& { return vertices_; }
     auto indices() const -> const std::vector<std::uint32_t>& { return indices_; }
     auto counts() const -> LiberaRibbonCounts { return counts_; }
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
-                float cameraX, float cameraY, float cameraZ, const ReadParticles& readParticles = {}) -> LiberaResult
+                const Camera& camera, const ReadParticles& readParticles = {}) -> LiberaResult
     {
-        if (!std::isfinite(time) || !finiteFloat(cameraX) || !finiteFloat(cameraY) || !finiteFloat(cameraZ))
+        if (!std::isfinite(time) || !std::all_of(camera.position, camera.position + 3, finiteFloat) ||
+            !std::all_of(camera.back, camera.back + 3, finiteFloat) || !validRenderProjection(camera.projection))
         {
             return LIBERA_INVALID_ARGUMENT;
         }
         if (definition.particles)
         {
-            auto options = definition.options;
-            options.cameraX = cameraX;
-            options.cameraY = cameraY;
-            options.cameraZ = cameraZ;
-            return updateParticles(definition, read, readParticles, time, options);
+            return updateParticles(definition, read, readParticles, time, withCamera(definition.options, camera));
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};
@@ -621,13 +651,10 @@ public:
         }
         if (definition.renderGraph)
         {
-            result = evaluateRenderGraph(definition, read, count, cameraX, cameraY, cameraZ);
+            result = evaluateRenderGraph(definition, read, count, camera);
             if (result != LIBERA_OK) return result;
         }
-        auto options = definition.options;
-        options.cameraX = cameraX;
-        options.cameraY = cameraY;
-        options.cameraZ = cameraZ;
+        const auto options = withCamera(definition.options, camera);
         return libera_ribbon_generate_ribbon(points_.data(), count, &options,
             definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),

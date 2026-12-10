@@ -24,6 +24,36 @@ auto renderViewFromHost(const CoordinateBasis& basis, const double hostCameraToW
     return Result::Ok;
 }
 
+auto validRenderProjection(const double projection[4]) noexcept -> bool
+{
+    if (!projection || !std::all_of(projection, projection + 4, [](double value) { return std::isfinite(value); }))
+        return false;
+    const auto mode = projection[0], size = projection[1];
+    if (mode == 0) {
+        if (!(size > 0) || !(size < 3.141592653589793)) return false;
+    } else if (mode == 1) {
+        if (!(size > 0)) return false;
+    } else {
+        return false;
+    }
+    return projection[2] > 0 && projection[3] >= 0;
+}
+
+auto renderProjectionFromHost(const CoordinateBasis& basis, const double hostProjection[4], double out[4]) noexcept -> Result
+{
+    if (!hostProjection || !out || !validCoordinateBasis(basis)) return Result::InvalidArgument;
+    if (!std::all_of(hostProjection, hostProjection + 4, [](double value) { return std::isfinite(value); }))
+        return Result::NonFinite;
+    if (!validRenderProjection(hostProjection)) return Result::InvalidArgument;
+    // Effect space is metres: an orthographic height and the near distance are lengths; a field of view is not.
+    const double converted[4]{hostProjection[0],
+        hostProjection[0] == 1 ? hostProjection[1] / basis.unitsPerMetre : hostProjection[1],
+        hostProjection[2], hostProjection[3] / basis.unitsPerMetre};
+    if (!validRenderProjection(converted)) return Result::InvalidArgument;
+    std::copy(converted, converted + 4, out);
+    return Result::Ok;
+}
+
 auto convertRenderOutputsToHost(const RenderGraphProgram& program, const CoordinateBasis& basis,
     double* values, std::size_t count) noexcept -> Result
 {

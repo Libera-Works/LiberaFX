@@ -1132,7 +1132,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraph.compute",
       "bindings": [
@@ -1184,6 +1184,11 @@
         {
           "name": "QualityTier",
           "engineName": "_QualityTier",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "_ViewProjection",
           "slot": -1
         }
       ]

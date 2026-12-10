@@ -20,15 +20,16 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Appends this effect's Screens as seen by the camera (cameraToWorld: row-major, host convention).
-        internal bool CollectPostProcess(double[] cameraToWorld, double fovY, double aspect, List<NativePostProcessEntry> into)
+        // Appends this effect's Screens as seen by the camera (cameraToWorld: row-major, host convention; projection:
+        // the host projection, LiberaGpuParticleRuntime.HostProjection).
+        internal bool CollectPostProcess(double[] cameraToWorld, double[] projection, List<NativePostProcessEntry> into)
         {
             var current = host;
             if (!postProcessPresent || current == null || rootFinished || effectForced || !isActiveAndEnabled)
             {
                 return false;
             }
-            if (current.PostProcessEntries(cameraToWorld, fovY, aspect, postProcessEntries, out var count) != NativeResult.Ok)
+            if (current.PostProcessEntries(cameraToWorld, projection, postProcessEntries, out var count) != NativeResult.Ok)
             {
                 return false;
             }

@@ -15,12 +15,14 @@ constexpr auto kMaxScreens = std::size_t{16};
 double dot(const double *a, const double *b) noexcept { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 } // namespace
 
-auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], double fovY, double aspect,
+auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
     post_process::Entry *out, std::size_t capacity, std::size_t &count) const -> Result
 {
     count = 0;
-    if (!hostCameraToWorld || (capacity && !out) || !std::isfinite(fovY) || fovY <= 0 || fovY >= 3.14159 ||
-        !std::isfinite(aspect) || aspect <= 0)
+    if (!hostCameraToWorld || !hostProjection || (capacity && !out)) return Result::InvalidArgument;
+    // #124: the projection in effect space (orthographic height in metres).
+    auto projection = std::array<double, 4>{};
+    if (renderProjectionFromHost(impl_->coordinateBasis, hostProjection, projection.data()) != Result::Ok)
         return Result::InvalidArgument;
     if (!impl_->gameIo) return Result::Ok;
     auto rows = std::array<double, kMaxScreens * 32>{};
@@ -44,10 +46,15 @@ auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], doubl
     const double offset[3]{owner[3] - view[3], owner[7] - view[7], owner[11] - view[11]};
     const auto distance = std::sqrt(dot(offset, offset));
     const auto depth = dot(offset, forward);
-    const auto halfHeight = std::tan(fovY * .5);
+    // Normalised device x, y in -1..1 on screen. Perspective divides by depth * tan(fovY / 2); orthographic by half
+    // the view height, whatever the depth (still in front of the camera).
+    const auto orthographic = projection[0] == 1;
+    const auto aspect = projection[2];
+    const auto halfHeight = orthographic ? projection[1] * .5 : std::tan(projection[1] * .5);
     const auto onScreen = depth > 1e-6;
-    const auto x = onScreen ? dot(offset, right) / (depth * halfHeight * aspect) : 0.0;
-    const auto y = onScreen ? dot(offset, up) / (depth * halfHeight) : 0.0;
+    const auto scale = orthographic ? halfHeight : depth * halfHeight;
+    const auto x = onScreen ? dot(offset, right) / (scale * aspect) : 0.0;
+    const auto y = onScreen ? dot(offset, up) / scale : 0.0;
     const auto inside = onScreen && std::abs(x) <= 1 && std::abs(y) <= 1;
 
     for (auto index = std::size_t{}; index < screens; ++index)

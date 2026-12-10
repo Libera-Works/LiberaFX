@@ -67,7 +67,9 @@ void vertex() {
             mat4 sim_to_world = MODEL_MATRIX * topology_sim_to_host;
             vec3 host = (sim_to_world * vec4(position, 1.0)).xyz;
             vec3 tangent = LiberaTopologyStripSafeNormal((sim_to_world * vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
-            vec3 reference = topology_facing ? INV_VIEW_MATRIX[3].xyz - host : (sim_to_world * vec4(topology_up, 0.0)).xyz;
+            // #124: an orthographic camera (PROJECTION_MATRIX[3][3] = 1) faces the strip along -Forward (the camera's +z).
+            vec3 reference = !topology_facing ? (sim_to_world * vec4(topology_up, 0.0)).xyz
+                : PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - host;
             vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
             float half_width = 0.5 * width * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);

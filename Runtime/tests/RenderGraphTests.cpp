@@ -53,6 +53,9 @@ void requireVector(const double* actual, std::initializer_list<double> expected,
 // Camera: Right (0,0,-1), Up (0,1,0), Forward (1,0,0), Position (5,6,7).
 constexpr double view[16]{0, 0, 1, 5, 0, 1, 0, 6, -1, 0, 0, 7, 0, 0, 0, 1};
 constexpr double draw[16]{1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+// #124 projections (mode, vertical size, aspect, near): 60 degrees perspective and a 4 m high orthographic view.
+constexpr double perspective[4]{0, 1.0471975511965976, 1.5, 0.1};
+constexpr double orthographic[4]{1, 4, 2, 0.5};
 
 auto particle() -> RenderParticle
 {
@@ -78,7 +81,7 @@ void verifyBillboard(const std::filesystem::path& folder)
         !program->readsParticleAttribute(RenderParticleAttribute::Velocity), "Input usage is reported.");
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
-    require(evaluator->setView(view) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok, "Context failed.");
+    require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok, "Context failed.");
     const auto particles = std::vector<RenderParticle>{particle(), particle()};
     auto out = std::vector<double>(program->stride() * particles.size());
     require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
@@ -91,15 +94,23 @@ void verifyBillboard(const std::filesystem::path& folder)
         requireVector(item + 11, {0.1, 0.2, 0.3, 0.4}, "Colour passes through");
     }
 
+    // #124: an orthographic view gives the same camera-plane billboard (it faces along -Forward, the view's own
+    // axes) and the same size: the default graph does not depend on the projection.
+    auto ortho = std::vector<double>(out.size());
+    require(evaluator->setView(view, orthographic) == Result::Ok &&
+        evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, ortho.data()) == Result::Ok, "Orthographic evaluate failed.");
+    for (auto index = std::size_t{}; index < out.size(); ++index)
+        require(near(ortho[index], out[index]), "Orthographic billboard lane " + std::to_string(index) + " differs.");
+
     // A second view re-evaluates without touching simulation state.
     constexpr double other[16]{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1};
-    require(evaluator->setView(other) == Result::Ok, "Second view failed.");
+    require(evaluator->setView(other, perspective) == Result::Ok, "Second view failed.");
     require(evaluator->evaluate(particles.data(), 1, nullptr, 0, out.data()) == Result::Ok, "Second evaluate failed.");
     requireVector(out.data() + 3, {1, 0, 0}, "Second view right");
     requireVector(out.data() + 6, {0, 0, -1}, "Second view up");
 
     // Unreal host conversion: effect X->host Y, Y->Z, Z->X, centimetres.
-    require(evaluator->setView(view) == Result::Ok &&
+    require(evaluator->setView(view, perspective) == Result::Ok &&
         evaluator->evaluate(particles.data(), 1, nullptr, 0, out.data()) == Result::Ok, "Re-evaluate failed.");
     require(convertRenderOutputsToHost(*program, CoordinateBasis::unreal(), out.data(), 1) == Result::Ok, "Host conversion failed.");
     requireVector(out.data() + 0, {300, 1100, 200}, "Host position");
@@ -113,7 +124,7 @@ void verifyRotated(const std::filesystem::path& folder)
     auto program = load(read(folder / "SpriteRotated90.lfrg"));
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
-    require(evaluator->setView(view) == Result::Ok && evaluator->setContext(draw, 1) == Result::Ok, "Context failed.");
+    require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 1) == Result::Ok, "Context failed.");
     const auto value = particle();
     auto out = std::vector<double>(program->stride());
     require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
@@ -149,6 +160,51 @@ void verifyScalability(const std::filesystem::path& folder)
     require(evaluator->setQuality(quality) == Result::Ok && near(evaluated(), 2), "An unknown tier reads High.");
     quality.availability = static_cast<HostQualityAvailability>(9);
     require(evaluator->setQuality(quality) != Result::Ok, "An invalid snapshot is rejected.");
+}
+
+// #124: color = Render View Projection. The graph reads the projection the engine set, the default before any view,
+// and rejects an invalid one.
+void verifyProjection(const std::filesystem::path& folder)
+{
+    auto program = load(read(folder / "SpriteProjection.lfrg"));
+    require(program->readsView(), "A graph reading only the projection reads the view.");
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+    const auto color = program->output(static_cast<std::size_t>(program->find("color")))->offset;
+    const auto value = particle();
+    auto out = std::vector<double>(program->stride());
+    const auto evaluated = [&] {
+        require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+        return out.data() + color;
+    };
+    requireVector(evaluated(), {defaultRenderProjection[0], defaultRenderProjection[1], defaultRenderProjection[2],
+        defaultRenderProjection[3]}, "Default projection before a view");
+    require(evaluator->setView(view, perspective) == Result::Ok, "Perspective view failed.");
+    requireVector(evaluated(), {perspective[0], perspective[1], perspective[2], perspective[3]}, "Perspective projection");
+    require(evaluator->setView(view, orthographic) == Result::Ok, "Orthographic view failed.");
+    requireVector(evaluated(), {orthographic[0], orthographic[1], orthographic[2], orthographic[3]}, "Orthographic projection");
+    constexpr double badMode[4]{2, 1, 1, 0.1}, badFov[4]{0, 3.2, 1, 0.1}, badHeight[4]{1, 0, 1, 0.1},
+        badAspect[4]{0, 1, 0, 0.1}, badNear[4]{1, 1, 1, -1}, nanProjection[4]{0, NAN, 1, 0.1};
+    for (const auto* bad : {badMode, badFov, badHeight, badAspect, badNear})
+        require(evaluator->setView(view, bad) == Result::InvalidArgument, "An invalid projection is rejected.");
+    require(evaluator->setView(view, nanProjection) == Result::NonFinite, "A non-finite projection is rejected.");
+    requireVector(evaluated(), {orthographic[0], orthographic[1], orthographic[2], orthographic[3]},
+        "A rejected view leaves the last projection");
+}
+
+void verifyHostProjection()
+{
+    // Unreal (centimetres): a 500 cm high orthographic view with a 10 cm near is 5 m and 0.1 m in effect space;
+    // a field of view and the aspect are unchanged.
+    constexpr double hostOrtho[4]{1, 500, 1.7, 10};
+    double effect[4]{};
+    require(renderProjectionFromHost(CoordinateBasis::unreal(), hostOrtho, effect) == Result::Ok, "Projection conversion failed.");
+    requireVector(effect, {1, 5, 1.7, 0.1}, "Orthographic height and near in metres");
+    constexpr double hostPerspective[4]{0, 1.2, 1.7, 10};
+    require(renderProjectionFromHost(CoordinateBasis::unreal(), hostPerspective, effect) == Result::Ok, "Perspective conversion failed.");
+    requireVector(effect, {0, 1.2, 1.7, 0.1}, "Field of view unchanged, near in metres");
+    constexpr double invalid[4]{0, 0, 1.7, 10};
+    require(renderProjectionFromHost(CoordinateBasis::unreal(), invalid, effect) == Result::InvalidArgument, "Invalid host projection.");
 }
 
 void verifyHostView()
@@ -197,7 +253,7 @@ void verifyRejects(const std::filesystem::path& folder)
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     require(RenderGraphEvaluator::create(loaded, evaluator) == Result::Ok, "Evaluator creation failed.");
     constexpr double nan[16]{NAN};
-    require(evaluator->setView(nan) == Result::NonFinite, "Non-finite view rejected.");
+    require(evaluator->setView(nan, perspective) == Result::NonFinite, "Non-finite view rejected.");
 }
 }
 
@@ -206,6 +262,7 @@ auto main(int argc, char** argv) -> int
     const char* folder = argc > 1 ? argv[1] : std::getenv("LIBERAFX_RENDER_GRAPH_FIXTURES");
     try {
         verifyHostView();
+        verifyHostProjection();
         if (!folder || !*folder) {
             std::cout << "Render Graph fixtures not provided; skipping fixture checks.\n";
             return 77;
@@ -213,6 +270,7 @@ auto main(int argc, char** argv) -> int
         verifyBillboard(folder);
         verifyRotated(folder);
         verifyScalability(folder);
+        verifyProjection(folder);
         verifyRejects(folder);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

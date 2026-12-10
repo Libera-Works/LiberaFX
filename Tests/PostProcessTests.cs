@@ -41,6 +41,8 @@ internal static class PostProcessTests
             try
             {
                 double[] camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+                // #124: (mode, vertical FOV or orthographic height, aspect, near); 90 degrees perspective by default.
+                double[] projection = [0, Math.PI / 2, 16 / 9.0, .1];
                 Entry[] Read(double[] position)
                 {
                     // No node reads the Owner Matrix (NODE_NOT_FOUND), but the host keeps it for the falloffs.
@@ -48,7 +50,7 @@ internal static class PostProcessTests
                     Require(placed is 0 or 8, "The host takes the Owner Matrix: " + placed);
                     Check(advance(host, .5, .5));
                     var items = new Entry[4];
-                    Check(entries(host, camera, Math.PI / 2, 16 / 9.0, items, 4, out var count));
+                    Check(entries(host, camera, projection, items, 4, out var count));
                     Require(count == 2, $"Both Screens are read ({count}).");
                     return items[..2];
                 }
@@ -72,8 +74,27 @@ internal static class PostProcessTests
                     $"Override at priority 1 and the Blend above it add: {string.Join(", ", block)} ({active}).");
                 Check(merge([], 0, block, out active));
                 Require(active == 0 && block[0] == 0 && Close(block[12], .5), "No Screen gives the neutral block.");
-                Require(entries(host, camera, Math.PI / 2, 1, new Entry[1], 1, out var needed) != 0 && needed == 2,
+                Require(entries(host, camera, projection, new Entry[1], 1, out var needed) != 0 && needed == 2,
                     "Too small a buffer reports the count.");
+
+                // #124: an orthographic camera (4 units high) keeps an effect 5 units to the side of the view axis off
+                // screen at any depth, where the 90 degree perspective still sees it; 1 unit to the side stays on screen.
+                var ahead = directions[front[0]];
+                var sides = directions.Where(direction => direction.Zip(ahead, (a, b) => a * b).Sum() == 0).ToArray();
+                foreach (var side in sides)
+                {
+                    double[] At(double scale) => ahead.Zip(side, (a, b) => a + b * scale / 10).ToArray();
+                    Require(Read(At(5))[0].weight > 0, "The perspective camera sees the effect 5 units to the side.");
+                    projection = [1, 4, 16 / 9.0, .1];
+                    var outside = Read(At(5))[0].weight;
+                    var inside = Read(At(1))[0];
+                    projection = [0, Math.PI / 2, 16 / 9.0, .1];
+                    Require(outside == 0 && inside.weight > 0, $"Orthographic screen falloff: {outside} at 5, {inside.weight} at 1.");
+                    var centre = Math.Abs(inside.values[12] - .5) + Math.Abs(inside.values[13] - .5);
+                    Require(centre > .1, "The orthographic blur centre moves with the side offset, not the depth: " + Describe(inside));
+                }
+                projection = [2, 1, 1, .1];
+                Require(entries(host, camera, projection, new Entry[4], 4, out _) != 0, "An invalid projection is rejected.");
             }
             finally { Check(release(host)); }
         }
@@ -136,7 +157,7 @@ internal static class PostProcessTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] values);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Entries(ulong host, double[] camera, double fovY, double aspect,
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Entries(ulong host, double[] camera, double[] projection,
         [In, Out] Entry[] entries, uint capacity, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Merge([In] Entry[] entries, uint count, [Out] float[] block, out uint active);
 }

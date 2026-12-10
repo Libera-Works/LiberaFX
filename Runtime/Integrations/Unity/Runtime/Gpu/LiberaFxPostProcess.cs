@@ -41,6 +41,7 @@ namespace LiberaFx.Unity
         static readonly List<NativePostProcessEntry> entries = new List<NativePostProcessEntry>();
         static NativePostProcessEntry[] mergeBuffer = new NativePostProcessEntry[64];
         static readonly double[] cameraLanes = new double[16];
+        static readonly double[] cameraProjection = new double[4];
         static readonly float[] builtinBlock = new float[Parameters];
         static readonly Vector4[] builtinRows = new Vector4[5];
         static readonly Dictionary<Camera, CommandBuffer> builtinCommands = new Dictionary<Camera, CommandBuffer>();
@@ -70,7 +71,7 @@ namespace LiberaFx.Unity
                 return false;
             }
             Neutral(block);
-            if (!camera || camera.orthographic || camera.fieldOfView <= 0 || camera.aspect <= 0 ||
+            if (!camera || !LiberaGpuParticleRuntime.HostProjection(camera, cameraProjection) ||
                 camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView)
             {
                 return false;
@@ -85,7 +86,7 @@ namespace LiberaFx.Unity
                     cameraLanes[row * 4 + column] = matrix[row, column];
                 }
             }
-            var fovY = camera.fieldOfView * Mathf.Deg2Rad;
+            // #124: orthographic cameras too (screen falloff and blur centre by the orthographic height).
             var cameraScene = camera.scene; // valid only for preview-scene cameras
             entries.Clear();
             for (var index = effects.Count - 1; index >= 0; --index)
@@ -104,7 +105,7 @@ namespace LiberaFx.Unity
                 {
                     continue;
                 }
-                effect.CollectPostProcess(cameraLanes, fovY, camera.aspect, entries);
+                effect.CollectPostProcess(cameraLanes, cameraProjection, entries);
             }
             if (entries.Count == 0)
             {

@@ -1,5 +1,5 @@
 // Render Graph evaluation. Shared operations come from GpuInterpreterCore.lsl; this kernel adds
-// the render globals (time, view and draw rows, size scale, quality tier) and op 18, which writes an output.
+// the render globals (time, view and draw rows, size scale, quality tier, view projection) and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 LIBERA_DECLARATIONS
@@ -36,6 +36,8 @@ void RenderMain(uint3 id)
             else if (aux == 21u) result = asuint(float4(LIBERA_CONST(SizeScale), 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
             else if (aux == 22u) result = asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
+            // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
+            else if (aux == 23u) result = asuint(LIBERA_CONST(ViewProjection));
         }
         else if (op == 18u)
         {

@@ -378,8 +378,11 @@ namespace LiberaFx.Unity
             properties.SetMatrix(SimToHostId, effectToWorld);
             properties.SetMatrix(ViewProjectionId, projection * camera.worldToCameraMatrix);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
+            // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
             var position = camera.transform.position;
-            properties.SetVector(CameraId, new Vector4(position.x, position.y, position.z, 1));
+            var back = -camera.transform.forward;
+            properties.SetVector(CameraId, camera.orthographic ? new Vector4(back.x, back.y, back.z, 0)
+                : new Vector4(position.x, position.y, position.z, 1));
             properties.SetVector(UpId, new Vector4((float)draw.up[0], (float)draw.up[1], (float)draw.up[2], 0));
             properties.SetInt(FacingId, draw.cameraFacing && !draw.crossRibbon ? 1 : 0);
             properties.SetInt(PlanesId, (int)draw.Planes);

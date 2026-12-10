@@ -24,10 +24,10 @@ liberafx::post_process::Entry toNative(const LiberaPostProcessEntry &entry) noex
 } // namespace
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(LiberaSpawnableHostHandle host,
-    const double cameraToWorld[16], double fovY, double aspect, LiberaPostProcessEntry *entries, uint32_t capacity,
+    const double cameraToWorld[16], const double projection[4], LiberaPostProcessEntry *entries, uint32_t capacity,
     uint32_t *count)
 {
-    if (!cameraToWorld || !count || (capacity && !entries)) return LIBERA_INVALID_ARGUMENT;
+    if (!cameraToWorld || !projection || !count || (capacity && !entries)) return LIBERA_INVALID_ARGUMENT;
     *count = 0;
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
@@ -35,7 +35,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(Libe
         if (!native) return LIBERA_INVALID_HANDLE;
         auto items = std::array<liberafx::post_process::Entry, 16>{};
         auto written = std::size_t{};
-        const auto status = native->postProcessEntries(cameraToWorld, fovY, aspect, items.data(), items.size(), written);
+        const auto status = native->postProcessEntries(cameraToWorld, projection, items.data(), items.size(), written);
         if (status != liberafx::Result::Ok) return toLiberaResult(status);
         *count = static_cast<uint32_t>(written);
         if (written > capacity) return LIBERA_INSUFFICIENT_WORK;
