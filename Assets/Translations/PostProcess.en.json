@@ -26,5 +26,14 @@
   "PostProcess.Parameter.Priority": "Priority",
   "PostProcess.Parameter.Mode": "Mode",
   "PostProcess.Mode.Blend": "Blend",
-  "PostProcess.Mode.Override": "Override"
+  "PostProcess.Mode.Override": "Override",
+  "PostProcess.Node.CpuDistortion": "CPU Distortion Renderer",
+  "PostProcess.Node.DirectDistortion": "Direct Distortion Renderer",
+  "PostProcess.Node.GpuDistortion": "GPU Distortion Renderer",
+  "PostProcess.Help.DistortionRenderer": "Bends the screen behind each live CPU particle (or once, in a Direct Draw), for shock waves and heat haze. Each particle is a camera-facing quad placed by its Render Graph, like a sprite; instead of colour it draws a screen offset. The Render Graph colour's alpha scales the offset (RGB is unused). With nothing on the Material pin the quad draws a shock-wave ring (Ring Radius, Ring Width); an Engine Material with a 'Normal' texture parameter (a tangent-space normal map) shapes the offset instead. Strength is the largest offset as a fraction of the screen.",
+  "PostProcess.Help.GpuDistortionRenderer": "Bends the screen behind each live GPU particle, for shock waves and heat haze. Each particle is a camera-facing quad placed by its Render Graph (evaluated on the GPU), like a GPU sprite; instead of colour it draws a screen offset. The Render Graph colour's alpha scales the offset (RGB is unused). With nothing on the GPU Particle's Material pin the quad draws a shock-wave ring (Ring Radius, Ring Width); an Engine Material with a 'Normal' texture parameter (a tangent-space normal map) shapes the offset instead. Strength is the largest offset as a fraction of the screen.",
+  "PostProcess.Parameter.DistortionStrength": "Strength",
+  "PostProcess.Parameter.RingRadius": "Ring Radius",
+  "PostProcess.Parameter.RingWidth": "Ring Width",
+  "PostProcess.Distortion.Inspect": "Distortion settings"
 }

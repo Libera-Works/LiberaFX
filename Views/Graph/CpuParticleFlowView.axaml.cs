@@ -224,15 +224,8 @@ public partial class CpuParticleFlowView : UserControl
         // named and labelled by that card: project-defined renderers appear the same way.
         var context = graph.IsDirectDrawOverview ? RendererCardContext.DirectDraw : RendererCardContext.CpuParticle;
         string Label(RendererCard card) => string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : text.Get(card.DisplayNameKey);
-        var renderers = graph.AvailableNodeDefinitions
-            .Concat(GraphNodeDefinition.Find(TopologyLayer.DrawKind) is { } ribbon ? [ribbon] : [])
-            .DistinctBy(d => d.Kind)
-            .Where(d => d.Card(context) is not null)
-            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 :
-                CpuParticleSchema.IsRibbonRenderer(d.Kind) ? 3 : 2)
-            .ThenBy(d => Label(d.Card(context)!), StringComparer.CurrentCultureIgnoreCase)
-            .ToArray();
-        if (renderers.Length == 0) return;
+        var renderers = RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label);
+        if (renderers.Count == 0) return;
         if (sender is not Button anchor)
         {
             AddRenderer(graph, renderers[0], renderers[0].Card(context)!.Name);

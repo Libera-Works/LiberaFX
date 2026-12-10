@@ -48,12 +48,13 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId))
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId &&
+                    renderer.TypeId != MetaballDrawTypeId && renderer.TypeId != DistortionDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, or CPU Metaball Renderer.");
+                        "Replace it with a CPU Sprite, Model, Metaball or Distortion Renderer.");
                 }
             }
         }
@@ -69,6 +70,8 @@ public static partial class CpuParticleCompilation
                 .Select(draw =>
         {
             var system = item.Node;
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == DistortionDrawTypeId)
+                return Distortion(system, draw, flat, flatNodes, flatIncoming, resources, item.Scope, options);
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == MetaballDrawTypeId)
             {
                 JsonElement? MetaballParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
@@ -359,6 +362,8 @@ public static partial class CpuParticleCompilation
         }
         if (descriptors.Any(d => d is CpuParticleMetaballDescriptor { AttributeBindings.Count: > 0 }))
             throw new InvalidDataException(MetaballMaterialLinksUnsupported);
+        if (descriptors.Any(d => d is CpuParticleDistortionDescriptor { AttributeBindings.Count: > 0 }))
+            throw new InvalidDataException(DistortionRendererCompilation.MaterialLinksUnsupported);
         for (var index = 0; index < descriptors.Length; ++index)
         {
             if (descriptors[index] is not CpuParticleDrawDescriptor descriptor || descriptor.AttributeBindings.Count == 0) continue;

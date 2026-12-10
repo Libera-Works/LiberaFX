@@ -309,7 +309,8 @@ public static class RenderNodeSchema
 
     private static void ValidateMaterialPath(string? path)
     {
-        if (path is "builtin:unlit-color" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive") return;
+        // builtin:distortion: the Distortion Renderer's own shader (post-process.md §1.2); the material only carries its Normal texture.
+        if (path is "builtin:unlit-color" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive" or "builtin:distortion") return;
         ValidateOptionalAssetPath(path);
     }
 

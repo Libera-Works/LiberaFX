@@ -21,7 +21,7 @@ public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
 /// A Sprite step draws a quad with its material (the flipbook of its sprite data plays in the material);
 /// a Model step draws the engine model of its GPU Model Renderer with engine instancing.
 /// </summary>
-public enum GpuSpriteRenderer { Sprite, Model, Metaball }
+public enum GpuSpriteRenderer { Sprite, Model, Metaball, Distortion }
 /// <summary>
 /// Per sprite step settings. Material is the built-in sprite material used when the GPU Particle has no
 /// material wired (default-sprite-alpha / additive). Sprite data animates the quad through the material.
@@ -147,6 +147,7 @@ public static class GpuParticleEditorService
         {
             GpuSpriteRenderer.Model => "GPU Model Renderer",
             GpuSpriteRenderer.Metaball => "GPU Metaball Renderer",
+            GpuSpriteRenderer.Distortion => "GPU Distortion Renderer",
             _ => RendererTypeName(flow.Kind)
         };
     public static string RendererTypeName(FlowKind kind) => kind switch

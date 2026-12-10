@@ -29,6 +29,14 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>"builtin:metaball": GPU Marching Cubes metaball surface settings.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuMetaballSettings? Metaball { get; init; }
+    /// <summary>
+    /// "builtin:distortion": the draw's target ("distortion": the view's RG16F distortion buffer, not colour)
+    /// and its settings (docs/design/post-process.md §1.2).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Target { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DistortionPayload? Distortion { get; init; }
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
@@ -710,6 +718,22 @@ public static class GpuProgramDeliveryService
                     renderGraph)
                 {
                     Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution)
+                };
+            }
+            if (settings.Renderer == GpuSpriteRenderer.Distortion)
+            {
+                if (ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0)
+                    throw new InvalidDataException(DistortionRendererCompilation.MaterialLinksUnsupported);
+                var distortion = DistortionRendererCompilation.Read(renderer, $"GPU Distortion Renderer '{f.Id}' of node '{nodeId:D}'",
+                    drawMaterials is not null, proceduralMaterial is not null, drawMaterials?.Textures);
+                return new GpuRendererBinding(f.Id, DistortionRendererCompilation.GpuRendererId,
+                    drawMaterials is not null ? SpriteMaterial.Engine : DistortionRendererCompilation.GpuRendererId, settings.SizeScale,
+                    Materials: hasMaterials ? drawMaterials!.Materials : null,
+                    Textures: drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
+                    RenderGraph: renderGraph)
+                {
+                    Target = DistortionRendererCompilation.Target,
+                    Distortion = distortion
                 };
             }
             var material = proceduralMaterial is not null ? SpriteMaterial.Procedural

@@ -17,6 +17,7 @@ public static partial class CpuParticleCompilation
     private static readonly Guid SpriteDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000004");
     private static readonly Guid ModelDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000080");
     private static readonly Guid MetaballDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000081");
+    private static readonly Guid DistortionDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000082");
 
     public static GraphSnapshot LowerEmitters(GraphSnapshot graph)
     {
