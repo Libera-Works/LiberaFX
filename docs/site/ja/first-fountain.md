@@ -22,6 +22,8 @@ title: 最初の噴水を作る
 ドキュメントはルートのカードで開くので、**Effect Graph** のカードで **グラフを編集** を選びます。
 Effect Graph には `Fountain`（CPU Particle）、`Glow texture`、`Glow material`、`Owner Matrix`（親の行列）と説明のコメントがあります。
 
+![エディターで開いた CpuFountain の Effect Graph（Fountain・Glow texture・Glow material・Owner Matrix）](../images/editor/workspace-graph-ja.png)
+
 ### 2. パーティクルの量を変える
 
 1. `Fountain` をダブルクリックして Flow を開きます。

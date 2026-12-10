@@ -39,6 +39,8 @@ UnrealはソースプラグインのEditorビルドが必要です。[SDKの導�
 `.lfxproj` は編集元のプロジェクトです。後で書き出す `.lfxp` はゲームで読み込むデータなので、
 編集元も残してください。
 
+![LIBERA FX のルートカード画面（World Field・World Topology・Attribute Graph・Effect Graph・Local Field）](../images/editor/new-document-ja.png)
+
 ### 新規プロジェクトの最初のノード
 
 **ファイル → 新規** を選ぶと、新しいドキュメントがルートのカードで開きます。**Effect Graph** のカードで

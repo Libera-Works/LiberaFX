@@ -18,6 +18,8 @@ The [installation reference](engine-integration.md) and
 
 ![Production workflow: Install SDK -> Launch & Connect -> Bind Resources -> Export .lfxp -> Ship & Play](images/diagrams/production-workflow-pipeline.png)
 
+![Engine Connection panel in LIBERA FX](images/editor/engine-connection-en.png)
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 

@@ -49,6 +49,8 @@ edges on the removed pins as a single undoable edit.
 - **Timeline** Signal keys are timed arrivals. Keep the distinction between
   the graph's authored keys and the editor's playback range, speed, and loop.
 
+![F-Curve editor pane for shaping parameter curves over time](images/editor/f-curve-en.png)
+
 ## Choose a group
 
 | Need | Use |

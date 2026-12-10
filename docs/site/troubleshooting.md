@@ -20,6 +20,8 @@ replay the same short range. Find panels in [Windows and panels](editor-referenc
 
 Follow [Connect and deliver](production-workflow.md) for connection and binding steps.
 
+![Log panel for inspecting compilation, shader, and missing-resource errors](images/editor/log-en.png)
+
 ## Two pins will not connect
 
 Connect an output to a compatible input. Value pins carry data; orange Signal pins

@@ -22,6 +22,8 @@ Choose **File → Open**, open `Assets/Samples/CpuFountain.lfxproj`, then **Save
 The document opens on its root cards; on the **Effect Graph** card, choose **Edit Graph**.
 The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material`, `Owner Matrix` and a guide comment.
 
+![CpuFountain Effect Graph in the editor showing Fountain, Glow texture, Glow material, and Owner Matrix](images/editor/workspace-graph-en.png)
+
 ### 2. Change the amount
 
 1. Double-click `Fountain` to open its Flow.

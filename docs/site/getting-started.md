@@ -38,6 +38,8 @@ x64; Unreal's source plugin needs an Editor build. See [SDK installation](engine
 Keep the `.lfxproj`: it is the editable project. An exported `.lfxp` is the package
 loaded by the game, not the file to use for further graph editing.
 
+![LIBERA FX root document cards: World Field, World Topology, Attribute Graph, Effect Graph, and Local Field](images/editor/new-document-en.png)
+
 ### The first node in a new project
 
 Choose **File → New**. The new document opens on its root cards; on the **Effect Graph** card,

@@ -41,6 +41,8 @@ Select a **Signal**, **Input Signal**, **Group Input (Signal)** or **Spawn Input
 
 Drag a diamond to move a key, double-click to add one, press Delete to remove it. A node holds at most 512 keys. Keys trigger events; they do not keep an effect alive.
 
+![Timeline pane showing playback range, transport controls, and Signal keys](images/editor/timeline-en.png)
+
 ## Put things in order and wait
 
 * **Sequence** runs its outputs from top to bottom for every event it receives. Set **Output count** for more outputs; each output has one destination. It does not wait for a Delay or a spawned instance further down the line.

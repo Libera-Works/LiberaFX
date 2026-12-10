@@ -27,6 +27,8 @@ The server binds to loopback only. Run the MCP client on the same computer as LI
 
 Japanese UI labels are **表示 → MCP 接続...**, **トークンを表示**, **コピー**, **編集 → 設定... → サーバー**, **MCP ポート**, **サーバー設定を保存**, **同梱 SKILL.md**, **AI 操作用スキル**, and **導入 / 更新**.
 
+![Server settings panel showing MCP port configuration](images/editor/settings-servers-en.png)
+
 ## Let the AI read these guides
 
 The editor ships this documentation (English and Japanese) in its `Docs` folder, matching the installed version. An MCP client can read it with three read-only tools, so it can explain a feature from the guide instead of from memory:
