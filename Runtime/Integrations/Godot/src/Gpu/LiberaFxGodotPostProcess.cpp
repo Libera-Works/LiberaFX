@@ -125,7 +125,8 @@ bool LiberaPostProcessEffect::ensurePipeline()
     return true;
 }
 
-// The sampled copy of the scene colour (same format, so texture_copy is a plain copy).
+// The intermediate image: the composite writes it from the scene colour, then a neutral composite writes it back
+// (Forward+ scene colour is sampled and storage, but not a copy source).
 bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t dataFormat)
 {
     if (source_.is_valid() && sourceWidth_ == width && sourceHeight_ == height) {
@@ -142,7 +143,7 @@ bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t d
     format->set_format(static_cast<RenderingDevice::DataFormat>(dataFormat));
     format->set_width(width);
     format->set_height(height);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
+    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT);
     auto view = Ref<RDTextureView>{};
     view.instantiate();
     source_ = rd->texture_create(format, view);
@@ -152,6 +153,27 @@ bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t d
     sourceWidth_ = width;
     sourceHeight_ = height;
     return true;
+}
+
+// One Composite dispatch: SceneColor sampled from `from`, Output written to `to` (same size).
+void LiberaPostProcessEffect::dispatch(RenderingDevice& rd, const RID& from, const RID& to, const PackedByteArray& constants,
+    int width, int height)
+{
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, from));
+    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, sampler_, distortion_));
+    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 2, to));
+    const auto set = rd.uniform_set_create(bindings, shader_, 0);
+    if (!set.is_valid()) {
+        return;
+    }
+    const auto list = rd.compute_list_begin();
+    rd.compute_list_bind_compute_pipeline(list, pipeline_);
+    rd.compute_list_bind_uniform_set(list, set, 0);
+    rd.compute_list_set_push_constant(list, constants, uint32_t(constants.size()));
+    rd.compute_list_dispatch(list, uint32_t((width + 7) / 8), uint32_t((height + 7) / 8), 1);
+    rd.compute_list_end();
+    rd.free_rid(set);
 }
 
 void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
@@ -183,14 +205,15 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     if (colorFormat.is_null()) {
         return;
     }
-    // The generated shader stores rgba16f; the scene colour must be that format and writable as storage
+    // The generated shader stores rgba16f; the scene colour must be that format, sampled and writable as storage
     // (Forward+). Other renderers skip the pass.
     const auto usage = colorFormat->get_usage_bits();
     if (colorFormat->get_format() != RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT ||
-        !usage.has_flag(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) || !usage.has_flag(RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT)) {
+        !usage.has_flag(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) || !usage.has_flag(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT)) {
         if (!warnedFormat_) {
             warnedFormat_ = true;
-            UtilityFunctions::push_warning("Libera FX Post Process needs an RGBA16F storage scene colour (Forward+); skipped.");
+            UtilityFunctions::push_warning("Libera FX Post Process needs an RGBA16F storage scene colour (Forward+); skipped. Format ",
+                static_cast<std::int64_t>(colorFormat->get_format()), ", usage ", static_cast<std::int64_t>(usage));
         }
         return;
     }
@@ -208,6 +231,12 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     std::memcpy(constants.ptrw() + 16, inverseSize, 16);
     std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kParameters);
     std::memcpy(constants.ptrw() + 96, options, 16);
+    // The write-back pass: a neutral block (no blur, no colour, no distortion) copies the intermediate image.
+    auto copyConstants = constants;
+    const auto neutral = post_process::neutral();
+    const float copyOptions[4] = {0, 0, 0, 0};
+    std::memcpy(copyConstants.ptrw() + 32, neutral.data(), sizeof(float) * post_process::kParameters);
+    std::memcpy(copyConstants.ptrw() + 96, copyOptions, 16);
 
     const auto views = buffers->get_view_count();
     for (auto view = 0u; view < views; ++view) {
@@ -215,25 +244,8 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
         if (!target.is_valid()) {
             continue;
         }
-        const auto extent = Vector3(float(size.x), float(size.y), 1);
-        if (rd->texture_copy(color, source_, Vector3(), Vector3(), extent, 0, 0, view, 0) != OK) {
-            continue;
-        }
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, source_));
-        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, sampler_, distortion_));
-        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 2, target));
-        const auto set = rd->uniform_set_create(bindings, shader_, 0);
-        if (!set.is_valid()) {
-            continue;
-        }
-        const auto list = rd->compute_list_begin();
-        rd->compute_list_bind_compute_pipeline(list, pipeline_);
-        rd->compute_list_bind_uniform_set(list, set, 0);
-        rd->compute_list_set_push_constant(list, constants, uint32_t(constants.size()));
-        rd->compute_list_dispatch(list, uint32_t((size.x + 7) / 8), uint32_t((size.y + 7) / 8), 1);
-        rd->compute_list_end();
-        rd->free_rid(set);
+        dispatch(*rd, target, source_, constants, size.x, size.y);
+        dispatch(*rd, source_, target, copyConstants, size.x, size.y);
     }
 }
 

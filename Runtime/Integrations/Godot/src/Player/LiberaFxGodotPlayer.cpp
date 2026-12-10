@@ -405,9 +405,17 @@ int LiberaEffectPlayer::set_preview_offset(const PackedFloat64Array& values)
 // by the preview offset in its own frame. Written before every advance; set_owner_matrix is overwritten.
 Result LiberaEffectPlayer::publishOwnerMatrix(SpawnableHost& host) const
 {
+    // Post Process Screens (#112) also need the owner: their distance and screen falloffs are measured from it.
     const auto& ports = host.package().gameIoPorts;
-    if (std::none_of(ports.begin(), ports.end(), [](const auto& port) { return static_cast<NamedIoKind>(port.kind) == NamedIoKind::OwnerMatrix; }))
+    const auto hasOwnerPort = std::any_of(ports.begin(), ports.end(), [](const auto& port) {
+        return static_cast<NamedIoKind>(port.kind) == NamedIoKind::OwnerMatrix;
+    });
+    const auto hasPostProcess = std::any_of(ports.begin(), ports.end(), [](const auto& port) {
+        return static_cast<NamedIoKind>(port.kind) == NamedIoKind::PostProcess;
+    });
+    if (!hasOwnerPort && !hasPostProcess) {
         return Result::Ok;
+    }
     auto owner = godot::Transform3D{};
     auto* ancestor = get_parent();
     while (ancestor && !Object::cast_to<godot::Node3D>(ancestor) && !Object::cast_to<godot::Viewport>(ancestor))
@@ -422,8 +430,12 @@ Result LiberaEffectPlayer::publishOwnerMatrix(SpawnableHost& host) const
     }
     matrix[15] = 1;
     const auto result = host.setOwnerMatrix(matrix, 16);
-    // A Forced root no longer reads inputs.
-    return result == Result::NotReady ? Result::Ok : result;
+    // A Forced root no longer reads inputs. Without an Owner Matrix port the host still keeps the owner for the
+    // Post Process falloffs and reports NodeNotFound.
+    if (result == Result::NotReady || (!hasOwnerPort && result == Result::NodeNotFound)) {
+        return Result::Ok;
+    }
+    return result;
 }
 
 godot::Dictionary LiberaEffectPlayer::get_render_stats() const

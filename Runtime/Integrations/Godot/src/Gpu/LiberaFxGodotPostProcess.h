@@ -13,7 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace godot { class Camera3D; }
+namespace godot { class Camera3D; class RenderingDevice; class PackedByteArray; }
 
 namespace liberafx::godot_adapter {
 
@@ -38,6 +38,8 @@ class LiberaPostProcessEffect final : public godot::CompositorEffect {
     bool failed_ = false, warnedFormat_ = false;
     bool ensurePipeline();
     bool ensureSource(int width, int height, std::int64_t format);
+    void dispatch(godot::RenderingDevice& rd, const godot::RID& from, const godot::RID& to,
+        const godot::PackedByteArray& constants, int width, int height);
 protected:
     static void _bind_methods();
 public:
