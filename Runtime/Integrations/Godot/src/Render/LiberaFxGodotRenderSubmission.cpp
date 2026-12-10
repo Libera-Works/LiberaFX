@@ -66,9 +66,10 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
 {
     for (auto& renderable : renderables)
     {
-        // Outside the tree (spawned before entering it, or exiting) the scope has no global transform.
+        // Outside the tree (spawned before entering it, or exiting) the scope has no global transform. After an
+        // update the instance keeps that update's placement (draw_order::place): its positions are relative to it.
         const auto inTree = scope.is_inside_tree();
-        const auto transform = renderable.hasDrawWorld ? renderable.drawWorld
+        const auto transform = renderable.hasPlaced ? renderable.placed
             : inTree ? scope.get_global_transform() : godot::Transform3D{};
         if (inTree && (!renderable.boundsValid ||
             renderable.boundsBasis != transform.basis))
@@ -77,11 +78,11 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
         }
         updateInstance(renderable.instance, scope, godot::Transform3D{},
             enabled && renderable.boundsValid, exiting);
-        if (!exiting && renderable.hasDrawWorld && renderable.instance.isValid())
+        if (!exiting && renderable.hasPlaced && renderable.instance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), transform);
         updateInstance(renderable.mirrorInstance, scope, kMirror,
             enabled && renderable.boundsValid && renderable.mirrorCount > 0, exiting);
-        if (!exiting && renderable.hasDrawWorld && renderable.mirrorInstance.isValid())
+        if (!exiting && renderable.hasPlaced && renderable.mirrorInstance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), transform * kMirror);
     }
 }
@@ -105,6 +106,8 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
         if (spatialOwner) {
             ownerVisible_ = spatialOwner->is_visible_in_tree();
         }
+        // The sort anchor (sort-order.md); draws move to it at their next update.
+        sortAnchor_ = spatialOwner ? spatialOwner->get_global_transform().origin : godot::Vector3{};
         // The root scope is top level: host world under the coordinate frame, never the owner's transform.
         if (root_->get_global_transform() != coordinateFrame_) {
             root_->set_global_transform(coordinateFrame_);

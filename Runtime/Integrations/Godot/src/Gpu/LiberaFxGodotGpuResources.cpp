@@ -799,7 +799,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
                 rows[row * 4 + column] = static_cast<float>(value);
             }
     }
-    setTopologyTransform(resourceOwner.topologies, effectBasis);
+    setTopologyTransform(resourceOwner.topologies, Transform3D(effectBasis.basis, effectBasis.origin - emitter.sortAnchor));
     if (resourceOwner.multiMesh.is_valid())
         resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(emitter.capacity * spriteParts(emitter)));
     return Result::Ok;
@@ -941,7 +941,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     putWord(data + 32, emitter.modelSlots[4]);
     putWord(data + 36, emitter.modelSlots[5]);
     // Rows 0-2: effect to host (affine); rows 3-5: its inverse's linear part (host model space to effect).
-    const auto& e = emitter.effectToHost;
+    const auto e = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     const auto basis = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10]));
     const auto inverse = basis.inverse();
     for (auto index = 0u; index < 12; ++index) putFloat(data + 48 + index * 4, e[index]);

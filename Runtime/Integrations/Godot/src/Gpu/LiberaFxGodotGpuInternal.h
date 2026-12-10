@@ -67,6 +67,8 @@ struct EmitterConfig {
     bool additive = false;
     // The renderer sits under a Render Texture target (render_targets::skips): its scene node is hidden.
     bool drawSkipped = false;
+    // Its place in the Draw Stack under the Framebuffer (sort-order.md; LiberaFxGodotGpuDrawOrder.cpp).
+    draw_order::Key sort;
     // A sprite quad's renderer binding (material, materials, textures, inputs), its frame blending and
     // its resolved material: the default or Engine Material (null for a procedural one).
     godot::Dictionary spritePayload;
@@ -343,6 +345,8 @@ struct EmitterFrame {
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.
     std::array<float, 12> effectToHost{1,0,0,0, 0,1,0,0, 0,0,1,0};
+    // The sort anchor of this frame (sort-order.md): the draw nodes sit there and their geometry is relative to it.
+    godot::Vector3 sortAnchor;
     // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven
     // materials (one per modelInputs entry), updated every frame.
     godot::Ref<godot::Mesh> modelInputMesh;
@@ -368,6 +372,18 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
         return *this;
     }
 };
+
+// Draw order (sort-order.md, LiberaFxGodotGpuDrawOrder.cpp): once per frame before presentation, each emitter's
+// sort anchor (the owner's position), its nodes moved there with their sort offsets, and Global Order on materials.
+void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root);
+// effectToHost relative to the sort anchor: the rows the instance, metaball and topology writers place geometry with.
+auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;
+// The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
+// and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene.
+auto gpuDrawBounds() -> godot::AABB;
+// A renderer under a Render Texture target (render_targets::skips) is not drawn in Godot yet: its particles
+// still simulate, but the scene node stays hidden. R3 replaces this with drawing into the slot's texture.
+void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
 // Copy the model mesh and the materials its driven inputs set, for this scope (LiberaFxGodotGpuModelInputs.cpp).
 auto prepareGpuModelInputMaterials(Emitter& emitter) -> Result;

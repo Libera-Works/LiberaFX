@@ -396,26 +396,6 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     return Result::Ok;
 }
 
-namespace
-{
-// The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
-// and Godot skips the draw even with culling ignored: give the MultiMesh bounds that cover any scene.
-auto gpuDrawBounds() -> godot::AABB
-{
-    constexpr auto extent = 1.0e5f;
-    return godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
-}
-
-// A renderer under a Render Texture target (render_targets::skips) is not drawn in Godot yet: its particles
-// still simulate, but the scene node stays hidden. R3 replaces this with drawing into the slot's texture.
-void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId)
-{
-    if (!emitter.drawSkipped) return;
-    if (auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(visualId)))
-        node->hide();
-}
-} // namespace
-
 auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result
 {
         if (emitter.privateValidation || emitter.particleReceipt.is_valid() || emitter.writeSealed ||
@@ -850,6 +830,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return impl_->handOffFieldSources(host, error); // fluids alone can be World Field sources
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
+    placeSortedDraws(impl_->emitters, root); // draw order (sort-order.md): before any geometry is placed
     for (auto& emitter : impl_->emitters)
     {
         auto consumer = Transform3D{};
@@ -909,7 +890,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 frame.voxelSize = emitter.metaballVoxelSize;
                 frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
                 // Render Graph positions are in effect world (the Draw Matrix applied); the basis maps them to the host.
-                frame.rows = emitter.effectToHost;
+                frame.rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits
                 if (!recordMetaball(device, impl_->metaballPipelines, frame, emitter.particleResources().metaballSurface))
                 {
                     return fail(error, "Could not build the GPU metaball surface", Result::NotReady);

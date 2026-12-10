@@ -127,6 +127,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     }
     auto config = godot::Dictionary{};
     config = parsed;
+    const auto sortGroups = draw_order::readGroups(config); // Global Order per Sort Group (sort-order.md)
     auto type = godot::String{};
     if (!readString(config, "type", type) || type != "render_config") {
         return Result::InvalidBinary;
@@ -236,6 +237,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
 
         auto draw = Draw{};
         draw.ribbon = kind == "ribbon";
+        if (draw.ribbon) draw.sort = draw_order::read(node, sortGroups);
         if (!parseId(idText, draw.nodeId)) {
             return Result::InvalidBinary;
         }
@@ -720,6 +722,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 auto result = readCpuMetaball(item, textureBindings, materialBindings, generated, draw);
                 if (result != Result::Ok) return result;
                 draw.metaball = true;
+                draw.sort = draw_order::read(item, sortGroups);
                 if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                     return Result::InvalidBinary;
                 particleDraws.push_back(std::move(draw));
@@ -730,6 +733,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 auto result = readCpuModel(item, draw);
                 if (result != Result::Ok) return result;
                 draw.model = true;
+                draw.sort = draw_order::read(item, sortGroups);
                 if (draw.proceduralModel.empty())
                 {
                     if (nextModel >= modelDraws.size()) return Result::InvalidBinary;
@@ -743,6 +747,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             auto draw = CpuParticleDraw{};
             const auto result = readCpuSprite(item, textureBindings, materialBindings, draw);
             if (result != Result::Ok) return result;
+            draw.sort = draw_order::read(item, sortGroups);
             if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                 return Result::InvalidBinary;
             particleDraws.push_back(std::move(draw));

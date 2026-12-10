@@ -112,7 +112,8 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     putWord(data + 52, emitter.frameBlend ? 1u : 0u);
     putWord(data + 56, emitter.hasSpriteAnimation ? 1u : 0u);
     // Rows 0-2: effect world to host world; rows 3-5: the identity (the quad is authored in effect units).
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, emitter.effectToHost[index]);
+    const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, rows[index]);
     for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, 1.0f);
     if (device.buffer_update(resourceOwner.modelParameters, 0, spriteParameterBytes, parameters) != OK) return false;
     auto push = PackedByteArray{};

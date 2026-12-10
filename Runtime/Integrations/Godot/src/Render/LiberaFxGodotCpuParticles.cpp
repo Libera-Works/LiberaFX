@@ -164,11 +164,17 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             const auto converted = effectToHost(host.coordinateBasis(), drawTransform, drawTransform);
             if (converted != Result::Ok) return converted;
         }
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), drawTransform);
+        // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
+        const auto placement = draw_order::place(drawTransform, sortAnchor_);
+        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), placement.instance);
+        draw_order::applyInstance(renderable.instance.get(), draw.sort);
         if (renderable.mirrorInstance.isValid())
-            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), drawTransform * kMirror);
+            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
         renderable.drawWorld = drawTransform;
         renderable.hasDrawWorld = !draw.drawRows.empty();
+        renderable.placed = placement.instance;
+        renderable.sortShift = placement.shift;
+        renderable.hasPlaced = true;
         if (draw.model && draw.proceduralModel.empty())
         {
             const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
@@ -204,6 +210,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             }
             renderable.spriteMaterial.instantiate();
             renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided));
+            draw_order::prioritize(renderable.spriteMaterial, draw.sort);
             renderable.drawMaterial = renderable.spriteMaterial;
             renderable.modelMesh = mesh;
             renderable.modelPivot = pivot;
@@ -397,7 +404,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     const auto axisX = column(0), axisY = column(1), axisZ = column(2);
                     // A procedural mesh is placed around its pivot, as the procedural model draw places it.
                     const auto& pivot = renderable.modelPivot;
-                    const auto origin = vector(slots[0]) - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
+                    const auto origin = vector(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
                     // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
                     const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
                     const auto flip = mirrored ? -1.0 : 1.0;
@@ -410,7 +417,10 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         const auto reserved = reserveMirror(renderable, node);
                         if (reserved != Result::Ok) return reserved;
                         if (renderable.mirrorInstance.isValid())
-                            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), drawTransform * kMirror);
+                        {
+                            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
+                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort);
+                        }
                     }
                     auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
                         : buffer + std::size_t{plainCount++} * instanceStride;
@@ -427,7 +437,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 const auto right = vector(slots[1]).normalized(), up = vector(slots[2]).normalized();
                 const auto sx = row[slots[3]], sy = row[slots[3] + 1];
                 auto axisX = right * sx, axisY = up * sy;
-                auto origin = vector(slots[0]);
+                auto origin = vector(slots[0]) + placement.shift;
                 auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
                 const auto& particle = renderable.renderParticles[particleIndex];
                 auto sprite = ParticleSpriteSample{};

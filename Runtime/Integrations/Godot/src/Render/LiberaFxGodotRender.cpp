@@ -158,6 +158,8 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     if (!std::isfinite(effectTime) || effectTime < 0) {
         return Result::InvalidArgument;
     }
+    // Draw order (sort-order.md): every draw of this update sorts from the owner's position.
+    if (root_) sortAnchor_ = draw_order::anchorOf(root_->get_parent());
     auto result = procedural_->update(host, effectTime);
     if (result != Result::Ok)
     {

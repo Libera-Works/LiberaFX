@@ -144,6 +144,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     {
         out.drawMaterial = metaball_shaders::defaultCpuMaterial();
     }
+    draw_order::prioritize(out.drawMaterial, draw.sort); // this renderer's own material (Global Order)
     out.metaballMesh.instantiate();
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || out.drawMaterial.is_null()) return Result::InvalidArgument;
@@ -188,9 +189,15 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     }
     const auto determinant = drawTransform.basis.determinant();
     if (!std::isfinite(determinant) || determinant == 0) return Result::InvalidArgument;
-    server->instance_set_transform(renderable.instance.get(), drawTransform);
+    // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
+    const auto placement = draw_order::place(drawTransform, sortAnchor_);
+    server->instance_set_transform(renderable.instance.get(), placement.instance);
+    draw_order::applyInstance(renderable.instance.get(), draw.sort);
     renderable.drawWorld = drawTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
+    renderable.placed = placement.instance;
+    renderable.sortShift = placement.shift;
+    renderable.hasPlaced = true;
     // A Procedural Material blends and culls as it says, once its scope exists; its program binds each frame.
     const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
     if (!draw.proceduralMaterial.empty())
@@ -286,7 +293,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     for (auto index = std::int64_t{}; index < vertexCount; ++index)
     {
         const auto& vertex = mesh.vertices[static_cast<std::size_t>(index)];
-        positions.set(index, godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]));
+        positions.set(index, godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + placement.shift);
         normals.set(index, godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]));
         uvs.set(index, godot::Vector2(vertex.uv[0], vertex.uv[1]));
         colors.set(index, godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]));
@@ -342,7 +349,9 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
         entry["triangles"] = triangles;
         // Triangles wound as Godot front faces seen from outside (clockwise against their normals).
         entry["outward_triangles"] = outward;
-        entry["aabb"] = renderable.metaballMesh->get_aabb();
+        // In the draw space, as built (the mesh itself is shifted to the sort anchor, sort-order.md).
+        const auto aabb = renderable.metaballMesh->get_aabb();
+        entry["aabb"] = godot::AABB(aabb.position - renderable.sortShift, aabb.size);
         entry["transform"] = renderable.hasDrawWorld ? renderable.drawWorld
             : node && node->is_inside_tree() ? node->get_global_transform() : godot::Transform3D{};
         entry["material"] = renderable.drawMaterial.is_valid() ? renderable.drawMaterial->get_class() : godot::String{};

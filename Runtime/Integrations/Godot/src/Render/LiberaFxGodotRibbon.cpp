@@ -631,6 +631,13 @@ void RibbonRenderer::setShaderParameter(const godot::StringName& name, const god
     }
 }
 
+void RibbonRenderer::setSort(const draw_order::Key& key)
+{
+    draw_order::applyInstance(instance_.get(), key);
+    draw_order::prioritize(material_, key);
+    hostMaterial_ = draw_order::prioritized(hostMaterial_, key);
+}
+
 void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exiting)
 {
     auto* server = godot::RenderingServer::get_singleton();
@@ -645,7 +652,7 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
     auto world = worldOf(scope);
     server->instance_set_scenario(instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
-    server->instance_set_transform(instance_.get(), scope.get_global_transform());
+    server->instance_set_transform(instance_.get(), hasPlaced_ ? placed_ : scope.get_global_transform());
     server->instance_set_visible(instance_.get(), enabled && hasGeometry_ && scope.is_visible_in_tree());
 }
 
@@ -670,7 +677,12 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     server->instance_set_scenario(instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
     const auto scopeTransform = scope.get_global_transform();
-    server->instance_set_transform(instance_.get(), scopeTransform);
+    // Draw order (sort-order.md): the instance sits at the sort anchor; the strip's vertices shift into it.
+    const auto placement = draw_order::place(scopeTransform, sortAnchor_);
+    server->instance_set_transform(instance_.get(), placement.instance);
+    placed_ = placement.instance;
+    sortShift_ = placement.shift;
+    hasPlaced_ = true;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
     // The camera in the scope's space; an orthographic camera faces strips along back (-Forward, #124).
     auto ribbonCamera = ribbon_adapter::Camera{};
@@ -771,7 +783,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     }
     for (auto index = 0u; index < counts.vertices; ++index) {
         const auto& v = geometry_.vertices()[index];
-        const auto vertex = godot::Vector3(v.x, v.y, v.z);
+        const auto vertex = godot::Vector3(v.x, v.y, v.z) + sortShift_;
         vertices_.set(index, vertex);
         uv_.set(index, godot::Vector2(v.u, v.v));
         colors_.set(index, godot::Color(v.r, v.g, v.b, v.a));

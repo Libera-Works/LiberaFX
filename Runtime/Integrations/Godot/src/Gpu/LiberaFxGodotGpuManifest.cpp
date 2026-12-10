@@ -420,6 +420,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if (!render_targets::skips(renderer, emitter.drawSkipped)) {
         return fail(error, "Invalid GPU renderer target");
     }
+    emitter.sort = draw_order::read(renderer, {}); // Global Order resolved by readEmitters (sort-order.md)
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
     // A sprite quad draws with the built-in default sprite material, a procedural or an engine material.
@@ -539,6 +540,7 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         if (!render_targets::skips(entry, skip)) return fail(error, "Invalid GPU topology draw target");
         if (skip) continue; // Under a Render Texture target: not built or drawn in Godot yet.
         auto draw = GpuTopologyDraw{};
+        draw.sort = draw_order::read(entry, {}); // Global Order resolved by readEmitters (sort-order.md)
         const auto rule = text(entry, "rule");
         const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};
         auto known = false;
@@ -854,6 +856,12 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         emitters.push_back(std::move(emitter));
     }
     if (!rateBindings.empty()) return fail(error, "GPU spawn rate requires an executable particle container");
+    const auto sortGroups = draw_order::readGroups(renderConfig); // each Sort Group's Global Order
+    for (auto& emitter : emitters)
+    {
+        draw_order::resolve(emitter.sort, sortGroups);
+        for (auto& draw : emitter.topologyDraws) draw_order::resolve(draw.sort, sortGroups);
+    }
     result = readFluid2DPrograms(fluidPrograms, ids, bindings, fluids, error);
     if (result == Result::Ok) result = readFluid3DPrograms(volumePrograms, ids, bindings, volumes, error);
     if (result != Result::Ok) {

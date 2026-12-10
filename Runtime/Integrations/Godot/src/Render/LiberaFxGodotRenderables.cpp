@@ -86,6 +86,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
                 ? godot::String("Ribbon scope is unavailable.") : error);
             return Result::InvalidArgument;
         }
+        out.ribbon->setSort(draw.sort);
         for (const auto& parameter : draw.parameters)
         {
             if (parameter.texture.is_valid())
@@ -122,6 +123,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         out.spriteMaterial = godot::Ref<godot::ShaderMaterial>(out.drawMaterial);
     }
     if (out.drawMaterial.is_null()) return Result::InvalidArgument;
+    draw_order::prioritize(out.drawMaterial, draw.sort); // the renderer's own material (Global Order)
     quad->set_material(out.drawMaterial);
     out.quad = quad;
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
@@ -212,6 +214,10 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         material->second->set_shader_parameter(godot::StringName(binding.name), texture);
     }
     out.modelMaterials = materials.shaderMaterials;
+    // Global Order (sort-order.md): this renderer's material copies change in place, shared ones are copied.
+    auto ownedMaterials = std::vector<godot::Ref<godot::Material>>{};
+    for (const auto& [slot, material] : materials.shaderMaterials) ownedMaterials.push_back(material);
+    mesh = draw_order::prioritizedMesh(mesh, draw.sort, mesh != found->second, ownedMaterials);
     out.modelMesh = mesh;
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());

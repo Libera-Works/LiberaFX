@@ -2,6 +2,7 @@
 
 #include "liberafx/host/LbRibbonAdapter.h"
 #include "LiberaFxGodotRenderServer.h"
+#include "LiberaFxGodotDrawOrder.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -40,12 +41,20 @@ public:
     void setTexture(const godot::Ref<godot::Texture2D>& texture);
     void applyProceduralSettings(int blend, bool doubleSided, float emission);
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
+    // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
+    // sort anchor its next update draws from (geometry is placed relative to it).
+    void setSort(const draw_order::Key& key);
+    void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
     auto hasAllocatedInstance() const -> bool { return instance_.isValid(); }
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
     // Vertices of the last generated geometry (0 while hidden).
     auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
     // Local bounds of the last generated geometry (meaningful while vertexCount() > 0).
-    auto bounds() const -> godot::AABB { return mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{}; }
+    auto bounds() const -> godot::AABB
+    {
+        const auto box = mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{};
+        return godot::AABB(box.position - sortShift_, box.size); // in the scope's space, as generated
+    }
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
     auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
@@ -76,5 +85,9 @@ private:
     bool surfaceInitialized_ = false;
     bool hasGeometry_ = false;
     std::uint64_t surfaceUpdates_ = 0;
+    godot::Vector3 sortAnchor_;
+    godot::Vector3 sortShift_;
+    godot::Transform3D placed_;
+    bool hasPlaced_ = false;
 };
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotRenderServer.h"
@@ -90,6 +91,7 @@ private:
         std::string nodeName;
         std::string assetIdentity;
         bool ribbon = false;
+        draw_order::Key sort; // A Ribbon Draw's place in the Draw Stack (sort-order.md).
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
@@ -114,6 +116,7 @@ private:
         std::vector<std::array<std::uint8_t, 16>> drawRows;
         std::array<std::uint8_t, 16> nodeId{};
         std::string nodeName;
+        draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
         double drawScale = 1;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
@@ -160,6 +163,11 @@ private:
         godot::Basis boundsBasis;
         godot::Transform3D drawWorld;
         bool hasDrawWorld = false;
+        // The instance transform of the last update: the draw basis at the sort anchor; the positions written
+        // then are shifted by sortShift into it (draw_order::place).
+        godot::Transform3D placed;
+        godot::Vector3 sortShift;
+        bool hasPlaced = false;
         bool boundsValid = false;
         // One evaluator per instance (evaluators are not reentrant) and its reused buffers.
         std::shared_ptr<RenderGraphEvaluator> renderEvaluator;
@@ -315,6 +323,8 @@ private:
     bool rootRibbonHidden_ = false;
     bool rootVisibleBeforeRibbonFailure_ = true;
     bool ownerVisible_ = true;
+    // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
+    godot::Vector3 sortAnchor_;
     std::uint64_t cpuBufferUploads_ = 0;
     std::uint64_t cpuActiveRecords_ = 0;
     std::uint64_t cpuRecordsTransferred_ = 0;
