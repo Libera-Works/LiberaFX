@@ -277,6 +277,13 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         parent.Children.Add(new TextBlock { Text = T(key) });
         parent.Children.Add(box);
     }
+    private void ChoiceText(Panel parent, string label, IEnumerable<string> names, int selected, Action<int> set)
+    {
+        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, MinWidth = 180 };
+        box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
+        parent.Children.Add(new TextBlock { Text = label });
+        parent.Children.Add(box);
+    }
     private void Number(Panel parent, string label, float value, Action<float> set)
     {
         var box = new TextBox { Text = value.ToString("G9", CultureInfo.InvariantCulture), MinWidth = 85 };
@@ -353,6 +360,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             {
                 var kind = i;
                 if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+                if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
                 var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
                 add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
                 _palette.Children.Add(add);
@@ -463,6 +471,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 _inspector.Children.Add(new TextBlock { Text = T("Result"), FontSize = 17 });
                 if (!Model) Choice(_inspector, "Output", r.Operations.Select((op, i) => $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind])}"),
                     (int)r.OutputRegister - 1, v => Save(Recipe with { OutputRegister = (uint)v + 1 }));
+                if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial") OutputChannelsEditor(r);
                 _inspector.Children.Add(new TextBlock { Text = T("Hint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             }
         }
@@ -473,6 +482,37 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             else Focus();
         }
         RefreshTexturePreview();
+    }
+    // The Procedural Material RGBA output mapping (post-process.md §1.4): off = the Output operation's colour.
+    private void OutputChannelsEditor(ProceduralRecipe r)
+    {
+        _inspector.Children.Add(new TextBlock { Text = T("OutputChannels"), FontSize = 15, Margin = new Avalonia.Thickness(0, 8, 0, 0) });
+        Toggle(_inspector, "OutputChannels.Custom", r.OutputChannels is not null, b => Save(Recipe with
+        {
+            OutputChannels = b ? Enumerable.Range(0, 4).Select(c => new ProceduralOutputChannel { Register = Recipe.OutputRegister, Channel = c }).ToArray() : null
+        }));
+        if (r.OutputChannels is not { } channels) return;
+        _inspector.Children.Add(new TextBlock { Text = T("OutputChannels.Help"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        var sources = new[] { T("OutputChannel.Constant") }.Concat(r.Operations.Select((op, i) =>
+            $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind])}")).ToArray();
+        for (var c = 0; c < 4; ++c)
+        {
+            var lane = c;
+            var name = "RGBA"[c].ToString();
+            void Set(Func<ProceduralOutputChannel, ProceduralOutputChannel> edit)
+            {
+                var next = (ProceduralOutputChannel[])Recipe.OutputChannels!.Clone();
+                next[lane] = edit(next[lane]);
+                Save(Recipe with { OutputChannels = next });
+            }
+            ChoiceText(_inspector, string.Format(T("OutputChannel.Source"), name), sources, (int)(channels[c].Register ?? 0),
+                v => Set(x => x with { Register = v == 0 ? null : (uint)v }));
+            if (channels[c].Register is null)
+                Number(_inspector, T("OutputChannel.Constant") + " " + name, channels[c].Constant, v => Set(x => x with { Constant = v }));
+            else
+                ChoiceText(_inspector, string.Format(T("OutputChannel.Component"), name), new[] { "X / R", "Y / G", "Z / B", "W / A" },
+                    channels[c].Channel, v => Set(x => x with { Channel = v }));
+        }
     }
     private void Toggle(Panel parent, string key, bool value, Action<bool> set)
     {
@@ -578,7 +618,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         Save(old with
         {
             Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, source => Map(source, (uint)i))).ToArray(),
-            OutputRegister = output != 0 ? output : (uint)next.Length
+            OutputRegister = output != 0 ? output : (uint)next.Length,
+            // A mapped channel whose operation was removed becomes the constant 0.
+            OutputChannels = old.OutputChannels?.Select(channel => channel.Register is { } register
+                ? Map(register, (uint)next.Length) is var mapped and not 0 ? channel with { Register = mapped } : channel with { Register = null, Constant = 0 }
+                : channel).ToArray()
         });
     }
 }

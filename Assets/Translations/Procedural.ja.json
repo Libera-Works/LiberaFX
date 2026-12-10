@@ -242,5 +242,14 @@
   "Procedural.SpriteValue.Phase": "フェーズ（0〜1）",
   "Procedural.SpriteValue.FramePosition": "フレーム位置",
   "Procedural.SpriteValue.FrameCount": "フレーム数",
-  "Procedural.SpriteValue.Blend": "次のセルへのブレンド"
+  "Procedural.SpriteValue.Blend": "次のセルへのブレンド",
+  "Procedural.Pixel.OutputChannels": "出力チャンネル",
+  "Procedural.Pixel.DistortionRing": "ディストーションリング",
+  "Procedural.OutputChannels": "RGBA 出力",
+  "Procedural.OutputChannels.Custom": "R・G・B・A を個別に割り当てる (レンダーターゲット用)",
+  "Procedural.OutputChannels.Help": "各チャンネルはオペレーションの値チャンネルか定数です。負の値も使えます。Render Texture ターゲットにはこの 4 つの数値が書き込まれます。",
+  "Procedural.OutputChannel.Constant": "定数",
+  "Procedural.OutputChannel.Source": "{0} のソース",
+  "Procedural.OutputChannel.Component": "{0} の成分",
+  "Procedural.Preset.DistortionRing": "ディストーションリング (組み込み)"
 }

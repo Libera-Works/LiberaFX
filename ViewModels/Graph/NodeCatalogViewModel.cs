@@ -287,6 +287,21 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         var field = preset.Kind == NamedNodePreset.Field;
         CanCreate = canCreate;
         ToolTipText = canCreate || string.IsNullOrWhiteSpace(unavailableReason) ? text.Get("Editor.DragNode") : unavailableReason;
+        Preset = preset;
+        DragIdentifier = PresetPrefix + preset.Identifier;
+        if (preset.Kind == NamedNodePreset.Material)
+        {
+            // Add Node ▸ Procedural ▸ a built-in Procedural Material preset.
+            Name = text.Get("Procedural.Preset.DistortionRing");
+            OriginalName = preset.Name;
+            KindName = preset.NodeKind.Value;
+            Namespace = "Procedural";
+            QualifiedName = "Procedural." + preset.Name;
+            Group = GraphNodeDefinition.Find(preset.NodeKind) is { } material
+                ? $"{text.Get("Editor.CoreNodes")} / {text.GetOrDefault(material.GroupNameKey, material.Group)}" : "Procedural";
+            SearchTerms = $"{preset.Name} distortion ring shockwave heat haze render target procedural material {Name}";
+            return;
+        }
         Name = (field ? "◇ " : "◆ ") + preset.Name;
         OriginalName = preset.Name;
         KindName = preset.NodeKind.Value;

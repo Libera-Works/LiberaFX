@@ -5,6 +5,8 @@
   "version": 1,
   "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
+  // builtin:distortion-ring's ring (pixel operation 47) is the Distortion module's LiberaDistortionRing.
+  "imports": [ "../Distortion/Distortion.lsl" ],
   "resources": [
     { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },

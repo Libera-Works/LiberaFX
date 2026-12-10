@@ -24,8 +24,9 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
-// Distortion Renderer: the screen offset one fragment of a distortion quad adds to the RG16F buffer.
-// Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.2.
+// Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
+// Procedural module) and the screen offset of one fragment of a distortion quad.
+// Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
 
 // A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
 // (a quad seen edge-on).
@@ -35,8 +36,21 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
     return len > 0.000001 ? axis / len : fallback;
 }
 
-// The UV offset (fraction of the view's width and height, signed) of one fragment of a Distortion
-// Renderer quad, added into the distortion buffer (additive blending, cleared to 0 each view).
+// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+// Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
+// ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
+vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
+{
+    vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
+    float r = length(p);
+    float width = max(ringWidth, 0.0001);
+    float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
+    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
+    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+}
+
+// The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
+// added into the distortion target (additive blending, cleared to 0 each view).
 //   quadUv       0..1 across the quad with a top-left origin, as sprite UVs: u along Right, v against Up.
 //   screenRight  the quad's Right axis projected to screen UV (any length; normalized here).
 //   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
@@ -63,12 +77,7 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
     }
     else
     {
-        vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
-        float r = length(p);
-        float width = max(ringWidth, 0.0001);
-        float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
-        float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
-        local = r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+        local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }

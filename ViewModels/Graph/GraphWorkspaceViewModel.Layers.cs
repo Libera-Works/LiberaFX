@@ -335,12 +335,27 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Named entries of Add Node: ◇ Fields and ◆ topologies of this document.</summary>
     public IReadOnlyList<NamedNodePreset> NamedNodePresets() =>
         [.. WorldFieldNames().Select(name => new NamedNodePreset(NamedNodePreset.Field, name)),
-         .. TopologyNames().Select(name => new NamedNodePreset(NamedNodePreset.Topology, name))];
+         .. TopologyNames().Select(name => new NamedNodePreset(NamedNodePreset.Topology, name)),
+         // Built-in Procedural Material presets (post-process.md §1.4), where a Procedural Material can be added.
+         .. AvailableNodeDefinitions.Any(definition => definition.Kind == NamedNodePreset.MaterialKind)
+             ? ProceduralResourceSchema.MaterialPresets.Select(name => new NamedNodePreset(NamedNodePreset.Material, name))
+             : []];
+
+    /// <summary>A Procedural Material whose recipe is the built-in preset (an ordinary, editable copy).</summary>
+    public GraphNodeViewModel CreateMaterialPresetNode(string preset, double? x = null, double? y = null)
+    {
+        var recipe = ProceduralResourceSchema.MaterialPreset(preset);
+        var node = CreateNodeCore(NamedNodePreset.MaterialKind, x, y, false,
+            [new NodeParameterSnapshot("proceduralState", "string", System.Text.Json.JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))]);
+        node.Name = LiberaFx.Services.Settings.LocalizationService.Shared.Get("Procedural.Preset.DistortionRing");
+        return node;
+    }
 
     public GraphNodeViewModel CreatePresetNode(NamedNodePreset preset, double? x = null, double? y = null) => preset.Kind switch
     {
         NamedNodePreset.Field => CreateWorldFieldNode(preset.Name, x, y),
         NamedNodePreset.Topology => CreateTopologyDrawNode(preset.Name, x, y),
+        NamedNodePreset.Material => CreateMaterialPresetNode(preset.Name, x, y),
         _ => throw new InvalidOperationException($"Unknown node preset '{preset.Kind}'.")
     };
 
@@ -418,10 +433,13 @@ public sealed record NamedNodePreset(string Kind, string Name)
 {
     public const string Field = "field";
     public const string Topology = "topology";
-    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : TopologyLayer.DrawKind;
+    /// <summary>A built-in Procedural Material preset (Name = its id, e.g. builtin:distortion-ring).</summary>
+    public const string Material = "material";
+    public static readonly GraphNodeKind MaterialKind = new(ProceduralResourceSchema.MaterialId);
+    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : TopologyLayer.DrawKind;
     public string Identifier => Kind + ":" + Name;
 
     public static NamedNodePreset? Parse(string identifier) =>
-        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology
+        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology or Material
             ? new(identifier[..colon], identifier[(colon + 1)..]) : null;
 }

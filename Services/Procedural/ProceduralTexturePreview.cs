@@ -18,7 +18,7 @@ internal static class ProceduralTexturePreview
         var definition = GraphNodeDefinition.Find(node.Kind) ?? throw new ArgumentException("Unknown procedural node.");
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
-        var recipe = ProceduralPixelCompilation.Prune(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
+        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
@@ -81,6 +81,43 @@ internal static class ProceduralTexturePreview
         }
         finally { Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
+    /// <summary>
+    /// The material's raw RGBA at one UV for one particle colour, through the native reference evaluator (signed
+    /// values unclamped: what a Render Texture target stores; post-process.md §1.4).
+    /// </summary>
+    public static float[] SampleParticle(GraphNodeSnapshot node, float u, float v, float[] particleColor, double time = 0)
+    {
+        var definition = GraphNodeDefinition.Find(node.Kind) ?? throw new ArgumentException("Unknown procedural node.");
+        var kind = ProceduralResourceSchema.Name(node.Kind) ?? throw new ArgumentException("Not a procedural producer.");
+        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
+        var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
+            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var memory = Marshal.AllocHGlobal(bytes.Length);
+        var particle = Marshal.AllocHGlobal(24 * sizeof(float));
+        try
+        {
+            Marshal.Copy(bytes, 0, memory, bytes.Length);
+            var values = new float[24];
+            Array.Copy(particleColor, 0, values, 4, 4);
+            Marshal.Copy(values, 0, particle, values.Length);
+            var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
+            var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
+            var program = memory + 32;
+            var operations = program + 16;
+            var count = (uint)recipe.Operations.Length;
+            var validation = validate(program, operations, count, out _);
+            if (validation != 0) throw new InvalidDataException($"The native runtime rejected this pixel program (result {validation}).");
+            var rgba = new float[4];
+            var result = sample(program, operations, count, u, v, time, 0, 0, particle, rgba);
+            if (result != 0) throw new InvalidDataException("The native runtime could not evaluate the pixel program (" + result + ").");
+            return rgba;
+        }
+        finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
+    }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int SampleParticleValues(nint program, nint operations, uint count, float u, float v, double time,
+        nint sampler, nint context, nint particle, [Out] float[] rgba);
     private static byte Channel(float value) => (byte)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0, 1) * 255), 0, 255);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);

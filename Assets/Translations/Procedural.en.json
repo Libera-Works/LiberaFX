@@ -242,5 +242,14 @@
   "Procedural.SpriteValue.Phase": "Phase (0-1)",
   "Procedural.SpriteValue.FramePosition": "Frame position",
   "Procedural.SpriteValue.FrameCount": "Frame count",
-  "Procedural.SpriteValue.Blend": "Blend to the next cell"
+  "Procedural.SpriteValue.Blend": "Blend to the next cell",
+  "Procedural.Pixel.OutputChannels": "Output Channels",
+  "Procedural.Pixel.DistortionRing": "Distortion Ring",
+  "Procedural.OutputChannels": "RGBA output",
+  "Procedural.OutputChannels.Custom": "Map R, G, B, A separately (render targets)",
+  "Procedural.OutputChannels.Help": "Each channel is an operation's value channel or a constant; values may be negative. A Render Texture target stores these four numbers.",
+  "Procedural.OutputChannel.Constant": "Constant",
+  "Procedural.OutputChannel.Source": "{0} source",
+  "Procedural.OutputChannel.Component": "{0} component",
+  "Procedural.Preset.DistortionRing": "Distortion Ring (built-in)"
 }

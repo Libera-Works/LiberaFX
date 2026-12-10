@@ -4,6 +4,9 @@ namespace LiberaFx.Services.Compilation;
 
 internal static class ProceduralPixelCompilation
 {
+    /// <summary>The program engines run: the RGBA output mapping lowered to its operation, then unused operations removed.</summary>
+    internal static ProceduralRecipe Compile(ProceduralRecipe recipe) => Prune(ProceduralResourceSchema.WithOutputChannels(recipe));
+
     internal static ProceduralRecipe Prune(ProceduralRecipe recipe)
     {
         var used = new bool[recipe.Operations.Length + 1];
@@ -14,6 +17,7 @@ internal static class ProceduralPixelCompilation
             var op = recipe.Operations[register - 1];
             for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                 Visit(ProceduralResourceSchema.PixelInput(op, c));
+            foreach (var source in ProceduralResourceSchema.OutputChannelRegisters(op)) Visit(source);
         }
         Visit(recipe.OutputRegister);
         var mapping = new uint[used.Length]; var count = 0u;

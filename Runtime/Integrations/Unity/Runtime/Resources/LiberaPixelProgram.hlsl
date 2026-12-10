@@ -23,6 +23,64 @@ uint _OperationCount;
 uint _OutputRegister;
 uint _Resolution;
 float _LocalTime;
+// Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
+// Procedural module) and the screen offset of one fragment of a distortion quad.
+// Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
+
+// A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
+// (a quad seen edge-on).
+float2 LiberaDistortionAxis(float2 axis, float2 fallback)
+{
+    float len = length(axis);
+    return len > 0.000001 ? axis / len : fallback;
+}
+
+// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+// Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
+// ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
+float2 LiberaDistortionRing(float2 quadUv, float ringRadius, float ringWidth)
+{
+    float2 p = float2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
+    float r = length(p);
+    float width = max(ringWidth, 0.0001);
+    float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
+    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
+    return r > 0.000001 ? p * (bump * edge / r) : float2(0.0, 0.0);
+}
+
+// The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
+// added into the distortion target (additive blending, cleared to 0 each view).
+//   quadUv       0..1 across the quad with a top-left origin, as sprite UVs: u along Right, v against Up.
+//   screenRight  the quad's Right axis projected to screen UV (any length; normalized here).
+//   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
+//                usually has a negative y here).
+//   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5, 0.5 is flat). Engines whose
+//                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
+//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
+//                shock-wave ring.
+//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+//   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
+//                width in the same units (> 0).
+// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+// the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
+// (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
+float2 LiberaDistortionOffset(float2 quadUv, float2 screenRight, float2 screenUp, float2 normalRG, bool hasNormal,
+    float strength, float alpha, float ringRadius, float ringWidth)
+{
+    float2 right = LiberaDistortionAxis(screenRight, float2(1.0, 0.0));
+    float2 up = LiberaDistortionAxis(screenUp, float2(0.0, -1.0));
+    float2 local = float2(0.0, 0.0);
+    if (hasNormal)
+    {
+        local = normalRG * 2.0 - float2(1.0, 1.0);
+    }
+    else
+    {
+        local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
+    }
+    return (right * local.x + up * local.y) * (strength * saturate(alpha));
+}
+
 
 uint phash(int2 p, uint seed)
 {
@@ -240,6 +298,13 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         v=((float4)(particle.spriteTime[s==0u?3u:s==3u?0u:s]));
         break;
     }
+    case 47u:
+    {
+        // builtin:distortion-ring: the ring offset in the quad's UV directions (v grows against Up) times strength.
+        float2 ring=LiberaDistortionRing(a.xy,op.p.x,op.p.y);
+        v=float4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
+        break;
+    }
     default: break;
     }
     return v;
@@ -254,6 +319,12 @@ float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle)
         float4 sv;
         if(sop.kind==41u || sop.kind==42u)
             sv=float4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
+        else if(sop.kind==46u)
+        {
+            // Output Channels: per channel a register's component, or a constant (p < 0).
+            sv=sop.r;
+            [unroll] for(uint c=0u;c<4u;++c) if(sop.p[c]>=0.0) sv[c]=sub[min(uint(sop.p[c]),j)][min(uint(sop.q[c]),3u)];
+        }
         else if(sop.kind==32u) sv=sub[min(sop.inputA,j)];
         else sv=EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle);
         sub[j+1u]=pfinite(sv)?clamp(sv,((float4)(-65504.0)),((float4)(65504.0))):float4(0,0,0,0);
@@ -269,6 +340,12 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle)
         float4 v;
         if(op.kind==41u || op.kind==42u)
             v=float4(regs[min(op.inputA,i)].x,regs[min(op.inputB,i)].x,regs[min(uint(op.p.x),i)].x,op.kind==42u?regs[min(uint(op.p.y),i)].x:0.0);
+        else if(op.kind==46u)
+        {
+            // Output Channels (post-process.md §1.4): per channel a register's component, or a constant (p < 0).
+            v=op.r;
+            [unroll] for(uint c=0u;c<4u;++c) if(op.p[c]>=0.0) v[c]=regs[min(uint(op.p[c]),i)][min(uint(op.q[c]),3u)];
+        }
         else if(op.kind==32u)
         {
             float strength=op.p.x;

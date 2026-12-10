@@ -37,7 +37,7 @@ internal static class ProceduralProgramBindings
         ProceduralRecipe Recipe(GraphNodeSnapshot node)
         {
             var r = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.All.Single(d => d.Kind == node.Kind), node.Parameters);
-            return ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel" ? r : ProceduralPixelCompilation.Prune(r);
+            return ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel" ? r : ProceduralPixelCompilation.Compile(r);
         }
         var used = new HashSet<Guid>();
         foreach (var draw in nodes.Values.Where(n =>

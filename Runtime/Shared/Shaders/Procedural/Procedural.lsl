@@ -218,6 +218,13 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         v=LIBERA_SPLAT4(particle.spriteTime[s==0u?3u:s==3u?0u:s]);
         break;
     }
+    case 47u:
+    {
+        // builtin:distortion-ring: the ring offset in the quad's UV directions (v grows against Up) times strength.
+        float2 ring=LiberaDistortionRing(a.xy,op.p.x,op.p.y);
+        v=float4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
+        break;
+    }
     default: break;
     }
     return v;
@@ -232,6 +239,12 @@ float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle LIBER
         float4 sv;
         if(sop.kind==41u || sop.kind==42u)
             sv=float4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
+        else if(sop.kind==46u)
+        {
+            // Output Channels: per channel a register's component, or a constant (p < 0).
+            sv=sop.r;
+            LIBERA_UNROLL for(uint c=0u;c<4u;++c) if(sop.p[c]>=0.0) sv[c]=sub[min(uint(sop.p[c]),j)][min(uint(sop.q[c]),3u)];
+        }
         else if(sop.kind==32u) sv=sub[min(sop.inputA,j)];
         else sv=EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle LIBERA_CONTEXT_ARGS);
         sub[j+1u]=pfinite(sv)?clamp(sv,LIBERA_SPLAT4(-65504.0),LIBERA_SPLAT4(65504.0)):float4(0,0,0,0);
@@ -247,6 +260,12 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_P
         float4 v;
         if(op.kind==41u || op.kind==42u)
             v=float4(regs[min(op.inputA,i)].x,regs[min(op.inputB,i)].x,regs[min(uint(op.p.x),i)].x,op.kind==42u?regs[min(uint(op.p.y),i)].x:0.0);
+        else if(op.kind==46u)
+        {
+            // Output Channels (post-process.md §1.4): per channel a register's component, or a constant (p < 0).
+            v=op.r;
+            LIBERA_UNROLL for(uint c=0u;c<4u;++c) if(op.p[c]>=0.0) v[c]=regs[min(uint(op.p[c]),i)][min(uint(op.q[c]),3u)];
+        }
         else if(op.kind==32u)
         {
             float strength=op.p.x;

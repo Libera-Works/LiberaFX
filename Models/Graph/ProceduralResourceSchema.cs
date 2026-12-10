@@ -26,6 +26,17 @@ public sealed record ProceduralPixelOperation
     public float[] Values { get; init; } = new float[12];
 }
 
+/// <summary>
+/// One channel (R, G, B or A) of a Procedural Material's output (post-process.md §1.4): an operation's value channel
+/// (Register 1..n, Channel 0..3) or, without a register, a constant. Values may be signed.
+/// </summary>
+public sealed record ProceduralOutputChannel
+{
+    public uint? Register { get; init; }
+    public int Channel { get; init; }
+    public float Constant { get; init; }
+}
+
 /// <summary>Versioned authoring data. Resource identities live on graph edges, never numeric VM handles.</summary>
 public sealed record ProceduralRecipe
 {
@@ -50,6 +61,13 @@ public sealed record ProceduralRecipe
     public string Blend { get; init; } = "alpha";
     public bool DoubleSided { get; init; } = true;
     public float Emission { get; init; } = 1;
+    /// <summary>
+    /// Procedural Material RGBA output mapping (post-process.md §1.4): R, G, B, A each from an operation's channel or
+    /// a constant. Null is the colour of the Output operation (the Framebuffer behaviour). The compiler lowers it to
+    /// one Output Channels operation (kind 46) at the end of the program.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProceduralOutputChannel[]? OutputChannels { get; init; }
 }
 
 public static class ProceduralResourceSchema
@@ -74,12 +92,21 @@ public static class ProceduralResourceSchema
         "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV", "ComposeVector2", "ComposeVector3", "ComposeVector4",
         // 43-45: the sprite renderer's flipbook (sprite-materials.md): the texture at the current cell crossfaded with
         // the next, one cell's UV, and the flipbook values (phase, frame position, frame count, blend).
-        "SpriteFlipbook", "SpriteFlipbookUV", "SpriteTime"];
+        "SpriteFlipbook", "SpriteFlipbookUV", "SpriteTime",
+        // 46: the RGBA output mapping (compiler-generated, never authored); 47: the shock-wave ring offset of
+        // builtin:distortion-ring (Shader SDK module Distortion).
+        "OutputChannels", "DistortionRing"];
+    public const uint OutputChannelsKind = 46;
+    public const uint DistortionRingKind = 47;
+    /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
+    public static readonly Guid OutputChannelsId = new("89e9b18d-9ea2-48c0-bb26-a890000000f0");
+    /// <summary>Operations a user can add from the palette (the compiler's Output Channels is not one).</summary>
+    public static bool IsAuthorable(uint kind) => kind != OutputChannelsKind;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
     public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind == 41 ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
@@ -96,8 +123,17 @@ public static class ProceduralResourceSchema
         var values = (float[])op.Values.Clone(); values[component - 2] = source;
         return op with { Values = values };
     }
+    /// <summary>Registers an Output Channels operation reads (values[0..3]; -1 is a constant channel).</summary>
+    public static IEnumerable<uint> OutputChannelRegisters(ProceduralPixelOperation op) =>
+        op.Kind == OutputChannelsKind ? op.Values.Take(4).Where(value => value >= 0).Select(value => (uint)value) : [];
     public static ProceduralPixelOperation MapPixelInputs(ProceduralPixelOperation op, Func<uint, uint> map)
     {
+        if (op.Kind == OutputChannelsKind)
+        {
+            var mapped = (float[])op.Values.Clone();
+            for (var c = 0; c < 4; ++c) if (mapped[c] >= 0) mapped[c] = map((uint)mapped[c]);
+            return op with { InputA = 0, InputB = 0, Values = mapped };
+        }
         var count = PixelInputCount(op.Kind);
         var result = op with { InputA = count > 0 ? map(op.InputA) : 0, InputB = count > 1 ? map(op.InputB) : 0 };
         for (var c = 2; c < count; ++c) result = WithPixelInput(result, c, map(PixelInput(op, c)));
@@ -150,6 +186,7 @@ public static class ProceduralResourceSchema
             case 32: p[0] = 2; p[1] = .005f; p[2] = 0; break;
             case 38: p[2] = 1; break;
             case 39: p[0] = p[1] = p[2] = 1; break;
+            case DistortionRingKind: p[0] = .65f; p[1] = .25f; p[2] = .03f; break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -175,6 +212,62 @@ public static class ProceduralResourceSchema
         ],
         OutputRegister = 3
     };
+    /// <summary>
+    /// Lowers the RGBA output mapping to one Output Channels operation (kind 46) appended to the program and made its
+    /// output: values[0..3] = source register per channel (-1 constant), [4..7] = component, [8..11] = constant.
+    /// Engines and the native evaluator run it like any other operation.
+    /// </summary>
+    public static ProceduralRecipe WithOutputChannels(ProceduralRecipe recipe)
+    {
+        if (recipe.OutputChannels is not { } channels) return recipe;
+        var values = new float[12];
+        for (var c = 0; c < 4; ++c)
+        {
+            values[c] = channels[c].Register is { } register ? register : -1;
+            values[4 + c] = channels[c].Register is null ? 0 : channels[c].Channel;
+            values[8 + c] = channels[c].Register is null ? channels[c].Constant : 0;
+        }
+        return recipe with
+        {
+            Operations = [.. recipe.Operations, new ProceduralPixelOperation { Id = OutputChannelsId, Kind = OutputChannelsKind, Values = values }],
+            OutputRegister = (uint)recipe.Operations.Length + 1,
+            OutputChannels = null
+        };
+    }
+
+    /// <summary>Built-in Procedural Material presets, by id (post-process.md §1.4).</summary>
+    public static IReadOnlyList<string> MaterialPresets { get; } = [DistortionRingPreset];
+    public const string DistortionRingPreset = "builtin:distortion-ring";
+
+    /// <summary>
+    /// builtin:distortion-ring: the shock-wave ring offset (outward from the quad centre, a smooth bump at Radius with
+    /// Width, in the quad's UV directions) times Strength (UV units) and the particle colour's alpha, written to RG
+    /// (B, A = 0). Radius, Width and Strength are the Distortion Ring operation's values, so its pins drive them.
+    /// </summary>
+    public static ProceduralRecipe MaterialPreset(string id) => id switch
+    {
+        DistortionRingPreset => new()
+        {
+            Operations =
+            [
+                new() { Id = new("89e9b18d-9ea2-48c0-bb26-a89000000d01"), Kind = 0, Values = new float[12] },
+                new() { Id = new("89e9b18d-9ea2-48c0-bb26-a89000000d02"), Kind = DistortionRingKind, InputA = 1,
+                    Values = [.65f, .25f, .03f, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+                new() { Id = new("89e9b18d-9ea2-48c0-bb26-a89000000d03"), Kind = 37, Values = new float[12] },
+                new() { Id = new("89e9b18d-9ea2-48c0-bb26-a89000000d04"), Kind = 28, InputA = 3, Values = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+                new() { Id = new("89e9b18d-9ea2-48c0-bb26-a89000000d05"), Kind = 18, InputA = 2, InputB = 4, Values = new float[12] }
+            ],
+            OutputRegister = 5,
+            Blend = "additive",
+            OutputChannels =
+            [
+                new() { Register = 5, Channel = 0 }, new() { Register = 5, Channel = 1 },
+                new() { Constant = 0 }, new() { Constant = 0 }
+            ]
+        },
+        _ => throw new ArgumentException($"Unknown Procedural Material preset '{id}'. Known: {string.Join(", ", MaterialPresets)}.")
+    };
+
     public static ProceduralRecipe Read(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
         var text = parameters?.FirstOrDefault(p => p.Id == "proceduralState")?.Value;
@@ -279,7 +372,11 @@ public static class ProceduralResourceSchema
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
-                op.Kind == 45 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])))
+                op.Kind == 45 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
+                op.Kind == OutputChannelsKind && (op.InputA != 0 || op.InputB != 0 ||
+                    op.Values.Take(4).Any(v => v != -1 && (v < 0 || v > i || v != MathF.Floor(v))) ||
+                    op.Values.Skip(4).Take(4).Any(v => v is < 0 or > 3 || v != MathF.Floor(v))) ||
+                op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2))
             {
                 throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
             }
@@ -287,6 +384,14 @@ public static class ProceduralResourceSchema
         if (kind != "ProceduralModel" && (r.Operations.Length == 0 || r.OutputRegister < 1 || r.OutputRegister > r.Operations.Length))
         {
             throw new InvalidDataException("Procedural pixel output register is invalid.");
+        }
+        if (r.OutputChannels is { } channels && (kind != "ProceduralMaterial" || channels.Length != 4 ||
+                r.Operations.Length >= 32 || channels.Any(channel => channel is null ||
+                channel.Register is { } register && (register < 1 || register > r.Operations.Length) ||
+                channel.Channel is < 0 or > 3 || !float.IsFinite(channel.Constant) || Math.Abs(channel.Constant) > 1000000)))
+        {
+            throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
+                "(1..operations, X..W) or a finite constant, and room for one more operation (at most 31).");
         }
         if (kind == "ProceduralModel") ValidateModelBudget(r);
     }
@@ -364,7 +469,7 @@ public static class ProceduralResourceSchema
             16 => ["Amplitude", "Center"], 22 => ["Blend"], 23 => ["Power"], 26 => ["Lower", "Upper"],
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
             28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
-            44 => ["SpriteCell"], 45 => ["SpriteValue"],
+            44 => ["SpriteCell"], 45 => ["SpriteValue"], (int)DistortionRingKind => ["Radius", "Width", "Strength"],
             39 => ["Columns", "Rows", "Loop", "StartFrame"], _ => []
         };
         return index < names.Length ? names[index] : null;

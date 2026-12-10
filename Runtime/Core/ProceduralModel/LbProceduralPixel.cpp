@@ -14,6 +14,18 @@ static auto smooth(float lo, float hi, float x) -> float
     return t * t * (3 - 2 * t);
 }
 static auto scalar(float x) -> Pixel { return {x, x, x, x}; }
+// The shock-wave ring of builtin:distortion-ring, as LiberaDistortionRing in the Shader SDK module Distortion
+// (Runtime/Shared/Shaders/Distortion/Distortion.lsl): the offset direction in the quad's Right / Up basis.
+static auto distortionRing(float u, float v, float radius, float width, float& x, float& y) -> void
+{
+    const auto px = u * 2 - 1, py = 1 - v * 2;
+    const auto r = std::sqrt(px * px + py * py);
+    const auto w = std::max(width, 0.0001f);
+    const auto bump = 1 - smooth(0, w, std::abs(r - radius));
+    const auto edge = 1 - smooth(1 - 0.5f * w, 1, r);
+    x = r > 0.000001f ? px * (bump * edge / r) : 0;
+    y = r > 0.000001f ? py * (bump * edge / r) : 0;
+}
 static auto fractal(float x, float y, const LiberaProceduralPixelOperation& op, bool ridged) -> float
 {
     auto result = 0.0f, weight = 1.0f, total = 0.0f;
@@ -85,6 +97,18 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
             (op.kind == LIBERA_PIXEL_SPRITE_TIME && (op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]))) ||
             ((op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE || op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK) && (program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
             op.values[0] < 0 || op.values[0] >= static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES) || op.values[0] != std::floor(op.values[0]))))
+        {
+            return LIBERA_INVALID_ARGUMENT;
+        }
+        if (op.kind == LIBERA_PIXEL_OUTPUT_CHANNELS)
+        {
+            if (op.inputA != 0 || op.inputB != 0) return LIBERA_INVALID_ARGUMENT;
+            for (auto c = 0u; c < 4; ++c)
+                if (op.values[c] != -1 && (op.values[c] < 0 || op.values[c] > i || op.values[c] != std::floor(op.values[c])) ||
+                    op.values[4 + c] < 0 || op.values[4 + c] > 3 || op.values[4 + c] != std::floor(op.values[4 + c]))
+                    return LIBERA_INVALID_ARGUMENT;
+        }
+        if (op.kind == LIBERA_PIXEL_DISTORTION_RING && (op.values[0] < 0 || op.values[0] > 2 || op.values[1] <= 0 || op.values[1] > 2))
         {
             return LIBERA_INVALID_ARGUMENT;
         }
@@ -205,6 +229,18 @@ static auto evaluateRange(
             result = {std::clamp(a[0], 0.0f, 1.0f), std::clamp(a[1], 0.0f, 1.0f), a[2], a[3]};
             break;
         case LIBERA_PIXEL_SPRITE_TIME: result = scalar(0); break;
+        case LIBERA_PIXEL_OUTPUT_CHANNELS:
+            for (auto c = 0u; c < 4; ++c)
+                result[c] = p[c] < 0 ? p[8 + c] : registers[static_cast<uint32_t>(p[c])][static_cast<uint32_t>(p[4 + c])];
+            break;
+        case LIBERA_PIXEL_DISTORTION_RING:
+        {
+            // The quad's Right / Up basis in its UV directions (v grows against Up): (x, -y).
+            float x = 0, y = 0;
+            distortionRing(a[0], a[1], p[0], p[1], x, y);
+            result = {x * p[2], -y * p[2], 0, 0};
+            break;
+        }
         case LIBERA_PIXEL_TRANSFORM_UV:
         {
             const auto angle = p[4] * 0.0174532925199433f;
