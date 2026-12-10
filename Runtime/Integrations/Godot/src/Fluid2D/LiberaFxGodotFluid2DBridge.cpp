@@ -2,6 +2,12 @@
 #include "LiberaFluid2DShaderSource.h"
 
 namespace {
+// Output textures: sampled, written by compute, copied by GPU particle consumers (FlowMaps) and cleared on
+// reuse from the fluid grid pool (#123).
+const std::int64_t outputTextureUsage = godot::RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+    godot::RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | godot::RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
+    godot::RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT;
+
 // The Fluid2D shader SDK module emits one GLSL source per kernel, in Fluid2DPass order.
 auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const char*
 {
@@ -350,85 +356,42 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         return error(detail, "Fluid2D field allocation exceeds Godot's buffer limit",
             Result::InsufficientWork);
     }
-    auto zero = PackedByteArray{};
-    if (zero.resize(static_cast<std::int64_t>(fieldBytes)) != OK) {
-        return error(detail, "Could not allocate zeroed Fluid2D field data", Result::InsufficientWork);
-    }
-    zero.fill(0);
-    for (auto& field : resources.fields) {
-        field = device_->storage_buffer_create(static_cast<std::uint32_t>(fieldBytes), zero);
-        if (!field.is_valid()) {
-            releaseOnRenderThread(resources);
-            return error(detail, "Could not allocate a Fluid2D field buffer",
-                Result::InsufficientWork);
-        }
-    }
-
-    // Copy-from: GPU particle consumers freeze their Field inputs (FlowMaps) by copying them.
-    const auto textureUsage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
-        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
     if (!device_->texture_is_format_supported_for_usage(
-            RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, textureUsage)) {
-        releaseOnRenderThread(resources);
+            RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, outputTextureUsage)) {
         return error(detail, "Godot's RenderingDevice cannot sample and store RGBA16F Fluid2D output",
             Result::UnsupportedBinary);
     }
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-    format->set_width(settings.width);
-    format->set_height(settings.height);
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_samples(RenderingDevice::TEXTURE_SAMPLES_1);
-    format->set_usage_bits(textureUsage);
-    auto initialImage = PackedByteArray{};
-    const auto imageBytes = cells * 8;
-    if (initialImage.resize(static_cast<std::int64_t>(imageBytes)) != OK) {
-        releaseOnRenderThread(resources);
-        return error(detail, "Could not allocate Fluid2D output texture data",
-            Result::InsufficientWork);
-    }
-    initialImage.fill(0);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    auto textureData = TypedArray<PackedByteArray>{};
-    textureData.append(initialImage);
-    resources.output = device_->texture_create(format, view, textureData);
-    if (!resources.output.is_valid()) {
-        releaseOnRenderThread(resources);
-        return error(detail, "Godot could not create a sampleable RGBA16F Fluid2D output texture "
-            "with storage usage", Result::UnsupportedBinary);
-    }
-    if (!device_->texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, textureUsage))
+    if (!device_->texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, outputTextureUsage))
     {
-        releaseOnRenderThread(resources);
         return error(detail, "Sampled RGBA32Float fluid fields are unsupported", Result::UnsupportedBinary);
     }
-    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    if (initialImage.resize(static_cast<std::int64_t>(cells * 16)) != OK)
-    {
-        releaseOnRenderThread(resources);
-        return error(detail, "Could not stage fluid field output", Result::InsufficientWork);
+    // #123: the grid set (fields and the three outputs) comes from the pool; a reused one is cleared.
+    const auto key = liberafx::gpu::fluidGridKey(settings);
+    auto grid = fluid_pool::Grid{};
+    const auto acquired = fluid_pool::acquire(key, grid,
+        [this](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return allocateGrid(wanted, out); });
+    if (acquired == liberafx::gpu::FluidGridAcquire::Dropped) {
+        return error(detail, "The fluid grid pool is over its fluidMemoryMiB cap", fluid2DDroppedByPool);
     }
-    initialImage.fill(0);
-    textureData.clear(); textureData.append(initialImage);
-    resources.fieldOutput = device_->texture_create(format, view, textureData);
-    if (!resources.fieldOutput.is_valid())
-    {
-        releaseOnRenderThread(resources);
-        return error(detail, "Could not allocate fluid field output", Result::NotReady);
+    if (acquired == liberafx::gpu::FluidGridAcquire::Failed) {
+        return error(detail, "Could not allocate the Fluid2D grid buffers and output textures",
+            Result::InsufficientWork);
     }
-    format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-    initialImage.resize(static_cast<std::int64_t>(cells * 8)); initialImage.fill(0);
-    textureData.clear(); textureData.append(initialImage);
-    resources.colorOutput = device_->texture_create(format, view, textureData);
-    if (!resources.colorOutput.is_valid())
-    {
-        releaseOnRenderThread(resources);
-        return error(detail, "Could not allocate straight-alpha fluid color", Result::NotReady);
+    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+        resources.fields[index] = grid.buffers[index];
+    }
+    resources.output = grid.textures[0];
+    resources.fieldOutput = grid.textures[1];
+    resources.colorOutput = grid.textures[2];
+    resources.gridKey = key;
+    resources.pooled = true;
+    if (acquired == liberafx::gpu::FluidGridAcquire::Reused) {
+        for (const auto& field : resources.fields) {
+            device_->buffer_clear(field, 0, static_cast<std::uint32_t>(fieldBytes));
+        }
+        for (const auto& texture : grid.textures) {
+            device_->texture_clear(texture, Color(0, 0, 0, 0), 0, 1, 0, 1);
+        }
     }
 
     auto initialUniforms = PackedByteArray{};
@@ -602,8 +565,21 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
 void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
 {
     if (!device_) {
+        if (resources.pooled) {
+            fluid_pool::forget(resources.gridKey);
+        }
         resources = FluidResources{};
         return;
+    }
+    if (resources.pooled) {
+        // #123: the grid set goes back to the pool for the next play.
+        auto grid = fluid_pool::Grid{};
+        grid.buffers.assign(resources.fields.begin(), resources.fields.end());
+        grid.textures = {resources.output, resources.fieldOutput, resources.colorOutput};
+        fluid_pool::release(resources.gridKey, std::move(grid));
+        resources.pooled = false;
+        resources.fields = {};
+        resources.output = resources.fieldOutput = resources.colorOutput = RID{};
     }
     for (const auto& uniformSet : resources.uniformSets) {
         if (uniformSet.is_valid()) {
@@ -642,6 +618,111 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
             device_->free_rid(field);
             field = RID{};
         }
+    }
+}
+
+auto FluidRenderBridge::allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool
+{
+    if (!device_) {
+        return false;
+    }
+    const auto discard = [&]() {
+        for (const auto& rid : grid.textures) device_->free_rid(rid);
+        for (const auto& rid : grid.buffers) device_->free_rid(rid);
+        grid = fluid_pool::Grid{};
+        return false;
+    };
+    const auto cells = liberafx::gpu::fluidGridCells(key);
+    auto zero = PackedByteArray{};
+    if (zero.resize(static_cast<std::int64_t>(cells * 16)) != OK) {
+        return false;
+    }
+    zero.fill(0);
+    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+        const auto field = device_->storage_buffer_create(static_cast<std::uint32_t>(cells * 16), zero);
+        if (!field.is_valid()) {
+            return discard();
+        }
+        grid.buffers.push_back(field);
+    }
+    // Dye (RGBA16F), fields (RGBA32F) and straight colour (RGBA16F), created zeroed.
+    const RenderingDevice::DataFormat formats[3] = {RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT,
+        RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT};
+    const std::uint64_t texelBytes[3] = {8, 16, 8};
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+    format->set_width(key.width);
+    format->set_height(key.height);
+    format->set_depth(1);
+    format->set_array_layers(1);
+    format->set_mipmaps(1);
+    format->set_samples(RenderingDevice::TEXTURE_SAMPLES_1);
+    format->set_usage_bits(outputTextureUsage);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    for (auto index = 0; index < 3; ++index) {
+        format->set_format(formats[index]);
+        auto image = PackedByteArray{};
+        if (image.resize(static_cast<std::int64_t>(cells * texelBytes[index])) != OK) {
+            return discard();
+        }
+        image.fill(0);
+        auto data = TypedArray<PackedByteArray>{};
+        data.append(image);
+        const auto texture = device_->texture_create(format, view, data);
+        if (!texture.is_valid()) {
+            return discard();
+        }
+        grid.textures.push_back(texture);
+    }
+    return true;
+}
+
+auto FluidRenderBridge::prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t
+{
+    auto ready = std::make_shared<std::uint32_t>(0);
+    enqueue([this, key, count, ready]() {
+        *ready = fluid_pool::prewarm(key, count,
+            [this](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return allocateGrid(wanted, out); });
+    });
+    if (auto* server = RenderingServer::get_singleton()) {
+        server->force_sync();
+    }
+    return *ready;
+}
+
+namespace {
+auto sharedSlot() -> Ref<FluidRenderBridge>&
+{
+    static Ref<FluidRenderBridge> bridge;
+    return bridge;
+}
+} // namespace
+
+auto sharedFluid2DBridge(Ref<FluidRenderBridge>& out, String& detail) -> Result
+{
+    auto& slot = sharedSlot();
+    if (slot.is_null()) {
+        auto bridge = Ref<FluidRenderBridge>{};
+        bridge.instantiate();
+        const auto result = bridge->initialize(detail);
+        if (result != Result::Ok) {
+            bridge->shutdown();
+            return result;
+        }
+        slot = bridge;
+    }
+    out = slot;
+    return Result::Ok;
+}
+
+void releaseSharedFluid2DBridge()
+{
+    auto bridge = sharedSlot();
+    sharedSlot().unref();
+    if (bridge.is_valid() && RenderingServer::get_singleton()) {
+        bridge->shutdown();
     }
 }
 

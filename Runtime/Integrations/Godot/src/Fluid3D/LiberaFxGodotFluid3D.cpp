@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/object.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #endif
@@ -78,7 +79,9 @@ struct PackageFluid3DRenderer::Impl {
     std::vector<std::unique_ptr<VolumeState>> active;
     std::uint64_t owner = 0;
     std::uint64_t reservedBytes = 0;
+    bool reportedDrop = false;
 
+    // A grid set refused by the pool cap (#123): out stays null and the volume does not run.
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
     {
         const auto bytes = storageBytes(program.settings);
@@ -92,6 +95,14 @@ struct PackageFluid3DRenderer::Impl {
         collect.tags = program.fieldTags;
         collect.cell = program.fieldCell;
         const auto result = bridge->allocate(program.settings, state->plan, collect, state->resources, detail);
+        if (result == fluid3d::droppedByPool)
+        {
+            if (!reportedDrop)
+                UtilityFunctions::push_warning("LIBERA FX: a Fluid 3D volume was dropped: ", detail, ". Raise fluidMemoryMiB or use smaller grids.");
+            reportedDrop = true;
+            detail = String{};
+            return Result::Ok;
+        }
         if (result != Result::Ok) return result;
         state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
         state->draw = std::make_shared<fluid3d::VolumeDraw>();
@@ -143,7 +154,7 @@ struct PackageFluid3DRenderer::Impl {
     ~Impl()
     {
         for (auto& state : active) releaseState(state);
-        if (bridge) bridge->shutdown();
+        // The bridge is shared (fluid3d::sharedBridge); it is released at extension uninitialize.
     }
 };
 
@@ -166,15 +177,14 @@ auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, st
             return fail(detail, "A Godot Fluid 3D scope runs at most 8 valid volumes", Result::UnsupportedBinary);
     auto impl = std::make_unique<Impl>();
     impl->templates = std::move(templates);
-    impl->bridge = std::make_shared<Bridge>();
-    auto result = impl->bridge->initialize(detail);
+    auto result = fluid3d::sharedBridge(impl->bridge, detail);
     if (result != Result::Ok) return result;
     for (const auto& program : rootPrograms)
     {
         auto state = std::unique_ptr<VolumeState>{};
         result = impl->createState(program, state, detail);
         if (result != Result::Ok) return result;
-        impl->active.push_back(std::move(state));
+        if (state) impl->active.push_back(std::move(state));
     }
     out = std::unique_ptr<PackageFluid3DRenderer>(new PackageFluid3DRenderer(std::move(impl)));
     return Result::Ok;
@@ -221,7 +231,7 @@ auto PackageFluid3DRenderer::handleEvent(const SpawnableHostEvent& event, String
                 for (auto& created : added) impl_->releaseState(created);
                 return result;
             }
-            added.push_back(std::move(state));
+            if (state) added.push_back(std::move(state));
         }
         for (auto& state : added) impl_->active.push_back(std::move(state));
         return Result::Ok;

@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include "LiberaFluid2DShading.h"
 #include "liberafx/gpu/LbFluid2D.h"
+#include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -90,6 +91,9 @@ struct FluidResources final {
     RID fieldGridSet;
     std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
     std::shared_ptr<double> simulationTime = std::make_shared<double>(0);
+    // #123: the pooled grid set holding fields and the three outputs (returned to the pool on release).
+    liberafx::gpu::FluidGridKey gridKey{};
+    bool pooled = false;
 };
 
 class FluidRenderBridge final : public RefCounted {
@@ -134,6 +138,9 @@ public:
 
     auto release(FluidResources resources, String& error) -> Result;
 
+    // #123: allocates idle pooled grid sets of `key` until `count` exist (main thread; waits).
+    auto prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t;
+
     void shutdown();
 
     auto hasError(String& error) -> bool
@@ -177,6 +184,8 @@ private:
 
     void releaseOnRenderThread(FluidResources& resources);
 
+    auto allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool;
+
     void releasePipelineResources();
 
     Ref<GpuRenderTaskQueue> queue_;
@@ -186,6 +195,13 @@ private:
     std::array<RID, passCount> shaders_{};
     std::array<RID, passCount> pipelines_{};
     RID dummy_;};
+
+// #123: the one initialized bridge (compiled pipelines) all Fluid 2D renderers share; created on first need
+// or by LiberaFxFluidPool.prewarm, released at extension uninitialize. Main thread.
+auto sharedFluid2DBridge(Ref<FluidRenderBridge>& out, String& detail) -> Result;
+void releaseSharedFluid2DBridge();
+// allocate() reports a grid set refused by the pool cap (fluidMemoryMiB) with this result.
+inline constexpr auto fluid2DDroppedByPool = Result::QueueRejected;
 
 } // namespace detail
 } // namespace liberafx::godot_adapter

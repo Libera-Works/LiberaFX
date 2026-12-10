@@ -559,6 +559,20 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "fluid_pool_smoke": {
+      "files": [
+        {"from": "samples/Fluid3DSmoke.lfxp", "to": "Fluid3DSmoke.lfxp"},
+        {"from": "f2d/fluid-only.lfxp", "to": "fluid-only.lfxp"}
+      ],
+      "repoFiles": [],
+      "renderers": ["mobile", "forward_plus"],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": false,
+      "$comment": "#123: LiberaFxFluidPool prewarm, then play allocates no grid; stop returns it; trim; the fluidMemoryMiB cap drops a volume."
+    },
     "fluid_field_smoke": {
       "files": [
         {

@@ -3,6 +3,7 @@
 #include "../Render/LiberaFxGodotWorld.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include <cstring>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 namespace detail {
@@ -148,7 +149,9 @@ struct PackageFluid2DRenderer::Impl {
     std::uint64_t rootNodeId = 0;
     RenderingServer* server = nullptr;
     std::uint64_t reservedBytes = 0;
+    bool reportedDrop = false;
 
+    // A grid set refused by the pool cap (#123): output stays null and the fluid does not run.
     auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
         String& detail) -> Result
     {
@@ -163,6 +166,15 @@ struct PackageFluid2DRenderer::Impl {
             return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
         }
         const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail);
+        if (result == fluid2DDroppedByPool) {
+            if (!reportedDrop) {
+                UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,
+                    ". Raise fluidMemoryMiB or use smaller grids.");
+            }
+            reportedDrop = true;
+            detail = String{};
+            return Result::Ok;
+        }
         if (result != Result::Ok) {
             return result;
         }
@@ -300,10 +312,8 @@ struct PackageFluid2DRenderer::Impl {
         if (root) {
             root->queue_free();
         }
-        if (bridge.is_valid()) {
-            bridge->shutdown();
-            bridge.unref();
-        }
+        // The bridge is shared (sharedFluid2DBridge); it is released at extension uninitialize.
+        bridge.unref();
     }
 };
 
@@ -363,8 +373,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         return error(detail, "Godot RenderingServer is unavailable", Result::NotReady);
     }
     impl->templates = std::move(templates);
-    impl->bridge.instantiate();
-    auto result = impl->bridge->initialize(detail);
+    auto result = sharedFluid2DBridge(impl->bridge, detail);
     if (result != Result::Ok) {
         return result;
     }
@@ -374,7 +383,9 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         if (result != Result::Ok) {
             return result;
         }
-        impl->active.push_back(std::move(state));
+        if (state) {
+            impl->active.push_back(std::move(state));
+        }
     }
     out = std::unique_ptr<PackageFluid2DRenderer>(
         new PackageFluid2DRenderer(std::move(impl)));
@@ -480,6 +491,9 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
                     impl_->releaseState(created);
                 }
                 return result;
+            }
+            if (!state) {
+                continue;
             }
             result = impl_->attachState(*root, *state, detail);
             if (result != Result::Ok) {

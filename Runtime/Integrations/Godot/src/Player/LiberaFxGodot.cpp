@@ -4,6 +4,7 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotFluid3D.h"
+#include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -62,6 +63,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<LiberaRenderScopeNode>();
         registerFluid2DClasses();
         registerFluid3DClasses();
+        fluid_pool::registerClasses();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
         registerFieldNodes();
@@ -79,6 +81,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         gpu_runtime_detail::releaseSpriteShaders();
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();
+        fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
     }
 }
 

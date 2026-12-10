@@ -4,6 +4,7 @@
 #pragma once
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/gpu/LbFluid3D.h"
@@ -42,6 +43,9 @@ struct Resources final {
     std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
     std::uint64_t cells = 0;
     bool started = false;
+    // #123: the pooled grid set holding `fields` (returned to the pool on release).
+    liberafx::gpu::FluidGridKey gridKey{};
+    bool pooled = false;
 };
 
 class Bridge final : public std::enable_shared_from_this<Bridge> {
@@ -58,6 +62,8 @@ public:
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
     void release(Resources resources);
+    // #123: allocates idle pooled grid sets of `key` until `count` exist (main thread; waits).
+    auto prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t;
     void shutdown();
     auto hasError(godot::String& detail) -> bool;
     auto device() const noexcept -> godot::RenderingDevice* { return device_; }
@@ -74,6 +80,7 @@ private:
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         const godot::PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect);
     void releaseOnRenderThread(Resources& resources);
+    auto allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool;
     void recordError(const godot::String& detail);
 
     godot::Ref<detail::GpuRenderTaskQueue> queue_;
@@ -84,5 +91,12 @@ private:
     std::array<godot::RID, kernelCount> pipelines_{};
     godot::RID dummy_, dummyCells_, dummyWorld_;
 };
+
+// #123: the one initialized bridge (compiled pipelines) all Fluid 3D renderers share; created on first need
+// or by LiberaFxFluidPool.prewarm, released at extension uninitialize. Main thread.
+auto sharedBridge(std::shared_ptr<Bridge>& out, godot::String& detail) -> Result;
+void releaseSharedBridge();
+// allocate() reports a grid set refused by the pool cap (fluidMemoryMiB) with this result.
+inline constexpr auto droppedByPool = Result::QueueRejected;
 
 } // namespace liberafx::godot_adapter::fluid3d

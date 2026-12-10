@@ -2,6 +2,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
+#include "LiberaFxGodotFluidPool.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -72,6 +73,13 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         static_cast<std::size_t>(packageBytes.size()), package);
     if (result != Result::Ok) {
         return code(result);
+    }
+    if (runtimeProfile_) {
+        // #123: the profile's fluidMemoryMiB caps the process-wide fluid grid pool (live + idle).
+        const auto tier = qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High);
+        if (const auto mebibytes = runtimeProfile_->limit(liberafx::profile::Limit::FluidMemoryMiB, tier))
+            fluid_pool::setCapacity(*mebibytes * 1024 * 1024);
     }
     auto candidate = std::make_unique<Playback>();
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,

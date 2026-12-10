@@ -152,19 +152,24 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
 {
     if (!device_) return fail(detail, "Godot Fluid 3D RenderingDevice is not initialized");
     resources.cells = liberafx::gpu::fluid3DCellCount(settings);
+    // #123: the grid set comes from the pool (a reused one is cleared to zero like a new one).
+    const auto key = liberafx::gpu::fluidGridKey(settings);
+    auto grid = fluid_pool::Grid{};
+    const auto acquired = fluid_pool::acquire(key, grid,
+        [this](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return allocateGrid(wanted, out); });
+    if (acquired == liberafx::gpu::FluidGridAcquire::Dropped)
+        return fail(detail, "The fluid grid pool is over its fluidMemoryMiB cap", droppedByPool);
+    if (acquired == liberafx::gpu::FluidGridAcquire::Failed)
+        return fail(detail, "Could not allocate a Fluid 3D grid buffer", Result::InsufficientWork);
     for (auto index = 0; index < liberafx::gpu::fluid3DFieldCount; ++index)
     {
-        // Published holds two vectors per cell (motion, then heat).
-        const auto bytes = resources.cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1);
-        auto zero = PackedByteArray{};
-        if (!zeros(bytes, zero)) { releaseOnRenderThread(resources); return fail(detail, "Fluid 3D grid exceeds Godot's buffer limit", Result::InsufficientWork); }
-        resources.fields[index] = device_->storage_buffer_create(static_cast<std::uint32_t>(bytes), zero);
-        if (!resources.fields[index].is_valid())
-        {
-            releaseOnRenderThread(resources);
-            return fail(detail, "Could not allocate a Fluid 3D grid buffer", Result::InsufficientWork);
-        }
+        resources.fields[index] = grid.buffers[static_cast<std::size_t>(index)];
+        if (acquired == liberafx::gpu::FluidGridAcquire::Reused)
+            device_->buffer_clear(resources.fields[index], 0,
+                static_cast<std::uint32_t>(resources.cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1)));
     }
+    resources.gridKey = key;
+    resources.pooled = true;
     const auto nodes = liberafx::gpu::makeFluid3DNodes(settings);
     auto nodeBytes = PackedByteArray{};
     nodeBytes.resize(static_cast<std::int64_t>(sizeof(nodes)));
@@ -370,15 +375,95 @@ void Bridge::release(Resources resources)
 
 void Bridge::releaseOnRenderThread(Resources& resources)
 {
-    if (!device_) { resources = Resources{}; return; }
+    if (!device_)
+    {
+        if (resources.pooled) fluid_pool::forget(resources.gridKey);
+        resources = Resources{};
+        return;
+    }
     for (auto& [key, set] : resources.sets)
         if (set.is_valid() && device_->uniform_set_is_valid(set)) device_->free_rid(set);
     resources.sets.clear();
     gpu_detail::releaseFieldReadback(*device_, resources.readback);
     for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields})
         if (rid->is_valid()) { device_->free_rid(*rid); *rid = RID{}; }
+    if (resources.pooled)
+    {
+        // #123: the grid set goes back to the pool for the next play.
+        auto grid = fluid_pool::Grid{};
+        grid.buffers.assign(resources.fields.begin(), resources.fields.end());
+        fluid_pool::release(resources.gridKey, std::move(grid));
+        resources.pooled = false;
+        resources.fields = {};
+    }
     for (auto& field : resources.fields)
         if (field.is_valid()) { device_->free_rid(field); field = RID{}; }
+}
+
+auto Bridge::allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool
+{
+    if (!device_) return false;
+    const auto cells = liberafx::gpu::fluidGridCells(key);
+    for (auto index = 0; index < liberafx::gpu::fluid3DFieldCount; ++index)
+    {
+        // Published holds two vectors per cell (motion, then heat).
+        const auto bytes = cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1);
+        auto zero = PackedByteArray{};
+        const auto rid = zeros(bytes, zero) ? device_->storage_buffer_create(static_cast<std::uint32_t>(bytes), zero) : RID{};
+        if (!rid.is_valid())
+        {
+            for (const auto& created : grid.buffers) device_->free_rid(created);
+            grid.buffers.clear();
+            return false;
+        }
+        grid.buffers.push_back(rid);
+    }
+    return true;
+}
+
+auto Bridge::prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t
+{
+    auto ready = std::make_shared<std::uint32_t>(0);
+    auto self = shared_from_this();
+    enqueue([self, key, count, ready]() {
+        *ready = fluid_pool::prewarm(key, count,
+            [&self](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return self->allocateGrid(wanted, out); });
+    });
+    sync();
+    return *ready;
+}
+
+namespace {
+auto sharedSlot() -> std::shared_ptr<Bridge>&
+{
+    static std::shared_ptr<Bridge> bridge;
+    return bridge;
+}
+} // namespace
+
+auto sharedBridge(std::shared_ptr<Bridge>& out, String& detail) -> Result
+{
+    auto& slot = sharedSlot();
+    if (!slot)
+    {
+        auto bridge = std::make_shared<Bridge>();
+        const auto result = bridge->initialize(detail);
+        if (result != Result::Ok)
+        {
+            bridge->shutdown();
+            return result;
+        }
+        slot = std::move(bridge);
+    }
+    out = slot;
+    return Result::Ok;
+}
+
+void releaseSharedBridge()
+{
+    auto bridge = std::move(sharedSlot());
+    sharedSlot().reset();
+    if (bridge && RenderingServer::get_singleton()) bridge->shutdown();
 }
 
 void Bridge::shutdown()
