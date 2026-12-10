@@ -1,0 +1,56 @@
+# Bounds per renderer (#133, part of #85)
+
+Status: decided 2026-12-10 (before RC). The package shape is frozen with the RC; chunking and culling checks stay in #85
+(after RC).
+
+Engines cull and sort with a draw's bounds. Today every engine glue computes them on its own (Unreal CalcBounds, Unity
+`RenderParams.worldBounds`, Godot custom AABB) and the package says nothing. The author needs one place to say "this
+draw stays inside this box" (GPU particles, whose positions the CPU never sees) or "grow the measured box by this much"
+(sprites and Render Graph offsets).
+
+## 1. Settings (on every renderer card)
+
+| Field | Meaning |
+| --- | --- |
+| `boundsMode` | `Auto` (measured each frame where the engine has positions) or `Fixed` (the authored box) |
+| `boundsPadding` | metres added on every side (sprite size, Render Graph offsets, wobble) |
+| `boundsCenter`, `boundsExtent` | the Fixed box: centre and half size, metres, in the **scope owner's space** (the effect or Spawnable instance; the same point as the draw-order anchor, sort-order.md §3) |
+
+- Defaults: CPU and Direct renderers `Auto`, padding 0.5 m. GPU renderers `Fixed`, centre 0, extent 5 m, padding 0.
+  A GPU renderer cannot be `Auto` (no positions on the CPU without readback); the Inspector does not offer it.
+- They are renderer parameters like `renderTarget` and `sortGroup`: copy, paste and undo work as usual. Shown in the
+  Inspector under **Bounds** (Advanced).
+- Draw Matrix: the box is in the scope owner's space, not the draw matrix's. A renderer whose Draw Matrix moves far from
+  the owner needs a larger box (or `Auto`). This keeps one space for sorting and culling.
+
+## 2. Who computes Auto
+
+The engine glue, as today: it has the instance data it uploads, after the Render Graph. The runtime core does not add an
+ABI function for it before RC; a core helper (`bounds of these outputs`) is additive later. Auto = the union of the
+drawn instances' positions, grown by the padding (the glue may add the instance's own size when it knows it).
+
+## 3. With draw order (#130)
+
+The engine bounds of a sorted Framebuffer draw follow sort-order.md §2:
+
+- **Unreal, Unity:** a box centred on the sort anchor (Unity: shifted i×ε toward the camera, per camera) whose extent
+  contains the renderer's bounds above. Culling stays correct but is looser when the bounds are far from the owner.
+- **Godot:** the true box (the sort point is the instance origin, separate from the AABB).
+
+Render Texture draws are drawn by Libera's own pass; their bounds are used only to skip work (#135).
+
+## 4. Package
+
+Every renderer entry gets `bounds`, next to `target`:
+
+```json
+"bounds": { "mode": "auto", "padding": 0.5 }
+"bounds": { "mode": "fixed", "center": [0, 0, 0], "extent": [5, 5, 5], "padding": 0 }
+```
+
+Metres in the scope owner's effect space; engines convert with the coordinate basis.
+
+## 5. Later (#85, after RC)
+
+Chunking a draw into several boxes, culling checks per engine, occlusion, visibility feedback (#135), a "fit box to the
+preview" button.
