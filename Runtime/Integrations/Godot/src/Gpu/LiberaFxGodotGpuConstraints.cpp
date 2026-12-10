@@ -21,7 +21,7 @@ namespace {
 // The gpu-constraint push constant block (std430, 24 x 4 bytes): Capacity, SpawnTotal, CustomStride,
 // IdOffset, PrevOffset, RestOffset, InvMassOffset, Pattern, Strand, Width, Bend, Pass (uint), DeltaTime,
 // SubstepTime, Compliance, BendCompliance, Damping, BreakStretch, Relaxation (float), Iterations, Substeps,
-// Reserved0, Reserved1 (uint). Godot requires the size to equal the reflected block exactly.
+// Reserved0, Reserved1, Reserved2 (uint). Godot requires the size to equal the reflected block exactly.
 constexpr auto constraintPushBytes = 96u;
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
@@ -53,7 +53,7 @@ auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, floa
         c.bendCompliance, c.damping, c.breakStretch, 1.5f}; // Relaxation = GpuConstraints.Relaxation
     for (auto index = 0u; index < 7u; ++index) putFloat(data + 48 + index * 4, reals[index]);
     putWord(data + 76, c.iterations);
-    putWord(data + 80, c.substeps); // then Reserved0, Reserved1 (zero)
+    putWord(data + 80, c.substeps); // then Reserved0-2 (zero)
     return bytes;
 }
 

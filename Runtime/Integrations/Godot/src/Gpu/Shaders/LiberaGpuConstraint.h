@@ -45,6 +45,7 @@ layout(push_constant,std430) uniform Parameters
     uint Substeps;
     uint Reserved0;
     uint Reserved1;
+    uint Reserved2;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -340,6 +341,7 @@ layout(push_constant,std430) uniform Parameters
     uint Substeps;
     uint Reserved0;
     uint Reserved1;
+    uint Reserved2;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -635,6 +637,7 @@ layout(push_constant,std430) uniform Parameters
     uint Substeps;
     uint Reserved0;
     uint Reserved1;
+    uint Reserved2;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE

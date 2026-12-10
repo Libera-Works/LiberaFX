@@ -410,6 +410,11 @@
           "name": "Reserved1",
           "engineName": "_Reserved1",
           "slot": -1
+        },
+        {
+          "name": "Reserved2",
+          "engineName": "_Reserved2",
+          "slot": -1
         }
       ]
     },

@@ -30,6 +30,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuConstraintSubsteps)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved0)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved2)
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_CONSTRAINT_KERNEL(ClassName, Entry) \
@@ -148,6 +149,7 @@ static FLiberaGpuConstraintParameters* ConstraintParameters(FRDGBuilder& graph, 
     parameters->LiberaGpuConstraintSubsteps = c.Substeps;
     parameters->LiberaGpuConstraintReserved0 = 0;
     parameters->LiberaGpuConstraintReserved1 = 0;
+    parameters->LiberaGpuConstraintReserved2 = 0;
     return parameters;
 }
 

@@ -38,6 +38,7 @@ uint LiberaGpuConstraintIterations;
 uint LiberaGpuConstraintSubsteps;
 uint LiberaGpuConstraintReserved0;
 uint LiberaGpuConstraintReserved1;
+uint LiberaGpuConstraintReserved2;
 
 bool LiberaConstraintFinite(float3 v)
 {
