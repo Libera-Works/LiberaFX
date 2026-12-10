@@ -12,7 +12,7 @@ namespace LiberaFx.Unity.Editor
         internal static int Verify()
         {
             ComputeShader compute = null;
-            ComputeBuffer input = null, dye = null, output = null;
+            ComputeBuffer input = null, dye = null, output = null, worldFields = null;
             var exitCode = 0;
             try
             {
@@ -48,6 +48,15 @@ namespace LiberaFx.Unity.Editor
                 compute.SetVector("_Domain", new Vector4(settings.domainWidth, settings.domainHeight, 0, 0));
                 compute.SetVector("_Source", new Vector4(.5f, .5f, .1f, 0));
                 compute.SetVector("_Force", Vector4.zero);
+                // Every other ApplyForces input states the smoke model with no authored or World Field forces: an unset
+                // uniform is not guaranteed to be zero (water models clamp speed by _Model.w).
+                compute.SetVector("_Model", Vector4.zero);
+                compute.SetVector("_Reaction", Vector4.zero);
+                compute.SetVectorArray("_ForceNodes", new Vector4[25]);
+                compute.SetVectorArray("_WorldForces", new Vector4[9]);
+                compute.SetInt("_WorldFieldWordCount", 0);
+                worldFields = new ComputeBuffer(1, 4);
+                compute.SetBuffer(kernel, "_WorldFieldData", worldFields);
                 var measured = new Vector4[count];
                 var maximumError = 0f; var maximumEffect = 0f;
                 foreach (var strength in new[] { 0f, settings.vorticity })
@@ -99,7 +108,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Debug.LogException(error); exitCode = 1; }
             finally
             {
-                input?.Release(); dye?.Release(); output?.Release();
+                input?.Release(); dye?.Release(); output?.Release(); worldFields?.Release();
                 if (compute) UnityEngine.Object.DestroyImmediate(compute);
             }
             return exitCode;

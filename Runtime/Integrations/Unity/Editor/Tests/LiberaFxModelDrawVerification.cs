@@ -80,8 +80,12 @@ namespace LiberaFx.Unity.Editor
             Require(submission.enabled && submission.mesh == mesh,
                 "The public component did not submit the exact model mesh.");
             Require(submission.material == material, "The selected material did not override the model default.");
+            // The Direct Draw places the model in effect space with the Libera world rotation convention
+            // (roll about Z, then -pitch about Y, then -X), as every engine does; rotation (15, 30, 0).
+            var authored = Quaternion.AngleAxis(0, Vector3.forward) * Quaternion.AngleAxis(-30, Vector3.up) *
+                Quaternion.AngleAxis(-15, Vector3.right);
             Require((draw.LocalScale - new Vector3(1, 1.5f, 0.75f)).sqrMagnitude < 0.00001f &&
-                Quaternion.Angle(draw.LocalRotation, Quaternion.Euler(15, 30, 0)) < 0.01f,
+                Quaternion.Angle(draw.LocalRotation, authored) < 0.01f,
                 "Authored scale/rotation did not reach the engine model: scale " + draw.LocalScale.ToString("F4") +
                 ", x " + (draw.LocalRotation * Vector3.right).ToString("F4") + ", y " + (draw.LocalRotation * Vector3.up).ToString("F4") +
                 ", z " + (draw.LocalRotation * Vector3.forward).ToString("F4") + ".");
