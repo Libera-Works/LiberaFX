@@ -20,6 +20,7 @@ title: エンジンごとの違い
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | ✗ |
 | [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ? | ? | ? |
+| [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -35,6 +36,7 @@ title: エンジンごとの違い
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置きます。
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
 * **GPU パーティクルのコンストレイント（全エンジン）：** Shader SDK モジュール（`GpuConstraint`）の DXC コンパイルと、カーネルを C# で再現したテストは通っています。エンジン側の処理とエンジンのテストは書きましたが、まだエンジンで実行していません。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
+* **ポストプロセス（画面）：** Unreal の自動テストは、各ビューに届く合わせた値を確かめていますが、画像を撮るテストはまだないため、放射ブラーは未確認です。Unity はビルトインのパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
 
 ## 同じ機能で、呼び方が違うもの
 

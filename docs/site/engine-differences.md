@@ -21,6 +21,7 @@ checked in all three engines.
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
+| [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -62,6 +63,12 @@ checked in all three engines.
   an engine yet. In Unity and Godot, the debugger's recorded and selected
   frames do not run the solver yet: Unity refuses them for a program with
   Constraints, and Godot shows them unconstrained.
+* **Post Process Screen:** Unreal's automated tests check the merged values
+  that reach each view, but no test captures the image yet, so the radial
+  blur is not verified there. Unity is verified with the built-in pipeline;
+  the URP feature has not run yet, and HDRP is not supported. Godot needs the
+  Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
+  is skipped with a warning. Godot does not apply the bloom change yet.
 
 ## Same feature, different call
 
