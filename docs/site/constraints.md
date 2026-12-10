@@ -53,9 +53,9 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 | **Strand** (Chain) | Particles per strand. Strands never join, so 3 strands of 16 are 48 particles with Strand 16. |
 | **Width** (Grid) | Particles per row. |
 | **Bend** | Adds weaker links two particles away (and two rows away on Grid), so the shape resists folding. |
-| **Iterations** (1–32) | How many times a step corrects the links. More is stiffer and costs more. |
-| **Substeps** (1–8) | Splits the step into smaller ones: the solver runs Substeps × Iterations passes. Links with Compliance above 0 get stiffer with more substeps. |
-| **Compliance** | 0 keeps the links at their length. Larger values let them stretch like elastic. |
+| **Iterations** (1–32) | How many times each substep corrects the links. More iterations bring the links closer to the stiffness Compliance asks for, and cost more. With Compliance above 0, the softness stays the same whatever the count. |
+| **Substeps** (1–8) | Splits the step into smaller ones: each substep moves the particles part of the way and corrects the links again, so fast motion and long ropes hold better. The solver runs Substeps × Iterations passes. |
+| **Compliance** | Sets the stiffness: 0 keeps the links at their length, larger values let them stretch like elastic. A soft link stretches the same amount at any Iterations, Substeps or frame rate. |
 | **Bend Compliance** | The same for Bend links (default 0.001, a little soft). |
 | **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter; large values feel like moving through syrup. |
 | **Break Stretch** | 0 never breaks. Above 1, a link breaks for good when it stretches past that ratio of its rest length (1.5 = 50 % longer). |

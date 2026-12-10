@@ -38,7 +38,7 @@ internal static partial class Program
         Check(metadata.RestOffset + 8 <= compiled.CustomFloatStride && metadata.PrevOffset + 3 <= compiled.CustomFloatStride &&
             new[] { metadata.IdOffset, metadata.InvMassOffset, metadata.PrevOffset, metadata.RestOffset }.Distinct().Count() == 4,
             "Solver words are distinct and inside the custom stride.");
-        Check(metadata is { Pattern: 0, Strand: 8, Iterations: 16, Substeps: 1, ScratchFloat4PerParticle: 2 }, "Metadata carries the settings.");
+        Check(metadata is { Pattern: 0, Strand: 8, Iterations: 16, Substeps: 1, ScratchFloat4PerParticle: 5 }, "Metadata carries the settings.");
         var json = JsonNode.Parse(compiled.ExportMetadataJson())!;
         Check(json["constraints"]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == GpuExportMetadata.CurrentVersion,
             "The export metadata has a constraints object (metadata version 1).");
@@ -102,6 +102,20 @@ internal static partial class Program
         substepped.Run(120, 1f / 60);
         Check(substepped.WorstStretch() < 0.1f && substepped.AllFinite(), "Substeps with a small compliance converge.");
 
+        // XPBD: with a soft compliance the multipliers converge to C = -alpha~ lambda, so the sag depends on the
+        // compliance, not on the iteration count (the old averaged projection got stiffer with more iterations).
+        float SoftSag(int iterations)
+        {
+            var soft = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 8, strands: 1) is var o
+                ? o with { Constraints = o.Constraints! with { Iterations = iterations, Compliance = 1e-3 } } : o);
+            soft.Run(240, 1f / 60);
+            return soft.Position(7).Y;
+        }
+        var sag8 = SoftSag(8);
+        var sag32 = SoftSag(32);
+        Console.WriteLine($"  soft rope end y: 8 iterations {sag8}, 32 iterations {sag32}");
+        Check(MathF.Abs(sag8 - sag32) < 0.02f * MathF.Abs(sag32), $"A soft rope's sag does not depend on the iteration count ({sag8} vs {sag32}).");
+
         // Break: the rest length is captured in the first step; the push stretches the link past 1.5 x rest in the second.
         var pairs = new ConstraintTwin(GpuConstraintSamples.CreateBreak());
         pairs.Run(1, 1f / 60);
@@ -154,7 +168,7 @@ internal static partial class Program
             foreach (var (id, value) in ParticleAbi.ComputeExtendedLayout(program.Attributes).Offsets) customs[id] = (value.FloatOffset, value.Type);
             positionAge = new Vector4[capacity];
             velocityLifetime = new Vector4[capacity];
-            scratch = new Vector4[2 * capacity];
+            scratch = new Vector4[GpuConstraints.ScratchFloat4PerParticle * capacity];
             alive = new bool[capacity];
             custom = new uint[capacity * Math.Max(stride, 1)];
             pendingBurst = source.InitialBurst ?? 0;
@@ -258,21 +272,49 @@ internal static partial class Program
             Store(i, constraint.PrevOffset + 2, BitConverter.SingleToUInt32Bits(positionAge[i].Z));
         }
 
-        private Vector3 Source(int slot, uint pass) => pass == 0 ? Position(slot)
-            : new(scratch[((pass - 1) & 1) * capacity + slot].X, scratch[((pass - 1) & 1) * capacity + slot].Y, scratch[((pass - 1) & 1) * capacity + slot].Z);
+        private static Vector3 Xyz(Vector4 v) => new(v.X, v.Y, v.Z);
+        private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+        private int Row(int row, int slot) => row * capacity + slot;
+        private Vector3 StepStart(int slot) => new(BitConverter.UInt32BitsToSingle(Word(slot, constraint!.PrevOffset)),
+            BitConverter.UInt32BitsToSingle(Word(slot, constraint.PrevOffset + 1)), BitConverter.UInt32BitsToSingle(Word(slot, constraint.PrevOffset + 2)));
 
+        // GpuConstraint.lsl LiberaConstraintSource: pass 0 predicts substep 0, later passes read the previous half.
+        private Vector3 Source(int slot, uint pass)
+        {
+            if (pass != 0) return Xyz(scratch[Row((int)((pass - 1) & 1), slot)]);
+            var updated = Position(slot);
+            if (Word(slot, constraint!.IdOffset) == 0) return updated;
+            var start = StepStart(slot);
+            return Finite(start) ? start + (updated - start) / Math.Max(constraint.Substeps, 1) : updated;
+        }
+
+        // GpuConstraint.lsl SolveMain: one Jacobi XPBD iteration with per-link multipliers (rows 2-3) and the
+        // substep start (row 4).
         private void Solve(int i, uint pass, float dt)
         {
             var c = constraint!;
             var xi = Source(i, pass);
-            var target = (int)(pass & 1) * capacity + i;
+            var target = Row((int)(pass & 1), i);
             var bound = Word(i, c.IdOffset);
             if (!alive[i] || bound == 0) { scratch[target] = new(xi, 1); return; }
+            var iterations = (uint)Math.Max(c.Iterations, 1);
+            var firstIteration = pass % iterations == 0;
+            var lastIteration = pass % iterations == iterations - 1;
+            var lastPass = pass + 1 >= iterations * (uint)Math.Max(c.Substeps, 1);
+            if (pass == 0)
+            {
+                var x0 = StepStart(i);
+                scratch[Row(4, i)] = new(Finite(x0) ? x0 : xi, 1);
+            }
+            var multipliers = new float[8];
+            if (!firstIteration)
+                for (var link = 0; link < 8; link++) multipliers[link] = scratch[Row(2 + link / 4, i)][link % 4];
             var wi = InvMass(i);
             var h = dt / c.Substeps;
             var inverseH2 = h > 0 ? 1 / (h * h) : 0;
+            var degree = (c.Pattern == 1 ? 4f : 2f) * (c.Bend ? 2f : 1f);
+            var omega = (float)GpuConstraints.Relaxation / degree;
             var sum = Vector3.Zero;
-            var corrected = 0f;
             for (var link = 0; link < 8; link++)
             {
                 var j = Partner(bound - 1, link);
@@ -292,29 +334,44 @@ internal static partial class Program
                 var alpha = (float)(GpuConstraints.IsBendSlot(link) ? c.BendCompliance : c.Compliance) * inverseH2;
                 var denominator = wi + InvMass(j) + alpha;
                 if (!(denominator > 0)) continue;
-                var correction = d * (-(wi / denominator) * (len - rest) / len);
-                if (!float.IsFinite(correction.X + correction.Y + correction.Z)) continue;
+                var dlambda = omega * (-(len - rest) - alpha * multipliers[link]) / denominator;
+                var correction = d * (wi * dlambda / len);
+                if (!float.IsFinite(dlambda) || !Finite(correction)) continue;
+                multipliers[link] += dlambda;
                 sum += correction;
-                corrected += 1;
             }
-            var result = corrected > 0 ? xi + sum * (1f / corrected) : xi;
-            scratch[target] = new(float.IsFinite(result.X + result.Y + result.Z) ? result : xi, 1);
+            scratch[Row(2, i)] = new(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
+            scratch[Row(3, i)] = new(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
+            var result = xi + sum;
+            if (!Finite(result)) result = xi;
+            if (lastIteration && !lastPass)
+            {
+                var start = Xyz(scratch[Row(4, i)]);
+                var predicted = result + (result - start);
+                scratch[Row(4, i)] = new(result, 1);
+                if (Finite(predicted)) result = predicted;
+            }
+            scratch[target] = new(result, 1);
         }
 
+        // GpuConstraint.lsl FinishMain: the solved position and the last substep's velocity.
         private void Finish(int i, uint passes, float dt)
         {
             var c = constraint!;
             if (passes == 0 || !alive[i] || Word(i, c.IdOffset) == 0) return;
-            var solved = scratch[((passes - 1) & 1) * capacity + i];
-            var x = new Vector3(solved.X, solved.Y, solved.Z);
-            if (!float.IsFinite(x.X + x.Y + x.Z)) x = Position(i);
-            var start = new Vector3(BitConverter.UInt32BitsToSingle(Word(i, c.PrevOffset)), BitConverter.UInt32BitsToSingle(Word(i, c.PrevOffset + 1)),
-                BitConverter.UInt32BitsToSingle(Word(i, c.PrevOffset + 2)));
-            if (dt > 0 && float.IsFinite(start.X + start.Y + start.Z))
+            var x = Xyz(scratch[Row((int)((passes - 1) & 1), i)]);
+            var start = Xyz(scratch[Row(4, i)]);
+            var time = dt / c.Substeps;
+            if (!Finite(x))
             {
-                var velocity = (x - start) * ((1 - Math.Clamp((float)c.Damping, 0, 1)) / dt);
-                if (float.IsFinite(velocity.X + velocity.Y + velocity.Z))
-                    velocityLifetime[i] = new(velocity, velocityLifetime[i].W);
+                x = Position(i);
+                start = StepStart(i);
+                time = dt;
+            }
+            if (time > 0 && Finite(start))
+            {
+                var velocity = (x - start) * ((1 - Math.Clamp((float)c.Damping, 0, 1)) / time);
+                if (Finite(velocity)) velocityLifetime[i] = new(velocity, velocityLifetime[i].W);
             }
             positionAge[i] = new(x, positionAge[i].W);
         }

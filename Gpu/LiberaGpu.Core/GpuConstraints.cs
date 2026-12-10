@@ -35,7 +35,7 @@ public sealed record GpuConstraintMetadata(
     double Compliance, double BendCompliance, double Damping, double BreakStretch,
     int IdOffset, int PrevOffset, int RestOffset, int InvMassOffset)
 {
-    /// <summary>Scratch the engine allocates for the Jacobi ping-pong positions: float4s per particle.</summary>
+    /// <summary>Scratch the engine allocates per particle (float4s): two ping-pong position rows, two rows of link multipliers, the substep start.</summary>
     public int ScratchFloat4PerParticle { get; init; } = GpuConstraints.ScratchFloat4PerParticle;
 }
 
@@ -57,7 +57,10 @@ public static class GpuConstraints
     public const int MaximumIterations = 32;
     public const int MaximumSubsteps = 8;
     public const int MaximumSize = 1_000_000;
-    public const int ScratchFloat4PerParticle = 2;
+    public const int ScratchFloat4PerParticle = 5;
+    /// <summary>Jacobi over-relaxation the engines pass as the kernel's Relaxation: each XPBD multiplier step is
+    /// scaled by Relaxation / (links a particle has in the pattern). Speeds convergence; the solution is the same.</summary>
+    public const double Relaxation = 1.5;
     /// <summary>Rest-length sentinels stored in the link words.</summary>
     public const float NotCaptured = -1f, Broken = -2f;
 

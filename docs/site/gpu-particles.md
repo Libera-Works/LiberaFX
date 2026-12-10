@@ -163,7 +163,8 @@ see the constrained positions.
        @InvMass = min(mod(particleId, 8), 1);
 
 4. Tune the solver:
-   * **Iterations** (1–32) and **Substeps** (1–8): higher values give stiffer links and cost more.
+   * **Iterations** (1–32) and **Substeps** (1–8): higher values bring the links closer to the stiffness
+     Compliance asks for and cost more.
    * **Compliance:** 0 is rigid. Larger values let links stretch.
    * **Bend:** also links particles two apart, with **Bend compliance**, so strands and cloth resist
      folding.

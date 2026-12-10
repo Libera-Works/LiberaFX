@@ -475,8 +475,23 @@
           "slot": -1
         },
         {
-          "name": "Reserved",
-          "engineName": "LiberaGpuConstraintReserved",
+          "name": "Iterations",
+          "engineName": "LiberaGpuConstraintIterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "LiberaGpuConstraintSubsteps",
+          "slot": -1
+        },
+        {
+          "name": "Reserved0",
+          "engineName": "LiberaGpuConstraintReserved0",
+          "slot": -1
+        },
+        {
+          "name": "Reserved1",
+          "engineName": "LiberaGpuConstraintReserved1",
           "slot": -1
         }
       ]

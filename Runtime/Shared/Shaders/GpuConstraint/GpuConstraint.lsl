@@ -1,4 +1,5 @@
-// GPU constraint solver kernels (#108 stage 1): Begin, Solve (one Jacobi XPBD iteration), Finish.
+// GPU constraint solver kernels (#108 stage 1): Begin, Solve (one Jacobi XPBD iteration with accumulated
+// Lagrange multipliers; substeps re-predict positions), Finish.
 // The C# twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 struct LiberaConstraintParticle
 {
@@ -60,12 +61,32 @@ uint LiberaConstraintPartner(uint k, uint link)
     return k + 2u * width;
 }
 
-// The position this pass reads: pass 0 reads the particles (after Update), later passes the previous pass's half.
+// Scratch rows (Capacity float4 each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
+// 4 the substep's start position (owner-only).
+uint LiberaConstraintRow(uint row, uint slot)
+{
+    return row * LIBERA_CONST(Capacity) + slot;
+}
+
+float3 LiberaConstraintStepStart(uint slot)
+{
+    return float3(asfloat(LiberaConstraintWord(slot, LIBERA_CONST(PrevOffset))),
+        asfloat(LiberaConstraintWord(slot, LIBERA_CONST(PrevOffset) + 1u)),
+        asfloat(LiberaConstraintWord(slot, LIBERA_CONST(PrevOffset) + 2u)));
+}
+
+// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+// previous pass's half, where the last pass of a substep left the next substep's prediction.
 float3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = LIBERA_CONST(Pass);
-    if (passIndex == 0u) return LIBERA_LOAD(Particles, slot).positionAge.xyz;
-    return LIBERA_LOAD(Positions, ((passIndex - 1u) & 1u) * LIBERA_CONST(Capacity) + slot).xyz;
+    if (passIndex != 0u) return LIBERA_LOAD(Positions, LiberaConstraintRow((passIndex - 1u) & 1u, slot)).xyz;
+    float3 updated = LIBERA_LOAD(Particles, slot).positionAge.xyz;
+    if (LiberaConstraintWord(slot, LIBERA_CONST(IdOffset)) == 0u) return updated;
+    float3 start = LiberaConstraintStepStart(slot);
+    if (!LiberaConstraintFinite(start)) return updated;
+    return start + (updated - start) / float(max(LIBERA_CONST(Substeps), 1u));
 }
 
 LIBERA_KERNELS
@@ -94,30 +115,50 @@ void BeginMain(uint3 id)
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 2u, asuint(p.positionAge.z));
 }
 
-// One Jacobi iteration: every live link (i, j) with rest r gives
-//   dx_i = -(w_i / (w_i + w_j + alpha / h^2)) * (|d| - r) * d / |d|,  d = x_i - x_j,
-// averaged over the links that corrected; positions update only in the other half (order-independent).
+// One Jacobi iteration of XPBD: every live link (i, j) with rest r, d = x_i - x_j, C = |d| - r and
+// alpha~ = compliance / h^2 updates its multiplier and moves i:
+//   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
+// Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
+// omega = Relaxation / (links a particle has in the pattern) keeps the Jacobi sum from overshooting; it changes
+// only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at each
+// substep. Positions update only in the other half (order-independent).
 // A link captures its rest length the first time both ends are alive, and breaks for good when stretched
 // past rest * BreakStretch (both ends see the same positions, so both break it in the same pass).
+// The last pass of a substep stores the substep's solved position as the next start and writes the
+// prediction x + (x - start) for the next substep.
 void SolveMain(uint3 id)
 {
     uint capacity = LIBERA_CONST(Capacity);
     uint i = id.x;
     if (i >= capacity) return;
     float3 xi = LiberaConstraintSource(i);
-    uint targetIndex = (LIBERA_CONST(Pass) & 1u) * capacity + i;
+    uint passIndex = LIBERA_CONST(Pass);
+    uint targetIndex = LiberaConstraintRow(passIndex & 1u, i);
     uint bound = LiberaConstraintWord(i, LIBERA_CONST(IdOffset));
     if (LIBERA_LOAD(Particles, i).seedAlive.y == 0u || bound == 0u)
     {
         LIBERA_STORE(Positions, targetIndex, float4(xi, 1.0));
         return;
     }
+    uint iterations = max(LIBERA_CONST(Iterations), 1u);
+    bool firstIteration = passIndex % iterations == 0u;
+    bool lastIteration = passIndex % iterations == iterations - 1u;
+    bool lastPass = passIndex + 1u >= iterations * max(LIBERA_CONST(Substeps), 1u);
+    if (passIndex == 0u)
+    {
+        float3 x0 = LiberaConstraintStepStart(i);
+        LIBERA_STORE(Positions, LiberaConstraintRow(4u, i), float4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0));
+    }
+    float4 multipliers[2];
+    multipliers[0] = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LIBERA_LOAD(Positions, LiberaConstraintRow(2u, i));
+    multipliers[1] = firstIteration ? float4(0.0, 0.0, 0.0, 0.0) : LIBERA_LOAD(Positions, LiberaConstraintRow(3u, i));
     uint k = bound - 1u;
     float wi = LiberaConstraintInvMass(i);
     float h = LIBERA_CONST(SubstepTime);
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
+    float degree = (LIBERA_CONST(Pattern) == 1u ? 4.0 : 2.0) * (LIBERA_CONST(Bend) != 0u ? 2.0 : 1.0);
+    float omega = LIBERA_CONST(Relaxation) / degree;
     float3 sum = float3(0.0, 0.0, 0.0);
-    float corrected = 0.0;
     LIBERA_LOOP for (uint link = 0u; link < 8u; ++link)
     {
         uint partner = LiberaConstraintPartner(k, link);
@@ -143,17 +184,31 @@ void SolveMain(uint3 id)
         float alpha = (link >= 4u ? LIBERA_CONST(BendCompliance) : LIBERA_CONST(Compliance)) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
-        float3 correction = d * (-(wi / denominator) * (len - rest) / len);
-        if (!LiberaConstraintFinite(correction)) continue;
+        float lambda = multipliers[link >> 2u][link & 3u];
+        float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
+        float3 correction = d * (wi * dlambda / len);
+        if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
+        multipliers[link >> 2u][link & 3u] = lambda + dlambda;
         sum += correction;
-        corrected += 1.0;
     }
-    float3 result = corrected > 0.0 ? xi + sum * (LIBERA_CONST(Relaxation) / corrected) : xi;
-    LIBERA_STORE(Positions, targetIndex, float4(LiberaConstraintFinite(result) ? result : xi, 1.0));
+    LIBERA_STORE(Positions, LiberaConstraintRow(2u, i), multipliers[0]);
+    LIBERA_STORE(Positions, LiberaConstraintRow(3u, i), multipliers[1]);
+    float3 result = xi + sum;
+    if (!LiberaConstraintFinite(result)) result = xi;
+    if (lastIteration && !lastPass)
+    {
+        // The next substep: velocity from this substep's motion, then predict again.
+        float3 start = LIBERA_LOAD(Positions, LiberaConstraintRow(4u, i)).xyz;
+        float3 predicted = result + (result - start);
+        LIBERA_STORE(Positions, LiberaConstraintRow(4u, i), float4(result, 1.0));
+        if (LiberaConstraintFinite(predicted)) result = predicted;
+    }
+    LIBERA_STORE(Positions, targetIndex, float4(result, 1.0));
 }
 
-// After the last Solve (Pass = passes run): the solved position, v = (x - x0) / dt, v *= 1 - Damping.
-// A non-finite solved position drops the step's corrections (the Update position stays).
+// After the last Solve (Pass = passes run): the solved position and the last substep's velocity,
+// v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved position drops the step's
+// corrections (the Update position stays, v = (x - x0) / dt).
 void FinishMain(uint3 id)
 {
     uint capacity = LIBERA_CONST(Capacity);
@@ -162,15 +217,18 @@ void FinishMain(uint3 id)
     if (i >= capacity || passIndex == 0u) return;
     LiberaConstraintParticle p = LIBERA_LOAD(Particles, i);
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
-    float3 x = LIBERA_LOAD(Positions, ((passIndex - 1u) & 1u) * capacity + i).xyz;
-    if (!LiberaConstraintFinite(x)) x = p.positionAge.xyz;
-    float3 start = float3(asfloat(LiberaConstraintWord(i, LIBERA_CONST(PrevOffset))),
-        asfloat(LiberaConstraintWord(i, LIBERA_CONST(PrevOffset) + 1u)),
-        asfloat(LiberaConstraintWord(i, LIBERA_CONST(PrevOffset) + 2u)));
-    float dt = LIBERA_CONST(DeltaTime);
-    if (dt > 0.0 && LiberaConstraintFinite(start))
+    float3 x = LIBERA_LOAD(Positions, LiberaConstraintRow((passIndex - 1u) & 1u, i)).xyz;
+    float3 start = LIBERA_LOAD(Positions, LiberaConstraintRow(4u, i)).xyz;
+    float time = LIBERA_CONST(SubstepTime);
+    if (!LiberaConstraintFinite(x))
     {
-        float3 velocity = (x - start) * ((1.0 - saturate(LIBERA_CONST(Damping))) / dt);
+        x = p.positionAge.xyz;
+        start = LiberaConstraintStepStart(i);
+        time = LIBERA_CONST(DeltaTime);
+    }
+    if (time > 0.0 && LiberaConstraintFinite(start))
+    {
+        float3 velocity = (x - start) * ((1.0 - saturate(LIBERA_CONST(Damping))) / time);
         if (LiberaConstraintFinite(velocity)) p.velocityLifetime.xyz = velocity;
     }
     p.positionAge.xyz = x;

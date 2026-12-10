@@ -407,8 +407,23 @@
           "slot": -1
         },
         {
-          "name": "Reserved",
-          "engineName": "pc.Reserved",
+          "name": "Iterations",
+          "engineName": "pc.Iterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "pc.Substeps",
+          "slot": -1
+        },
+        {
+          "name": "Reserved0",
+          "engineName": "pc.Reserved0",
+          "slot": -1
+        },
+        {
+          "name": "Reserved1",
+          "engineName": "pc.Reserved1",
           "slot": -1
         }
       ]

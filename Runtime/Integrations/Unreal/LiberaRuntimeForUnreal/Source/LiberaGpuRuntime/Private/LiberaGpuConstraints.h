@@ -3,7 +3,7 @@
 //
 // Per simulation step, in the particle dispatch graph:
 //   Spawn -> Begin (bind new particles to their spawn id, store the step-start position)
-//   Update -> Solve x (Substeps * Iterations), ping-pong in a transient 2 x capacity float4 scratch
+//   Update -> Solve x (Substeps * Iterations), ping-pong positions, multipliers and substep starts in a transient 5 x capacity float4 scratch
 //          -> Finish (solved positions back, velocity from the motion, damping)
 // so the Topology and Field passes after the step and every renderer see constrained positions.
 #pragma once

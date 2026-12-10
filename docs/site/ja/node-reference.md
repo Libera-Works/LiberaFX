@@ -2651,7 +2651,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0 にすると固定され、自分の Update にだけ従います。Iterations と Substeps を増やすと硬くなり、その分重くなります。Compliance は 0 で伸びず、大きいほど伸びます。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0 にすると固定され、自分の Update にだけ従います。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
 
 - **入力:** Solve `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
