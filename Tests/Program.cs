@@ -306,6 +306,11 @@ internal static class Program
             LiberaFx.Tests.ScalabilityTests.Run();
             return;
         }
+        if (args is ["--visibility-skip"])
+        {
+            LiberaFx.Tests.VisibilitySkipTests.Run();
+            return;
+        }
         if (args is ["--point-set-gpu"])
         {
             InitializeIsolatedUi();
