@@ -1,0 +1,1291 @@
+{
+  "$comment": [
+    "Godot smoke manifest. One entry per test script in this folder; run each as: godot --path <project> --rendering-method <renderer> [--headless when window is false] --script res://<key> -- <args>.",
+    "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh; repoFiles[].from is repo-relative; every to is relative to res://.",
+    "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
+    "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
+    "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}."
+  ],
+  "schemaVersion": 1,
+  "smokes": {
+    "breakpoint_smoke.gd": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "skip": "Driven by the editor test runner (CommentImageSmokeTests --godot-breakpoint <godot> <project>): it writes res://breakpoint.lfxp, sets LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
+    },
+    "cpu_render_submission_smoke.gd": {
+      "files": [
+        {
+          "from": "cpu/cpu-particles.lfxp",
+          "to": "cpu-particles.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "direct_draw_smoke.gd": {
+      "files": [
+        {
+          "from": "direct-sprite.lfxp",
+          "to": "direct-draw.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "unverified: the header names the --direct-draw-fixture output without a kind; the sprite variant was chosen because direct-model and direct-ribbon have their own smokes."
+    },
+    "direct_model_mirror_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.adapter.lfxp",
+          "to": "adapter.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.opaque-mirrored-local.lfxp",
+          "to": "opaque-mirrored-local.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.model-mirrored-render.lfxp",
+          "to": "model-mirrored-render.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "direct_model_smoke.gd": {
+      "files": [
+        {
+          "from": "direct-model.lfxp",
+          "to": "direct-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "direct_ribbon_smoke.gd": {
+      "files": [
+        {
+          "from": "direct-ribbon.lfxp",
+          "to": "direct-ribbon.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "engine_mesh_preview_smoke.gd": {
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/liberafx_resource_adapter.gd",
+          "to": "liberafx_resource_adapter.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "field_glue_smoke.gd": {
+      "files": [
+        {
+          "from": "wf/field-glue.txt",
+          "to": "field-glue.txt"
+        },
+        {
+          "from": "wf/gust.lfxp",
+          "to": "gust.lfxp"
+        },
+        {
+          "from": "wf/pebble.lfxp",
+          "to": "pebble.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_2d_draw_consumers_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/generated-ribbon.lfxp",
+          "to": "generated-ribbon.lfxp"
+        },
+        {
+          "from": "f2d/generated-material.lfxp",
+          "to": "generated-material.lfxp"
+        },
+        {
+          "from": "f2d/generated-material-dye.lfxp",
+          "to": "generated-material-dye.lfxp"
+        },
+        {
+          "from": "f2d/generated-material-fields.lfxp",
+          "to": "generated-material-fields.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_2d_field_consumers_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/generated-fields.lfxp",
+          "to": "generated-fields.lfxp"
+        },
+        {
+          "from": "f2d/generated-mask.lfxp",
+          "to": "generated-mask.lfxp"
+        },
+        {
+          "from": "f2d/local-field-nested.lfxp",
+          "to": "local-field-nested.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_2d_generated_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/generated-output.lfxp",
+          "to": "generated-output.lfxp"
+        },
+        {
+          "from": "f2d/fluid-only.lfxp",
+          "to": "fluid-only.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_2d_gpu_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/fluid-only.lfxp",
+          "to": "fluid-only.lfxp"
+        },
+        {
+          "from": "f2d/mixed.lfxp",
+          "to": "mixed.lfxp"
+        },
+        {
+          "from": "f2d/nested.lfxp",
+          "to": "nested.lfxp"
+        },
+        {
+          "from": "f2d/draw-matrix.lfxp",
+          "to": "draw-matrix.lfxp"
+        },
+        {
+          "from": "f2d/owner-matrix.lfxp",
+          "to": "owner-matrix.lfxp"
+        },
+        {
+          "from": "f2d/odd-grid.lfxp",
+          "to": "odd-grid.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "Without a RenderingDevice it only checks the rejection path and passes, so only RD renderers are listed."
+    },
+    "fluid_2d_matrix_production_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/draw-matrix.lfxp",
+          "to": "draw-matrix.lfxp"
+        },
+        {
+          "from": "f2d/owner-matrix.lfxp",
+          "to": "owner-matrix.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "fluid_2d_models_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/free-surface.lfxp",
+          "to": "free-surface.lfxp"
+        },
+        {
+          "from": "f2d/free-surface-source.lfxp",
+          "to": "free-surface-source.lfxp"
+        },
+        {
+          "from": "f2d/shallow-water.lfxp",
+          "to": "shallow-water.lfxp"
+        },
+        {
+          "from": "f2d/shallow-water-source.lfxp",
+          "to": "shallow-water-source.lfxp"
+        },
+        {
+          "from": "f2d/combustion.lfxp",
+          "to": "combustion.lfxp"
+        },
+        {
+          "from": "f2d/cold-fuel.lfxp",
+          "to": "cold-fuel.lfxp"
+        },
+        {
+          "from": "f2d/force-acceleration.lfxp",
+          "to": "force-acceleration.lfxp"
+        },
+        {
+          "from": "f2d/force-noise.lfxp",
+          "to": "force-noise.lfxp"
+        },
+        {
+          "from": "f2d/force-curl.lfxp",
+          "to": "force-curl.lfxp"
+        },
+        {
+          "from": "f2d/force-masked.lfxp",
+          "to": "force-masked.lfxp"
+        },
+        {
+          "from": "f2d/force-masked-empty.lfxp",
+          "to": "force-masked-empty.lfxp"
+        },
+        {
+          "from": "f2d/combustion-oracle.lfxp",
+          "to": "combustion-oracle.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
+    "fluid_2d_vorticity_smoke.gd": {
+      "files": [
+        {
+          "from": "f2d/fluid-only.lfxp",
+          "to": "fluid-only.lfxp"
+        },
+        {
+          "from": "f2d/vorticity.lfxp",
+          "to": "vorticity.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_2d_wind_smoke.gd": {
+      "files": [
+        {
+          "from": "samples/FluidSmoke.lfxp",
+          "to": "FluidSmoke.lfxp"
+        },
+        {
+          "from": "samples/FluidWind.lfxp",
+          "to": "FluidWind.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "fluid_3d_samples_smoke.gd": {
+      "files": [
+        {
+          "from": "samples/Fluid3DSmoke.lfxp",
+          "to": "Fluid3DSmoke.lfxp"
+        },
+        {
+          "from": "samples/Fluid3DFire.lfxp",
+          "to": "Fluid3DFire.lfxp"
+        },
+        {
+          "from": "samples/Fluid3DWater.lfxp",
+          "to": "Fluid3DWater.lfxp"
+        },
+        {
+          "from": "samples/Fluid3DParticles.lfxp",
+          "to": "Fluid3DParticles.lfxp"
+        },
+        {
+          "from": "samples/Fluid3DWorldField.lfxp",
+          "to": "Fluid3DWorldField.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
+    "fluid_field_smoke.gd": {
+      "files": [
+        {
+          "from": "wf/fluid-field.txt",
+          "to": "fluid-field.txt"
+        },
+        {
+          "from": "wf/fluid-fields.lfxp",
+          "to": "fluid-fields.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "godot_wss_editor_send_smoke.gd": {
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/liberafx_live_preview.gd",
+          "to": "liberafx_live_preview.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "skip": "Needs a live editor PreviewHost: four command-line values and LIBERAFX_GODOT_TEST_INVITATION come from the running WSS endpoint."
+    },
+    "gpu_canonical.gd": {
+      "files": [
+        {
+          "from": "gpu-core",
+          "to": ".",
+          "directory": true
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticle.h",
+          "to": "LiberaGpuParticle.h"
+        }
+      ],
+      "renderers": [
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Uses a local RenderingDevice and does not load the extension. gpu-core is LiberaGpu.Core.Tests --export (math/noise references and .lgpk packets). RunGpuCanonical.ps1 runs it on the mobile renderer."
+    },
+    "gpu_constraint_smoke.gd": {
+      "files": [
+        {
+          "from": "gpu-constraint/gpu-constraint-rope.lfxp",
+          "to": "gpu-constraint-rope.lfxp"
+        },
+        {
+          "from": "gpu-constraint/gpu-constraint-cloth.lfxp",
+          "to": "gpu-constraint-cloth.lfxp"
+        },
+        {
+          "from": "gpu-constraint/gpu-constraint-break.lfxp",
+          "to": "gpu-constraint-break.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "gpu_field_readback_smoke.gd": {
+      "files": [
+        {
+          "from": "wf/gpu-field.txt",
+          "to": "gpu-field.txt"
+        },
+        {
+          "from": "wf/crystal-plain.lfxp",
+          "to": "crystal-plain.lfxp"
+        },
+        {
+          "from": "wf/gpu-ki.lfxp",
+          "to": "gpu-ki.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "gpu_model_smoke.gd": {
+      "files": [
+        {
+          "from": "gpu-model.lfxp",
+          "to": "gpu-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "gpu_scope_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.godot-gpu-matrix.lfxp",
+          "to": "spawnable.godot-gpu-matrix.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.godot-flow-map.lfxp",
+          "to": "spawnable.godot-flow-map.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "gpu_topology_smoke.gd": {
+      "files": [
+        {
+          "from": "topo/gpu-topology.txt",
+          "to": "gpu-topology.txt"
+        },
+        {
+          "from": "topo/gpu-trail.lfxp",
+          "to": "gpu-trail.lfxp"
+        },
+        {
+          "from": "topo/gpu-chain.lfxp",
+          "to": "gpu-chain.lfxp"
+        },
+        {
+          "from": "topo/gpu-radial.lfxp",
+          "to": "gpu-radial.lfxp"
+        },
+        {
+          "from": "topo/gpu-spatial.lfxp",
+          "to": "gpu-spatial.lfxp"
+        },
+        {
+          "from": "topo/gpu-shortest-path.lfxp",
+          "to": "gpu-shortest-path.lfxp"
+        },
+        {
+          "from": "topo/gpu-propagation.lfxp",
+          "to": "gpu-propagation.lfxp"
+        },
+        {
+          "from": "topo/gpu-sequential.lfxp",
+          "to": "gpu-sequential.lfxp"
+        },
+        {
+          "from": "topo/gpu-filtered.lfxp",
+          "to": "gpu-filtered.lfxp"
+        },
+        {
+          "from": "topo/gpu-custom.lfxp",
+          "to": "gpu-custom.lfxp"
+        },
+        {
+          "from": "topo/gpu-custom-nearest.lfxp",
+          "to": "gpu-custom-nearest.lfxp"
+        },
+        {
+          "from": "topo/gpu-chain-placed.lfxp",
+          "to": "gpu-chain-placed.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
+    "material_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.godot-material.lfxp",
+          "to": "material.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.godot-material.ids.json",
+          "to": "material.ids.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "metaball_smoke.gd": {
+      "files": [
+        {
+          "from": "metaball/cpu-metaball.lfxp",
+          "to": "cpu-metaball.lfxp"
+        },
+        {
+          "from": "metaball/gpu-metaball.lfxp",
+          "to": "gpu-metaball.lfxp"
+        },
+        {
+          "from": "metaball/direct-metaball.lfxp",
+          "to": "direct-metaball.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "USAGE.txt lists Forward+ (Vulkan); it saves res://metaball-*.png."
+    },
+    "model_draw_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.adapter.lfxp",
+          "to": "adapter.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.adapter.ids.json",
+          "to": "adapter.ids.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "nested_cpu_render_smoke.gd": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_HIERARCHY_FIXTURE": "{fixtures}/hier-extra/nested-cpu-only-retention.lfxp",
+        "LIBERAFX_HIERARCHY_OUTPUT": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Reads the package from the absolute LIBERAFX_HIERARCHY_FIXTURE path, so nothing is copied; reads real pixels."
+    },
+    "package_debug_gpu_scene_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.godot-gpu.lfxp",
+          "to": "spawnable.godot-gpu.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.godot-gpu-matrix.lfxp",
+          "to": "spawnable.godot-gpu-matrix.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "package_debug_scene_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.adapter.lfxp",
+          "to": "adapter.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.adapter.ids.json",
+          "to": "adapter.ids.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Pass the user arg --pixels with a window to add the framebuffer check."
+    },
+    "package_debug_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.adapter.lfxp",
+          "to": "adapter.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.adapter.ids.json",
+          "to": "adapter.ids.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "package_preview_smoke.gd": {
+      "files": [
+        {
+          "from": "spawnable/spawnable.adapter.lfxp",
+          "to": "adapter.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.adapter.ids.json",
+          "to": "adapter.ids.json"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/liberafx_package_preview.gd",
+          "to": "liberafx_package_preview.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "package_smoke.gd": {
+      "files": [
+        {
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
+        },
+        {
+          "from": "clock/clock.lfxp",
+          "to": "clock.lfxp"
+        },
+        {
+          "from": "gameio/CurrentCamera.lfxp",
+          "to": "CurrentCamera.lfxp"
+        },
+        {
+          "from": "adapter/RootGpu.legacy.lfxp",
+          "to": "unsupported_gpu.lfxp"
+        },
+        {
+          "from": "gameio/ScriptAction.lfxp",
+          "to": "ScriptAction.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "particle_material_smoke.gd": {
+      "files": [
+        {
+          "from": "pm/TwoParticles.lfxp",
+          "to": "TwoParticles.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "LIBERAFX_PARTICLE_MATERIAL_GPU / _GPU_PAIR are optional GPU packages and are left unset."
+    },
+    "point_set_engine_mesh_smoke.gd": {
+      "files": [
+        {
+          "from": "point-set/engine-mesh.lfxp",
+          "to": "engine-mesh.lfxp"
+        },
+        {
+          "from": "point-set/engine-mesh.system.txt",
+          "to": "engine-mesh.system.txt"
+        },
+        {
+          "from": "point-set/gpu-engine-mesh.lfxp",
+          "to": "gpu-engine-mesh.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "point_set_engine_spline_smoke.gd": {
+      "files": [
+        {
+          "from": "point-set/engine-spline.lfxp",
+          "to": "engine-spline.lfxp"
+        },
+        {
+          "from": "point-set/engine-spline.system.txt",
+          "to": "engine-spline.system.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "point_set_gpu_smoke.gd": {
+      "files": [
+        {
+          "from": "point-set/gpu-point-set.lfxp",
+          "to": "gpu-point-set.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-weighted.lfxp",
+          "to": "gpu-point-set-weighted.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-curve.lfxp",
+          "to": "gpu-point-set-curve.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-attributes.lfxp",
+          "to": "gpu-point-set-attributes.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "point_set_skeletal_mesh_smoke.gd": {
+      "files": [
+        {
+          "from": "point-set/gpu-skeletal-mesh-godot.lfxp",
+          "to": "gpu-skeletal-mesh-godot.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "post_process_smoke.gd": {
+      "files": [
+        {
+          "from": "pp/post-process.lfxp",
+          "to": "post-process.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "The header requires Forward+ (not headless, not gl_compatibility)."
+    },
+    "procedural_resources_smoke.gd": {
+      "files": [
+        {
+          "from": "procedural/Slash.lfxp",
+          "to": "Slash.lfxp"
+        },
+        {
+          "from": "procedural/Shockwave.lfxp",
+          "to": "Shockwave.lfxp"
+        },
+        {
+          "from": "procedural/Beam.lfxp",
+          "to": "Beam.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Optional user arg [0] is the proof folder (default res://proof)."
+    },
+    "real_graphics_render_smoke.gd": {
+      "files": [
+        {
+          "from": "ribbon/ribbon.lfxp",
+          "to": "ribbon.lfxp"
+        },
+        {
+          "from": "cpu/cpu-particles.lfxp",
+          "to": "cpu-particles.lfxp"
+        },
+        {
+          "from": "spawnable/spawnable.adapter.ids.json",
+          "to": "adapter.ids.json"
+        },
+        {
+          "from": "spawnable/spawnable.opaque-batch.lfxp",
+          "to": "opaque-batch.lfxp"
+        },
+        {
+          "from": "ribbon/camera-failure-plane.lfxp",
+          "to": "camera-failure-plane.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "USAGE.txt: real display, not headless; the compatibility renderer passed too. The failure case logs a singular-camera-transform error on purpose."
+    },
+    "ribbon_render_submission_smoke.gd": {
+      "files": [
+        {
+          "from": "ribbon/ribbon.lfxp",
+          "to": "ribbon.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "scene_depth_smoke.gd": {
+      "files": [
+        {
+          "from": "sd/gpu-scene-depth.lfxp",
+          "to": "gpu-scene-depth.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "Optional user arg --capture adds the scene capture path."
+    },
+    "smoke.gd": {
+      "files": [
+        {
+          "from": "clock/clock.lfxp",
+          "to": "clock.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "sprite_flipbook_material_smoke.gd": {
+      "files": [
+        {
+          "from": "pm/SpriteFlipbook.lfxp",
+          "to": "SpriteFlipbook.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "sprite_smoke.gd": {
+      "files": [
+        {
+          "from": "particle-sprite/cpu-sequence.lfxp",
+          "to": "cpu-sequence.lfxp"
+        },
+        {
+          "from": "particle-sprite/cpu-composition.lfxp",
+          "to": "cpu-composition.lfxp"
+        },
+        {
+          "from": "particle-sprite/gpu-sequence.lfxp",
+          "to": "gpu-sequence.lfxp"
+        },
+        {
+          "from": "particle-sprite/gpu-composition.lfxp",
+          "to": "gpu-composition.lfxp"
+        },
+        {
+          "from": "particle-sprite/atlas.png",
+          "to": "atlas.png"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/shaders",
+          "to": "addons/liberafx/shaders",
+          "directory": true
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "topology_ribbon_smoke.gd": {
+      "files": [
+        {
+          "from": "topo/plain.lfxp",
+          "to": "plain.lfxp"
+        },
+        {
+          "from": "topo/trail.lfxp",
+          "to": "trail.lfxp"
+        },
+        {
+          "from": "topo/chain.lfxp",
+          "to": "chain.lfxp"
+        },
+        {
+          "from": "topo/akira-plain.lfxp",
+          "to": "akira-plain.lfxp"
+        },
+        {
+          "from": "topo/akira.lfxp",
+          "to": "akira.lfxp"
+        },
+        {
+          "from": "topo/spatial.lfxp",
+          "to": "spatial.lfxp"
+        },
+        {
+          "from": "topo/shortest-path.lfxp",
+          "to": "shortest-path.lfxp"
+        },
+        {
+          "from": "topo/propagation.lfxp",
+          "to": "propagation.lfxp"
+        },
+        {
+          "from": "topo/sequential.lfxp",
+          "to": "sequential.lfxp"
+        },
+        {
+          "from": "topo/merged.lfxp",
+          "to": "merged.lfxp"
+        },
+        {
+          "from": "topo/chain-placed.lfxp",
+          "to": "chain-placed.lfxp"
+        },
+        {
+          "from": "topo/point-set-topology-plain.lfxp",
+          "to": "point-set-topology-plain.lfxp"
+        },
+        {
+          "from": "topo/point-set-topology.lfxp",
+          "to": "point-set-topology.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "world_field_smoke.gd": {
+      "files": [
+        {
+          "from": "wf/world-field.txt",
+          "to": "world-field.txt"
+        },
+        {
+          "from": "wf/crystal.lfxp",
+          "to": "crystal.lfxp"
+        },
+        {
+          "from": "wf/aura.lfxp",
+          "to": "aura.lfxp"
+        },
+        {
+          "from": "wf/world-field-kinds.txt",
+          "to": "world-field-kinds.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "world_swap_control_smoke.gd": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Diagnostics control: it must run WITHOUT the extension loaded (it fails if the extension is loaded) and always exits 0."
+    }
+  }
+}

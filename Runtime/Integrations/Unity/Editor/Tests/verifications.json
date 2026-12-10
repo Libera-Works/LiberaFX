@@ -1,0 +1,634 @@
+{
+  "$comment": [
+    "Unity verification manifest. One entry per public static -executeMethod entry, keyed Namespace.Class.Method.",
+    "Run: Unity -batchmode -projectPath <project> -executeMethod <key> -logFile <log>; add -quit only when quit=true (the method returns without exiting on success). Every other entry exits the Editor itself; Play Mode entries must not get -quit.",
+    "draws=true needs a graphics device: never pass -nographics. With the built-in RP on Unity 6000/7000 pass -enable-builtin-rp-fallback, or the camera framebuffer can stay blank. forceD3d11=true: pass -force-d3d11 (the method requires Direct3D 11).",
+    "Extensions: projectFiles[] = {from relative to the fixtures root, to relative to the Unity project root}, copied before the run; directory=true copies the folder's contents.",
+    "Placeholders: {fixtures} (root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh), {artifacts} (an existing per-entry output folder), {repo}, {project} (absolute project path), {json:<fixture-relative file>:<dotted path>} (a value read from a JSON fixture; numeric segments index arrays).",
+    "Several entries refuse to run twice in one project (they create fixed Assets folders or result files); use a fresh project copy per entry."
+  ],
+  "schemaVersion": 1,
+  "verifications": {
+    "LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run": {
+      "env": {
+        "LIBERAFX_DIRECT_MODEL_FIXTURE": "{fixtures}/direct-model.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run": {
+      "env": {
+        "LIBERAFX_DIRECT_RIBBON_FIXTURE": "{fixtures}/direct-ribbon.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run": {
+      "env": {},
+      "draws": false,
+      "timeoutSeconds": 600,
+      "$comment": "Asset-only check; no fixtures."
+    },
+    "LiberaFx.Unity.Editor.LiberaFieldGlueVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}",
+        "LIBERAFX_FLUID_SHADER_FIXTURES": "{fixtures}/gpu-fluid"
+      },
+      "draws": true,
+      "timeoutSeconds": 1200,
+      "forceD3d11": true,
+      "$comment": "Runs every Fluid 2D sub-verification; gpu-fluid is LiberaGpu.Core.Tests --export-fluid (fluid-settings.json, fluid-vorticity-settings.json)."
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_SETTINGS": "{fixtures}/gpu-fluid/fluid-settings.json",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage": {
+      "env": {
+        "LIBERAFX_FLUID_PACKAGE": "{fixtures}/f2d/nested.lfxp",
+        "LIBERAFX_FLUID_NODE_ID": "{json:f2d/nested.json:fluidPrograms.0.nodeId}",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation": {
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage": {
+      "env": {
+        "LIBERAFX_FLUID_PACKAGE": "{fixtures}/f2d/fluid-only.lfxp",
+        "LIBERAFX_FLUID_NODE_ID": "{json:f2d/fluid-only.json:fluidPrograms.0.nodeId}",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true,
+      "$comment": "Optional LIBERAFX_FLUID_MATRIX_MODE=draw-matrix|owner-matrix with the matching f2d package/json selects the matrix variants."
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run": {
+      "env": {
+        "LIBERAFX_FLUID_SETTINGS": "{fixtures}/gpu-fluid/fluid-vorticity-settings.json"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIFECYCLE_FIXTURE_DIR": "{fixtures}/lifecycle",
+        "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run": {
+      "env": {
+        "LIBERAFX_BILLBOARD_FIXTURE": "{fixtures}/billboard/moving-camera.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "$comment": "Reads the sibling moving-camera.expected.json and writes moving-camera.unity-result.txt beside the fixture."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses": {
+      "env": {
+        "LIBERAFX_BILLBOARD_FIXTURE": "{fixtures}/billboard/moving-camera.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run": {
+      "env": {
+        "LIBERAFX_DEBUG_DRAW_FIXTURE": "{fixtures}/preview/text-preview.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxHierarchyVerification.Run": {
+      "env": {
+        "LIBERAFX_HIERARCHY_FIXTURE": "{fixtures}/hier-extra/nested-cpu-only-retention.lfxp",
+        "LIBERAFX_HIERARCHY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
+    "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIVE_FIXTURE_DIR": "{fixtures}/live",
+        "LIBERAFX_LIVE_SESSION_ROOT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIVE_FIXTURE_DIR": "{fixtures}/live",
+        "LIBERAFX_LIVE_SESSION_ROOT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "$comment": "Creates its own Assets folder and refuses if it exists: use a fresh project copy."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-material"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-material"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "skip": "Second step: reloads the scene saved by RunMaterialAnimationBatch in the same project, so it only runs right after that entry."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "skip": "Second step: reloads the scene saved by RunBatch in the same project, so it only runs right after that entry."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIFECYCLE_FIXTURE_DIR": "{fixtures}/lifecycle"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run": {
+      "env": {},
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "Optional LIBERAFX_UNITY_REQUIRE_SRP=1 (URP projects) and LIBERAFX_UNITY_GEOMETRY_PNG."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage": {
+      "env": {
+        "LIBERAFX_UNITY_CPU_FIXTURE": "{fixtures}/cpu/cpu-particles.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle": {
+      "env": {},
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity": {
+      "env": {},
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering": {
+      "env": {},
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon": {
+      "env": {
+        "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage": {
+      "env": {
+        "LIBERAFX_UNITY_RIBBON_FIXTURE": "{fixtures}/ribbon/ribbon.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "$comment": "VALIDATION.txt: a synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.ps1 output)."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}"
+      },
+      "draws": false,
+      "timeoutSeconds": 600,
+      "quit": true,
+      "$comment": "Refuses to overwrite resource-identity-verification.txt or Assets/LiberaFx/LiberaFxBindings.asset: use a fresh project copy."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}"
+      },
+      "draws": false,
+      "timeoutSeconds": 600,
+      "skip": "Needs a live loopback preview endpoint: LIBERAFX_RESOURCE_WSS_ENDPOINT, _TOKEN, _FINGERPRINT and _FIXTURE come from a running editor session."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_UNITY_SCOPED_FIXTURE_DIR": "{fixtures}/adapter"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run": {
+      "env": {
+        "LIBERAFX_SIGNAL_TIMELINE_FIXTURES": "{fixtures}/timeline"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_DEBUG_DRAW_FIXTURE_DIR": "{fixtures}/preview",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_INSTANCE_GAMEIO_FIXTURE": "{fixtures}/gameio/InstanceGameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_INSTANCE_GAMEIO_FIXTURE": "{fixtures}/gameio/InstanceGameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPoseEditorBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalRender.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIFECYCLE_FIXTURE_DIR": "{fixtures}/lifecycle",
+        "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",
+        "LIBERAFX_UNITY_SCOPED_FIXTURE_DIR": "{fixtures}/adapter",
+        "LIBERAFX_DEBUG_DRAW_FIXTURE": "{fixtures}/preview/text-preview.lfxp",
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "quit": true,
+      "$comment": "Runs ResourceIdentity, AuthoredRuntime, PackageDebugger, ScopedForce, DebugDraw and both ModelDraw batches in one Editor. unverified: both ModelDraw batches share LIBERAFX_MODEL_DRAW_FIXTURE_DIR, so the material-animation step needs MaterialPulse.lfxp beside Cube.lfxp (regen writes them to model-draw and model-material)."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run": {
+      "env": {},
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true,
+      "skip": "VALIDATION.txt: no current producer for its root fixtures (LIBERAFX_UNITY_GPU_ROOT_PACKAGE, _ROOT_AUTOIDLE_PACKAGE, _ROOT_NODE_ID, _SCOPE_PACKAGE, _SCOPE_IDS, _LEGACY_PACKAGE)."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SPAWNABLE_FIXTURE": "{fixtures}/fireworks/Fireworks.lfxp",
+        "LIBERAFX_UNITY_SCRIPT_ACTION_FIXTURE": "{fixtures}/gameio/ScriptAction.lfxp"
+      },
+      "draws": false,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run": {
+      "env": {
+        "LIBERAFX_ROOT_CPU_FIXTURE": "{fixtures}/cpu/cpu-particles.lfxp",
+        "LIBERAFX_SCOPED_CPU_FIXTURE": "{fixtures}/hier/nested-cpu-retention.lfxp"
+      },
+      "draws": false,
+      "timeoutSeconds": 600,
+      "$comment": "unverified: VALIDATION.txt only says compiler-produced root and scoped CPU packages; no writer names them. These two are the closest CPU root/scoped packages regen writes."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_UNITY_SPAWNABLE_FIXTURE": "{fixtures}/fireworks/Fireworks.lfxp"
+      },
+      "draws": false,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES": "{fixtures}/gpu-constraint"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuFieldReadbackVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run": {
+      "env": {
+        "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true,
+      "projectFiles": [
+        {
+          "from": "gpu-core",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/",
+          "directory": true
+        }
+      ],
+      "$comment": "Reads references, metadata and .lgpk packets from the project folder (LiberaGpu.Core.Tests --export)."
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run": {
+      "env": {
+        "LIBERAFX_GPU_MODEL_FIXTURE": "{fixtures}/gpu-model.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run": {
+      "env": {
+        "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "forceD3d11": true,
+      "projectFiles": [
+        {
+          "from": "unity-gpu/Emitter.delivery.json",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.delivery.json"
+        },
+        {
+          "from": "unity-gpu/BlueEmitter.delivery.json",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.delivery.json"
+        }
+      ],
+      "$comment": "Optional LIBERA_GPU_SELECTED_VERIFICATION=1 needs D3D12. VALIDATION.txt: also needs Runtime/Resources/LiberaParticlePayloadCopy in the project (part of the staged runtime)."
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run": {
+      "env": {
+        "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true,
+      "projectFiles": [
+        {
+          "from": "unity-gpu/Emitter.delivery.json",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.delivery.json"
+        }
+      ]
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuVerification.Run": {
+      "env": {
+        "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true,
+      "projectFiles": [
+        {
+          "from": "unity-gpu/Emitter.delivery.json",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.delivery.json"
+        },
+        {
+          "from": "unity-gpu/BlueEmitter.delivery.json",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.delivery.json"
+        }
+      ]
+    },
+    "LiberaFx.Unity.Editor.LiberaMetaballVerification.Run": {
+      "env": {
+        "LIBERAFX_METABALL_FIXTURE_DIR": "{fixtures}/metaball"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run": {
+      "env": {
+        "LIBERAFX_PARTICLE_MATERIAL_FIXTURES": "{fixtures}/pm",
+        "LIBERAFX_PARTICLE_MATERIAL_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "Optional LIBERAFX_PARTICLE_MATERIAL_GPU / _GPU_PAIR / _SPRITE select extra packages; the GPU ones need a sibling <name>.node.txt that regen does not write."
+    },
+    "LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaPointSetEngineSplineVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run": {
+      "env": {
+        "LIBERAFX_POST_PROCESS_FIXTURE_DIR": "{fixtures}/pp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
+      "env": {
+        "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural",
+        "LIBERAFX_PROCEDURAL_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "Optional LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE adds the capture path."
+    },
+    "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaWorldFieldVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFxParticleSpriteCameraVerification.Run": {
+      "env": {
+        "LIBERA_PARTICLE_SPRITE_FIXTURES": "{fixtures}/particle-sprite",
+        "LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "No namespace. Unity 7000 refuses to run without -enable-builtin-rp-fallback. Optional LIBERA_PARTICLE_SPRITE_PIPELINE=builtin skips the isolated SRP."
+    }
+  }
+}
