@@ -832,6 +832,19 @@ internal static class Program
             TimeContractTests.Run();
             return;
         }
+        // #117 stage 4 (docs/design/past-assets.md): frozen past assets against their recorded summaries.
+        if (args is ["--past-assets", ..] or ["--past-assets-update", ..] && args.Length <= 2)
+        {
+            InitializeIsolatedUi();
+            PastAssetTests.Run(args.Length == 2 ? args[1] : null, update: args[0] == "--past-assets-update");
+            return;
+        }
+        if (args is ["--past-assets-freeze", var pastAssetFolder, var pastAssetSamples, var pastAssetCommit])
+        {
+            InitializeIsolatedUi();
+            PastAssetFreeze.Run(pastAssetFolder, pastAssetSamples, pastAssetCommit);
+            return;
+        }
         if (args is ["--post-process-fixtures", var postProcessDirectory])
         {
             LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);

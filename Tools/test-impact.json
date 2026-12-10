@@ -219,7 +219,7 @@
     },
     {
       "name": ".NET smoke tests",
-      "globs": ["Tests/*.cs", "Tests/Fixtures/**", "Tests/CommentImageSmokeTests.csproj"],
+      "globs": ["Tests/*.cs", "Tests/Fixtures/**", "Tests/PastAssets/**", "Tests/CommentImageSmokeTests.csproj"],
       "suites": ["dotnet-smoke"]
     },
     {

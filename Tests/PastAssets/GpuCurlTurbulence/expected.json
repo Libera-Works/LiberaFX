@@ -1,0 +1,55 @@
+{
+  "asset": "GpuCurlTurbulence",
+  "load": {
+    "problems": [],
+    "nodes": 11,
+    "connections": 7,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 2
+    }
+  },
+  "info": {
+    "packageBytes": 75329,
+    "packageSha256": "0235d193eb8c77139d8c4526b5d10c1930f1081ac944ca27ec5d2ee7f9da5004"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

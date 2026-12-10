@@ -1,0 +1,6 @@
+{
+  "source": "hand-built (Tests/PastAssetFreeze.cs)",
+  "frozen": "2026-12-11",
+  "commit": "ff5d1dae",
+  "covers": "renderer bounds: CPU Fixed box, CPU Auto with padding, GPU Fixed box"
+}

@@ -1,0 +1,219 @@
+{
+  "asset": "CpuRibbonGlow",
+  "load": {
+    "problems": [],
+    "nodes": 85,
+    "connections": 79,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 61829,
+    "packageSha256": "3fe8f17adc109fd33f652625be7251ecad54f389af092c1e8252387f4a7d50d2"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon stream",
+            "count": 45,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              2.5375,
+              0
+            ],
+            "mean": [
+              0,
+              1.3106,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 30,
+            "min": [
+              -1.2802,
+              -0.8736,
+              -1.0757
+            ],
+            "max": [
+              0.804,
+              0.8948,
+              0.9265
+            ],
+            "mean": [
+              -0.0795,
+              -0.0188,
+              0.0637
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon stream",
+            "count": 90,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              4.425,
+              0
+            ],
+            "mean": [
+              0,
+              2.4376,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 60,
+            "min": [
+              -2.6507,
+              -2.6296,
+              -2.5426
+            ],
+            "max": [
+              1.9527,
+              1.7307,
+              2.3893
+            ],
+            "mean": [
+              0.0169,
+              -0.1922,
+              0.0526
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon stream",
+            "count": 146,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              5.72,
+              0
+            ],
+            "mean": [
+              0,
+              3.4911,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 120,
+            "min": [
+              -5.441,
+              -7.2666,
+              -5.4763
+            ],
+            "max": [
+              4.8145,
+              2.2776,
+              5.315
+            ],
+            "mean": [
+              0.1021,
+              -0.8109,
+              0.2573
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon stream",
+            "count": 144,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              5.7,
+              0
+            ],
+            "mean": [
+              0,
+              3.4601,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 180,
+            "min": [
+              -8.2313,
+              -13.4037,
+              -8.4101
+            ],
+            "max": [
+              7.7622,
+              2.5146,
+              8.2407
+            ],
+            "mean": [
+              0.0666,
+              -1.9925,
+              0.3259
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

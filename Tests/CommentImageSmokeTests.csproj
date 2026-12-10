@@ -10,6 +10,9 @@
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\LiveGame\LiveGameDebugLease.cs"
              Link="Contracts\LiveGameDebugLease.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- #117 past assets: read from the repository when run there, else from this copy (docs/design/past-assets.md). -->
+    <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PastAssets\**\*.lfxproj" Link="PastAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\LiberaFx.csproj" />
     <ProjectReference Include="..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <ProjectReference Include="..\Samples\Extensions.RedmineCrash\Extensions.RedmineCrash.csproj" />

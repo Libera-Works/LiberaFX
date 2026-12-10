@@ -1,0 +1,115 @@
+# Past assets (#117 stage 4)
+
+Status: first two boxes of #117 §4 done 2026-12-11. Builds on [time-determinism.md](time-determinism.md)
+(promises 1 and 2) and [format-versions.md](format-versions.md).
+
+## Goal
+
+Projects saved today must still open, compile and play the same way with every later build. The suite freezes real
+project files ("past assets") and compares what the current build makes of them with a recorded summary.
+
+## Layout
+
+```
+Tests/PastAssets/<Name>/
+  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved
+  asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten
+  expected.json    the recorded summary; rewritten only by --past-assets-update
+```
+
+Frozen on 2026-12-11 (commit ff5d1dae):
+- every bundled sample in `Assets/Samples` (the editor's sample list loads that folder), 39 projects: CPU particles,
+  constraints, curves and Point Sets, topology, World Field, fluids, GPU particles, Spawnables (Fireworks,
+  AfterimageGate), Direct Draw and procedural materials;
+- three hand-built documents (`Tests/PastAssetFreeze.cs`) for features no sample shows yet:
+  `FeatureRenderTargets` (CPU / GPU / Direct renderers into the Distortion slot), `FeatureDrawOrder` (root Sort Groups,
+  renderer order and group, a Spawnable started by On Start with its own Sort Groups), `FeatureBounds` (CPU Fixed,
+  CPU Auto with padding, GPU Fixed).
+
+## What one run does
+
+For each folder, `--past-assets`:
+1. **Load** with `ProjectDocumentReader` (the editor's reader). Load problems must be none: a reader error, a saved
+   dependency that is missing (`ProjectDependencyCollector.Check`, groups checked against the installed library) or an
+   unknown node. These fail the run even in update mode: a past asset is never recorded as broken.
+2. **Compile** with `SpawnableGroupPackage.Compile`. A compile error also fails in update mode.
+3. **Play** the package in the native preview runtime (`libera_spawnable_host_*`, the library the editor preview
+   uses): `advance(0, 0)`, the authored warmup in its own chunks, then frames of exactly 1/60 s
+   (time = warmup end + frame / 60, computed from the frame number, not accumulated).
+4. **Summarize** at 0.5, 1, 2 and 3 s: whether the root finished, live Spawnable instances per container, and for each
+   CPU particle system in each scope (root, then every live instance as `<Spawnable>#<n>`) the particle count and
+   position min / max / mean per axis, rounded to 4 decimals.
+
+The summary also records node and connection counts, history entries, template / CPU system / GPU container / Game I/O
+port counts, warmup time and the shape of the render configuration (length of every non-empty array: CPU renderer
+entries, Direct Draws, Sort Groups, procedural resources...).
+
+### Comparison
+
+- Counts, flags, names and structure must match exactly.
+- Positions may differ by `1e-3 + 1e-4 x |expected|` (about a millimetre): within the contract they are bit-identical,
+  the tolerance only absorbs rounding at the 4th decimal and harmless compiler / platform differences.
+- `info` (package byte size and SHA-256) is **not compared**. Any compiler or package change alters it; it is printed
+  as "info only" so a reviewer sees that the bytes changed while the behaviour did not.
+- On a mismatch the suite prints one line per difference (`~ path: - expected + actual`, `- path` missing,
+  `+ path` new) and writes every actual summary to `$LIBERAFX_DATA_ROOT/past-assets/<Name>.actual.json`.
+
+## What is comparable and what is not
+
+Comparable (the time and determinism contract promises it): the same package, the same inputs and the same
+(time, delta) steps give the same CPU results; a replay from zero reproduces a frame. The suite always plays from
+zero with the same 1/60 s steps and no inputs, so CPU particles, Spawnable lifetimes, constraints, curves, CPU
+topology and CPU World Field effects on particles are compared.
+
+Not comparable, so not in the summary or deliberately absent from the play:
+- **GPU particles, GPU fields and fluid grids.** The native preview host carries their programs but does not run
+  them; their random values also depend on the frame count. Only their structure (GPU container count, render shape)
+  is compared. Fluid samples therefore compare load, compile and structure only.
+- **Inputs from the engine or the user**: Signals sent by hand, Game I/O properties and values (left unset, so their
+  defaults), the camera, scene depth, engine physics, engine meshes for Point Sets (`Engine Mesh` sets stay empty),
+  engine resources (textures, meshes, materials), external field sources and the Owner Matrix (identity).
+- **Different step sequences**: other frame rates, hitches, the editor's continuous play (real frame lengths).
+- **Bits across platforms and compilers**: covered by the position tolerance only as far as differences stay tiny.
+- **Images.** The .NET test binary has no headless effect renderer (the comment-image smoke harness renders the
+  editor graph, not the effect). Pixels are compared by the engine automation (Unreal pixel checks, Godot smokes,
+  Unity verifications) on the compiler fixtures; past-asset images are left to a later engine-side runner.
+- **Direct Draw and procedural-material samples** (SolarSystem, ProceduralBeam...) have no CPU particles: they
+  compare load, compile, structure and render shape.
+
+## Running
+
+```
+dotnet build Tests -c Release -o <bin>
+LIBERAFX_DATA_ROOT=<absolute temp dir> LIBERAFX_PREVIEW_NATIVE_LIBRARY=<fresh liberafx_native.dll> \
+  <bin>/CommentImageSmokeTests.exe --past-assets [folder]
+```
+
+The folder defaults to `LIBERAFX_PAST_ASSETS`, then the nearest `Tests/PastAssets` above the working folder, then
+the copy next to the binary. A full run takes a few seconds.
+
+## Adding an asset
+
+- A sample: add it to `Assets/Samples`, then run
+  `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Assets/Samples <commit>`; it copies only samples that have no
+  folder yet and never overwrites one.
+- A real effect: create `Tests/PastAssets/<Name>/`, copy the `.lfxproj` in unchanged and write `asset.json`
+  (source, frozen, commit, covers). Prefer effects that play without engine inputs (see above); an effect that needs a
+  Signal or engine data still checks loading and compiling.
+- A hand-built document: add a builder to `Tests/PastAssetFreeze.cs` and run the freeze switch.
+- Then `--past-assets-update` to record `expected.json`, look at the new file, and commit the three files together.
+
+## When to update expectations
+
+Run `--past-assets-update [folder]` only when a change is meant to alter behaviour (a fixed bug, a new default that
+applies to old projects, a deliberate change of random streams) and say why in the commit message. Read the printed
+diff first: a change in an asset the change was not about is a regression, not an update. Only `expected.json` is
+rewritten; the frozen project and `asset.json` stay as they are. Load problems and compile failures are never
+recorded.
+
+## After the release candidate
+
+Once the formats are frozen at the RC (versions stay 1 until then), every format change must keep these assets
+loading: the future converter (version-policy: versioning and converter after the first release) upgrades them on
+load, and this suite runs on every change to a reader, the compiler or the package. Old past assets are never
+re-saved in a new format; new ones are added next to them, so every format version that shipped keeps a frozen
+example.

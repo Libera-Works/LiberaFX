@@ -1,0 +1,140 @@
+{
+  "asset": "FeatureRenderTargets",
+  "load": {
+    "problems": [],
+    "nodes": 50,
+    "connections": 45,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 1,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "gpuBurstTriggers": 1,
+      "proceduralResources": 3,
+      "renderTargetSlots": 1
+    }
+  },
+  "info": {
+    "packageBytes": 96570,
+    "packageSha256": "4833adbae3af844a9df63ad034d7232793dce8f76d9eb8a9a813c4d619243d56"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Distortion sprites",
+            "count": 15,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              0.1955,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Distortion sprites",
+            "count": 30,
+            "min": [
+              0,
+              -2.2458,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -0.3853,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Distortion sprites",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Distortion sprites",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

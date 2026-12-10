@@ -1,0 +1,55 @@
+{
+  "asset": "ProceduralBeam",
+  "load": {
+    "problems": [],
+    "nodes": 14,
+    "connections": 13,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 3,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 36908,
+    "packageSha256": "a26414bf54696fdb8ebafa074b6d60e14b8f044266c3f5626832be90bb270639"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

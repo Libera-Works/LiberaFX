@@ -1,0 +1,68 @@
+{
+  "asset": "AfterimageGate",
+  "load": {
+    "problems": [],
+    "nodes": 440,
+    "connections": 464,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 2,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 30,
+      "sortGroups": 2
+    }
+  },
+  "info": {
+    "packageBytes": 986092,
+    "packageSha256": "f5fc991a5680d4eb4922cad335a9f338e904a219ed51c1244ccdd588de50952b"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Violet gate",
+            "count": 1
+          }
+        ],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Cyan afterimages",
+            "count": 1
+          },
+          {
+            "container": "Violet gate",
+            "count": 1
+          }
+        ],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

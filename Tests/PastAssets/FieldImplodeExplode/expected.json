@@ -1,0 +1,139 @@
+{
+  "asset": "FieldImplodeExplode",
+  "load": {
+    "problems": [],
+    "nodes": 41,
+    "connections": 34,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 30094,
+    "packageSha256": "cbc9664d39bed68d6a29c2a69ad3ec0360a6957a762293ca9da7662d6eec8a6b"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 400,
+            "min": [
+              -2.7382,
+              -2.7961,
+              -2.7621
+            ],
+            "max": [
+              2.7987,
+              2.7734,
+              2.7983
+            ],
+            "mean": [
+              0.0283,
+              0.0813,
+              0.1222
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 400,
+            "min": [
+              -2.1146,
+              -2.142,
+              -2.1259
+            ],
+            "max": [
+              2.1432,
+              2.1312,
+              2.143
+            ],
+            "mean": [
+              0.0214,
+              0.0622,
+              0.0934
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 400,
+            "min": [
+              -4.7857,
+              -4.8315,
+              -4.8179
+            ],
+            "max": [
+              4.8323,
+              4.8234,
+              4.8322
+            ],
+            "mean": [
+              0.0482,
+              0.1401,
+              0.2116
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 400,
+            "min": [
+              -5.5831,
+              -5.6566,
+              -5.6311
+            ],
+            "max": [
+              5.6572,
+              5.6425,
+              5.6571
+            ],
+            "mean": [
+              0.0564,
+              0.1636,
+              0.247
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

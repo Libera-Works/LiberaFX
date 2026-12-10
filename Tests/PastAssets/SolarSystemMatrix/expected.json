@@ -1,0 +1,54 @@
+{
+  "asset": "SolarSystemMatrix",
+  "load": {
+    "problems": [],
+    "nodes": 163,
+    "connections": 170,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 7,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 499026,
+    "packageSha256": "b02b29476b7f671cf9ffe5c14fc78efa25fdecd56a00442ba97fd282671c15aa"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

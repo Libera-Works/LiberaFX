@@ -1,0 +1,138 @@
+{
+  "asset": "CpuCurveOrbit",
+  "load": {
+    "problems": [],
+    "nodes": 36,
+    "connections": 25,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "nodes": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 24984,
+    "packageSha256": "1d6aea1df218855562bef66a27e033f9c2b0bc2d71ba636d5225d4000e8ade1b"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Orbit ribbon",
+            "count": 96,
+            "min": [
+              -1.696,
+              0.3992,
+              -1.6961
+            ],
+            "max": [
+              1.696,
+              1.2602,
+              1.6961
+            ],
+            "mean": [
+              0,
+              0.8361,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Orbit ribbon",
+            "count": 96,
+            "min": [
+              -2.3028,
+              0.2616,
+              -2.3028
+            ],
+            "max": [
+              2.3028,
+              1.3976,
+              2.3028
+            ],
+            "mean": [
+              0,
+              0.8361,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Orbit ribbon",
+            "count": 96,
+            "min": [
+              -1.6961,
+              0.3992,
+              -1.696
+            ],
+            "max": [
+              1.6961,
+              1.2602,
+              1.696
+            ],
+            "mean": [
+              0,
+              0.8361,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Orbit ribbon",
+            "count": 96,
+            "min": [
+              -1.9991,
+              0.842,
+              -1.9989
+            ],
+            "max": [
+              1.9991,
+              1.8391,
+              1.9989
+            ],
+            "mean": [
+              0,
+              1.3278,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "asset": "Fireworks",
+  "load": {
+    "problems": [],
+    "nodes": 89,
+    "connections": 81,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 2,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 2
+    }
+  },
+  "info": {
+    "packageBytes": 69430,
+    "packageSha256": "0a45eb3a922bf9ab5e84ba790c2f2883ba142ad37564d82a61b1ac6d646411a3"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Launch",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Launch#0",
+            "system": "Fountain",
+            "count": 1,
+            "min": [
+              0,
+              2.6125,
+              0
+            ],
+            "max": [
+              0,
+              2.6125,
+              0
+            ],
+            "mean": [
+              0,
+              2.6125,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Launch",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Launch#0",
+            "system": "Fountain",
+            "count": 1,
+            "min": [
+              0,
+              4.475,
+              0
+            ],
+            "max": [
+              0,
+              4.475,
+              0
+            ],
+            "mean": [
+              0,
+              4.475,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Burst",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Burst#0",
+            "system": "Radial burst",
+            "count": 384,
+            "min": [
+              -2.3466,
+              2.1538,
+              -2.3671
+            ],
+            "max": [
+              2.3984,
+              6.9267,
+              2.3981
+            ],
+            "mean": [
+              0.0239,
+              4.5925,
+              0.1251
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Burst",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Burst#0",
+            "system": "Radial burst",
+            "count": 384,
+            "min": [
+              -5.2799,
+              -2.804,
+              -5.3259
+            ],
+            "max": [
+              5.3965,
+              7.9352,
+              5.3958
+            ],
+            "mean": [
+              0.0539,
+              2.6832,
+              0.2815
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

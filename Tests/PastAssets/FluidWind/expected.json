@@ -1,0 +1,53 @@
+{
+  "asset": "FluidWind",
+  "load": {
+    "problems": [],
+    "nodes": 6,
+    "connections": 1,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuDrawTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 11969,
+    "packageSha256": "3712a8710119cd1659bd3812f40c15b7a764ddca053b921751392d3ef54265e8"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

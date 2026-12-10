@@ -1,0 +1,174 @@
+{
+  "asset": "FieldExplosion",
+  "load": {
+    "problems": [],
+    "nodes": 79,
+    "connections": 72,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 59529,
+    "packageSha256": "7ef114ff87c214f46e8c95173b3becafa20045a9dd462aa741aa08eeae6aced2"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 360,
+            "min": [
+              -5.215,
+              -2.5539,
+              -5.2674
+            ],
+            "max": [
+              5.2963,
+              3.2768,
+              5.2968
+            ],
+            "mean": [
+              0.0759,
+              0.4875,
+              0.3203
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 160,
+            "min": [
+              -1.4666,
+              -1.683,
+              -1.4794
+            ],
+            "max": [
+              1.4834,
+              1.2287,
+              1.4986
+            ],
+            "mean": [
+              -0.0094,
+              -0.1141,
+              0.0918
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 360,
+            "min": [
+              -6.3315,
+              -4.232,
+              -6.3261
+            ],
+            "max": [
+              6.3315,
+              4.9353,
+              6.3381
+            ],
+            "mean": [
+              0.1003,
+              0.6049,
+              0.3853
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 360,
+            "min": [
+              -7.2119,
+              -5.0308,
+              -7.2341
+            ],
+            "max": [
+              7.2324,
+              5.7044,
+              7.2356
+            ],
+            "mean": [
+              0.1123,
+              0.6692,
+              0.4231
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 360,
+            "min": [
+              -7.3474,
+              -5.1342,
+              -7.3721
+            ],
+            "max": [
+              7.3705,
+              5.8068,
+              7.3732
+            ],
+            "mean": [
+              0.1144,
+              0.6831,
+              0.4322
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

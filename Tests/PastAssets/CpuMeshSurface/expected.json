@@ -1,0 +1,124 @@
+{
+  "asset": "CpuMeshSurface",
+  "load": {
+    "problems": [],
+    "nodes": 48,
+    "connections": 43,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 35505,
+    "packageSha256": "c783a355f8c4936442f7f87380f3f704098255f99da71c733c5e26793a16fc61"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Radial burst",
+            "count": 256,
+            "min": [
+              -2.4735,
+              -2.6479,
+              -2.4739
+            ],
+            "max": [
+              2.4385,
+              2.3001,
+              2.475
+            ],
+            "mean": [
+              0.0403,
+              -0.0236,
+              0.0675
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Radial burst",
+            "count": 256,
+            "min": [
+              -3.9658,
+              -4.6914,
+              -3.9643
+            ],
+            "max": [
+              3.911,
+              3.23,
+              3.9657
+            ],
+            "mean": [
+              0.0648,
+              -0.4905,
+              0.1094
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Radial burst",
+            "count": 256,
+            "min": [
+              -6.9504,
+              -9.9035,
+              -6.9452
+            ],
+            "max": [
+              6.856,
+              3.9648,
+              6.947
+            ],
+            "mean": [
+              0.1137,
+              -2.5492,
+              0.1933
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Radial burst",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

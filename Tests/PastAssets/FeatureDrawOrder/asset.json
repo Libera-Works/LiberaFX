@@ -1,0 +1,6 @@
+{
+  "source": "hand-built (Tests/PastAssetFreeze.cs)",
+  "frozen": "2026-12-11",
+  "commit": "ff5d1dae",
+  "covers": "root Sort Groups and renderer order / group, plus a Spawnable (started by On Start) with its own Sort Groups"
+}

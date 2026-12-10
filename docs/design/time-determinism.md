@@ -34,4 +34,5 @@ values, camera, scene depth, physics).
 
 - A fixed-step option for effects that must match across frame rates (accumulator with interpolation) — not before
   a user need.
-- #117 stage 4 (frozen past assets compared at fixed times) builds on promise 1 and 2 with fixed 1/60 steps.
+- #117 stage 4 (frozen past assets compared at fixed times) builds on promise 1 and 2 with fixed 1/60 steps:
+  done as `--past-assets`, see [past-assets.md](past-assets.md).

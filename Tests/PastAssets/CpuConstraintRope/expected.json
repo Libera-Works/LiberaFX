@@ -1,0 +1,139 @@
+{
+  "asset": "CpuConstraintRope",
+  "load": {
+    "problems": [],
+    "nodes": 41,
+    "connections": 39,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 33702,
+    "packageSha256": "3281099f531ca6f224b3197677cc38e76544a0518cb43f79dfcb6016354ffe64"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rope",
+            "count": 24,
+            "min": [
+              0,
+              -1.208,
+              0
+            ],
+            "max": [
+              2.2585,
+              0,
+              0
+            ],
+            "mean": [
+              0.9935,
+              -0.8686,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rope",
+            "count": 24,
+            "min": [
+              -1.2043,
+              -2.3829,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              -0.4258,
+              -1.3044,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rope",
+            "count": 24,
+            "min": [
+              -1.9209,
+              -1.8014,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              -0.8005,
+              -1.0942,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rope",
+            "count": 24,
+            "min": [
+              0,
+              -1.9068,
+              0
+            ],
+            "max": [
+              2.0124,
+              0,
+              0
+            ],
+            "mean": [
+              0.958,
+              -1.0057,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

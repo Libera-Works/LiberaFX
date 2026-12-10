@@ -1,0 +1,53 @@
+{
+  "asset": "FluidFire",
+  "load": {
+    "problems": [],
+    "nodes": 3,
+    "connections": 1,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuDrawTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 11637,
+    "packageSha256": "d5b1cceb57ad6a92b388cbef588dd5d696b78e9ed0ca6aa26ff6ec04e9363bd4"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

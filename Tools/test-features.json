@@ -2726,6 +2726,25 @@
       }
     },
     {
+      "id": "past-assets",
+      "title": "Past Assets",
+      "group": "tooling",
+      "summary": "Frozen sample and feature projects opened, compiled and played with fixed 1/60 s steps by the current build, compared with recorded summaries (#117 stage 4).",
+      "paths": [
+        "Tests/PastAssets/**",
+        "Tests/PastAssetTests.cs",
+        "Tests/PastAssetFreeze.cs",
+        "docs/design/past-assets.md"
+      ],
+      "dependsOn": ["project-files", "samples", "spawnable-package", "runtime-host", "cpu-particles", "gpu-particles", "world-field", "topology", "render-graph", "render-targets", "draw-order", "bounds"],
+      "tests": {
+        "dotnet": ["--past-assets"]
+      },
+      "smoke": {
+        "dotnet": ["--past-assets"]
+      }
+    },
+    {
       "id": "engine-resources",
       "title": "Engine Resources and Resource Identity",
       "group": "tooling",
@@ -2965,6 +2984,8 @@
     {"kind": "dotnet", "name": "--unity-gpu-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--world-field-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
+    {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
+    {"kind": "dotnet", "name": "--past-assets-freeze", "reason": "fixture writer (freezes new past assets)"},
     {"kind": "dotnet", "name": "--write-authoring-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--fireworks-save-sample", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--matrix-save-sample", "reason": "fixture writer (sample output)"},

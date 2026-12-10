@@ -1,0 +1,318 @@
+{
+  "asset": "FeatureDrawOrder",
+  "load": {
+    "problems": [],
+    "nodes": 83,
+    "connections": 73,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 1,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "sortGroups": 4
+    }
+  },
+  "info": {
+    "packageBytes": 70957,
+    "packageSha256": "85589d926d4fc7e4eb0a983a661526983bf8c948bc4149704a0a32ef41cffac9"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris#0",
+            "system": "Chunks",
+            "count": 15,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              0.1955,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 15,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              0.1955,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 15,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              0.1955,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris#0",
+            "system": "Chunks",
+            "count": 30,
+            "min": [
+              0,
+              -2.2458,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -0.3853,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 30,
+            "min": [
+              0,
+              -2.2458,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -0.3853,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 30,
+            "min": [
+              0,
+              -2.2458,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -0.3853,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris#0",
+            "system": "Chunks",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris#0",
+            "system": "Chunks",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 45,
+            "min": [
+              0,
+              -7.0044,
+              0
+            ],
+            "max": [
+              0,
+              0.2972,
+              0
+            ],
+            "mean": [
+              0,
+              -1.7837,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

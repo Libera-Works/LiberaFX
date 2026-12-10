@@ -1,0 +1,56 @@
+{
+  "asset": "GpuFluidVelocity",
+  "load": {
+    "problems": [],
+    "nodes": 12,
+    "connections": 8,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 2,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuDrawTransforms": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 2
+    }
+  },
+  "info": {
+    "packageBytes": 71809,
+    "packageSha256": "4cd676c1469698f5e18285a6c4d251661e66ad9b4d902063e435ee5ef68b1229"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "asset": "CpuCurveSweep",
+  "load": {
+    "problems": [],
+    "nodes": 48,
+    "connections": 43,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 35863,
+    "packageSha256": "56ad49c49d6913c82ca3518ddfaf89467ea763c7ac4bcd8a2ef904bd6d401e46"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sweep sparks",
+            "count": 75,
+            "min": [
+              0,
+              1,
+              -0.4171
+            ],
+            "max": [
+              1.9975,
+              2.2488,
+              2
+            ],
+            "mean": [
+              1.1566,
+              1.9013,
+              1.1098
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sweep sparks",
+            "count": 150,
+            "min": [
+              -2,
+              1,
+              -0.9552
+            ],
+            "max": [
+              1.9988,
+              3.2761,
+              2
+            ],
+            "mean": [
+              -0.312,
+              2.1281,
+              1.0698
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sweep sparks",
+            "count": 210,
+            "min": [
+              -2.3687,
+              1,
+              -2
+            ],
+            "max": [
+              2,
+              3.2761,
+              2.2314
+            ],
+            "mean": [
+              -0.3553,
+              2.362,
+              -0.2394
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sweep sparks",
+            "count": 210,
+            "min": [
+              -2,
+              1,
+              -2.2314
+            ],
+            "max": [
+              2.3687,
+              3.2761,
+              2
+            ],
+            "mean": [
+              0.3553,
+              2.362,
+              0.2394
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

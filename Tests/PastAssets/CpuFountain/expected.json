@@ -1,0 +1,139 @@
+{
+  "asset": "CpuFountain",
+  "load": {
+    "problems": [],
+    "nodes": 41,
+    "connections": 38,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 31220,
+    "packageSha256": "6663dee4b1b2ee0e85e1fcdf94db88467cbab088177235b12ea013a5aaf77dbd"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fountain",
+            "count": 150,
+            "min": [
+              -0.2816,
+              0,
+              -0.3014
+            ],
+            "max": [
+              0.2411,
+              1.2313,
+              0.218
+            ],
+            "mean": [
+              0.0025,
+              0.8,
+              0.0092
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fountain",
+            "count": 300,
+            "min": [
+              -0.5729,
+              0,
+              -0.6244
+            ],
+            "max": [
+              0.5555,
+              1.2329,
+              0.5229
+            ],
+            "mean": [
+              0.0004,
+              0.8238,
+              0.0124
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fountain",
+            "count": 600,
+            "min": [
+              -1.1556,
+              -9.5398,
+              -1.2703
+            ],
+            "max": [
+              1.1844,
+              1.2329,
+              1.1504
+            ],
+            "mean": [
+              -0.0015,
+              -1.5809,
+              0.0195
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fountain",
+            "count": 900,
+            "min": [
+              -1.7633,
+              -28.9831,
+              -1.9162
+            ],
+            "max": [
+              1.8132,
+              1.2329,
+              1.7779
+            ],
+            "mean": [
+              -0.0027,
+              -7.2559,
+              0.0254
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

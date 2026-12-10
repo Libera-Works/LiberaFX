@@ -1,0 +1,53 @@
+{
+  "asset": "FluidInk",
+  "load": {
+    "problems": [],
+    "nodes": 3,
+    "connections": 1,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuDrawTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 11428,
+    "packageSha256": "675e9ed56cec1eb93a4b2a8a0576c2fcaa60dfea67a8aae6596e33b8021c038d"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

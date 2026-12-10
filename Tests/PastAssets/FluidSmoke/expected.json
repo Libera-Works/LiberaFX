@@ -1,0 +1,53 @@
+{
+  "asset": "FluidSmoke",
+  "load": {
+    "problems": [],
+    "nodes": 3,
+    "connections": 1,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuDrawTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 11382,
+    "packageSha256": "8dc82d238618c3eb26d405be027257b5e579165add39a55cf67dac2e7c2f53bc"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

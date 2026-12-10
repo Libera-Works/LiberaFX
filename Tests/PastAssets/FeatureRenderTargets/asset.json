@@ -1,0 +1,6 @@
+{
+  "source": "hand-built (Tests/PastAssetFreeze.cs)",
+  "frozen": "2026-12-11",
+  "commit": "ff5d1dae",
+  "covers": "CPU sprite, GPU sprite and Direct Draw renderers drawing into the Distortion render target slot with the distortion-ring material"
+}
