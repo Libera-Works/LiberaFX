@@ -172,6 +172,19 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeParticleFloat4 { public float x, y, z, w; }
 
+    // #112 Post Process (LiberaPostProcessEntry, 80 bytes): one Post Process Screen as seen by one camera.
+    // values = the 16 parameters (deltas; 12-13 the blur centre in screen UV, top left origin), weight with the
+    // distance and screen falloffs applied, mode 0 Blend / 1 Override.
+    [StructLayout(LayoutKind.Sequential, Size = 80)]
+    internal unsafe struct NativePostProcessEntry
+    {
+        public fixed float values[16];
+        public float weight;
+        public int priority;
+        public uint mode;
+        public uint reserved;
+    }
+
     [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 88)]
     public unsafe struct CpuParticleEvent
     {
@@ -501,6 +514,11 @@ namespace LiberaFx.Unity
             double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fluid_field_source_collected(ulong host, uint source, out uint collected);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double fovY,
+            double aspect, NativePostProcessEntry* entries, uint capacity, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_post_process_merge(NativePostProcessEntry* entries, uint count, float* block, out uint active);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

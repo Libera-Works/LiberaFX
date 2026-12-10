@@ -173,21 +173,47 @@ namespace LiberaFx.Unity
             if (!ReferenceEquals(ownerPortHost, current))
             {
                 ownerPortPresent = false;
+                postProcessPresent = false;
                 for (var index = 0u; index < 256; index++)
                 {
                     var result = current.GetGameIoPortName(index, out var name);
-                    if (result == NativeResult.InvalidArgument) break;
-                    if (result != NativeResult.Ok) return result;
-                    if (name == "OwnerMatrix") { ownerPortPresent = true; break; }
+                    if (result == NativeResult.InvalidArgument)
+                    {
+                        break;
+                    }
+                    if (result != NativeResult.Ok)
+                    {
+                        return result;
+                    }
+                    if (name == "OwnerMatrix")
+                    {
+                        ownerPortPresent = true;
+                    }
+                    else if (name != null && name.StartsWith(PostProcessPortPrefix, StringComparison.Ordinal))
+                    {
+                        postProcessPresent = true;
+                    }
                 }
                 ownerPortHost = current;
+                UpdatePostProcessRegistration();
             }
-            if (!ownerPortPresent) return NativeResult.Ok;
+            // #112: the Post Process falloffs measure from the owner even when no node reads the Owner Matrix.
+            if (!ownerPortPresent && !postProcessPresent)
+            {
+                return NativeResult.Ok;
+            }
             var matrix = transform.localToWorldMatrix;
             for (var row = 0; row < 4; row++)
-                for (var column = 0; column < 4; column++) ownerLanes[row * 4 + column] = matrix[row, column];
-            // NotReady: a Forced root no longer reads inputs.
-            return current.SetOwnerMatrix(ownerLanes);
+            {
+                for (var column = 0; column < 4; column++)
+                {
+                    ownerLanes[row * 4 + column] = matrix[row, column];
+                }
+            }
+            // NotReady: a Forced root no longer reads inputs. NodeNotFound: no Owner Matrix port, but the runtime
+            // has kept the owner for the Post Process falloffs.
+            var published = current.SetOwnerMatrix(ownerLanes);
+            return !ownerPortPresent && published == NativeResult.NodeNotFound ? NativeResult.Ok : published;
         }
 
         private readonly double[] ownerLanes = new double[16];
