@@ -3,6 +3,7 @@
 // LiberaPostProcessEffect merges and applies.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotCameraProjection.h"
 #include <godot_cpp/core/math.hpp>
 
 namespace liberafx::godot_adapter {
@@ -32,21 +33,16 @@ Result LiberaEffectPlayer::publishPostProcess(SpawnableHost& host) const
         lanes[row * 4 + 3] = transform.origin[row];
     }
     lanes[15] = 1;
-    const auto size = camera->get_viewport()->get_visible_rect().size;
-    const auto aspect = size.y > 0 ? double(size.x) / double(size.y) : 1.0;
-    // Camera3D.fov is vertical unless keep_aspect is KEEP_WIDTH. Orthographic and frustum cameras use it as is
-    // (only the screen falloff and the blur centre depend on it).
-    auto fovY = godot::Math::deg_to_rad(double(camera->get_fov()));
-    if (camera->get_keep_aspect_mode() == Camera3D::KEEP_WIDTH && aspect > 0) {
-        fovY = 2.0 * std::atan(std::tan(fovY * 0.5) / aspect);
-    }
-    if (!(fovY > 0) || fovY >= 3.14159) {
+    // #124: the host projection (perspective, orthographic or frustum); only the screen falloff and the blur centre
+    // depend on it.
+    auto projection = std::array<double, 4>{};
+    if (!hostProjection(camera, projection)) {
         withdrawPostProcessEntries(player);
         return Result::Ok;
     }
     auto entries = std::array<post_process::Entry, 16>{};
     auto count = std::size_t{};
-    const auto result = host.postProcessEntries(lanes.data(), fovY, aspect, entries.data(), entries.size(), count);
+    const auto result = host.postProcessEntries(lanes.data(), projection.data(), entries.data(), entries.size(), count);
     if (result != Result::Ok || count == 0) {
         withdrawPostProcessEntries(player);
         return result == Result::NotReady ? Result::Ok : result;

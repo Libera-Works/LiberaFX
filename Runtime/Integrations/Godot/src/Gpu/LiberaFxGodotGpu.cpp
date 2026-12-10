@@ -2,6 +2,7 @@
 #include "LiberaFxGodotGpuSpatial.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/LbWorldFieldPack.h"
+#include "LiberaFxGodotCameraProjection.h"
 #include <array>
 
 namespace liberafx::godot_adapter {
@@ -757,6 +758,13 @@ static auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D
     const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data());
     if (converted != Result::Ok) return fail(error, "GPU Render Graph camera conversion failed", converted);
     for (auto index = 0u; index < 16; ++index) emitter.renderRows[index] = static_cast<float>(view[index]);
+    // #124: the camera's projection in effect space.
+    auto hostLens = defaultHostProjection();
+    hostProjection(camera, hostLens);
+    auto projection = std::array<double, 4>{};
+    const auto lens = renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), projection.data());
+    if (lens != Result::Ok) return fail(error, "GPU Render Graph camera projection failed", lens);
+    for (auto lane = 0u; lane < 4u; ++lane) emitter.renderProjection[lane] = static_cast<float>(projection[lane]);
     return Result::Ok;
 }
 

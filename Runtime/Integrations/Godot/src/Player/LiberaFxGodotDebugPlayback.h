@@ -7,6 +7,7 @@
 #include "LiberaFxGodotSpawnableDebug.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
+#include "LiberaFxGodotCameraProjection.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -95,15 +96,11 @@ inline Result publishLiberaCameraViews(SpawnableHost& host, Resolve&& resolve,
             }
             result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
         } else if (base == prefix + "_PROJECTION") {
-            const auto orthographic = camera && camera->get_projection() == godot::Camera3D::PROJECTION_ORTHOGONAL;
-            auto aspect = 0.0;
-            if (camera && camera->get_viewport()) {
-                const auto size = camera->get_viewport()->get_visible_rect().size;
-                aspect = size.y > 0 ? size.x / size.y : 0.0;
-            }
-            const double values[4] = {orthographic ? 1.0 : 0.0,
-                !camera ? 0.0 : orthographic ? camera->get_size() / metres : godot::Math::deg_to_rad(camera->get_fov()),
-                aspect, camera ? camera->get_near() / metres : 0.0};
+            // #124: the same projection as the Render View (vertical, keep_aspect respected), lengths in metres.
+            auto lens = std::array<double, 4>{};
+            const auto valid = hostProjection(camera, lens);
+            const double values[4] = {valid ? lens[0] : 0.0, valid ? (lens[0] == 1 ? lens[1] / metres : lens[1]) : 0.0,
+                valid ? lens[2] : 0.0, valid ? lens[3] / metres : 0.0};
             result = host.setGameProperty(port.name.c_str(), values, 4);
         } else if (base == prefix + "_VALID" || base == prefix + "_CUT") {
             const auto value = (base == prefix + "_VALID" ? camera != nullptr : cut) ? 1.0 : 0.0;

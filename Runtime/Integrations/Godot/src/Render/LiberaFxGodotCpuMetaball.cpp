@@ -9,6 +9,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
+#include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -229,17 +230,21 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         }
         // The Render View: the current camera in the draw space, columns Right, Up, Forward and Position.
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        auto projection = defaultHostProjection();
         auto* viewport = node.get_viewport();
         if (auto* camera = viewport ? viewport->get_camera_3d() : nullptr)
         {
             const auto local = drawTransform.affine_inverse() * camera->get_global_transform();
+            // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
+            hostProjection(camera, projection);
+            projection = scaledProjection(projection, local.basis.get_column(1).length());
             const godot::Vector3 columns[] = {local.basis.get_column(0).normalized(), local.basis.get_column(1).normalized(),
                 -local.basis.get_column(2).normalized(), local.origin};
             for (auto column = 0; column < 4; ++column)
                 for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
         }
         static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        result = renderable.renderEvaluator->setView(view.data());
+        result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, draw.drawScale);
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());

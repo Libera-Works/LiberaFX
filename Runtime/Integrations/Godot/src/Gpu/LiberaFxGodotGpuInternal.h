@@ -337,6 +337,8 @@ struct EmitterFrame {
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    // #124: the Render View's projection in effect space (gpu-render-graph ViewProjection).
+    std::array<float, 4> renderProjection{0.0f, 1.5707964f, 1.0f, 0.1f};
     float renderTime = 0;
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.

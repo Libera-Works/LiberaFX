@@ -1,5 +1,6 @@
 #include "LiberaFxGodotRibbon.h"
 #include "LiberaFxGodotWorld.h"
+#include "LiberaFxGodotCameraProjection.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -671,7 +672,9 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto scopeTransform = scope.get_global_transform();
     server->instance_set_transform(instance_.get(), scopeTransform);
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
-    auto localCamera = godot::Vector3{};
+    // The camera in the scope's space; an orthographic camera faces strips along back (-Forward, #124).
+    auto ribbonCamera = ribbon_adapter::Camera{};
+    auto hostLens = defaultHostProjection();
     if (definition_.options.facing == 1)
     {
         if (!camera)
@@ -685,7 +688,22 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
             error = "Ribbon camera transform is singular.";
             return false;
         }
-        localCamera = scopeTransform.affine_inverse().xform(camera->get_global_transform().origin);
+        const auto inverse = scopeTransform.affine_inverse();
+        const auto cameraTransform = camera->get_global_transform();
+        const auto localCamera = inverse.xform(cameraTransform.origin);
+        // Godot cameras look down -z: the camera's +z points toward the viewer.
+        const auto back = inverse.basis.xform(cameraTransform.basis.get_column(2)).normalized();
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            ribbonCamera.position[lane] = static_cast<float>(localCamera[lane]);
+            if (back.length_squared() > 0.5f) ribbonCamera.back[lane] = static_cast<float>(back[lane]);
+        }
+    }
+    if (camera) hostProjection(camera, hostLens);
+    if (renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), ribbonCamera.projection) != Result::Ok)
+    {
+        error = "Ribbon camera projection is invalid.";
+        return false;
     }
     const auto read = [&host, container, instance](const ribbon_adapter::Id& source,
         double* values, std::uint8_t& width) -> LiberaResult {
@@ -720,9 +738,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         : ribbon_adapter::ReadParticles{};
     // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
     geometry_.setQuality(host.hostQuality());
-    const auto result = geometry_.update(definition_, history, read, time,
-        static_cast<float>(localCamera.x), static_cast<float>(localCamera.y), static_cast<float>(localCamera.z),
-        readParticles);
+    const auto result = geometry_.update(definition_, history, read, time, ribbonCamera, readParticles);
     if (result != LIBERA_OK)
     {
         error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);
