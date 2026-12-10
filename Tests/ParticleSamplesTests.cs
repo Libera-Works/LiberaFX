@@ -36,6 +36,10 @@ internal static class ParticleSamplesTests
                     cpuDraw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty)
                     throw new InvalidOperationException(name + " requires its procedural glow material.");
             }
+            if (name == "HitFlash" && package.GameIoPorts.Count(port => port.Kind == GameIoPortKind.PostProcess) != 2)
+            {
+                throw new InvalidOperationException("HitFlash must lower its Post Process Screen to the two PostProcess Game I/O ports.");
+            }
             if (name == "Fireworks" && (package.Templates.Count != 2 || package.DestroyRoutes.Count != 1 ||
                 package.Templates.Any(template => template.CpuPrograms.Length == 0)))
                 throw new InvalidOperationException("Fireworks must execute a launch-to-burst CPU particle lifecycle.");
