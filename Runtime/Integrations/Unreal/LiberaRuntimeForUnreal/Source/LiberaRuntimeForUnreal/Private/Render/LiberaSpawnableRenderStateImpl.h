@@ -421,6 +421,8 @@ struct FCpuParticleDraw
     FString MaterialIdentity;
     // #112: the render target slot of a renderer under a Render Texture target; None for the Framebuffer.
     FName TargetSlot;
+    // #129: the renderer's slot blend override (ELiberaRenderTargetBlend), -1 for the slot's blend.
+    int8 TargetBlend = -1;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
     // A CPU Model Renderer draws ModelDraw's mesh and materials at each particle; its Render Graph
@@ -692,9 +694,9 @@ struct FLiberaSpawnableRenderState::FImpl
     // unknown slot fails the load), whether a renderer kind under a Render Texture target is skipped for now (R4:
     // models, ribbons, metaballs, Engine Material sprites; logged once), the world's handle for a slot, and the
     // per-frame submissions of CPU and GPU sprites.
-    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot);
+    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend = nullptr);
     static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
-    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot) const;
+    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         const FVector& origin, bool visible);
     void SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible);

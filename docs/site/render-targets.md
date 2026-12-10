@@ -46,6 +46,19 @@ Target: Render Texture “Distortion”
   is not an error: a particle may exist only to write Fields, for example.
 - The card shows the slot's blend and channel labels, so you know what each
   of R, G, B and A means there.
+- A renderer under a Render Texture target can override the slot's blend:
+  **Slot blend** in the Inspector (Advanced) is **Slot's blend** by default,
+  or Add, Max, Alpha or Multiply. Under the Framebuffer the setting is
+  disabled and the renderer's own blend applies.
+
+## Fade a slot over time
+
+A slot cleared every frame shows only this frame's draws. To leave fading
+trails, set the slot's **Clear** to **InUse** and draw a quad that covers the
+view first, with **Slot blend: Multiply**. Its material outputs the factor
+`exp(−rate × Δt)`, computed in the Effect Graph from Delta Time and fed through
+a Material pin, so the fade does not depend on the frame rate. Put the factor
+in every channel for premultiplied colour, or in alpha only.
 
 ## Make a shock-wave distortion
 
@@ -94,8 +107,9 @@ Distortion slot; **Save slots** applies the list.
 | --- | --- |
 | Name | Shown on Target cards and in + Add Target. Starts with a letter; letters, digits and `_`. |
 | R, G, B, A | A label and **signed** (on) or 0..1 for each channel. This is guidance for material authors. |
-| Blend | **Add**, **Max** or **Alpha**. Add and Max do not depend on draw order; Alpha does. |
-| Clear | The value each view starts from (`r, g, b, a`). |
+| Blend | **Add**, **Max**, **Alpha** or **Multiply** (destination × source). Add and Max do not depend on draw order; Alpha and Multiply do. A renderer may override it (Slot blend). |
+| Clear RGBA | The value the slot is cleared to (`r, g, b, a`). |
+| Clear | **EveryFrame** (default): cleared at the start of every view. **InUse**: kept between frames while any effect draws into the slot; when none does, cleared and its consumer stopped. |
 | Depth test | Fragments behind the scene are discarded, so the effect sits in the world. |
 | Consumer | The post-process that reads the slot, for example `builtin:distortion-composite`, or none. |
 
@@ -111,7 +125,8 @@ renderer or add the slot back.
 ## In packages
 
 Every renderer entry in a compiled package carries its target:
-`{"kind": "framebuffer"}` or `{"kind": "renderTexture", "slot": "Distortion"}`
+`{"kind": "framebuffer"}` or `{"kind": "renderTexture", "slot": "Distortion"}`,
+plus `"blend"` when the renderer overrides the slot's blend
 (CPU particle draws, Direct Draw items and GPU renderer bindings). The package
 also lists the slot names its renderers use (`renderTargetSlots`). See
 [SDK and runtime reference](engine-integration.md#post-process).
@@ -120,12 +135,14 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 
 **Unreal** draws sprites into slots: CPU, GPU and Direct Sprite Renderers
 with a Procedural Material or the default sprite material. Each view clears
-the slot, draws its sprites with the slot's blend and depth test after
+the slot, draws its sprites with the slot's blend (or each renderer's
+override, Multiply included) and depth test after
 translucency, then runs the slot's consumer (the Distortion composite bends
 the image). A renderer under a Render Texture target never draws into the
 screen. Model, Ribbon and Metaball renderers, and sprites with an Engine
 Material, are skipped under a Render Texture target for now: nothing is drawn,
-and the log names the renderer and slot once.
+and the log names the renderer and slot once. **InUse** slots are still
+cleared every frame; keeping them comes with #132.
 
 **Godot and Unity** do not draw into slots yet. They skip renderers under a
 Render Texture target: they are not drawn, and the log names the slot once per

@@ -441,7 +441,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto particleKind = FString{};
             // #112: the renderer's Target. Sprites with Procedural or default materials draw into the slot;
             // the other renderers under a Render Texture target are skipped for now (R4).
-            if (!ReadRenderTarget(object, draw.TargetSlot)) return false;
+            if (!ReadRenderTarget(object, draw.TargetSlot, &draw.TargetBlend)) return false;
             if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("metaball"))
             {
                 if (SkipRenderTarget(draw.TargetSlot, TEXT("A CPU Metaball Renderer"))) continue;

@@ -41,6 +41,17 @@ CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが T
   これはエラーではありません。Field に書き込むためだけのパーティクルなどに使えます。
 - カードにはスロットのブレンドと各チャンネルのラベルが表示されるので、
   R・G・B・A がそこで何を意味するかがわかります。
+- Render Texture ターゲットの下のレンダラーは、スロットのブレンドを上書きできます。インスペクター（詳細）の
+  **スロットのブレンド** は、既定では **スロットの設定** で、Add・Max・Alpha・Multiply も選べます。
+  フレームバッファーの下では無効になり、レンダラー自身のブレンドが使われます。
+
+## スロットを時間で薄くする
+
+毎フレームクリアするスロットには、そのフレームに描いたものしか残りません。消えていく残像を残すには、
+スロットの **クリア** を **InUse** にし、ビューを覆う四角形を **スロットのブレンド：Multiply** で最初に描きます。
+そのマテリアルは係数 `exp(−rate × Δt)` を出します。係数は Effect Graph で Delta Time から計算し、
+Material ピンから渡すので、薄くなる速さはフレームレートに左右されません。
+乗算済みの色なら全チャンネルに、そうでなければアルファだけに係数を入れます。
 
 ## 衝撃波の歪みを作る
 
@@ -82,8 +93,9 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 | --- | --- |
 | 名前 | Target カードと + ターゲットを追加 に表示されます。英字で始め、英数字と `_` だけを使います。 |
 | R・G・B・A | チャンネルごとのラベルと、**符号付き**（オン）か 0〜1 か。マテリアルを作る人への目安です。 |
-| ブレンド | **Add**・**Max**・**Alpha**。Add と Max は描画順に左右されませんが、Alpha は左右されます。 |
-| クリア値 RGBA | 各ビューの開始時の値（`r, g, b, a`）。 |
+| ブレンド | **Add**・**Max**・**Alpha**・**Multiply**（描かれている値 × 描く値）。Add と Max は描画順に左右されませんが、Alpha と Multiply は左右されます。レンダラーごとに上書きできます（スロットのブレンド）。 |
+| クリア値 RGBA | クリアするときの値（`r, g, b, a`）。 |
+| クリア | **EveryFrame**（既定）：ビューごとに毎回クリアします。**InUse**：どれかのエフェクトが描いているあいだは前のフレームの内容を残し、だれも描かなくなったらクリアして読み手を止めます。 |
 | 深度テスト | シーンより奥のピクセルを捨てるので、エフェクトがワールドの中に収まります。 |
 | 読み手 | スロットを読むポストプロセス（例：`builtin:distortion-composite`）。なしも選べます。 |
 
@@ -97,7 +109,8 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 ## パッケージでの表現
 
 コンパイルしたパッケージでは、レンダラーの項目ごとにターゲットが入ります。
-`{"kind": "framebuffer"}` または `{"kind": "renderTexture", "slot": "Distortion"}` です
+`{"kind": "framebuffer"}` または `{"kind": "renderTexture", "slot": "Distortion"}` です。
+レンダラーがスロットのブレンドを上書きしているときは、`"blend"` も入ります
 （CPU パーティクルの描画、Direct Draw の項目、GPU のレンダラーバインディング）。
 パッケージには、レンダラーが使うスロット名の一覧（`renderTargetSlots`）も入ります。
 [SDK・ランタイムの詳細](engine-integration.md#post-process) を参照してください。
@@ -106,10 +119,12 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 
 **Unreal** はスプライトをスロットへ描きます。対象は、Procedural Material か既定のスプライトマテリアルを
 使う CPU・GPU・Direct の Sprite Renderer です。ビューごとにスロットをクリアし、半透明の描画のあとで
-スロットのブレンドと深度テストを使ってスプライトを描き、続けてスロットの読み手を実行します
+スロットのブレンド（レンダラーの上書きがあればそれ。Multiply も含む）と深度テストを使ってスプライトを描き、
+続けてスロットの読み手を実行します
 （Distortion の合成が映像をゆがめます）。Render Texture ターゲットの下のレンダラーが画面へ描くことは
 ありません。Model・Ribbon・Metaball のレンダラーと、Engine Material を使うスプライトは、今のところ
 Render Texture ターゲットの下では飛ばされます。何も描かず、レンダラーとスロットを 1 回ログに出します。
+**InUse** のスロットも、今はまだ毎フレームクリアされます。内容を残す動きは #132 で入ります。
 
 **Godot と Unity** は、まだスロットへ描けません。Render Texture ターゲットの下のレンダラーは描かずに飛ばし、
 スロット名をパッケージごとに 1 回ログに出します。[エンジンごとの違い](engine-differences.md) を参照してください。

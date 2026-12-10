@@ -17,7 +17,9 @@ enum class ELiberaRenderTargetBlend : uint8
 {
     Add,
     Max,
-    Alpha
+    Alpha,
+    // dst × src (a fade quad drawn first, post-process.md §4).
+    Multiply
 };
 
 /** The instances a GPU sprite renderer produced for one view (render thread): 4 float4 per instance (three host affine
@@ -62,6 +64,8 @@ struct FLiberaRenderTargetSprites
     // GPU sprites: built per view on the render thread (Instances is then unused).
     FLiberaRenderTargetGpuSource Gpu;
     FLiberaRenderTargetMaterial Material;
+    // The renderer's blend override (ELiberaRenderTargetBlend, the package's target.blend), or -1 for the slot's blend.
+    int8 Blend = -1;
 };
 
 /** How one slot is drawn in a view: the slot definition's blend, clear and depth test, and the game's format and
@@ -78,7 +82,7 @@ struct FLiberaRenderTargetSlotPass
 
 /** Render thread, after translucency (PrePostProcessPass_RenderThread). Creates the slot's texture for this view
     (the scene colour's extent × Scale, cleared to the slot's clear value) and draws every sprite renderer into the
-    view's rect × Scale with the slot's blend and depth test. Returns null when no renderer drew (nothing to clear
+    view's rect × Scale with the slot's blend (or each renderer's override) and depth test. Returns null when no renderer drew (nothing to clear
     or consume). OutRect is the view's rect in the slot texture. */
 LIBERAGPURUNTIME_API FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneView& View,
     const FPostProcessingInputs& Inputs, const FLiberaRenderTargetSlotPass& Slot,

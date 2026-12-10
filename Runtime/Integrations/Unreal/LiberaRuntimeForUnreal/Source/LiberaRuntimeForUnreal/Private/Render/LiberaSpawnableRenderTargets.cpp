@@ -32,9 +32,10 @@ void BindMaterial(const FLiberaProceduralMaterialBinding& binding, FLiberaRender
 }
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot)
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend)
 {
     slot = NAME_None;
+    if (blend) *blend = -1;
     const TSharedPtr<FJsonObject>* target = nullptr;
     if (!object || !object->HasField(TEXT("target"))) return true;
     auto kind = FString{}, name = FString{};
@@ -45,6 +46,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const TSharedPtr<FJson
     if (!(*target)->TryGetStringField(TEXT("slot"), name) || name.IsEmpty())
         return Fail(TEXT("A renderTexture target needs its slot name."));
     slot = FName(*name);
+    auto blendName = FString{};
+    if ((*target)->TryGetStringField(TEXT("blend"), blendName))
+    {
+        const auto index = LiberaRenderTargetBlendIndex(blendName);
+        if (index < 0) return Fail(TEXT("A renderer's target blend is Add, Max, Alpha or Multiply."));
+        if (blend) *blend = index;
+    }
     if (!GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == slot; }))
         return Fail(FString::Printf(TEXT("This project has no render target slot '%s' (Resources/RenderTargets.json or Project "
             "Settings > Libera Render Targets): define it as in the editor's project settings."), *name));
@@ -66,17 +74,17 @@ bool FLiberaSpawnableRenderState::FImpl::SkipRenderTarget(FName slot, const TCHA
     return true;
 }
 
-TUniquePtr<FLiberaRenderTargetHandle> FLiberaSpawnableRenderState::FImpl::MakeRenderTargetHandle(FName slot) const
+TUniquePtr<FLiberaRenderTargetHandle> FLiberaSpawnableRenderState::FImpl::MakeRenderTargetHandle(FName slot, int8 blend) const
 {
     const auto* subsystem = ULiberaRenderTargetSubsystem::Find(Owner.GetWorld());
     const auto registry = subsystem ? subsystem->GetRegistry() : nullptr;
-    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot) : nullptr;
+    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot, blend) : nullptr;
 }
 
 void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch, const FVector& origin, bool visible)
 {
-    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot);
+    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend);
     if (!batch.RenderTarget) return;
     const auto count = batch.Matrices.Num();
     if (!visible || count == 0 || batch.Colors.Num() != count || batch.SpriteChannels.Num() != count * SpriteChannelStride)

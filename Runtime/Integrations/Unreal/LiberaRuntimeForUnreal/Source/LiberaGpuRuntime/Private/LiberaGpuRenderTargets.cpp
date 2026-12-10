@@ -71,6 +71,8 @@ FRHIBlendState* BlendState(ELiberaRenderTargetBlend blend)
     {
     case ELiberaRenderTargetBlend::Max:
         return TStaticBlendState<CW_RGBA, BO_Max, BF_One, BF_One, BO_Max, BF_One, BF_One>::GetRHI();
+    case ELiberaRenderTargetBlend::Multiply:
+        return TStaticBlendState<CW_RGBA, BO_Add, BF_Zero, BF_SourceColor, BO_Add, BF_Zero, BF_SourceAlpha>::GetRHI();
     case ELiberaRenderTargetBlend::Alpha:
         return TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha, BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
     default:
@@ -158,11 +160,11 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     const auto preViewTranslation = View.ViewMatrices.GetPreViewTranslation();
     auto* white = GWhiteTexture->TextureRHI.GetReference();
     auto* black = GBlackTexture->TextureRHI.GetReference();
-    auto* blend = BlendState(Slot.Blend);
     auto first = true;
     for (const auto& draw : draws)
     {
         const auto& material = draw.Sprites->Material;
+        auto* blend = BlendState(draw.Sprites->Blend >= 0 ? ELiberaRenderTargetBlend(draw.Sprites->Blend) : Slot.Blend);
         auto* parameters = Graph.AllocParameters<FLiberaRenderTargetSpriteParameters>();
         parameters->LiberaRenderTargetSpriteInstances = Graph.CreateSRV(draw.Instances);
         parameters->LiberaRenderTargetSpriteCustom = Graph.CreateSRV(draw.Custom);

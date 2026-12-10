@@ -51,10 +51,16 @@ bool ReadSlot(const TSharedPtr<FJsonObject>& object, FLiberaRenderTargetSlotDefi
         }
         if (channel->TryGetStringField(TEXT("label"), label) && !label.IsEmpty()) slot.UsedChannels = index + 1;
     }
-    if (!object->TryGetStringField(TEXT("blend"), slot.Blend) ||
-        (slot.Blend != TEXT("Add") && slot.Blend != TEXT("Max") && slot.Blend != TEXT("Alpha")))
+    if (!object->TryGetStringField(TEXT("blend"), slot.Blend) || LiberaRenderTargetBlendIndex(slot.Blend) < 0)
     {
-        error = FString::Printf(TEXT("Render target slot '%s' blends Add, Max or Alpha."), *name);
+        error = FString::Printf(TEXT("Render target slot '%s' blends Add, Max, Alpha or Multiply."), *name);
+        return false;
+    }
+    slot.ClearMode = TEXT("EveryFrame");
+    if (object->HasField(TEXT("clearMode")) && (!object->TryGetStringField(TEXT("clearMode"), slot.ClearMode) ||
+        (slot.ClearMode != TEXT("EveryFrame") && slot.ClearMode != TEXT("InUse"))))
+    {
+        error = FString::Printf(TEXT("Render target slot '%s' clears EveryFrame or InUse."), *name);
         return false;
     }
     const TArray<TSharedPtr<FJsonValue>>* clear = nullptr;
@@ -126,9 +132,15 @@ EPixelFormat PixelFormat(ELiberaRenderTargetFormat format)
 
 ELiberaRenderTargetBlend Blend(const FString& blend)
 {
-    return blend == TEXT("Max") ? ELiberaRenderTargetBlend::Max : blend == TEXT("Alpha") ? ELiberaRenderTargetBlend::Alpha
-        : ELiberaRenderTargetBlend::Add;
+    return ELiberaRenderTargetBlend(FMath::Max(LiberaRenderTargetBlendIndex(blend), int8(0)));
 }
+}
+
+int8 LiberaRenderTargetBlendIndex(const FString& Blend)
+{
+    return Blend == TEXT("Add") ? int8(ELiberaRenderTargetBlend::Add) : Blend == TEXT("Max") ? int8(ELiberaRenderTargetBlend::Max)
+        : Blend == TEXT("Alpha") ? int8(ELiberaRenderTargetBlend::Alpha) : Blend == TEXT("Multiply") ? int8(ELiberaRenderTargetBlend::Multiply)
+        : int8(-1);
 }
 
 bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots, FString& OutError)
@@ -259,6 +271,7 @@ FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSc
 void FLiberaRenderTargetHandle::Submit(FLiberaRenderTargetSprites&& Sprites)
 {
     Sprites.Slot = Slot;
+    Sprites.Blend = Blend;
     Registry->Submit(Key, MakeShared<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>(MoveTemp(Sprites)));
     bSubmitted = true;
 }

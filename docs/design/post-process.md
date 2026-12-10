@@ -198,7 +198,11 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   premultiplied colour, alpha only for straight colour (decaying RGB under a straight-alpha composite fades to black).
   Still open: reading a slot while drawing it (two textures). R2/R3 implement Every Frame; In Use lands with R4.
 - [x] **Blend override and Sort Order** (decided 2026-12-10, for the fade above and in general): a slot's `blend` is
-  the default; a material may override it per draw (Add, Max, Alpha, **Multiply**). Every renderer has a **Sort
+  the default; a draw may override it (Add, Max, Alpha, **Multiply**). Implemented (#129): the override is the
+  renderer's **Slot blend** (hidden-ish `targetBlend` parameter next to `renderTarget`, shown in the Inspector and
+  enabled only under a Render Texture target), written as `target.blend` in the package. It lives on the renderer, not
+  the Procedural Material, so Engine Materials and shared materials work the same way; under the Framebuffer the
+  renderer's own blend applies. Every renderer has a **Sort
   Order** (int, default 0); within a target, lower draws first, ties keep the package order. The Framebuffer target
   uses Sort Order for translucent ordering where the engine allows it.
 

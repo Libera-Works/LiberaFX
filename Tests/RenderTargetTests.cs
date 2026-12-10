@@ -134,6 +134,7 @@ public static class RenderTargetTests
             UnknownSlot();
             OutputMapping();
             DistortionRing();
+            BlendOverride();
             EngineCopies();
         }
         finally
@@ -190,7 +191,14 @@ public static class RenderTargetTests
             "at most 8", "Nine slots");
         RequireRejected(() => RenderTargets.Validate([Make("Mask"), Make("mask")]), "defined twice", "Duplicate names");
         RequireRejected(() => RenderTargets.Validate([Make("1Mask")]), "starts with a letter", "A name starting with a digit");
-        RequireRejected(() => RenderTargets.Validate([Make("Mask", "Multiply")]), "Add, Max or Alpha", "An unknown blend");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask", "Subtract")]), "Add, Max, Alpha or Multiply", "An unknown blend");
+        RenderTargets.Validate([Make("Fade", RenderTargetSlot.BlendMultiply) with { ClearMode = RenderTargetSlot.ClearInUse }]);
+        RequireRejected(() => RenderTargets.Validate([Make("Mask") with { ClearMode = "Never" }]), "EveryFrame or InUse", "An unknown clear mode");
+        Require(distortion.ClearMode == RenderTargetSlot.ClearEveryFrame, "Distortion clears every frame.");
+        Require(RenderTargets.ParseSlots("""[{"name":"Old","channels":[{},{},{},{}],"blend":"Add","clear":[0,0,0,0],"depthTest":true}]""")
+            .Single().ClearMode == RenderTargetSlot.ClearEveryFrame, "A slot without clearMode clears every frame.");
+        Require(RenderTargets.ParseSlots(RenderTargets.SerializeSlots([Make("Trail", RenderTargetSlot.BlendMultiply) with { ClearMode = RenderTargetSlot.ClearInUse }]))
+            .Single() is { Blend: "Multiply", ClearMode: "InUse" }, "Multiply and InUse round-trip.");
         RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Channels = distortion.Channels.Take(3).ToArray() }]),
             "four channels", "Three channels");
         RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Clear = [0, 0, double.NaN, 0] }]), "finite RGBA clear", "A NaN clear");
@@ -286,6 +294,34 @@ public static class RenderTargetTests
         Require(target.GetProperty("kind").GetString() == RenderTargets.Kind(slot) &&
             (slot is null ? !target.TryGetProperty("slot", out _) : target.GetProperty("slot").GetString() == slot),
             $"{label} carries target {RenderTargets.Kind(slot)} {slot}: {item.GetRawText()}");
+    }
+
+    /// <summary>#129: a renderer's Slot blend override reaches the package as target.blend (Render Texture only).</summary>
+    private static void BlendOverride()
+    {
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "GpuParticleSpriteRenderer" })
+            Require(Definition(typeName).Parameters.Single(p => p.Id == RenderTargets.BlendParameterId) is
+                    { Hidden: false, Advanced: true, EnabledWhen.Parameter: RenderTargets.ParameterId, Editor.Choices.Count: 5 },
+                $"{typeName} offers Slot blend (slot's, Add, Max, Alpha, Multiply), enabled under a Render Texture target.");
+        GraphSnapshot WithBlend(GraphSnapshot graph, string blend)
+        {
+            GraphSnapshot Visit(GraphSnapshot g) => g with
+            {
+                Nodes = g.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 }
+                    ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != RenderTargets.BlendParameterId),
+                        new(RenderTargets.BlendParameterId, "string", JsonSerializer.SerializeToElement(blend))] }
+                    : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child) } : node).ToArray()
+            };
+            return Visit(graph);
+        }
+        var item = Render(WithBlend(CpuSample(out _), RenderTargetSlot.BlendMultiply)).GetProperty("cpuParticles")[0].GetProperty("target");
+        Require(item.GetProperty("blend").GetString() == "Multiply", "A CPU sprite with Slot blend Multiply: " + item.GetRawText());
+        var plain = Render(CpuSample(out _)).GetProperty("cpuParticles")[0].GetProperty("target");
+        Require(!plain.TryGetProperty("blend", out _), "Without an override the target has no blend: " + plain.GetRawText());
+        var framebuffer = Render(WithBlend(CpuSample(out _, null, material: false), RenderTargetSlot.BlendMultiply))
+            .GetProperty("cpuParticles")[0].GetProperty("target");
+        Require(!framebuffer.TryGetProperty("blend", out _), "Under the Framebuffer the override is ignored: " + framebuffer.GetRawText());
+        RequireRejected(() => Render(WithBlend(CpuSample(out _), "Subtract")), "overrides its slot blend", "An unknown override");
     }
 
     private static void Cpu()

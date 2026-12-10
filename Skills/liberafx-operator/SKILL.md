@@ -424,7 +424,13 @@ and refreshes the graph context before the next shared message.
   slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
   **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
   both targets, Metaball only the Framebuffer. An unknown slot fails to
-  compile. A node with no renderers (no targets) draws nothing; that is
+  compile. Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame`
+  (default) or `InUse` (kept while drawn into; still cleared every frame
+  until #132). A renderer may override its slot's blend with the parameter
+  `targetBlend` (`''` = the slot's, or Add/Max/Alpha/Multiply; Inspector
+  "Slot blend"; ignored under the Framebuffer). A fade: InUse slot + a
+  view-covering quad drawn first with Multiply and factor exp(−rate×Δt).
+  A node with no renderers (no targets) draws nothing; that is
   valid, for example a particle that only writes Fields. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**

@@ -32,13 +32,18 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetSlotDefinition
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FName Name;
 
-    /** "Add", "Max" or "Alpha". */
+    /** "Add", "Max", "Alpha" or "Multiply" (a renderer may override it per draw). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FString Blend;
 
     /** The value at the start of each view (RGBA). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FLinearColor Clear = FLinearColor::Transparent;
+
+    /** "EveryFrame" (cleared every frame) or "InUse" (kept while drawn into; the kept behaviour lands with #132 —
+        until then InUse clears every frame too). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
+    FString ClearMode = TEXT("EveryFrame");
 
     /** Fragments behind the scene depth are discarded. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
@@ -78,9 +83,13 @@ public:
 LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots();
 
 /** Parses a slot list (RenderTargets.json object with "defaultSlots", or a slot array). False with Error on invalid
-    data (the editor's rules: at most 8 slots, unique names, Add / Max / Alpha, four channels, finite clear). */
+    data (the editor's rules: at most 8 slots, unique names, Add / Max / Alpha / Multiply, EveryFrame / InUse, four
+    channels, finite clear). */
 LIBERARUNTIMEFORUNREAL_API bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots,
     FString& OutError);
+
+/** A blend name ("Add", "Max", "Alpha", "Multiply") as the render-thread blend index, or -1 when unknown. */
+LIBERARUNTIMEFORUNREAL_API int8 LiberaRenderTargetBlendIndex(const FString& Blend);
 
 /**
  * Render targets at runtime (docs/design/post-process.md §1.3, §2.1): the runtime, not an effect, owns the textures.

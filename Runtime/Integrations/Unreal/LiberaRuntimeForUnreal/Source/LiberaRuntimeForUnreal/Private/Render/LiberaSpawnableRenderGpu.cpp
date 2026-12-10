@@ -315,7 +315,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
                 // #112: the renderer's Target; only sprites with Procedural or default materials draw into a slot (R2).
                 auto targetSlot = FName{};
-                if (!ReadRenderTarget(binding, targetSlot)) return false;
+                auto targetBlend = int8(-1);
+                if (!ReadRenderTarget(binding, targetSlot, &targetBlend)) return false;
                 if (renderer == TEXT("builtin:metaball") && SkipRenderTarget(targetSlot, TEXT("A GPU Metaball Renderer"))) continue;
                 if (renderer == TEXT("builtin:model") && SkipRenderTarget(targetSlot, TEXT("A GPU Model Renderer"))) continue;
                 if (renderer == TEXT("builtin:metaball"))
@@ -362,6 +363,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                     if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
                     if (sprite.Sprite.bCustomMaterial && SkipRenderTarget(targetSlot, TEXT("A GPU Sprite with an Engine Material"))) continue;
                     sprite.Sprite.TargetSlot = targetSlot;
+                    sprite.Sprite.TargetBlend = targetBlend;
                     sprite.GpuIndex = definition.Gpu.Num();
                     definition.GpuModels.Add(MoveTemp(sprite));
                     continue;
@@ -797,7 +799,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Emplace();
             instance.GpuSpriteMaterials.Emplace();
-            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot);
+            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend);
             continue;
         }
         if (model.bSprite)

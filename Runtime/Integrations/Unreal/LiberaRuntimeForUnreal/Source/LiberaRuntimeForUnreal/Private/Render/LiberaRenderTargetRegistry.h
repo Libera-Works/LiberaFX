@@ -56,15 +56,16 @@ private:
 class FLiberaRenderTargetHandle final
 {
 public:
-    FLiberaRenderTargetHandle(const TSharedRef<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe>& InRegistry, FName InSlot)
-        : Registry(InRegistry), Key(InRegistry->NewKey()), Slot(InSlot) {}
+    FLiberaRenderTargetHandle(const TSharedRef<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe>& InRegistry, FName InSlot,
+        int8 InBlend = -1)
+        : Registry(InRegistry), Key(InRegistry->NewKey()), Slot(InSlot), Blend(InBlend) {}
     ~FLiberaRenderTargetHandle() { Clear(); }
     FLiberaRenderTargetHandle(const FLiberaRenderTargetHandle&) = delete;
     FLiberaRenderTargetHandle& operator=(const FLiberaRenderTargetHandle&) = delete;
 
     FName GetSlot() const { return Slot; }
 
-    /** Game thread: this frame's draw (its Slot is set here). */
+    /** Game thread: this frame's draw (its Slot and blend override are set here). */
     void Submit(FLiberaRenderTargetSprites&& Sprites);
 
     /** Game thread: draws nothing until the next Submit. */
@@ -74,5 +75,6 @@ private:
     TSharedRef<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> Registry;
     uint64 Key;
     FName Slot;
+    int8 Blend = -1;
     bool bSubmitted = false;
 };
