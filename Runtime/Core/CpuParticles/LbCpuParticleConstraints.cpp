@@ -1,7 +1,8 @@
 // Constraint Solver for CPU particles (#108, docs/design/constraints.md): XPBD distance links between
 // particles named by spawn id (Chain / Grid patterns, optional Bend links), pins through InvMass, and links
-// that break past a stretch ratio. Jacobi iterations on the owner side: every particle computes its own
-// correction from the previous iteration's positions, so the result does not depend on particle order.
+// that break past a stretch ratio. Substeps re-predict positions from the Update velocity; each substep runs
+// Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link: every particle computes
+// its own correction from the previous iteration's positions, so the result does not depend on particle order.
 #include "LbCpuParticlesInternal.h"
 
 namespace liberafx::cpu_particle_detail {
@@ -44,6 +45,8 @@ void ConstraintSolver::reserve(std::size_t capacity)
     }
     weight.resize(capacity);
     bound.resize(capacity);
+    lambda.resize(capacity * links);
+    for (auto axis = 0u; axis < 3; ++axis) start[axis].resize(capacity);
 }
 
 auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result
@@ -159,56 +162,88 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
     const auto h = dt / substeps;
     const auto stretchAlpha = compliance / (h * h);
     const auto bendAlpha = bendCompliance / (h * h);
-    const auto passes = substeps * iterations;
-    for (auto pass = 0u; pass < passes; ++pass)
+    // Jacobi over-relaxation (as the GPU kernel's Relaxation 1.5): both ends of a link scale its multiplier step
+    // by 1.5 / (links a particle has in the pattern), the same for every particle. It changes only how fast a
+    // step converges, not what it converges to (the XPBD fixed point C + alpha~ * lambda = 0).
+    const auto relaxation = 1.5 / ((pattern == 1 ? 4.0 : 2.0) * (bend ? 2.0 : 1.0));
+    // Substep 0 starts at the step-start position x0 and predicts x0 + v h with the Update velocity
+    // v = (x_update - x0) / dt (the Update path, cut into substeps).
+    for (auto index = std::size_t{}; index < count; ++index)
     {
-        for (auto index = std::size_t{}; index < count; ++index)
+        const auto slot = order[index];
+        auto finite = true;
+        for (auto axis = 0u; axis < 3; ++axis) finite = finite && std::isfinite(custom[base + axis][slot]);
+        for (auto axis = 0u; axis < 3; ++axis)
         {
-            const auto slot = order[index];
-            const double xi[3] = {read[0][index], read[1][index], read[2][index]};
-            const auto wi = weight[index];
-            double sum[3] = {};
-            auto moved = 0u;
-            for (auto link = 0u; link < links; ++link)
+            const auto x0 = finite ? custom[base + axis][slot] : read[axis][index];
+            start[axis][index] = x0;
+            read[axis][index] = x0 + (read[axis][index] - x0) / substeps;
+        }
+    }
+    for (auto substep = 0u; substep < substeps; ++substep)
+    {
+        std::fill(lambda.begin(), lambda.begin() + static_cast<std::ptrdiff_t>(count * links), 0.0);
+        for (auto iteration = 0u; iteration < iterations; ++iteration)
+        {
+            for (auto index = std::size_t{}; index < count; ++index)
             {
-                auto& partner = partners[index * links + link];
-                if (partner < 0) continue;
-                const auto other = static_cast<std::size_t>(partner);
-                auto& rest = custom[base + 4 + link][slot];
-                const double d[3] = {xi[0] - read[0][other], xi[1] - read[1][other], xi[2] - read[2][other]};
-                const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-                // Both ends read the same positions, so both break a symmetric link in the same pass.
-                if (breakStretch > 0 && length > rest * breakStretch)
+                const auto slot = order[index];
+                const double xi[3] = {read[0][index], read[1][index], read[2][index]};
+                const auto wi = weight[index];
+                double sum[3] = {};
+                for (auto link = 0u; link < links; ++link)
                 {
-                    rest = kBroken;
-                    partner = -1;
-                    continue;
+                    auto& partner = partners[index * links + link];
+                    if (partner < 0) continue;
+                    const auto other = static_cast<std::size_t>(partner);
+                    auto& rest = custom[base + 4 + link][slot];
+                    const double d[3] = {xi[0] - read[0][other], xi[1] - read[1][other], xi[2] - read[2][other]};
+                    const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    // Both ends read the same positions, so both break a symmetric link in the same pass.
+                    if (breakStretch > 0 && length > rest * breakStretch)
+                    {
+                        rest = kBroken;
+                        partner = -1;
+                        continue;
+                    }
+                    if (!(length > 0)) continue;
+                    // XPBD: dlambda = (-C - alpha~ lambda) / (w_i + w_j + alpha~), dx_i = w_i dlambda grad C_i.
+                    // Both ends compute the same dlambda (same positions, weights and lambda), so each keeps
+                    // its own copy of the link's lambda; a pinned end still updates it.
+                    const auto alpha = link >= 4 ? bendAlpha : stretchAlpha;
+                    const auto denominator = wi + weight[other] + alpha;
+                    if (!(denominator > 0)) continue;
+                    auto& multiplier = lambda[index * links + link];
+                    const auto step = relaxation * (-(length - rest) - alpha * multiplier) / denominator;
+                    if (!std::isfinite(step)) continue;
+                    multiplier += step;
+                    for (auto axis = 0u; axis < 3; ++axis) sum[axis] += wi * step * d[axis] / length;
                 }
-                if (!(length > 0) || !(wi > 0)) continue;
-                const auto denominator = wi + weight[other] + (link >= 4 ? bendAlpha : stretchAlpha);
-                if (!(denominator > 0)) continue;
-                const auto scale = -(wi / denominator) * (length - rest) / length;
-                const double correction[3] = {scale * d[0], scale * d[1], scale * d[2]};
-                // Only finite corrections count toward the average.
-                if (!std::isfinite(correction[0]) || !std::isfinite(correction[1]) || !std::isfinite(correction[2])) continue;
-                for (auto axis = 0u; axis < 3; ++axis) sum[axis] += correction[axis];
-                ++moved;
-            }
-            auto finite = true;
-            double next[3] = {xi[0], xi[1], xi[2]};
-            if (moved != 0)
+                auto finite = true;
+                double next[3];
                 for (auto axis = 0u; axis < 3; ++axis)
                 {
-                    next[axis] = xi[axis] + sum[axis] / moved;
+                    next[axis] = xi[axis] + sum[axis];
                     finite = finite && std::isfinite(next[axis]);
                 }
-            // A non-finite correction is dropped for this pass.
-            for (auto axis = 0u; axis < 3; ++axis) write[axis][index] = finite ? next[axis] : xi[axis];
+                // A non-finite correction is dropped for this pass.
+                for (auto axis = 0u; axis < 3; ++axis) write[axis][index] = finite ? next[axis] : xi[axis];
+            }
+            std::swap(read, write);
         }
-        std::swap(read, write);
+        if (substep + 1 == substeps) break;
+        // The next substep: velocity from this substep's motion, then predict again.
+        for (auto index = std::size_t{}; index < count; ++index)
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                const auto solved = read[axis][index];
+                const auto predicted = solved + (solved - start[axis][index]);
+                start[axis][index] = solved;
+                if (std::isfinite(predicted)) read[axis][index] = predicted;
+            }
     }
     // Every particle with a bound link takes the solved position (a non-finite one keeps the Update position)
-    // and moves as far as the step took it: v = (x - x0) / dt * (1 - damping), as on GPU.
+    // and the last substep's velocity: v = (x - x_substep_start) / h * (1 - damping), as on GPU.
     const auto keep = 1 - damping;
     for (auto index = std::size_t{}; index < count; ++index)
     {
@@ -218,7 +253,11 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
         if (finite)
             for (auto axis = 0u; axis < 3; ++axis) position[axis][slot] = read[axis][index];
         for (auto axis = 0u; axis < 3; ++axis)
-            storage.velocity[axis][slot] = (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
+        {
+            const auto velocity = finite ? (read[axis][index] - start[axis][index]) / h * keep
+                                         : (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
+            if (std::isfinite(velocity)) storage.velocity[axis][slot] = velocity;
+        }
     }
     return Result::Ok;
 }

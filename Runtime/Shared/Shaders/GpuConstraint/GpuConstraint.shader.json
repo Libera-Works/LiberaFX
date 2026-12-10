@@ -3,8 +3,9 @@
   // particles, solved owner-side with Jacobi iterations so each thread writes only its own particle.
   // Per simulation step the host dispatches, one thread per particle slot:
   //   after Spawn, before Update: Begin  (binds new particles to their spawn id, stores the step-start position);
-  //   after Update: Solve x (Substeps * Iterations), Pass = 0, 1, 2, ... (ping-pong positions);
-  //   then Finish with Pass = Substeps * Iterations (positions back, velocity from the motion, damping).
+  //   after Update: Solve x (Substeps * Iterations), Pass = 0, 1, 2, ... (ping-pong positions, XPBD multipliers
+  //   restarting each substep, the last pass of a substep predicting the next);
+  //   then Finish with Pass = Substeps * Iterations (positions back, the last substep's velocity, damping).
   // Particles keep their slot for life (ring allocation: spawn index mod capacity), so a link names its
   // partner by spawn id: slot = id % Capacity, valid while that slot holds a live particle bound to id.
   //
@@ -22,10 +23,11 @@
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaConstraintParticle" },
     // The GpuParticle custom words (uint), CustomStride per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
-    // Scratch: 2 * Capacity float4. Pass p reads half (p - 1) & 1 (pass 0 reads Particles) and writes half p & 1.
+    // Scratch: 5 * Capacity float4. Rows 0-1: pass p reads row (p - 1) & 1 (pass 0 predicts from Particles and
+    // the step start) and writes row p & 1. Rows 2-3: the eight link multipliers (lambda). Row 4: the substep's start.
     { "name": "Positions", "kind": "rwBuffer", "type": "float4" }
   ],
-  // 80 bytes (Godot push constants).
+  // 96 bytes (Godot push constants).
   "constants": [
     { "name": "Capacity", "type": "uint" },
     // Particles spawned since the system started, including this step's spawns (the ring cursor's absolute count).
@@ -49,9 +51,12 @@
     { "name": "Damping", "type": "float" },
     // 0 = never; else a link breaks once |d| > rest * BreakStretch.
     { "name": "BreakStretch", "type": "float" },
-    // Scale of the averaged correction (1).
+    // Jacobi over-relaxation (1.5, GpuConstraints.Relaxation): each multiplier step is scaled by Relaxation / (links a particle has in the pattern).
     { "name": "Relaxation", "type": "float" },
-    { "name": "Reserved", "type": "uint" }
+    { "name": "Iterations", "type": "uint" },
+    { "name": "Substeps", "type": "uint" },
+    { "name": "Reserved0", "type": "uint" },
+    { "name": "Reserved1", "type": "uint" }
   ],
   "kernels": [
     { "name": "Begin", "threads": [64, 1, 1] },

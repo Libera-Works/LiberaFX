@@ -26,7 +26,10 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(float, LiberaGpuConstraintDamping)
     SHADER_PARAMETER(float, LiberaGpuConstraintBreakStretch)
     SHADER_PARAMETER(float, LiberaGpuConstraintRelaxation)
-    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintIterations)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintSubsteps)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved0)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_CONSTRAINT_KERNEL(ClassName, Entry) \
@@ -89,7 +92,7 @@ bool LiberaReadGpuConstraints(const TSharedPtr<FJsonObject>& metadata, uint32 cu
         (c.BreakStretch != 0 && c.BreakStretch <= 1) ||
         !whole(TEXT("idOffset"), 0, stride - 1, c.IdOffset) || !whole(TEXT("prevOffset"), 0, stride - 3, c.PrevOffset) ||
         !whole(TEXT("restOffset"), 0, stride - 8, c.RestOffset) || !whole(TEXT("invMassOffset"), 0, stride - 1, c.InvMassOffset) ||
-        !whole(TEXT("scratchFloat4PerParticle"), 2, 2, scratch))
+        !whole(TEXT("scratchFloat4PerParticle"), 5, 5, scratch))
     {
         output = FLiberaGpuConstraints{};
         error = TEXT("Invalid GPU constraints: Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, damping 0-1, "
@@ -111,7 +114,7 @@ uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, ui
 
 FRDGBufferRef CreateLiberaGpuConstraintScratch(FRDGBuilder& graph, uint32 capacity)
 {
-    return graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), FMath::Max(2u * capacity, 2u)),
+    return graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), FMath::Max(5u * capacity, 5u)),
         TEXT("LiberaGpu.ConstraintPositions"));
 }
 
@@ -140,8 +143,11 @@ static FLiberaGpuConstraintParameters* ConstraintParameters(FRDGBuilder& graph, 
     parameters->LiberaGpuConstraintBendCompliance = c.BendCompliance;
     parameters->LiberaGpuConstraintDamping = c.Damping;
     parameters->LiberaGpuConstraintBreakStretch = c.BreakStretch;
-    parameters->LiberaGpuConstraintRelaxation = 1.0f;
-    parameters->LiberaGpuConstraintReserved = 0;
+    parameters->LiberaGpuConstraintRelaxation = 1.5f; // GpuConstraints.Relaxation
+    parameters->LiberaGpuConstraintIterations = c.Iterations;
+    parameters->LiberaGpuConstraintSubsteps = c.Substeps;
+    parameters->LiberaGpuConstraintReserved0 = 0;
+    parameters->LiberaGpuConstraintReserved1 = 0;
     return parameters;
 }
 

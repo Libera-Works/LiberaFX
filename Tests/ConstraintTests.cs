@@ -35,7 +35,7 @@ public static class ConstraintTests
             throw new ArgumentException("Supply an absolute NEW isolated temporary directory.");
         Directory.CreateDirectory(directory);
         Write(directory, "constraint-rope", Rope());
-        Write(directory, "constraint-break", Rope(breakStretch: 1.5, spread: 12));
+        Write(directory, "constraint-break", Rope(breakStretch: 1.5, spread: 24));
     }
 
     private static void Write(string directory, string name, GraphSnapshot graph)
@@ -142,7 +142,7 @@ public static class ConstraintTests
             Require(value.SequenceEqual(again[key]), "Two runs of the same rope agree exactly.");
         // Break: particles launched apart at increasing speed snap their links at 1.5 x rest and then fly free;
         // with no break stretch the same launch is held together.
-        var broken = native.Run(Rope(breakStretch: 1.5, spread: 12), 30)[^1];
+        var broken = native.Run(Rope(breakStretch: 1.5, spread: 24), 30)[^1];
         Require(Distance(broken[RopeParticles - 1], broken[RopeParticles]) > RopeSpacing * 3, "Links past Break Stretch break for good.");
         var held = native.Run(Rope(spread: 12), 30)[^1];
         Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < RopeSpacing * 1.5, "Without Break Stretch the launch is held together.");

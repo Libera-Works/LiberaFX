@@ -18,11 +18,11 @@ using namespace godot;
 
 namespace {
 
-// The gpu-constraint push constant block (std430, 20 x 4 bytes): Capacity, SpawnTotal, CustomStride,
+// The gpu-constraint push constant block (std430, 24 x 4 bytes): Capacity, SpawnTotal, CustomStride,
 // IdOffset, PrevOffset, RestOffset, InvMassOffset, Pattern, Strand, Width, Bend, Pass (uint), DeltaTime,
-// SubstepTime, Compliance, BendCompliance, Damping, BreakStretch, Relaxation (float), Reserved (uint).
-// Godot requires the size to equal the reflected block exactly.
-constexpr auto constraintPushBytes = 80u;
+// SubstepTime, Compliance, BendCompliance, Damping, BreakStretch, Relaxation (float), Iterations, Substeps,
+// Reserved0, Reserved1 (uint). Godot requires the size to equal the reflected block exactly.
+constexpr auto constraintPushBytes = 96u;
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
 {
@@ -50,9 +50,10 @@ auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, floa
         c.invMassOffset, c.pattern, c.strand, c.width, c.bend ? 1u : 0u, pass};
     for (auto index = 0u; index < 12u; ++index) putWord(data + index * 4, words[index]);
     const float reals[] = {deltaTime, c.substeps ? deltaTime / static_cast<float>(c.substeps) : deltaTime, c.compliance,
-        c.bendCompliance, c.damping, c.breakStretch, 1.0f};
+        c.bendCompliance, c.damping, c.breakStretch, 1.5f}; // Relaxation = GpuConstraints.Relaxation
     for (auto index = 0u; index < 7u; ++index) putFloat(data + 48 + index * 4, reals[index]);
-    putWord(data + 76, 0u); // Reserved
+    putWord(data + 76, c.iterations);
+    putWord(data + 80, c.substeps); // then Reserved0, Reserved1 (zero)
     return bytes;
 }
 
@@ -123,7 +124,7 @@ auto readGpuConstraints(const Dictionary& metadata, std::uint32_t customFloatStr
         (c.breakStretch != 0 && c.breakStretch <= 1) ||
         !whole("idOffset", 0, stride - 1, c.idOffset) || !whole("prevOffset", 0, stride - 3, c.prevOffset) ||
         !whole("restOffset", 0, stride - 8, c.restOffset) || !whole("invMassOffset", 0, stride - 1, c.invMassOffset) ||
-        !whole("scratchFloat4PerParticle", 2, 2, scratch))
+        !whole("scratchFloat4PerParticle", 5, 5, scratch))
     {
         return fail(error, "Invalid GPU constraints: Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, damping 0-1, "
             "break stretch 0 or above 1, and solver words inside the custom attributes.");
@@ -172,7 +173,7 @@ auto setupConstraints(RenderingDevice& device, const GpuConstraintPipelines& pip
 {
     if (!pipelines.ready() || !particles.is_valid() || !customData.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
-    const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 2u * 16u;
+    const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 5u * 16u;
     if (bytes > std::numeric_limits<std::uint32_t>::max())
         return fail(error, "GPU constraint scratch exceeds the storage limit", Result::InsufficientWork);
     out.positions = device.storage_buffer_create(static_cast<std::uint32_t>(bytes));

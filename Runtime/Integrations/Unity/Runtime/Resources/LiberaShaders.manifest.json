@@ -392,8 +392,23 @@
           "slot": -1
         },
         {
-          "name": "Reserved",
-          "engineName": "_Reserved",
+          "name": "Iterations",
+          "engineName": "_Iterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "_Substeps",
+          "slot": -1
+        },
+        {
+          "name": "Reserved0",
+          "engineName": "_Reserved0",
+          "slot": -1
+        },
+        {
+          "name": "Reserved1",
+          "engineName": "_Reserved1",
           "slot": -1
         }
       ]

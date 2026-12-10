@@ -1,7 +1,8 @@
 // Constraint Solver (#108, docs/design/constraints.md): CPU runtime checks on compiler fixtures written by
 // `CommentImageSmokeTests --constraint-fixtures <root>/constraint`. Without the fixture folder the test skips (77).
 // constraint-rope: 8 particles 0.25 apart in one Chain strand, the first pinned, swinging under gravity.
-// constraint-break: the same rope launched apart (particle k at 12 k m/s) with Break Stretch 1.5.
+// constraint-break: the same rope launched apart (particle k at 24 k m/s) with Break Stretch 1.5: each substep
+// predicts a 1.8x stretch, past the break ratio.
 #include "liberafx/LbInterop.h"
 #ifdef NDEBUG
 #undef NDEBUG

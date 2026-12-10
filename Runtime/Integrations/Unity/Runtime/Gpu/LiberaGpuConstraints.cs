@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         public int idOffset, prevOffset, restOffset, invMassOffset;
         public int scratchFloat4PerParticle;
 
-        public const int MaximumSize = 1000000, MaximumIterations = 32, MaximumSubsteps = 8, ScratchFloat4 = 2;
+        public const int MaximumSize = 1000000, MaximumIterations = 32, MaximumSubsteps = 8, ScratchFloat4 = 5;
 
         // Jacobi passes per step: substeps x iterations Solve dispatches.
         internal int Passes => substeps * iterations;
@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
 
         // The same checks as Unreal's LiberaReadGpuConstraints: Chain/Grid sizes 2-1000000, 1-32 iterations,
         // 1-8 substeps, compliances finite and >= 0, damping 0-1, break stretch 0 or above 1, solver words inside
-        // the custom attributes (id 1 word, prev 3, rest 8, InvMass 1) and 2 scratch float4s per particle.
+        // the custom attributes (id 1 word, prev 3, rest 8, InvMass 1) and 5 scratch float4s per particle.
         internal void Validate(int customFloatStride)
         {
             bool Inside(int offset, int words) => offset >= 0 && (long)offset + words <= customFloatStride;
@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
     }
 
     // The Shader SDK gpu-constraint kernels (Resources/LiberaGpuConstraint.compute: Begin, Solve, Finish) for one
-    // GPU Particle runtime, with its Jacobi scratch (_Positions: 2 x capacity float4). Per simulation step:
+    // GPU Particle runtime, with its Jacobi scratch (_Positions: 5 x capacity float4). Per simulation step:
     //   Spawn -> Begin (Pass 0) -> Update -> Solve x (substeps x iterations), Pass 0, 1, ... -> Finish (Pass = passes)
     // All dispatches are immediate, so the Pass constant is set before each Dispatch.
     internal sealed class LiberaGpuConstraintPasses : IDisposable
@@ -73,7 +73,8 @@ namespace LiberaFx.Unity
             DeltaTimeId = Shader.PropertyToID("_DeltaTime"), SubstepTimeId = Shader.PropertyToID("_SubstepTime"),
             ComplianceId = Shader.PropertyToID("_Compliance"), BendComplianceId = Shader.PropertyToID("_BendCompliance"),
             DampingId = Shader.PropertyToID("_Damping"), BreakStretchId = Shader.PropertyToID("_BreakStretch"),
-            RelaxationId = Shader.PropertyToID("_Relaxation"), ReservedId = Shader.PropertyToID("_Reserved");
+            RelaxationId = Shader.PropertyToID("_Relaxation"), IterationsId = Shader.PropertyToID("_Iterations"),
+            SubstepsId = Shader.PropertyToID("_Substeps");
 
         readonly LiberaGpuConstraintMetadata settings;
         readonly int groups;
@@ -97,7 +98,7 @@ namespace LiberaFx.Unity
                 begin = shader.FindKernel("Begin");
                 solve = shader.FindKernel("Solve");
                 finish = shader.FindKernel("Finish");
-                positions = new ComputeBuffer(checked(Math.Max(2 * capacity, 2)), 16);
+                positions = new ComputeBuffer(checked(Math.Max(ScratchFloat4 * capacity, ScratchFloat4)), 16);
                 shader.SetBuffer(begin, PositionsId, positions);
                 shader.SetBuffer(solve, PositionsId, positions);
                 shader.SetBuffer(finish, PositionsId, positions);
@@ -116,8 +117,9 @@ namespace LiberaFx.Unity
                 shader.SetFloat(BendComplianceId, settings.bendCompliance);
                 shader.SetFloat(DampingId, settings.damping);
                 shader.SetFloat(BreakStretchId, settings.breakStretch);
-                shader.SetFloat(RelaxationId, 1f);
-                shader.SetInt(ReservedId, 0);
+                shader.SetFloat(RelaxationId, 1.5f); // GpuConstraints.Relaxation
+                shader.SetInt(IterationsId, settings.iterations);
+                shader.SetInt(SubstepsId, settings.substeps);
             }
             catch
             {

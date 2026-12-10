@@ -4,7 +4,7 @@
 //
 // Per simulation step, inside the interpreter's compute list (recordParticleSimulation):
 //   Spawn -> Begin (bind new particles to their spawn id, store the step-start position)
-//   Update -> Solve x (Substeps * Iterations), ping-pong in a persistent 2 x capacity float4 scratch
+//   Update -> Solve x (Substeps * Iterations), ping-pong positions, multipliers and substep starts in a persistent 5 x capacity float4 scratch
 //          -> Finish (solved positions back, velocity from the motion, damping)
 // so the topologies, Field readback, Render Graph and every renderer see constrained positions.
 // Mirrors Unreal's LiberaGpuConstraints.cpp.
@@ -54,7 +54,7 @@ struct GpuConstraintPipelines {
     void release(godot::RenderingDevice& device);
 };
 
-// One emitter's solver resources: the Positions scratch (2 x capacity float4; contents need no init) and
+// One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init) and
 // one uniform set per kernel (0 Particles, 1 CustomData, 2 Positions). Freed by releaseConstraints only.
 struct GpuConstraintResources {
     godot::RID positions;

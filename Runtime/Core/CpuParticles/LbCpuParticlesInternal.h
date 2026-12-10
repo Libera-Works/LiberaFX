@@ -348,6 +348,8 @@ struct ConstraintSolver final {
     std::vector<std::int32_t> partners;                        // links per order index: partner order index or -1
     std::array<std::vector<double>, 3> read, write;
     std::vector<double> weight;
+    std::vector<double> lambda;                                // links per order index: this substep's multiplier
+    std::array<std::vector<double>, 3> start;                  // per order index: the substep's start position
     std::vector<std::uint8_t> bound;                           // per order index: a link bound at the step's start
 
     // May throw std::bad_alloc; called only while creating the system.
