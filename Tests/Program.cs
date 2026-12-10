@@ -181,6 +181,18 @@ internal static class Program
             LiberaFx.Tests.MetaballRendererTests.WriteFixtures(metaballDir);
             return;
         }
+        if (args is ["--driven-model-material"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.DrivenModelMaterialTests.Run();
+            return;
+        }
+        if (args is ["--driven-model-material-fixture", var drivenModelPath])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.DrivenModelMaterialTests.WriteFixture(drivenModelPath);
+            return;
+        }
         if (args is ["--gpu-model-fixture", var gpuModelPath])
         {
             InitializeIsolatedUi();

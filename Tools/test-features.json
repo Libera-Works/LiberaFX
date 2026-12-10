@@ -1805,6 +1805,7 @@
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Model.cs",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuModelInstances.compute",
         "Tests/GpuModelRendererTests.cs",
+        "Tests/DrivenModelMaterialTests.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_model_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuModelVerification.cs",
@@ -1814,7 +1815,7 @@
       ],
       "dependsOn": ["render-graph", "cpu-particles", "particle-material", "gpu-particles"],
       "tests": {
-        "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model"],
+        "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
         "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.GpuModel"],
         "godot": ["model_draw_smoke", "gpu_model_smoke"],
         "unity": [
@@ -2804,6 +2805,7 @@
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-model-fixture", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--driven-model-material-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--issue71-e2e-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--live-game-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},

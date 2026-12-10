@@ -552,6 +552,20 @@ public static class GpuProgramDeliveryService
 
     private sealed record GpuDrawMaterialData(object[] Materials, object[] Textures, object[] Inputs);
 
+    // A GPU model's Material pin (an Engine Material) replaces the model's own slots and textures and adds its
+    // inputs, graph-driven ones included, as a CPU model's does: every engine reads one model payload.
+    private static object WithMaterialPin(object model, GpuDrawMaterialData? pin)
+    {
+        if (pin is null || pin.Materials.Length == 0) return model;
+        var node = JsonSerializer.SerializeToNode(model)!.AsObject();
+        node["materials"] = JsonSerializer.SerializeToNode(pin.Materials);
+        node["textures"] = JsonSerializer.SerializeToNode(pin.Textures);
+        var inputs = node["inputs"]!.AsArray();
+        foreach (var input in inputs.Where(input => input?["materialParameter"] is not null).ToArray()) inputs.Remove(input);
+        foreach (var input in pin.Inputs) inputs.Add(JsonSerializer.SerializeToNode(input));
+        return node;
+    }
+
     private static GpuDrawMaterialData? ReadMaterialBindings(GraphNodeSnapshot node, IRenderResourceBindingContext? resources,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
@@ -609,6 +623,7 @@ public static class GpuProgramDeliveryService
                     materialParameter = new
                     {
                         name = entry.Name,
+                        kind = entry.Kind,
                         slot = entry.Slot,
                         association = RenderNodeSchema.MaterialAssociation(entry),
                         index = entry.Index
@@ -668,7 +683,7 @@ public static class GpuProgramDeliveryService
                 var scope = resources?.GetInstancePath(renderer.Id, []) ?? [];
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
                 {
-                    Model = ParticleModelPayload.Create(renderer, resources, scope)
+                    Model = WithMaterialPin(ParticleModelPayload.Create(renderer, resources, scope), drawMaterials)
                 };
             }
             if (settings.Renderer == GpuSpriteRenderer.Metaball)
