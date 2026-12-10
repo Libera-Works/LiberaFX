@@ -18,8 +18,10 @@ box; both grown by the padding along the instance axes. CPU sprites, models and 
 mirrored batches too), CPU metaballs and ribbons (mesh custom AABB; `RibbonRenderer::bounds()` keeps the measured box)
 and GPU sprite / model / metaball renderers and GPU topology draws (MultiMesh custom AABB, set in
 `placeSortedDraws`; culling is no longer ignored once the package box replaces `gpuDrawBounds`). Render stats list
-`draw_bounds`; `bounds_smoke` checks Fixed boxes (CPU, Direct, GPU) and Auto padding. Unreal and Unity read nothing
-yet (§2, §3).
+`draw_bounds`; `bounds_smoke` checks Fixed boxes (CPU, Direct, GPU) and Auto padding. Unreal reads nothing yet (§2, §3).
+
+Unity (2026-12-11, `Render/LiberaFxDrawOrder.cs`): Auto grows the measured box by the padding, Fixed maps the box
+with the owner's transform over the coordinate basis; sorted draws get the box around the anchor of §3.
 
 Engines cull and sort with a draw's bounds. Today every engine glue computes them on its own (Unreal CalcBounds, Unity
 `RenderParams.worldBounds`, Godot custom AABB) and the package says nothing. The author needs one place to say "this

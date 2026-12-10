@@ -152,7 +152,8 @@ namespace LiberaFx.Unity
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
-            Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, material, bounds, presentation.args, 0, properties,
+            Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material),
+                SortedBounds(drawSort, bounds, camera, material), presentation.args, 0, properties,
                 ShadowCastingMode.Off, false, gameObject.layer, camera);
             DrawCount++;
         }

@@ -8,12 +8,15 @@ namespace LiberaFx.Unity
     /// The Target a renderer sits under (docs/design/post-process.md §2.1). Every renderer entry of a package
     /// carries "target": {"kind": "framebuffer"} or {"kind": "renderTexture", "slot": "&lt;name&gt;"} (CPU particle
     /// entries, Ribbon draws, GPU renderer bindings and GPU topology draws). A missing target (JsonUtility leaves
-    /// kind empty) is the framebuffer.
+    /// kind empty) is the framebuffer. Draw order (#130): "group" (Framebuffer: index into the scope's sortGroups) and
+    /// "order" (dense rank in the scope x target x group); absent reads as 0 (LiberaFxDrawOrder.cs).
     /// </summary>
     [Serializable] internal sealed class LiberaFxRenderTargetPayload
     {
         public string kind;
         public string slot;
+        public int group;
+        public int order;
     }
 
     internal sealed partial class LiberaFxUnityBindingLookup

@@ -2152,7 +2152,7 @@
       "id": "draw-order",
       "title": "Draw Order",
       "group": "render",
-      "summary": "Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot applying the order (shared sort point at the owner, stack offsets, Global Order as render_priority).",
+      "summary": "Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).",
       "paths": [
         "Models/Graph/DrawOrder.cs",
         "Models/Graph/DrawOrderEdits.cs",
@@ -2164,12 +2164,15 @@
         "Tests/DrawOrderTests.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
-        "Runtime/Integrations/Godot/Tests/draw_order_smoke.gd"
+        "Runtime/Integrations/Godot/Tests/draw_order_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs"
       ],
       "dependsOn": ["render-targets"],
       "tests": {
         "dotnet": ["--draw-order"],
-        "godot": ["draw_order_smoke"]
+        "godot": ["draw_order_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--draw-order"]
@@ -2179,19 +2182,22 @@
       "id": "bounds",
       "title": "Renderer Bounds",
       "group": "render",
-      "summary": "Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot culling each draw with it (instance custom AABBs in the instance space at the sort anchor).",
+      "summary": "Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot and Unity culling each draw with it (instance custom AABBs in the instance space at the sort anchor).",
       "paths": [
         "Models/Graph/RendererBounds.cs",
         "Models/Graph/RendererParameters.cs",
         "Assets/Translations/Bounds.*.json",
         "Tests/BoundsTests.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*",
-        "Runtime/Integrations/Godot/Tests/bounds_smoke.gd"
+        "Runtime/Integrations/Godot/Tests/bounds_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs"
       ],
       "dependsOn": ["render-targets", "draw-order"],
       "tests": {
         "dotnet": ["--bounds"],
-        "godot": ["bounds_smoke"]
+        "godot": ["bounds_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--bounds"]

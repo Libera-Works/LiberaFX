@@ -57,6 +57,8 @@ namespace LiberaFx.Unity
         // A CPU Model Renderer (null for sprites and metaballs).
         internal LiberaFxCpuModelRenderer Model => modelRenderer;
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
+        // Draw order and bounds from the package (#130, #133).
+        internal LiberaFxDrawSort Sort => definition.sort;
 
         public static LiberaFxCpuParticleRenderInstance Create(
             Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
@@ -93,6 +95,7 @@ namespace LiberaFx.Unity
                 LiberaFxSpriteMaterialInstance.Apply(prepared, instance.propertyState.block);
                 instance.submission = new LiberaFxRenderSubmission(instance.propertyState, statistics);
                 instance.submission.owner = parent;
+                instance.submission.sort = definition.sort;
                 instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
                 return instance;
@@ -303,6 +306,7 @@ namespace LiberaFx.Unity
             var bounds = new Bounds();
             bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
+            submission.effectToWorld = effectToWorld;
             submission.SetProceduralInstances(instanceCount, bounds);
             submission.enabled = true;
             statistics?.GeometryUpload(instanceCount * 4);

@@ -173,6 +173,7 @@ namespace LiberaFx.Unity
                     SetDrivenInputs(states[index][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * pivot);
+                    submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
                     liveSubmissions.Add(submissions[slot]);
                 }
@@ -207,7 +208,8 @@ namespace LiberaFx.Unity
                         if (parameter.kind == "scalar") state.SetFloat(id, lanes.Length > 0 ? ToFloat(lanes[0]) : 0);
                         else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
                     }
-                    var submission = new LiberaFxRenderSubmission(state, statistics) { owner = parent, useMeshRendererLighting = true };
+                    var submission = new LiberaFxRenderSubmission(state, statistics)
+                        { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                     submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);
                     submissions[slot] = submission;
                     slotStates[slot] = state;

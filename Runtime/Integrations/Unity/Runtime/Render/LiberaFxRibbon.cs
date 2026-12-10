@@ -100,6 +100,8 @@ namespace LiberaFx.Unity
     /// <summary>Immutable definition produced before any GameObject is created.</summary>
     internal sealed class LiberaFxPreparedRibbon
     {
+        // The Ribbon draw's draw order and bounds (#130, #133, LiberaFxDrawOrder.cs).
+        internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         internal LiberaFxRibbonPayload payload;
         internal LiberaFxRenderInputPayload[] inputs;
         internal Dictionary<string, LiberaFxRenderInputPayload> byId;
@@ -571,6 +573,7 @@ namespace LiberaFx.Unity
                 }
                 submission = new LiberaFxRenderSubmission(propertyState, statistics);
                 submission.owner = parent;
+                submission.sort = definition.sort;
                 submission.Configure(createdMesh, activeMaterial, 0,
                     parent.gameObject.layer, statistics);
             }
@@ -765,6 +768,7 @@ namespace LiberaFx.Unity
             mesh.RecalculateBounds();
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(effectToWorld);
+            submission.effectToWorld = effectToWorld;
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
         }

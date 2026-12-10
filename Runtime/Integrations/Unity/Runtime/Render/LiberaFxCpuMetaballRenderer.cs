@@ -72,7 +72,8 @@ namespace LiberaFx.Unity
                 mesh.MarkDynamic();
                 propertyState = new LiberaFxDrawPropertyState(1 + material.PropertyCount);
                 material.Apply(propertyState);
-                submission = new LiberaFxRenderSubmission(propertyState, statistics) { owner = parent, useMeshRendererLighting = true };
+                submission = new LiberaFxRenderSubmission(propertyState, statistics)
+                    { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                 submission.Configure(mesh, material.material, 0, parent.gameObject.layer, statistics);
                 submission.enabled = false;
             }
@@ -151,6 +152,7 @@ namespace LiberaFx.Unity
             Upload(vertexCount, effectToWorld);
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(Matrix4x4.identity);
+            submission.effectToWorld = effectToWorld;
             submission.enabled = vertexCount > 0;
         }
 

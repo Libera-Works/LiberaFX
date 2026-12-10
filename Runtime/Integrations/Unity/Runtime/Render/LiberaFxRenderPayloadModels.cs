@@ -22,6 +22,8 @@ namespace LiberaFx.Unity
         public LiberaFxGpuSpawnRatePayload[] gpuSpawnRates;
         public int proceduralVersion;
         public LiberaFxProceduralResourcePayload[] proceduralResources;
+        // Draw order (#130): the scope's Sort Groups and their Global Orders (absent: one group, Global Order 0).
+        public LiberaFxSortGroupPayload[] sortGroups;
     }
 
     [Serializable] internal sealed class LiberaFxGpuSpawnRatePayload
@@ -71,6 +73,8 @@ namespace LiberaFx.Unity
         public LiberaFxRenderInputPayload[] inputs;
         // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
         public LiberaFxRenderTargetPayload target;
+        // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
+        public LiberaFxBoundsPayload bounds;
     }
 
     [Serializable] internal sealed class LiberaFxGpuDrawTransformPayload
@@ -102,6 +106,8 @@ namespace LiberaFx.Unity
         public int debugVersion;
         // The Target a Ribbon draw sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
         public LiberaFxRenderTargetPayload target;
+        // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
+        public LiberaFxBoundsPayload bounds;
 
         public string text;
         public double size;
@@ -213,6 +219,8 @@ namespace LiberaFx.Unity
         public LiberaFxGpuMetaballSettings metaball;
         // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
         public LiberaFxRenderTargetPayload target;
+        // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
+        public LiberaFxBoundsPayload bounds;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -276,6 +284,8 @@ namespace LiberaFx.Unity
         public int metaballMaxGridResolution = 48;
         // The renderer sits under a Render Texture target: the particles simulate, nothing is drawn yet.
         public bool drawSkipped;
+        // The renderer's draw order and bounds (#130, #133); each topology draw carries its own.
+        public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
@@ -330,6 +340,8 @@ namespace LiberaFx.Unity
         public int metaballMaxGridResolution = 48;
         // Its material: Engine Material (with textures, inputs, generated textures), Procedural Material or the default.
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
+        // Draw order and bounds (#130, #133).
+        public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
     }
 
 }

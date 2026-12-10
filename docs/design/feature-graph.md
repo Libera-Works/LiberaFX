@@ -846,29 +846,31 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 
 #### Draw Order (`draw-order`)
 
-Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot applying the order (shared sort point at the owner, stack offsets, Global Order as render_priority).
+Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).
 
 - Depends on: `render-targets`
 - Used by: `bounds`
-- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`
+- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--draw-order` (smoke) |
 | Godot | `draw_order_smoke` |
+| Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
 
 #### Renderer Bounds (`bounds`)
 
-Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
+Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot and Unity culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: nothing
-- Files: `Models/Graph/RendererBounds.cs`, `Models/Graph/RendererParameters.cs`, `Assets/Translations/Bounds.*.json`, `Tests/BoundsTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*`, `Runtime/Integrations/Godot/Tests/bounds_smoke.gd`
+- Files: `Models/Graph/RendererBounds.cs`, `Models/Graph/RendererParameters.cs`, `Assets/Translations/Bounds.*.json`, `Tests/BoundsTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*`, `Runtime/Integrations/Godot/Tests/bounds_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--bounds` (smoke) |
 | Godot | `bounds_smoke` |
+| Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
 
 ### Preview, live sessions and debugging
 

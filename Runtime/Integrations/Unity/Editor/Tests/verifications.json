@@ -23,6 +23,15 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_DRAW_ORDER_ARTIFACTS": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "Draw order (#130) and bounds (#133): bounds parsing and arithmetic, then the draw-order fixtures in the built-in pipeline and URP when installed (LIBERAFX_DRAW_ORDER_REQUIRE_URP=1 makes a missing URP fail)."
+    },
     "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run": {
       "env": {},
       "draws": false,

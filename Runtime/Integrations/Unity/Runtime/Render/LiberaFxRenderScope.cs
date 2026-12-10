@@ -31,6 +31,7 @@ namespace LiberaFx.Unity
             new LiberaFxRibbonHistoryScope();
         private readonly List<LiberaFxCpuParticleRenderInstance> cpuParticleRenderers =
             new List<LiberaFxCpuParticleRenderInstance>();
+        internal IReadOnlyList<LiberaFxCpuParticleRenderInstance> CpuRenderersForDiagnostics => cpuParticleRenderers;
         private readonly List<LiberaFxDebugDrawInstance> debugDraws = new List<LiberaFxDebugDrawInstance>();
         private readonly Dictionary<string, LiberaFxProceduralResource> proceduralResources = new Dictionary<string, LiberaFxProceduralResource>(StringComparer.Ordinal);
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
@@ -194,6 +195,7 @@ namespace LiberaFx.Unity
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
                     runtime.ConfigureDrawSkipped(gpu.drawSkipped);
+                    runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);

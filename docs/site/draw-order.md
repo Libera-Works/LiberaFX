@@ -123,7 +123,8 @@ in the Draw Stack:
   effect the Draw Stack decides.
 - A Sort Group's Global Order becomes the engine's priority for translucent
   draws, so it wins over distance.
-- Culling still uses each renderer's real bounds.
+- Culling still uses each renderer's real bounds, or a box around the owner
+  that contains them.
 
 Limits in this version:
 

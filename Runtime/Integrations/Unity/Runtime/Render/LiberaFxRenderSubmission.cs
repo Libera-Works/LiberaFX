@@ -231,6 +231,10 @@ namespace LiberaFx.Unity
         // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
         // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.
         internal int proceduralInstances { get; private set; }
+        // Draw order and bounds (#130, #133, LiberaFxDrawOrder.cs): None keeps the engine's own bounds. The anchor is
+        // owner (the scope owner's position); effectToWorld maps the scope's effect space (Fixed boxes, padding).
+        internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
+        internal Matrix4x4 effectToWorld = Matrix4x4.identity;
 
         internal LiberaFxRenderSubmission(LiberaFxDrawPropertyState state,
             LiberaFxRenderStatisticsCounter statistics = null)
@@ -292,11 +296,25 @@ namespace LiberaFx.Unity
             worldBounds = bounds;
         }
 
+        // The renderer's true box (its own measured box, Auto with padding, or the Fixed box).
+        internal Bounds CullBounds => ReferenceEquals(sort, LiberaFxDrawSort.None) ? worldBounds
+            : sort.TrueBounds(worldBounds, LiberaFxDrawSort.OwnerSpace(owner, effectToWorld));
+
+        // The world bounds Unity gets for camera: centred on the anchor and shifted by the Draw Stack position toward
+        // the camera for a sorted (Framebuffer, translucent) draw, else the true box.
+        internal Bounds BoundsFor(Camera camera)
+        {
+            var box = CullBounds;
+            return ReferenceEquals(sort, LiberaFxDrawSort.None) ? box
+                : sort.DrawBounds(box, owner ? owner.position : box.center, camera, material);
+        }
+
         internal bool CanInstanceWith(LiberaFxRenderSubmission other)
         {
             return other != null && enabled && other.enabled && mesh && material && proceduralInstances == 0 && other.proceduralInstances == 0 &&
                 matrixAllowsInstancing && other.matrixAllowsInstancing &&
                 !drawOrder.HasValue && !other.drawOrder.HasValue &&
+                ReferenceEquals(sort, other.sort) &&
                 material.renderQueue <= (int)RenderQueue.AlphaTest &&
                 other.mesh == mesh && other.material == material && other.submesh == submesh &&
                 other.layer == layer && other.useMeshRendererLighting == useMeshRendererLighting &&
@@ -484,10 +502,10 @@ namespace LiberaFx.Unity
             {
                 visited[instanceIndices[index]] = true;
             }
-            var combinedBounds = ordered[instanceIndices[0]].submission.worldBounds;
+            var combinedBounds = ordered[instanceIndices[0]].submission.CullBounds;
             for (var index = 1; index < count; index++)
             {
-                combinedBounds.Encapsulate(ordered[instanceIndices[index]].submission.worldBounds);
+                combinedBounds.Encapsulate(ordered[instanceIndices[index]].submission.CullBounds);
             }
             if (scriptableRenderPipeline)
             {
@@ -531,21 +549,26 @@ namespace LiberaFx.Unity
 
         private static void DrawDirect(Camera camera, LiberaFxRenderSubmission submission)
         {
+            // Draw order (#130): bounds per camera from the anchor, Global Order on a per-group material copy.
+            var bounds = submission.BoundsFor(camera);
+            var material = submission.sort.Prioritized(submission.material);
+            Issued?.Invoke(submission, camera, bounds, material.renderQueue);
             if (submission.proceduralInstances > 0)
             {
                 if (scriptableRenderPipeline)
-                    Graphics.RenderMeshPrimitives(CreateParameters(submission, camera, submission.worldBounds), submission.mesh,
+                    Graphics.RenderMeshPrimitives(CreateParameters(submission, camera, bounds, material), submission.mesh,
                         submission.submesh, submission.proceduralInstances);
                 else
-                    Graphics.DrawMeshInstancedProcedural(submission.mesh, submission.submesh, submission.material,
-                        submission.worldBounds, submission.proceduralInstances, submission.properties, ShadowMode(submission),
+                    Graphics.DrawMeshInstancedProcedural(submission.mesh, submission.submesh, material,
+                        bounds, submission.proceduralInstances, submission.properties, ShadowMode(submission),
                         submission.useMeshRendererLighting, submission.layer, camera, ProbeMode(submission));
                 submission.statistics?.DirectDraw();
                 return;
             }
-            if (scriptableRenderPipeline)
+            // Graphics.DrawMesh takes no bounds: a draw with package bounds uses RenderMesh in the built-in pipeline too.
+            if (scriptableRenderPipeline || !ReferenceEquals(submission.sort, LiberaFxDrawSort.None))
             {
-                var parameters = CreateParameters(submission, camera, submission.worldBounds);
+                var parameters = CreateParameters(submission, camera, bounds, material);
                 Graphics.RenderMesh(parameters, submission.mesh, submission.submesh,
                     submission.matrix, null);
             }
@@ -558,10 +581,13 @@ namespace LiberaFx.Unity
             submission.statistics?.DirectDraw();
         }
 
+        // Verification only: every direct draw as issued (submission, camera, world bounds, render queue).
+        internal static Action<LiberaFxRenderSubmission, Camera, Bounds, int> Issued;
+
         private static RenderParams CreateParameters(LiberaFxRenderSubmission submission,
-            Camera camera, Bounds bounds)
+            Camera camera, Bounds bounds, Material material = null)
         {
-            return new RenderParams(submission.material)
+            return new RenderParams(material ? material : submission.material)
             {
                 matProps = submission.properties,
                 layer = submission.layer,

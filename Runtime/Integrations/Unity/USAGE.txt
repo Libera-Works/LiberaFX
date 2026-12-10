@@ -259,7 +259,18 @@ opaque material. The internal `LiberaFxRenderOrdering` stage sorts visible
 submissions before batching by render queue, authored draw order (default 0),
 transparent camera depth (far to near), then stable submission-lifetime ID.
 Future backends can consume the same keys without changing package formats.
-Unity can re-sort these Graphics calls. Direct submission does not guarantee
+Unity can re-sort these Graphics calls. Package draw order (#130,
+docs/design/sort-order.md): every translucent Framebuffer renderer of a scope
+(CPU sprite/model/metaball, Direct Draw, Ribbon, GPU sprite/model/metaball,
+GPU Ribbon Draw) is given world bounds centred on the effect owner's position,
+shifted `order` x 1 mm toward each camera (computed per camera) and grown to
+contain the renderer's true box, so Unity's distance sort keeps the Draw Stack
+order; a Sort Group's non-zero Global Order draws with a material copy whose
+render queue is 3000 + Global Order (shared materials are never changed).
+Package bounds (#133): Auto grows the measured box by its padding, Fixed uses
+the authored box in the owner's space (owner transform over the coordinate
+basis); draws with package bounds use `Graphics.RenderMesh` in the built-in
+pipeline too, because `Graphics.DrawMesh` takes no bounds. Direct submission does not guarantee
 former `Renderer.sortingOrder` behavior for overlapping layers or global
 interleaving with external scene renderers. This is an intentional trade-off
 for eliminating per-layer Renderer components.

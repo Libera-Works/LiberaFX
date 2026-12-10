@@ -26,6 +26,9 @@ namespace LiberaFx.Unity
         public string[] drawMatrixRowNodeIds;
         // The Ribbon Draw's Target (LiberaFxRenderTargets.cs); one under a render texture is not drawn yet.
         public LiberaFxRenderTargetPayload target;
+        // Bounds (#133); with target.order / group resolved into sort (#130, LiberaFxDrawOrder.cs).
+        public LiberaFxBoundsPayload bounds;
+        [NonSerialized] internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         [NonSerialized] internal byte[][] DrawRowBytes;
 
         static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };
@@ -209,6 +212,10 @@ namespace LiberaFx.Unity
         internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
         bool built;
 
+        // Draw order and bounds of this Ribbon Draw (#130, #133) and the material it draws with.
+        internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
+        internal Material Material => material;
+
         internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
@@ -366,7 +373,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>One indirect draw for camera. effectToWorld places the points (effect world, #92) in Unity world: the basis only.</summary>
-        internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer)
+        internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer, Material drawMaterial = null)
         {
             if (!built || !camera) return;
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
@@ -391,7 +398,7 @@ namespace LiberaFx.Unity
             // Point widths are Size.x × Width in simulation units; like the billboards (Size × SizeScale × 2
             // across) the ribbon is as wide as a sprite of the same particle.
             properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale);
-            Graphics.DrawProceduralIndirect(material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
         }
 

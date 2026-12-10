@@ -758,6 +758,20 @@ namespace LiberaFx.Unity
         bool particleDrawSkipped;
         internal void ConfigureDrawSkipped(bool skipped) => particleDrawSkipped = skipped;
 
+        // Draw order and bounds of the sprite, model or metaball renderer (#130, #133, LiberaFxDrawOrder.cs).
+        LiberaFxDrawSort drawSort = LiberaFxDrawSort.None;
+        internal void ConfigureDrawSort(LiberaFxDrawSort sort) => drawSort = sort ?? LiberaFxDrawSort.None;
+
+        // The bounds Unity gets for camera: engineBounds (today's box) or the package's Fixed box in the scope owner's
+        // space, then for a sorted draw centred on this runtime's position (the scope owner's) shifted toward the camera.
+        // The runtime's GameObject sits at the owner (identity under the scope object).
+        Bounds SortedBounds(LiberaFxDrawSort sort, Bounds engineBounds, Camera camera, Material material)
+        {
+            if (ReferenceEquals(sort, LiberaFxDrawSort.None)) return engineBounds;
+            var box = sort.TrueBounds(engineBounds, LiberaFxDrawSort.OwnerSpace(transform, effectToWorld));
+            return sort.DrawBounds(box, transform.position, camera, material);
+        }
+
         public void StartSimulation() { RejectSelectedMutation(); if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
         public void StopSimulation()
         {
