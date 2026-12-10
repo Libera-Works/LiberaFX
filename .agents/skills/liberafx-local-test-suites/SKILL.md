@@ -45,7 +45,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Engine suites are always listed, but they only run with `-IncludeEngines`. Pass it only when the user has allowed engine builds and launches. `-Engines Unreal,Godot` narrows the list, and `-Engines None` drops engines.
   - An engine suite pulls in fixture regeneration. `-Fixtures <dir>` reuses fixtures from this commit, unless the change itself needs new fixtures.
   - Engine runs need `-UnrealProject`, `-GodotExe`/`-GodotBuildDir` or `-UnityExe`/`-UnityProject`. The script checks for them before it starts.
-  - Godot smokes and Unity verifications need fixtures placed for each test, so the script prints them as manual follow-up.
+  - Godot smokes and Unity verifications run through `scripts/run-godot-smokes.ps1` and `scripts/run-unity-verifications.ps1`, limited to the tests the feature graph selected.
 - The feature graph `Tools/test-features.json` narrows the tests inside the selected suites.
   - Each feature lists its files, the features it depends on, its tests per kind (.NET switches, ctest names, Unreal test paths, Godot smokes, Unity methods) and a small `smoke` subset.
   - A changed file of a feature runs all of that feature's tests. Every feature that depends on it, directly or through others, runs its smoke tests.
@@ -84,7 +84,9 @@ The full pass takes tens of minutes. During development, run only the suites a c
 ## Godot
 
 - **Build.** Run `cmake --build <godot-build-dir> --config Release` for `Runtime/Integrations/Godot`.
-- **Staging.** Stage a project that contains the GDExtension. Copy the smokes from `Runtime/Integrations/Godot/Tests/*.gd` fresh each time, because staged copies go stale.
+- **Scripted runs.** `scripts/run-godot-smokes.ps1 -GodotExe <console exe> -BuildDir <build dir> -Fixtures <regen output> -Output <work> [-Smokes a,b] [-Renderers mobile]` stages a fresh project (GDExtension, addon scripts and shaders, every smoke), imports it once, then runs each smoke with the fixtures, renderers, window mode and environment that `Runtime/Integrations/Godot/Tests/smokes.json` lists for it. Exit code 0 when all pass; logs per smoke and renderer under `<work>/logs`.
+  - A new smoke needs an entry in `smokes.json` (fixture files from the regen output, renderers, `window`, env) and a line in `Tools/test-features.json`.
+- **Staging by hand.** Stage a project that contains the GDExtension. Copy the smokes from `Runtime/Integrations/Godot/Tests/*.gd` fresh each time, because staged copies go stale.
 - **Running.**
   - Use the console Godot executable: `--rendering-method mobile --path <project> --script res://<smoke>.gd`.
   - GPU smokes need a real window, not `--headless`.
@@ -99,7 +101,8 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Copy the package into an isolated project with PowerShell `robocopy` (`scripts/stage-unity.ps1`). Git Bash mangles `/E /XF`.
   - Copy the tracked `*.meta` files, which carry fixed GUIDs.
   - Never copy `Tests/bin` or `Tests/obj`; they cause duplicate AssemblyInfo errors (CS0579).
-- **Running.**
+- **Scripted runs.** After staging, `scripts/run-unity-verifications.ps1 -UnityExe <Unity.exe> -UnityProject <project> -Fixtures <regen output> -Output <work> [-Methods a,b]` runs each verification in `Runtime/Integrations/Unity/Editor/Tests/verifications.json` in its own batch process with its fixture variables, adding `-enable-builtin-rp-fallback` to drawing ones on Unity 7000+. A new verification needs an entry there and a line in `Tools/test-features.json`.
+- **Running by hand.**
   - Run `Unity.exe -batchmode -projectPath <proj> -force-d3d11 -logFile <log> -executeMethod LiberaFx.Unity.Editor.<Verification>.Run`. Exit code 0 means pass.
   - Fixture folders come in through `LIBERAFX_UNITY_*` environment variables, named in each verification class.
 - **Pitfalls.**

@@ -1,14 +1,14 @@
 {
   "$comment": [
-    "Godot smoke manifest. One entry per test script in this folder; run each as: godot --path <project> --rendering-method <renderer> [--headless when window is false] --script res://<key> -- <args>.",
+    "Godot smoke manifest. One entry per test script in this folder; run each as: godot --path <project> --rendering-method <renderer> [--headless when window is false] --script res://<key>.gd -- <args>.",
     "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh; repoFiles[].from is repo-relative; every to is relative to res://.",
-    "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
+    "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). extension=false stages the smoke in a project without the GDExtension. testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}."
   ],
   "schemaVersion": 1,
   "smokes": {
-    "breakpoint_smoke.gd": {
+    "breakpoint_smoke": {
       "files": [],
       "repoFiles": [],
       "renderers": [
@@ -20,7 +20,7 @@
       "timeoutSeconds": 180,
       "skip": "Driven by the editor test runner (CommentImageSmokeTests --godot-breakpoint <godot> <project>): it writes res://breakpoint.lfxp, sets LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
     },
-    "cpu_render_submission_smoke.gd": {
+    "cpu_render_submission_smoke": {
       "files": [
         {
           "from": "cpu/cpu-particles.lfxp",
@@ -36,7 +36,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "direct_draw_smoke.gd": {
+    "direct_draw_smoke": {
       "files": [
         {
           "from": "direct-sprite.lfxp",
@@ -53,7 +53,7 @@
       "timeoutSeconds": 180,
       "$comment": "unverified: the header names the --direct-draw-fixture output without a kind; the sprite variant was chosen because direct-model and direct-ribbon have their own smokes."
     },
-    "direct_model_mirror_smoke.gd": {
+    "direct_model_mirror_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.adapter.lfxp",
@@ -80,7 +80,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "direct_model_smoke.gd": {
+    "direct_model_smoke": {
       "files": [
         {
           "from": "direct-model.lfxp",
@@ -96,7 +96,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "direct_ribbon_smoke.gd": {
+    "direct_ribbon_smoke": {
       "files": [
         {
           "from": "direct-ribbon.lfxp",
@@ -112,7 +112,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "engine_mesh_preview_smoke.gd": {
+    "engine_mesh_preview_smoke": {
       "files": [],
       "repoFiles": [
         {
@@ -128,7 +128,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "field_glue_smoke.gd": {
+    "field_glue_smoke": {
       "files": [
         {
           "from": "wf/field-glue.txt",
@@ -154,7 +154,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_2d_draw_consumers_smoke.gd": {
+    "fluid_2d_draw_consumers_smoke": {
       "files": [
         {
           "from": "f2d/generated-ribbon.lfxp",
@@ -189,7 +189,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_2d_field_consumers_smoke.gd": {
+    "fluid_2d_field_consumers_smoke": {
       "files": [
         {
           "from": "f2d/generated-fields.lfxp",
@@ -220,7 +220,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_2d_generated_smoke.gd": {
+    "fluid_2d_generated_smoke": {
       "files": [
         {
           "from": "f2d/generated-output.lfxp",
@@ -247,7 +247,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_2d_gpu_smoke.gd": {
+    "fluid_2d_gpu_smoke": {
       "files": [
         {
           "from": "f2d/fluid-only.lfxp",
@@ -286,7 +286,7 @@
       "testHooks": true,
       "$comment": "Without a RenderingDevice it only checks the rejection path and passes, so only RD renderers are listed."
     },
-    "fluid_2d_matrix_production_smoke.gd": {
+    "fluid_2d_matrix_production_smoke": {
       "files": [
         {
           "from": "f2d/draw-matrix.lfxp",
@@ -307,7 +307,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "fluid_2d_models_smoke.gd": {
+    "fluid_2d_models_smoke": {
       "files": [
         {
           "from": "f2d/free-surface.lfxp",
@@ -374,7 +374,7 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
-    "fluid_2d_vorticity_smoke.gd": {
+    "fluid_2d_vorticity_smoke": {
       "files": [
         {
           "from": "f2d/fluid-only.lfxp",
@@ -396,7 +396,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_2d_wind_smoke.gd": {
+    "fluid_2d_wind_smoke": {
       "files": [
         {
           "from": "samples/FluidSmoke.lfxp",
@@ -423,7 +423,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "fluid_3d_samples_smoke.gd": {
+    "fluid_3d_samples_smoke": {
       "files": [
         {
           "from": "samples/Fluid3DSmoke.lfxp",
@@ -462,7 +462,7 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
-    "fluid_field_smoke.gd": {
+    "fluid_field_smoke": {
       "files": [
         {
           "from": "wf/fluid-field.txt",
@@ -484,7 +484,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "godot_wss_editor_send_smoke.gd": {
+    "godot_wss_editor_send_smoke": {
       "files": [],
       "repoFiles": [
         {
@@ -501,7 +501,8 @@
       "timeoutSeconds": 180,
       "skip": "Needs a live editor PreviewHost: four command-line values and LIBERAFX_GODOT_TEST_INVITATION come from the running WSS endpoint."
     },
-    "gpu_canonical.gd": {
+    "gpu_canonical": {
+      "extension": false,
       "files": [
         {
           "from": "gpu-core",
@@ -524,7 +525,7 @@
       "timeoutSeconds": 180,
       "$comment": "Uses a local RenderingDevice and does not load the extension. gpu-core is LiberaGpu.Core.Tests --export (math/noise references and .lgpk packets). RunGpuCanonical.ps1 runs it on the mobile renderer."
     },
-    "gpu_constraint_smoke.gd": {
+    "gpu_constraint_smoke": {
       "files": [
         {
           "from": "gpu-constraint/gpu-constraint-rope.lfxp",
@@ -550,7 +551,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "gpu_field_readback_smoke.gd": {
+    "gpu_field_readback_smoke": {
       "files": [
         {
           "from": "wf/gpu-field.txt",
@@ -576,7 +577,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "gpu_model_smoke.gd": {
+    "gpu_model_smoke": {
       "files": [
         {
           "from": "gpu-model.lfxp",
@@ -593,7 +594,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "gpu_scope_smoke.gd": {
+    "gpu_scope_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.godot-gpu-matrix.lfxp",
@@ -615,7 +616,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "gpu_topology_smoke.gd": {
+    "gpu_topology_smoke": {
       "files": [
         {
           "from": "topo/gpu-topology.txt",
@@ -677,7 +678,7 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
-    "material_smoke.gd": {
+    "material_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.godot-material.lfxp",
@@ -697,7 +698,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "metaball_smoke.gd": {
+    "metaball_smoke": {
       "files": [
         {
           "from": "metaball/cpu-metaball.lfxp",
@@ -723,7 +724,7 @@
       "testHooks": true,
       "$comment": "USAGE.txt lists Forward+ (Vulkan); it saves res://metaball-*.png."
     },
-    "model_draw_smoke.gd": {
+    "model_draw_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.adapter.lfxp",
@@ -743,7 +744,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "nested_cpu_render_smoke.gd": {
+    "nested_cpu_render_smoke": {
       "files": [],
       "repoFiles": [],
       "renderers": [
@@ -759,7 +760,7 @@
       "timeoutSeconds": 180,
       "$comment": "Reads the package from the absolute LIBERAFX_HIERARCHY_FIXTURE path, so nothing is copied; reads real pixels."
     },
-    "package_debug_gpu_scene_smoke.gd": {
+    "package_debug_gpu_scene_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.godot-gpu.lfxp",
@@ -780,7 +781,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "package_debug_scene_smoke.gd": {
+    "package_debug_scene_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.adapter.lfxp",
@@ -801,7 +802,7 @@
       "timeoutSeconds": 180,
       "$comment": "Pass the user arg --pixels with a window to add the framebuffer check."
     },
-    "package_debug_smoke.gd": {
+    "package_debug_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.adapter.lfxp",
@@ -821,7 +822,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "package_preview_smoke.gd": {
+    "package_preview_smoke": {
       "files": [
         {
           "from": "spawnable/spawnable.adapter.lfxp",
@@ -846,7 +847,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "package_smoke.gd": {
+    "package_smoke": {
       "files": [
         {
           "from": "gameio/RootGameIo.lfxp",
@@ -878,7 +879,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "particle_material_smoke.gd": {
+    "particle_material_smoke": {
       "files": [
         {
           "from": "pm/TwoParticles.lfxp",
@@ -896,7 +897,7 @@
       "timeoutSeconds": 180,
       "$comment": "LIBERAFX_PARTICLE_MATERIAL_GPU / _GPU_PAIR are optional GPU packages and are left unset."
     },
-    "point_set_engine_mesh_smoke.gd": {
+    "point_set_engine_mesh_smoke": {
       "files": [
         {
           "from": "point-set/engine-mesh.lfxp",
@@ -922,7 +923,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "point_set_engine_spline_smoke.gd": {
+    "point_set_engine_spline_smoke": {
       "files": [
         {
           "from": "point-set/engine-spline.lfxp",
@@ -944,7 +945,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "point_set_gpu_smoke.gd": {
+    "point_set_gpu_smoke": {
       "files": [
         {
           "from": "point-set/gpu-point-set.lfxp",
@@ -974,7 +975,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "point_set_skeletal_mesh_smoke.gd": {
+    "point_set_skeletal_mesh_smoke": {
       "files": [
         {
           "from": "point-set/gpu-skeletal-mesh-godot.lfxp",
@@ -992,7 +993,7 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "post_process_smoke.gd": {
+    "post_process_smoke": {
       "files": [
         {
           "from": "pp/post-process.lfxp",
@@ -1009,7 +1010,7 @@
       "timeoutSeconds": 180,
       "$comment": "The header requires Forward+ (not headless, not gl_compatibility)."
     },
-    "procedural_resources_smoke.gd": {
+    "procedural_resources_smoke": {
       "files": [
         {
           "from": "procedural/Slash.lfxp",
@@ -1035,7 +1036,7 @@
       "timeoutSeconds": 180,
       "$comment": "Optional user arg [0] is the proof folder (default res://proof)."
     },
-    "real_graphics_render_smoke.gd": {
+    "real_graphics_render_smoke": {
       "files": [
         {
           "from": "ribbon/ribbon.lfxp",
@@ -1072,7 +1073,7 @@
       "timeoutSeconds": 180,
       "$comment": "USAGE.txt: real display, not headless; the compatibility renderer passed too. The failure case logs a singular-camera-transform error on purpose."
     },
-    "ribbon_render_submission_smoke.gd": {
+    "ribbon_render_submission_smoke": {
       "files": [
         {
           "from": "ribbon/ribbon.lfxp",
@@ -1088,7 +1089,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "scene_depth_smoke.gd": {
+    "scene_depth_smoke": {
       "files": [
         {
           "from": "sd/gpu-scene-depth.lfxp",
@@ -1107,7 +1108,7 @@
       "testHooks": true,
       "$comment": "Optional user arg --capture adds the scene capture path."
     },
-    "smoke.gd": {
+    "smoke": {
       "files": [
         {
           "from": "clock/clock.lfxp",
@@ -1123,7 +1124,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "sprite_flipbook_material_smoke.gd": {
+    "sprite_flipbook_material_smoke": {
       "files": [
         {
           "from": "pm/SpriteFlipbook.lfxp",
@@ -1140,7 +1141,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "sprite_smoke.gd": {
+    "sprite_smoke": {
       "files": [
         {
           "from": "particle-sprite/cpu-sequence.lfxp",
@@ -1181,7 +1182,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "topology_ribbon_smoke.gd": {
+    "topology_ribbon_smoke": {
       "files": [
         {
           "from": "topo/plain.lfxp",
@@ -1245,7 +1246,7 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "world_field_smoke.gd": {
+    "world_field_smoke": {
       "files": [
         {
           "from": "wf/world-field.txt",
@@ -1275,7 +1276,8 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
-    "world_swap_control_smoke.gd": {
+    "world_swap_control_smoke": {
+      "extension": false,
       "files": [],
       "repoFiles": [],
       "renderers": [

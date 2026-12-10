@@ -5,7 +5,7 @@
     "draws=true needs a graphics device: never pass -nographics. With the built-in RP on Unity 6000/7000 pass -enable-builtin-rp-fallback, or the camera framebuffer can stay blank. forceD3d11=true: pass -force-d3d11 (the method requires Direct3D 11).",
     "Extensions: projectFiles[] = {from relative to the fixtures root, to relative to the Unity project root}, copied before the run; directory=true copies the folder's contents.",
     "Placeholders: {fixtures} (root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh), {artifacts} (an existing per-entry output folder), {repo}, {project} (absolute project path), {json:<fixture-relative file>:<dotted path>} (a value read from a JSON fixture; numeric segments index arrays).",
-    "Several entries refuse to run twice in one project (they create fixed Assets folders or result files); use a fresh project copy per entry."
+    "Several entries refuse to run twice in one project (they create fixed Assets folders or result files); such entries carry freshProject=true and run in a fresh copy of the staged project."
   ],
   "schemaVersion": 1,
   "verifications": {
@@ -219,6 +219,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch": {
+      "freshProject": true,
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",
         "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
@@ -229,6 +230,7 @@
       "$comment": "Creates its own Assets folder and refuses if it exists: use a fresh project copy."
     },
     "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch": {
+      "freshProject": true,
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",
         "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-material"
@@ -316,6 +318,7 @@
       "$comment": "VALIDATION.txt: a synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.ps1 output)."
     },
     "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch": {
+      "freshProject": true,
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}"
       },
@@ -391,6 +394,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch": {
+      "freshProject": true,
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",
         "LIBERAFX_LIFECYCLE_FIXTURE_DIR": "{fixtures}/lifecycle",

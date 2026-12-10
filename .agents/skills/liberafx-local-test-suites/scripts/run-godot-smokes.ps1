@@ -1,0 +1,144 @@
+#Requires -Version 7.0
+# Stage a fresh Godot project with the GDExtension and run the Godot smokes listed in
+# Runtime/Integrations/Godot/Tests/smokes.json, each with its own fixtures, renderers and environment.
+# Usage: run-godot-smokes.ps1 -GodotExe <console exe> -BuildDir <godot build dir> -Fixtures <regen-fixtures.sh output>
+#        -Output <work folder> [-Smokes a,b | all] [-Renderers mobile,forward_plus]
+# Smokes marked testHooks need the GDExtension built with LIBERAFX_GODOT_TEST_HOOKS.
+# Exit code 0 when every run passed. Use the console Godot executable: its stdout is the log
+# (--log-file is unreliable). Smokes marked "window" open a real window; do not use the machine meanwhile.
+param(
+    [Parameter(Mandatory)][string] $GodotExe,
+    [Parameter(Mandatory)][string] $BuildDir,
+    [Parameter(Mandatory)][string] $Fixtures,
+    [Parameter(Mandatory)][string] $Output,
+    [string[]] $Smokes = @('all'),
+    [string[]] $Renderers = @(),
+    [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
+)
+$ErrorActionPreference = 'Stop'
+$manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
+$all = @($manifest.smokes.PSObject.Properties.Name)
+# pwsh -File passes "a,b" as one string, so split on commas too.
+$wanted = @($Smokes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = $all }
+$unknown = @($wanted | Where-Object { $all -notcontains $_ })
+if ($unknown.Count) { throw "Not in smokes.json: $($unknown -join ', ')" }
+$rendererFilter = @($Renderers | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
+$Output = [IO.Path]::GetFullPath($Output)
+$Fixtures = [IO.Path]::GetFullPath($Fixtures)
+$project = Join-Path $Output 'project'
+$artifacts = Join-Path $Output 'artifacts'
+$logs = Join-Path $Output 'logs'
+# The project is recreated each run: staged copies of smokes and fixtures go stale.
+if (Test-Path -LiteralPath $project) { Remove-Item -LiteralPath $project -Recurse -Force }
+foreach ($folder in @($project, $artifacts, $logs, (Join-Path $project 'bin'), (Join-Path $project 'addons/liberafx/shaders'))) {
+    [IO.Directory]::CreateDirectory($folder) | Out-Null
+}
+
+# --- Base project: the GDExtension and the addon scripts, laid out as the smokes load them ------------
+$godot = Join-Path $Repo 'Runtime/Integrations/Godot'
+$dll = Get-ChildItem -LiteralPath $BuildDir -Recurse -Filter 'liberafx_godot.dll' -File |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $dll) { throw "liberafx_godot.dll was not found under $BuildDir; build the GDExtension first." }
+Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $project 'bin')
+# A GDExtension older than the last committed runtime or Godot glue change tests old code.
+$lastSource = & git -C $Repo log -1 --format=%cI -- Runtime/Core Runtime/include Runtime/Integrations/Godot/src 2>$null
+if ($lastSource -and $dll.LastWriteTime -lt [DateTimeOffset]::Parse($lastSource).LocalDateTime) {
+    Write-Warning "liberafx_godot.dll ($($dll.LastWriteTime)) is older than the last runtime/Godot commit ($lastSource): rebuild $BuildDir, or check that it builds this checkout."
+}
+foreach ($name in @('liberafx.gdextension', 'icon.png', 'plugin.cfg')) {
+    Copy-Item -LiteralPath (Join-Path $godot $name) -Destination $project
+}
+Get-ChildItem -LiteralPath $godot -Filter 'liberafx_*.gd' -File | Copy-Item -Destination $project
+Copy-Item -Path (Join-Path $godot 'shaders/*') -Destination (Join-Path $project 'addons/liberafx/shaders')
+Copy-Item -LiteralPath (Join-Path $godot 'Tests/project.godot') -Destination $project
+Get-ChildItem -LiteralPath (Join-Path $godot 'Tests') -Filter '*.gd' -File | Copy-Item -Destination $project
+Write-Host "Staged $project (GDExtension $($dll.FullName), built $($dll.LastWriteTime))"
+# Smokes with "extension": false run in a copy without the GDExtension (an imported project loads it).
+$plainProject = Join-Path $Output 'project-plain'
+if (Test-Path -LiteralPath $plainProject) { Remove-Item -LiteralPath $plainProject -Recurse -Force }
+[IO.Directory]::CreateDirectory($plainProject) | Out-Null
+Copy-Item -LiteralPath (Join-Path $godot 'Tests/project.godot') -Destination $plainProject
+Get-ChildItem -LiteralPath (Join-Path $godot 'Tests') -Filter '*.gd' -File | Copy-Item -Destination $plainProject
+
+function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds) {
+    $process = Start-Process -FilePath $GodotExe -ArgumentList $Arguments -PassThru -NoNewWindow `
+        -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
+    if (-not $process.WaitForExit($Seconds * 1000)) {
+        $process.Kill($true)
+        $process.WaitForExit()
+        return 'timeout'
+    }
+    $process.WaitForExit()
+    $process.ExitCode
+}
+
+# One import pass registers the extension and imports textures and shader includes.
+[void](Invoke-Godot @('--headless', '--path', $project, '--import') (Join-Path $logs 'import.log') 300)
+
+function Expand-Value([string] $Text) {
+    $Text.Replace('{fixtures}', $Fixtures).Replace('{artifacts}', $script:smokeArtifacts).Replace('{repo}', $Repo).Replace('{project}', $script:root)
+}
+
+$results = [Collections.Generic.List[object]]::new()
+foreach ($smoke in $wanted) {
+    $entry = $manifest.smokes.$smoke
+    if ($entry.skip) { $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = '-'; Result = 'SKIP'; Seconds = 0; Detail = $entry.skip }); continue }
+    $script:root = if ($entry.extension -eq $false) { $plainProject } else { $project }
+    $script:smokeArtifacts = Join-Path $artifacts $smoke
+    [IO.Directory]::CreateDirectory($script:smokeArtifacts) | Out-Null
+    $missing = @()
+    $copies = @($entry.files | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ Root = $Fixtures; File = $_ } }) +
+        @($entry.repoFiles | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ Root = $Repo; File = $_ } })
+    foreach ($copy in $copies) {
+        $file = $copy.File
+        $from = Join-Path $copy.Root $file.from
+        $to = [IO.Path]::GetFullPath((Join-Path $script:root $file.to))
+        if (-not (Test-Path -LiteralPath $from)) { $missing += $file.from; continue }
+        if ($file.directory) {
+            # directory: copy the folder's contents into "to" ("." = the project root).
+            [IO.Directory]::CreateDirectory($to) | Out-Null
+            Copy-Item -Path (Join-Path $from '*') -Destination $to -Recurse -Force
+        }
+        else {
+            [IO.Directory]::CreateDirectory((Split-Path $to)) | Out-Null
+            Copy-Item -LiteralPath $from -Destination $to -Force
+        }
+    }
+    if ($missing.Count) {
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = '-'; Result = 'FAIL'; Seconds = 0; Detail = "fixture missing: $($missing -join ', ')" })
+        continue
+    }
+    $methods = @($entry.renderers | Where-Object { $_ })
+    if (-not $methods.Count) { $methods = @('mobile') }
+    if ($rendererFilter.Count) { $methods = @($methods | Where-Object { $rendererFilter -contains $_ }) }
+    foreach ($method in $methods) {
+        $saved = @{}
+        foreach ($property in @($entry.env.PSObject.Properties)) {
+            $saved[$property.Name] = [Environment]::GetEnvironmentVariable($property.Name)
+            [Environment]::SetEnvironmentVariable($property.Name, (Expand-Value $property.Value))
+        }
+        $arguments = @('--path', $script:root, '--rendering-method', $method)
+        if (-not $entry.window) { $arguments = @('--headless') + $arguments }
+        $arguments += @('--script', "res://$smoke.gd")
+        $extra = @($entry.args | Where-Object { $_ } | ForEach-Object { Expand-Value $_ })
+        if ($extra.Count) { $arguments += @('--') + $extra }
+        $log = Join-Path $logs "$smoke.$method.log"
+        $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        try { $exit = Invoke-Godot $arguments $log $timeout }
+        finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+        $passed = $exit -is [int] -and $exit -eq 0
+        $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+        Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $method, $results[-1].Seconds, $detail)
+        if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
+    }
+}
+
+$results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
+$failed = @($results | Where-Object Result -eq 'FAIL')
+Write-Host ("Godot smokes: {0} passed, {1} failed, {2} skipped" -f @($results | Where-Object Result -eq 'PASS').Count, $failed.Count, @($results | Where-Object Result -eq 'SKIP').Count)
+if ($failed.Count) { exit 1 }
+exit 0
