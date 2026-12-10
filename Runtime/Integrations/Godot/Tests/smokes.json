@@ -175,6 +175,31 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "draw_order_smoke": {
+      "files": [
+        {
+          "from": "draw-order/draw-order.lfxp",
+          "to": "draw-order.lfxp"
+        },
+        {
+          "from": "draw-order/draw-order-front.lfxp",
+          "to": "draw-order-front.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#130 draw order (docs/design/sort-order.md) through compiled packages: Draw Stack order inside a scope, copies whole, Global Order in front; pixel readback."
+    },
     "fluid_2d_draw_consumers_smoke": {
       "files": [
         {

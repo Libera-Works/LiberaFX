@@ -826,15 +826,16 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 
 #### Draw Order (`draw-order`)
 
-Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, and the draw order MCP tools.
+Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot applying the order (shared sort point at the owner, stack offsets, Global Order as render_priority).
 
 - Depends on: `render-targets`
 - Used by: nothing
-- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`
+- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--draw-order` (smoke) |
+| Godot | `draw_order_smoke` |
 
 ### Preview, live sessions and debugging
 

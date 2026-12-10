@@ -444,7 +444,9 @@ and refreshes the graph context before the next shared message.
   (group name, `''` = first group; unknown = first) and `sortOrder` (int,
   lower first); the root's groups are saved with the document, a Spawnable
   Group's in its hidden `sortGroups`. New renderers are appended (max + 1 of
-  their section). Engines do not apply the order yet. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  their section). In the engine every scope sorts from the effect
+  owner's position, 1 mm per stack place, Global Order = engine priority;
+  engines that do not apply it yet are listed in docs `engine-differences.md`. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;

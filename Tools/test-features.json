@@ -2152,7 +2152,7 @@
       "id": "draw-order",
       "title": "Draw Order",
       "group": "render",
-      "summary": "Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, and the draw order MCP tools.",
+      "summary": "Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot applying the order (shared sort point at the owner, stack offsets, Global Order as render_priority).",
       "paths": [
         "Models/Graph/DrawOrder.cs",
         "Models/Graph/DrawOrderEdits.cs",
@@ -2161,11 +2161,15 @@
         "Views/Graph/DrawStackView.cs",
         "Services/Mcp/DrawOrderMcpTools.cs",
         "Assets/Translations/DrawOrder.*.json",
-        "Tests/DrawOrderTests.cs"
+        "Tests/DrawOrderTests.cs",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
+        "Runtime/Integrations/Godot/Tests/draw_order_smoke.gd"
       ],
       "dependsOn": ["render-targets"],
       "tests": {
-        "dotnet": ["--draw-order"]
+        "dotnet": ["--draw-order"],
+        "godot": ["draw_order_smoke"]
       },
       "smoke": {
         "dotnet": ["--draw-order"]

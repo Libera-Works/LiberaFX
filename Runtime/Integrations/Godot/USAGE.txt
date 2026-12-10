@@ -504,6 +504,14 @@ Unity. Alpha and
 Additive are supported; transparent sorting is by emitter, not by particle.
 `drawScale` applies to effect-local position and XY size.
 
+Draw order (docs/site/draw-order.md): every Framebuffer renderer (CPU, Direct and GPU sprites, models, metaballs
+and ribbons) sorts from the effect owner's position, the nearest Node3D above the player. Its RenderingServer
+instance (or GPU node) sits there with the draw's basis, its geometry placed relative to it, and its sort offset is
+target.order x 1 mm with AABB-centre sorting off (instance_set_pivot_data); culling keeps the real bounds. A Sort
+Group's non-zero Global Order is set as render_priority on the renderer's own materials, and on copies of shared
+ones (bound Engine Materials are not changed). Engine Materials that read object-space positions of a ribbon or a
+metaball surface see that space moved to the owner's position.
+
 On the main thread, call `pop_cpu_particle_event()` until it returns an empty
 dictionary. For automatic playback, connect `cpu_particle_events_ready` and
 drain synchronously there, including before a duration-limited playback ends.

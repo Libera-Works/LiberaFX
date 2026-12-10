@@ -382,6 +382,81 @@ public static class DrawOrderTests
 
     private static void Pump(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
 
+    /// <summary>
+    /// Engine fixtures (--draw-order-fixtures): draw-order.lfxp and draw-order-front.lfxp (its Sort Group has Global
+    /// Order 1; it draws blue and yellow instead of red and green). Each is one scope with two Direct Draw sprites placed
+    /// by the Owner Matrix: "Near", a red 1 m quad 1 m in front of the owner along effect −Z (Godot +Z), first in the
+    /// Draw Stack; "Far", a green 1 m quad 1 m behind it, second. Stack order is the reverse of their depth from a
+    /// camera on Godot +Z, so only the draw order puts Far on top.
+    /// </summary>
+    public static void WriteFixtures(string directory)
+    {
+        RenderTargets.ResetCurrent();
+        Directory.CreateDirectory(directory);
+        void Write(string file, int globalOrder)
+        {
+            var package = SpawnableGroupPackage.Compile(Pair(globalOrder));
+            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+            Require(render.RootElement.GetProperty(DrawOrderLowering.GroupsProperty)[0].GetProperty("globalOrder").GetInt32() == globalOrder,
+                $"{file} lists its Sort Group with Global Order {globalOrder}.");
+            File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+        }
+        Write("draw-order.lfxp", 0);
+        Write("draw-order-front.lfxp", 1);
+    }
+
+    private static GraphSnapshot Pair(int globalOrder)
+    {
+        GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: parameters.Length == 0 ? null : parameters);
+        }
+        NodeParameterSnapshot Value<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+        var owner = Make("OwnerMatrix");
+        var nodes = new List<GraphNodeSnapshot> { owner };
+        var edges = new List<GraphConnectionSnapshot>();
+        void Sprite(string name, double z, double[] color, int order)
+        {
+            // The sprite's Render Graph: its color and a 1 m size from constants instead of the particle's.
+            var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = name };
+            var tint = Make("Color", Value("value", "color", color));
+            var size = Make("FloatX2", Value("value", "vector2", new[] { 1.0, 1.0 }));
+            GraphNodeSnapshot Renderer(GraphNodeSnapshot renderer)
+            {
+                var graph = renderer.ChildGraph!;
+                var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+                return renderer with
+                {
+                    ChildGraph = graph with
+                    {
+                        Nodes = [.. graph.Nodes, tint, size],
+                        Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
+                            (edge.TargetPortId != "color" && edge.TargetPortId != "size")),
+                            new(tint.Id, output.Id, "color"), new(size.Id, output.Id, "size")]
+                    },
+                    Parameters = Set(renderer.Parameters, DrawOrder.OrderParameterId, "int", order)
+                };
+            }
+            draw = draw with
+            {
+                ChildGraph = draw.ChildGraph! with
+                {
+                    Nodes = draw.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? Renderer(node) : node).ToArray()
+                }
+            };
+            var local = Make("MatrixCompose", Value("row2", "vector4", new[] { 0.0, 0.0, 1.0, z }));
+            var placed = Make("MatrixMultiply");
+            nodes.AddRange([local, placed, draw]);
+            edges.AddRange([new(owner.Id, placed.Id, "parent", "value"), new(local.Id, placed.Id, "local", "value"),
+                new(placed.Id, draw.Id, "drawMatrix", "value")]);
+        }
+        Sprite("Near", -1, globalOrder == 0 ? [1, 0, 0, 1] : [0, 0, 1, 1], 0);
+        Sprite("Far", 1, globalOrder == 0 ? [0, 1, 0, 1] : [1, 1, 0, 1], 1);
+        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false, SortGroups = [new("Front", globalOrder)] };
+    }
+
     private static void Rejected(Action action, string expected, string label)
     {
         try { action(); }

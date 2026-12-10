@@ -120,8 +120,14 @@ Implementation (#130, decided 2026-12-10):
   `DrawOrderEdits.cs` (Draw Stack edits, append rule), `Services/Compilation/DrawOrderLowering.cs` (runs first on the
   authored document: sortGroup → group index, sortOrder → dense rank, read by `RenderTargets.Resolve`),
   `Views/Graph/DrawStackView.cs`, MCP `libera_draw_order*`, tests `--draw-order`. Global Order is limited to
-  −128..127 (the narrowest engine priority, Godot render_priority); at most 16 groups per scope. Engines do not read
-  `group` / `order` / `sortGroups` yet.
+  −128..127 (the narrowest engine priority, Godot render_priority); at most 16 groups per scope.
+- Godot (2026-12-11): `Render/LiberaFxGodotDrawOrder.{h,cpp}` reads `group` / `order` / `sortGroups` (absent = 0);
+  CPU sprite / model / metaball and ribbon instances sit at the anchor with the draw basis and positions shifted into
+  it, GPU sprite / model / metaball / topology nodes sit at the anchor and their writers get effectToHost relative to it
+  (`Gpu/LiberaFxGodotGpuDrawOrder.cpp`); a non-zero Global Order sets render_priority on own materials and copies of
+  shared ones. The anchor of every scope, Spawnable instances included, is the effect owner (the nearest Node3D above
+  the player): instances have no position of their own in the runtime yet. Test: `draw_order_smoke` (fixtures
+  `--draw-order-fixtures`), Forward+, Mobile and Compatibility. Unreal and Unity do not read them yet.
 
 ## 4. Culling stays in the engine; Libera skips work for unseen draws (after RC)
 

@@ -112,11 +112,29 @@ AI clients read and edit the Draw Stack with `libera_draw_order`,
 `libera_draw_order_move` and `libera_draw_order_groups` (see the
 [MCP guide](mcp-guide.md)).
 
-## Current status
+## How engines apply it
 
-The editor stores the order and writes it into the package. The engine
-integrations do not apply it yet: until they do, engines sort an effect's
-translucent draws by their own rules (distance and material priority).
+The editor stores the order and writes it into the package. In the engine,
+every renderer of a scope that draws into the Framebuffer sorts from one
+point, the position of the effect's owner, with a tiny step (1 mm) per place
+in the Draw Stack:
+
+- Two effects sort by their owners' distance from the camera; inside one
+  effect the Draw Stack decides.
+- A Sort Group's Global Order becomes the engine's priority for translucent
+  draws, so it wins over distance.
+- Culling still uses each renderer's real bounds.
+
+Limits in this version:
+
+- A Spawnable instance has no position of its own yet, so its renderers sort
+  from the effect owner's position too.
+- Two effects at exactly the same distance from the camera can interleave
+  where they overlap.
+- Global Order 0 leaves a material's own priority as it is.
+- Opaque draws ignore the order.
+
+See [Engine differences](engine-differences.md) for what differs between engines.
 
 ## Next steps
 

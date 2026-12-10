@@ -23,6 +23,7 @@ title: エンジンごとの違い
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✗ | ✗ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | ✗ | ✗ | ✗ |
+| [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✗ | ✗ | ✓ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -35,11 +36,12 @@ title: エンジンごとの違い
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
-* **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置きます。
+* **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
 * **GPU パーティクルのコンストレイント（全エンジン）：** エンジン上での動作はまだ未検証です。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
 * **レンダーターゲット：** Unreal は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、ディストーション合成を実行します。Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトは、Unreal でも飛ばします（何も描かず、1 回ログに出します）。Godot と Unity はまだスロットへ描けません。Render Texture ターゲットの下のレンダラーはすべて何も描かず（パーティクルのシミュレーションは動きます）、スロットに未対応であることをパッケージごとに 1 回ログに出します。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
+* **描画順（Unreal・Unity）：** まだこの順番を使いません。エフェクトの半透明描画を自分のルール（距離とマテリアルの優先度）で並べます。Godot は Global Order をマテリアルの `render_priority` にします。Global Order が 0 以外のときはマテリアルのコピーで描くので、共有の Engine Material は変わりません。
 
 ## 同じ機能で、呼び方が違うもの
 

@@ -24,6 +24,7 @@ checked in all three engines.
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✗ | ✗ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
+| [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✗ | ✗ | ✓ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -54,7 +55,8 @@ checked in all three engines.
 * **Metaball surface space:** Unreal and Unity write the surface in world
   space with an identity object transform, so an Engine Material that reads
   object-space position or normal sees world space. Godot keeps it in effect
-  space under the draw transform.
+  space under the draw transform, moved so that its origin is the effect
+  owner's position (the draw order's sort point).
 * **GPU Metaball with an Engine Material, Godot:** the surface is built on the
   GPU and fetched by its own vertex shader, which an Engine Material does not
   have, so Godot draws the built-in surface and logs a warning. Procedural
@@ -72,6 +74,11 @@ checked in all three engines.
   Render Texture target (its particles still simulate), and the log says once
   per package that the slot is not supported yet. Framebuffer renderers draw
   as usual everywhere.
+* **Draw order, Unreal and Unity:** not applied yet. They sort an effect's
+  translucent draws by their own rules (distance and material priority).
+  Godot maps Global Order to the materials' `render_priority`; a non-zero
+  Global Order draws with a copy of the material, so a shared Engine Material
+  is not changed.
 
 ## Same feature, different call
 
