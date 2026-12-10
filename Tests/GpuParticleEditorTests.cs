@@ -62,7 +62,7 @@ internal static class GpuParticleEditorTests
         var timeNode = new GraphNodeSnapshot(Guid.NewGuid(), timeDef.Kind, "Time", 200, 300, timeDef.PortType, timeDef.PortCategory);
         var toVec2Def = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "ScalarToVector2");
         var toVec2 = new GraphNodeSnapshot(Guid.NewGuid(), toVec2Def.Kind, toVec2Def.Name, 400, 300, toVec2Def.PortType, toVec2Def.PortCategory);
-        scalarEdges.Add(new(timeNode.Id, scalarNodes[0].Id, "a", "value"));
+        scalarEdges.Add(new(timeNode.Id, scalarNodes[0].Id, "a"));
         scalarEdges.Add(new(scalarNodes[0].Id, scalarNodes[1].Id, "a", "value"));
         scalarEdges.Add(new(scalarNodes[1].Id, scalarNodes[2].Id, "a", "value"));
         scalarEdges.Add(new(scalarNodes[2].Id, scalarNodes[3].Id, "a", "value"));
