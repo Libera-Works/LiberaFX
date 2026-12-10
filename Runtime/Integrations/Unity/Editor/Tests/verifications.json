@@ -403,12 +403,13 @@
         "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",
         "LIBERAFX_UNITY_SCOPED_FIXTURE_DIR": "{fixtures}/adapter",
         "LIBERAFX_DEBUG_DRAW_FIXTURE": "{fixtures}/preview/text-preview.lfxp",
-        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw"
+        "LIBERAFX_MODEL_DRAW_FIXTURE_DIR": "{fixtures}/model-draw",
+        "LIBERAFX_MATERIAL_DRAW_FIXTURE_DIR": "{fixtures}/model-material"
       },
       "draws": true,
       "timeoutSeconds": 900,
       "quit": true,
-      "$comment": "Runs ResourceIdentity, AuthoredRuntime, PackageDebugger, ScopedForce, DebugDraw and both ModelDraw batches in one Editor. unverified: both ModelDraw batches share LIBERAFX_MODEL_DRAW_FIXTURE_DIR, so the material-animation step needs MaterialPulse.lfxp beside Cube.lfxp (regen writes them to model-draw and model-material)."
+      "$comment": "Runs ResourceIdentity, AuthoredRuntime, PackageDebugger, ScopedForce, DebugDraw and both ModelDraw batches in one Editor; the material-animation step reads MaterialPulse.lfxp from LIBERAFX_MATERIAL_DRAW_FIXTURE_DIR."
     },
     "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run": {
       "env": {},

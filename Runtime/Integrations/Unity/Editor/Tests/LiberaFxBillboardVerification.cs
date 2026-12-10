@@ -100,7 +100,10 @@ namespace LiberaFx.Unity.Editor
                         Require(Vector3.Distance(draw.LocalScale, Vector(pose.scale)) < 1e-4f,
                             "Rendered scale differs from the compiler fixture.");
                         Require(Vector3.Dot(draw.LocalRotation * Vector3.right, Vector(pose.forward)) > 0.99999f,
-                            "World LookAt forward was changed by Unity Euler ordering or a second billboard rotation.");
+                            "World LookAt forward was changed by Unity Euler ordering or a second billboard rotation: node " +
+                            pose.nodeId + " forward " + (draw.LocalRotation * Vector3.right).ToString("F4") + " expected " +
+                            Vector(pose.forward).ToString("F4") + ", up " + (draw.LocalRotation * Vector3.forward).ToString("F4") +
+                            " expected " + Vector(pose.up).ToString("F4") + ".");
                         Require(Vector3.Dot(draw.LocalRotation * Vector3.forward, Vector(pose.up)) > 0.99999f,
                             "Rendered Up/roll differs from the native world-matrix convention.");
                         if (pose.tree)

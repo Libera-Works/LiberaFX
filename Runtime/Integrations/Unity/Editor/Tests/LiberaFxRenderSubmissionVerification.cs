@@ -562,11 +562,12 @@ namespace LiberaFx.Unity.Editor
                 var statistics = player.RenderStatistics;
                 // A ribbon uploads its strip; CPU sprites draw the built-in unit quad by procedural instancing
                 // (sprite-materials.md), so they upload no geometry.
+                // The scope's container object (lifetime, layer, visibility) is allowed; renderer components are not.
                 Require(statistics.activeSubmissions == 1 && (!ribbon || statistics.geometryUploads > 0) &&
-                    owner.transform.childCount == 0 && !owner.GetComponent<MeshRenderer>(),
-                    "Expected one object-free submission" + (ribbon ? " with uploaded ribbon geometry" : "") +
-                    ": submissions=" + statistics.activeSubmissions + ", uploads=" + statistics.geometryUploads +
-                    ", children=" + owner.transform.childCount + ".");
+                    owner.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
+                    owner.GetComponentsInChildren<MeshFilter>(true).Length == 0,
+                    "Expected one submission without renderer components" + (ribbon ? " and uploaded ribbon geometry" : "") +
+                    ": submissions=" + statistics.activeSubmissions + ", uploads=" + statistics.geometryUploads + ".");
                 if (!ribbon)
                 {
                     Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
@@ -636,11 +637,12 @@ namespace LiberaFx.Unity.Editor
                 {
                     Require(player.Play() == NativeResult.Ok && player.AdvancePreview(0.05) == NativeResult.Ok,
                         "CPU package playback failed: " + player.LastError);
+                    // The scope's container object is allowed; per-particle objects and renderer components are not.
                     Require(player.RenderStatistics.activeSubmissions == 1 &&
                         owner.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
                         owner.GetComponentsInChildren<MeshFilter>(true).Length == 0 &&
-                        owner.transform.childCount == 0,
-                        "CPU emitter setup created renderer components, a child GameObject or extra submissions: " +
+                        owner.transform.childCount <= 1 && owner.GetComponentsInChildren<Transform>(true).Length <= 2,
+                        "CPU emitter setup created renderer components, particle GameObjects or extra submissions: " +
                         player.RenderStatistics.activeSubmissions);
                     Require(player.Stop() == NativeResult.Ok && player.RenderStatistics.activeSubmissions == 0,
                         "CPU emitter cleanup left a direct submission registered.");

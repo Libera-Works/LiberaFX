@@ -18,6 +18,12 @@ namespace LiberaFx.Unity.Editor
         {
             RequireIsolatedProject();
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_MODEL_DRAW_FIXTURE_DIR");
+            // A run of both batches in one Editor names the material fixture's own directory.
+            var materialDirectory = Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_DRAW_FIXTURE_DIR");
+            if (materialAnimation && !string.IsNullOrEmpty(materialDirectory))
+            {
+                directory = materialDirectory;
+            }
             Require(Path.IsPathRooted(directory ?? ""), "Supply the absolute compiler-produced model fixture directory.");
             var folder = materialAnimation ? "Assets/LiberaFxMaterialSample" : "Assets/LiberaFxModelDrawSample";
             var name = materialAnimation ? "MaterialPulse" : "Cube";
@@ -76,7 +82,9 @@ namespace LiberaFx.Unity.Editor
             Require(submission.material == material, "The selected material did not override the model default.");
             Require((draw.LocalScale - new Vector3(1, 1.5f, 0.75f)).sqrMagnitude < 0.00001f &&
                 Quaternion.Angle(draw.LocalRotation, Quaternion.Euler(15, 30, 0)) < 0.01f,
-                "Authored scale/rotation did not reach the engine model.");
+                "Authored scale/rotation did not reach the engine model: scale " + draw.LocalScale.ToString("F4") +
+                ", x " + (draw.LocalRotation * Vector3.right).ToString("F4") + ", y " + (draw.LocalRotation * Vector3.up).ToString("F4") +
+                ", z " + (draw.LocalRotation * Vector3.forward).ToString("F4") + ".");
             var cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
