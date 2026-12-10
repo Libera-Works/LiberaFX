@@ -175,6 +175,40 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "bounds_smoke": {
+      "files": [
+        {
+          "from": "bounds/bounds-cpu-fixed.lfxp",
+          "to": "bounds-cpu-fixed.lfxp"
+        },
+        {
+          "from": "bounds/bounds-cpu-auto.lfxp",
+          "to": "bounds-cpu-auto.lfxp"
+        },
+        {
+          "from": "bounds/bounds-cpu-system.txt",
+          "to": "bounds-cpu-system.txt"
+        },
+        {
+          "from": "bounds/bounds-direct-fixed.lfxp",
+          "to": "bounds-direct-fixed.lfxp"
+        },
+        {
+          "from": "bounds/bounds-gpu-fixed.lfxp",
+          "to": "bounds-gpu-fixed.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#133 bounds per renderer (docs/design/bounds.md): Fixed boxes (CPU, Direct Draw, GPU) as instance AABBs in the owner's space, Auto padding around the CPU particles."
+    },
     "draw_order_smoke": {
       "files": [
         {

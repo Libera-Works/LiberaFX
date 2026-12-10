@@ -318,6 +318,13 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     arrays[godot::Mesh::ARRAY_COLOR] = colors;
     arrays[godot::Mesh::ARRAY_INDEX] = indices;
     renderable.metaballMesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
+    // bounds.md: the package box (Fixed) or the surface's own box grown by the padding (Auto), in the instance space.
+    auto box = renderable.metaballMesh->get_aabb();
+    if (renderable.bounds.present)
+    {
+        if (!bounds::resolve(renderable.bounds, owner_, placement.instance, box, box)) return Result::NonFinite;
+        renderable.metaballMesh->set_custom_aabb(box);
+    }
     return Result::Ok;
 }
 

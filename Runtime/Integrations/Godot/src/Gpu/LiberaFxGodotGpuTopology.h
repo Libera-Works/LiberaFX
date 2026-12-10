@@ -6,6 +6,7 @@
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
 #pragma once
 
+#include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbRibbonUv.h"
@@ -57,6 +58,7 @@ struct GpuTopologyDraw {
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
     bool hasDrawRows = false;
     draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
+    bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
     auto custom() const -> bool { return rule == 7; }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }

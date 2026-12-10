@@ -87,6 +87,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
             return Result::InvalidArgument;
         }
         out.ribbon->setSort(draw.sort);
+        out.ribbon->setBounds(draw.bounds);
         for (const auto& parameter : draw.parameters)
         {
             if (parameter.texture.is_valid())
@@ -106,6 +107,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
     std::uint64_t instance) -> Result
 {
+    out.bounds = draw.bounds; // bounds.md: resolved by updateCpuBounds / updateCpuMetaball
     if (draw.metaball) return makeCpuMetaballRenderable(parent, draw, out, container, instance);
     if (draw.model) return makeCpuModelRenderable(parent, draw, out, container, instance);
     auto quad = godot::Ref<godot::QuadMesh>{};

@@ -2,6 +2,7 @@
 
 #include "liberafx/host/LbRibbonAdapter.h"
 #include "LiberaFxGodotRenderServer.h"
+#include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -45,15 +46,21 @@ public:
     // sort anchor its next update draws from (geometry is placed relative to it).
     void setSort(const draw_order::Key& key);
     void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
+    // Bounds (bounds.md): the package box (once) and the scope owner's frame its next update resolves it in.
+    void setBounds(const bounds::Box& box) { box_ = box; }
+    void setBoundsOwner(const bounds::Owner& owner) { owner_ = owner; }
     auto hasAllocatedInstance() const -> bool { return instance_.isValid(); }
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
     // Vertices of the last generated geometry (0 while hidden).
     auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
     // Local bounds of the last generated geometry (meaningful while vertexCount() > 0).
+    // The custom AABB Godot culls with (bounds.md) and the instance transform it is in.
+    auto cullBounds() const -> godot::AABB { return mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{}; }
+    auto placement() const -> godot::Transform3D { return placed_; }
     auto bounds() const -> godot::AABB
     {
-        const auto box = mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{};
-        return godot::AABB(box.position - sortShift_, box.size); // in the scope's space, as generated
+        // As generated (before the package bounds), in the scope's space.
+        return godot::AABB(measured_.position - sortShift_, measured_.size);
     }
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
@@ -87,6 +94,9 @@ private:
     std::uint64_t surfaceUpdates_ = 0;
     godot::Vector3 sortAnchor_;
     godot::Vector3 sortShift_;
+    bounds::Box box_;
+    bounds::Owner owner_;
+    godot::AABB measured_;
     godot::Transform3D placed_;
     bool hasPlaced_ = false;
 };

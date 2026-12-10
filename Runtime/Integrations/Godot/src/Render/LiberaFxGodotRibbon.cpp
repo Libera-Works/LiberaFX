@@ -804,7 +804,14 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     } else if (!initializeSurface(error)) {
         return false;
     }
-    mesh_->set_custom_aabb(godot::AABB(minimum, maximum - minimum));
+    measured_ = godot::AABB(minimum, maximum - minimum);
+    // bounds.md: Fixed = the package box, Auto = the strip's box grown by the padding, in the instance's space.
+    auto box = measured_;
+    if (!bounds::resolve(box_, owner_, placed_, measured_, box)) {
+        error = "Ribbon bounds cannot be expressed in its instance space.";
+        return false;
+    }
+    mesh_->set_custom_aabb(box);
     hasGeometry_ = true;
     ++surfaceUpdates_;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());

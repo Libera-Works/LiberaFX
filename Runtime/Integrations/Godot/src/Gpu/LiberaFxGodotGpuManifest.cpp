@@ -421,6 +421,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "Invalid GPU renderer target");
     }
     emitter.sort = draw_order::read(renderer, {}); // Global Order resolved by readEmitters (sort-order.md)
+    emitter.bounds = bounds::read(renderer); // bounds.md
     const auto material = text(renderer, "material");
     const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
     // A sprite quad draws with the built-in default sprite material, a procedural or an engine material.
@@ -541,6 +542,7 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         if (skip) continue; // Under a Render Texture target: not built or drawn in Godot yet.
         auto draw = GpuTopologyDraw{};
         draw.sort = draw_order::read(entry, {}); // Global Order resolved by readEmitters (sort-order.md)
+        draw.bounds = bounds::read(entry); // bounds.md
         const auto rule = text(entry, "rule");
         const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};
         auto known = false;

@@ -74,7 +74,7 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
         if (inTree && (!renderable.boundsValid ||
             renderable.boundsBasis != transform.basis))
         {
-            renderable.boundsValid = updateCpuBounds(renderable, transform.basis);
+            renderable.boundsValid = updateCpuBounds(renderable, transform);
         }
         updateInstance(renderable.instance, scope, godot::Transform3D{},
             enabled && renderable.boundsValid, exiting);
@@ -85,6 +85,42 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
         if (!exiting && renderable.hasPlaced && renderable.mirrorInstance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), transform * kMirror);
     }
+}
+
+auto PackageRenderRenderer::drawBoundsStats() const -> godot::Array
+{
+    auto out = godot::Array{};
+    auto* server = godot::RenderingServer::get_singleton();
+    const auto add = [&out](const char* kind, const godot::AABB& aabb, const godot::Transform3D& transform) {
+        auto entry = godot::Dictionary{};
+        entry["kind"] = kind;
+        entry["aabb"] = aabb;
+        entry["transform"] = transform;
+        out.push_back(entry);
+    };
+    const auto addCpu = [&](const std::vector<CpuParticleRenderInstance>& renderables) {
+        for (const auto& renderable : renderables)
+        {
+            if (!renderable.hasPlaced) continue;
+            if (renderable.metaballMesh.is_valid())
+                add("metaball", renderable.metaballMesh->get_custom_aabb(), renderable.placed);
+            else if (server && renderable.multiMesh.isValid() && renderable.activeCount > 0)
+                add("cpu", server->multimesh_get_custom_aabb(renderable.multiMesh.get()), renderable.placed);
+        }
+    };
+    const auto addRibbons = [&](const std::vector<RenderInstance>& renderables) {
+        for (const auto& renderable : renderables)
+            if (renderable.ribbon && renderable.ribbon->vertexCount() > 0)
+                add("ribbon", renderable.ribbon->cullBounds(), renderable.ribbon->placement());
+    };
+    addCpu(rootCpuRenderables_);
+    addRibbons(rootRenderables_);
+    for (const auto& child : children_)
+    {
+        addCpu(child.cpuRenderables);
+        addRibbons(child.renderables);
+    }
+    return out;
 }
 
 void PackageRenderRenderer::synchronizePresentation(bool exiting)
@@ -108,6 +144,7 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
         }
         // The sort anchor (sort-order.md); draws move to it at their next update.
         sortAnchor_ = spatialOwner ? spatialOwner->get_global_transform().origin : godot::Vector3{};
+        owner_ = bounds::ownerOf(spatialOwner, coordinates_);
         // The root scope is top level: host world under the coordinate frame, never the owner's transform.
         if (root_->get_global_transform() != coordinateFrame_) {
             root_->set_global_transform(coordinateFrame_);

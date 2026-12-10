@@ -97,6 +97,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     const auto converted = effectToHost(coordinates, {}, frame);
     if (converted != Result::Ok) return converted;
     coordinateFrame_ = frame;
+    coordinates_ = coordinates;
     auto anyChildDraws = std::any_of(templates_.begin(), templates_.end(),
         [](const auto& item) { return !item.draws.empty() || !item.cpuParticles.empty(); });
     if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasDraws() &&
@@ -160,6 +161,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     }
     // Draw order (sort-order.md): every draw of this update sorts from the owner's position.
     if (root_) sortAnchor_ = draw_order::anchorOf(root_->get_parent());
+    owner_ = bounds::ownerOf(root_ ? root_->get_parent() : nullptr, coordinates_); // bounds.md: the box's space
     auto result = procedural_->update(host, effectTime);
     if (result != Result::Ok)
     {
@@ -327,6 +329,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
     stats["cpu_metaballs"] = metaballStats();
+    stats["draw_bounds"] = drawBoundsStats();
     stats["allocated_render_server_instances"] = static_cast<std::int64_t>(allocatedInstances);
     stats["allocated_draw_instances"] = static_cast<std::int64_t>(allocatedDrawInstances);
     stats["allocated_ribbon_instances"] = static_cast<std::int64_t>(allocatedRibbonInstances);

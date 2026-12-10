@@ -859,15 +859,16 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 #### Renderer Bounds (`bounds`)
 
-Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors.
+Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: nothing
-- Files: `Models/Graph/RendererBounds.cs`, `Models/Graph/RendererParameters.cs`, `Assets/Translations/Bounds.*.json`, `Tests/BoundsTests.cs`
+- Files: `Models/Graph/RendererBounds.cs`, `Models/Graph/RendererParameters.cs`, `Assets/Translations/Bounds.*.json`, `Tests/BoundsTests.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*`, `Runtime/Integrations/Godot/Tests/bounds_smoke.gd`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--bounds` (smoke) |
+| Godot | `bounds_smoke` |
 
 ### Preview, live sessions and debugging
 

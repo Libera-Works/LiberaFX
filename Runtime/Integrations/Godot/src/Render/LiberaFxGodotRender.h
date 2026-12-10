@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaFxGodotGpu.h"
@@ -92,6 +93,7 @@ private:
         std::string assetIdentity;
         bool ribbon = false;
         draw_order::Key sort; // A Ribbon Draw's place in the Draw Stack (sort-order.md).
+        bounds::Box bounds; // A Ribbon Draw's package bounds (bounds.md).
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
@@ -117,6 +119,7 @@ private:
         std::array<std::uint8_t, 16> nodeId{};
         std::string nodeName;
         draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
+        bounds::Box bounds; // Its package bounds (bounds.md).
         double drawScale = 1;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
@@ -169,6 +172,7 @@ private:
         godot::Vector3 sortShift;
         bool hasPlaced = false;
         bool boundsValid = false;
+        bounds::Box bounds; // The draw's package bounds (bounds.md), resolved into the instance space.
         // One evaluator per instance (evaluators are not reentrant) and its reused buffers.
         std::shared_ptr<RenderGraphEvaluator> renderEvaluator;
         std::vector<RenderParticle> renderParticles;
@@ -266,6 +270,9 @@ private:
                            CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     // renderStats' "cpu_metaballs": one entry per CPU metaball surface of the root and child scopes.
     auto metaballStats() const -> godot::Array;
+    // renderStats' "draw_bounds" (bounds.md): per CPU batch, metaball and ribbon of every scope, the custom AABB
+    // Godot culls with ("aabb", in the instance's space) and the instance transform ("transform").
+    auto drawBoundsStats() const -> godot::Array;
     // The multimesh and its instance for a CPU batch of the given mesh (colors off, custom data on).
     auto makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh, CpuParticleRenderInstance& out) -> Result;
 public:
@@ -285,8 +292,8 @@ private:
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
     static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
-    static auto updateCpuBounds(CpuParticleRenderInstance& renderable,
-                                const godot::Basis& basis) -> bool;
+    // The custom AABB of each MultiMesh of the batch (bounds.md): measured, or the package box, at `instance`.
+    auto updateCpuBounds(CpuParticleRenderInstance& renderable, const godot::Transform3D& instance) const -> bool;
     static void updateInstance(const OwnedRenderingRid& instance, godot::Node3D& scope,
                               const godot::Transform3D& localTransform, bool visible = true,
                               bool exiting = false);
@@ -325,6 +332,9 @@ private:
     bool ownerVisible_ = true;
     // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
     godot::Vector3 sortAnchor_;
+    // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
+    CoordinateBasis coordinates_ = CoordinateBasis::godot();
+    bounds::Owner owner_;
     std::uint64_t cpuBufferUploads_ = 0;
     std::uint64_t cpuActiveRecords_ = 0;
     std::uint64_t cpuRecordsTransferred_ = 0;

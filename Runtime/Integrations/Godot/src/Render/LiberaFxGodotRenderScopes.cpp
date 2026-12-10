@@ -134,7 +134,11 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     }
                 }
             }
-            if (renderable.ribbon) renderable.ribbon->setSortAnchor(sortAnchor_);
+            if (renderable.ribbon)
+            {
+                renderable.ribbon->setSortAnchor(sortAnchor_);
+                renderable.ribbon->setBoundsOwner(owner_);
+            }
             if (!scopeNode || !renderable.ribbon ||
                 !renderable.ribbon->update(*scopeNode, host,
                     child ? child->containerId.data() : nullptr,

@@ -45,17 +45,21 @@ using render_detail::readString;
 using render_detail::sameId;
 using render_detail::toReal;
 auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderable,
-    const godot::Basis& basis) -> bool
+    const godot::Transform3D& instance) const -> bool
 {
+    const auto& basis = instance.basis;
     const auto determinant = basis.determinant();
     if (!std::isfinite(determinant) || determinant == 0) {
         return false;
     }
-    // Each MultiMesh's bounds in its own instance space (the mirrored one's members are mirrored too).
-    const auto fit = [&renderable](const godot::PackedFloat32Array& buffer, std::uint32_t count, const OwnedRenderingRid& multiMesh) {
-    auto bounds = godot::AABB{};
+    // Each MultiMesh's bounds in its own instance space (the mirrored one's members are mirrored too), then the
+    // package box (bounds.md): Fixed replaces the measured box, Auto pads it.
+    const auto fit = [&renderable, this](const godot::PackedFloat32Array& buffer, std::uint32_t count,
+        const OwnedRenderingRid& multiMesh, const godot::Transform3D& space) {
+    auto measured = godot::AABB{};
+    const auto measure = !renderable.bounds.present || !renderable.bounds.fixed;
     const auto* values = buffer.ptr();
-    for (auto index = std::uint32_t{}; index < count; ++index) {
+    for (auto index = std::uint32_t{}; measure && index < count; ++index) {
         const auto* data = values + static_cast<std::size_t>(index) * renderable.instanceStride;
         const auto center = godot::Vector3(data[3], data[7], data[11]);
         // The quad spans +-0.5 along its X and Y columns, all in the instance's local space.
@@ -72,19 +76,20 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
         }
         const auto padding = godot::Vector3(radius, radius, radius);
         const auto particleBounds = godot::AABB(center - padding, padding * 2);
-        bounds = index == 0 ? particleBounds : bounds.merge(particleBounds);
+        measured = index == 0 ? particleBounds : measured.merge(particleBounds);
     }
     if (count > 0) {
         auto* server = godot::RenderingServer::get_singleton();
-        if (!server) {
+        if (!server || !bounds::resolve(renderable.bounds, owner_, space, measured, measured)) {
             return false;
         }
-        server->multimesh_set_custom_aabb(multiMesh.get(), bounds);
+        server->multimesh_set_custom_aabb(multiMesh.get(), measured);
     }
     return true;
     };
-    if (!fit(renderable.buffer, renderable.activeCount, renderable.multiMesh) ||
-        (renderable.mirrorMultiMesh.isValid() && !fit(renderable.mirrorBuffer, renderable.mirrorCount, renderable.mirrorMultiMesh)))
+    if (!fit(renderable.buffer, renderable.activeCount, renderable.multiMesh, instance) ||
+        (renderable.mirrorMultiMesh.isValid() &&
+            !fit(renderable.mirrorBuffer, renderable.mirrorCount, renderable.mirrorMultiMesh, instance * kMirror)))
     {
         return false;
     }
@@ -529,7 +534,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraLayout.width));
             }
         }
-        renderable.boundsValid = updateCpuBounds(renderable, basis);
+        renderable.boundsValid = updateCpuBounds(renderable, renderable.placed);
         if (!renderable.boundsValid) {
             return Result::NonFinite;
         }

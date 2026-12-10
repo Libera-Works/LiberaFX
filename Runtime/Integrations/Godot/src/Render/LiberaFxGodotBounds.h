@@ -1,0 +1,44 @@
+#pragma once
+
+#include "liberafx/LbCoordinateBasis.h"
+
+#include <godot_cpp/variant/aabb.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/transform3d.hpp>
+
+#include <array>
+
+namespace godot {
+class Node;
+}
+
+namespace liberafx::godot_adapter::bounds {
+
+// Bounds per renderer (docs/design/bounds.md, #133): a renderer entry's "bounds", next to its "target".
+// Godot keeps the true box (its sort uses the instance origin and sorting offset, not the AABB, sort-order.md §2):
+// the box is the instance's custom AABB in the instance's own space (the draw basis at the sort anchor).
+struct Box final {
+    bool present = false; // absent or malformed: the engine's own bounds (older packages)
+    bool fixed = false;
+    double padding = 0; // metres on every side
+    std::array<double, 3> center{}; // Fixed: centre and half size, metres, in the scope owner's effect space
+    std::array<double, 3> extent{};
+};
+
+// The scope owner's frame: its host transform (the nearest Node3D at or above the effect, the sort anchor's node)
+// and the coordinate basis that maps effect metres into it.
+struct Owner final {
+    godot::Transform3D transform;
+    CoordinateBasis coordinates = CoordinateBasis::godot();
+};
+
+auto read(const godot::Dictionary& renderer) -> Box;
+auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner;
+
+// The box to give an instance whose transform is `instance`: Fixed = centre +- half size in the owner's space,
+// re-expressed in the instance's space and grown by the padding; Auto = measured (in the instance's space) grown by
+// the padding; absent = measured. False (and out unchanged) when the box cannot be expressed (singular transforms).
+auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& instance, const godot::AABB& measured,
+    godot::AABB& out) -> bool;
+
+} // namespace liberafx::godot_adapter::bounds

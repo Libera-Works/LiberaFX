@@ -2179,16 +2179,19 @@
       "id": "bounds",
       "title": "Renderer Bounds",
       "group": "render",
-      "summary": "Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors.",
+      "summary": "Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot culling each draw with it (instance custom AABBs in the instance space at the sort anchor).",
       "paths": [
         "Models/Graph/RendererBounds.cs",
         "Models/Graph/RendererParameters.cs",
         "Assets/Translations/Bounds.*.json",
-        "Tests/BoundsTests.cs"
+        "Tests/BoundsTests.cs",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*",
+        "Runtime/Integrations/Godot/Tests/bounds_smoke.gd"
       ],
       "dependsOn": ["render-targets", "draw-order"],
       "tests": {
-        "dotnet": ["--bounds"]
+        "dotnet": ["--bounds"],
+        "godot": ["bounds_smoke"]
       },
       "smoke": {
         "dotnet": ["--bounds"]

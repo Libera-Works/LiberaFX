@@ -69,6 +69,8 @@ struct EmitterConfig {
     bool drawSkipped = false;
     // Its place in the Draw Stack under the Framebuffer (sort-order.md; LiberaFxGodotGpuDrawOrder.cpp).
     draw_order::Key sort;
+    // Its package box (bounds.md): Fixed for every GPU renderer; absent in older packages (gpuDrawBounds).
+    bounds::Box bounds;
     // A sprite quad's renderer binding (material, materials, textures, inputs), its frame blending and
     // its resolved material: the default or Engine Material (null for a procedural one).
     godot::Dictionary spritePayload;
@@ -375,11 +377,13 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
 
 // Draw order (sort-order.md, LiberaFxGodotGpuDrawOrder.cpp): once per frame before presentation, each emitter's
 // sort anchor (the owner's position), its nodes moved there with their sort offsets, and Global Order on materials.
-void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root);
+// Each draw node's custom AABB is its package box (bounds.md) in the scope owner's space, converted with coordinates.
+void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates);
 // effectToHost relative to the sort anchor: the rows the instance, metaball and topology writers place geometry with.
 auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;
 // The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
-// and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene.
+// and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene, until the package
+// box replaces them (placeSortedDraws; culling then uses that box).
 auto gpuDrawBounds() -> godot::AABB;
 // A renderer under a Render Texture target (render_targets::skips) is not drawn in Godot yet: its particles
 // still simulate, but the scene node stays hidden. R3 replaces this with drawing into the slot's texture.

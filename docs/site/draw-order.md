@@ -158,8 +158,8 @@ instance; the same point the draw order sorts at), not the Draw Matrix's: a
 renderer whose Draw Matrix moves it far from the owner needs a larger box, or
 Auto. A negative padding, a half size of 0 or less, or Auto on a GPU renderer
 fails to compile and names the renderer. The package gives each renderer its
-`bounds` next to its `target`. Engines do not apply bounds yet; until they do,
-they compute bounds on their own.
+`bounds` next to its `target`. An engine that does not apply bounds yet
+([Engine differences](engine-differences.md)) computes them on its own.
 
 ## Next steps
 

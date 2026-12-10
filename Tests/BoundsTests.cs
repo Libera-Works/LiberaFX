@@ -28,6 +28,43 @@ public static class BoundsTests
         Console.WriteLine("Bounds: parameters per CPU/GPU renderer, package bounds per renderer kind, validation and Inspector enablement passed.");
     }
 
+    /// <summary>
+    /// Engine fixtures (CommentImageSmokeTests --bounds-fixtures dir): bounds-cpu-fixed.lfxp (the default CPU particle
+    /// with the Fixed box centre (1, 2, 3), half size (2, 2, 4), padding 0.25), bounds-cpu-auto.lfxp (Auto, 2 m
+    /// padding; bounds-cpu-system.txt names its CPU system), bounds-direct-fixed.lfxp (a Direct Draw at (1, 2, 3) with
+    /// the same Fixed box: the box stays in the owner's space, not the Draw Matrix's) and bounds-gpu-fixed.lfxp (the
+    /// default GPU particle, same Fixed box).
+    /// No materials: the default sprite draws each.
+    /// </summary>
+    public static void WriteFixtures(string directory)
+    {
+        RenderTargets.ResetCurrent();
+        Directory.CreateDirectory(directory);
+        void Write(string file, GraphSnapshot graph, string expected)
+        {
+            var package = SpawnableGroupPackage.Compile(graph);
+            var text = System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration) +
+                System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms ?? []);
+            Require(text.Contains("\"bounds\":" + expected, StringComparison.Ordinal), $"{file} carries bounds {expected}.");
+            File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+        }
+        // The samples without their ring material (its edge removed with it).
+        static GraphSnapshot Bare(GraphSnapshot graph, string materialName) => graph with
+        {
+            Nodes = graph.Nodes.Where(node => node.Name != materialName).ToArray(),
+            Connections = graph.Connections.Where(edge => graph.Nodes.Any(node =>
+                node.Id == edge.SourceNodeId && node.Name != materialName)).ToArray()
+        };
+        var ring = RenderTargetTests.RingMaterial().Name;
+        var cpu = RenderTargetTests.CpuSample(out var system, null, material: false);
+        Write("bounds-cpu-fixed.lfxp", WithBounds(cpu, FixedBox), FixedBoxJson);
+        Write("bounds-cpu-auto.lfxp", WithBounds(cpu, (RendererBounds.PaddingParameterId, "float", 2.0)), """{"mode":"auto","padding":2}""");
+        // The CPU system's node id, to read its particles back (bounds-cpu-auto.lfxp).
+        File.WriteAllText(Path.Combine(directory, "bounds-cpu-system.txt"), system.Id.ToString("D"));
+        Write("bounds-direct-fixed.lfxp", WithBounds(Bare(RenderTargetTests.DirectSample(out _, null), ring), FixedBox), FixedBoxJson);
+        Write("bounds-gpu-fixed.lfxp", WithBounds(Bare(RenderTargetTests.GpuSample(out _, null), ring), FixedBox), FixedBoxJson);
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

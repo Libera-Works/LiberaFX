@@ -24,6 +24,7 @@ title: エンジンごとの違い
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✗ | ✗ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | ✗ | ✗ | ✗ |
 | [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✗ | ✗ | ✓ |
+| [バウンズ](draw-order.md#bounds)：各レンダラーが自動か固定ボックスの箱でカリング | ✗ | ✗ | ✓ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 

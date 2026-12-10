@@ -9,7 +9,17 @@ definitions — every renderer card `gpuParticle` — offer Fixed only), `bounds
 renderer entry (CPU particle and Direct Draw entries, Ribbon draws, GPU renderer bindings, GPU topology draws), docs
 `draw-order.md#bounds`, tests `--bounds`. A Ribbon Draw (CPU, GPU and Direct cards) defaults to Auto; drawing GPU
 particles it must be Fixed (compile error otherwise); one added to a GPU particle in the editor starts Fixed with no
-padding. The engines read nothing yet (§2, §3).
+padding.
+
+Godot (2026-12-11): `Render/LiberaFxGodotBounds.{h,cpp}` reads `bounds` (absent or malformed = the engine's own box)
+and resolves it into the instance's space (the draw basis at the sort anchor): Fixed = the 8 corners of centre ±
+half size, converted with the coordinate basis and placed by the owner Node3D's global transform; Auto = the measured
+box; both grown by the padding along the instance axes. CPU sprites, models and Direct Draw (MultiMesh custom AABB,
+mirrored batches too), CPU metaballs and ribbons (mesh custom AABB; `RibbonRenderer::bounds()` keeps the measured box)
+and GPU sprite / model / metaball renderers and GPU topology draws (MultiMesh custom AABB, set in
+`placeSortedDraws`; culling is no longer ignored once the package box replaces `gpuDrawBounds`). Render stats list
+`draw_bounds`; `bounds_smoke` checks Fixed boxes (CPU, Direct, GPU) and Auto padding. Unreal and Unity read nothing
+yet (§2, §3).
 
 Engines cull and sort with a draw's bounds. Today every engine glue computes them on its own (Unreal CalcBounds, Unity
 `RenderParams.worldBounds`, Godot custom AABB) and the package says nothing. The author needs one place to say "this

@@ -462,7 +462,7 @@ and refreshes the graph context before the next shared message.
   offer Fixed only; a Ribbon Draw of GPU particles must be Fixed. Invalid
   bounds fail to compile naming the renderer. Package: `bounds`
   `{mode:"auto",padding}` or `{mode:"fixed",padding,center,extent}` next to
-  `target`. Engines do not apply it yet. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  `target`. Godot applies it; Unreal and Unity do not yet. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;

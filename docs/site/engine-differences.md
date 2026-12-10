@@ -25,6 +25,7 @@ checked in all three engines.
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✗ | ✗ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✗ | ✗ | ✓ |
+| [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✗ | ✗ | ✓ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 

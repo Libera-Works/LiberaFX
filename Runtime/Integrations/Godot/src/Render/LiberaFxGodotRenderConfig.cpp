@@ -237,7 +237,11 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
 
         auto draw = Draw{};
         draw.ribbon = kind == "ribbon";
-        if (draw.ribbon) draw.sort = draw_order::read(node, sortGroups);
+        if (draw.ribbon)
+        {
+            draw.sort = draw_order::read(node, sortGroups);
+            draw.bounds = bounds::read(node); // bounds.md
+        }
         if (!parseId(idText, draw.nodeId)) {
             return Result::InvalidBinary;
         }
@@ -723,6 +727,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 if (result != Result::Ok) return result;
                 draw.metaball = true;
                 draw.sort = draw_order::read(item, sortGroups);
+                draw.bounds = bounds::read(item);
                 if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                     return Result::InvalidBinary;
                 particleDraws.push_back(std::move(draw));
@@ -734,6 +739,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 if (result != Result::Ok) return result;
                 draw.model = true;
                 draw.sort = draw_order::read(item, sortGroups);
+                draw.bounds = bounds::read(item);
                 if (draw.proceduralModel.empty())
                 {
                     if (nextModel >= modelDraws.size()) return Result::InvalidBinary;
@@ -748,6 +754,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             const auto result = readCpuSprite(item, textureBindings, materialBindings, draw);
             if (result != Result::Ok) return result;
             draw.sort = draw_order::read(item, sortGroups);
+            draw.bounds = bounds::read(item);
             if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                 return Result::InvalidBinary;
             particleDraws.push_back(std::move(draw));
