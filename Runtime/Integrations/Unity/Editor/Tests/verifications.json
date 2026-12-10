@@ -388,6 +388,8 @@
       "quit": true
     },
     "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance": {
+      "freshProject": true,
+      "$comment": "Leaves Assets/LiberaFxSourcePlayModeAcceptance behind after Play Mode and refuses to run where it exists, so every run needs its own project copy.",
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",
         "LIBERAFX_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalRender.lfxp"
