@@ -197,6 +197,7 @@ namespace LiberaFx.Unity
         private static readonly Matrix4x4[] instanceMatrices = new Matrix4x4[MaxInstances];
         private static readonly int[] instanceIndices = new int[MaxInstances];
         private static bool[] visited = Array.Empty<bool>();
+        private static readonly Plane[] frustum = new Plane[6];
         private static bool callbacksRegistered;
         private static bool scriptableRenderPipeline;
         private static RenderPipelineAsset activePipeline;
@@ -225,6 +226,8 @@ namespace LiberaFx.Unity
         internal int? drawOrder;
         internal ulong stableId { get; private set; }
         internal bool enabled;
+        // #135: a camera's frustum held CullBounds since the renderer last asked (TakeSeen).
+        internal bool seen;
         internal Bounds worldBounds;
         internal Transform owner;
         internal bool useMeshRendererLighting;
@@ -413,11 +416,14 @@ namespace LiberaFx.Unity
                 return;
             }
             EnsureCallbacks();
+            GeometryUtility.CalculateFrustumPlanes(camera, frustum);
             foreach (var submission in submissions)
             {
                 if (submission.slotDraw == null && submission.enabled && submission.mesh && submission.material &&
                     IsVisibleTo(submission, camera))
                 {
+                    // #135: what Unity's culling will test with the same box.
+                    if (!submission.seen && GeometryUtility.TestPlanesAABB(frustum, submission.CullBounds)) submission.seen = true;
                     ordered.Add(new LiberaFxRenderOrdering.Entry(submission, camera));
                 }
             }

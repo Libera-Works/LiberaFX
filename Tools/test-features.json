@@ -2197,6 +2197,55 @@
       }
     },
     {
+      "id": "visibility-skip",
+      "title": "Visibility Skip",
+      "group": "render",
+      "summary": "#135: engines report per renderer card whether it was drawn last frame; the Core tracker (grace 2 frames, refresh 1 in 8) skips the card's render data build and upload while the simulation runs. Unreal last render time, Godot and Unity frustum tests of the culling box; per-engine switch and per-card state (drawn, unseen, skipped (not visible)).",
+      "paths": [
+        "Runtime/include/liberafx/LbDrawVisibility.h",
+        "Runtime/include/liberafx/LbInteropDrawVisibility.h",
+        "Runtime/Core/LbDrawVisibility.cpp",
+        "Runtime/Core/LbInteropDrawVisibility.cpp",
+        "Runtime/tests/DrawVisibilityTests.cpp",
+        "Tests/VisibilitySkipTests.cs",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawVisibility.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp",
+        "Runtime/Integrations/Godot/Tests/visibility_skip_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawVisibility.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Visibility.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaVisibilitySkipVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderVisibility.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaVisibilitySkipTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawVisibility.cpp",
+        "docs/design/visibility-skip.md"
+      ],
+      "dependsOn": [
+        "draw-order"
+      ],
+      "tests": {
+        "dotnet": [
+          "--visibility-skip"
+        ],
+        "ctest": [
+          "liberafx_draw_visibility_tests"
+        ],
+        "godot": [
+          "visibility_skip_smoke"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run"
+        ],
+        "unreal": [
+          "Libera.Runtime.VisibilitySkip"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--visibility-skip"
+        ]
+      }
+    },
+    {
       "id": "bounds",
       "title": "Renderer Bounds",
       "group": "render",

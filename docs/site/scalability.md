@@ -98,3 +98,23 @@ maxCpuParticles = 8000
 ### When something does not fit
 
 Particle spawns beyond a system's capacity, and particle events or signals beyond their queues, are **dropped and counted**. The effect keeps running. Each engine logs one warning per effect and kind the first time it happens; see [SDK and runtime reference](engine-integration.md) for the drop-counter APIs.
+
+## Draws nobody sees {#unseen-draws}
+
+Libera leaves culling to the engine, which knows every camera, split-screen view and occluder. In return, each engine
+tells Libera whether a renderer card was drawn, and Libera stops preparing what nobody sees:
+
+- A card that was not drawn for **2 frames in a row** is **skipped**: its Render Graph is not evaluated for drawing
+  and no instances are written or uploaded. One unseen frame (a camera cut) never skips.
+- The **simulation keeps running**: particles spawn, move, die and send events as usual, so the effect is in the right
+  state when it is seen again. Slowing the simulation is up to the quality tier and Scalability, not visibility.
+- When the card is seen again it is built in that same frame. The first frame back can show the card as it was last
+  built (up to 8 frames old); from the next frame it is current.
+- While skipped, the card is still built **once every 8 frames**, so its bounds follow the particles and the engine can
+  tell when they move into view.
+- Skipped: CPU and GPU particle Sprite, Model and Metaball cards and Direct Draw Sprite and Model cards. Always built:
+  ribbons, Render Texture slot draws, Fluid surfaces and debug draws. A GPU card is only skipped when it has a **Fixed**
+  bounds box; without one it covers the world and is always in view.
+
+Each engine has a switch to turn this off while debugging, and lists every card's state (`drawn`, `unseen`,
+`skipped (not visible)`); see [SDK and runtime reference](engine-integration.md#unseen-draws).

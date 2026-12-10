@@ -3,6 +3,7 @@
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuRenderTargets.h"
+#include "LiberaFxGodotDrawVisibility.h"
 
 namespace liberafx::godot_adapter {
 
@@ -56,6 +57,10 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::uint32_t activeCapacity = 0;
     std::uint64_t rootId = 0;
     bool stopping = false;
+    // #135: per-emitter visibility skip (LiberaFxGodotGpuVisibility.cpp), decided on the main thread before present.
+    visibility::Tracker visibility;
+    bool skipUnseen = true;
+    void decideVisibility(godot::Node3D* root);
 
     struct RecordedConsumerLease final {
         std::shared_ptr<const Emitter> owner;

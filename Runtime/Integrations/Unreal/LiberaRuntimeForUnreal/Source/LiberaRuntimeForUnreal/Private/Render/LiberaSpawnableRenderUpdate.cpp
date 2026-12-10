@@ -19,6 +19,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         return false;
     }
     PendingGpuDispatches.Reset();
+    BeginVisibilityFrame();
     auto qualitySnapshot = liberafx::HostQualitySnapshot{};
     const auto qualityTier = ReadLiberaQualitySnapshot(GFrameCounter, qualitySnapshot) == liberafx::Result::Ok &&
             qualitySnapshot.availability == liberafx::HostQualityAvailability::Known
@@ -286,6 +287,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(TEXT("CPU particle count exceeds the native system capacity limit."));
             }
             auto& batch = instance->CpuDraws[systemIndex];
+            // #135: the simulation ran; skip this card's render data when the engine has not drawn it for 2 frames.
+            // Slot draws, and cards without a primitive yet, count as seen.
+            auto hasPrimitive = false;
+            LiberaCpuParticleRendering::ForEach(batch, [&hasPrimitive](const LiberaCpuParticleRendering::FBatch& part)
+            {
+                hasPrimitive |= part.Primitive.IsValid() || part.MetaballPrimitive.IsValid();
+            });
+            if (!ShouldBuildDraw(*instance, system.Id, system.bMetaball ? 3 : system.bModel ? 2 : 1, LastRenderTime(batch),
+                    !system.TargetSlot.IsNone() || !hasPrimitive))
+                continue;
             if (system.bMetaball)
             {
                 if (!UpdateCpuMetaball(*instance, system, batch, static_cast<int32>(particleCount))) return false;

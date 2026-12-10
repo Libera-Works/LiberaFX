@@ -152,6 +152,10 @@ Unity isVisible, Godot visibility notifications) and skips or thins the per-fram
 build and upload). Simulation keeps running; whether to slow it is Scalability's call (#109). The existing debug
 on/off per renderer card is the entry point. This changes no package shape, so it is a separate after-RC issue.
 
+Done (#135, 2026-12-11): see `visibility-skip.md`. A card is skipped after 2 unseen frames, builds again in the frame it
+is seen (one frame shows the last built data), and still builds one frame in 8 while skipping so its bounds follow the
+particles.
+
 ## 5. Engine checks before freezing
 
 In each engine, two copies of an effect (smoke then sparks) placed one behind the other, and side by side, from

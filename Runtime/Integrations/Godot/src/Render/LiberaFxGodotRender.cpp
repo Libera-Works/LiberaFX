@@ -162,6 +162,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     // Draw order (sort-order.md): every draw of this update sorts from the owner's position.
     if (root_) sortAnchor_ = draw_order::anchorOf(root_->get_parent());
     owner_ = bounds::ownerOf(root_ ? root_->get_parent() : nullptr, coordinates_); // bounds.md: the box's space
+    if (root_) visibility_.beginFrame(*root_, skipUnseen_); // #135: this frame's camera frustum
     auto result = procedural_->update(host, effectTime);
     if (result != Result::Ok)
     {
@@ -347,6 +348,10 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["cpu_particle_active_records"] = static_cast<std::int64_t>(cpuActiveRecords_);
     stats["cpu_particle_records_transferred"] = static_cast<std::int64_t>(cpuRecordsTransferred_);
     stats["cpu_particle_bytes_transferred"] = static_cast<std::int64_t>(cpuBytesTransferred_);
+    // #135: render data builds and skips of CPU particle draws (sprite, model, metaball, Direct Draw).
+    stats["draw_builds"] = static_cast<std::int64_t>(visibility_.totals().built);
+    stats["draw_skips"] = static_cast<std::int64_t>(visibility_.totals().skipped);
+    stats["draws_skipping"] = static_cast<std::int64_t>(visibility_.skipping());
     return stats;
 }
 

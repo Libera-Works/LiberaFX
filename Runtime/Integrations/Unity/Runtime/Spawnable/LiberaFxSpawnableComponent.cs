@@ -30,6 +30,8 @@ namespace LiberaFx.Unity
         [SerializeField, Min(1)] private int preparedHostCapacity = 256;
         [SerializeField, Range(1, 16)] private int preparationWorkers = 4;
         [SerializeField] private bool useSharedSimulation = true;
+        [SerializeField, Tooltip("#135: skip building render data of renderer cards no camera saw for 2 frames (the simulation keeps running). Off = always build (debugging).")]
+        private bool skipUnseenDraws = true;
         [SerializeField, Tooltip("Explicit mapping from this project's Unity quality indices to LIBERA FX tiers. Unmapped levels remain Unknown.")]
         private HostQualityTier[] qualityTierMapping = Array.Empty<HostQualityTier>();
 
@@ -178,6 +180,13 @@ namespace LiberaFx.Unity
             return false;
         }
         public LiberaFxRenderStatistics RenderStatistics => renderStatistics.value;
+        // #135 visibility skip: the switch, and per renderer card whether its render data was built or skipped
+        // ("skipped (not visible)"); CPU particle cards here, GPU programs on their LiberaGpuParticleRuntime.
+        public bool SkipUnseenDraws { get => skipUnseenDraws; set => skipUnseenDraws = value; }
+        public IReadOnlyList<LiberaFxDrawVisibility.Entry> InspectDrawVisibility() => drawVisibility.Inspect();
+        public void GetDrawVisibility(out ulong builtFrames, out ulong skippedFrames, out uint skippingDraws) =>
+            drawVisibility.Totals(out builtFrames, out skippedFrames, out skippingDraws);
+        private readonly LiberaFxDrawVisibility drawVisibility = new LiberaFxDrawVisibility();
         // Whether the root (instance 0) or a child instance currently has a render scope. Scopes own no
         // scene object unless they run GPU work, so this is the way to observe one.
         internal bool HasRenderScope(ulong instanceId)
@@ -857,6 +866,7 @@ namespace LiberaFx.Unity
             debugging = debugPending = false;
             ReleaseAllScopes();
             templateDefinitions.Clear();
+            drawVisibility.Dispose();
             current?.Dispose();
         }
 

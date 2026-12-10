@@ -278,6 +278,11 @@ public:
     // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
     void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
     int64_t get_quality_tier() const { return qualityTier_; }
+    // #135: skip render data of draws outside the camera's view (false = always build, debugging).
+    void set_skip_unseen_draws(bool skip) { skipUnseenDraws_ = skip; }
+    bool get_skip_unseen_draws() const { return skipUnseenDraws_; }
+    // #135: one entry per renderer card: kind, node_id, state ("drawn", "unseen", "skipped (not visible)"), built, skipped.
+    godot::Array get_draw_visibility() const;
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
@@ -365,6 +370,7 @@ private:
     String gpuError_;
     uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
+    bool skipUnseenDraws_ = true;
     uint8_t reportedDrops_ = 0; // #109: kinds of counted drops already reported
     void report_drops(const liberafx::SpawnableHost& host);
     String runtimeProfilePath_;

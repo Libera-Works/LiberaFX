@@ -68,6 +68,11 @@ public:
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.
     void setQualityTier(int tier) noexcept;
+    // #135 (LiberaFxGodotGpuVisibility.cpp): skip the Render Graph and instance writes of emitters whose bounds are
+    // outside the camera frustum (false = always build); per-draw state and totals for debuggers and tests.
+    void setSkipUnseenDraws(bool skip) noexcept;
+    auto drawVisibility() const -> godot::Array;
+    void drawVisibilityTotals(std::int64_t& built, std::int64_t& skipped, std::int64_t& skipping) const;
     auto bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result;
     // #131, main thread after advance: every GPU sprite renderer under a Render Texture target submits its instance
     // buffers and material to its slot (LiberaFxGodotGpuRenderTargets.cpp); hidden or stopped ones draw nothing.

@@ -49,6 +49,8 @@ public:
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
     // #130 / #133 (LiberaSpawnableRenderPlacement.cpp): every scene primitive's sort keys and bounds.
     void GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
+    // #135 (LiberaSpawnableRenderVisibility.cpp): render data builds and skips summed over every renderer card.
+    void GetDrawVisibility(int64& built, int64& skipped, int32& skippingDraws) const;
     int32 GpuCount() const;
     void ClearPreviewDebugDraw();
 

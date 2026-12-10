@@ -228,6 +228,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
             const auto clock = playback_->packageHost->timeSnapshot();
             playback_->elapsed = elapsed;
             if (playback_->renderer) {
+                playback_->renderer->setSkipUnseenDraws(skipUnseenDraws_);
                 result = playback_->renderer->advance(*playback_->packageHost, clock.effectTime, playback_->gpu.get(), gpuError_);
                 if (result != Result::Ok) {
                     if (!gpuError_.is_empty()) {
@@ -238,6 +239,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                 if (playback_->gpu) {
                     // #109: GPU Scalability follows the same tier as the host (not provided reads High).
                     playback_->gpu->setQualityTier(qualityTier_);
+                    playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
                     result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
                         gpuError_, gpuSpawnPerSecond_);
                     if (result != Result::Ok) {
@@ -448,7 +450,23 @@ godot::Dictionary LiberaEffectPlayer::get_render_stats() const
     result["simulation_shared_frame_effects"] = sharedFrameEffects_;
     result["simulation_workers"] = sharedFrameWorkers_;
     result["prepared_host"] = playback_ && playback_->packageHost && static_cast<bool>(playback_->packageHost.get_deleter().pool);
+    if (playback_ && playback_->gpu)
+    {
+        // #135: GPU emitters' render data builds and skips.
+        auto built = std::int64_t{}, skipped = std::int64_t{}, skipping = std::int64_t{};
+        playback_->gpu->drawVisibilityTotals(built, skipped, skipping);
+        result["gpu_draw_builds"] = built;
+        result["gpu_draw_skips"] = skipped;
+        result["gpu_draws_skipping"] = skipping;
+    }
     return result;
+}
+
+godot::Array LiberaEffectPlayer::get_draw_visibility() const
+{
+    auto out = playback_ && playback_->renderer ? playback_->renderer->drawVisibility() : godot::Array{};
+    if (playback_ && playback_->gpu) out.append_array(playback_->gpu->drawVisibility());
+    return out;
 }
 
 void LiberaEffectPlayer::_process(double delta)

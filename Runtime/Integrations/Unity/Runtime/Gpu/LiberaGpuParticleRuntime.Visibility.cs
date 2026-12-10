@@ -1,0 +1,45 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // #135 visibility skip of a GPU program's sprite, model or metaball card (docs/design/sort-order.md §4). Each
+    // camera hook tests the box Unity culls the draw with against its frustum; once per step the Core tracker decides
+    // whether the Render Graph and instance kernels run. A skipped card is still evaluated for a camera that sees it
+    // (Unity evaluates per camera), so it never shows stale instances; the simulation always runs.
+    public sealed partial class LiberaGpuParticleRuntime
+    {
+        internal bool SkipUnseenDraws { get; set; } = true;
+        readonly LiberaFxDrawVisibility drawVisibility = new LiberaFxDrawVisibility();
+        bool seenSinceStep, buildRender = true;
+
+        public IReadOnlyList<LiberaFxDrawVisibility.Entry> InspectDrawVisibility() => drawVisibility.Inspect();
+        public void GetDrawVisibility(out ulong builtFrames, out ulong skippedFrames, out uint skippingDraws) =>
+            drawVisibility.Totals(out builtFrames, out skippedFrames, out skippingDraws);
+
+        // Once per step, before the cameras of this frame draw.
+        void DecideVisibility()
+        {
+            var kind = gpuProgram?.IsModel == true ? "gpuModel" : gpuProgram?.IsMetaball == true ? "gpuMetaball" : "gpuSprite";
+            // Slot draws are drawn by Libera's own pass: always build.
+            var seen = seenSinceStep || slotSprites != null || slotRenderer != null;
+            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, name);
+            seenSinceStep = false;
+        }
+
+        // In the camera hook: false when this camera neither sees the draw nor needs it built.
+        bool BuildForCamera(Camera camera, Vector3 emitterPosition)
+        {
+            var engineBounds = drawTransformConnected
+                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
+                : new Bounds(emitterPosition, boundsSize);
+            var box = ReferenceEquals(drawSort, LiberaFxDrawSort.None) ? engineBounds
+                : drawSort.TrueBounds(engineBounds, LiberaFxDrawSort.OwnerSpace(transform, effectToWorld));
+            var inView = LiberaFxDrawVisibility.InFrustum(camera, box);
+            seenSinceStep |= inView;
+            return buildRender || inView;
+        }
+
+        void ReleaseVisibility() => drawVisibility.Dispose();
+    }
+}

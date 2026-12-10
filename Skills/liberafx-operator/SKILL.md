@@ -564,6 +564,13 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   memory, particle counts) belong to the game's `.lfxprofile`, not the effect.
   CPU spawns beyond capacity are dropped and counted, not errors
   (docs/site/scalability.md).
+- Do not add visibility or distance switches to save drawing work: the engines
+  already skip the render data of renderer cards no camera drew for 2 frames
+  (the simulation keeps running; one frame in 8 still builds; slot draws,
+  ribbons, fluids and debug draws always build; GPU cards only with Fixed
+  bounds). The first frame back may show the last built data. Give GPU cards a
+  Fixed bounds box when they should be skippable
+  (docs/site/scalability.md#unseen-draws).
 - Distribution export already fuses an eligible CPU lifetime-colour chain:
   `Age / Life -> Clamp(0,1) -> 1-x -> Compose RGBA` with constant RGB. Live debug
   retains source instructions. Keep the editable nodes; do not create internal

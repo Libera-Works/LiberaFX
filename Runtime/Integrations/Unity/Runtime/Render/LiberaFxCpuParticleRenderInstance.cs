@@ -56,6 +56,31 @@ namespace LiberaFx.Unity
         }
 
         internal Material Material => metaballRenderer?.Material ?? spriteMaterial?.material;
+
+        // #135: whether a camera saw any of this card's submissions since the last call (clears the flags). Slot
+        // draws, and cards with nothing submitted yet, count as seen.
+        internal bool TakeSeen()
+        {
+            if (!string.IsNullOrEmpty(definition.sort.slot)) return true;
+            var any = false;
+            var submitted = false;
+            void Take(LiberaFxRenderSubmission item)
+            {
+                if (item == null || !item.enabled) return;
+                submitted = true;
+                any |= item.seen;
+                item.seen = false;
+            }
+            if (modelRenderer != null) foreach (var item in modelRenderer.Submissions) Take(item);
+            else if (metaballRenderer != null) Take(metaballRenderer.Submission);
+            else Take(submission);
+            return any || !submitted;
+        }
+
+        internal string VisibilityKind => modelRenderer != null ? "cpuModel" : metaballRenderer != null ? "cpuMetaball" : "cpuSprite";
+        internal uint VisibilityKindIndex => modelRenderer != null ? 2u : metaballRenderer != null ? 3u : 1u;
+        internal byte[] NodeIdBytes => definition.nodeIdBytes;
+        internal string NodeId => definition.nodeId;
         // A CPU Metaball Renderer's surface (null for sprites and models).
         internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
         // A CPU Model Renderer (null for sprites and metaballs).

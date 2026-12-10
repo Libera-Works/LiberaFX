@@ -1,4 +1,5 @@
 #include "LiberaNativeRenderPrimitives.h"
+#include "PrimitiveSceneInfo.h"
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "LiberaProceduralGeometry.h"
@@ -269,6 +270,16 @@ struct FLiberaRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
 
 namespace LiberaNativeRenderPrimitives
 {
+// #135: the renderer stamps a primitive it draws in a view with the view family's world time: the scene info's
+// LastRenderTime for every view where it passed frustum and occlusion culling, the component data's on-screen time
+// only where its occlusion state was definite (not in one-off scene captures).
+float LastDrawnTime(const FPrimitiveSceneInfoData& data)
+{
+    auto time = data.LastRenderTimeOnScreen;
+    const auto* info = data.SceneProxy ? data.SceneProxy->GetPrimitiveSceneInfo() : nullptr;
+    return info ? FMath::Max(time, info->LastRenderTime) : time;
+}
+
 // The scene bounds of a primitive (#130, #133): the measured ones, or the placement's (anchored and padded).
 void ApplyPlacement(FPrimitiveSceneDesc& sceneDesc, const FLiberaDrawPlacement& placement, const UObject* owner,
     const FBoxSphereBounds& measuredWorld, const FBoxSphereBounds& measuredLocal, const FMatrix& renderMatrix)
@@ -634,6 +645,11 @@ bool FLiberaNativeInstancedMeshPrimitive::HasSceneProxy() const
     return Impl && Impl->SceneDesc.GetSceneProxy() != nullptr;
 }
 
+float FLiberaNativeInstancedMeshPrimitive::GetLastDrawnTime() const
+{
+    return Impl ? LiberaNativeRenderPrimitives::LastDrawnTime(Impl->SceneData) : -1000.0f;
+}
+
 int32 FLiberaNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const
 {
     if (!Impl || !Impl->InstanceDataProxy.IsValid())
@@ -774,6 +790,16 @@ void FLiberaNativeMeshPrimitive::SetVisible(bool visible)
 bool FLiberaNativeMeshPrimitive::HasSceneProxy() const
 {
     return SceneDesc.GetSceneProxy() != nullptr;
+}
+
+float FLiberaNativeMeshPrimitive::GetLastDrawnTime() const
+{
+    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData);
+}
+
+float FLiberaNativeRibbonPrimitive::GetLastDrawnTime() const
+{
+    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData);
 }
 
 bool FLiberaNativeMeshPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const

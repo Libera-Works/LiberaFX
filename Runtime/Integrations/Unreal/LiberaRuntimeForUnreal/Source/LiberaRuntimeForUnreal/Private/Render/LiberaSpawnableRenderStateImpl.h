@@ -17,6 +17,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaRenderTargetRegistry.h"
+#include "liberafx/LbDrawVisibility.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -689,6 +690,16 @@ struct FLiberaSpawnableRenderState::FImpl
         const FVector& origin, bool visible);
     void SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible);
 
+    // #135 visibility skip (docs/design/sort-order.md §4): one tracker per component, one key per renderer card.
+    // VisibilityPreviousTime is the world time of the previous frame (what the renderer stamps on drawn primitives).
+    liberafx::visibility::DrawVisibilityTracker Visibility;
+    double VisibilityPreviousTime = -1, VisibilityTime = -1;
+    void BeginVisibilityFrame();
+    static uint64 VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind);
+    bool ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind, float lastRenderTimeOnScreen,
+        bool alwaysSeen);
+    static float LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch);
+    void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time, bool boundaryOnly = false);
 
     bool ValidatePendingGpuDispatches();

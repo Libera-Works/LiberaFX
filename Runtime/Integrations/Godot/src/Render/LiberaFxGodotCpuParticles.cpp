@@ -84,6 +84,7 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
             return false;
         }
         server->multimesh_set_custom_aabb(multiMesh.get(), measured);
+        if (&multiMesh == &renderable.multiMesh) renderable.cullBox = measured;
     }
     return true;
     };
@@ -148,6 +149,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         if (draw.metaball)
         {
+            if (!buildCpuDraw(scope, draw, renderable)) continue; // #135: not in view for 2 frames
             // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp).
             const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
@@ -181,6 +183,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         renderable.placed = placement.instance;
         renderable.sortShift = placement.shift;
         renderable.hasPlaced = true;
+        // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
+        if (!buildCpuDraw(scope, draw, renderable)) continue;
         if (draw.model && draw.proceduralModel.empty())
         {
             const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
@@ -556,6 +560,20 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         cpuBytesTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) * sizeof(float);
     }
     return Result::Ok;
+}
+
+// #135: whether a CPU particle draw's render data is built this frame. Its last bounds (the box the engine culls
+// with) against the camera frustum; slot draws, and draws with no particles or bounds yet, count as seen.
+auto PackageRenderRenderer::buildCpuDraw(const SpawnableScope& scope, const CpuParticleDraw& draw,
+    const CpuParticleRenderInstance& renderable) -> bool
+{
+    auto seen = true;
+    if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount > 0))
+        seen = visibility_.sees(renderable.cullBox, renderable.placed);
+    const auto* container = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
+    const auto kind = draw.metaball ? 3u : draw.model ? 2u : 1u;
+    return visibility_.build(visibility::Tracker::key(draw.nodeId.data(), container, scope.instanceId, kind), seen,
+        draw.metaball ? "cpuMetaball" : draw.model ? "cpuModel" : "cpuSprite", draw.nodeId.data());
 }
 
 } // namespace liberafx::godot_adapter

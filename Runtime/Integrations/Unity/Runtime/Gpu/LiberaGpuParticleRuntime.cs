@@ -496,6 +496,7 @@ namespace LiberaFx.Unity
             BuildTopologies(state, elapsed);
             ReduceFieldSource(state);
             RuntimeExecuted = true;
+            DecideVisibility(); // #135
             billboardSubmission.Update(emitterPosition, camera);
         }
 
@@ -726,6 +727,7 @@ namespace LiberaFx.Unity
             {
                 return;
             }
+            if (!BuildForCamera(camera, emitterPosition)) return; // #135: skipped, and not in this camera's view
             using var consumer = resources.AcquireLegacyConsumer();
             var state = consumer.Owner;
             var presentation = consumer.Draw;
@@ -851,6 +853,7 @@ namespace LiberaFx.Unity
         public void Dispose() => Release();
         void Release()
         {
+            ReleaseVisibility();
             CloseSelectedFrame();
             running = false;
             billboardSubmission?.Dispose();

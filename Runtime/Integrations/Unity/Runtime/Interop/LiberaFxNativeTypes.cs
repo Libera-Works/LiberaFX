@@ -479,6 +479,19 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
+        // #135 visibility skip (LbInteropDrawVisibility.h, LiberaFxDrawVisibility).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_create(out ulong tracker);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_release(ulong tracker);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_update(ulong tracker, ulong draw, byte seenLastFrame, out byte build);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_set_enabled(ulong tracker, byte enabled);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_counters(ulong tracker, ulong draw, out NativeDrawVisibilityCounters counters);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_draw_visibility_totals(ulong tracker, out NativeDrawVisibilityCounters counters);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_create(byte* bytes, ulong size, out IntPtr graph);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -591,4 +604,13 @@ namespace LiberaFx.Unity
         public byte[] ToCanonicalBytes() => (byte[])Id.Clone();
     }
 
+    // LiberaDrawVisibilityCounters (#135): 24 bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeDrawVisibilityCounters
+    {
+        public ulong built;
+        public ulong skipped;
+        public uint unseenFrames;
+        public uint state;
+    }
 }

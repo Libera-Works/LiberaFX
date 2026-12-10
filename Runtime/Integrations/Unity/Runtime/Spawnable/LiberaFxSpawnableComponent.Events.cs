@@ -183,7 +183,11 @@ namespace LiberaFx.Unity
         private void UpdateRenderScopes(NativeSpawnableHost current)
         {
             var tier = GpuQualityTier();
-            if (rootRenderScope != null) rootRenderScope.QualityTier = tier;
+            if (rootRenderScope != null)
+            {
+                rootRenderScope.QualityTier = tier;
+                rootRenderScope.SetVisibility(drawVisibility, skipUnseenDraws);
+            }
             rootRenderScope?.Update(current, elapsed);
             if (host != current) return;
             if (instanceScopes.Count == 0) return;
@@ -192,6 +196,7 @@ namespace LiberaFx.Unity
             {
                 if (host != current) return;
                 scope.QualityTier = tier;
+                scope.SetVisibility(drawVisibility, skipUnseenDraws);
                 scope.Update(current, elapsed);
             }
         }

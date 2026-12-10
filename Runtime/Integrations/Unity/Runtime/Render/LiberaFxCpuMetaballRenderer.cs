@@ -41,6 +41,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxMetaballMaterialInstance material;
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
+        internal LiberaFxRenderSubmission Submission => submission;
         private Mesh mesh;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();

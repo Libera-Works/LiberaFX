@@ -1,0 +1,72 @@
+// #135 visibility skip (docs/design/sort-order.md §4): the renderer stamps LastRenderTimeOnScreen with the world time
+// of the frame that drew a primitive (on screen and not occluded). A renderer card whose primitives were not stamped
+// with the previous frame's time was not seen; the Core tracker decides whether to build its render data this frame.
+#include "LiberaSpawnableRenderStateImpl.h"
+
+void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
+{
+    const auto* world = Owner.GetWorld();
+    const auto now = world ? world->GetTimeSeconds() : 0.0;
+    // Called once per staged frame; a repeated call in the same world time (paused, boundary) keeps the previous time.
+    if (now != VisibilityTime)
+    {
+        VisibilityPreviousTime = VisibilityTime;
+        VisibilityTime = now;
+    }
+    Visibility.setEnabled(Owner.bSkipUnseenDraws);
+}
+
+uint64 FLiberaSpawnableRenderState::FImpl::VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind)
+{
+    auto key = liberafx::visibility::drawKey("");
+    const auto mix = [&key](uint64 value)
+    {
+        for (auto byte = 0; byte < 8; ++byte) key = (key ^ ((value >> (byte * 8)) & 0xff)) * 1099511628211ull;
+    };
+    mix((uint64(instance.Container.A) << 32) | instance.Container.B);
+    mix((uint64(instance.Container.C) << 32) | instance.Container.D);
+    mix(uint64(instance.Id));
+    mix((uint64(renderer.A) << 32) | renderer.B);
+    mix((uint64(renderer.C) << 32) | renderer.D);
+    mix(kind);
+    return key;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind,
+    float lastRenderTimeOnScreen, bool alwaysSeen)
+{
+    // The renderer stores the time as a float: allow its rounding at large world times.
+    const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
+    const auto seen = alwaysSeen || VisibilityPreviousTime < 0 ||
+        double(lastRenderTimeOnScreen) >= VisibilityPreviousTime - tolerance;
+    return Visibility.update(VisibilityKey(instance, renderer, kind), seen);
+}
+
+float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch)
+{
+    auto last = -1000.0f;
+    LiberaCpuParticleRendering::ForEach(batch, [&last](const LiberaCpuParticleRendering::FBatch& part)
+    {
+        if (part.Primitive) last = FMath::Max(last, part.Primitive->GetLastDrawnTime());
+        if (part.MetaballPrimitive) last = FMath::Max(last, part.MetaballPrimitive->GetLastDrawnTime());
+    });
+    return last;
+}
+
+void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped, int32& skippingDraws) const
+{
+    const auto totals = Impl->Visibility.totals();
+    built = int64(totals.built);
+    skipped = int64(totals.skipped);
+    skippingDraws = int32(Impl->Visibility.skippingDraws());
+}
+
+void FLiberaSpawnableRenderState::FImpl::FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind,
+    FLiberaNativePrimitiveSortInfo& info) const
+{
+    const auto counters = Visibility.counters(VisibilityKey(instance, renderer, kind));
+    info.BuiltFrames = int64(counters.built);
+    info.SkippedFrames = int64(counters.skipped);
+    info.Visibility = counters.state == liberafx::visibility::DrawState::Skipped ? TEXT("skipped (not visible)")
+        : counters.state == liberafx::visibility::DrawState::Unseen ? TEXT("unseen") : TEXT("drawn");
+}

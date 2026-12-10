@@ -18,6 +18,14 @@ namespace LiberaFx.Unity
         internal ulong InstanceId => instanceId;
         // #109: the live quality tier for GPU Scalability (0 Low .. 4 Cinematic, -1 = not provided, read as High).
         internal int QualityTier { get; set; } = -1;
+        // #135: the owner's visibility tracker and switch (LiberaFxDrawVisibility), set before each Update.
+        private LiberaFxDrawVisibility visibility;
+        private bool skipUnseenDraws = true;
+        internal void SetVisibility(LiberaFxDrawVisibility tracker, bool skip)
+        {
+            visibility = tracker;
+            skipUnseenDraws = skip;
+        }
         private uint[] worldFieldWords;
         private uint[] consumerFieldWords; // worldFieldWords with one GPU system's Draw Matrix header (#92)
         private readonly double[] fieldDrawLanes = new double[16];
@@ -297,6 +305,13 @@ namespace LiberaFx.Unity
                 node.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
+                // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
+                var seen = cpuParticleRenderer.TakeSeen();
+                if (visibility != null && !visibility.Build(
+                        LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
+                            cpuParticleRenderer.VisibilityKindIndex),
+                        seen, skipUnseenDraws, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId))
+                    continue;
                 cpuParticleRenderer.Update(host, rootScope ? null : containerId, instanceId);
             }
             foreach (var draw in debugDraws)
@@ -344,6 +359,7 @@ namespace LiberaFx.Unity
             HandOffFluidFieldSources(host);
             foreach (var gpu in gpuPrograms)
             {
+                gpu.SkipUnseenDraws = skipUnseenDraws; // #135
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
                 // The Render Graph applies the authored draw Matrix (its draw rows, identity when unconnected) in

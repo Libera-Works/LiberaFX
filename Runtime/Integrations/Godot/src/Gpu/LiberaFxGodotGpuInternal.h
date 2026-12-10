@@ -321,6 +321,8 @@ struct EmitterResources {
 // Copyable scheduling snapshot: no RID, visual object or cleanup authority.
 // Inactive recording advances only its private copy of this state.
 struct EmitterFrame {
+    // #135: false = the emitter was not in view for 2 frames: present skips its Render Graph and instance writes.
+    bool buildRender = true;
     std::uint32_t presentationColumns = 64;
     std::uint32_t presentationStride = 5;
     NodeId containerId{};

@@ -1,0 +1,50 @@
+// #135 visibility skip of GPU emitters (docs/design/sort-order.md §4). Each emitter's node carries the box Godot
+// culls with (its Fixed package box; gpuDrawBounds and ignore-culling without one, which is always in view). On the
+// main thread, before present, the box is tested against the current camera's frustum; an emitter the Core tracker
+// skips keeps its simulation and particle publication, and present skips its Render Graph and instance writes.
+#include "LiberaFxGodotGpuImpl.h"
+
+#include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/core/object.hpp>
+
+namespace liberafx::godot_adapter {
+
+void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
+{
+    if (root) visibility.beginFrame(*root, skipUnseen);
+    for (auto& emitter : emitters)
+    {
+        auto seen = true;
+        auto* node = godot::Object::cast_to<godot::GeometryInstance3D>(
+            godot::ObjectDB::get_instance(emitter.particleResources().visualId));
+        // Slot draws (#131, #132) are drawn by Libera's own pass or a layer view: always build. A hidden node is not drawn.
+        if (node && !emitter.target.renderTexture)
+            seen = node->is_visible_in_tree() && visibility.sees(node->get_aabb(), node->get_global_transform());
+        const auto kind = emitter.metaball ? 5u : 4u;
+        const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
+        emitter.buildRender = visibility.build(
+            visibility::Tracker::key(emitter.nodeId.data(), container, emitter.instanceId, kind), seen,
+            emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data());
+    }
+}
+
+void PackageGpuRenderer::setSkipUnseenDraws(bool skip) noexcept
+{
+    if (impl_) impl_->skipUnseen = skip;
+}
+
+auto PackageGpuRenderer::drawVisibility() const -> godot::Array
+{
+    return impl_ ? impl_->visibility.list() : godot::Array{};
+}
+
+void PackageGpuRenderer::drawVisibilityTotals(std::int64_t& built, std::int64_t& skipped, std::int64_t& skipping) const
+{
+    built = skipped = skipping = 0;
+    if (!impl_) return;
+    built = static_cast<std::int64_t>(impl_->visibility.totals().built);
+    skipped = static_cast<std::int64_t>(impl_->visibility.totals().skipped);
+    skipping = static_cast<std::int64_t>(impl_->visibility.skipping());
+}
+
+}

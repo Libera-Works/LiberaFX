@@ -194,6 +194,11 @@ struct FLiberaNativePrimitiveSortInfo
     int32 SortPriority = 0;
     float SortDistanceOffset = 0;
     bool bHasProxy = false;
+    /** #135: drawn, unseen (built within the grace frames) or "skipped (not visible)" in the last frame. */
+    FString Visibility;
+    /** #135: frames the renderer card's render data was built / skipped because the engine did not draw it. */
+    int64 BuiltFrames = 0;
+    int64 SkippedFrames = 0;
 };
 
 UCLASS(HideDropdown, ClassGroup = (Effects), meta = (DisplayName = "Libera Spawnable (Internal)"))
@@ -253,6 +258,11 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
     bool bAutoPlay = true;
+
+    /** #135: skip building render data of renderer cards the engine did not draw for 2 frames (the simulation keeps
+        running). Off = always build (debugging). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Rendering")
+    bool bSkipUnseenDraws = true;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
     double PlayRate = 1;
@@ -474,6 +484,8 @@ public:
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
     void GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
+    /** #135: render data builds and skips (draws not rendered last frame) summed over every renderer card. */
+    void GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const;
 
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetGpuInstanceCount() const;

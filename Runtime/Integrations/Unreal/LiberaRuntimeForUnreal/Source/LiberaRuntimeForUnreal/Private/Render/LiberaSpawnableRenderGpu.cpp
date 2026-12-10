@@ -871,6 +871,19 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             if (primitive) primitive->RefreshBounds();
             if (model.bMetaball && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
                 instance->GpuMetaballs[index]->RefreshBounds();
+            // #135: skip the Render Graph and instance writes of a card the engine has not drawn for 2 frames (the
+            // simulation ran in Tick). Without Fixed bounds the primitive covers the world and is never culled.
+            {
+                const auto* drawn = model.bMetaball && instance->GpuMetaballs.IsValidIndex(index)
+                    ? instance->GpuMetaballs[index].Get() : nullptr;
+                const auto last = drawn ? drawn->GetLastDrawnTime()
+                    : primitive ? primitive->GetLastDrawnTime() : -1000.0f;
+                const auto id = instance->Definition->GpuNodeIds.IsValidIndex(model.GpuIndex)
+                    ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
+                if (!ShouldBuildDraw(*instance, id, (model.bMetaball ? 5u : 4u) | (uint32(index) << 8), last,
+                        !model.Placement.Slot.IsNone() || (!drawn && !primitive)))
+                    continue;
+            }
             if (model.bMetaball)
             {
                 auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);

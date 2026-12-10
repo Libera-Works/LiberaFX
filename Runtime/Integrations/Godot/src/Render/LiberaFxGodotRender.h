@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LiberaFxGodotDrawVisibility.h"
 #include "LiberaFxGodotRibbon.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
@@ -71,6 +72,9 @@ public:
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
+    // #135: skip render data of draws outside the camera's frustum (false = always build, debugging); per-draw state.
+    void setSkipUnseenDraws(bool skip) noexcept { skipUnseen_ = skip; }
+    auto drawVisibility() const -> godot::Array { return visibility_.list(); }
     void synchronizePresentation(bool exiting = false);
     // Call before an explicit non-contiguous seek; backwards time also resets automatically.
     void resetRibbonHistories();
@@ -180,6 +184,8 @@ private:
         godot::Vector3 sortShift;
         bool hasPlaced = false;
         bool boundsValid = false;
+        // #135: the box last given to the engine for culling (instance space), read back without the server.
+        godot::AABB cullBox;
         bounds::Box bounds; // The draw's package bounds (bounds.md), resolved into the instance space.
         // One evaluator per instance (evaluators are not reentrant) and its reused buffers.
         std::shared_ptr<RenderGraphEvaluator> renderEvaluator;
@@ -351,6 +357,11 @@ private:
     // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
     CoordinateBasis coordinates_ = CoordinateBasis::godot();
     bounds::Owner owner_;
+    // #135 visibility skip (LiberaFxGodotDrawVisibility.h).
+    visibility::Tracker visibility_;
+    bool skipUnseen_ = true;
+    auto buildCpuDraw(const SpawnableScope& scope, const CpuParticleDraw& draw,
+        const CpuParticleRenderInstance& renderable) -> bool;
     std::uint64_t cpuBufferUploads_ = 0;
     std::uint64_t cpuActiveRecords_ = 0;
     std::uint64_t cpuRecordsTransferred_ = 0;

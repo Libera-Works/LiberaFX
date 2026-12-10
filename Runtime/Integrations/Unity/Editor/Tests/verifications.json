@@ -32,6 +32,14 @@
       "timeoutSeconds": 900,
       "$comment": "Draw order (#130) and bounds (#133): bounds parsing and arithmetic, then the draw-order fixtures in the built-in pipeline and URP when installed (LIBERAFX_DRAW_ORDER_REQUIRE_URP=1 makes a missing URP fail)."
     },
+    "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#135 visibility skip (docs/design/sort-order.md §4): CPU sprite cards outside the camera frustum skip their render data after 2 frames and build again when seen (built-in pipeline)."
+    },
     "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run": {
       "env": {},
       "draws": false,

@@ -372,6 +372,13 @@ void ULiberaSpawnableComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativeP
     if (RenderState) RenderState->GetPrimitiveSortInfo(primitives);
 }
 
+void ULiberaSpawnableComponent::GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const
+{
+    builtFrames = skippedFrames = 0;
+    skippingDraws = 0;
+    if (RenderState) RenderState->GetDrawVisibility(builtFrames, skippedFrames, skippingDraws);
+}
+
 int32 ULiberaSpawnableComponent::GetGpuInstanceCount() const
 {
     if (RenderState)

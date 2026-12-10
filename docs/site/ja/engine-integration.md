@@ -131,6 +131,21 @@ NullRHI やヘッドレス実行の成功だけでは、画面に描けた証拠
 容量4件の MultiMesh バッファーに生存パーティクルが3件ある場合も、転送するバッファーは4件です。
 staging の byte 数は、GPU 転送完了量やフレーム時間の実測値ではありません。
 
+### エンジンが描かなかった描画 {#unseen-draws}
+
+LIBERA FX は、エンジンが 2 フレーム続けて描かなかった描画カードの、毎フレームの描画データ作りを省きます。シミュレーションは
+続けます（規則は [スケーラビリティ](scalability.md#unseen-draws) を参照）。エンジンごとの「描かれた」の判定、スイッチ、
+カードごとの状態の読み方は次のとおりです。
+
+| エンジン | 「描かれた」の判定 | スイッチ | カードごとの状態と回数 |
+|---|---|---|---|
+| Unreal | 前のフレームで、どれかのビューがカードのプリミティブを描いた（視錐台と遮蔽のカリング後に、レンダラーが記録する最終描画時刻）。一時停止中のワールドでは省きません。 | Libera spawnable コンポーネントの `bSkipUnseenDraws` | `GetDrawVisibility(built, skipped, skipping)`、`GetNativePrimitiveSortInfo` の `Visibility`・`BuiltFrames`・`SkippedFrames` |
+| Unity | 前のフレームで、カードのカリング用ボックス（描画が Unity に渡すボックス）がカメラの視錐台に入った。省いている GPU カードでも、それが見えるカメラでは評価します。 | spawnable コンポーネントの **Skip Unseen Draws**（`SkipUnseenDraws`） | コンポーネント（CPU カード）と `LiberaGpuParticleRuntime`（GPU カード）の `InspectDrawVisibility()` と `GetDrawVisibility` |
+| Godot | カードのカリング用ボックスが、プレイヤーのビューポートで使われているカメラの視錐台に入っている。 | エフェクトプレイヤーの `skip_unseen_draws` | `get_draw_visibility()`（種類、ノード ID、状態、作った回数、省いた回数）、`get_render_stats()` の `draw_builds`・`draw_skips`・`draws_skipping` と `gpu_draw_*` |
+
+状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)` のいずれかです。エディタの **Mute** と
+**Solo** はコンパイル時にカードを取り除きます。このスイッチは実行時の側で、毎フレームカードのデータを作るかどうかだけを決めます。
+
 ## 最初のエフェクトを再生する
 
 最初は描画・GPU ノードを含まない CPU のエフェクトパッケージ（`.lfxp`）を使うと、

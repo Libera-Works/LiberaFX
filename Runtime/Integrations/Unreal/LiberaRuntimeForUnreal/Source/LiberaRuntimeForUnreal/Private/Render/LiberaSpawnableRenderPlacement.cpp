@@ -13,29 +13,36 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
 {
     check(IsInGameThread());
     primitives.Reset();
+    const FInstance* current = nullptr;
+    auto visibilityKind = uint32{0}; // #135: the card's visibility key kind (0 = not tracked)
     const auto add = [&](const TCHAR* kind, const FGuid& id, const auto& primitive)
     {
         auto info = FLiberaNativePrimitiveSortInfo{};
         if (!primitive.GetSortInfo(info)) return;
         info.Kind = kind;
         info.RendererId = id;
+        if (visibilityKind) Impl->FillVisibility(*current, id, visibilityKind, info);
         primitives.Add(MoveTemp(info));
     };
     for (const auto& instance : Impl->Instances)
     {
         const auto& definition = *instance->Definition;
+        current = instance.Get();
+        visibilityKind = 0;
         for (auto index = 0; index < instance->Draws.Num() && index < definition.Draws.Num(); ++index)
             if (instance->Draws[index]) add(TEXT("directDraw"), definition.Draws[index].Id, *instance->Draws[index]);
         for (auto index = 0; index < instance->CpuDraws.Num() && index < definition.CpuParticles.Num(); ++index)
         {
             const auto& system = definition.CpuParticles[index];
             const auto* kind = system.bMetaball ? TEXT("cpuMetaball") : system.bModel ? TEXT("cpuModel") : TEXT("cpuSprite");
+            visibilityKind = system.bMetaball ? 3 : system.bModel ? 2 : 1;
             LiberaCpuParticleRendering::ForEach(instance->CpuDraws[index], [&](const LiberaCpuParticleRendering::FBatch& batch)
             {
                 if (batch.Primitive) add(kind, system.Id, *batch.Primitive);
                 if (batch.MetaballPrimitive) add(kind, system.Id, *batch.MetaballPrimitive);
             });
         }
+        visibilityKind = 0;
         for (auto index = 0; index < instance->Ribbons.Num() && index < definition.Ribbons.Num(); ++index)
         {
             auto info = FLiberaNativePrimitiveSortInfo{};
@@ -48,6 +55,7 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
         {
             const auto& model = definition.GpuModels[index];
             const auto id = definition.GpuNodeIds.IsValidIndex(model.GpuIndex) ? definition.GpuNodeIds[model.GpuIndex] : FGuid{};
+            visibilityKind = (model.bMetaball ? 5u : 4u) | (uint32(index) << 8);
             if (instance->GpuModels.IsValidIndex(index) && instance->GpuModels[index])
                 add(model.bSprite ? TEXT("gpuSprite") : TEXT("gpuModel"), id, *instance->GpuModels[index]);
             if (instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])

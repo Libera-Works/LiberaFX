@@ -209,6 +209,10 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_quality_tier"), &LiberaEffectPlayer::get_quality_tier);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "quality_tier", godot::PROPERTY_HINT_RANGE, "-1,4,1"),
         "set_quality_tier", "get_quality_tier");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_skip_unseen_draws", "skip"), &LiberaEffectPlayer::set_skip_unseen_draws);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_skip_unseen_draws"), &LiberaEffectPlayer::get_skip_unseen_draws);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "skip_unseen_draws"), "set_skip_unseen_draws", "get_skip_unseen_draws");
+    godot::ClassDB::bind_method(godot::D_METHOD("get_draw_visibility"), &LiberaEffectPlayer::get_draw_visibility);
     godot::ClassDB::bind_method(godot::D_METHOD("set_runtime_profile", "path"), &LiberaEffectPlayer::set_runtime_profile);
     godot::ClassDB::bind_method(godot::D_METHOD("get_runtime_profile"), &LiberaEffectPlayer::get_runtime_profile);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "runtime_profile", godot::PROPERTY_HINT_FILE, "*.lfxprofile"),

@@ -136,6 +136,22 @@ Allocated upload capacity can exceed the live particle count: three live
 particles in a four-record MultiMesh buffer still submit four records.
 Staged bytes are not a measurement of completed GPU transfers or frame time.
 
+### Draws the engine did not draw {#unseen-draws}
+
+Libera skips the per-frame render data of renderer cards the engine did not draw for 2 frames and keeps simulating
+them ([Scalability](scalability.md#unseen-draws) explains the rules). How each engine decides that a card was drawn,
+the switch, and where to read each card's state:
+
+| Engine | Drawn means | Switch | Per-card state and counts |
+|---|---|---|---|
+| Unreal | A view drew one of the card's primitives in the previous frame (the renderer's last render time, after frustum and occlusion culling). A paused world never skips. | `bSkipUnseenDraws` on the Libera spawnable component | `GetDrawVisibility(built, skipped, skipping)`; `Visibility`, `BuiltFrames`, `SkippedFrames` in `GetNativePrimitiveSortInfo` |
+| Unity | A camera's frustum held the card's culling box (the box its draws give Unity) in the previous frame. A camera that sees a skipped GPU card still evaluates it for itself. | **Skip Unseen Draws** on the spawnable component (`SkipUnseenDraws`) | `InspectDrawVisibility()` and `GetDrawVisibility` on the component (CPU cards) and on `LiberaGpuParticleRuntime` (GPU cards) |
+| Godot | The card's culling box is inside the frustum of the camera current in the player's viewport. | `skip_unseen_draws` on the effect player | `get_draw_visibility()` (kind, node id, state, built, skipped); `draw_builds`, `draw_skips`, `draws_skipping` and `gpu_draw_*` in `get_render_stats()` |
+
+The state is `drawn`, `unseen` (built during the grace frames) or `skipped (not visible)`. The editor's **Mute** and
+**Solo** remove a card at compile time; this switch is the runtime side and only decides whether a card's data is
+built each frame.
+
 ## Play a first effect
 
 Start with a CPU-only effect package (`.lfxp`) without draw or GPU nodes.

@@ -84,6 +84,13 @@ Browsing capabilities differ by engine. An empty engine catalog does not imply
 the document has no local resources. Follow [your engine's steps](production-workflow.md)
 rather than copying another engine's binding names.
 
+## An effect looks one frame behind when the camera turns back to it
+
+Renderer cards that no camera drew for 2 frames are skipped (the simulation keeps running), and the first frame back
+can show the card as it was last built. To check whether that is what you see, turn the skip off: `bSkipUnseenDraws`
+(Unreal), **Skip Unseen Draws** (Unity) or `skip_unseen_draws` (Godot). Each engine lists every card's state, including
+`skipped (not visible)`; see [Draws the engine did not draw](engine-integration.md#unseen-draws).
+
 ## A node shows "Unknown node"
 
 The project uses a node whose definition is not installed here, for example a

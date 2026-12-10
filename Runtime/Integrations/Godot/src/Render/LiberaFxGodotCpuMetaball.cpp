@@ -324,6 +324,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     {
         if (!bounds::resolve(renderable.bounds, owner_, placement.instance, box, box)) return Result::NonFinite;
         renderable.metaballMesh->set_custom_aabb(box);
+        renderable.cullBox = box;
     }
     return Result::Ok;
 }

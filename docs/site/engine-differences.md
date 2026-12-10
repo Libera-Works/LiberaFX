@@ -63,6 +63,12 @@ checked in all three engines.
   have, so Godot draws the built-in surface and logs a warning. Procedural
   Materials and the CPU Metaball Renderer take materials as usual.
 * **GPU particle Constraints, all engines:** not yet verified inside engines. In Unity and Godot, the debugger's recorded and selected frames do not run the solver yet: Unity refuses them for a program with Constraints, and Godot shows them unconstrained.
+* **Skipping unseen draws:** Unreal uses the renderer's own result, occlusion
+  and every view included. Unity and Godot test the draw's culling box against
+  camera frustums only, so an occluded draw is still built; Godot tests only
+  the camera of the player's viewport, so a second viewport looking at a
+  skipped draw sees its last built data. Unity's GPU cards are evaluated for
+  any camera that sees them, even while skipped.
 * **Post Process Screen:** in Unreal, radial blur is not yet verified visually. Unity is verified with the built-in pipeline;
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it

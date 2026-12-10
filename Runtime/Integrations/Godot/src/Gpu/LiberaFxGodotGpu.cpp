@@ -831,6 +831,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     placeSortedDraws(impl_->emitters, root, host.coordinateBasis()); // sort-order.md, bounds.md: before any geometry
+    impl_->decideVisibility(root); // #135: which emitters build render data this frame
     for (auto& emitter : impl_->emitters)
     {
         auto consumer = Transform3D{};
@@ -876,6 +877,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     const auto present = [this, &error](RenderingDevice& device) -> Result {
         for (auto& emitter : impl_->emitters)
         {
+            // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances
+            // stay), but keep publishing the particle state that other consumers read.
+            if (!emitter.buildRender)
+            {
+                if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
+                    return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
+                continue;
+            }
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
