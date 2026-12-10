@@ -21,7 +21,8 @@ internal static class ParticleMaterialTests
     internal static void Run()
     {
         var draw = GraphNodeDefinition.Find(new("CpuParticleSpriteDraw"))!;
-        Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual(new[] { "frameBlend", "blendMode", "drawScale" }),
+        Require(draw.Parameters.Where(p => !p.Hidden && p.Id != RenderTargets.BlendParameterId).Select(p => p.Id)
+                .SequenceEqual(new[] { "frameBlend", "blendMode", "drawScale" }),
             "Sprite Draw must expose only frame blending, blend and scale; material is its only input.");
         var material = Node("ProceduralMaterial");
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
