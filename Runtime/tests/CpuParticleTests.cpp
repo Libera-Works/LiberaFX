@@ -152,6 +152,7 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
     bytes.push_back(0); // No Draw Matrix rows.
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
+    u32(bytes, 0); // No Local Fields (#120).
     return bytes;
 }
 auto inlineJob(void*, Job job, void* context) noexcept -> bool
@@ -310,7 +311,7 @@ void lifecycleJournalTests()
     auto second = payload(2, 1, 2);
     second[8] = 2;
     first[4] = 2;
-    first.resize(first.size() - 8); // The scope tables follow the last system.
+    first.resize(first.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     first.insert(first.end(), second.begin() + 8, second.end());
     const auto secondId = std::array<std::uint8_t, 16>{2};
     assert(CpuParticleWorld::create(first.data(), first.size(), nullptr, 0, world, false) == Result::Ok);
@@ -682,7 +683,7 @@ void lifecycleJournalEnableAllTests()
     auto second = payload(4, 1, 0);
     second[8] = 2;
     bytes[4] = 2;
-    bytes.resize(bytes.size() - 8); // The scope tables follow the last system.
+    bytes.resize(bytes.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
     auto world = std::unique_ptr<CpuParticleWorld>{};
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
@@ -768,7 +769,7 @@ void lifecycleJournalEnableAllTests()
     std::copy(warmup.begin(), warmup.end(), bytes.begin() + 48);
     std::copy(warmup.begin(), warmup.end(), second.begin() + 48);
     bytes[4] = 2;
-    bytes.resize(bytes.size() - 8); // The scope tables follow the last system.
+    bytes.resize(bytes.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
     assert(world->enableAllLifecycleJournals(64) == Result::Ok);
@@ -1569,6 +1570,7 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     bytes.push_back(0); // No Draw Matrix rows.
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
+    u32(bytes, 0); // No Local Fields (#120).
     return bytes;
 }
 void pathPositionWorldTests()
