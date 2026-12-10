@@ -1,0 +1,350 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "LiberaSpawnableComponent.h"
+#include "LiberaSpawnableAsset.h"
+#include "Materials/Material.h"
+#include "MaterialShared.h"
+#include "AssetCompilingManager.h"
+#include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
+#include "Materials/MaterialExpressionFrac.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Render/LiberaRenderTargets.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+#include "ImageUtils.h"
+#include "ImageCore.h"
+
+// #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1) on a real RHI. Renderers under the Distortion
+// slot draw the builtin:distortion-ring Procedural Material into the slot (registered here as a game texture to read
+// it back), never into the scene colour; the distortion composite then resamples the scene. Checks per fixture:
+//  - framebuffer-default.lfxp: the default CPU particle still draws into the scene; the slot stays empty.
+//  - cpu / gpu / direct-distortion.lfxp: over a flat background the capture is unchanged (nothing in the scene
+//    colour, and a flat image distorts to itself) while the slot holds non-zero RG; over a patterned background the
+//    composite moves pixels; unregistering the slot skips renderers and composite (no error, scene as before play).
+// Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.ps1: -LiberaRenderTargetFixtures);
+// -LiberaRenderTargetOutput=<dir> saves the captures and slot textures as PNG files.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRenderTargetTest, "Libera.Runtime.RenderTargets",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace
+{
+constexpr int32 CaptureSize = 256;
+const FName DistortionSlot(TEXT("Distortion"));
+
+UMaterial* MakeBackground(bool pattern)
+{
+    auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    material->SetShadingModel(MSM_Unlit);
+    material->TwoSided = true;
+    if (pattern)
+    {
+        // A sawtooth ramp, eight periods across the plane in U and V: any UV offset changes the colour.
+        auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material);
+        uv->UTiling = uv->VTiling = 8;
+        auto* frac = NewObject<UMaterialExpressionFrac>(material);
+        frac->Input.Connect(0, uv);
+        auto* blue = NewObject<UMaterialExpressionConstant>(material);
+        blue->R = .25f;
+        auto* append = NewObject<UMaterialExpressionAppendVector>(material);
+        append->A.Connect(0, frac);
+        append->B.Connect(0, blue);
+        for (auto* expression : TArray<UMaterialExpression*>{uv, frac, blue, append})
+            material->GetExpressionCollection().AddExpression(expression);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, append);
+    }
+    else
+    {
+        auto* flat = NewObject<UMaterialExpressionConstant3Vector>(material);
+        flat->Constant = FLinearColor(.4f, .4f, .4f);
+        material->GetExpressionCollection().AddExpression(flat);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, flat);
+    }
+    material->PostEditChange();
+    return material;
+}
+
+// -LiberaRenderTargetOutput=<dir>: the captures as PNG files, to look at.
+void Save(const TArray<FFloat16Color>& pixels, const FString& name)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaRenderTargetOutput="), directory)) return;
+    auto copy = pixels;
+    for (auto& pixel : copy) pixel.A = FFloat16(1.0f);
+    FImageUtils::SaveImageByExtension(*FPaths::Combine(directory, name + TEXT(".png")),
+        FImageView(copy.GetData(), CaptureSize, CaptureSize, ERawImageFormat::RGBA16F));
+}
+
+int32 CountDifferent(const TArray<FFloat16Color>& a, const TArray<FFloat16Color>& b, float threshold, float& largest)
+{
+    auto count = 0;
+    largest = 0;
+    for (auto index = 0; index < a.Num() && index < b.Num(); ++index)
+    {
+        const auto difference = FMath::Max3(FMath::Abs(a[index].R.GetFloat() - b[index].R.GetFloat()),
+            FMath::Abs(a[index].G.GetFloat() - b[index].G.GetFloat()), FMath::Abs(a[index].B.GetFloat() - b[index].B.GetFloat()));
+        largest = FMath::Max(largest, difference);
+        count += difference > threshold;
+    }
+    return count;
+}
+}
+
+bool FLiberaRenderTargetTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaRenderTargetFixtures="), directory))
+    {
+        AddWarning(TEXT("Render target fixtures not supplied; pass -LiberaRenderTargetFixtures=<dir> to execute this test."));
+        return true;
+    }
+    if (GUsingNullRHI)
+    {
+        AddWarning(TEXT("Render targets need a real RHI."));
+        return true;
+    }
+    if (!TestTrue(TEXT("The plugin ships the Distortion slot"),
+            GetLiberaRenderTargetSlots().ContainsByPredicate([](const auto& slot) { return slot.Name == DistortionSlot; })))
+        return false;
+    // The slot list parser: the editor's rules.
+    {
+        TArray<FLiberaRenderTargetSlotDefinition> slots;
+        FString error;
+        TestFalse(TEXT("An unknown blend is rejected"), ParseLiberaRenderTargetSlots(
+            TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Multiply\",\"clear\":[0,0,0,0]}]"), slots, error));
+        TestTrue(TEXT("A slot array parses"), ParseLiberaRenderTargetSlots(
+            TEXT("[{\"name\":\"Mask\",\"channels\":[{\"label\":\"m\"},{},{},{}],\"blend\":\"Max\",\"clear\":[0,0,0,1],\"depthTest\":false}]"),
+            slots, error) && slots.Num() == 1 && slots[0].UsedChannels == 1 && !slots[0].bDepthTest);
+    }
+    auto* flat = MakeBackground(false);
+    auto* pattern = MakeBackground(true);
+    // The backgrounds' shaders must be ready before the first capture (else the default material draws).
+    for (auto* material : {flat, pattern})
+    {
+        material->ForceRecompileForRendering();
+        auto* resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
+        const auto deadline = FPlatformTime::Seconds() + 120;
+        while (resource && !resource->IsGameThreadShaderMapComplete() && FPlatformTime::Seconds() < deadline)
+        {
+            resource->FinishCompilation();
+            FAssetCompilingManager::Get().ProcessAsyncTasks(true);
+            if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, true);
+            FPlatformProcess::Sleep(0.05f);
+            resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
+        }
+        if (!TestTrue(TEXT("Background material compiles"), resource && resource->IsGameThreadShaderMapComplete() &&
+                resource->GetCompileErrors().IsEmpty()))
+        {
+            if (resource) AddInfo(FString::Join(resource->GetCompileErrors(), TEXT(" | ")));
+            return false;
+        }
+    }
+    auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+    if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
+
+    const auto run = [&](const TCHAR* file, bool distortion) -> bool
+    {
+        TArray<uint8> bytes;
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
+            return false;
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(*FString::Printf(TEXT("Accept %s"), file), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+            .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+        GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+        ON_SCOPE_EXIT
+        {
+            world->DestroyWorld(false);
+            GEngine->DestroyWorldContext(world);
+        };
+        auto* targets = ULiberaRenderTargetSubsystem::Find(world);
+        if (!TestNotNull(TEXT("Render target subsystem"), targets) ||
+            !TestTrue(TEXT("Auto-created default slots bind Distortion"), targets->IsRenderTargetBound(DistortionSlot)))
+            return false;
+        // The slot as a game texture: every view copies it here.
+        auto* slotTexture = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+        slotTexture->ClearColor = FLinearColor::Transparent;
+        slotTexture->InitCustomFormat(CaptureSize, CaptureSize, PF_FloatRGBA, true);
+        slotTexture->UpdateResourceImmediate();
+        if (!TestTrue(TEXT("Register the slot texture"), targets->RegisterRenderTarget(DistortionSlot, slotTexture))) return false;
+        TestFalse(TEXT("An unknown slot is not registered"), targets->RegisterRenderTarget(TEXT("NoSuchSlot"), slotTexture));
+
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        // The default effect axes (effect Y up = host Z) and 100 host units per metre: particles rise from the origin;
+        // the Direct Draw sits at (1, 2, 3) m in effect space.
+        const auto direct = FString(file).StartsWith(TEXT("direct"));
+        const auto aim = effect->EffectToHostMatrix().TransformPosition(direct ? FVector(1, 2, 3) : FVector(0, .6, 0));
+        constexpr auto distance = 250.0;
+        // Looking along host +X at the camera-facing quads, the background behind them.
+        const auto eye = aim - FVector(distance, 0, 0);
+        const auto look = FRotator::ZeroRotator;
+        auto* camera = NewObject<UCameraComponent>(actor);
+        camera->RegisterComponent();
+        camera->SetWorldLocationAndRotation(eye, look);
+        effect->EffectCameraOverride = camera;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+
+        auto* background = world->SpawnActor<AStaticMeshActor>(aim + FVector(400, 0, 0), FRotator(90, 0, 0));
+        background->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+        background->GetStaticMeshComponent()->SetStaticMesh(plane);
+        background->SetActorScale3D(FVector(30));
+        background->GetStaticMeshComponent()->SetMaterial(0, flat);
+
+        auto* capture = world->SpawnActor<ASceneCapture2D>(eye, look);
+        auto* view = capture->GetCaptureComponent2D();
+        auto* target = NewObject<UTextureRenderTarget2D>(capture);
+        target->ClearColor = FLinearColor::Black;
+        target->InitCustomFormat(CaptureSize, CaptureSize, PF_FloatRGBA, true);
+        target->UpdateResourceImmediate();
+        view->TextureTarget = target;
+        view->bCaptureEveryFrame = false;
+        view->bCaptureOnMovement = false;
+        view->FOVAngle = 90;
+        // Final colour runs the post-process chain, where the slots are drawn and composited; stable frames only.
+        view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+        view->ShowFlags.SetTemporalAA(false);
+        view->ShowFlags.SetAntiAliasing(false);
+        view->ShowFlags.SetEyeAdaptation(false);
+        view->ShowFlags.SetMotionBlur(false);
+        view->ShowFlags.SetBloom(false);
+        view->ShowFlags.SetFog(false);
+        view->ShowFlags.SetAtmosphere(false);
+        view->ShowFlags.SetLensFlares(false);
+        view->ShowFlags.SetGrain(false);
+
+        const auto capturePixels = [&](TArray<FFloat16Color>& scene, TArray<FFloat16Color>& slot) -> bool
+        {
+            world->SendAllEndOfFrameUpdates();
+            FlushRenderingCommands();
+            view->CaptureScene();
+            FlushRenderingCommands();
+            return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(scene) && scene.Num() == CaptureSize * CaptureSize &&
+                slotTexture->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(slot) && slot.Num() == CaptureSize * CaptureSize;
+        };
+        const auto slotCoverage = [](const TArray<FFloat16Color>& slot, float& largest)
+        {
+            auto count = 0;
+            largest = 0;
+            for (const auto& pixel : slot)
+            {
+                const auto magnitude = FMath::Max(FMath::Abs(pixel.R.GetFloat()), FMath::Abs(pixel.G.GetFloat()));
+                largest = FMath::Max(largest, magnitude);
+                count += magnitude > 1e-4f;
+            }
+            return count;
+        };
+        const auto tick = [&](int32 frames)
+        {
+            for (auto frame = 0; frame < frames; ++frame)
+            {
+                effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+                effect->UpdateOwnerPresentation();
+                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+                FlushRenderingCommands();
+            }
+            // Sprite materials compile their instanced-mesh shaders on first use.
+            const auto deadline = FPlatformTime::Seconds() + 300;
+            while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
+            {
+                GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
+                FPlatformProcess::Sleep(0.01f);
+            }
+        };
+
+        TArray<FFloat16Color> flatBefore, patternBefore, scene, slot;
+        if (!TestTrue(TEXT("Capture the flat background"), capturePixels(flatBefore, slot))) return false;
+        background->GetStaticMeshComponent()->SetMaterial(0, pattern);
+        if (!TestTrue(TEXT("Capture the patterned background"), capturePixels(patternBefore, slot))) return false;
+        background->GetStaticMeshComponent()->SetMaterial(0, flat);
+        {
+            const auto& centre = patternBefore[CaptureSize * CaptureSize / 2 + CaptureSize / 2];
+            const auto& flatCentre = flatBefore[CaptureSize * CaptureSize / 2 + CaptureSize / 2];
+            AddInfo(FString::Printf(TEXT("Background centre: flat %f %f %f, pattern %f %f %f"), flatCentre.R.GetFloat(),
+                flatCentre.G.GetFloat(), flatCentre.B.GetFloat(), centre.R.GetFloat(), centre.G.GetFloat(), centre.B.GetFloat()));
+            float largest = 0;
+            if (!TestTrue(TEXT("The backgrounds differ (the capture sees the plane)"), CountDifferent(flatBefore, patternBefore, 2e-3f, largest) > 1000))
+                return false;
+        }
+
+        const auto played = effect->Play();
+        if (!TestEqual(*FString::Printf(TEXT("%s plays: %s"), file, *effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
+        tick(30);
+        {
+            int32 objects = 0, primitives = 0, batches = 0, cpuBatches = 0, live = 0, capacity = 0;
+            uint64 submitted = 0;
+            effect->GetNativeRenderSubmissionStats(objects, primitives, batches, cpuBatches, live, capacity, submitted);
+            AddInfo(FString::Printf(TEXT("%s after 30 frames: %d render objects, %d native primitives, %d CPU batches, %d live CPU "
+                "particles, %d GPU programs"), file, objects, primitives, cpuBatches, live, effect->GetGpuInstanceCount()));
+        }
+        float largest = 0, largestSlot = 0;
+        if (!TestTrue(TEXT("Capture while playing"), capturePixels(scene, slot))) return false;
+        Save(flatBefore, FPaths::GetBaseFilename(file) + TEXT("-flat-before"));
+        Save(scene, FPaths::GetBaseFilename(file) + TEXT("-flat"));
+        Save(slot, FPaths::GetBaseFilename(file) + TEXT("-slot"));
+        const auto sceneChanged = CountDifferent(scene, flatBefore, 2e-3f, largest);
+        const auto covered = slotCoverage(slot, largestSlot);
+        AddInfo(FString::Printf(TEXT("%s over a flat background: %d scene pixels changed (largest %f), %d slot pixels (largest |RG| %f)"),
+            file, sceneChanged, largest, covered, largestSlot));
+        if (!distortion)
+        {
+            TestTrue(TEXT("A Framebuffer renderer draws into the scene"), sceneChanged > 20);
+            TestEqual(TEXT("Nothing draws into the slot"), covered, 0);
+        }
+        else
+        {
+            TestEqual(TEXT("Nothing is drawn into the scene colour"), sceneChanged, 0);
+            TestTrue(TEXT("The slot holds the ring's UV offsets"), covered > 20 && largestSlot > 1e-3f);
+            // Over a patterned background the composite moves pixels near the rings.
+            background->GetStaticMeshComponent()->SetMaterial(0, pattern);
+            tick(1);
+            if (!TestTrue(TEXT("Capture the patterned background while playing"), capturePixels(scene, slot))) return false;
+            const auto distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
+            AddInfo(FString::Printf(TEXT("%s over a patterned background: %d pixels distorted (largest %f)"), file, distorted, largest));
+            TestTrue(TEXT("The distortion composite changes the scene near the rings"), distorted > 20);
+            // Unbound: renderers and composite are skipped, no error, the scene is as before play.
+            targets->UnregisterRenderTarget(DistortionSlot);
+            TestFalse(TEXT("The slot is unbound"), targets->IsRenderTargetBound(DistortionSlot));
+            tick(1);
+            if (!TestTrue(TEXT("Capture with the slot unbound"), capturePixels(scene, slot))) return false;
+            const auto unbound = CountDifferent(scene, patternBefore, 2e-3f, largest);
+            AddInfo(FString::Printf(TEXT("%s with the slot unbound: %d pixels changed (largest %f)"), file, unbound, largest));
+            TestEqual(TEXT("An unbound slot leaves the scene unchanged"), unbound, 0);
+            TestTrue(TEXT("The unbound slot is reported in use"), targets->GetUnboundSlotsInUse().Contains(DistortionSlot));
+        }
+        TestTrue(*FString::Printf(TEXT("%s runs without error: %s"), file, *effect->LastError), effect->LastError.IsEmpty());
+        effect->Stop();
+        return true;
+    };
+    run(TEXT("framebuffer-default.lfxp"), false);
+    run(TEXT("cpu-distortion.lfxp"), true);
+    run(TEXT("direct-distortion.lfxp"), true);
+    run(TEXT("gpu-distortion.lfxp"), true);
+    return !HasAnyErrors();
+}
+#endif
