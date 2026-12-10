@@ -18,9 +18,9 @@ These are portable CPU parameter nodes. They are separate from GPU shader nodes 
 
 ## Quaternion representation and rotation convention
 
-Quaternions use **FloatX4 in XYZW order**, Hamilton multiplication, with identity
-`(0,0,0,1)`. FloatX4 is storage, not a new semantic type: connecting a general
-vector4 does not prove it is a valid rotation. Use **Quaternion Compose XYZW**
+Quaternions use **Vector4 in XYZW order**, Hamilton multiplication, with identity
+`(0,0,0,1)`. Connecting a general
+Vector4 does not guarantee a valid rotation. Use **Quaternion Compose XYZW**
 or **Quaternion From Euler**, not a vector3-to-vector4 cast. The existing
 **Break Vector4** has real named X/Y/Z/W outputs and reads these components
 without changing representation. There is no implicit vector rotation:
@@ -50,10 +50,10 @@ about +X/+Y. Positive Euler Yaw uses the same sign about +Z.
 | Quaternion To Euler | Quaternion = identity | Canonical Roll/Pitch/Yaw degrees, as Decompose Transform gives them; equivalent angles need not match the original numbers |
 | Quaternion Axis Angle | Axis = `(0,0,1)`, Angle = 0 degrees | Normalizes axis; returns unit XYZW |
 | Quaternion Slerp | From/To = identity, T = 0.5 | Normalizes endpoints; clamps T to `[0,1]`; shortest arc, including `q`/`-q`; normalized linear blend when dot >= 0.9995 |
-| Quaternion Rotate Vector | Quaternion = identity, Vector = `(1,0,0)` | Normalizes quaternion; rotates FloatX3 with no translation or scaling |
+| Quaternion Rotate Vector | Quaternion = identity, Vector = `(1,0,0)` | Normalizes quaternion; rotates Vector3 with no translation or scaling |
 
 Normalize, Inverse, To Euler, Slerp and Rotate Vector reject a zero quaternion
-with `InvalidArgument`; Axis Angle rejects a zero axis **even at angle zero**.
+with an error; Axis Angle rejects a zero axis **even at angle zero**.
 Compose, Conjugate and Multiply are raw algebra and can produce zero: that
 does not make zero a valid rotation. Conjugate is inverse only for unit length.
 At Euler gimbal lock, To Euler uses Roll = 0 and derives the equivalent Yaw,
@@ -61,8 +61,8 @@ as Decompose Transform does. Quaternion sign is not canonical;
 `q` and `-q` express the same rotation. Exactly 180-degree choices have
 equally short arcs; endpoint representation can choose either direction.
 
-All node inputs must be finite (`NonFinite` otherwise). Non-finite results
-or an inverse too large for binary64 fail with `NonFinite`, not identity.
+All node inputs must be finite. Non-finite results
+or an oversized inverse fail with an error rather than returning identity.
 Floating-point underflow can produce zero. Large raw Multiply inputs may
 overflow; normalize beforehand when the values represent rotations.
 
@@ -71,15 +71,14 @@ overflow; normalize beforehand when the values represent rotations.
 ![Quaternion rotation/SLERP and seeded deterministic Random Unit Sphere vs In Sphere](images/diagrams/quaternion-random-visual.png)
 
 Every Random node exposes **Seed** and **Sample Index**, both defaulting to 0.
-They are **Float pins carrying exact unsigned 32-bit integer values**
-`0..4294967295`, not semantic Int32 ports. Fractional, negative or out-of-range
-identifiers fail with `InvalidArgument`, rather than truncate or wrap.
+They accept **whole numbers (`0` to `4294967295`) on Float pins**. Fractional, negative or out-of-range
+identifiers report an error rather than truncating or wrapping.
 Use **Int32 to Float** explicitly when starting with an Int32 value.
 
 | Node | Other inputs/defaults | Output |
 |---|---|---|
 | Random Float | Min = 0, Max = 1 | Float range sample |
-| Random Integer (Float), kind `RandomInt` | Min = 0, Max = 10 | Integer-valued Float; **both bounds inclusive**; signed 32-bit integer endpoints only |
+| Random Integer (Float) | Min = 0, Max = 10 | Integer-valued Float; **both bounds inclusive**; 32-bit integer endpoints only |
 | Random Vector3 | Min XYZ = `(0,0,0)`, Max XYZ = `(1,1,1)` | Box sample; three distinct component streams |
 | Random Unit Sphere | None | Unit direction; equal-area Z/azimuth construction |
 | Random In Sphere | None | Unit-ball position; cube-root radius for volume-weighted sampling |

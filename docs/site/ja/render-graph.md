@@ -163,8 +163,7 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 * **Menu**：メニュー用に割り当てたカメラ（画面に固定した平行投影のカメラなど）。
   Unreal はスポナブルコンポーネントの **Menu Camera**、Unity もスポナブル
   コンポーネントの **Menu Camera**、Godot はエフェクトプレイヤーの `menu_camera_path` です。
-* そのほかの名前（英数字と `_`）：ゲームが名前で渡すカメラ。Unreal は
-  `SetCameraView`、Unity は `SetCameraView`、Godot は `set_camera_view` です。
+* そのほかの名前（英数字と `_`）：ゲームから名前で渡されるカメラ（[SDK・ランタイムの詳細](engine-integration.md) を参照）。
 
 1 つのエフェクトに Current Camera はビューごとに 1 つまで置けます。Current Camera は
 シミュレーションの処理用です。描画には Render Graph 内の **Render View** を使ってください。
@@ -184,6 +183,4 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
-Sprite のマテリアルは、Render Graph の色とフリップブックの値をインスタンスごとのカスタムデータとして受け取ります。
-[パーティクルのテクスチャをアニメーションさせる](sprite-animation.md)と、エンジンアダプターの
-`USAGE.txt` でマテリアルの契約を確認してください。
+フリップブックの再生については[パーティクルのアニメーション](sprite-animation.md)、マテリアルのシェーダー仕様については[エンジンのマテリアル](engine-integration.md#engine-materials)を参照してください。

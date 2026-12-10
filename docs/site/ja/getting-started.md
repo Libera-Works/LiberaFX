@@ -22,10 +22,9 @@ title: 導入と最初の起動
 | --- | --- |
 | Windows x64 | MSIで導入してスタートメニューから **LIBERA FX** を開くか、ポータブルZIPをすべて展開して直下の `LiberaFx.exe` を開きます。`Editor` と `Converter` は同じ場所に置きます。MSI で導入すると `.lfxproj` が専用アイコンで関連付けられ、ダブルクリックで LIBERA FX が開きます（アンインストールで解除されます）。ポータブル ZIP では関連付けは登録されません。 |
 | macOS・Apple Silicon | ZIPを展開し、`.app` を開きます。Previewのアプリは未署名・未公証です。macOS がアプリを一度認識すると、`.lfxproj` が専用アイコンで表示され、ダブルクリックで開きます。 |
-| Linux x64 | tarballを展開し、Avaloniaに必要なシステム依存関係が入ったデスクトップ環境で `Editor/LiberaFx` を起動します。 |
+| Linux x64 | tarballを展開し、デスクトップ環境で `Editor/LiberaFx` を起動します。 |
 
-エンジンへのSDK導入は別の作業です。Unity・Godot同梱のnative binaryはWindows x64用で、
-UnrealはソースプラグインのEditorビルドが必要です。[SDKの導入](engine-integration.md)で詳しく説明しています。
+エンジンへの SDK 導入については [SDKの導入](engine-integration.md) を参照してください。
 
 ## 2. サンプルを開き、自分用のコピーを保存する
 

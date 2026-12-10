@@ -17,7 +17,7 @@ Use **GPU Particle** for large particle fields. Double-click it to open its Flow
 
 The Flow also starts with a **Local Field** card that lists the fields this particle can read; see [Local Field](local-field.md).
 
-On the main graph, **GPU Particle** has these pins: **Emitter Position (default)**, **Emitter Matrix** (moves the Spawn position shape), **Draw Matrix** (places the drawn particles) and **Material** (the sprite material). Unconnected matrices are the world origin; wire **Owner Matrix** to follow the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). Turn on **Write to World Field** in its Inspector to let other effects' World Field graphs collect these particles. Engines run the Spawn, Update and Render Graph programs on one shared GPU interpreter, so an effect needs no shader of its own.
+On the main graph, **GPU Particle** has these pins: **Emitter Position (default)**, **Emitter Matrix** (moves the Spawn position shape), **Draw Matrix** (places the drawn particles) and **Material** (the sprite material). Unconnected matrices are the world origin; wire **Owner Matrix** to follow the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). Turn on **Write to World Field** in its Inspector to let other effects' World Field graphs collect these particles. No custom shader is required for the effect.
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
@@ -134,12 +134,6 @@ see [CPU Particles](cpu-particles.md#emit-from-a-procedural-mesh-point-sets)). I
 2. **Read Point Attributes** reads Position, Normal, Tangent, UV0, UV1 or Color at that place.
 3. **Point Set Info** gives the point or triangle count.
 
-In text the same kernel reads:
-
-    let where = pointSetSample("Sphere:surface", -1);
-    @Position = pointSetRead("Position", where);
-    @Velocity = pointSetRead("Normal", where) * 2;
-
 A Point Set name that is not in the Attribute Graph stops the compile with a message that names it.
 
 ### Ropes and cloth (Constraints)
@@ -157,10 +151,7 @@ see the constrained positions.
 
    Spawn the particles in that order, for example in one burst.
 3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
-   move. Scale forces by `@InvMass` so they do not push pinned particles. This line pins the first
-   particle of every 8:
-
-       @InvMass = min(mod(particleId, 8), 1);
+   move. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
 
 4. Tune the solver:
    * **Iterations** (1–32) and **Substeps** (1–8): higher values bring the links closer to the stiffness
@@ -217,8 +208,7 @@ Each particle plays the animation from its own age. Layered parts keep their
 keys and order inside each particle without adding more particles, though more
 parts mean more drawing work. The editor's range, loop and FPS control playback.
 The material plays the animation: the built-in Sprite material does so by itself,
-your own material when it reads the flipbook values (`LiberaFlipbookSample`, or
-**Sprite Flipbook** in a Procedural Material). Turn on **Frame blending** on the GPU Sprite
+your own material when it uses **Sprite Flipbook** in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)). Turn on **Frame blending** on the GPU Sprite
 Renderer to crossfade frames in slow motion.
 
 ## Edit a kernel
@@ -239,16 +229,6 @@ Drag from an output pin to an input pin (or from an input to an output) to conne
 wire to an input replaces its previous connection. Adding a node alone does not
 change the particles: check that its result reaches another calculation or the
 **Stage Output**.
-
-<details markdown="1">
-<summary>About the text view</summary>
-
-**Typed DSL** displays and edits the same content as **Kernel Graph** in text.
-It is not needed to author with nodes. It is a restricted language, not HLSL or
-a general scripting console. **Graph → text** generates the text;
-**Apply text → IR** applies changes. Invalid text remains a draft without
-replacing the last valid graph.
-</details>
 
 To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
 

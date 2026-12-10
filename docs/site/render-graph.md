@@ -170,8 +170,7 @@ Its **View** setting picks which camera it reads:
   orthographic camera. Unreal: **Menu Camera** on the spawnable component.
   Unity: **Menu Camera** on the spawnable component. Godot: `menu_camera_path`
   on the effect player.
-* Any other name (letters, digits, `_`): a camera the game supplies by name —
-  Unreal `SetCameraView`, Unity `SetCameraView`, Godot `set_camera_view`.
+* Any other name (letters, digits, `_`): a camera the game supplies by name (see [SDK and runtime reference](engine-integration.md)).
 
 An effect may hold one Current Camera per view. Current Camera is for
 simulation logic; drawing should use **Render View** inside the Render Graph.
@@ -191,6 +190,4 @@ renderers.
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
-Sprite materials receive the Render Graph color and the flipbook values as
-per-instance custom data. See [Animate particle textures](sprite-animation.md)
-and the engine adapter's `USAGE.txt` for the material contract.
+See [Animate particle textures](sprite-animation.md) for flipbook playback and [Engine materials](engine-integration.md#engine-materials) for the material shader contract.

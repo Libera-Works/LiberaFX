@@ -42,8 +42,6 @@ The segments are placed with **Transform** nodes in world coordinates; the sampl
 **Owner Matrix**, so the gate appears near the world origin wherever the effect is played.
 To attach it to an actor, multiply each placement by an **Owner Matrix**.
 
-The live preview uses Unreal's stock Sphere and an explicit preview material.
-Offline `.lfxp` playback needs engine asset bindings; the transient preview material
-is not an exported Unreal asset.
+The live preview uses Unreal's stock Sphere and preview material; offline `.lfxp` playback needs engine asset bindings.
 
 Continue with [Graph fundamentals](authoring.md) or [Connect and deliver](production-workflow.md).

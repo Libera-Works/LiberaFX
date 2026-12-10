@@ -20,7 +20,7 @@ Create volumetric smoke, fire and water on a 3D simulation grid, and connect the
 
 1. Add a **Fluid 3D** node (GPU group) and open its workspace.
 2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water (fraction, free surface)**. Changing model loads its preset at the current grid; force nodes and World forces are kept.
-3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Each cell owns 144 bytes of GPU memory, and one Fluid 3D may own at most 256 MiB, so a grid can have about 1.86 million cells: 64³ owns about 36 MiB and 120³ about 237 MiB, while 128³ (288 MiB) is rejected. All GPU programs of a scope share the same 256 MiB budget, so start small.
+3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
 5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
 6. Export the whole effect as `.lfxp` and play it in your engine.
@@ -61,11 +61,11 @@ Turn on the Fluid 3D node's **Write to World Field** and give it tags. A **Colle
 
 ### The fluid carries other effects (Collect Libera Fluids)
 
-With the same tags, a **Collect Libera Fluids** Field reads the fluid's velocity and density instead of points: particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back as a coarse grid of up to 64 cells along an axis, 2 to 3 frames late, and only while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
+With the same tags, a **Collect Libera Fluids** Field reads the fluid's velocity and density instead of points: particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back 2 to 3 frames late while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
 
 ## Samples
 
-These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.md) to create one (`libera_create_particle_sample`) in the open document.
+These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](mcp-guide.md) to add one to the open document.
 
 | Sample | Shows |
 | --- | --- |
@@ -78,6 +78,6 @@ These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.m
 ## Limits
 
 - The volume is drawn over the scene after opaque objects and is not hidden behind them.
-- Up to 16 GPU programs per scope, Fluid 3D included, within the 256 MiB budget.
+- Up to 16 GPU programs per scope, Fluid 3D included.
 - A fluid never goes idle. When the Fluid 3D is in the root graph, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. The samples already do this.
 - No scene-depth occlusion, obstacles or droplets yet.

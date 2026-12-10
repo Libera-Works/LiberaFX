@@ -57,15 +57,8 @@ checked in all three engines.
   GPU and fetched by its own vertex shader, which an Engine Material does not
   have, so Godot draws the built-in surface and logs a warning. Procedural
   Materials and the CPU Metaball Renderer take materials as usual.
-* **GPU particle Constraints, all engines:** the Shader SDK module
-  (`GpuConstraint`) compiles with DXC and a managed copy of its kernels is
-  tested. The engine glue and the engine tests are written but have not run in
-  an engine yet. In Unity and Godot, the debugger's recorded and selected
-  frames do not run the solver yet: Unity refuses them for a program with
-  Constraints, and Godot shows them unconstrained.
-* **Post Process Screen:** Unreal's automated tests check the merged values
-  that reach each view, but no test captures the image yet, so the radial
-  blur is not verified there. Unity is verified with the built-in pipeline;
+* **GPU particle Constraints, all engines:** not yet verified inside engines. In Unity and Godot, the debugger's recorded and selected frames do not run the solver yet: Unity refuses them for a program with Constraints, and Godot shows them unconstrained.
+* **Post Process Screen:** in Unreal, radial blur is not yet verified visually. Unity is verified with the built-in pipeline;
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.

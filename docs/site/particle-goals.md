@@ -24,8 +24,6 @@ In a CPU particle's **Spawn** graph, open the advanced pins of **Particle Stage 
 
 In **Update**, **Particle Stage Input → Target / Target Color / Home** gives the stored values back for your own calculations.
 
-The goal values use custom channels (Target 3, Target Color 4, Home 3), only for the ones the particle uses. The particle format is unchanged.
-
 ## Spring back home
 
 Add **Spring** to Update and wire its **Acceleration** into **Integrate Motion → Acceleration** (add gravity, World Field or Local Field forces to it with **Add** first). With nothing on **Target**, it pulls toward the stored goal chosen by **Goal** (Home by default, or Target). Wire **Target** to pull toward any other point.
@@ -53,16 +51,7 @@ Arrive sets the position directly, so forces (gravity, Fields, Spring) have no e
 
 GPU particles store goals as custom attributes. In the stage settings, **+ Add Custom Attribute**: `Target` (Float3), `TargetColor` (Float4) and `Home` (Float3). Write Target and TargetColor in the Spawn kernel; a declared `Home` records the Spawn position by itself.
 
-The **Spring**, **Arrive** and **Arrive Progress** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home and Target for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces. In the typed DSL:
-
-```text
-let a = spring(@Position, @Velocity, @Home, 30, 1);
-@Velocity += a * dt;
-@Position += @Velocity * dt;
-@Color = lerp(@Color, @TargetColor, arriveProgress(@Age, 2, 9));
-```
-
-These operations become ordinary math when compiled, so engines run them with no extra support.
+The **Spring**, **Arrive** and **Arrive Progress** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home and Target for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces, and use Arrive Progress to blend Color toward `TargetColor`.
 
 ## Not covered here
 

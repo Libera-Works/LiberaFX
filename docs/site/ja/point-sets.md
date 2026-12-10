@@ -100,7 +100,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 点が持てる値は色だけではありません。自分のアトリビュートを足せます。Point Attributes カードの **グラフを編集** を押し、**描画出力** を選んで **Point attributes** に、たとえば `Glow:Float, Drift:Float3` と入れます。名前ごとに描画出力の入力が増えるので、各点に持たせたい値をつなぎます（たとえば Point Noise を Glow に）。
 
-パーティクルで読むときは、Point Set Sample（または保存しておいた Location）の後ろに **Read Point Attribute** を置き、**Attribute** に同じ名前を入れて **Type** を選びます。三角形の上では、組み込みのアトリビュートと同じく角の値を混ぜます。GPU パーティクルでも同じように読めます（Read Point Attributes の選択肢で組み込みの後ろに並びます。コードでは `pointSetRead("Glow:Float", where)`）。
+パーティクルで読むときは、Point Set Sample（または保存しておいた Location）の後ろに **Read Point Attribute** を置き、**Attribute** に同じ名前を入れて **Type** を選びます。三角形の上では、組み込みのアトリビュートと同じく角の値を混ぜます。GPU パーティクルでも同じように読めます（Read Point Attributes の選択肢で組み込みの後ろに並びます）。
 
 - 名前は英字か `_` で始め、組み込みの名前（Position、Normal、Tangent、UV0、UV1、Color、Binormal、Scale）は使えません。1 枚のカードに 16 個までです。
 - 同じ名前はエフェクトの中のどの Point Set でも同じアトリビュートなので、型をそろえます。宣言していない Point Set では 0 を読むので、1 つのパーティクルのグラフで複数のセットを読めます。
@@ -146,7 +146,6 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 * **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。
 * **閉じる**：最後の knot から最初の knot へ戻るセグメントを足します。
-* **Knots**：JSON の配列です。必要なのは `position` だけです。ほかに `arrive`、`leave`、`up`（そこで曲線の法線が向く方向）、`roll`（曲線を軸にした回転、ラジアン）、`scale` を持てます。例：`[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`
 
 セグメントは長さで選ばれます。そのため **Point Set Sample** の **表面** で、曲線全体に均等にパーティクルが散らばります。位置（Location）で読むと、次の値が得られます。
 
@@ -179,7 +178,7 @@ CPU パーティクルでも GPU パーティクルでも、曲線は同じよ�
 * **Sample Curve** は、好きな **U** で曲線を読みます。**位置**・**接線**・**法線**・**従法線** と **曲線の Matrix** を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に knot のスケールを掛けたもので、原点は位置です。そのため **Transform Point** に使うと、点を曲線のフレームの中に置けます。**長さ**・**ロール**・**スケール**・**Location** は詳細の中です。
 * **Follow Curve** は、パーティクルを毎ステップ曲線に沿って動かし、位置を設定します。Update ステージのシグナルの流れに入れ、**Attributes Output** では位置を書かないでください。u = **開始 U**（**開始 Location** をつなぐと、その全体の u を足します）+ **速さ** × 経過時間 です。**半径** を入れると、パーティクルは法線と従法線の面の中で、**位相** から **角速度**（度/秒）で曲線のまわりを回ります。**終点では**：**ループ** は u を回り込ませ、**止まる** は終点で止め、**消す** は u が 0〜1 を出たらパーティクルを終わらせます。**Matrix** は曲線を置く場所で、つながないと Emitter Input の行列です。Ribbon renderer とつなぐと、らせんを描きます。
 
-GPU パーティクルでも、GPU グラフで同じ選び方と値が使えます。DSL では `pointSetSample("Set:curve", u)`、`pointSetSample("Set:sweep:2", 0)`（2 秒）、`pointSetSample("Set:uniform", 0)`、`pointSetRead("Binormal", location)`、`pointSetRead("Scale", location)` です。Follow Curve は、これらの値とパーティクルの経過時間で書けます。
+GPU パーティクルでも、GPU グラフで同じ選び方と値が使えます。Follow Curve も同じようにパーティクルの経過時間と組み合わせて使えます。
 
 ### Knot を編集する
 
@@ -204,28 +203,21 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 **Engine Spline** はゲームエンジンのスプラインを読みます。エフェクトが決めるのは **スロット** の名前（たとえば `Rail`）だけで、どのスプラインを入れるかはゲーム側が決めます。1 つのエフェクトをどのコースにも使えます。Procedural Spline と同じ曲線なので、[曲線を使う](#use-a-curve)の内容はすべてそのまま使えます。
 
 * **スプラインの最大数** の分だけ、スロットに曲線を確保します。1 本目は Point Set の名前のまま、2 本目からは `名前#1`、`名前#2` … です（Point Set Sample で名前で選ぶか、それぞれから放出します）。
-* Unreal：Spline Component。Libera コンポーネントの **Spline Slots**（スロット名とスプライン）で指定します。指定がなければ、エフェクトのアクターにある Spline Component を順に使います。
-* Unity：Splines パッケージ（`com.unity.splines`）の Spline Container。Libera コンポーネントの **Spline Slots** で指定します。指定がなければ、エフェクトのオブジェクトにあるコンテナーを使います。コンテナー内のスプラインはすべて順に数えます。
-* Godot：Path3D。プレイヤーの `set_point_set_splines(slot, [path, …])` で指定します。指定がなければ、プレイヤーの親の下にある Path3D（親自身が Path3D ならそれも）を使います。曲線の tilt がロールになります。
+* 各エンジンでは、エフェクトを置いたオブジェクトのコンポーネント／ノード（Unreal / Unity の **Spline Slots**、Godot の `Path3D`）やゲームコードからスプラインを渡せます（詳細は [SDK・ランタイムの詳細](engine-integration.md) を参照）。
 * スプラインが変わるたびにエンジンが送り直すので、再生中に動いたり編集されたりするスプラインにも対応します。届くまでは Point Set は空で、そこからは何も放出されません。
 
 <a id="points-from-the-game"></a>
 ## ゲームからの点
 
-**External Points** は、ゲームが **スロット** に送る任意の点のリスト（敵の位置、着弾点、経由地など）を受け取ります。点が変わるたびにゲームのコードから呼びます。
-
-* Unreal：Libera コンポーネントの `SetPointSetPoints(Slot, Positions, Colors)`（Blueprint から呼べます）。
-* Unity：Libera コンポーネントの `SetPointSetPoints(slot, positions, colors)`。
-* Godot：プレイヤーの `set_point_set_points(slot, positions, colors)`。
+**External Points** は、ゲームが **スロット** に送る任意の点のリスト（敵の位置、着弾点、経由地など）を受け取ります。点が変わるたびにゲームのコードから更新 API を呼びます（[SDK・ランタイムの詳細](engine-integration.md) を参照）。
 
 位置はワールド座標で、色は省略できます（点ごとに 1 つ）。三角形はないので、Point Set Sample では **頂点** で選びます。ゲームが点を送るまでは Point Set は空です。
 
 <a id="use-engine-meshes"></a>
 ## エンジンのメッシュを使う
 
-* **Engine Mesh** はエンジンのスタティックメッシュ（Unreal のスタティックメッシュ、Unity のメッシュ、Godot のメッシュリソース）を指定します。ほかのエンジンアセットと同じようにバインドし、再生時にエンジンがメッシュを渡します。エディターでは、エンジン接続でエンジンがつながっている間、Point Set ビューアーに表示されます。
-* **Skeletal Mesh** はスキンメッシュを指定します。そのアセットを表示しているスキンメッシュのポーズに追従します。Unreal ではエフェクトのアクターにある Skeletal / Poseable Mesh コンポーネント、Unity ではエフェクトのオブジェクトかその子にある Skinned Mesh Renderer、Godot ではスケルトン付きの MeshInstance3D（プレイヤーの親の下を先に、次にシーン全体を探します）です。点は読むときにスキニングされるので、CPU パーティクルでも GPU パーティクルでも使えます。モーフターゲット（Unreal のモーフターゲット、Unity / Godot のブレンドシェイプ）にも追従し、その重みでスキニングの前に点が動きます。面積による選び方と重みは基本ポーズで決まります。
-* ビルド後のゲームで CPU アクセスできないメッシュ：Unreal と Unity はエディターでメッシュをベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。ビルドしたゲームはメッシュを読まずに済みます。
+* **Engine Mesh** はエンジンのスタティックメッシュを指定します。ほかのエンジンアセットと同じようにバインドし、再生時にエンジンがメッシュを渡します。エディターでは、エンジン接続でエンジンがつながっている間、Point Set ビューアーに表示されます。
+* **Skeletal Mesh** はスキンメッシュを指定します。エフェクトを置いたオブジェクトのスキンメッシュのポーズとモーフターゲット／ブレンドシェイプに追従します。面積による選び方と重みは基本ポーズで決まります。ビルド後のゲームで CPU アクセスできないメッシュの設定は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 
 ## Point Set を固定する
 
@@ -235,7 +227,7 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 * **焼き込みを消す** を押すと「固定した点を使う」がオフになり、ライブのソースに戻ります。固定したデータは、次に焼き込むまでノードに残ります。
 * カーブはもともと軽いので、固定しません。エンジンから来る点（Engine Mesh、Skeletal Mesh、Engine Spline、External Points）は、エディタでは固定できません。
 * 色のほかに自分で作った Point Attributes は固定されません。それが要る Point Set はライブのままにしてください。
-* CLI：`LiberaFxConverter bake <プロジェクト> <出力.lfxbake> --point-set <名前>`。MCP：Point Set Output ノードに `libera_field_bake` を使います。
+* コマンドラインから Point Set をベイクすることもできます（[一括変換・ビルド連携](batch-conversion.md) を参照）。
 
 ## うまくいかないとき
 

@@ -63,8 +63,6 @@ The tool list comes from the editor; a client discovers it with `tools/list`, an
 | Preview | `libera_preview_clients`, `libera_preview_reconnect`, `libera_preview_playback`, `libera_preview_telemetry`, `libera_preview_watch_values`, `libera_preview_profile_control` | Control the shared Timeline and read what connected engines report. |
 | Documentation | `libera_docs_list`, `libera_docs_search`, `libera_docs_read` | See above. |
 
-`libera_graph_capture_documentation` exists for documentation capture of unchanged bundled samples; it works only in a special debug setup.
-
 ## AI Chat inside the editor
 
 **View → AI Chat** uses the same server with a smaller set of tools: reading and editing the active graph (`libera_graph_read`, node types and ports, `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_set_parameter`, `libera_graph_apply_plan`, `libera_graph_enter` / `libera_graph_up`, layout and others) and the three documentation tools. Read-only tools, including `libera_docs_list`, `libera_docs_search` and `libera_docs_read`, run without asking. Every tool that changes the graph or the editing level asks for your confirmation first. Opening and saving files, Undo/Redo, samples, assets and preview control are not available in the chat; use the editor itself or an external MCP client.

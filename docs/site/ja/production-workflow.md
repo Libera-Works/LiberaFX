@@ -43,7 +43,7 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | 操作 | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
 | 「コンテンツ」からエンジンリソースを一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
-| Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応（`godot.res-path.v1`） |
+| Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応 |
 | デスクトップからのプレビュー | **LIBERA FX Preview** ウィンドウ | **LIBERA FX Preview** ウィンドウ（**Paste Connection** 対応、描画は既定でオン） | 下部パネルの **LIBERA FX** ドック、または実行中シーンでのスクリプト接続 |
 | ゲーム内での通常再生 | `.lfxp` を `ULiberaSpawnableAsset` としてインポートし、**Libera Effect** のアクターかコンポーネントで再生 | `.lfxp` を `LiberaFxSpawnableAsset` としてインポートし、`LiberaFxSpawnableComponent` を追加 | `.lfxp` を `LiberaFxPackage` としてインポートし、`LiberaFxEffect` ノードを追加 |
 
@@ -72,21 +72,7 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 アセットを選ぶか、そのエンジンを対象から外してください。インポートするのは自分のエンジン用のファイルです。
 別のエンジン用のパッケージは、エンジン側が読み込みを拒否します。ライブプレビューと Live Game は接続中のエンジン用に設定したアセットを使い、
 そのエンジン用にまだ設定していない枠は最後に選んだアセットで表示します。[一括コンバーター](batch-conversion.md)も同じファイルを書き出します。
-
-#### エンジンを追加する
-
-エンジンは小さな JSON ファイルで定義します。組み込みの Unreal・Unity・Godot に加えて、エディターは
-`%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
-
-```json
-{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
-```
-
-`id` は、そのエンジンの LIBERA FX プラグインが接続時に名乗るエンジン名です。`fileSuffix` はパッケージ名に使います
-（`Fire.myengine.lfxp`）。`binding` は、アセットのパスをそのまま参照にするなら `path`、
-プラグインがアセット詳細と一緒に独自の参照を送るなら `engine` です。ブラウズとアセット詳細はプラグインが
-エディター接続で提供し、読み込むパッケージのエンジン名もプラグインが確認します。エディターとランタイムコアの変更は要りません。
+独自エンジンの追加については [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 
 <span id="unreal"></span>
 
@@ -190,14 +176,7 @@ LIBERA FX を起動して `.lfxproj` を保存します。
 Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開きます
 （**Tools → LiberaFx → Resources** にも同じウィンドウがあります）。
 LIBERA FX の **表示 → プレビュー接続 → 手動接続用の情報をコピー** を実行し、
-Unity の **LIBERA FX Preview** ウィンドウで **Paste Connection** を押すと、
-コピーした JSON から次の欄が入ります。手で入力することもできます。
-
-| Unity の入力欄 | 渡す内容 |
-| --- | --- |
-| WSS endpoint | 招待の host・port を使う `wss://<host>:<port>/preview?protocol=3` |
-| Preview token | `accessToken` |
-| TLS SHA-256 fingerprint | `certificateFingerprint` |
+Unity の **LIBERA FX Preview** ウィンドウで **Paste Connection** を押すと接続情報が自動で入力されます。
 
 描画する場合は **Render desktop preview in Unity** をオン（既定）のままにします。接続中は変更できません。
 その後 **Connect** を押します。描画をオフにした接続はリソースの照会だけを行います。
@@ -207,8 +186,7 @@ Unity の **LIBERA FX Preview** ウィンドウで **Paste Connection** を押�
 ### 3. Unity のリソース情報を取得して明示的に割り当て
 
 Unity でも **表示 → コンテンツ** から `Assets/`・`Packages/` の一覧検索・詳細・
-サムネイル取得が利用できます。ID 対応付け（`unity.asset-guid-local-id.v1`）を使う
-ライブ制作は次の手順です。
+サムネイル取得が利用できます。ID 対応付けを使うライブ制作は次の手順です。
 
 1. Unity で **Tools → LiberaFx → Resources → Initialize or Resolve Project Identity**。
    複製プロジェクトの場合は共有 ID の維持／別 ID への分岐を意図的に選びます。
@@ -235,8 +213,7 @@ Unity ウィンドウ内の専用プレビューへ送られます。
 **Unity runtime bindingを配信** を明示的に実行します。
 `Assets\LiberaFx\LiberaFxBindings.asset` を作成・更新します。
 プレビュー用割り当ては一時的で、この配信だけでエフェクトが書き出されるわけではありません。
-この WSS 経路は SOURCE 骨格入力・手動 Editor Send・GPU リソース対応付けには未対応で、
-Live Game 接続とは別です。
+スケルタルメッシュ入力や本番同等の挙動を確認したい場合は、Live Game 接続を使用してください。
 
 ### 5. エンジン用アセットを作成しゲームで再生
 
@@ -310,9 +287,7 @@ $LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res
 Unreal から自動読込する指定でもありません。エフェクト内の正確な識別子に合わせます。
 Material は `set_material_binding(identity, material)` を使います。
 未登録のリソースは代用品に置換せず、再生を拒否します。
-下のスクリプト接続（隣に `liberafx_resource_adapter.gd` を置く）で接続している間は、
-**表示 → コンテンツ** での `res://` ブラウズと、**表示 → コンテンツ → リソースID** での
-`godot.res-path.v1` の対応付けも利用できます。
+下のスクリプト接続で接続している間は、**表示 → コンテンツ** での `res://` ブラウズと、**表示 → コンテンツ → リソースID** での対応付けも利用できます。
 
 ### 4. 実行中のシーンでプレビューする（スクリプト接続）
 
@@ -343,7 +318,6 @@ func connect_desktop(invitation_json: String, public_pem: String) -> Error:
 接続中の専用 Player を別途 Play／Stop／advance しないでください。
 後方シークは再生成・再実行、上限120秒です。追い付き処理には上限があり、
 GPU を任意フレームへ完全復元する保証ではありません。
-[Godot ライブプレビュー詳細](https://github.com/Libera-Works/LiberaFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt)も参照してください。
 
 ### 5. ゲームで再生する
 

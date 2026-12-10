@@ -58,13 +58,14 @@ title: パーティクルのテクスチャをアニメーションさせる
 
 ## マテリアルでの再生
 
-CPU・GPU パーティクルのどちらでも、Sprite エディターのアニメーションとパーツ合成は Sprite レンダラーのマテリアルで再生します。SDK は同じリリースのものを使ってください。レンダラーは四角形ごとに、今のセル・次のセル・その間のブレンド量・時間の値（コマ位置・コマ数・位相・経過時間）を、Render Graph の色と一緒にインスタンスごとのカスタムデータとして送ります。
+CPU・GPU パーティクルのどちらでも、Sprite エディターのアニメーションとパーツ合成は Sprite レンダラーのマテリアルで再生します。
 
 * 組み込みの **Sprite マテリアル** は、そのままアニメーションを再生します。
-* 自作のマテリアルは、フリップブックの値を使ってテクスチャを読むと再生します。Unity（`LiberaSprite.hlsl`）と Godot（`libera_sprite.gdshaderinc`）では `LiberaFlipbookSample`、Unreal ではマテリアル関数 `MF_LiberaFlipbook`、Procedural Material では **スプライトのフリップブック** の処理を使います（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。これらを使わないマテリアルは、テクスチャ全体を表示します。
+* **Procedural Material** では **スプライトのフリップブック** の処理を使うと再生します（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
+* 自作の **Engine Material** で再生するには、エンジン側のシェーダーでフリップブックの値を読む必要があります（シェーダーの仕様は [エンジンのマテリアル](engine-integration.md#engine-materials) を参照してください）。これらを使わないマテリアルは、テクスチャ全体を表示します。
 * Sprite レンダラーの **フレームブレンド** をオンにすると、コマ間をなめらかにつなぎます。スローモーションで効果があります。
 
-マテリアルの設定はエンジンアダプターの `USAGE.txt`、レンダラーについては [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)を参照してください。
+レンダラーについては [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)を参照してください。
 
 ## 次に進む
 

@@ -205,12 +205,15 @@ so wire Owner Matrix in the graph to follow the owner (see
 ### Fields, physics and engine meshes
 
 - **World Fields in the game:** the **Libera Field Source** and **Libera Field
-  Receiver** components (Unreal, Unity) and nodes (Godot) put game shapes into
-  World Fields and read Fields back, and Fields can push engine rigid bodies.
+  Receiver** components (`LiberaFxFieldSource` / `LiberaFxFieldReceiver` in Unreal and Unity) and nodes (Godot) put game shapes into
+  World Fields and read Fields back, and Fields can push engine rigid bodies (`Rigidbody` / `RigidBody3D`).
   See [Fields from the game](fields.md#fields-from-the-game).
-- **Engine meshes as Point Sets:** an **Engine Mesh** or **Skeletal Mesh** Point
-  Set is supplied by the engine when the effect plays; a skeletal mesh follows
-  the skinned mesh on the effect's object. See [Point Sets](point-sets.md#use-engine-meshes).
+- **Scene depth:** Unity passes depth with `LiberaFxSceneDepth.Capture(camera)`, Godot uses `LiberaSceneDepthEffect` on the current camera's Compositor (Forward+ and Mobile), and Unreal captures depth after the base pass in deferred rendering.
+- **Engine meshes, splines, and point arrays as Point Sets:**
+  - **Engine Mesh** / **Skeletal Mesh** Point Sets are supplied by the engine when the effect plays. Built games without CPU mesh access bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset).
+  - **Splines:** Unity uses `com.unity.splines`; Godot uses `Path3D` bound via `set_point_set_splines(slot, [path, …])`.
+  - **Dynamic points:** call `SetPointSetPoints(Slot, Positions, Colors)` in Unreal/Unity, or `set_point_set_points(slot, positions, colors)` in Godot.
+- **Named cameras & Godot Direct Draw bindings:** supply named camera matrices via `SetCameraView` (Unreal, Unity) or `set_camera_view` (Godot). In Godot, Direct Draw meshes and textures are bound with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
 
 <a id="prepared-playback"></a>
 
@@ -372,6 +375,16 @@ To exchange values and Signals with the game without code inside the effect, see
   Godot build project descriptors into their native bridge. This supports root
   and child programs of the `.lfxp` package. Use a native node when the graph needs the
   result within the current evaluation.
+
+- **Lifecycle & telemetry:** stop effects naturally with `RequestNaturalEnd` (Unreal/Unity) or `request_natural_end` (Godot), or immediately with `Stop` / `ForceTerminate`. Read Spawnable CPU particle drop counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
+- **Adding a custom engine:** Besides the built-in Unreal, Unity and Godot definitions, the editor reads `%LOCALAPPDATA%\LiberaFx\Engines\*.json` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`):
+
+```json
+{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+```
+
+`id` matches the engine name reported by the plugin, `fileSuffix` names its exported packages (`Fire.myengine.lfxp`), and `binding` is `path` or `engine`. Project node JSON definitions can also mark parameters with `"advanced": true` to keep them in the Inspector's advanced section.
 
 See the [SDK distribution reference](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
 for registration steps, working code examples, and the supported verification

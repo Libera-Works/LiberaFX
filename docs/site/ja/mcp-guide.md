@@ -61,8 +61,6 @@ http://127.0.0.1:8765/mcp
 | プレビュー | `libera_preview_clients`、`libera_preview_reconnect`、`libera_preview_playback`、`libera_preview_telemetry`、`libera_preview_watch_values`、`libera_preview_profile_control` | 共有のタイムラインを操作し、接続中のエンジンが報告する値を読みます。 |
 | ドキュメント | `libera_docs_list`、`libera_docs_search`、`libera_docs_read` | 上の節を参照してください。 |
 
-`libera_graph_capture_documentation` は、未変更の同梱サンプルをドキュメント用に撮影するためのツールで、専用のデバッグ設定でだけ動きます。
-
 ## エディター内の AI チャット
 
 **表示 → AI チャット** も同じサーバーを使いますが、使えるツールは一部です。アクティブなグラフの読み取りと編集（`libera_graph_read`、ノードの種類とピン、`libera_graph_create_node`、`libera_graph_connect_nodes`、`libera_graph_set_parameter`、`libera_graph_apply_plan`、`libera_graph_enter` / `libera_graph_up`、レイアウトなど）と、3つのドキュメント用ツールです。`libera_docs_list`・`libera_docs_search`・`libera_docs_read` を含む読み取り専用のツールは、確認なしで実行されます。グラフや編集中の階層を変えるツールは、実行前に必ず確認を求めます。ファイルを開く・保存する、元に戻す・やり直す、サンプル、アセット、プレビューの操作はチャットでは使えません。エディターの画面か、外部の MCP クライアントを使ってください。

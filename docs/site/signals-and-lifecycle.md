@@ -91,9 +91,9 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 | --- | --- | --- |
 | **Life Time** in a Spawnable Group | The instance stops emitting when the time is up; its particles finish their lives and its waiting Delays run out, then it is removed. | **Destroy (natural)** fires on the group. |
 | Root, **End automatically when idle** (on by default) | When the start signals and the root's waiting work are done and nothing can still emit, the root starts to end. Live Spawnable instances are told (**Owner Destroy (request)**), the effect waits for them and their work, then ends. | **On Destroy** fires. |
-| The game asks for a natural end (`RequestNaturalEnd`, Godot `request_natural_end`) | Same as above, started by the game. | Yes |
+| The game asks for a natural end | Same as above, started by the game (see [SDK reference](engine-integration.md)). | Yes |
 | **Force Current** / **Force Effect** in the graph | Interrupts this instance (or the whole effect at the root) / the whole effect and all its instances. Waiting Signals and drawing are dropped. | No |
-| The game or editor stops it (`Stop`, `ForceTerminate`, the preview's Stop) | Immediate. | No |
+| The game or editor stops it | Immediate (from game code or the preview's **Stop** button). | No |
 
 * **Life Time** goes directly inside a Spawnable Group, at most one per group. Its seconds are read once when the instance starts. Without it, the instance runs until something else ends it. The effect root has no Life Time.
 * **End automatically when idle** is in **Effect settings** (the gear at the top right of the root Effect Graph). Turn it off for a "launcher" effect that sits idle waiting for game signals. An effect whose root keeps emitting never runs out of work, so it does not end by itself. A [Direct Draw](direct-draw.md) is not work: it is drawn until its scope ends and never holds the end back.
@@ -107,7 +107,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 * Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time or other lifecycle nodes, and a Render Graph cannot hold Signals at all.
 * On Start, Life Time, Owner Destroy, Spawn Input/Output and Instance Game I/O must be directly in their scope, not inside an ordinary Graph Group.
 * An effect cannot run backwards. When you seek backwards in the editor, the preview replays from the start; signals you sent by hand or that came from an engine are not replayed.
-* **Quality Branch** needs a quality level from the game. Unreal supplies its effects quality; Unity uses the component's quality tier mapping (Unity quality levels that are not mapped stay unknown, which is an error, not a fallback). See [Engine differences](engine-differences.md) for what differs between engines.
+* **Quality Branch** needs a quality level from the game. See [Engine differences](engine-differences.md) for how each engine supplies it.
 
 ## Next steps
 

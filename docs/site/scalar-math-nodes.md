@@ -38,7 +38,7 @@ Choose one of the 31 curves in **Type** to shape how an animation starts, accele
 
 ## Range remapping & error rules
 
-Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite. Non-finite calculations, including overflow, fail with `NonFinite`; Modulo and Inverse Lerp report `DivideByZero` for a zero divisor. Smoothstep reports `InvalidArgument` for equal or reversed bounds. Underflow may produce zero.
+Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite: overflow/non-finite calculations, division by zero in Modulo or Inverse Lerp, and equal or reversed bounds in Smoothstep report an error. Underflow may produce zero.
 
 ## Next steps
 

@@ -40,7 +40,7 @@ Do not use a Graph Group to make copies of an effect at run time; only a Spawnab
 
 ### Make one
 
-* Select nodes and press **Group selected nodes** in the graph toolbar. This works when the selected nodes have no wires to nodes outside the selection ("Cannot group nodes with connections to unselected nodes yet."); disconnect those wires first and reconnect them to the group's pins afterwards.
+* Select nodes and press **Group selected nodes** in the graph toolbar. This works when the selected nodes have no wires to nodes outside the selection; disconnect those wires first and reconnect them to the group's pins afterwards.
 * Or right-click the canvas and choose **New Graph** for an empty Graph Group.
 
 Double-click a group to open it and use the breadcrumbs to go back, or expand it in place with its expand button.

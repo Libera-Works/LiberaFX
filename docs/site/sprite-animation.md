@@ -56,13 +56,14 @@ Each part is drawn as its own quad, so more parts mean more drawing work but no 
 
 ## How the material plays it
 
-Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material (use the SDK from the same release). For each quad the renderer sends the current cell, the next cell, the blend between them and time values (frame position, frame count, phase, age), together with the Render Graph color, as per-instance custom data.
+Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material:
 
 * The built-in **Sprite material** plays the animation by itself.
-* Your own material plays it when it samples its texture through the flipbook values: `LiberaFlipbookSample` in Unity (`LiberaSprite.hlsl`) and Godot (`libera_sprite.gdshaderinc`), the `MF_LiberaFlipbook` material function in Unreal, or the **Sprite Flipbook** operation in a Procedural Material ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)). A material that ignores them shows its whole texture.
+* A **Procedural Material** plays it when you use the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
+* A custom **Engine Material** plays it when the engine shader reads the flipbook values (see [Engine materials](engine-integration.md#engine-materials) for the shader contract). A material that ignores them shows its whole texture.
 * Turn on **Frame blending** on the Sprite renderer to crossfade between frames, which helps in slow motion.
 
-See the engine adapter's `USAGE.txt` for the material setup, and [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for the renderers.
+See [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for the renderers.
 
 ## Next steps
 

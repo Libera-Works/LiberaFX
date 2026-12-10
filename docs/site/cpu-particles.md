@@ -117,7 +117,7 @@ The `CpuMeshSurface` sample shows these connections.
 * **Pick:** Surface picks a triangle by its area and a uniform point on it. Vertex picks a vertex. **Index** (0 or more) picks that triangle or vertex instead of a random one. **Point Set Info** gives the number of points and triangles.
 * **UV0 and Color** are read at the same place. Color is the mesh's vertex color, not a texture.
 * **Space:** positions and normals are in the model's own space. Move them with **Emitter Input → Matrix** (the sample uses Transform Point).
-* **Read again later:** connect the Location to **Particle Stage Output → Location** in Spawn (under the advanced pins). In Update, **Particle Stage Input → Location** gives it back, so a particle can follow the same surface point while the model changes. A stored Location uses four custom channels.
+* **Read again later:** connect the Location to **Particle Stage Output → Location** in Spawn (under the advanced pins). In Update, **Particle Stage Input → Location** gives it back, so a particle can follow the same surface point while the model changes.
 * **Same place without storing:** the same **Random stream** gives a particle the same place in Spawn and Update.
 
 If the model changes over time, Read Point Attributes returns the current shape at the stored place. GPU particles read Point Sets the same way. **Engine Mesh** and **Skeletal Mesh** use the engine's meshes; the five-minute [Point Sets tutorial](point-sets.md) covers them and the Field and Topology routes.
@@ -183,7 +183,7 @@ Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It su
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it reads the renderer's flipbook values (`LiberaFlipbookSample` in an engine shader, or the **Sprite Flipbook** operation in a Procedural Material); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
+See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 ## Limits
 

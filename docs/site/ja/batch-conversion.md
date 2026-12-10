@@ -131,6 +131,17 @@ if ($LASTEXITCODE -ne 0) {
 .\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
 ```
 
+## Field・SDF・Flow Map・Point Set を CLI でベイクする
+
+エディターを開かずに、CLI の `bake` コマンドで `.lfxbake` や Flow Map 用 PNG を書き出せます。
+
+```powershell
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Field.lfxbake" --field "FieldName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Sdf.lfxbake" --sdf "SdfFieldName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Flow.png" --flow-map "FlowMapName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Points.lfxbake" --point-set "PointSetName"
+```
+
 ## Resource Identity の診断用マニフェスト
 
 エンジンごとに設定したアセットは、上の通常の `convert`・`batch` で書き出されます。

@@ -21,10 +21,9 @@ when updating an existing project.
 | --- | --- |
 | Windows x64 | Install the MSI and open **LIBERA FX** from Start, or extract the whole portable ZIP and open its top-level `LiberaFx.exe`. Keep `Editor` and `Converter` together. The MSI also registers `.lfxproj` files with their own icon, so double-clicking one opens it in LIBERA FX; uninstalling removes the association. The portable ZIP does not register file types. |
 | macOS, Apple Silicon | Extract the ZIP and open the `.app`. The Preview app is unsigned and not notarized. Once macOS has seen the app, `.lfxproj` files open in it with their own icon. |
-| Linux x64 | Extract the tarball and run `Editor/LiberaFx` in a desktop environment with Avalonia's required system dependencies. |
+| Linux x64 | Extract the tarball and run `Editor/LiberaFx` in a desktop environment with standard system graphics libraries. |
 
-SDK installation is separate. The included Unity/Godot native bridges target Windows
-x64; Unreal's source plugin needs an Editor build. See [SDK installation](engine-integration.md).
+For engine SDK setup, see [SDK installation](engine-integration.md).
 
 ## 2. Open a sample and save a copy
 

@@ -106,10 +106,7 @@ Use an engine SDK from the same release as the editor. The compiled `.lfxp` pack
 Named root or instance Game I/O is distinct from internal graph connections.
 See [Engine integration](engine-integration.md) for installation, output events,
 and extending your effect with script actions or C++ nodes.
-
-If playback fails, isolate the problem: confirm that the graph compiles, the
-engine loads the package, authored outputs are observable, and render assets
-are bound. Only then treat a visible engine frame as confirmation of rendering.
+If playback fails, see [Troubleshooting](troubleshooting.md).
 
 ## Next steps
 

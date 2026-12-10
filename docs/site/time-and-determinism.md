@@ -7,7 +7,6 @@ title: Time and determinism
 # Time and determinism
 
 This page is the promise LIBERA FX makes about time and repeatable results.
-Tests check every item marked **promised**.
 
 ## How time reaches an effect
 
@@ -28,11 +27,11 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks.
 
 | Promise | Scope |
 |---|---|
-| **Same steps, same result** (promised) | The same package, the same game inputs and the same sequence of (time, delta) give bit-identical CPU results: particles, effect graph values, Signals, spawned instances. |
+| **Same steps, same result** (promised) | The same package, the same game inputs and the same sequence of (time, delta) give identical CPU results: particles, effect graph values, Signals, spawned instances. |
 | **Replay reproduces a frame** (promised) | Starting again from zero and repeating the same steps reproduces any frame exactly. A seek in the editor works this way. |
-| **Worker threads do not change results** (promised) | Running effects on several worker threads gives the same bytes as running them one by one. |
+| **Worker threads do not change results** (promised) | Running effects on multiple worker threads gives the same results as running them one by one. |
 | **Effect time does not rewind on a loop** (promised) | When the editor timeline loops, only the displayed time goes back; the effect keeps running. See [Timeline and transport](editor-reference.md#timeline-and-transport). |
-| **Instance seeds are stable** (promised) | Each spawned instance gets a seed made from its slot and container, so a replay spawns the same random values. |
+| **Instance seeds are stable** (promised) | Each spawned instance gets a stable seed, so a replay spawns the same random values. |
 
 ## What is not promised
 
@@ -44,7 +43,7 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks.
   closely but not bit for bit.
 * **GPU particles** repeat on the same GPU and driver, but their random values
   also depend on the frame count, and they do not match CPU particles.
-* **Across platforms and compilers** the last bits of a number can differ.
+* **Across platforms and compilers** minor numerical differences can occur.
 * **Inputs the replay cannot know**: Signals sent by hand from the editor,
   values sent by the game, the camera, scene depth and engine physics are not
   recorded. A replay without them can differ.

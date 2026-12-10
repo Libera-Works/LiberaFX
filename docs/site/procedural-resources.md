@@ -83,10 +83,6 @@ Initial materials support unlit Alpha or Additive blending and single- or
 double-sided geometry. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
 
-Identical static resources can share retained outputs across effects. Animated
-or externally driven resources keep per-instance state. Normal texture playback
-does not read generated pixels back to the CPU.
-
 The bundled `ProceduralSlash.lfxproj`, `ProceduralShockwave.lfxproj` and
 `ProceduralBeam.lfxproj` samples require no external mesh or image assets. Use
 the target engine preview to inspect their final appearance.

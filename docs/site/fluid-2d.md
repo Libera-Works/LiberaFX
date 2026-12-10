@@ -61,13 +61,13 @@ A Fluid 2D node publishes three outputs that other nodes can use:
 
 It also provides the **fields** Velocity, Density and Temperature, which GPU particles read by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
 
-A fluid uses about **144 bytes per cell**: 2.25 MiB at 128 × 128, 144 MiB at 1024 × 1024. Each playing instance has its own.
+Higher grid resolutions use more GPU memory per playing instance.
 
 **Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. **Pressure iterations** affect smoke, side-view water and fire. **Vorticity** adds swirl; 0 turns it off.
 
 ## Solver steps (advanced)
 
-**Solver steps (advanced)** at the bottom of the Flow shows the simulation's buffers and passes. You normally do not need it: the model, source, force and grid settings cover smoke, fire and water. Only the built-in solver plan plays in the engine; if you change it, choose **Use built-in plan** to play the fluid again.
+**Solver steps (advanced)** at the bottom of the Flow is for advanced tuning; the model, source, force and grid settings cover normal smoke, fire and water effects. If you modify it, choose **Use built-in plan** to restore the default simulation.
 
 ## Connect outputs to drawing
 
@@ -111,7 +111,7 @@ Export the whole effect, not the fluid alone, when it uses World forces. The `Fl
 
 ## Let the fluid carry other effects
 
-Turn on the Fluid 2D node's **Write to World Field** and give it tags with **Tags**. A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back as a coarse grid (at most 64 cells along an axis), one coarse cell thick around its plane, 2 to 3 frames late and only while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields).
+Turn on the Fluid 2D node's **Write to World Field** and give it tags with **Tags**. A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back 2 to 3 frames late while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields).
 
 
 ## Engine notes

@@ -69,9 +69,8 @@ For a worked example, see [Graph authoring](authoring.md).
 | SDK / integration | The SDK is the set of files needed to use LIBERA FX in an engine project. The integration connects that engine to the runtime. |
 | Compile / Converter / bytecode | Compiling translates the editable graph into instructions for the runtime. The Converter can do this without opening the editor. Those instructions are called bytecode. Successful compilation does not mean the effect has played or drawn a frame. |
 | `.lfxproj` / `.lfxp` | `.lfxproj` is the editable project. `.lfxp` is the compiled package used for production playback and Live Preview, including simple graphs, child effects and timed Signals. Keep the `.lfxproj` for future edits and use a matching editor, converter and SDK release. |
-| Target engines | The engines an effect is made for, chosen in the root effect settings. Each engine asset slot holds one asset per target engine, and **Export VFX...** writes one package per engine (`Name.unreal.lfxp`, `Name.unity.lfxp`, `Name.godot.lfxp`). Engines are defined by JSON files, so more can be added. See [Engine resources per engine](production-workflow.md#engine-resources). |
+| Target engines | The engines an effect is made for, chosen in the root effect settings. Each engine asset slot holds one asset per target engine, and **Export VFX...** writes one package per engine (`Name.unreal.lfxp`, `Name.unity.lfxp`, `Name.godot.lfxp`). See [Engine resources per engine](production-workflow.md#engine-resources). |
 | Game I/O / script action | Game I/O is the named exchange of values and events between a game and an effect. A supported `action.*` output can call a game script; it is not a script node inside the editor. |
-| Native node / ABI / UUID | A native node runs code compiled for the runtime, such as C++. The ABI is the binary-level contract with that code. A UUID is a stable identifier used to match the node definition, independent of its display name. |
 
 See [Engine integration](engine-integration.md) for a first playback example.
 
@@ -86,7 +85,6 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Sprite / atlas / cell | A sprite is a flat image used for drawing. An atlas packs several images into one texture; a cell is the rectangular part of that texture used for a frame or part. |
 | Rendering / preview | Rendering produces visible pixels. Preview lets you inspect the effect before shipping. A connected preview client or a successful transfer does not prove that the engine drew the effect. |
 | Draw call / batching / instancing | A draw call asks the GPU to draw something. Batching groups compatible work; instancing draws copies of the same mesh using different transforms or other supported per-copy values. Different materials or transparent ordering can prevent grouping. |
-| SceneProxy / Graphics / RenderingServer | Engine-side drawing interfaces used by Unreal, Unity, and Godot respectively. They can accept rendering data without creating a full scene component for every drawn item. Their use alone does not guarantee fewer draw calls or better performance. |
 | Ribbon / point history | A ribbon is a strip joining a sequence of points. A point history records recent positions, so moving one input can leave a trail. [Ribbon Draw](ribbon-draw.md) turns these points into visible triangles. |
 
 <span id="world"></span>
@@ -111,13 +109,13 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Flow / pass | A Flow shows processing stages and their relationships. A pass is one processing step, such as updating particle positions or drawing them. A stage relationship is not a CPU Signal connection. |
 | Kernel / attribute / uniform | A kernel is a calculation run over particles. An attribute is a value stored per particle, such as Velocity. A uniform supplies a common value to the kernel, such as the emitter position or `deltaTime`. |
 | Resource / buffer / render target | A resource is data used by the GPU. A buffer stores values such as particle positions. A render target receives drawing output; a RenderTexture keeps that output in a texture instead of displaying it directly. Not every resource is a render target. |
-| Ping-pong buffers / synchronization | Ping-pong uses two storage areas: read the old state from one and write the new state to the other, then swap their roles. Synchronization ensures later GPU work can safely use earlier results. The [2D fluid solver](fluid-2d.md) manages its fixed fields and passes; engine execution of arbitrary resource plans remains future work. |
+| Ping-pong buffers / synchronization | Ping-pong uses two storage areas: read the old state from one and write the new state to the other, then swap their roles. Synchronization ensures later GPU work can safely use earlier results. |
 | Fluid field / dye / projection | A fluid field stores a grid of values such as velocity or dye density, rather than individual particles. Dye is transported color, not a liquid surface. Projection approximately reduces velocity divergence by solving a pressure field. |
 | Free surface / shallow water | Free surface tracks water and air in a side-view grid. Shallow water tracks one depth and horizontal momentum per cell on a flat bed. Their state and surface renderers differ. |
-| Provided output / borrowed texture | A provider exposes display color or raw fields directly to drawing and particle consumers in the same scope. A borrowed texture aliases that GPU storage; stopping the producer invalidates it. |
+| Provided output | A provider exposes display color or raw fields directly to drawing and particle consumers in the same scope. |
 | Cell force / field mask / CFL | Cell forces evaluate noise and math on each grid cell. A field mask weights the force using density, depth or temperature. A CFL bound limits a water step according to cell size and propagation speed. |
 | Spawn / Update / billboard | GPU **Spawn** sets initial particle values; **Update** changes them over time. **RenderSprite** draws the resulting particles as flat shapes; its Render Graph decides how they face each view. GPU Spawn initializes particles; a CPU Spawnable Group creates child graph instances. |
-| Typed DSL / IR / shader | The typed DSL is the small language used to author a GPU kernel. IR is the intermediate representation shared by the graph and text workflows. A shader is code intended to run on the GPU; exported source alone is not a playable effect. |
+| Shader | Code intended to run on the GPU; exported source alone is not a playable effect. |
 
 See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel editors.
 
@@ -128,9 +126,9 @@ See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel ed
 | Term | What it means |
 | --- | --- |
 | Emitter / rate / burst | An emitter creates particles. A rate spreads creation over time; a burst creates a requested group at an event. A shape determines where they begin. |
-| Spawn / Update graph | Spawn sets a new particle's starting values. Update changes each live particle over time. These are CPU child graphs, not GPU shaders; CPU Property and Signal exchange uses the runtime's scoped interfaces. |
+| Spawn / Update graph | Spawn sets a new particle's starting values. Update changes each live particle over time. |
 | Pool / capacity / batch | A pool reserves storage for a maximum number of live particles. A batch groups particle drawing work; creating many individual Draw nodes is not the same as a particle system. |
-| Event queue | A bounded list carries notifications from simulation to its owner thread. Queueing keeps particle calculation separate from engine or game callbacks. |
+| Event queue | Notifications queued from a particle stage to the game or engine without blocking particle calculation. |
 | Target / Home / Spring / Arrive | A particle's stored goal (Target, Target Color) and birth position (Home). Spring pulls toward a goal like a damped spring; Arrive lands on it at a set time. See [Particle Goals](particle-goals.md). |
 | Constraint Solver / InvMass | The CPU particle node that links particles by spawn order (Chain, Grid, optional Bend) and keeps their distances: ropes, chains, cloth. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
 

@@ -100,7 +100,7 @@ Inside a Point Attributes graph, **Point Set Point** gives the point's **Positio
 
 Colour is one value a point can carry; you can add your own. On the Point Attributes card, click **Edit Graph**, select **Render Output** and type in **Point attributes**, for example `Glow:Float, Drift:Float3`. Each name becomes a new input on Render Output; wire what each point should carry into it (Point Noise into Glow, say).
 
-To read it on a particle, add **Read Point Attribute** after Point Set Sample (or after a stored Location), type the same name in **Attribute** and pick its **Type**. On a triangle the value is blended from the corners, like the built-in attributes. GPU particles read it the same way (Read Point Attributes lists your attributes after the built-in ones; in code, `pointSetRead("Glow:Float", where)`).
+To read it on a particle, add **Read Point Attribute** after Point Set Sample (or after a stored Location), type the same name in **Attribute** and pick its **Type**. On a triangle the value is blended from the corners, like the built-in attributes. GPU particles read it the same way (Read Point Attributes lists your attributes after the built-in ones).
 
 - Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale). Up to 16 a card.
 - The same name means the same attribute in every Point Set of the effect, so give it the same type everywhere. A Point Set whose card does not declare it reads 0, so one particle graph can read several sets.
@@ -144,7 +144,6 @@ Two more samples use the same loop:
 
 * **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.
 * **Closed:** adds the segment from the last knot back to the first.
-* **Knots:** a JSON list. Only `position` is required. Each knot can also have `arrive`, `leave`, `up` (the direction the curve's normal turns to there), `roll` (radians about the curve) and `scale`, for example `[{"position":[-2,0,0]},{"position":[0,1,0]},{"position":[2,0,0]}]`.
 
 A segment is sampled by its length. **Point Set Sample** with **Surface** therefore spreads particles evenly along the whole curve. Reading the location returns these values:
 
@@ -177,7 +176,7 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 * **Sample Curve** reads a curve at any **U**: **Position**, **Tangent**, **Normal**, **Binormal** and the **Curve Matrix**. The matrix's X, Y and Z axes are the normal, binormal and tangent times the knot scale, and its origin is the position, so **Transform Point** with it places a point in the curve's frame. **Length**, **Roll**, **Scale** and the **Location** are under advanced.
 * **Follow Curve** moves a particle along a curve every step and sets its position. Put it in the Update stage's signal chain, and do not also write the position in **Attributes Output**. u = **Start U** (plus the global u of **Start Location**, when connected) + **Speed** × age. With a **Radius**, the particle circles the curve in the normal–binormal plane, from **Phase** at **Angular speed** (degrees per second). **At the end:** **Loop** wraps u, **Clamp** stops at the end, **Kill** ends the particle when u leaves 0 to 1. **Matrix** places the curve; unconnected, it is the Emitter Input matrix. With a Ribbon renderer, the particles draw a spiral.
 
-GPU particles have the same picks and values in the GPU graph: in the DSL, `pointSetSample("Set:curve", u)`, `pointSetSample("Set:sweep:2", 0)` (2 seconds) and `pointSetSample("Set:uniform", 0)`, and `pointSetRead("Binormal", location)` and `pointSetRead("Scale", location)`. Follow Curve is written there with those values and the particle's age.
+GPU particles have the same picks and values in the GPU graph. Follow Curve works there with those values and the particle's age.
 
 ### Edit the knots
 
@@ -200,26 +199,19 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 **Engine Spline** reads splines of the game engine. The effect names only a **Slot** (for example `Rail`); the game decides which splines fill it, so one effect works with any track. It is a curve like a Procedural Spline: everything in [Use a curve](#use-a-curve) works the same.
 
 * **Most splines** reserves that many curves in the slot. The first keeps the Point Set's name, the others are `Name#1`, `Name#2` … (pick them by name in Point Set Sample, or emit from each).
-* Unreal: Spline Components. Set **Spline Slots** on the Libera component (slot name and its splines); without an entry, the Spline Components of the effect's actor, in order.
-* Unity: Spline Containers of the Splines package (`com.unity.splines`). Set **Spline Slots** on the Libera component; without an entry, the containers on the effect's object. Every spline of a container counts, in order.
-* Godot: Path3D. Call `set_point_set_splines(slot, [path, …])` on the player; without it, the Path3D nodes under the player's parent (and the parent itself when it is one). The curve's tilt becomes the roll.
+* In Unreal, Unity, and Godot, assign spline components/containers (`Spline Slots` or `Path3D`) on the effect object or via game code (see [SDK and runtime reference](engine-integration.md)).
 * The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
 
 ## Points from the game
 
-**External Points** takes any list of points the game sends to a **Slot**: enemy positions, hit points, waypoints. Call it from game code whenever the points change:
-
-* Unreal: `SetPointSetPoints(Slot, Positions, Colors)` on the Libera component (Blueprint callable).
-* Unity: `SetPointSetPoints(slot, positions, colors)` on the Libera component.
-* Godot: `set_point_set_points(slot, positions, colors)` on the player.
+**External Points** takes any list of points the game sends to a **Slot** (such as enemy positions, hit points, or waypoints). Call the point-set update API from game code whenever the points change (see [SDK and runtime reference](engine-integration.md)).
 
 Positions are world positions; colors are optional, one a point. The points have no triangles: pick them with **Vertex** in Point Set Sample. Until the game sends points the Point Set is empty.
 
 ## Use engine meshes
 
-* **Engine Mesh** names a static mesh in the engine (Unreal static mesh, Unity mesh, Godot mesh resource), bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
-* **Skeletal Mesh** names a skinned mesh. The effect follows the pose of a skinned mesh showing that asset: in Unreal a Skeletal or Poseable Mesh component on the effect's actor; in Unity a Skinned Mesh Renderer on the effect's object or its children; in Godot a MeshInstance3D with a skeleton (looked for under the player's parent first, then in the whole scene). Points are skinned when they are read, for CPU and GPU particles alike. Morph targets (Unreal morph targets, Unity and Godot blend shapes) are followed too: their weights move the points before skinning. Sampling by area and weights use the reference pose.
-* Meshes without CPU access in a built game: Unreal and Unity bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset) so the built game does not need to read it.
+* **Engine Mesh** names a static mesh in the engine, bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
+* **Skeletal Mesh** names a skinned mesh and follows its pose and morph targets / blend shapes on the effect's object. Sampling by area and weights use the reference pose. For built games without CPU mesh access, see [SDK and runtime reference](engine-integration.md).
 
 ## Freeze a Point Set
 
@@ -229,7 +221,7 @@ A Point Set whose points are expensive to build (a detailed Procedural Model, Po
 * **Clear Bake** turns Use Frozen off and goes back to the live source. The frozen data stays in the node until you bake again.
 * Curves stay live, because they are already cheap. Points from the engine (Engine Mesh, Skeletal Mesh, Engine Spline, External Points) cannot be frozen in the editor.
 * Your own Point Attributes beyond colour are not frozen. A set that needs them stays live.
-* CLI: `LiberaFxConverter bake <project> <out.lfxbake> --point-set <name>`. MCP: `libera_field_bake` with the Point Set Output node.
+* You can also bake Point Sets from the command line ([Batch conversion](batch-conversion.md)).
 
 ## Troubleshooting
 

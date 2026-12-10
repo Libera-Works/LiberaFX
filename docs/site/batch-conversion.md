@@ -142,6 +142,17 @@ the native runtime of the same release.
 .\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
 ```
 
+## Bake fields, SDFs, flow maps and point sets
+
+Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map PNGs without opening the editor:
+
+```powershell
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Field.lfxbake" --field "FieldName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Sdf.lfxbake" --sdf "SdfFieldName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Flow.png" --flow-map "FlowMapName"
+.\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Points.lfxbake" --point-set "PointSetName"
+```
+
 ## Resource Identity manifest: not a playable asset
 
 Engine assets set per engine are exported by the normal `convert` and `batch`

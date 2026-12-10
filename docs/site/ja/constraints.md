@@ -20,7 +20,7 @@ title: ロープ・布（Constraint）
 
 ![Constraint の例：CpuConstraintRope（先頭を InvMass=0 で固定）と CpuConstraintCloth（上端行を固定した 14×10 の布）](../images/diagrams/constraints-rope-cloth.png)
 
-2 つのサンプルで全体の組み方がわかります。`Assets/Samples/CpuConstraintRope.lfxproj` か `Assets/Samples/CpuConstraintCloth.lfxproj` を開いてください（AI クライアントからは `libera_create_particle_sample` で貼り付けられます）。
+2 つのサンプルで全体の組み方がわかります。`Assets/Samples/CpuConstraintRope.lfxproj` か `Assets/Samples/CpuConstraintCloth.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
 
 - **CpuConstraintRope**：横一列に生まれる 24 個の粒。先頭が固定され、残りがロープのように振り下ろされます。
 - **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。Bend つきで、突風にはためきます。
@@ -70,7 +70,6 @@ Update に **Constraint Solver** を追加し、チェーンの最後のノー�
 - つながりは生まれた順番（Chain か Grid）からだけ作られます。Topology からのつながり、目標への固定、衝突は今後の対応です。
 - 生まれ続ける粒（Rate）は、同じ紐や行の直前に生まれた粒と、両方がそろった時点の距離でつながります。
 - 処理量は 粒数 × つながり × Iterations × Substeps で増えます。数百粒で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations を上げます。長いロープほど多く必要です。
-- ソルバーは粒ごとに、ユーザーのカスタムチャンネルの後ろに 12 チャンネルを使います。
 
 ## GPU パーティクル
 

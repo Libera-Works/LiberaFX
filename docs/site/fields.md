@@ -65,7 +65,7 @@ Example: an explosion is a Point with a negative Strength, Time **Burst** and en
 
 Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
-**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that covers more than 32,768 cells does not linger, and a reader sees at most 64 cells (64 m) along each axis.
+**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. Very large Fields do not linger.
 
 ## Fluids as Fields
 
@@ -80,7 +80,7 @@ A Fluid 2D or Fluid 3D joins the World Field when its **Write to World Field** i
 
 Overlapping fluids add their velocities. **Max fluids** (1 to 8, default 4) limits how many fluids one Field reads. A Fluid 2D is one coarse cell thick around its plane.
 
-The engine reduces each collected fluid to a coarse grid on the GPU (at most 64 cells along an axis and 32,768 in all) and reads it back without waiting, so the Field is 2 to 3 frames behind the fluid. A 64³ smoke becomes a 32³ grid, about 512 KB a frame. While no Field collects a fluid, nothing is reduced or read back. To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
+The fluid is read back 2 to 3 frames late while a Field collects it (when no Field collects a fluid, no readback happens). To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
 
 ## Field kinds: combine, formulas, lines and moving air
 
@@ -91,7 +91,7 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 | **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
 | **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). |
-| **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. At most 64 cells along an axis and 32,768 in all. |
+| **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. |
 
 A **Primitive Field** is also a Field of the effect: wire its output into a Composite, or read it with a World Field node, without tags.
 
@@ -102,9 +102,7 @@ Typical uses:
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 
-The Simulation Field is stepped on the CPU; GPU particles read the same grid, and the other kinds run the same formulas on the GPU.
-
-**Baking a Simulation Field.** Select the node and press **Bake** in Node Properties. The editor runs the effect from 0 s at 1/60 s steps for **Bake Seconds**, records the grid **Bake Frames per Second** times a second (1–60, a divisor of 60), stores it in the node and turns **Play Baked** on. While Play Baked is on the field plays the recording (blending between frames; after the last frame it holds it, or starts over with **Bake Loops**) instead of simulating: no simulation cost, and the same result on every engine. Something in the effect must read the field while baking. Node Properties says when the bake is out of date (the graph or the bake settings changed since); press Bake again. **Clear Bake** removes the data and plays live again. Turning Play Baked off keeps the data but plays live. The command line does the same with `LiberaFxConverter bake <project> <out.lfxbake> --field <name>`, and the assistant with `libera_field_bake`. See [bake.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/bake.md). See the design notes in [field-kinds.md](https://github.com/Libera-Works/LiberaFX/blob/main/docs/design/field-kinds.md).
+**Baking a Simulation Field.** Select the node and press **Bake** in Node Properties. The editor runs the effect from 0 s at 1/60 s steps for **Bake Seconds**, records the grid **Bake Frames per Second** times a second (1–60, a divisor of 60), stores it in the node and turns **Play Baked** on. While Play Baked is on the field plays the recording (blending between frames; after the last frame it holds it, or starts over with **Bake Loops**) instead of simulating: no simulation cost, and the same result on every engine. Something in the effect must read the field while baking. Node Properties says when the bake is out of date (the graph or the bake settings changed since); press Bake again. **Clear Bake** removes the data and plays live again. Turning Play Baked off keeps the data but plays live. You can also bake from the command line ([Batch conversion](batch-conversion.md)).
 
 ## Read a field in particles
 
@@ -128,12 +126,12 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 An **SDF Field** is the signed distance to a surface: particles can stick to it, flow along it, bounce off it or test whether they are inside. Add it in the World Field graph and give it a **Field name**.
 
 - **Source — Shapes:** chain **SDF Shape** nodes through **Previous** and wire the last one into **Shapes**. Each shape is a **Sphere** (Size X = radius), **Box** (Size = half size), **Capsule** (X = radius, Y = half length along Y), **Torus** (X = ring radius, Y = tube radius) or **Plane** (the XZ plane facing +Y), with a **Centre** and **Rotation** (degrees). The first shape starts the surface; each next one folds in by **Operation**: Union, Subtract, Intersect, or their Smooth versions, which blend over **Smooth** metres.
-- **Source — Baked:** press **Bake** in Node Properties. The editor bakes the shapes, or the OBJ file named in **Bake from mesh file** (relative to the saved project), into a distance grid of **Bake resolution** cells along its longest side (at most 64) and switches Source to Baked. The grid covers the shapes plus Radius; outside it, the distance keeps growing correctly. The status line says when the shapes, the mesh or the settings changed since. The command line does the same with `LiberaFxConverter bake <project> <out.lfxbake> --sdf <Field name>`.
+- **Source — Baked:** press **Bake** in Node Properties. The editor bakes the shapes, or the OBJ file named in **Bake from mesh file** (relative to the saved project), into a distance grid of **Bake resolution** cells along its longest side (at most 64) and switches Source to Baked. The grid covers the shapes plus Radius; outside it, the distance keeps growing correctly. The status line says when the shapes, the mesh or the settings changed since. You can also bake from the command line ([Batch conversion](batch-conversion.md)).
 - **Force mode:** **Repel** pushes out of the surface within **Radius**; **Attract** pulls toward the surface and holds particles **Hover** metres outside it; **Flow** moves them along the surface (the **Flow direction** pressed onto it); **None** only answers questions.
 
 Readers get, everywhere: **Distance** (negative inside), **Inside**, **Direction** (the outward normal) and **Nearest Point** (the closest surface point). **Influence** is 1 inside and fades to 0 at Radius outside. **Offset**, the Draw Matrix and the Owner Matrix move the surface with the effect.
 
-In a GPU Particle kernel, **Collide** also works on an SDF Field: `collide("Surface:position", p, v, float3(radius, bounce, friction))`, with the outputs **position**, **velocity** and **hit**, like Scene Depth below but for the whole surface, on screen or not.
+In a GPU Particle kernel, **Collide** also works on an SDF Field, with the outputs **position**, **velocity** and **hit**, like Scene Depth below but for the whole surface, on screen or not.
 
 ## Collide with the scene (Scene Depth)
 
@@ -141,7 +139,7 @@ In a GPU Particle kernel, **Collide** also works on an SDF Field: `collide("Surf
 
 In a GPU Particle kernel:
 
-- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes. In the text view: `collide("Scene:velocity", p, v, float3(0.05, 0.5, 0.1))`.
+- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes.
 - **World Field** on the Scene Depth field reads **Distance** (height above the surface along the view), **Inside**, **Direction** (the surface normal) and **Nearest Point** (the surface point).
 
 Limits:
@@ -150,26 +148,11 @@ Limits:
 - The depth is the previous frame's, as each step reads the depth captured after the last frame's base pass.
 - Only GPU particles can read Scene Depth.
 
-Each engine captures the depth for you:
-
-| Engine | Depth |
-|---|---|
-| Unreal Engine | After the base pass (deferred rendering). |
-| Unity | The main camera's depth texture, after the camera renders (built-in render pipeline). For another camera, call `LiberaFxSceneDepth.Capture(camera)`. In URP, turn on the Depth Texture. |
-| Godot | A `LiberaSceneDepthEffect` is added to the current camera's Compositor (Forward+ and Mobile). |
+Each engine captures scene depth automatically for the main view (in URP, make sure Depth Texture is enabled). For custom cameras or render-pass details, see [SDK and runtime reference](engine-integration.md).
 
 ## Fields from the game
 
-The game talks to World Fields through two components (Unreal and Unity) or nodes (Godot):
-
-| | Unreal Engine | Unity | Godot |
-|---|---|---|---|
-| Put a shape into the world | **Libera Field Source** component | **Libera Field Source** (`LiberaFxFieldSource`) | `LiberaFieldSource` node |
-| Read the published Fields | **Libera Field Receiver** component | **Libera Field Receiver** (`LiberaFxFieldReceiver`) | `LiberaFieldReceiver` node |
-
-- **Field Source** registers a sphere, capsule or box with its **Tags** every frame, following its transform; Libera works out its velocity. Effects collect it with **Collect External Shapes**: Distance is the signed distance to the nearest surface (negative inside), Inside is 1 inside, Direction is the surface normal, Nearest Point the surface point, Velocity the shape's velocity, and Force pushes out with **Push strength**, falling to 0 at **Reach outside the surface**. Example: a hand tagged `Libera.Hand.Left` pushes plasma particles aside.
-- **Field Receiver** reads the Fields published with matching **Tags** (with **Match** and **Combine**) where it stands, as the last Libera frame published them. With a rigid body (Unreal: the owner's simulating root; Unity: a `Rigidbody`; Godot: a `RigidBody3D` parent) it pushes the body by Force × **Force Scale**; set Force Scale to 0 to only read. **Last Sample** holds the last reading, and **Query At** reads any position (Influence, Inside, Distance, Count, Direction, Nearest, Force).
-- Fields with **Also push engine physics** push every rigid body within reach, with no Receiver needed.
+The game talks to World Fields through two components (Unreal and Unity) or nodes (Godot): **Libera Field Source** (puts a sphere, capsule, or box shape with **Tags** into the world for **Collect External Shapes**) and **Libera Field Receiver** (reads published Fields matching **Tags** and optionally pushes an attached rigid body by Force × **Force Scale**; set Force Scale to 0 to only read). Fields with **Also push engine physics** push every rigid body within reach, with no Receiver needed. For component classes and query APIs, see [SDK and runtime reference](engine-integration.md).
 
 ## Build lines from a field
 

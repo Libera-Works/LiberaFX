@@ -24,8 +24,6 @@ CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage 
 
 **更新（Update）** では **Particle Stage Input → Target / Target Color / Home** で覚えた値を読み出し、自由に計算に使えます。
 
-目標の値はカスタムチャンネルを使います（Target 3、Target Color 4、Home 3）。使うものの分だけで、パーティクルの形式は変わりません。
-
 ## バネで Home に戻す
 
 更新に **Spring** を置き、**Acceleration** を **Integrate Motion → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
@@ -53,16 +51,7 @@ Arrive は位置を直接決めるので、その Position を書いている間
 
 GPU パーティクルでは目標をカスタム属性に持たせます。ステージ設定の **+ カスタム属性を追加** で `Target`（Float3）、`TargetColor`（Float4）、`Home`（Float3）を作ります。Target と TargetColor は Spawn カーネルで書きます。`Home` を宣言すると、Spawn の位置が自動で記録されます。
 
-**Spring**・**Arrive**・**Arrive Progress** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足します。型付き DSL では次のとおりです。
-
-```text
-let a = spring(@Position, @Velocity, @Home, 30, 1);
-@Velocity += a * dt;
-@Position += @Velocity * dt;
-@Color = lerp(@Color, @TargetColor, arriveProgress(@Age, 2, 9));
-```
-
-これらの演算はコンパイル時にふつうの計算に置き換わるので、エンジン側に追加の対応は要りません。
+**Spring**・**Arrive**・**Arrive Progress** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足し、色の補間には Arrive Progress を使って `TargetColor` へ近づけます。
 
 ## このページで扱わないこと
 

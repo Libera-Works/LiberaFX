@@ -196,12 +196,15 @@ Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使いま�
 ### Field・物理・エンジンのメッシュ
 
 - **ゲーム内の World Field:** **Libera Field Source**・**Libera Field Receiver** の
-  コンポーネント（Unreal・Unity）とノード（Godot）で、ゲームの形を World Field に入れたり、
-  Field を読み返したりできます。Field はエンジンの剛体を押すこともできます。
+  コンポーネント（Unreal・Unity の `LiberaFxFieldSource` / `LiberaFxFieldReceiver`）とノード（Godot）で、ゲームの形を World Field に入れたり、
+  Field を読み返したりできます。Field はエンジンの剛体（`Rigidbody` / `RigidBody3D`）を押すこともできます。
   [ゲーム側からの Field](fields.md#fields-from-the-game)を参照してください。
-- **エンジンのメッシュを Point Set に:** **Engine Mesh**・**Skeletal Mesh** の Point Set は、
-  再生時にエンジンから渡されます。スケルタルメッシュはエフェクトのオブジェクトにある
-  スキンメッシュの姿勢に追従します。[Point Set](point-sets.md#use-engine-meshes)を参照してください。
+- **シーン深度（Scene depth）:** Unity は `LiberaFxSceneDepth.Capture(camera)` で深度を渡し、Godot は現在のカメラの Compositor（Forward+ / Mobile）に `LiberaSceneDepthEffect` を追加し、Unreal はディファードレンダリングのベースパス後に深度を取得します。
+- **エンジンのメッシュ・スプライン・点配列を Point Set に:**
+  - **Engine Mesh**・**Skeletal Mesh** の Point Set は再生時にエンジンから渡されます。ビルド済みゲームで CPU からメッシュを読めない場合は、エディター側で事前にベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。
+  - **スプライン:** Unity は `com.unity.splines` を、Godot は `Path3D` を `set_point_set_splines(slot, [path, …])` で渡します。
+  - **動的な点群:** Unreal / Unity では `SetPointSetPoints(Slot, Positions, Colors)`、Godot では `set_point_set_points(slot, positions, colors)` を呼び出します。
+- **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
 
 <a id="prepared-playback"></a>
 
@@ -361,6 +364,16 @@ Godot と Unity は、ブロックのすべてを Libera 共通の合成シェ�
   ディスクリプターを登録します。Unreal ではモジュールの起動時に登録し、
   Unity・Godot ではネイティブブリッジに組み込みます。`.lfxp` パッケージのルートと子に対応します。
   同じ評価中に計算結果が必要な場合はこちらを使います。
+
+- **終了制御とドロップ数:** 自然終了は `RequestNaturalEnd`（Unreal / Unity）または `request_natural_end`（Godot）、即時停止は `Stop` / `ForceTerminate` を使います。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
+- **独自エンジンの追加:** 組み込みの Unreal・Unity・Godot に加え、エディターは `%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
+
+```json
+{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+```
+
+`id` はプラグインが接続時に名乗るエンジン名、`fileSuffix` は出力パッケージ名（`Fire.myengine.lfxp`）、`binding` は `path` または `engine` です。また、プロジェクト固有ノードの JSON 定義ではパラメーターに `"advanced": true` を設定すると Inspector の詳細欄へ分けられます。
 
 登録手順、コード例、検証範囲は
 [SDK 配布リファレンス（英語）](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)

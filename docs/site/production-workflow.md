@@ -43,7 +43,7 @@ The [installation reference](engine-integration.md) and
 | Operation | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
 | Browse an engine asset catalog in Content | Supported (`/Game/`, `/Engine/`) | Supported (`Assets/`, `Packages/`) | Supported (`res://`) |
-| Exact resource/property lookup through Resource Identity | Supported | Supported | Supported (`godot.res-path.v1`) |
+| Exact resource/property lookup through Resource Identity | Supported | Supported | Supported |
 | Desktop live preview | **LIBERA FX Preview** window | **LIBERA FX Preview** window (**Paste Connection**; rendering on by default) | **LIBERA FX** bottom-panel dock, or a script connection in a running scene |
 | Create a playable effect for the game | Import `.lfxp` as `ULiberaSpawnableAsset`; place a **Libera Effect** actor or component | Import `.lfxp` as `LiberaFxSpawnableAsset`; add `LiberaFxSpawnableComponent` | Import `.lfxp` as `LiberaFxPackage`; add a `LiberaFxEffect` node |
 
@@ -71,21 +71,7 @@ The save stops, naming the engine and the node, when an asset used by the effect
 pick it, or turn that engine off. Import the file for your engine; an engine refuses a package made for another
 one. Live preview and Live Game use the assets set for the connected engine; a slot with nothing set for it yet
 shows the asset last picked. The [batch converter](batch-conversion.md) writes the same files.
-
-#### Adding an engine
-
-Engines are defined by small JSON files. Besides the built-in Unreal, Unity and Godot, the editor reads
-`%LOCALAPPDATA%\LiberaFx\Engines\*.json` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`):
-
-```json
-{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
-```
-
-`id` is the engine name the engine's LIBERA FX plugin reports when it connects. `fileSuffix` names its packages
-(`Fire.myengine.lfxp`). `binding` is `path` when the asset path is the reference, or `engine` when the plugin
-sends its own reference with the asset details. The plugin provides browsing and asset details over the editor
-connection and checks the engine name in the packages it loads; the editor and the runtime core need no change.
+For adding custom engine definitions, see [SDK and runtime reference](engine-integration.md).
 
 <span id="unreal"></span>
 
@@ -197,14 +183,7 @@ Start LIBERA FX and save your `.lfxproj`. In Unity choose
 **Tools → LiberaFx → Preview → Connect to LIBERA FX** (the same window is under
 **Tools → LiberaFx → Resources**). In LIBERA FX use
 **View → Preview connections → Copy manual connection information**, then click
-**Paste Connection** in Unity's **LIBERA FX Preview** window. It fills these
-fields from the copied JSON; you can also enter them by hand:
-
-| Unity field | Value |
-| --- | --- |
-| WSS endpoint | `wss://<host>:<port>/preview?protocol=3`, using the invitation's host/port |
-| Preview token | `accessToken` |
-| TLS SHA-256 fingerprint | `certificateFingerprint` |
+**Paste Connection** in Unity's **LIBERA FX Preview** window to fill the connection fields automatically.
 
 Leave **Render desktop preview in Unity** on (the default) if you want
 rendering; it cannot be changed while connected. Then click **Connect**. A
@@ -214,9 +193,7 @@ the invitation in assets, scripts, logs or source control.
 
 ### 3. Obtain exact Unity resource bindings
 
-Unity exposes `Assets/` and `Packages/` to **View → Content** (`catalog` /
-`folders` / `details` / `thumbnail`), and also supports mapped **Resource
-identity** live authoring (`unity.asset-guid-local-id.v1`):
+Unity exposes `Assets/` and `Packages/` to **View → Content**, and also supports mapped **Resource identity** live authoring:
 
 1. Choose **Tools → LiberaFx → Resources → Initialize or Resolve Project Identity**.
    If this is a clone, deliberately keep the shared identity or fork it.
@@ -245,9 +222,7 @@ Inspect the window's diagnostics and the rendered result.
 Use **Deliver Unity runtime bindings** in Resource identity when you explicitly
 want to write/update `Assets\LiberaFx\LiberaFxBindings.asset`.
 Preview bindings alone are transient, and delivery alone does not export the
-effect.
-This WSS mapping preview does not support SOURCE skeletal input, manual Editor
-Send or GPU resource mappings. It is separate from the Live Game connection.
+effect. For skeletal mesh input or full runtime behavior, use a Live Game connection.
 
 ### 5. Create the engine asset and verify gameplay
 
@@ -324,10 +299,8 @@ The strings are **example authored lookup keys**, not Godot paths or automatic
 Unreal imports. Replace them with the exact identities in your effect.
 Use `set_material_binding(identity, material)` for material overrides.
 A missing binding rejects playback; no placeholder is substituted.
-While connected through the script connection below (with
-`liberafx_resource_adapter.gd` beside it), Godot also serves `res://` browsing to
-**View → Content** and `godot.res-path.v1` mapping to
-**View → Content → Resource identity**.
+While connected through the script connection below, Godot also serves `res://` browsing to
+**View → Content** and asset mapping to **View → Content → Resource identity**.
 
 ### 4. Preview in a running scene (script connection)
 
@@ -359,8 +332,7 @@ connection script; the copy-ready folder does this already.
 After connecting, author/play in LIBERA FX and inspect the Godot viewport.
 Do not separately play, stop or advance the dedicated player while attached.
 Backward seeks rebuild/replay up to 120 seconds; catch-up is bounded and not
-frame-exact GPU reconstruction. See the
-[Godot live-preview reference](https://github.com/Libera-Works/LiberaFX/blob/main/Runtime/Integrations/Godot/LIVE_PREVIEW.txt).
+frame-exact GPU reconstruction.
 
 ### 5. Play the effect in the game
 

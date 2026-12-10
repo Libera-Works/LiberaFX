@@ -26,16 +26,6 @@ the ordinary graph editor, not the separate GPU kernel editor.
 Field errors belong to the inspector draft: discarding that editor or replacing
 the value clears its error without clearing a different inspector's draft.
 
-Project node definitions can set `advanced: true` on a parameter or an input or
-output port. An input with the same ID as an advanced parameter is advanced too.
-Omitting the flag means basic; `hidden` still denotes implementation data and is
-not revealed by **Advanced**. MCP catalog and port descriptions include advanced
-items regardless of the display state, and edits use their normal IDs.
-`libera_graph_describe_node_ports` excludes hidden implementation parameters;
-the existing full node-type definition can still contain that metadata. GPU
-Particle's container pins are described consistently; this does not add
-advanced support to GPU kernels.
-
 [Workspace and editing](#workspace-and-editing) · [Animation](#animation) ·
 [Engine connection and diagnostics](#engine-connection-and-diagnostics) ·
 [First launch and settings](#first-launch-and-settings)
@@ -170,8 +160,7 @@ the Inspector. **Target engines** chooses the engines the effect is made for; ea
 target engine and **Export VFX...** writes one package per engine (see
 [Engine resources per engine](production-workflow.md#engine-resources)).
 
-Every save records what the project depends on: the custom node types it uses
-(type UUID, name, runtime ABI and definition file), group assets with their
+Every save records what the project depends on: custom node types and definition files, group assets with their
 revision, engine asset paths, and the editor and format versions. When a project
 opens, the Log lists anything that is missing or different here; the project
 still opens. **File → Export Archive...** gathers the project, its group assets
@@ -423,9 +412,7 @@ open document.
 
 ![Undo history settings with Save all history checked and the maximum entry count](images/editor/settings-undo-history-en.png)
 
-The editor keeps the latest 200 states ready for editing and compresses older
-uninterrupted history in blocks of 200; select an archive in **History** to
-expand it. **Save all history (unlimited)** is the default. Clear it to set
+**Save all history (unlimited)** is the default. Clear it to set
 **Maximum saved history entries**: a finite limit shortens the history written
 to the project, including old intermediate states and branches. The open
 document keeps its full history until you close it.

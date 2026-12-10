@@ -96,8 +96,7 @@ You can edit everything around it, but **Export VFX** reports which unknown
 nodes are left. To fix it, install the node's definition and reopen the
 project, or replace the node with an installed type. Replacing keeps the
 node's name, position and the parameters that match; wires follow ports with
-the same id or name, and the wires that find no port are listed (MCP:
-`libera_graph_replace_unknown_node`).
+the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
 ## Report a problem
 

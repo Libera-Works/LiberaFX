@@ -20,7 +20,7 @@ A **Constraint Solver** keeps particles together. It links each particle to its 
 
 ![Constraints: CpuConstraintRope (first particle pinned) and CpuConstraintCloth (14x10 top row pinned with Bend and Wind)](images/diagrams/constraints-rope-cloth.png)
 
-Two samples show the whole setup. Open `Assets/Samples/CpuConstraintRope.lfxproj` or `Assets/Samples/CpuConstraintCloth.lfxproj` (an AI client can also paste them with `libera_create_particle_sample`):
+Two samples show the whole setup. Open `Assets/Samples/CpuConstraintRope.lfxproj` or `Assets/Samples/CpuConstraintCloth.lfxproj` (or ask AI Chat or an MCP client to add them):
 
 - **CpuConstraintRope**: 24 particles born in a horizontal line. The first is pinned; the rest swing down like a rope.
 - **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row, with Bend links, blown by a gusting wind.
@@ -70,7 +70,6 @@ Each particle has at most eight links. A link to a particle that died is dropped
 - Links come only from spawn order (Chain or Grid). Links from a topology, pins to a target, and collisions come later.
 - Particles that keep spawning (Rate) link to the ones born just before them in the same strand or row, using the distance at the moment both exist.
 - Cost grows with particles × links × iterations × substeps. A few hundred particles at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations; long ropes need more than short ones.
-- The solver uses twelve custom channels per particle, after your own.
 
 ## GPU particles
 

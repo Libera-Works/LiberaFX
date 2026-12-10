@@ -77,7 +77,7 @@ maxCpuParticles = 8000
 - Lines starting with `;` or `#` are comments, and so is text after ` ;` or ` #`.
 - A key the profile leaves out keeps the engine's or component's own value.
 - Unknown sections and keys are warnings, so newer profiles still load in older runtimes. A malformed value is an error that names its line.
-- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** size, **max active per template** and the **memory budget per template**. The other keys are read and validated now; later stages use them.
+- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** size, **max active per template** and the **memory budget per template** (other keys are validated).
 
 ### Load a profile
 
@@ -97,4 +97,4 @@ maxCpuParticles = 8000
 
 ### When something does not fit
 
-Particle spawns beyond a system's capacity, and particle events or signals beyond their queues, are **dropped and counted**. The effect keeps running. Each engine logs one warning per effect and kind the first time it happens; read the counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
+Particle spawns beyond a system's capacity, and particle events or signals beyond their queues, are **dropped and counted**. The effect keeps running. Each engine logs one warning per effect and kind the first time it happens; see [SDK and runtime reference](engine-integration.md) for the drop-counter APIs.

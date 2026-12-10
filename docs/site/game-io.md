@@ -36,7 +36,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 ## Rules
 
 * Put Game I/O nodes **directly in the root Effect Graph**. The editor refuses them inside a Graph Group or a Spawnable Group ("Game I/O nodes must be placed directly in the root graph."). To pass a value into a Spawnable Group use a **Spawn Input** ([Groups](groups.md)); to talk to one spawned instance use [Instance Game I/O](#talk-to-one-spawned-instance).
-* Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is taken when the effect uses Owner Matrix, and names starting with `__LFX_CAMERA` are reserved for Current Camera views.
+* Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is reserved when the effect uses Owner Matrix.
 * An effect has at most 256 Game I/O ports.
 * An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color and 16 for Matrix. Values must be finite numbers.
 * Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.
@@ -56,7 +56,7 @@ A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Gro
 ## 2. Try it in the editor
 
 * **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
-* **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the status reads "Signal not sent. Connect a compiled-preview (protocol v3) client…". It is not available inside a Spawnable Group.
+* **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
 * **Input Property.** The editor has no control that sets an Input Property during preview; it uses the type's default. Wire a test value into the graph temporarily, or try values from the engine.
 
 ## 3. Call it from the engine
