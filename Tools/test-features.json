@@ -2094,6 +2094,31 @@
       }
     },
     {
+      "id": "distortion-renderer",
+      "title": "Distortion Renderer",
+      "group": "render",
+      "summary": "CPU, GPU and Direct Distortion Renderer cards: camera-facing quads that draw UV offsets into the view's distortion buffer (built-in ring or a material's Normal texture), and the Distortion Shader SDK module.",
+      "paths": [
+        "Assets/Nodes/CpuParticleDistortionRenderer.json",
+        "Assets/Nodes/GpuParticleDistortionRenderer.json",
+        "Models/Graph/RendererCards.cs",
+        "Services/Compilation/DistortionRendererCompilation.cs",
+        "Services/Compilation/CpuParticleCompilation.Distortion.cs",
+        "Runtime/Shared/Shaders/Distortion/**",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush",
+        "Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl",
+        "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h",
+        "Tests/DistortionRendererTests.cs"
+      ],
+      "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "shader-sdk"],
+      "tests": {
+        "dotnet": ["--distortion-renderer"]
+      },
+      "smoke": {
+        "dotnet": ["--distortion-renderer"]
+      }
+    },
+    {
       "id": "live-preview",
       "title": "Live Preview and Package Preview",
       "group": "live",
@@ -2803,6 +2828,7 @@
     {"kind": "dotnet", "name": "--cpu-particle-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--distortion-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-2d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},

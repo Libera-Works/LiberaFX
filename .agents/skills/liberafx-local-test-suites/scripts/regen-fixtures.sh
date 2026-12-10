@@ -24,6 +24,7 @@ run --model-draw "$S/model-draw"
 run --gpu-model-fixture "$S/gpu-model.lfxp"
 run --driven-model-material-fixture "$S/driven-gpu-model.lfxp"
 run --metaball-fixture "$S/metaball"
+run --distortion-fixture "$S/distortion"
 run --gpu-constraint-fixtures "$S/gpu-constraint"
 run --direct-draw-fixture "$S/direct-model.lfxp" model
 run --direct-draw-fixture "$S/direct-ribbon.lfxp" ribbon
