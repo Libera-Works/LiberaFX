@@ -32,7 +32,8 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaRenderTargetVerification.Active";
         const string UrpKey = "LiberaRenderTargetVerification.Urp";
         const int Size = 256;
-        static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion" };
+        static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion",
+            "direct-model-distortion", "gpu-model-distortion", "direct-ribbon-distortion", "cpu-engine-distortion" };
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> stripes = new List<GameObject>();
         static LiberaFxSpawnableComponent effect;
@@ -144,11 +145,11 @@ namespace LiberaFx.Unity.Editor
                 distortion.Consumer == LiberaFxRenderTargetSlots.DistortionComposite && !distortion.KeepWhileInUse,
                 "The shipped slots define Distortion (Add, depth test, distortion composite, EveryFrame).");
             SlotChecks(pipeline);
+            MeshSlotChecks(pipeline);
             Stripes();
-            // URP skips the Framebuffer package: rendering its default-material CPU sprite here (orthographic or
-            // perspective, Camera.Render or a render request, with or without the feature) stalls the batch editor,
-            // while LiberaDrawOrderVerification draws Framebuffer sprites in URP; the slot packages run.
-            item = pipeline == "urp" ? 1 : 0;
+            // Every package runs in both pipelines. The first render of the Framebuffer package's default-material CPU
+            // sprite can pause the batch editor for minutes while shader variants compile (URP used to skip it as a stall).
+            item = 0;
             Setup();
         }
 
@@ -169,6 +170,7 @@ namespace LiberaFx.Unity.Editor
             var program = Regex.Match(Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
             if (program.Success)
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
+            MeshBindings(name, bindings);
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
@@ -176,7 +178,10 @@ namespace LiberaFx.Unity.Editor
             effect = owner.AddComponent<LiberaFxSpawnableComponent>();
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configure (" + effect.LastError + ")");
             owner.SetActive(true);
-            Require(effect.Play() == NativeResult.Ok, name + ": plays (" + effect.LastError + ")");
+            // Camera-facing ribbons take Camera.main when they start, which skips disabled cameras.
+            camera.enabled = true;
+            try { Require(effect.Play() == NativeResult.Ok, name + ": plays (" + effect.LastError + ")"); }
+            finally { camera.enabled = false; }
             Debug.Log("RENDERTARGET " + pipeline + " " + name + ": playing");
             // GPU particles emit one per second: advance past the first births.
             var elapsed = 0.0;
@@ -377,7 +382,7 @@ namespace LiberaFx.Unity.Editor
             if (error == null && failures.Count > 0)
                 error = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (error != null) Debug.LogError(report + "Render targets FAILED: " + error);
-            else Debug.Log(report + "PASS: Unity draws sprites into render target slots (blend, order, depth, clear) and the distortion composite reads them, built-in and URP");
+            else Debug.Log(report + "PASS: Unity draws sprites, models, ribbons, metaball materials and Engine Material sprites into render target slots (blend, order, depth, clear) and the distortion composite reads them, built-in and URP");
             EditorApplication.Exit(error == null ? 0 : 1);
         }
 

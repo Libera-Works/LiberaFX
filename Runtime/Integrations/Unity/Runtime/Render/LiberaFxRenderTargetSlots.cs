@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
         {
             definitions = json == null ? null : Parse(json);
             // Slot textures follow the new definitions (format, clearing): every camera recreates them on its next draw.
-            foreach (var name in bindings.Keys.ToArray()) LiberaFxRenderTargetSprites.ReleaseCameraTextures(name);
+            foreach (var name in bindings.Keys.ToArray()) LiberaFxRenderTargetDraw.ReleaseCameraTextures(name);
             foreach (var name in bindings.Keys.Where(name => Find(name) == null).ToArray()) bindings.Remove(name);
             if (bindingsInitialized && autoCreate) AddAutomaticBindings();
         }
@@ -168,12 +168,12 @@ namespace LiberaFx.Unity
         public static IReadOnlyList<string> GetUnboundSlotsInUse()
         {
             EnsureBindings();
-            return LiberaFxRenderTargetSprites.SlotsInUse().Where(slot => !bindings.ContainsKey(slot)).Distinct().ToArray();
+            return LiberaFxRenderTargetDraw.SlotsInUse().Where(slot => !bindings.ContainsKey(slot)).Distinct().ToArray();
         }
 
         /// <summary>The camera's texture of slot as its last render drew it; null when nothing drew into it.</summary>
         public static RenderTexture GetSlotTexture(Camera camera, string slot) =>
-            LiberaFxRenderTargetSprites.CameraTexture(camera, slot);
+            LiberaFxRenderTargetDraw.CameraTexture(camera, slot);
 
         internal static bool TryGetBinding(string slot, out GraphicsFormat format, out float scale, out RenderTexture game)
         {
@@ -214,7 +214,7 @@ namespace LiberaFx.Unity
         static void Unbind(string slot)
         {
             if (slot == null || !bindings.Remove(slot)) return;
-            LiberaFxRenderTargetSprites.ReleaseCameraTextures(slot);
+            LiberaFxRenderTargetDraw.ReleaseCameraTextures(slot);
         }
 
         internal static LiberaFxRenderTargetSlotDefinition[] Parse(string json)

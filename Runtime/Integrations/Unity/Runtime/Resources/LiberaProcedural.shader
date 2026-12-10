@@ -8,6 +8,9 @@ Shader "Libera/Procedural"
         _MainTex ("Generated texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Emission ("Emission", Float) = 1
+        // SrcAlpha onto _DstBlend (OneMinusSrcAlpha, or One for additive); a render target slot sets its own blend (#132).
+        [HideInInspector] _BlendOp ("Blend operation", Float) = 0
+        [HideInInspector] _SrcBlend ("Source blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
@@ -15,7 +18,7 @@ Shader "Libera/Procedural"
     {
         PackageRequirements { "com.unity.render-pipelines.universal" }
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off Blend SrcAlpha [_DstBlend]
+        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
@@ -53,7 +56,7 @@ Shader "Libera/Procedural"
     {
         PackageRequirements { "com.unity.render-pipelines.high-definition" }
         Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off Blend SrcAlpha [_DstBlend]
+        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         Pass
         {
             Tags { "LightMode"="ForwardOnly" }
@@ -91,7 +94,7 @@ Shader "Libera/Procedural"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off Blend SrcAlpha [_DstBlend]
+        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         Pass
         {
             CGPROGRAM

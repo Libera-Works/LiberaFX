@@ -2103,7 +2103,7 @@
       "id": "render-targets",
       "title": "Render Targets",
       "group": "render",
-      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots, slot registry and settings, distortion composite input).",
+      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots; in Unity also models, ribbons, metaballs and Engine Material sprites; slot registry and settings, distortion composite input).",
       "paths": [
         "Assets/RenderTargets/**",
         "Models/Graph/RenderTargets.cs",
@@ -2130,6 +2130,9 @@
         "Runtime/Integrations/Unity/Runtime/Universal/LiberaFxRenderTargetPass.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification*.cs",
         "Tests/RenderTargetTests.cs",
+        "Tests/RenderTargetMeshFixtures.cs",
+        "Runtime/Shared/Shaders/RenderTargetDepth/**",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Slots.cs",
         "Runtime/Shared/Shaders/RenderTargetSprite/**",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Resources/RenderTargets.json",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetSprite.usf",

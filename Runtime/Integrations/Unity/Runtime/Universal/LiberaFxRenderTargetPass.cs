@@ -5,8 +5,8 @@ using UnityEngine.Rendering.Universal;
 
 namespace LiberaFx.Unity.Universal
 {
-    // #112 render targets in URP (docs/design/post-process.md §2.1): after the transparents, the sprites under Render
-    // Texture targets draw into their slots' per-camera textures (LiberaFxRenderTargetSprites), depth-tested against
+    // #112 render targets in URP (docs/design/post-process.md §2.1): after the transparents, the renderers under Render
+    // Texture targets draw into their slots' per-camera textures (LiberaFxRenderTargetDraw), depth-tested against
     // the camera depth texture (requested through ConfigureInput when a drawn slot uses its depth test). The slot
     // textures are not render graph resources: the pass records them with the camera's native command buffer.
     internal sealed class LiberaFxRenderTargetPass : ScriptableRenderPass
@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Universal
             profilingSampler = new ProfilingSampler(PassName);
         }
 
-        // This camera's slot passes (LiberaFxRenderTargetSprites.Prepare), recorded by the next RecordRenderGraph.
+        // This camera's slot passes (LiberaFxRenderTargetDraw.Prepare), recorded by the next RecordRenderGraph.
         public void Setup(LiberaFxRenderTargetFrame slots)
         {
             frame = slots;
@@ -61,7 +61,7 @@ namespace LiberaFx.Unity.Universal
                         RTHandle depth = pass.depth;
                         commands.SetGlobalTexture(CameraDepthTextureId, depth);
                     }
-                    LiberaFxRenderTargetSprites.Record(commands, pass.frame, pass.hasDepth);
+                    LiberaFxRenderTargetDraw.Record(commands, pass.frame, pass.hasDepth);
                 });
             }
             frame = null;

@@ -29,8 +29,10 @@ public sealed record ShaderVarying(string Name, string Type, bool Flat = false)
 /// Fixed-function state of a raster pass (engines that describe it in the shader file use it; the others in their glue).
 /// Blend "dynamic": the engine glue picks the blend per draw (Unity: the material properties _LiberaBlendOp,
 /// _LiberaSrcBlend, _LiberaDstBlend, _LiberaSrcBlendAlpha and _LiberaDstBlendAlpha; additive by default).
+/// DepthOutput: the pixel main's x is written as the fragment depth and no colour is written (needs DepthWrite).
 /// </summary>
-public sealed record ShaderRasterState(string Blend = "alpha", string Cull = "off", bool DepthWrite = false, string DepthTest = "always");
+public sealed record ShaderRasterState(string Blend = "alpha", string Cull = "off", bool DepthWrite = false, string DepthTest = "always",
+    bool DepthOutput = false);
 
 /// <summary>
 /// A vertex + pixel pass. The source defines
@@ -208,7 +210,8 @@ public sealed record ShaderModule
                 if (!Identifier(varying.Name) || !varyings.Add(varying.Name) || !Identifier(varying.Type))
                     throw new InvalidDataException($"{path}: pass '{pass.Name}' varying '{varying.Name}' must be a unique identifier with a type.");
             if (pass.State is { } state && (state.Blend is not ("alpha" or "additive" or "premultiplied" or "opaque" or "dynamic") ||
-                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual")))
+                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual") ||
+                state.DepthOutput && !state.DepthWrite))
                 throw new InvalidDataException($"{path}: pass '{pass.Name}' has unknown raster state.");
         }
         foreach (var profile in Profiles.Keys)

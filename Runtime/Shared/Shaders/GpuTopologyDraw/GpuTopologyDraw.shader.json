@@ -36,7 +36,9 @@
     {
       "name": "Topology",
       "varyings": [ { "name": "color", "type": "float4" }, { "name": "uv", "type": "float2" }, { "name": "valid", "type": "uint" } ],
-      "state": { "blend": "alpha", "cull": "off", "depthWrite": false, "depthTest": "always" }
+      // Blend "dynamic" (Unity): the glue sets SrcAlpha and One or OneMinusSrcAlpha for the Framebuffer, or the slot blend
+      // for a Render Texture target (#132).
+      "state": { "blend": "dynamic", "cull": "off", "depthWrite": false, "depthTest": "always" }
     }
   ],
   "profiles": {

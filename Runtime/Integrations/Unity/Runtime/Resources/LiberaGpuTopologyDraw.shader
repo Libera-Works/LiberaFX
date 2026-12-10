@@ -3,14 +3,19 @@ Shader "Hidden/LiberaFx/GpuTopologyDraw"
 {
     Properties
     {
-        [HideInInspector] _LiberaDstBlend ("Destination blend", Float) = 10
+        [HideInInspector] _LiberaBlendOp ("Blend operation", Float) = 0
+        [HideInInspector] _LiberaSrcBlend ("Source blend", Float) = 1
+        [HideInInspector] _LiberaSrcBlendAlpha ("Source alpha blend", Float) = 1
+        [HideInInspector] _LiberaDstBlendAlpha ("Destination alpha blend", Float) = 1
+        [HideInInspector] _LiberaDstBlend ("Destination blend", Float) = 1
     }
     SubShader
     {
         Pass
         {
             Cull Off ZWrite Off ZTest Always
-            Blend SrcAlpha [_LiberaDstBlend]
+            BlendOp [_LiberaBlendOp]
+            Blend [_LiberaSrcBlend] [_LiberaDstBlend], [_LiberaSrcBlendAlpha] [_LiberaDstBlendAlpha]
             HLSLPROGRAM
             #pragma target 5.0
             #pragma vertex TopologyVS

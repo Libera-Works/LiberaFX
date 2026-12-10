@@ -233,7 +233,20 @@ namespace LiberaFx.Unity
         internal int proceduralInstances { get; private set; }
         // Draw order and bounds (#130, #133, LiberaFxDrawOrder.cs): None keeps the engine's own bounds. The anchor is
         // owner (the scope owner's position); effectToWorld maps the scope's effect space (Fixed boxes, padding).
-        internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
+        // A Render Texture target (sort.slot, #132): the submission is drawn into its slot by slotDraw, never into the scene.
+        internal LiberaFxDrawSort sort
+        {
+            get => sortValue;
+            set
+            {
+                sortValue = value ?? LiberaFxDrawSort.None;
+                slotDraw?.Dispose();
+                slotDraw = string.IsNullOrEmpty(sortValue.slot) || disposed ? null
+                    : new LiberaFxRenderTargetMeshDraw(sortValue, null, PrepareSlot, RecordSlot, () => enabled);
+            }
+        }
+        private LiberaFxDrawSort sortValue = LiberaFxDrawSort.None;
+        private LiberaFxRenderTargetMeshDraw slotDraw;
         internal Matrix4x4 effectToWorld = Matrix4x4.identity;
 
         internal LiberaFxRenderSubmission(LiberaFxDrawPropertyState state,
@@ -402,7 +415,8 @@ namespace LiberaFx.Unity
             EnsureCallbacks();
             foreach (var submission in submissions)
             {
-                if (submission.enabled && submission.mesh && submission.material && IsVisibleTo(submission, camera))
+                if (submission.slotDraw == null && submission.enabled && submission.mesh && submission.material &&
+                    IsVisibleTo(submission, camera))
                 {
                     ordered.Add(new LiberaFxRenderOrdering.Entry(submission, camera));
                 }
@@ -581,6 +595,21 @@ namespace LiberaFx.Unity
             submission.statistics?.DirectDraw();
         }
 
+        // Under a Render Texture target: drawn for camera when enabled and visible to it.
+        private bool PrepareSlot(Camera camera) => enabled && mesh && material && IsVisibleTo(this, camera);
+
+        // The slot pass's draw: the mesh (or its procedural instances) with the slot-blended copy of the material.
+        private void RecordSlot(CommandBuffer commands, LiberaFxRenderTargetMeshDraw draw)
+        {
+            var blended = draw.Blended(material);
+            var pass = draw.Pass(material);
+            if (proceduralInstances > 0)
+                commands.DrawMeshInstancedProcedural(mesh, submesh, blended, pass, proceduralInstances, properties);
+            else
+                commands.DrawMesh(mesh, matrix, blended, submesh, pass, properties);
+            statistics?.DirectDraw();
+        }
+
         // Verification only: every direct draw as issued (submission, camera, world bounds, render queue).
         internal static Action<LiberaFxRenderSubmission, Camera, Bounds, int> Issued;
 
@@ -631,6 +660,8 @@ namespace LiberaFx.Unity
             }
             disposed = true;
             enabled = false;
+            slotDraw?.Dispose();
+            slotDraw = null;
             if (registered)
             {
                 registered = false;

@@ -112,21 +112,11 @@ namespace LiberaFx.Unity
             var renderConfiguration = ParseRender(renderBytes);
             // Draw order (#130): each Sort Group's Global Order, read by every renderer entry's target.group.
             var sortGroups = LiberaFxDrawSort.ReadGroups(renderConfiguration.sortGroups);
-            // Sprites under a Render Texture target draw into their slot; other renderers there are skipped (SkipsRenderTarget).
-            var skippedRenderers = new HashSet<string>(StringComparer.Ordinal);
-            bool Drawn(LiberaFxRenderTargetPayload target, string nodeId, bool sprite, string renderer)
-            {
-                if (!SkipsRenderTarget(target, sprite, renderer)) return true;
-                skippedRenderers.Add(nodeId);
-                return false;
-            }
-            renderConfiguration.cpuParticles = renderConfiguration.cpuParticles
-                .Where(particle => Drawn(particle.target, CanonicalGuid(particle.nodeId),
-                    particle.kind != "model" && particle.kind != "metaball" && particle.material != LiberaFxPreparedSpriteMaterial.Engine,
-                    particle.kind == "model" ? "A Model Renderer" : particle.kind == "metaball" ? "A Metaball Renderer" : "An Engine Material sprite"))
-                .ToArray();
-            renderConfiguration.nodes = renderConfiguration.nodes
-                .Where(node => node.kind != "ribbon" || Drawn(node.target, node.nodeId, false, "A Ribbon Draw")).ToArray();
+            // Every renderer under a Render Texture target draws into its slot (ValidateRenderTarget, #132).
+            foreach (var particle in renderConfiguration.cpuParticles ?? Array.Empty<LiberaFxCpuParticlePayload>())
+                ValidateRenderTarget(particle?.target);
+            foreach (var node in renderConfiguration.nodes ?? Array.Empty<LiberaFxRenderNodePayload>())
+                if (node?.kind == "ribbon") ValidateRenderTarget(node.target);
             var renderNodes = renderConfiguration.nodes;
             var cpuParticles = ResolveCpuParticles(renderConfiguration.cpuParticles, renderNodes);
             for (var index = 0; index < cpuParticles.Length; ++index)
@@ -146,7 +136,7 @@ namespace LiberaFx.Unity
             // cpuParticles entry (generatedTextures); the rest target render nodes.
             var cpuModelIds = new HashSet<string>(cpuParticles.Where(particle => particle.model != null).Select(particle => particle.nodeId), StringComparer.Ordinal);
             foreach (var binding in generatedDrawBindings)
-                if (!renderIds.ContainsKey(binding.nodeId) && !cpuModelIds.Contains(binding.nodeId) && !skippedRenderers.Contains(binding.nodeId))
+                if (!renderIds.ContainsKey(binding.nodeId) && !cpuModelIds.Contains(binding.nodeId))
                     throw new InvalidOperationException("Generated texture target is outside this render scope.");
             foreach (var node in renderNodes)
                 node.generatedTextures = generatedDrawBindings.Where(binding => binding.nodeId == CanonicalGuid(node.nodeId)).ToArray();

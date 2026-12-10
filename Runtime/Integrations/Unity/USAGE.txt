@@ -153,7 +153,11 @@ LiberaFxPostProcessFeature on the renderer). Slots come from
 Resources/LiberaRenderTargets.json; LiberaFxRenderTargetSlots registers formats,
 game textures and slot lists. The Distortion slot feeds the post-process
 composite. Models, ribbons, metaballs and Engine Material sprites under a
-Render Texture target are skipped with one warning.
+Render Texture target draw into the slot with their own material: the slot
+blend is set on a copy of the material through its _BlendOp/_SrcBlend/_DstBlend
+(or _Libera*) properties, so fixed-blend shaders keep their blend and Max needs
+_BlendOp; they test against a slot depth buffer filled from the camera depth
+(Resources/LiberaRenderTargetDepth.shader) with the shader's own ZTest.
 The adapter assigns sharedMaterial and a cached MaterialPropertyBlock, never .material.
 Model meshes/materials are borrowed serialized Unity assets, not destroyed.
 Owned quad meshes are destroyed on disable; native instances are released on

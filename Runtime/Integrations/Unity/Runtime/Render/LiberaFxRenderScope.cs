@@ -194,9 +194,8 @@ namespace LiberaFx.Unity
                     else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
-                    runtime.ConfigureDrawSkipped(gpu.drawSkipped);
                     runtime.ConfigureDrawSort(gpu.sort);
-                    if (!gpu.drawSkipped) runtime.ConfigureRenderTarget(gpu.sort);
+                    runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);

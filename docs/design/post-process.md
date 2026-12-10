@@ -283,5 +283,17 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Framebuffer-only (compile error under a Render Texture target), though the runtime would layer them too.
   Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,
   `slot-engine-material` (`--render-target-fixtures`).
+  Unity done (#132): `LiberaFxRenderTargetDraw` is the per-slot registry (sprites and the new
+  `LiberaFxRenderTargetMeshDraw`). Renderer submissions (CPU / Direct models, ribbons, metaballs, Engine Material
+  sprites), GPU models, GPU metaballs, GPU Engine Material sprites and GPU topology ribbons under a Render Texture
+  record CommandBuffer draws with their own material into the slot texture plus a slot depth buffer. The depth is
+  filled from the camera depth by the Shader SDK module `RenderTargetDepth` (new raster state `depthOutput`: the
+  pixel result's x is written as SV_Depth / gl_FragDepth, colour masked), or cleared when the slot does not
+  depth-test. The slot or override blend is set on a cached material copy through whichever of `_BlendOp`,
+  `_SrcBlend`, `_DstBlend` (and `_Libera*` / alpha variants) exist; a fixed-blend shader keeps its own blend, and
+  the shader's own ZTest is used. `LiberaProcedural`, `LiberaMetaball`, `LiberaSprite` and `GpuTopologyDraw`
+  (blend `dynamic`) expose these properties. Metaball cards stay Framebuffer-only in the editor; the runtime
+  path is tested with a hand-made submission. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks plus
+  the model, GPU model, ribbon and Engine Material sprite fixtures from `--render-target-fixtures`).
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).

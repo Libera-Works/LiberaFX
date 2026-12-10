@@ -26,7 +26,9 @@ namespace LiberaFx.Unity
         private LiberaFxRenderSubmission submission;
         private LiberaFxDrawPropertyState propertyState;
         private LiberaFxSpriteMaterialInstance spriteMaterial;
-        // A sprite under a Render Texture target draws into its slot instead of the scene (LiberaFxRenderTargetSprites).
+        // A sprite with a Procedural or default material under a Render Texture target draws into its slot instead of the
+        // scene (LiberaFxRenderTargetSprites); an Engine Material sprite there draws its submission into the slot with its
+        // own shader (the submission's sort carries the slot, LiberaFxRenderTargetMeshDraw).
         private LiberaFxRenderTargetSprites slotDraw;
         private Mesh quad;
         private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, operationsStandIn;
@@ -100,7 +102,7 @@ namespace LiberaFx.Unity
                 instance.submission.sort = definition.sort;
                 instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
-                if (!string.IsNullOrEmpty(definition.sort.slot))
+                if (!string.IsNullOrEmpty(definition.sort.slot) && !definition.spriteMaterial.engineMaterial)
                     instance.slotDraw = new LiberaFxRenderTargetSprites(definition.sort, parent, instance.spriteMaterial.procedural, false);
                 return instance;
             }

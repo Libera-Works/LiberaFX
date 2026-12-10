@@ -104,6 +104,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
                 _ => null
             };
             if (blend is not null) text.Append("            ").Append(blend).Append('\n');
+            if (state.DepthOutput) text.Append("            ColorMask 0\n");
             text.Append($"            HLSLPROGRAM\n            #pragma target 5.0\n            #pragma vertex {pass.Name}VS\n            #pragma fragment {pass.Name}PS\n");
             text.Append(assembled.Body).Append("            ENDHLSL\n        }\n");
         }

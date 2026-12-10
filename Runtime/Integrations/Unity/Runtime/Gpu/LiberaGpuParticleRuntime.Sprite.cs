@@ -158,18 +158,10 @@ namespace LiberaFx.Unity
             DrawCount++;
         }
 
-        // A sprite under a Render Texture target (sort.slot): drawn into its slot by LiberaFxRenderTargetSprites, which
-        // asks for this camera's instances when it records the slot (PrepareSlotSprites); null draws into the scene.
+        // A sprite with a Procedural or default material under a Render Texture target (sort.slot): drawn into its slot by
+        // LiberaFxRenderTargetSprites, which asks for this camera's instances when it records the slot (PrepareSlotSprites);
+        // null draws into the scene (LiberaGpuParticleRuntime.Slots.cs).
         LiberaFxRenderTargetSprites slotSprites;
-
-        internal void ConfigureRenderTarget(LiberaFxDrawSort sort)
-        {
-            RejectSelectedMutation();
-            slotSprites?.Dispose();
-            slotSprites = null;
-            if (sort == null || string.IsNullOrEmpty(sort.slot) || !IsConfigured || gpuProgram.IsModel || gpuProgram.IsMetaball) return;
-            slotSprites = new LiberaFxRenderTargetSprites(sort, transform, proceduralMaterial, true, PrepareSlotSprites);
-        }
 
         // The slot draw's per-camera instances: this camera's Render Graph and sprite instances (part-minor), bound with
         // the particle buffers the material reads. False when there is nothing to draw for camera.
@@ -226,8 +218,7 @@ namespace LiberaFx.Unity
 
         void ReleaseSprite()
         {
-            slotSprites?.Dispose();
-            slotSprites = null;
+            ReleaseRenderTarget();
             ReleaseSpriteInstances();
             spriteMaterial?.Dispose();
             spriteMaterial = null;

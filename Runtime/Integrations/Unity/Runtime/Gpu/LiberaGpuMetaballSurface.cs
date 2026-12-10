@@ -179,6 +179,16 @@ namespace LiberaFx.Unity
             DrawCount++;
         }
 
+        // Under a Render Texture target (#132): the surface built last into the slot with its slot-blended material. The
+        // indexed arguments are RenderMeshIndirect's; one instance of a non-instanced shader draws at identity.
+        internal void Record(CommandBuffer commands, LiberaFxRenderTargetMeshDraw draw)
+        {
+            if (disposed || mesh == null) return;
+            material.Refresh();
+            commands.DrawMeshInstancedIndirect(mesh, 0, draw.Blended(material.material), draw.Pass(material.material), meshArgs, 0, properties);
+            DrawCount++;
+        }
+
         // Explicit diagnostics only: the SDK DrawArgs (vertex count, 1, 0, 0) of the last build.
         internal uint[] ReadDrawArgsForDiagnostics()
         {

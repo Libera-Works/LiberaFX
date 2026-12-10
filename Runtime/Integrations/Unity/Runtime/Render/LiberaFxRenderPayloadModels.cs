@@ -282,9 +282,6 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
         public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;
         public int metaballMaxGridResolution = 48;
-        // A model, metaball or Engine Material sprite under a Render Texture target: the particles simulate, nothing
-        // is drawn yet (R4). A sprite under one draws into its slot (sort.slot, LiberaFxRenderTargetSprites).
-        public bool drawSkipped;
         // The renderer's draw order and bounds (#130, #133); each topology draw carries its own.
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();

@@ -445,7 +445,9 @@ and refreshes the graph context before the next shared message.
   frame until #132). Engines: Unreal and Unity (built-in; URP with the Libera
   Fx Post Process Feature) draw CPU/GPU/Direct sprites with a Procedural or
   default material into slots; models, ribbons, metaballs and Engine
-  Material sprites under a Render Texture are skipped there. Godot also
+  Material sprites under a Render Texture are skipped there. Unity draws them
+  into slots with their own material (slot blend set through the material's
+  blend properties). Godot also
   draws Model/Ribbon renderers and Engine Material sprites into slots through
   a per-camera layer view (their own materials; use unshaded ones; depth test
   and signed values need Forward+; slots use visibility layers 21-28). A renderer may override its slot's blend with the parameter

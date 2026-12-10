@@ -1792,6 +1792,13 @@
       ]
     },
     {
+      "module": "render-target-depth",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Runtime/Resources/LiberaRenderTargetDepth.shader",
+      "bindings": []
+    },
+    {
       "module": "render-target-sprite",
       "moduleVersion": 1,
       "profile": "raster",

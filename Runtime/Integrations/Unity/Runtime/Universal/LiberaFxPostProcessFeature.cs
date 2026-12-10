@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Universal
             }
             var camera = renderingData.cameraData.camera;
             // GPU sprites in slots build this camera's instances here, before the camera's command buffers run.
-            var slots = LiberaFxRenderTargetSprites.Prepare(camera);
+            var slots = LiberaFxRenderTargetDraw.Prepare(camera);
             if (slots != null)
             {
                 targets.Setup(slots);

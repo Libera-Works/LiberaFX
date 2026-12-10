@@ -8,6 +8,10 @@ Shader "Libera/Metaball"
     {
         _Color ("Tint", Color) = (1,1,1,1)
         _Ambient ("Ambient", Range(0, 1)) = 0.25
+        // Opaque (One Zero); a render target slot sets its own blend (#132).
+        [HideInInspector] _BlendOp ("Blend operation", Float) = 0
+        [HideInInspector] _SrcBlend ("Source blend", Float) = 1
+        [HideInInspector] _DstBlend ("Destination blend", Float) = 0
     }
     SubShader
     {
@@ -16,7 +20,7 @@ Shader "Libera/Metaball"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Cull Back ZWrite On
+            Cull Back ZWrite On BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex vert
@@ -54,7 +58,7 @@ Shader "Libera/Metaball"
         Pass
         {
             Tags { "LightMode"="ForwardOnly" }
-            Cull Back ZWrite On
+            Cull Back ZWrite On BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex vert
@@ -92,7 +96,7 @@ Shader "Libera/Metaball"
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
-            Cull Back ZWrite On
+            Cull Back ZWrite On BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
             CGPROGRAM
             #pragma target 4.5
             #pragma vertex vert

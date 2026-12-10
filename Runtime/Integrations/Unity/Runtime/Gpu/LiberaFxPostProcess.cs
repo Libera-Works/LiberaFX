@@ -19,8 +19,8 @@ namespace LiberaFx.Unity
     // - HDRP: not covered.
     // Bloom (parameter 14) is the engine's own bloom; the built-in pipeline has none, so it is ignored there.
     //
-    // Render targets (#112, LiberaFxRenderTargetSprites): the same built-in command buffer (and URP feature) first
-    // draws the sprites under Render Texture targets into their slots; the Distortion slot (consumer
+    // Render targets (#112, LiberaFxRenderTargetDraw): the same built-in command buffer (and URP feature) first
+    // draws the renderers under Render Texture targets into their slots; the Distortion slot (consumer
     // builtin:distortion-composite) then feeds the composite (Options.y = 1), which runs even without Screens.
     public static class LiberaFxPostProcess
     {
@@ -164,7 +164,7 @@ namespace LiberaFx.Unity
         // texture, Options.y = 0) when nothing drew into a slot whose consumer is the distortion composite.
         public static bool TryGetDistortion(Camera camera, out RenderTargetIdentifier texture, out Vector2 inverseSize)
         {
-            var distortion = LiberaFxRenderTargetSprites.Distortion(camera);
+            var distortion = LiberaFxRenderTargetDraw.Distortion(camera);
             if (distortion && camera.pixelWidth > 0 && camera.pixelHeight > 0)
             {
                 texture = new RenderTargetIdentifier(distortion);
@@ -232,7 +232,7 @@ namespace LiberaFx.Unity
                 return;
             }
             var screens = Enabled && Merge(camera, builtinBlock);
-            var slots = LiberaFxRenderTargetSprites.Prepare(camera);
+            var slots = LiberaFxRenderTargetDraw.Prepare(camera);
             var composite = Enabled && (screens || slots?.Distortion != null) && TryGetComposite(out _, out _);
             var active = composite || slots != null;
             if (!builtinCommands.TryGetValue(camera, out var commands))
@@ -251,7 +251,7 @@ namespace LiberaFx.Unity
             {
                 // Depth-tested slots read the camera depth texture (requested here, rendered from this frame on).
                 if (slots.NeedsDepth) camera.depthTextureMode |= DepthTextureMode.Depth;
-                LiberaFxRenderTargetSprites.Record(commands, slots, (camera.depthTextureMode & DepthTextureMode.Depth) != 0);
+                LiberaFxRenderTargetDraw.Record(commands, slots, (camera.depthTextureMode & DepthTextureMode.Depth) != 0);
                 commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
             }
             if (composite)

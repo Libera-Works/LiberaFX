@@ -181,7 +181,14 @@ with the slot's blend or the renderer's override, depth-tested against the
 camera depth texture, and the Distortion composite reads the camera's
 Distortion slot. **InUse** slots keep their content while something draws
 into them and start cleared after a frame without draws. Model, Ribbon and
-Metaball renderers and Engine Material sprites are skipped as in Unreal.
+Metaball renderers and Engine Material sprites draw into the slot too, with
+their own material: the slot's blend is set on a copy of the material (the
+game's material is never changed) through its blend properties
+(`_BlendOp`, `_SrcBlend`, `_DstBlend` and their `_Libera`/alpha variants), so
+a shader with a fixed blend keeps its own, and Max needs a `_BlendOp`
+property. These draws test against a slot depth buffer filled from the camera
+depth (cleared when the slot does not depth-test) using the shader's own
+ZTest. The editor still offers Metaball cards only under the Framebuffer.
 
 See [Engine differences](engine-differences.md).
 

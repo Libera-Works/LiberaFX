@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
         internal readonly float padding;
         internal readonly Vector3 center, extent;
         // A Render Texture target: its slot, and the renderer's blend override (#129) or null for the slot's blend.
-        // Slot draws use order within the slot (LiberaFxRenderTargetSprites), not the distance sort.
+        // Slot draws use order within the slot (LiberaFxRenderTargetDraw), not the distance sort.
         internal readonly string slot;
         internal readonly LiberaFxRenderTargetBlend? slotBlend;
 

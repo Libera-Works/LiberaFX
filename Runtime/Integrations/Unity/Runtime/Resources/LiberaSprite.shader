@@ -11,6 +11,7 @@ Shader "Libera/Sprite"
         [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
         [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
         [HideInInspector] _Emission ("Emission", Float) = 1
+        [HideInInspector] _BlendOp ("Blend Operation", Float) = 0
         [HideInInspector] _SrcBlend ("Source Blend", Float) = 5
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 10
     }
@@ -18,7 +19,7 @@ Shader "Libera/Sprite"
     {
         PackageRequirements { "com.unity.render-pipelines.universal" }
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        Blend [_SrcBlend] [_DstBlend]
+        BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         ZWrite Off
         Cull Off
         Pass
@@ -41,7 +42,7 @@ Shader "Libera/Sprite"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        Blend [_SrcBlend] [_DstBlend]
+        BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         ZWrite Off
         Cull Off
         Pass

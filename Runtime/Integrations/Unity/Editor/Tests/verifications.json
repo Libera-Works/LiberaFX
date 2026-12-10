@@ -622,7 +622,7 @@
       },
       "draws": true,
       "timeoutSeconds": 900,
-      "$comment": "Render targets (post-process.md R3): slot blends, order, depth test and clearing, then sprites into the Distortion slot and the composite, built-in and URP when installed (LIBERAFX_RENDER_TARGET_REQUIRE_URP=1 makes a missing URP fail)."
+      "$comment": "Render targets (post-process.md R3, R4): slot blends, order, depth test and clearing, own-shader (model, ribbon, metaball) slot draws, then sprites, models, ribbons and Engine Material sprites into the Distortion slot and the composite, built-in and URP when installed (LIBERAFX_RENDER_TARGET_REQUIRE_URP=1 makes a missing URP fail)."
     },
     "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
       "env": {

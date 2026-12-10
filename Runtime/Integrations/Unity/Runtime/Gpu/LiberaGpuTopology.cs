@@ -186,6 +186,8 @@ namespace LiberaFx.Unity
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
             WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
+            BlendOpId = Shader.PropertyToID("_LiberaBlendOp"), SrcBlendId = Shader.PropertyToID("_LiberaSrcBlend"),
+            SrcBlendAlphaId = Shader.PropertyToID("_LiberaSrcBlendAlpha"), DstBlendAlphaId = Shader.PropertyToID("_LiberaDstBlendAlpha"),
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
             RanksId = Shader.PropertyToID("_Ranks"), OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             LayoutId = Shader.PropertyToID("_Layout"), InputCountId = Shader.PropertyToID("_InputCount"),
@@ -241,7 +243,14 @@ namespace LiberaFx.Unity
                 customBuildKernel = customShader.FindKernel("Build");
             }
             material = new Material(shader) { name = "Libera FX GPU Topology" };
-            material.SetFloat(DstBlendId, draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            // Blend "dynamic": SrcAlpha onto One (additive) or OneMinusSrcAlpha for colour and alpha; a slot draw sets the
+            // slot's blend on its copy (LiberaFxRenderTargetBlending).
+            var destination = draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha;
+            material.SetFloat(BlendOpId, (float)BlendOp.Add);
+            material.SetFloat(SrcBlendId, (float)BlendMode.SrcAlpha);
+            material.SetFloat(DstBlendId, destination);
+            material.SetFloat(SrcBlendAlphaId, (float)BlendMode.SrcAlpha);
+            material.SetFloat(DstBlendAlphaId, destination);
         }
 
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
@@ -377,13 +386,32 @@ namespace LiberaFx.Unity
         {
             if (!built || !camera) return;
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
-            var projection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null);
+            Bind(camera, effectToWorld, GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null) * camera.worldToCameraMatrix);
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
+                ShadowCastingMode.Off, false, layer);
+        }
+
+        internal bool Built => built;
+
+        /// <summary>
+        /// Under a Render Texture target (#132): the indirect draw into the bound slot texture with drawMaterial (the
+        /// slot-blended copy of Material); viewProjection maps world to the slot's clip space.
+        /// </summary>
+        internal void Record(CommandBuffer commands, Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection, Material drawMaterial)
+        {
+            if (!built || !camera) return;
+            Bind(camera, effectToWorld, viewProjection);
+            commands.DrawProceduralIndirect(Matrix4x4.identity, drawMaterial, 0, MeshTopology.Triangles, args, 16, properties);
+        }
+
+        void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection)
+        {
             properties.SetBuffer(PointsId, points);
             properties.SetBuffer(SegmentsId, segments);
             properties.SetBuffer(CountersId, counters);
             properties.SetTexture(TextureId, texture);
             properties.SetMatrix(SimToHostId, effectToWorld);
-            properties.SetMatrix(ViewProjectionId, projection * camera.worldToCameraMatrix);
+            properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
             // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
             var position = camera.transform.position;
@@ -398,8 +426,6 @@ namespace LiberaFx.Unity
             // Point widths are Size.x × Width in simulation units; like the billboards (Size × SizeScale × 2
             // across) the ribbon is as wide as a sprite of the same particle.
             properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale);
-            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
-                ShadowCastingMode.Off, false, layer);
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>

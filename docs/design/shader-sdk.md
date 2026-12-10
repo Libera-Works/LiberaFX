@@ -94,6 +94,7 @@
   - Unreal: `.usf` に `RibbonVS` / `RibbonPS`。Unity: `.shader`（パスごとの ShaderLab Pass。`state` から Cull / ZWrite / ZTest / Blend、出力に `shaderName`）。Godot: 段ごとの GLSL（`<symbol>RibbonVertex` / `<symbol>RibbonFragment`、varyings は `layout(location=n)`）。
   - `state` を使うのは、シェーダーファイルに状態を書くエンジン（Unity）だけ。Unreal と Godot は、つなぎのコードがパイプラインの状態を作る。
   - `blend` は `opaque` / `alpha` / `additive` / `premultiplied` / `dynamic`。`dynamic` は描画ごとにブレンドを選ぶ（レンダーターゲットのスロットのブレンドとレンダラーの上書き）。Unity ではマテリアルのプロパティ `_LiberaBlendOp`・`_LiberaSrcBlend`・`_LiberaDstBlend`・`_LiberaSrcBlendAlpha`・`_LiberaDstBlendAlpha` になる。
+  - `depthOutput: true`（`depthWrite: true` が必要）のパスは色を書かず、ピクセル関数の結果の x を深度として書く（HLSL は `SV_Depth`、GLSL は `gl_FragDepth`、Unity は `ColorMask 0`）。例：`RenderTargetDepth`（Unity のスロット用深度バッファをカメラの深度で埋める。#132）。
 
 ### 3.2 ポータブルなソース（`.lsl`）
 

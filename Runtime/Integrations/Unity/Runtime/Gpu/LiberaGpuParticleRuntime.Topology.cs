@@ -8,6 +8,8 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         readonly List<LiberaGpuTopology> topologies = new List<LiberaGpuTopology>();
+        // Ribbon Draws under a Render Texture target and their slot draws.
+        readonly Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw> topologySlots = new Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw>();
 
         /// <summary>The program's GPU topology draws (validated payloads) and their textures (null: white).</summary>
         internal void ConfigureTopologies(LiberaGpuTopologyDrawPayload[] draws, Texture[] textures)
@@ -20,7 +22,17 @@ namespace LiberaFx.Unity
             try
             {
                 for (var index = 0; index < draws.Length; ++index)
-                    topologies.Add(new LiberaGpuTopology(draws[index], textures?[index]));
+                {
+                    var topology = new LiberaGpuTopology(draws[index], textures?[index]);
+                    topologies.Add(topology);
+                    // A Ribbon Draw under a Render Texture target draws into its slot instead of the scene (#132).
+                    if (!string.IsNullOrEmpty(topology.Sort.slot))
+                        topologySlots[topology] = new LiberaFxRenderTargetMeshDraw(topology.Sort, transform,
+                            _ => IsConfigured && selectedFrame == null && topology.Built,
+                            (commands, draw) => topology.Record(commands, draw.Camera, effectToWorld, draw.ViewProjection,
+                                draw.Blended(topology.Material)),
+                            () => IsConfigured);
+                }
             }
             catch
             {
@@ -58,6 +70,7 @@ namespace LiberaFx.Unity
             if (topologies.Count == 0 || !camera) return;
             foreach (var topology in topologies)
             {
+                if (topologySlots.ContainsKey(topology)) continue;
                 var placed = drawTransformConnected || !topology.OwnDraw.isIdentity;
                 var bounds = placed
                     ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.OwnDraw * drawRows)
@@ -70,6 +83,8 @@ namespace LiberaFx.Unity
 
         void ReleaseTopologies()
         {
+            foreach (var draw in topologySlots.Values) draw.Dispose();
+            topologySlots.Clear();
             foreach (var topology in topologies) topology.Dispose();
             topologies.Clear();
         }

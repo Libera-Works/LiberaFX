@@ -139,6 +139,32 @@ namespace LiberaFx.Unity
         void DrawModel(LiberaGpuParticleResources state, Camera camera, Vector3 emitterPosition)
         {
             if (modelMesh == null) return;
+            DispatchModel(state);
+            var bounds = drawTransformConnected
+                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
+                : new Bounds(emitterPosition, boundsSize);
+            for (var slot = 0; slot < modelMaterials.Length; ++slot)
+            {
+                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
+                    SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
+                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowCastingMode.On, true, gameObject.layer, camera);
+            }
+            DrawCount++;
+            ModelDrawCount++;
+        }
+
+        // Under a Render Texture target: every submesh into the slot with its slot-blended material (after DispatchModel).
+        void RecordModel(CommandBuffer commands, LiberaFxRenderTargetMeshDraw draw)
+        {
+            for (var slot = 0; slot < modelMaterials.Length; ++slot)
+                commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
+                    modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
+            ModelDrawCount++;
+        }
+
+        // After EvaluateRenderGraph: write the instances of state.
+        void DispatchModel(LiberaGpuParticleResources state)
+        {
             // Rows 0-2: effect world to Unity world. Rows 3-5: the inverse of the coordinate basis, so a
             // model keeps its own axes in Unity (the authored draw space is that basis; else identity).
             var basisInverse = Matrix4x4.identity;
@@ -157,17 +183,6 @@ namespace LiberaFx.Unity
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();
             modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
-            var bounds = drawTransformConnected
-                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
-                : new Bounds(emitterPosition, boundsSize);
-            for (var slot = 0; slot < modelMaterials.Length; ++slot)
-            {
-                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
-                    SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
-                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowCastingMode.On, true, gameObject.layer, camera);
-            }
-            DrawCount++;
-            ModelDrawCount++;
         }
 
         // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.

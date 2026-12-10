@@ -1,0 +1,44 @@
+{
+  // The scene depth of a view copied into a render target slot pass's own depth buffer (docs/design/post-process.md
+  // §1.3 depthTest, #132 R4): engines whose slot draws use the material's own shader (models, ribbons, metaballs,
+  // Engine Materials) cannot discard fragments behind the scene in the pixel shader, so the glue fills a slot-sized
+  // depth buffer with the scene depth first and those draws depth-test against it (their own depth writes stay in it).
+  // One triangle covers the slot texture; each fragment writes the scene depth (device z) under it and no colour.
+  "schemaVersion": 1,
+  "id": "render-target-depth",
+  "version": 1,
+  "prefix": "LiberaRenderTargetDepth",
+  "source": "RenderTargetDepth.lsl",
+  "resources": [
+    // The view's scene depth (device z).
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "Point" },
+    { "name": "Point", "kind": "sampler" }
+  ],
+  "constants": [
+    // Fragment position (slot texture pixels) to scene depth uv: uv = position.xy * xy + zw.
+    { "name": "DepthMap", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Depth",
+      // uv: the clip position mapped to 0..1 (unused by the pixel stage, which reads its fragment position).
+      "varyings": [ { "name": "uv", "type": "float2" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": true, "depthTest": "always", "depthOutput": true }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "backends": {
+        // Unity reads the camera depth texture (built-in: _CameraDepthTexture; URP: the slot pass binds it under that name).
+        "unity": {
+          "declareResources": false,
+          "before": "snippets/unity-declarations.hlsl",
+          "samples": { "SceneDepth": "_CameraDepthTexture.SampleLevel(sampler_point_clamp,{0},{1})" }
+        }
+      },
+      "outputs": {
+        "unity": { "path": "Runtime/Resources/LiberaRenderTargetDepth.shader", "shaderName": "Hidden/LiberaFx/RenderTargetDepth" }
+      }
+    }
+  }
+}
