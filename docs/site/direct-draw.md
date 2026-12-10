@@ -10,8 +10,6 @@ title: Direct Draw
 
 Not everything in an effect is a swarm of particles. A shockwave ring, a beam, a slash mesh, a glowing core or a planet is **one** thing placed somewhere. **Direct Draw** draws exactly that: one item at its **Draw Matrix**, with no emission and no simulation. You will place one, choose what it draws, move it with a matrix and animate it in its Render Graph.
 
-![Direct Draw overview: Draw Matrix, Direct Draw node, Renderer Cards, and Parent x Local matrix multiply](images/diagrams/direct-draw-overview.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -49,6 +47,8 @@ The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural 
 6. Play the preview in a connected engine viewer.
 
 ## 2. Place and move it
+
+![Direct Draw overview: Draw Matrix, Direct Draw node, Renderer Cards, and Parent x Local matrix multiply](images/diagrams/direct-draw-overview.png)
 
 The item sits at the origin of the **Draw Matrix**. Build that matrix with the matrix nodes (**Transform**, **Matrix Multiply**, **Owner Matrix**, …) and drive them with **Time** or other values to move it.
 

@@ -13,8 +13,6 @@ A group is a node that holds a graph of its own. LIBERA FX has two kinds, and th
 
 This page shows how to build both, how values and Signals cross their boundary, and how to share Graph Groups between projects. The bundled `Fireworks.lfxproj` and [Afterimage Gate](afterimage-gate.md) samples use Spawnable Groups.
 
-![Comparison of Graph Group (inline reusable logic) vs Spawnable Group (independent instances)](images/diagrams/groups-comparison.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -24,6 +22,8 @@ This page shows how to build both, how values and Signals cross their boundary, 
 </details>
 
 ## Which one do I need?
+
+![Comparison of Graph Group (inline reusable logic) vs Spawnable Group (independent instances)](images/diagrams/groups-comparison.png)
 
 | | Graph Group | Spawnable Group |
 | --- | --- | --- |

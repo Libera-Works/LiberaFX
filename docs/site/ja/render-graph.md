@@ -17,8 +17,6 @@ Render Graph はエンジンが描画するときに、描画先のカメラを�
 Render Graph は値を読むだけで、シミュレーションを変えることはできません。
 Render Graph のないレンダラーは不正で、組み込みの代替動作はありません。
 
-![Render Graph の流れ：シミュレーション結果を受け取り、カメラごとに Sprite・Model・Metaball・Direct Ribbon の契約へ出力](../images/diagrams/render-graph-pipeline.png)
-
 ## 開き方と編集
 
 * **CPU パーティクル**：パーティクルの Flow で、**CPU Sprite Renderer**・
@@ -46,6 +44,8 @@ CPU／GPU パーティクルの中の **Ribbon レンダラー** は ◆ トポ�
 Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)を参照してください。
 
 ## コンテキストノード
+
+![Render Graph の流れ：シミュレーション結果を受け取り、カメラごとに Sprite・Model・Metaball・Direct Ribbon の契約へ出力](../images/diagrams/render-graph-pipeline.png)
 
 以下のノードは Render Graph の中だけで使えます。
 

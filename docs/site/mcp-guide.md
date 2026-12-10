@@ -8,8 +8,6 @@ title: Connect an MCP client
 
 LIBERA FX exposes its active authoring graph through a local Model Context Protocol (MCP) server. An MCP client can inspect and edit the graph; this is separate from the engine's Live Preview connection. Keep the editor open with the document you intend to work on active.
 
-![MCP AI assistant workflow: natural language prompt -> local MCP server -> editable .lfxproj graph -> engine Live Preview](images/diagrams/mcp-ai-workflow.png)
-
 ## Connect safely
 
 The default Streamable HTTP endpoint is:
@@ -42,6 +40,8 @@ The editor ships this documentation (English and Japanese) in its `Docs` folder,
 Ask, for example, "What is a Point Set? Read the guide first." The operator skill tells the client to search and read the guide, check node definitions with `libera_graph_list_node_types`, and say when the guide and the editor disagree. Only pages bundled with the editor can be read; the tools never open other files.
 
 ## What the tools can do
+
+![MCP AI assistant workflow: natural language prompt -> local MCP server -> editable .lfxproj graph -> engine Live Preview](images/diagrams/mcp-ai-workflow.png)
 
 The tool list comes from the editor; a client discovers it with `tools/list`, and each tool's description explains its arguments. The tools fall into these groups:
 

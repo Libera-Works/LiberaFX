@@ -10,8 +10,6 @@ title: ゲーム I/O
 
 ゲーム I/O は、ゲームとエフェクトがやり取りするための仕組みです。ゲームから値（溜めの量、色など）を渡したり、イベント（「Impact」など）を送ったり、エフェクトから「始まった」「値が変わった」といった知らせを受け取ったりできます。このページでは、エフェクトに名前付きの入出力を追加し、エディターで試し、Unity・Unreal Engine・Godot から呼び出すまでを説明します。
 
-![ゲーム I/O の契約：ゲームコードとエフェクト間の Input Property・Input Signal・Output Property/Signal](../images/diagrams/game-io-contract.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -21,6 +19,8 @@ title: ゲーム I/O
 </details>
 
 ## 4 つのゲーム I/O ノード
+
+![ゲーム I/O の契約：ゲームコードとエフェクト間の Input Property・Input Signal・Output Property/Signal](../images/diagrams/game-io-contract.png)
 
 ノード一覧の **ゲーム I/O** グループにあります。どのノードにも **名前** があり、ゲームはその名前でポートを探します。名前はエフェクト担当とプログラマーの間の約束です。
 

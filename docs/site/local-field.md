@@ -8,8 +8,6 @@ title: Local Field
 
 A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](fields.md), it is not shared with other effects.
 
-![Local Field scope hierarchy: Root, Spawnable Group A, nested B, and isolated sibling C](images/diagrams/local-field-scopes.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -31,6 +29,8 @@ A **Local Field** is spatial data that one effect makes and reads itself, such a
 The screen shows one column per **scope**, side by side, with lines from each parent to its children. Each column lists the fields of that scope as cards.
 
 ## Scopes: who can read what
+
+![Local Field scope hierarchy: Root, Spawnable Group A, nested B, and isolated sibling C](images/diagrams/local-field-scopes.png)
 
 The scopes are the root of the effect and every **Spawnable Group** inside it.
 

@@ -8,8 +8,6 @@ title: Constraints
 
 A **Constraint Solver** keeps particles together. It links each particle to its neighbours and, every step, pulls linked particles back to the distance they had when they first met. A line of particles becomes a rope or a chain, and a sheet becomes cloth or a flag. Particles can be pinned in place, and links can snap when they stretch too far.
 
-![Constraints: CpuConstraintRope (first particle pinned) and CpuConstraintCloth (14x10 top row pinned with Bend and Wind)](images/diagrams/constraints-rope-cloth.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -19,6 +17,8 @@ A **Constraint Solver** keeps particles together. It links each particle to its 
 </details>
 
 ## Try the samples
+
+![Constraints: CpuConstraintRope (first particle pinned) and CpuConstraintCloth (14x10 top row pinned with Bend and Wind)](images/diagrams/constraints-rope-cloth.png)
 
 Two samples show the whole setup. Open `Assets/Samples/CpuConstraintRope.lfxproj` or `Assets/Samples/CpuConstraintCloth.lfxproj` (an AI client can also paste them with `libera_create_particle_sample`):
 

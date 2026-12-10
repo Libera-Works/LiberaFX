@@ -8,8 +8,6 @@ title: 目標へ向かわせる（Goal）
 
 パーティクルは、向かう先（**Target** と **Target Color**）と生まれた場所（**Home**）を 1 つずつ覚えられます。これを使う動きは 2 つです。**Spring** はゴムのように目標へ引き戻し、**Arrive** は決めた時間ぴったりに目標へ到着させます。散って戻る群れ、形に集まる火花、時間どおりに 1 点へ飛ぶパーティクルなどに使います。
 
-![Particle Goals の挙動カーブ：Spring の減衰比（0.3 揺れ／1.0 滑らか／2.2 ゆっくり）と Arrive の到達イージング](../images/diagrams/particle-goals-curves.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -40,6 +38,8 @@ CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage 
 Spring は強いバネや低いフレームレートでも安定します。ほかに力がないときは、**Velocity** 出力がそのまま次の速度です。Particle Stage Output の Velocity に直接つなげます。
 
 ## 時間どおりに到着させる
+
+![Particle Goals の挙動カーブ：Spring の減衰比（0.3 揺れ／1.0 滑らか／2.2 ゆっくり）と Arrive の到達イージング](../images/diagrams/particle-goals-curves.png)
 
 更新に **Arrive** を置き、**Position** を **Particle Stage Output → Position** につなぎます。パーティクルは **Start**（未接続なら Home）から **Target**（未接続なら覚えた Target）へ移動し、**Arrival Time** ちょうどに到着して、その後はそこに留まります。
 

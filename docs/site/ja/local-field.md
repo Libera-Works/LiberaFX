@@ -8,8 +8,6 @@ title: Local Field
 
 **Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときに使います。[World Field](fields.md) と違い、ほかのエフェクトとは共有しません。
 
-![Local Field のスコープ階層：親と自分のフィールドのみ参照でき、兄弟スコープとは分離される](../images/diagrams/local-field-scopes.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -31,6 +29,8 @@ title: Local Field
 画面には **スコープ** ごとの列が横に並び、親から子へ線でつながります。各列には、そのスコープの Field がカードで並びます。
 
 ## スコープ：どこから何を読めるか
+
+![Local Field のスコープ階層：親と自分のフィールドのみ参照でき、兄弟スコープとは分離される](../images/diagrams/local-field-scopes.png)
 
 スコープは、エフェクトのルートと、その中のすべての **Spawnable Group** です。
 

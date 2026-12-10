@@ -10,8 +10,6 @@ title: Game I/O
 
 Game I/O is how a game and an effect talk to each other. The game can set a value (a charge level, a colour), fire an event ("Impact"), and hear back from the effect ("Started", a value that changed). You will add named inputs and outputs to an effect, try them in the editor, and call them from Unity, Unreal Engine or Godot.
 
-![Game I/O contract: Input Property, Input Signal, and Output Property/Signal between Game Code and Effect Graph](images/diagrams/game-io-contract.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -21,6 +19,8 @@ Game I/O is how a game and an effect talk to each other. The game can set a valu
 </details>
 
 ## The four Game I/O nodes
+
+![Game I/O contract: Input Property, Input Signal, and Output Property/Signal between Game Code and Effect Graph](images/diagrams/game-io-contract.png)
 
 The nodes are in the **Game I/O** group of the Node List. Each one has a **Name**; the game finds the port by that name, so the name is the contract between the effect artist and the programmer.
 

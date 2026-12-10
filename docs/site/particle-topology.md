@@ -12,8 +12,6 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 
 To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon Draw through the World Topology graph.
 
-![Particle topology rules: Trail, Chain, Radial, Spatial, Shortest Path, and Propagation](images/diagrams/particle-topology-rules.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -38,6 +36,8 @@ A particle can have several Topology Outputs; each is one ◆ name. ◆ names ar
 A Ribbon renderer with no topology picked draws nothing. If its ◆ topology uses a Merge, each branch is drawn with the same settings.
 
 ## Rules
+
+![Particle topology rules: Trail, Chain, Radial, Spatial, Shortest Path, and Propagation](images/diagrams/particle-topology-rules.png)
 
 | Rule | What it draws | Use it for |
 | --- | --- | --- |

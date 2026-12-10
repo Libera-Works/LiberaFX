@@ -8,8 +8,6 @@ title: クォータニオンとシード付き乱数
 
 ここでは共通ランタイムで計算する CPU パラメーターノードを説明します。GPU シェーダーノードやエンジン固有のクォータニオン型とは別です。
 
-![クォータニオン回転・SLERP とシード付き乱数（球面上 / 球内部）のイメージ](../images/diagrams/quaternion-random-visual.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -69,6 +67,8 @@ Normalize・Inverse・To Euler・Slerp・Rotate Vector にゼロクォータニ�
 あります。非常に大きい値の積はあふれ得るため、姿勢なら先に正規化してください。
 
 ## 状態を持たないシード付き乱数
+
+![クォータニオン回転・SLERP とシード付き乱数（球面上 / 球内部）のイメージ](../images/diagrams/quaternion-random-visual.png)
 
 すべての Random ノードに **Seed（シード）**と**Sample Index（サンプル番号）**があり、
 既定値はいずれも0です。型は **符号なし32ビット整数値 `0..4294967295` を

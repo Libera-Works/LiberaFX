@@ -10,8 +10,6 @@ title: グラフ制作ガイド
 
 初めてグラフを作る方は、[ノード・ピン・Signal の意味](glossary.md#graphs)から確認できます。
 
-![Signal と Parameter の線の違い、および Owner Matrix によるワールド配置](../images/diagrams/authoring-world-placement.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -62,6 +60,8 @@ Signal の入力は独立した複数の到着を受け取れます。
 
 <span id="world-placement"></span>
 ## エフェクトをワールドに置く
+
+![Signal と Parameter の線の違い、および Owner Matrix によるワールド配置](../images/diagrams/authoring-world-placement.png)
 
 一般的なツールの「親子階層ツリー（ヒエラルキー）」と異なり、LIBERA FX では
 **計算（スコープ／寿命）と描画の位置変換（Transform）が完全に分離**しています。

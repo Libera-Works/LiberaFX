@@ -8,8 +8,6 @@ title: Signals and lifecycle
 
 Values say *what* an effect looks like; **Signals** say *when* something happens: a burst fires, a second cue follows half a second later, a loop repeats, the effect ends. This page explains how to start work, put it in order, wait, combine events, use time, split an effect into phases and end it cleanly. Open [Afterimage Gate](afterimage-gate.md) alongside: it uses On Start, Sequence, Delay and Life Time.
 
-![Signals, Sequence + Delay timing, Start/Loop/End phases, and natural vs forced end](images/diagrams/signals-lifecycle-timeline.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -77,6 +75,8 @@ To pick a *value* instead of a path, use the **Enum Select** nodes or ordinary m
 "Scaled" time follows the effect's play rate (the editor's **Speed ×**, the engine component's play rate); "real" time does not. To shape a value over time, feed a time into a **Float F-Curve** and edit its keys in the [F-Curve pane](editor-reference.md#f-curve).
 
 ## Phases: Start, Loop, End
+
+![Signals, Sequence + Delay timing, Start/Loop/End phases, and natural vs forced end](images/diagrams/signals-lifecycle-timeline.png)
 
 Every effect and every Spawnable instance has one current phase: **Start**, **Loop** or **End**. Phases are a way to organise behaviour; they do not create, end or destroy anything.
 

@@ -18,8 +18,6 @@ graph edits, not renderer options.
 A Render Graph only reads values. It cannot change the simulation, and a
 renderer without one is invalid: there is no built-in fallback.
 
-![Render Graph pipeline: Simulation feeds Render Graph (Render Particle, Render View, Render Context) into Sprite, Model, Metaball, or Direct Ribbon contracts](images/diagrams/render-graph-pipeline.png)
-
 ## Opening and editing
 
 * **CPU Particle**: in the particle's Flow, choose **Edit Graph** on a
@@ -47,6 +45,8 @@ Render Graph to edit; their look is set in the Inspector (see
 **Direct Draw** does have one; see [Ribbon contract](#ribbon-contract-direct-draw).
 
 ## Context nodes
+
+![Render Graph pipeline: Simulation feeds Render Graph (Render Particle, Render View, Render Context) into Sprite, Model, Metaball, or Direct Ribbon contracts](images/diagrams/render-graph-pipeline.png)
 
 These nodes are available only inside a Render Graph.
 

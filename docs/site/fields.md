@@ -12,8 +12,6 @@ A **World Field** lets an effect react to other effects and to the game world: s
 
 Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).
 
-![World Fields flow: tagged effects, Primitive Fields, and game shapes feed the World Field graph, which named effects read](images/diagrams/world-fields-flow.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -23,6 +21,8 @@ Fields that an effect makes and reads only by itself, such as fluid velocity, ar
 </details>
 
 ## How it works
+
+![World Fields flow: tagged effects, Primitive Fields, and game shapes feed the World Field graph, which named effects read](images/diagrams/world-fields-flow.png)
 
 1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. Tags use dots for parent and child names, such as `Ki.Goku`. A particle system (CPU Particle, GPU Particle, Fluid 3D or Direct Draw) is collected only when its **Write to World Field** is on. It is off by default, so tagging an effect does not publish all of its particles.
 2. Open the **World Field** card at the top of the file and choose **Edit Graph**. Add a node that collects tagged things and give the field a **Field name**.

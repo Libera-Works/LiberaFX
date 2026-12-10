@@ -13,8 +13,6 @@ translation_url: /fields/
 
 フルイドの速度のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。
 
-![World Field の仕組み：タグ付きエフェクト・Primitive Field・ゲーム物理が World Field グラフに集まり、名前で読み出される](../images/diagrams/world-fields-flow.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -24,6 +22,8 @@ translation_url: /fields/
 </details>
 
 ## しくみ
+
+![World Field の仕組み：タグ付きエフェクト・Primitive Field・ゲーム物理が World Field グラフに集まり、名前で読み出される](../images/diagrams/world-fields-flow.png)
 
 1. ほかのエフェクトに見つけてほしいものに **タグ** を付けます。パーティクル（またはエフェクト）を選び、**タグ** ボタンで `Libera.Trail` などを付けます。タグは `Ki.Goku` のように、親と子の名前をドットでつなぎます。パーティクル（CPU パーティクル・GPU パーティクル・Fluid 3D・Direct Draw）が集められるのは、その **World Field に書き込む** がオンのときだけです。既定はオフなので、エフェクトにタグを付けても、中のパーティクルが全部書き込まれることはありません。
 2. ファイルの上部にある **World Field** カードで **グラフを編集** を選びます。タグの付いたものを集めるノードを置き、**Field name** を付けます。

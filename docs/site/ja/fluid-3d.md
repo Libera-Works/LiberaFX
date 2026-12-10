@@ -8,8 +8,6 @@ title: 3D フルイド：煙・炎・水
 
 3D の計算格子で、立体の煙・炎・水を作ります。Field とつながります。GPU パーティクルが流れに乗り、世界の Field が流体を押し、流体そのものが世界の Field のソースにもなります。
 
-![Fluid 3D の構成：3D 格子ドメイン・力ノード・レイマーチ描画・Local/World Field 連携](../images/diagrams/fluid-3d-architecture.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -43,6 +41,8 @@ title: 3D フルイド：煙・炎・水
 - **ワールドフィールドの力**（最大 4、**ワールドフォースを追加** で追加）を使うと、このエフェクトの World Field グラフの Field が流体を押します。**フィールド名** と **出力** を選びます。**Force（力）** は Field の力を、**Pull（方向 × 影響）** は方向 × 影響度を読みます。世界の力を使うときは、流体だけでなくエフェクト全体を書き出してください。
 
 ## Field とつなぐ
+
+![Fluid 3D の構成：3D 格子ドメイン・力ノード・レイマーチ描画・Local/World Field 連携](../images/diagrams/fluid-3d-architecture.png)
 
 ### GPU パーティクルが流体を読む
 

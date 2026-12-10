@@ -13,8 +13,6 @@ Group は、中に自分のグラフを持つノードです。LIBERA FX には 
 
 このページでは、両方の作り方、境界をまたいで値や Signal を受け渡す方法、Graph Group をプロジェクト間で共有する方法を説明します。同梱の `Fireworks.lfxproj` と [残像サンプル](afterimage-gate.md) が Spawnable Group を使っています。
 
-![Graph Group（親と一体で動く再利用ロジック）と Spawnable Group（独立したインスタンス）の比較](../images/diagrams/groups-comparison.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -24,6 +22,8 @@ Group は、中に自分のグラフを持つノードです。LIBERA FX には 
 </details>
 
 ## どちらを使うか
+
+![Graph Group（親と一体で動く再利用ロジック）と Spawnable Group（独立したインスタンス）の比較](../images/diagrams/groups-comparison.png)
 
 | | Graph Group | Spawnable Group |
 | --- | --- | --- |

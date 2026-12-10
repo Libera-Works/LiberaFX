@@ -18,8 +18,6 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 
 ![制作からゲーム組み込みまでの流れ：SDK 導入 → 起動・接続 → リソース割り当て → .lfxp 書き出し → 単独再生](../images/diagrams/production-workflow-pipeline.png)
 
-![LIBERA FX のエンジン接続パネル](../images/editor/engine-connection-ja.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -29,6 +27,8 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 </details>
 
 ## ツール間で何を受け渡すのか
+
+![LIBERA FX のエンジン接続パネル](../images/editor/engine-connection-ja.png)
 
 | データ | 役割 |
 | --- | --- |

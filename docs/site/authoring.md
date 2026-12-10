@@ -10,8 +10,6 @@ title: Graph Authoring Guide
 
 New to node graphs? Start with [nodes, pins, and Signals](glossary.md#graphs).
 
-![Signal wires vs Parameter wires and world placement with Owner Matrix](images/diagrams/authoring-world-placement.png)
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -65,6 +63,8 @@ its definition, not the exposed values you set on a particular instance.
 
 <span id="world-placement"></span>
 ## Place the effect in the world
+
+![Signal wires vs Parameter wires and world placement with Owner Matrix](images/diagrams/authoring-world-placement.png)
 
 Unlike tools with an automatic scene-tree hierarchy, LIBERA FX **separates
 simulation/lifetime from rendering transforms**. A **Spawnable Group** is an

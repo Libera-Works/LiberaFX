@@ -7,8 +7,6 @@ title: 最初の噴水を作る
 小さなグロー玉が上へ飛び出し、重力で曲がって落ち、消えていく噴水を作ります。
 前半はサンプルを触るコース、後半は空のグラフから作るコースです。コードは書きません。
 
-![CpuFountain の構成（Emission・Spawn・Update・Render）と放物線の軌道](../images/diagrams/first-fountain-anatomy.png)
-
 ## 用意するもの
 
 - [エンジン接続の手順](production-workflow.md)を済ませ、描画されたパーティクルを見られるようにします。
@@ -73,6 +71,8 @@ Effect Graph に戻り、`Glow texture` をダブルクリックします。や�
 これで、放出・初速・重力・大きさ・寿命・見た目の操作場所がわかりました。
 
 ## コース B：空のグラフから作る
+
+![CpuFountain の構成（Emission・Spawn・Update・Render）と放物線の軌道](../images/diagrams/first-fountain-anatomy.png)
 
 ### 1. CPU Particle を置く
 

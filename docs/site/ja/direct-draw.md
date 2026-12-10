@@ -10,8 +10,6 @@ title: Direct Draw
 
 エフェクトのすべてがパーティクルの群れではありません。衝撃波のリング、ビーム、斬撃のメッシュ、光るコア、惑星などは、どこかに置かれた **1 つ** のものです。**Direct Draw** はまさにそれを描きます。**Draw Matrix** の位置に 1 つだけ描き、放出もシミュレーションもありません。このページでは、Direct Draw を置き、描くものを選び、行列で動かし、Render Graph でアニメーションさせるまでを説明します。
 
-![Direct Draw の全体像：Draw Matrix・Direct Draw ノード・レンダラーカード・Parent × Local 行列の積](../images/diagrams/direct-draw-overview.png)
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -49,6 +47,8 @@ Direct Draw は **レンダラーカード** を持ちます。CPU パーティ�
 6. 接続したエンジンのビューアーでプレビューを再生します。
 
 ## 2. 置く・動かす
+
+![Direct Draw の全体像：Draw Matrix・Direct Draw ノード・レンダラーカード・Parent × Local 行列の積](../images/diagrams/direct-draw-overview.png)
 
 描かれるものは **Draw Matrix** の原点にあります。行列ノード（**Transform (位置・回転・スケール)**・**行列の積 (Matrix Multiply)**・**親の行列** など）で行列を作り、**時間** などの値で動かします。
 

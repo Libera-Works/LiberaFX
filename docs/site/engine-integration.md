@@ -17,8 +17,6 @@ and offline gameplay. See [Batch conversion](batch-conversion.md) for automation
 
 See [engine and file terms](glossary.md#engine) for SDK, runtime, editable projects, and compiled effects.
 
-![SDK and runtime architecture: shared C++ Core and Shader SDK feeding Unreal, Unity, and Godot adapters](images/diagrams/engine-architecture-layers.png)
-
 Download the matching SDK from the latest [Preview release](https://github.com/Libera-Works/LiberaFX/releases).
 Use the editor, converter and SDK from the same release. Production playback and Live Preview use the compiled `.lfxp` package format. Preserve the editable `.lfxproj` and re-export it with the matching converter when updating an effect; renaming a file does not convert its contents. Unity import validation also requires the matching native plugin.
 Close the engine before installing. Extract the archive and copy only the
@@ -69,6 +67,8 @@ listed in [Engine differences](engine-differences.md).
 </details>
 
 ## Coordinates and units
+
+![SDK and runtime architecture: shared C++ Core and Shader SDK feeding Unreal, Unity, and Godot adapters](images/diagrams/engine-architecture-layers.png)
 
 Author spatial values in **metres, X right, Y up, Z forward**. The runtime's coordinate basis converts spatial data at the host boundary; you should not rotate every effect graph to fit each engine.
 
