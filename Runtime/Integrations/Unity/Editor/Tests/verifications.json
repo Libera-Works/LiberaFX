@@ -646,6 +646,14 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike": {
+      "env": {
+        "LIBERAFX_SORT_ORDER_ARTIFACTS": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 1200,
+      "$comment": "Draw order spike (#130, sort-order.md §5): no fixtures. Runs the built-in pipeline, then URP when com.unity.render-pipelines.universal is installed (LIBERAFX_SORT_ORDER_REQUIRE_URP=1 makes a missing URP fail). Enters Play Mode and exits itself."
+    },
     "LiberaFxParticleSpriteCameraVerification.Run": {
       "env": {
         "LIBERA_PARTICLE_SPRITE_FIXTURES": "{fixtures}/particle-sprite",
