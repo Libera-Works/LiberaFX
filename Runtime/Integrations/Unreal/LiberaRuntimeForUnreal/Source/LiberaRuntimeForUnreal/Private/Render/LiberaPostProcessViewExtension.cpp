@@ -1,0 +1,67 @@
+#include "LiberaPostProcessViewExtension.h"
+
+#include "LiberaGpuPostProcessPass.h"
+#include "Render/LiberaPostProcess.h"
+#include "Render/LiberaPostProcessViewBlocks.h"
+#include "SceneView.h"
+
+#include "liberafx/LbPostProcess.h"
+
+FLiberaPostProcessViewExtension::FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld,
+    const ULiberaPostProcessSubsystem* InOwner)
+    : FWorldSceneViewExtension(AutoRegister, InWorld)
+    , Owner(InOwner)
+    , Blocks(MakeShared<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe>())
+{
+}
+
+bool FLiberaPostProcessViewExtension::MergeView(const FSceneView& View, float Block[16]) const
+{
+    const auto neutral = liberafx::post_process::neutral();
+    FMemory::Memcpy(Block, neutral.data(), sizeof(float) * 16);
+    const auto* owner = Owner.Get();
+    const auto& projection = View.ViewMatrices.GetProjectionMatrix();
+    if (!owner || !View.IsPerspectiveProjection() || projection.M[1][1] <= 0 || projection.M[0][0] <= 0)
+    {
+        return false;
+    }
+    const auto fovY = 2.0 * FMath::Atan(1.0 / projection.M[1][1]);
+    const auto aspect = projection.M[1][1] / projection.M[0][0];
+    return owner->MergeForCamera(View.ViewLocation, View.ViewRotation, fovY, aspect, Block);
+}
+
+void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& View)
+{
+    float block[16];
+    const bool active = MergeView(View, block);
+    if (active)
+    {
+        ApplyLiberaPostProcess(View.FinalPostProcessSettings, block);
+    }
+    Blocks->Submit(View.GetViewKey(), active, block);
+}
+
+FRDGTextureRef FLiberaPostProcessViewExtension::FindDistortion(FRDGBuilder&, const FSceneView&) const
+{
+    return nullptr;
+}
+
+void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View,
+    const FPostProcessingInputs& Inputs)
+{
+    using namespace liberafx::post_process;
+    float block[16];
+    const bool active = Blocks->Find(View.GetViewKey(), block);
+    if (!active)
+    {
+        const auto neutralBlock = neutral();
+        FMemory::Memcpy(block, neutralBlock.data(), sizeof(float) * 16);
+    }
+    const FRDGTextureRef distortion = FindDistortion(GraphBuilder, View);
+    // The colour part is already in the view's settings; the pass is only needed for blur or distortion.
+    if (block[RadialBlur] <= 0.0f && !distortion)
+    {
+        return;
+    }
+    AddLiberaPostProcessPass(GraphBuilder, View, Inputs, block, distortion);
+}

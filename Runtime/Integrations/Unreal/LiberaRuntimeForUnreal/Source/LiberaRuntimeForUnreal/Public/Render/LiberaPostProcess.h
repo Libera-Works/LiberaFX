@@ -10,7 +10,8 @@ class FLiberaPostProcessViewExtension;
 
 /** #112 Post Process (docs/design/post-process.md): applies one merged Post Process block (16 floats) to a view's
     final settings. Exposure, saturation, contrast, tint, vignette, chromatic aberration, flash (as a colour
-    offset) and bloom map to Unreal settings; radial blur and the distortion scale need the Libera pass (later). */
+    offset) and bloom map to Unreal settings; radial blur and the distortion scale go through the Libera pass (FLiberaPostProcessViewExtension,
+    AddLiberaPostProcessPass). */
 LIBERARUNTIMEFORUNREAL_API void ApplyLiberaPostProcess(FPostProcessSettings& Settings, const float Block[16]);
 
 /** Registers the view extension that merges every playing Libera effect's Post Process Screens per view. */

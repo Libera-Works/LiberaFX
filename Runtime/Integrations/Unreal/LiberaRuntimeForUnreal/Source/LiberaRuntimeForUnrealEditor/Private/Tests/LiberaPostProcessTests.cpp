@@ -11,6 +11,8 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaPostProcess.h"
+#include "Render/LiberaPostProcessViewBlocks.h"
+#include "RenderingThread.h"
 #include "Engine/Scene.h"
 
 // #112 Post Process in a real Unreal world: an effect with two Post Process Screens 10 m in front of the camera.
@@ -87,6 +89,38 @@ bool FLiberaPostProcessTest::RunTest(const FString &)
     TestFalse(TEXT("Facing away, the flash fades off screen"), subsystem->MergeForCamera(FVector::ZeroVector, FRotator(0, 180, 0),
         FMath::DegreesToRadians(90.0), 16.0 / 9.0, block) && block[0] > 1e-3f);
     effect->Stop();
+    return !HasAnyErrors();
+}
+// #112 Post Process: the per-view block SetupView submits on the game thread reaches the render-thread store the
+// Libera pass reads (radial blur, distortion), and an inactive view drops it. No fixture, no rendering.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessViewBlocksTest, "Libera.Runtime.PostProcess.ViewBlocks",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiberaPostProcessViewBlocksTest::RunTest(const FString &)
+{
+    auto blocks = MakeShared<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe>();
+    float block[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75f, .25f, .6f, 0, 0};
+    auto read = [&blocks](uint32 viewKey, float out[16])
+    {
+        auto found = false;
+        ENQUEUE_RENDER_COMMAND(LiberaPostProcessViewBlocksTest)([blocks, viewKey, out, &found](FRHICommandListImmediate &)
+        {
+            found = blocks->Find(viewKey, out);
+        });
+        FlushRenderingCommands();
+        return found;
+    };
+    blocks->Submit(7, true, block);
+    float seen[16] = {};
+    if (TestTrue(TEXT("The active block reaches the render thread"), read(7, seen)))
+    {
+        TestTrue(TEXT("Radial blur strength"), FMath::IsNearlyEqual(seen[11], .75f));
+        TestTrue(TEXT("Radial blur centre"), FMath::IsNearlyEqual(seen[12], .25f) && FMath::IsNearlyEqual(seen[13], .6f));
+    }
+    TestFalse(TEXT("Other views see nothing"), read(8, seen));
+    blocks->Submit(0, true, block);
+    TestFalse(TEXT("Views without a view state are not tracked"), read(0, seen));
+    blocks->Submit(7, false, block);
+    TestFalse(TEXT("An inactive view drops its block"), read(7, seen));
     return !HasAnyErrors();
 }
 #endif

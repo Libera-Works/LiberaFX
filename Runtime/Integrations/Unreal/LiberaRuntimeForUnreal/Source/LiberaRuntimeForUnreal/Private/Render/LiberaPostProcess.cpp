@@ -1,9 +1,9 @@
 #include "Render/LiberaPostProcess.h"
 
 #include "Components/LiberaSpawnableComponent.h"
+#include "LiberaPostProcessViewExtension.h"
 #include "Engine/World.h"
 #include "SceneView.h"
-#include "SceneViewExtension.h"
 #include "UObject/UObjectIterator.h"
 
 #include "liberafx/LbPostProcess.h"
@@ -25,30 +25,6 @@ void ApplyLiberaPostProcess(FPostProcessSettings& Settings, const float Block[16
     Settings.ColorOffset += FVector4(Block[FlashR], Block[FlashG], Block[FlashB], 0.0);
     Settings.BloomIntensity = FMath::Max(0.0f, Settings.BloomIntensity + Block[Bloom]);
 }
-
-class FLiberaPostProcessViewExtension final : public FWorldSceneViewExtension
-{
-public:
-    FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld, const ULiberaPostProcessSubsystem* InOwner)
-        : FWorldSceneViewExtension(AutoRegister, InWorld), Owner(InOwner) {}
-
-    void SetupViewFamily(FSceneViewFamily&) override {}
-    void BeginRenderViewFamily(FSceneViewFamily&) override {}
-    void SetupView(FSceneViewFamily&, FSceneView& View) override
-    {
-        const auto* owner = Owner.Get();
-        const auto& projection = View.ViewMatrices.GetProjectionMatrix();
-        if (!owner || !View.IsPerspectiveProjection() || projection.M[1][1] <= 0 || projection.M[0][0] <= 0) return;
-        const auto fovY = 2.0 * FMath::Atan(1.0 / projection.M[1][1]);
-        const auto aspect = projection.M[1][1] / projection.M[0][0];
-        float block[16];
-        if (owner->MergeForCamera(View.ViewLocation, View.ViewRotation, fovY, aspect, block))
-            ApplyLiberaPostProcess(View.FinalPostProcessSettings, block);
-    }
-
-private:
-    TWeakObjectPtr<const ULiberaPostProcessSubsystem> Owner;
-};
 
 bool ULiberaPostProcessSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
