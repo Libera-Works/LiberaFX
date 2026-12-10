@@ -141,7 +141,7 @@ internal static class McpAuthoringTransitionTests
             var cpu = await Create("CpuParticle");
             using (await Call("libera_graph_enter", new { nodeId = cpu })) { }
             var cpuDraw = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpriteDraw").Id;
-            Require(graph.GetNode(cpuDraw).Definition.Parameters.Where(p => !p.Hidden).All(p => p.Id is "blendMode" or "drawScale" or "frameBlend"),
+            Require(graph.GetNode(cpuDraw).Definition.Parameters.Where(p => !p.Hidden).All(p => p.Id is "blendMode" or "drawScale" or "frameBlend" or RenderTargets.BlendParameterId),
                 "CPU Draw must expose only material rendering controls.");
             var beforeSprite=graph.CreateSnapshot();
             string animDraw;
