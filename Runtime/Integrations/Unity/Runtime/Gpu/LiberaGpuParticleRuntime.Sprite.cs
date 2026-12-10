@@ -158,6 +158,45 @@ namespace LiberaFx.Unity
             DrawCount++;
         }
 
+        // A sprite under a Render Texture target (sort.slot): drawn into its slot by LiberaFxRenderTargetSprites, which
+        // asks for this camera's instances when it records the slot (PrepareSlotSprites); null draws into the scene.
+        LiberaFxRenderTargetSprites slotSprites;
+
+        internal void ConfigureRenderTarget(LiberaFxDrawSort sort)
+        {
+            RejectSelectedMutation();
+            slotSprites?.Dispose();
+            slotSprites = null;
+            if (sort == null || string.IsNullOrEmpty(sort.slot) || !IsConfigured || gpuProgram.IsModel || gpuProgram.IsMetaball) return;
+            slotSprites = new LiberaFxRenderTargetSprites(sort, transform, proceduralMaterial, true, PrepareSlotSprites);
+        }
+
+        // The slot draw's per-camera instances: this camera's Render Graph and sprite instances (part-minor), bound with
+        // the particle buffers the material reads. False when there is nothing to draw for camera.
+        bool PrepareSlotSprites(Camera camera)
+        {
+            if (!IsConfigured || selectedFrame != null || spriteKernel == null || spriteAnimation?.partCount == 0 ||
+                billboardSubmission == null || !billboardSubmission.Accepts(camera))
+                return false;
+            var draw = slotSprites;
+            using (var consumer = resources.AcquireLegacyConsumer())
+            {
+                var state = consumer.Owner;
+                if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
+                DispatchSprites(state, consumer.Draw, effectToWorld);
+                draw.SetBuffers(spriteInstances, spriteCustom);
+                draw.properties.SetBuffer(DrawParticlesId, state.particles);
+                draw.properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
+                draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
+                draw.properties.SetInt(SpritePartsId, spriteParts);
+            }
+            draw.instanceCount = SpriteInstanceCount;
+            draw.particlesPerPart = 0;
+            draw.particleValues = true;
+            DrawCount++;
+            return true;
+        }
+
         // Explicit diagnostics only: the sprite instances for camera, four rows (rows 0-2, colour) and four
         // channel vectors (4-19) per instance, part-minor (instance = slot * parts + part).
         public void ReadSpriteInstancesForDiagnostics(Camera camera, out Vector4[] rows, out Vector4[] channels)
@@ -187,6 +226,8 @@ namespace LiberaFx.Unity
 
         void ReleaseSprite()
         {
+            slotSprites?.Dispose();
+            slotSprites = null;
             ReleaseSpriteInstances();
             spriteMaterial?.Dispose();
             spriteMaterial = null;

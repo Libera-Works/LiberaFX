@@ -38,6 +38,11 @@
     <Compile Include="..\..\Services\Compilation\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
     <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
+    <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
+    <Compile Include="..\..\Models\Graph\RendererBounds.cs" Link="Models\RendererBounds.cs" />
+    <Compile Include="..\..\Models\Graph\RendererParameters.cs" Link="Models\RendererParameters.cs" />
+    <Compile Include="..\..\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />
+    <Compile Include="..\..\Services\Compilation\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
     <Compile Include="..\..\Models\Graph\ParticleMaterialBindings.cs" Link="Models\ParticleMaterialBindings.cs" />
     <Compile Include="..\..\Services\Compilation\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />

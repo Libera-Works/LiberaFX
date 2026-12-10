@@ -52,11 +52,17 @@ namespace LiberaFx.Unity
 
         private void Draw(Camera camera)
         {
+            if (Accepts(camera)) draw(camera, emitterPosition);
+        }
+
+        // Whether this frame's simulation output draws for camera (ready, visible to it, same scene).
+        internal bool Accepts(Camera camera)
+        {
             if (!ready || disposed || !camera || !owner || !owner.gameObject.activeInHierarchy ||
                 (camera.cullingMask & (1 << owner.gameObject.layer)) == 0 ||
                 !ReferenceEquals(requestedCamera, null) && requestedCamera != camera)
             {
-                return;
+                return false;
             }
 
 #if UNITY_EDITOR
@@ -67,7 +73,7 @@ namespace LiberaFx.Unity
                     (camera.overrideSceneCullingMask &
                      UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(scene)) == 0)
                 {
-                    return;
+                    return false;
                 }
                 var cameraScene = camera.scene;
                 if (camera.overrideSceneCullingMask == 0 &&
@@ -75,11 +81,11 @@ namespace LiberaFx.Unity
                      cameraScene.IsValid() && UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(cameraScene)) &&
                     cameraScene != scene)
                 {
-                    return;
+                    return false;
                 }
             }
 #endif
-            draw(camera, emitterPosition);
+            return true;
         }
 
         public void Dispose()

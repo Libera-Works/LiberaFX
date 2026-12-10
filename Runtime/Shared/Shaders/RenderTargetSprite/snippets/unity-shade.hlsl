@@ -1,0 +1,72 @@
+// Unity shade of a render-target sprite (LiberaFxRenderTargetSprites.cs): the Procedural Material's pixel program
+// (LiberaPixelProgram.hlsl, the interpreter Resources/LiberaSprite.shader runs, bound by BindFragment), fed like the
+// sprite material: instance colour, the system channels and the particle's material values. CPU sprites read
+// _LiberaSpriteMaterial (five float4 per instance: custom 0-15, then the particle index); GPU sprites
+// (LIBERA_GPU_SPRITE) read the particle slot. The module's resources are declared here (declareResources false).
+#pragma multi_compile_local _ LIBERA_GPU_SPRITE
+StructuredBuffer<float4> _Instances;
+StructuredBuffer<float4> _Custom;
+Texture2D<float4> _CameraDepthTexture;
+SamplerState sampler_point_clamp;
+float4x4 _ViewProjection;
+float4 _Origin;
+float4 _Info;
+float4 _ProgramInfo;
+float4 _Options;
+float4 _DepthMap;
+uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(count, stride); return count; }
+uint LiberaCount__Custom() { uint count, stride; _Custom.GetDimensions(count, stride); return count; }
+#if defined(LIBERA_GPU_SPRITE)
+struct LiberaSpriteGpuParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
+uint _LiberaSpriteParts;
+#include "LiberaGpuParticleCustom.hlsl"
+#else
+StructuredBuffer<float4> _LiberaSpriteMaterial;
+#include "LiberaParticleCustom.hlsl"
+#endif
+#include "LiberaPixelProgram.hlsl"
+
+float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
+{
+    uint4 program = (uint4)_ProgramInfo;
+    if (program.x == 0u) return varyings.color;
+    ParticleMaterialValues particle;
+    // Channels 16-19 are (age, normalized age, lifetime, random); the material reads (normalized age, age, lifetime, random).
+    particle.standard = float4(varyings.misc.y, varyings.misc.x, varyings.misc.z, varyings.misc.w);
+    particle.color = varyings.color;
+    particle.custom0 = particle.custom1 = particle.custom2 = particle.custom3 = float4(0, 0, 0, 0);
+    particle.index = float(varyings.index);
+    particle.spriteCurrent = varyings.current;
+    particle.spriteNext = varyings.next;
+    particle.spriteTime = varyings.timing;
+    if ((((uint4)_Info).w & 2u) != 0u)
+    {
+#if defined(LIBERA_GPU_SPRITE)
+        // GPU instances are part-minor: instance = slot * parts + part.
+        uint slot = varyings.index / max(_LiberaSpriteParts, 1u);
+        LiberaSpriteGpuParticle p = _LiberaParticles[slot];
+        particle.color = p.color;
+        particle.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
+        particle.index = float(slot);
+#else
+        uint m = varyings.index * 5u;
+        particle.custom0 = _LiberaSpriteMaterial[m];
+        particle.custom1 = _LiberaSpriteMaterial[m + 1u];
+        particle.custom2 = _LiberaSpriteMaterial[m + 2u];
+        particle.custom3 = _LiberaSpriteMaterial[m + 3u];
+        particle.index = _LiberaSpriteMaterial[m + 4u].x;
+#endif
+    }
+    // Unity materials see the quad uv with a bottom-left origin, as the sprite material does.
+    float4 value = EvaluatePixel(float2(varyings.uv.x, 1.0 - varyings.uv.y), particle);
+    value.rgb *= _Options.y;
+    return value;
+}

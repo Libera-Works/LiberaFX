@@ -47,10 +47,16 @@ namespace LiberaFx.Unity
         internal readonly LiberaFxBoundsMode mode;
         internal readonly float padding;
         internal readonly Vector3 center, extent;
+        // A Render Texture target: its slot, and the renderer's blend override (#129) or null for the slot's blend.
+        // Slot draws use order within the slot (LiberaFxRenderTargetSprites), not the distance sort.
+        internal readonly string slot;
+        internal readonly LiberaFxRenderTargetBlend? slotBlend;
 
         internal LiberaFxDrawSort(bool framebuffer, int order, int group, int globalOrder, LiberaFxBoundsMode mode, float padding,
-            Vector3 center, Vector3 extent)
+            Vector3 center, Vector3 extent, string slot = null, LiberaFxRenderTargetBlend? slotBlend = null)
         {
+            this.slot = slot;
+            this.slotBlend = slotBlend;
             this.framebuffer = framebuffer;
             this.order = order;
             this.group = group;
@@ -72,8 +78,9 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// A renderer entry's target.order / target.group and bounds. Absent keys read as order 0, group 0 and the
-        /// engine's own bounds (older packages); a malformed bounds object is an error.
+        /// A renderer entry's target.order / target.group / target.slot / target.blend and bounds. Absent keys read as
+        /// order 0, group 0, the slot's blend and the engine's own bounds (older packages); a malformed bounds object or
+        /// an unknown blend is an error.
         /// </summary>
         internal static LiberaFxDrawSort Read(LiberaFxRenderTargetPayload target, LiberaFxBoundsPayload bounds, int[] groups,
             string label)
@@ -82,6 +89,13 @@ namespace LiberaFx.Unity
             var order = Math.Max(0, Math.Min(MaximumOrder, target?.order ?? 0));
             var group = framebuffer ? Math.Max(0, Math.Min(255, target?.group ?? 0)) : 0;
             var globalOrder = framebuffer && groups != null && group < groups.Length ? groups[group] : 0;
+            LiberaFxRenderTargetBlend? slotBlend = null;
+            if (!framebuffer && !string.IsNullOrEmpty(target.blend))
+            {
+                if (!LiberaFxRenderTargetSlots.TryParseBlend(target.blend, out var parsed))
+                    throw new InvalidOperationException(label + " overrides its slot blend with '" + target.blend + "' (Add, Max, Alpha or Multiply).");
+                slotBlend = parsed;
+            }
             var mode = LiberaFxBoundsMode.Engine;
             float padding = 0;
             Vector3 center = Vector3.zero, extent = Vector3.zero;
@@ -101,7 +115,8 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException(label + " bounds half size must be above 0.");
                 }
             }
-            return new LiberaFxDrawSort(framebuffer, order, group, globalOrder, mode, padding, center, extent);
+            return new LiberaFxDrawSort(framebuffer, order, group, globalOrder, mode, padding, center, extent,
+                framebuffer ? null : target.slot, slotBlend);
         }
 
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value) && Math.Abs(value) < 1e9;

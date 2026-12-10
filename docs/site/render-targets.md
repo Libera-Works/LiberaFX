@@ -153,9 +153,29 @@ the Forward+ renderer; on Mobile the slots are drawn but the composite is
 skipped with a warning. Other renderers under a Render Texture target are
 skipped as in Unreal.
 
-**Unity** does not draw into slots yet. It skips renderers under a
-Render Texture target: they are not drawn, and the log names the slot once per
-package. See [Engine differences](engine-differences.md).
+**Unity** draws the same sprites into slots in the built-in pipeline and in
+URP (add `LiberaFxPostProcessFeature` to the URP renderer). Each camera gets
+its own slot textures; sprites draw after the transparents in `target.order`,
+with the slot's blend or the renderer's override, depth-tested against the
+camera depth texture, and the Distortion composite reads the camera's
+Distortion slot. **InUse** slots keep their content while something draws
+into them and start cleared after a frame without draws. Model, Ribbon and
+Metaball renderers and Engine Material sprites are skipped as in Unreal.
+
+See [Engine differences](engine-differences.md).
+
+### Slots in Unity
+
+The package ships the default slot list (`Runtime/Resources/LiberaRenderTargets.json`).
+`LiberaFxRenderTargetSlots` holds the runtime API:
+`SetSlotDefinitions(json)` replaces the slot list,
+`AutoCreateDefaultSlots` (on by default) binds every slot to a runtime-owned
+texture (RG16F up to two used channels, else RGBA16F),
+`RegisterRenderTargetFormat(slot, format, scale)` picks a format and
+resolution scale, `RegisterRenderTarget(slot, texture)` copies the slot into
+your texture each frame, `UnregisterRenderTarget(slot)` stops drawing it,
+`GetSlotTexture(camera, slot)` returns a camera's slot texture, and
+`GetUnboundSlotsInUse()` lists slots that renderers use but nothing binds.
 
 ### Slots in Unreal
 

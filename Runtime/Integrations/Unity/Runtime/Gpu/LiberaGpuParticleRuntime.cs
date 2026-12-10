@@ -720,7 +720,8 @@ namespace LiberaFx.Unity
             }
             if (!IsConfigured) return;
             DrawTopologies(camera, emitterPosition);
-            if (particleDrawSkipped) return;
+            // Skipped under a Render Texture target, or drawn into its slot (PrepareSlotSprites).
+            if (particleDrawSkipped || slotSprites != null) return;
             if (spriteAnimation?.partCount == 0)
             {
                 return;
@@ -753,8 +754,8 @@ namespace LiberaFx.Unity
                 block.SetBuffer("_Operations", operationsStandIn);
         }
 
-        // The renderer sits under a Render Texture target (LiberaFxRenderTargets.cs): the particles simulate and
-        // their Ribbon Draws still draw, but the sprite, model or metaball itself is not drawn until R3.
+        // A model, metaball or Engine Material sprite under a Render Texture target (LiberaFxRenderTargets.cs): the
+        // particles simulate and their Ribbon Draws still draw, but the renderer itself is not drawn yet (R4).
         bool particleDrawSkipped;
         internal void ConfigureDrawSkipped(bool skipped) => particleDrawSkipped = skipped;
 

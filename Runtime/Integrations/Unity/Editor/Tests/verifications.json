@@ -615,14 +615,14 @@
       "draws": true,
       "timeoutSeconds": 900
     },
-    "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip": {
+    "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run": {
       "env": {
         "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt",
         "LIBERAFX_RENDER_TARGET_ARTIFACTS": "{artifacts}"
       },
       "draws": true,
       "timeoutSeconds": 900,
-      "$comment": "Render targets are not implemented in Unity yet (post-process.md R3): renderers under a Render Texture target are skipped."
+      "$comment": "Render targets (post-process.md R3): slot blends, order, depth test and clearing, then sprites into the Distortion slot and the composite, built-in and URP when installed (LIBERAFX_RENDER_TARGET_REQUIRE_URP=1 makes a missing URP fail)."
     },
     "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
       "env": {

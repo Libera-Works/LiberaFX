@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -9,12 +10,14 @@ namespace LiberaFx.Unity.Universal
 {
     // #112 Post Process composite in URP (Render Graph): before URP's post-processing (tone mapping, bloom), the
     // camera colour goes through the shared composite into an rgba16f random-write texture, which is blitted
-    // back into the camera colour.
-    internal sealed class LiberaFxPostProcessPass : ScriptableRenderPass
+    // back into the camera colour. The camera's Distortion slot (LiberaFxRenderTargetPass) is imported and read.
+    internal sealed class LiberaFxPostProcessPass : ScriptableRenderPass, IDisposable
     {
         const string PassName = "LIBERA FX Post Process";
         readonly float[] block = new float[LiberaFxPostProcess.Parameters];
         readonly Vector4[] rows = new Vector4[5];
+        RenderTexture distortion, importedSource;
+        RTHandle imported;
 
         public LiberaFxPostProcessPass()
         {
@@ -25,9 +28,11 @@ namespace LiberaFx.Unity.Universal
 
         public float BloomDelta => block[LiberaFxPostProcess.BloomIntensity];
 
-        // Merges every effect's Screens for this camera; false when none takes part.
-        public bool Prepare(Camera camera)
+        // Merges every effect's Screens for this camera (false when none takes part) and keeps the camera's drawn
+        // Distortion slot (null when nothing drew into it).
+        public bool Prepare(Camera camera, RenderTexture distortionSlot)
         {
+            distortion = distortionSlot;
             return LiberaFxPostProcess.Merge(camera, block);
         }
 
@@ -54,10 +59,8 @@ namespace LiberaFx.Unity.Universal
                 return;
             }
             var output = UniversalRenderer.CreateRenderGraphTexture(renderGraph, descriptor, PassName, false);
-            // TODO(#112 Distortion card): import the camera's RG16F distortion buffer as a TextureHandle, read it
-            // in this pass and set distortion = true. Until then a 1x1 black texture is bound with Options.y = 0.
-            const bool distortion = false;
-            LiberaFxPostProcess.Constants(block, distortion, rows);
+            var hasDistortion = distortion != null;
+            LiberaFxPostProcess.Constants(block, hasDistortion, rows);
             using (var builder = renderGraph.AddComputePass<LiberaFxPostProcessPassData>(PassName, out var data, profilingSampler))
             {
                 data.shader = shader;
@@ -71,14 +74,35 @@ namespace LiberaFx.Unity.Universal
                 data.block2 = rows[2];
                 data.block3 = rows[3];
                 data.options = rows[4];
-                data.distortion = renderGraph.defaultResources.blackTexture;
-                data.distortionInverseSize = Vector2.one;
+                // The slot covers the whole view at its own resolution: composite pixels map to it by the view size.
+                data.distortion = hasDistortion ? renderGraph.ImportTexture(Import(distortion)) : renderGraph.defaultResources.blackTexture;
+                data.distortionInverseSize = hasDistortion ? new Vector2(1f / descriptor.width, 1f / descriptor.height) : Vector2.one;
                 builder.UseTexture(source, AccessFlags.Read);
                 builder.UseTexture(data.distortion, AccessFlags.Read);
                 builder.UseTexture(output, AccessFlags.Write);
                 builder.SetRenderFunc<LiberaFxPostProcessPassData>(Execute);
             }
             renderGraph.AddBlitPass(output, source, Vector2.one, Vector2.zero, passName: PassName + " Copy");
+            distortion = null;
+        }
+
+        // One RTHandle for the slot texture, replaced when the texture changes (resize, rebinding).
+        RTHandle Import(RenderTexture texture)
+        {
+            if (imported == null || importedSource != texture)
+            {
+                imported?.Release();
+                imported = RTHandles.Alloc(texture);
+                importedSource = texture;
+            }
+            return imported;
+        }
+
+        public void Dispose()
+        {
+            imported?.Release();
+            imported = null;
+            importedSource = null;
         }
 
         static void Execute(LiberaFxPostProcessPassData data, ComputeGraphContext context)

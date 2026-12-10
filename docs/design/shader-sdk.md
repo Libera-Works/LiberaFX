@@ -93,6 +93,7 @@
   - ソースは `RibbonVaryings RibbonVertexMain(uint vertexId)` と `float4 RibbonPixelMain(RibbonVaryings varyings)` を書く。`RibbonVaryings`（先頭に `float4 position`、続いて varyings）はバックエンドが宣言する。整数の varying は必ず flat。
   - Unreal: `.usf` に `RibbonVS` / `RibbonPS`。Unity: `.shader`（パスごとの ShaderLab Pass。`state` から Cull / ZWrite / ZTest / Blend、出力に `shaderName`）。Godot: 段ごとの GLSL（`<symbol>RibbonVertex` / `<symbol>RibbonFragment`、varyings は `layout(location=n)`）。
   - `state` を使うのは、シェーダーファイルに状態を書くエンジン（Unity）だけ。Unreal と Godot は、つなぎのコードがパイプラインの状態を作る。
+  - `blend` は `opaque` / `alpha` / `additive` / `premultiplied` / `dynamic`。`dynamic` は描画ごとにブレンドを選ぶ（レンダーターゲットのスロットのブレンドとレンダラーの上書き）。Unity ではマテリアルのプロパティ `_LiberaBlendOp`・`_LiberaSrcBlend`・`_LiberaDstBlend`・`_LiberaSrcBlendAlpha`・`_LiberaDstBlendAlpha` になる。
 
 ### 3.2 ポータブルなソース（`.lsl`）
 

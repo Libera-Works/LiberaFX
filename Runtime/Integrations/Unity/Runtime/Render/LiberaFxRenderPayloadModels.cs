@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxRenderInputPayload[] inputs;
-        // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        // The Target this renderer sits under (LiberaFxRenderTargets.cs); a sprite under a render texture draws into its slot.
         public LiberaFxRenderTargetPayload target;
         // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
         public LiberaFxBoundsPayload bounds;
@@ -104,7 +104,7 @@ namespace LiberaFx.Unity
         public string rotationConvention;
         public bool previewOnly;
         public int debugVersion;
-        // The Target a Ribbon draw sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        // The Target a Ribbon draw sits under (LiberaFxRenderTargets.cs); skipped under a render texture (R4).
         public LiberaFxRenderTargetPayload target;
         // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
         public LiberaFxBoundsPayload bounds;
@@ -217,7 +217,7 @@ namespace LiberaFx.Unity
         public LiberaFxRenderNodePayload model;
         // "builtin:metaball": the GPU Metaball Renderer's Marching Cubes settings.
         public LiberaFxGpuMetaballSettings metaball;
-        // The Target this renderer sits under (LiberaFxRenderTargets.cs); skipped when it is a render texture.
+        // The Target this renderer sits under (LiberaFxRenderTargets.cs); a sprite under a render texture draws into its slot.
         public LiberaFxRenderTargetPayload target;
         // Bounds (#133, LiberaFxDrawOrder.cs); absent: the engine's own bounds.
         public LiberaFxBoundsPayload bounds;
@@ -282,7 +282,8 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
         public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;
         public int metaballMaxGridResolution = 48;
-        // The renderer sits under a Render Texture target: the particles simulate, nothing is drawn yet.
+        // A model, metaball or Engine Material sprite under a Render Texture target: the particles simulate, nothing
+        // is drawn yet (R4). A sprite under one draws into its slot (sort.slot, LiberaFxRenderTargetSprites).
         public bool drawSkipped;
         // The renderer's draw order and bounds (#130, #133); each topology draw carries its own.
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;

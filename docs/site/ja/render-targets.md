@@ -133,8 +133,25 @@ Render Texture ターゲットの下では飛ばされます。何も描かず�
 描きますが、合成は警告を出して飛ばします。ほかのレンダラーは、Unreal と同じく Render Texture ターゲットの下では
 飛ばします。
 
-**Unity** は、まだスロットへ描けません。Render Texture ターゲットの下のレンダラーは描かずに飛ばし、
-スロット名をパッケージごとに 1 回ログに出します。[エンジンごとの違い](engine-differences.md) を参照してください。
+**Unity** は、ビルトインパイプラインと URP（URP のレンダラーに `LiberaFxPostProcessFeature` を追加します）で、
+同じスプライトをスロットへ描きます。スロットのテクスチャはカメラごとに持ちます。スプライトは不透明・半透明の
+描画のあとで `target.order` の順に、スロットのブレンド（レンダラーの上書きがあればそれ）で描き、カメラの深度
+テクスチャで深度テストします。Distortion の合成は、そのカメラの Distortion スロットを読みます。**InUse** の
+スロットは、描くものがある間は内容を残し、描くもののないフレームのあとはクリアされた状態から始めます。
+Model・Ribbon・Metaball のレンダラーと Engine Material を使うスプライトは、Unreal と同じく飛ばします。
+
+[エンジンごとの違い](engine-differences.md) を参照してください。
+
+### Unity でのスロット {#slots-in-unity}
+
+パッケージには既定のスロット一覧（`Runtime/Resources/LiberaRenderTargets.json`）が入っています。
+実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions(json)` はスロット一覧を置き換え、
+`AutoCreateDefaultSlots`（既定でオン）はすべてのスロットをランタイムが持つテクスチャに結び付けます
+（使うチャンネルが 2 つまでなら RG16F、それより多ければ RGBA16F）。`RegisterRenderTargetFormat(slot, format, scale)`
+はフォーマットと解像度の倍率を選び、`RegisterRenderTarget(slot, texture)` は毎フレーム スロットをあなたの
+テクスチャへコピーし、`UnregisterRenderTarget(slot)` はそのスロットへの描画を止めます。
+`GetSlotTexture(camera, slot)` はカメラのスロットのテクスチャを返し、`GetUnboundSlotsInUse()` はレンダラーが
+使っているのにどこにも結び付いていないスロットを並べます。
 
 ### Unreal でのスロット {#slots-in-unreal}
 

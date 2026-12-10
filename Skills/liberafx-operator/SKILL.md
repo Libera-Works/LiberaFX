@@ -441,8 +441,11 @@ and refreshes the graph context before the next shared message.
   **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
   both targets, Metaball only the Framebuffer. An unknown slot fails to
   compile. Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame`
-  (default) or `InUse` (kept while drawn into; still cleared every frame
-  until #132). A renderer may override its slot's blend with the parameter
+  (default) or `InUse` (kept while drawn into; Unreal still clears it every
+  frame until #132). Engines: Unreal and Unity (built-in; URP with the Libera
+  Fx Post Process Feature) draw CPU/GPU/Direct sprites with a Procedural or
+  default material into slots; models, ribbons, metaballs and Engine
+  Material sprites under a Render Texture are skipped. A renderer may override its slot's blend with the parameter
   `targetBlend` (`''` = the slot's, or Add/Max/Alpha/Multiply; Inspector
   "Slot blend"; ignored under the Framebuffer). A fade: InUse slot + a
   view-covering quad drawn first with Multiply and factor exp(−rate×Δt).

@@ -124,7 +124,7 @@ namespace LiberaFx.Unity
             if (topologyDraws.Length > 8)
                 throw new InvalidOperationException("Invalid GPU topology draws: at most 8 per program (" + nodeId + ").");
             // A Ribbon Draw under a Render Texture target is neither built nor drawn in Unity yet.
-            topologyDraws = topologyDraws.Where(draw => draw == null || !SkipsRenderTarget(draw.target)).ToArray();
+            topologyDraws = topologyDraws.Where(draw => draw == null || !SkipsRenderTarget(draw.target, false, "A GPU Ribbon Draw")).ToArray();
             var topologyTextures = new Texture[topologyDraws.Length];
             for (var index = 0; index < topologyDraws.Length; ++index)
             {
@@ -141,7 +141,8 @@ namespace LiberaFx.Unity
             return new LiberaFxPreparedGpuProgram
             {
                 fieldSource = fieldSource,
-                drawSkipped = SkipsRenderTarget(renderBindings[0].target),
+                drawSkipped = SkipsRenderTarget(renderBindings[0].target, !isModel && !isMetaball && spriteMaterial?.engineMaterial == null,
+                    isModel ? "A GPU Model Renderer" : isMetaball ? "A GPU Metaball Renderer" : "An Engine Material sprite"),
                 sort = LiberaFxDrawSort.Read(renderBindings[0].target, renderBindings[0].bounds, sortGroups, "GPU Renderer " + nodeId),
                 topologyDraws = topologyDraws,
                 topologyTextures = topologyTextures,

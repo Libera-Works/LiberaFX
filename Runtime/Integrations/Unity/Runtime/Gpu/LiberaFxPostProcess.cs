@@ -18,6 +18,10 @@ namespace LiberaFx.Unity
     // - Custom pipelines: call Merge and then Dispatch from their own pass.
     // - HDRP: not covered.
     // Bloom (parameter 14) is the engine's own bloom; the built-in pipeline has none, so it is ignored there.
+    //
+    // Render targets (#112, LiberaFxRenderTargetSprites): the same built-in command buffer (and URP feature) first
+    // draws the sprites under Render Texture targets into their slots; the Distortion slot (consumer
+    // builtin:distortion-composite) then feeds the composite (Options.y = 1), which runs even without Screens.
     public static class LiberaFxPostProcess
     {
         public const int Parameters = 16;
@@ -155,11 +159,18 @@ namespace LiberaFx.Unity
             return composite && compositeKernel >= 0;
         }
 
-        // The per-camera distortion buffer (RG16F screen UV offsets, docs/design/post-process.md §1.2).
-        // TODO(#112 Distortion card): return the camera's distortion render texture once Distortion draws exist;
-        // until then the composite binds a 1x1 black texture with Options.y = 0.
+        // The camera's distortion slot as its last render drew it (RG screen UV offsets, post-process.md §1.2), and the
+        // composite's inverse size for it (the slot covers the whole view at any resolution scale). False (a 1x1 black
+        // texture, Options.y = 0) when nothing drew into a slot whose consumer is the distortion composite.
         public static bool TryGetDistortion(Camera camera, out RenderTargetIdentifier texture, out Vector2 inverseSize)
         {
+            var distortion = LiberaFxRenderTargetSprites.Distortion(camera);
+            if (distortion && camera.pixelWidth > 0 && camera.pixelHeight > 0)
+            {
+                texture = new RenderTargetIdentifier(distortion);
+                inverseSize = new Vector2(1f / camera.pixelWidth, 1f / camera.pixelHeight);
+                return true;
+            }
             texture = new RenderTargetIdentifier(Texture2D.blackTexture);
             inverseSize = Vector2.one;
             return false;
@@ -202,7 +213,7 @@ namespace LiberaFx.Unity
             block[13] = 0.5f;
         }
 
-        static void EnsureBuiltinHook()
+        internal static void EnsureBuiltinHook()
         {
             if (builtinHooked)
             {
@@ -212,14 +223,18 @@ namespace LiberaFx.Unity
             Camera.onPreCull += BuiltinPreCull;
         }
 
-        // Built-in pipeline: (re)records the camera's command buffer for this frame's block.
+        // Built-in pipeline: (re)records the camera's command buffer for this frame: the render target slots, then the
+        // composite for the block and the distortion slot.
         static void BuiltinPreCull(Camera camera)
         {
             if (GraphicsSettings.currentRenderPipeline != null || !camera)
             {
                 return;
             }
-            var active = Enabled && Merge(camera, builtinBlock) && TryGetComposite(out _, out _);
+            var screens = Enabled && Merge(camera, builtinBlock);
+            var slots = LiberaFxRenderTargetSprites.Prepare(camera);
+            var composite = Enabled && (screens || slots?.Distortion != null) && TryGetComposite(out _, out _);
+            var active = composite || slots != null;
             if (!builtinCommands.TryGetValue(camera, out var commands))
             {
                 if (!active)
@@ -232,7 +247,14 @@ namespace LiberaFx.Unity
                 builtinCommands.Add(camera, commands);
             }
             commands.Clear();
-            if (active)
+            if (slots != null)
+            {
+                // Depth-tested slots read the camera depth texture (requested here, rendered from this frame on).
+                if (slots.NeedsDepth) camera.depthTextureMode |= DepthTextureMode.Depth;
+                LiberaFxRenderTargetSprites.Record(commands, slots, (camera.depthTextureMode & DepthTextureMode.Depth) != 0);
+                commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            }
+            if (composite)
             {
                 RecordBuiltin(commands, camera);
             }

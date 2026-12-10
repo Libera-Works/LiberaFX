@@ -112,18 +112,21 @@ namespace LiberaFx.Unity
             var renderConfiguration = ParseRender(renderBytes);
             // Draw order (#130): each Sort Group's Global Order, read by every renderer entry's target.group.
             var sortGroups = LiberaFxDrawSort.ReadGroups(renderConfiguration.sortGroups);
-            // Renderers under a Render Texture target are not drawn in Unity yet (SkipsRenderTarget).
+            // Sprites under a Render Texture target draw into their slot; other renderers there are skipped (SkipsRenderTarget).
             var skippedRenderers = new HashSet<string>(StringComparer.Ordinal);
-            bool Drawn(LiberaFxRenderTargetPayload target, string nodeId)
+            bool Drawn(LiberaFxRenderTargetPayload target, string nodeId, bool sprite, string renderer)
             {
-                if (!SkipsRenderTarget(target)) return true;
+                if (!SkipsRenderTarget(target, sprite, renderer)) return true;
                 skippedRenderers.Add(nodeId);
                 return false;
             }
             renderConfiguration.cpuParticles = renderConfiguration.cpuParticles
-                .Where(particle => Drawn(particle.target, CanonicalGuid(particle.nodeId))).ToArray();
+                .Where(particle => Drawn(particle.target, CanonicalGuid(particle.nodeId),
+                    particle.kind != "model" && particle.kind != "metaball" && particle.material != LiberaFxPreparedSpriteMaterial.Engine,
+                    particle.kind == "model" ? "A Model Renderer" : particle.kind == "metaball" ? "A Metaball Renderer" : "An Engine Material sprite"))
+                .ToArray();
             renderConfiguration.nodes = renderConfiguration.nodes
-                .Where(node => node.kind != "ribbon" || Drawn(node.target, node.nodeId)).ToArray();
+                .Where(node => node.kind != "ribbon" || Drawn(node.target, node.nodeId, false, "A Ribbon Draw")).ToArray();
             var renderNodes = renderConfiguration.nodes;
             var cpuParticles = ResolveCpuParticles(renderConfiguration.cpuParticles, renderNodes);
             for (var index = 0; index < cpuParticles.Length; ++index)

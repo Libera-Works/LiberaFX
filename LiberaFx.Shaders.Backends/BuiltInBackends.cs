@@ -74,8 +74,18 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append($"Shader \"{name}\"\n{{\n");
         // An alpha pass blends SrcAlpha onto [_LiberaDstBlend]: OneMinusSrcAlpha (10) by default, One (1) for additive.
-        if (module.Passes.Any(pass => (pass.State ?? new ShaderRasterState()).Blend == "alpha"))
-            text.Append("    Properties\n    {\n        [HideInInspector] _LiberaDstBlend (\"Destination blend\", Float) = 10\n    }\n");
+        // A dynamic pass blends by properties the glue sets per draw (BlendOp, colour and alpha factors; One One Add by default).
+        var blends = module.Passes.Select(pass => (pass.State ?? new ShaderRasterState()).Blend).ToHashSet();
+        if (blends.Contains("alpha") || blends.Contains("dynamic"))
+        {
+            text.Append("    Properties\n    {\n");
+            if (blends.Contains("dynamic"))
+                text.Append("        [HideInInspector] _LiberaBlendOp (\"Blend operation\", Float) = 0\n")
+                    .Append("        [HideInInspector] _LiberaSrcBlend (\"Source blend\", Float) = 1\n")
+                    .Append("        [HideInInspector] _LiberaSrcBlendAlpha (\"Source alpha blend\", Float) = 1\n")
+                    .Append("        [HideInInspector] _LiberaDstBlendAlpha (\"Destination alpha blend\", Float) = 1\n");
+            text.Append($"        [HideInInspector] _LiberaDstBlend (\"Destination blend\", Float) = {(blends.Contains("alpha") ? 10 : 1)}\n    }}\n");
+        }
         text.Append("    SubShader\n    {\n");
         IReadOnlyList<ShaderBinding> bindings = [];
         foreach (var pass in module.Passes)
@@ -90,6 +100,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
                 "alpha" => "Blend SrcAlpha [_LiberaDstBlend]",
                 "additive" => "Blend SrcAlpha One",
                 "premultiplied" => "Blend One OneMinusSrcAlpha",
+                "dynamic" => "BlendOp [_LiberaBlendOp]\n            Blend [_LiberaSrcBlend] [_LiberaDstBlend], [_LiberaSrcBlendAlpha] [_LiberaDstBlendAlpha]",
                 _ => null
             };
             if (blend is not null) text.Append("            ").Append(blend).Append('\n');

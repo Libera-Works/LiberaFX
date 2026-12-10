@@ -248,8 +248,15 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Distortion slot texture then feeds `AddLiberaPostProcessPass` (resolution scale aware). Models, Ribbons,
   Metaballs and Engine Material sprites under a Render Texture target are skipped with one log line (R4). Test:
   `Libera.Runtime.RenderTargets` (`-LiberaRenderTargetFixtures`).
-- [ ] R3 Godot and Unity: the same.
-  - [x] Godot (#131): `RenderTargetSprite` gains a godot output (`src/Gpu/Shaders/LiberaRenderTargetSprite.h`; the
+- [x] R3 Unity (#131): built-in (camera command buffer at `BeforeImageEffects`, `_CameraDepthTexture`) and URP 17
+  (`LiberaFxRenderTargetPass`, an unsafe Render Graph pass after the transparents; the composite pass imports the
+  Distortion slot). `LiberaFxRenderTargetSlots` mirrors the Unreal registration API and ships
+  `Runtime/Resources/LiberaRenderTargets.json`; slot textures are per camera. `RenderTargetSprite` gains a unity
+  output (blend state `dynamic`: the slot or override blend is set on each draw's material) and reads the procedural
+  sprite pixel interpreter. CPU / Direct sprites reuse their uploaded instance buffers; GPU sprites dispatch their
+  per-camera instances when the slot pass is prepared. InUse keeps a camera's slot texture while drawn. Test:
+  `LiberaRenderTargetVerification.Run`.
+- [x] R3 Godot (#131): `RenderTargetSprite` gains a godot output (`src/Gpu/Shaders/LiberaRenderTargetSprite.h`; the
     pixel interpreter is now `Procedural/PixelInterpreter.lsl`, shared through the new per-backend `imports`).
     The GDExtension embeds `RenderTargets.json` (a copy, checked by `--render-targets`); `LiberaRenderTargets`
     (static methods) binds slots (auto default slots, format + resolution scale, or a game RenderingDevice texture).

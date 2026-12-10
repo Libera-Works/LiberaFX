@@ -61,7 +61,9 @@
         { "name": "index", "type": "uint" },
         { "name": "valid", "type": "uint" }
       ],
-      "state": { "blend": "additive", "cull": "off", "depthWrite": false, "depthTest": "always" }
+      // The blend is the slot's (or the renderer's override): Unreal sets it in its pipeline state, Unity through
+      // the dynamic blend properties.
+      "state": { "blend": "dynamic", "cull": "off", "depthWrite": false, "depthTest": "always" }
     }
   ],
   "profiles": {
@@ -77,11 +79,21 @@
           "constants": { "OperationCount": "pc.ProgramInfo.x", "OutputRegister": "pc.ProgramInfo.y", "LocalTime": "pc.Options.x" },
           "before": "snippets/godot-before.glsl",
           "after": "snippets/godot-shade.glsl"
+        },
+        // Unity declares the resources in its snippet: the pixel interpreter (LiberaPixelProgram.hlsl) owns
+        // _Texture0-3, the program is its _Operations buffer, the scene depth is the camera depth texture and the
+        // uint4 constants are uploaded as float4.
+        "unity": {
+          "declareResources": false,
+          "before": "snippets/unity-shade.hlsl",
+          "constants": { "Info": "((uint4)_Info)", "ProgramInfo": "((uint4)_ProgramInfo)" },
+          "samples": { "SceneDepth": "_CameraDepthTexture.SampleLevel(sampler_point_clamp,{0},{1})" }
         }
       },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaRenderTargetSprite.usf" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "renderTargetSprite" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "renderTargetSprite" },
+        "unity": { "path": "Runtime/Resources/LiberaRenderTargetSprite.shader", "shaderName": "Hidden/LiberaFx/RenderTargetSprite" }
       }
     }
   }

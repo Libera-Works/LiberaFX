@@ -17,9 +17,8 @@ namespace LiberaFx.Unity.Universal
         public Vector4 block2;
         public Vector4 block3;
         public Vector4 options;
-        // TODO(#112 Distortion card): becomes the camera's RG16F distortion buffer (a TextureHandle read by the
-        // pass) and its inverse texel size; until then a 1x1 black texture is bound and options.y is 0.
-        // A render graph texture: ComputeGraphContext binds only TextureHandles (URP 17.3, #136).
+        // The camera's Distortion slot (imported) and the inverse view size that maps composite pixels onto it; without
+        // one a 1x1 black texture is bound and options.y is 0. A render graph texture: ComputeGraphContext binds only TextureHandles (URP 17.3, #136).
         public TextureHandle distortion;
         public Vector2 distortionInverseSize;
     }

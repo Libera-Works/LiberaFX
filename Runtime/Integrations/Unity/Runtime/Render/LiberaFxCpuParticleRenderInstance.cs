@@ -26,6 +26,8 @@ namespace LiberaFx.Unity
         private LiberaFxRenderSubmission submission;
         private LiberaFxDrawPropertyState propertyState;
         private LiberaFxSpriteMaterialInstance spriteMaterial;
+        // A sprite under a Render Texture target draws into its slot instead of the scene (LiberaFxRenderTargetSprites).
+        private LiberaFxRenderTargetSprites slotDraw;
         private Mesh quad;
         private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, operationsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
@@ -98,6 +100,8 @@ namespace LiberaFx.Unity
                 instance.submission.sort = definition.sort;
                 instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
+                if (!string.IsNullOrEmpty(definition.sort.slot))
+                    instance.slotDraw = new LiberaFxRenderTargetSprites(definition.sort, parent, instance.spriteMaterial.procedural, false);
                 return instance;
             }
             catch
@@ -145,6 +149,7 @@ namespace LiberaFx.Unity
             if (count == 0 || parts == 0)
             {
                 submission.enabled = false;
+                if (slotDraw != null) slotDraw.active = false;
                 return;
             }
             var material = spriteMaterial.material;
@@ -308,7 +313,26 @@ namespace LiberaFx.Unity
             submission.layer = parent.gameObject.layer;
             submission.effectToWorld = effectToWorld;
             submission.SetProceduralInstances(instanceCount, bounds);
-            submission.enabled = true;
+            submission.enabled = slotDraw == null;
+            if (slotDraw != null)
+            {
+                // The same instance buffers, drawn into the slot; instances are part-major (particle = instance % total).
+                slotDraw.SetBuffers(instanceBuffer, customBuffer);
+                slotDraw.properties.SetBuffer(MaterialValuesId, materialBuffer);
+                slotDraw.instanceCount = instanceCount;
+                slotDraw.particlesPerPart = total;
+                slotDraw.particleValues = procedural;
+                if (procedural)
+                {
+                    slotDraw.material.SetInt("_ParticleExtraCount", extraCount);
+                    if (extraCount > 0)
+                    {
+                        slotDraw.material.SetTexture("_ParticleExtraValues", extraTexture);
+                        slotDraw.material.SetInt("_ParticleExtraWidth", extraTexture.width);
+                    }
+                }
+                slotDraw.active = true;
+            }
             statistics?.GeometryUpload(instanceCount * 4);
         }
 
@@ -371,6 +395,8 @@ namespace LiberaFx.Unity
         {
             if (disposed) return;
             disposed = true;
+            slotDraw?.Dispose();
+            slotDraw = null;
             modelRenderer?.Dispose();
             modelRenderer = null;
             metaballRenderer?.Dispose();

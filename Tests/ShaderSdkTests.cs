@@ -342,6 +342,9 @@ ParticleMaterialValues MakeParticle()
                     {
                         variants.Add(($"raster-{pass.Name}-vs", body, pass.Name + "VS", "vs_6_0"));
                         variants.Add(($"raster-{pass.Name}-ps", body, pass.Name + "PS", "ps_6_0"));
+                        // Unity's render target sprites: the GPU particle keyword variant too.
+                        if (shader.Backend.Id == "unity" && body.Contains("LIBERA_GPU_SPRITE", StringComparison.Ordinal))
+                            variants.Add(($"raster-{pass.Name}-ps-gpu", "#define LIBERA_GPU_SPRITE 1\n" + body, pass.Name + "PS", "ps_6_0"));
                     }
                 }
                 else if (shader.Module.Id == "world-field")
@@ -404,6 +407,10 @@ ParticleMaterialValues MakeParticle()
                     File.WriteAllText(path, source);
                     var start = new ProcessStartInfo(dxc) { RedirectStandardError = true, RedirectStandardOutput = true };
                     foreach (var argument in new[] { "-nologo", "-HV", version, "-T", profile, "-E", entry, "-Fo", path + ".cso", path }) start.ArgumentList.Add(argument);
+                    // Unity outputs may include the package's hand-written headers (particle custom data, pixel interpreter).
+                    if (shader.Backend.Id == "unity")
+                        foreach (var argument in new[] { "-I", Path.Combine(RepositoryRoot(), "Runtime", "Integrations", "Unity", "Runtime", "Resources") })
+                            start.ArgumentList.Add(argument);
                     using var process = Process.Start(start)!;
                     var errors = process.StandardError.ReadToEnd() + process.StandardOutput.ReadToEnd();
                     process.WaitForExit();

@@ -146,6 +146,14 @@ system: 0-3 the Render Graph colour, 4-19 the cell rects, blend, frame
 position/count, phase, age, normalized age, lifetime and random.
 Model renderers send the Render Graph colour as per-instance custom data
 (_LiberaCustomData); GPU model shaders include LiberaGpuModel.hlsl.
+Render targets: sprites (CPU, GPU, Direct) with a Procedural or default material
+under a Render Texture target draw into their slot's per-camera texture, not the
+scene (Resources/LiberaRenderTargetSprite.shader; built-in pipeline, or URP with
+LiberaFxPostProcessFeature on the renderer). Slots come from
+Resources/LiberaRenderTargets.json; LiberaFxRenderTargetSlots registers formats,
+game textures and slot lists. The Distortion slot feeds the post-process
+composite. Models, ribbons, metaballs and Engine Material sprites under a
+Render Texture target are skipped with one warning.
 The adapter assigns sharedMaterial and a cached MaterialPropertyBlock, never .material.
 Model meshes/materials are borrowed serialized Unity assets, not destroyed.
 Owned quad meshes are destroyed on disable; native instances are released on

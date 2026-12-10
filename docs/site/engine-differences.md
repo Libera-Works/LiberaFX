@@ -22,7 +22,7 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
-| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✗ |
+| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
@@ -67,17 +67,15 @@ checked in all three engines.
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
-* **Render targets:** Unreal draws CPU, GPU and Direct sprites with a
-  Procedural or default material into their slot and runs the Distortion
-  composite. Under a Render Texture target, Unreal skips Model, Ribbon and
+* **Render targets:** Unreal and Unity (built-in pipeline and URP with
+  `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
+  Procedural or default material into their slot and run the Distortion
+  composite. Under a Render Texture target, they skip Model, Ribbon and
   Metaball renderers and Engine Material sprites (nothing drawn, logged once).
-  Godot does the same, keeps **InUse** slots between frames and orders the
-  draws of a slot by their order; its Distortion composite needs Forward+ (on
-  Mobile the slots are drawn but the composite is skipped). Unity does not draw
-  into slots yet: it skips every renderer under a
-  Render Texture target (its particles still simulate), and the log says once
-  per package that the slot is not supported yet. Framebuffer renderers draw
-  as usual everywhere.
+  Godot does the same; its Distortion composite needs Forward+ (on Mobile the
+  slots are drawn but the composite is skipped). Godot and Unity keep **InUse**
+  slots while something draws into them; Unreal still clears every slot each
+  frame. Framebuffer renderers draw as usual everywhere.
 * **Draw order:** Global Order becomes Unreal's translucency sort priority,
   Godot's materials' `render_priority` and Unity's render queue (3000 + Global
   Order); in Godot and Unity a non-zero Global Order draws with a copy of the
