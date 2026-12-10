@@ -129,6 +129,23 @@ budget is Core's GpuVertexBudget (LbMetaballMesher.h); triangles past it are
 dropped. Test: LiberaMetaballVerification.Run (LIBERAFX_METABALL_FIXTURE_DIR
 from the Tests --metaball-fixture command).
 
+Post Process Screens (#112, docs/design/post-process.md): per rendering
+camera, LiberaFxPostProcess collects every playing effect's Screen entries
+(libera_spawnable_host_post_process_entries with the unscaled camera transform
+in host convention, vertical FOV and aspect), merges them once
+(libera_post_process_merge) and applies the block with the shared composite
+(Resources/LiberaPostProcess.compute, kernel Composite, Options.x = 1) on the
+scene colour before tone mapping. Built-in pipeline: a camera command buffer at
+CameraEvent.BeforeImageEffects, added automatically. URP 17+: add
+LiberaFxPostProcessFeature (assembly LiberaFx.Unity.Universal, compiled only
+when URP is installed) to the renderer; it runs a Render Graph compute pass at
+BeforeRenderingPostProcessing and adds parameter 14 to the volume stack's
+Bloom intensity for that camera. HDRP and orthographic cameras are not
+covered. Distortion binds a 1x1 black texture (Options.y = 0) until the
+Distortion card exists. Test: LiberaPostProcessVerification.Run (built-in;
+LIBERAFX_POST_PROCESS_FIXTURE_DIR from the Tests --post-process-fixtures
+command).
+
 Constraint System (#108 stage 1, docs/design/constraints.md): a program whose
 metadata has a "constraints" section (Chain or Grid links by spawn id, Pin by
 InvMass 0) runs the shader SDK kernels Resources/LiberaGpuConstraint.compute
