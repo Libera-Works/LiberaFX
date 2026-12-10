@@ -118,6 +118,7 @@ public partial class MainViewModel
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectDependencyIssue", name, issue));
         var unknown = UnknownNodes.Find(project.Graph).Count();
         if (unknown > 0) Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectUnknownNodes", name, unknown));
+        LogMissingAssets(project.Graph, name);
         var document = new GraphDocumentViewModel(workspace)
         {
             Id = Guid.NewGuid().ToString("N"),

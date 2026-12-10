@@ -52,6 +52,7 @@ public sealed class McpHost
             .WithTools<GraphLayoutMcpTools>()
             .WithTools<DrawOrderMcpTools>()
             .WithTools<AssetMcpTools>()
+            .WithTools<MissingAssetMcpTools>()
             .WithTools<GpuParticleMcpTools>()
             .WithTools<DocumentationMcpTools>()
             .WithTools<GraphDebugTools>();

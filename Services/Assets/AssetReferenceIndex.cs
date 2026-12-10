@@ -186,7 +186,7 @@ public sealed class AssetReferenceIndex
 
     private static bool LooksLikeReference(string id) =>
         id != "particleMaterialBindings" &&
-        new[] { "asset", "texture", "material", "model", "flowmap" }.Any(token => id.Contains(token, StringComparison.OrdinalIgnoreCase));
+        new[] { "asset", "texture", "material", "model", "flowmap", "mesh" }.Any(token => id.Contains(token, StringComparison.OrdinalIgnoreCase));
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

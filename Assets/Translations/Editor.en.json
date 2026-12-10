@@ -440,5 +440,14 @@
   "Editor.UnknownNode.Help": "This node's definition is missing (for example a custom node that is not installed). Its settings and wiring are kept and saved unchanged. Install the definition or use Replace Node; the effect cannot be exported while it contains unknown nodes.",
   "Editor.UnknownNode.ReplaceHistory": "Replace unknown node",
   "Editor.ExportArchive": "Export _Archive...",
-  "Editor.ExportArchiveHelp": "Gather the project, its group assets and custom node definitions into one empty folder, with a list of what it depends on."
+  "Editor.ExportArchiveHelp": "Gather the project, its group assets and custom node definitions into one empty folder, with a list of what it depends on.",
+  "Editor.MissingAsset.Label": "Missing asset: {0}",
+  "Editor.MissingAsset.Problem": "Missing asset ({0}). The reference is kept; reassign it in the Inspector.",
+  "Editor.MissingAsset.Contains": "Its graph uses {0} missing asset reference(s). First: {1}",
+  "Editor.MissingAsset.Reassign": "Reassign...",
+  "Editor.MissingAsset.ReassignAll": "Reassign all uses...",
+  "Editor.MissingAsset.ReassignHint": "Pick another asset for this parameter only.",
+  "Editor.MissingAsset.ReassignAllHint": "Pick another asset for every use of this path in the effect, child graphs and Spawnable Groups included (one undo step).",
+  "Editor.MissingAsset.ReassignHistory": "Reassign asset",
+  "Editor.MissingAsset.Reassigned": "Reassigned {0} to {1} ({2} value(s))."
 }

@@ -178,5 +178,8 @@
   "Messages.ExportArchiveTitle": "Choose an empty folder for the archive",
   "Messages.ArchiveExported": "Archive written to {0}: {1} file(s); {2} item(s) could not be collected (see the log).",
   "Messages.ArchiveNotCollected": "Not in the archive: {0}",
-  "Messages.ArchiveExportFailed": "Could not write the archive: {0}"
+  "Messages.ArchiveExportFailed": "Could not write the archive: {0}",
+  "Messages.ProjectMissingAsset": "{0}: missing asset {1}",
+  "Messages.BinaryExportedMissingAssets": "Exported {0}. {1} asset reference(s) are missing and were written as they are (the engine uses its fallback until you reassign them): {2}",
+  "Messages.ExportFailedMissingAssets": "Could not export VFX: {0} Missing asset reference(s) ({1}): {2}"
 }

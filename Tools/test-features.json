@@ -2761,6 +2761,13 @@
         "Services/Assets/EnginePackageExport.cs",
         "Services/Assets/EngineResourceBindings.cs",
         "Services/Assets/LocalResourceCatalog.cs",
+        "Services/Assets/MissingAssets.cs",
+        "Services/Mcp/MissingAssetMcpTools.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.MissingAssets.cs",
+        "ViewModels/Graph/NodeParameterEditorViewModel.MissingAssets.cs",
+        "ViewModels/Main/MainViewModel.MissingAssets.cs",
+        "Tests/MissingAssetTests.cs",
+        "docs/design/missing-assets.md",
         "Services/Assets/ResourceAssignment.cs",
         "Services/Assets/ResourceIdentity*.cs",
         "Services/Assets/VisibleAssetThumbnails.cs",
@@ -2797,7 +2804,7 @@
       ],
       "dependsOn": ["graph-model", "spawnable-package"],
       "tests": {
-        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render"],
+        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render", "--missing-assets"],
         "unreal": [
           "Libera.Editor.Resources.Identity",
           "Libera.Editor.Resources.SourceProjectPath",
@@ -2812,7 +2819,7 @@
         ]
       },
       "smoke": {
-        "dotnet": ["--engine-resources", "--resource-identity"],
+        "dotnet": ["--engine-resources", "--resource-identity", "--missing-assets"],
         "unreal": ["Libera.Editor.Resources.Identity"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch"]
       }

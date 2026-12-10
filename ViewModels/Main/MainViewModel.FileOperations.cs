@@ -126,9 +126,10 @@ public sealed partial class MainViewModel
         }
 
         IStorageFile? file = null;
+        GraphSnapshot? exported = null;
         try
         {
-            var snapshot = document.Workspace.CreateSnapshot();
+            var snapshot = exported = document.Workspace.CreateSnapshot();
             if (TryGetTopologyExportWarning(snapshot, out var warningKey, out var warningArgs))
             {
                 SetFileStatus(warningKey, warningArgs);
@@ -170,12 +171,12 @@ public sealed partial class MainViewModel
                 await WriteLocalFileAtomicallyAsync(target, package.Bytes);
                 written.Add(package.FileName);
             }
-            SetFileStatus("Messages.BinaryExported", string.Join(", ", written));
+            SetExportedStatus(snapshot, written);
         }
         catch (Exception ex) when (IsFileOperationException(ex) ||
                                    ex is InvalidDataException or InvalidOperationException or ArgumentException)
         {
-            SetFileStatus("Messages.ExportFailed", ex.Message);
+            SetExportFailedStatus(exported, ex.Message);
         }
         catch (OperationCanceledException) { }
         finally { file?.Dispose(); }

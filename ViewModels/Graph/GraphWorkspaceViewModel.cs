@@ -544,6 +544,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
+        // #117: nodes that use a missing asset, and owners whose graphs hold such nodes.
+        foreach (var (nodeId, message) in MissingAssetProblems(snapshot))
+        {
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
+        }
 
         var byTarget = problems.ToLookup(problem => problem.Node);
         foreach (var node in Nodes.Where(n => GpuParticleEditorService.IsGpu(n.Definition.Kind)))

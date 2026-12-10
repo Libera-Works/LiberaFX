@@ -385,6 +385,7 @@ public partial class MainViewModel : ViewModelBase
         ExportVfxCommand?.NotifyCanExecuteChanged();
         ExportArchiveCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
+        _ = CheckAssetPresenceAsync();
     }
 
     public void RequestForcePreviewRefresh()

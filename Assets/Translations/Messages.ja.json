@@ -178,5 +178,8 @@
   "Messages.ExportArchiveTitle": "アーカイブ用の空のフォルダーを選んでください",
   "Messages.ArchiveExported": "{0} にアーカイブを書き出しました：ファイル {1} 個。集められなかったもの {2} 件（ログを見てください）。",
   "Messages.ArchiveNotCollected": "アーカイブに入っていないもの：{0}",
-  "Messages.ArchiveExportFailed": "アーカイブを書き出せませんでした：{0}"
+  "Messages.ArchiveExportFailed": "アーカイブを書き出せませんでした：{0}",
+  "Messages.ProjectMissingAsset": "{0}：見つからないアセット {1}",
+  "Messages.BinaryExportedMissingAssets": "{0} を書き出しました。見つからないアセットの参照が {1} 個あり、そのまま書き出しました（割り当て直すまで、エンジンは代わりの表示を使います）：{2}",
+  "Messages.ExportFailedMissingAssets": "VFX を書き出せませんでした：{0} 見つからないアセットの参照（{1} 個）：{2}"
 }

@@ -21,6 +21,7 @@ public sealed partial class NodeParameterEditorViewModel
         if (_assetBrowser is null || _exposed is not null) return;
         _assetBrowser.EnginesChanged += OnEnginesChanged;
         _graph.History.StateChanged += OnEnginesChanged;
+        EngineAssetPresence.Shared.Changed += OnAssetPresenceChanged;
         _engineAssetsAttached = true;
         RefreshEngineAssets();
     }
@@ -30,6 +31,7 @@ public sealed partial class NodeParameterEditorViewModel
         if (!_engineAssetsAttached || _assetBrowser is null) return;
         _assetBrowser.EnginesChanged -= OnEnginesChanged;
         _graph.History.StateChanged -= OnEnginesChanged;
+        EngineAssetPresence.Shared.Changed -= OnAssetPresenceChanged;
         _engineAssetsAttached = false;
     }
 
@@ -40,6 +42,7 @@ public sealed partial class NodeParameterEditorViewModel
 
     private void RefreshEngineAssets()
     {
+        NotifyMissingAsset();
         if (!_engineAssetsAttached || _assetBrowser is null) return;
         var target = IsResourceParameter ? ResourceAssignment.TargetForParameter(_node, Id) : null;
         var location = target is null ? null : ResourceAssignment.Location(target);

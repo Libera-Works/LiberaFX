@@ -153,6 +153,13 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetColumnSpan(engineAssets, 2);
         Grid.SetRow(engineAssets, 3);
         row.Children.Add(engineAssets);
+        // #117: a missing asset keeps its path; Reassign (this place) or Reassign All (every use of the path).
+        var missingAsset = CreateMissingAssetRow(parameter);
+        row.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        Grid.SetColumn(missingAsset, 1);
+        Grid.SetColumnSpan(missingAsset, 2);
+        Grid.SetRow(missingAsset, 4);
+        row.Children.Add(missingAsset);
         row.ColumnDefinitions[0].Bind(ColumnDefinition.WidthProperty, this.GetObservable(LabelColumnWidthProperty));
         Grid.SetColumn(editor, 1);
         Grid.SetColumn(actions, 2);
@@ -162,6 +169,34 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetRow(missing, 2);
         Content = row;
         RefreshLocalizedLabels(editorKind);
+    }
+
+    private static Control CreateMissingAssetRow(NodeParameterEditorViewModel parameter)
+    {
+        var text = new TextBlock
+        {
+            Name = "MissingAssetText", Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        text.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.MissingAssetText)));
+        Button Action(string name, string key, string hint, Action click)
+        {
+            var button = new Button { Name = name, Padding = new Thickness(6, 1), FontSize = 11 };
+            button.Content = LocalizationService.Shared.Get(key);
+            button.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
+            button.Bind(ToolTip.TipProperty, new Binding(hint));
+            button.Bind(AutomationProperties.NameProperty, new Binding(hint));
+            button.Click += (_, _) => click();
+            return button;
+        }
+        var reassign = Action("ReassignMissingAssetButton", "Editor.MissingAsset.Reassign",
+            nameof(parameter.ReassignHint), parameter.ReassignMissingAsset);
+        var reassignAll = Action("ReassignAllMissingAssetButton", "Editor.MissingAsset.ReassignAll",
+            nameof(parameter.ReassignAllHint), parameter.ReassignAllMissingAsset);
+        var panel = new WrapPanel { Name = "MissingAssetRow", Children = { text, reassign, reassignAll } };
+        reassign.Margin = reassignAll.Margin = new Thickness(6, 2, 0, 2);
+        panel.Bind(IsVisibleProperty, new Binding(nameof(parameter.IsMissingAsset)));
+        return panel;
     }
 
     private static Control CreateEngineAssetRow(EngineAssetRow? item)

@@ -59,6 +59,7 @@ http://127.0.0.1:8765/mcp
 | GPU パーティクル | `gpu_describe`、`gpu_create_particle`、`gpu_read_program`、`gpu_apply_plan`、`gpu_compile`、`gpu_export_source`、`gpu_export_bundle`、`gpu_open_workspace`、`gpu_runtime_status` | GPU カーネルを編集・検証します。コンパイルしても GPU 上では何も実行しません。 |
 | コンパイルと最適化 | `libera_graph_compile`、`libera_graph_compile_spawnable`、`libera_graph_analyze_optimization` | グラフを変えずに検証し、書き出しサイズを比べます。 |
 | エンジンのアセットと描画 | `libera_assets_search`、`libera_asset_folders`、`libera_asset_details`、`libera_asset_thumbnail`、`libera_asset_metadata_search`、`libera_asset_metadata_set`、`libera_render_create_model`、`libera_render_create_sprite`、`libera_render_assign_asset`、`libera_render_status`、`libera_target_engines` | アセットの参照に対応したエンジンの接続が必要です。メタデータは LIBERA FX 側に保存され、エンジンのアセットは変更しません。アセットはエフェクトの対象エンジンごとに記録されます（[エンジンごとのリソース](production-workflow.md#engine-resources)）。 |
+| 見つからないアセット | `libera_missing_assets`、`libera_missing_assets_reassign` | エフェクトが見つけられないアセットの参照（消えたローカルファイル、接続中のエンジンにないエンジンのパス。`check: true` で今エンジンに問い合わせます）を、使っている場所と一緒に一覧にします。1 か所だけ、またはそのパスのすべての使用箇所を、元に戻す 1 回分の編集で割り当て直します。[「見つからないアセット」と出る](troubleshooting.md#missing-asset) を参照してください。 |
 | プレビュー | `libera_preview_clients`、`libera_preview_reconnect`、`libera_preview_playback`、`libera_preview_telemetry`、`libera_preview_watch_values`、`libera_preview_profile_control` | 共有のタイムラインを操作し、接続中のエンジンが報告する値を読みます。 |
 | ドキュメント | `libera_docs_list`、`libera_docs_search`、`libera_docs_read` | 上の節を参照してください。 |
 

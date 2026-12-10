@@ -440,5 +440,14 @@
   "Editor.UnknownNode.Help": "このノードの定義が見つかりません（独自ノードが入っていないなど）。設定と配線はそのまま残り、保存しても失われません。定義を入れるか「ノードの差し替え」を使ってください。不明なノードが残っている間はエフェクトを書き出せません。",
   "Editor.UnknownNode.ReplaceHistory": "不明なノードの差し替え",
   "Editor.ExportArchive": "アーカイブに書き出す(_A)...",
-  "Editor.ExportArchiveHelp": "プロジェクトと、使っているグループ資産・独自ノードの定義を、依存物の一覧と一緒に空のフォルダーへまとめます。"
+  "Editor.ExportArchiveHelp": "プロジェクトと、使っているグループ資産・独自ノードの定義を、依存物の一覧と一緒に空のフォルダーへまとめます。",
+  "Editor.MissingAsset.Label": "見つからないアセット：{0}",
+  "Editor.MissingAsset.Problem": "見つからないアセットがあります（{0}）。参照はそのまま残っています。インスペクターで割り当て直してください。",
+  "Editor.MissingAsset.Contains": "中のグラフに、見つからないアセットの参照が {0} 個あります。最初の参照：{1}",
+  "Editor.MissingAsset.Reassign": "割り当て直す...",
+  "Editor.MissingAsset.ReassignAll": "すべての使用箇所を割り当て直す...",
+  "Editor.MissingAsset.ReassignHint": "このパラメーターだけ、別のアセットを選び直します。",
+  "Editor.MissingAsset.ReassignAllHint": "エフェクト全体（子グラフと Spawnable Group を含む）で、このパスを使っている箇所をすべて別のアセットに置き換えます（元に戻すは 1 回）。",
+  "Editor.MissingAsset.ReassignHistory": "アセットを割り当て直す",
+  "Editor.MissingAsset.Reassigned": "{0} を {1} に割り当て直しました（{2} 個の値）。"
 }

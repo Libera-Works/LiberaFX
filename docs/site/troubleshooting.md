@@ -98,6 +98,33 @@ project, or replace the node with an installed type. Replacing keeps the
 node's name, position and the parameters that match; wires follow ports with
 the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
+<span id="missing-asset"></span>
+
+## An asset shows "Missing asset"
+
+An engine asset, texture or mesh that the effect uses cannot be found: a local
+file that is gone, or an engine path that the connected engine says it does not
+have (for example after the asset was renamed or the project moved to another
+game). The project still opens and the reference stays exactly as authored, so
+saving loses nothing; you can fix it later.
+
+- The Inspector shows **Missing asset: <path>** under the parameter, and the
+  **Problems** window lists the node (and the group or Spawnable Group that
+  holds it).
+- **Reassign...** picks another asset for that parameter only.
+  **Reassign all uses...** picks once and replaces the path everywhere in the
+  effect, child graphs and Spawnable Groups included. Each is one undo step.
+  The assets recorded per engine follow when they recorded the old path
+  (Unreal, Godot); Unity's own reference is replaced when you pick in Unity.
+- An engine path is only checked while that engine is connected; until then it
+  is not reported. Local files are checked on disk.
+- **Export VFX** still writes the package and names the missing assets: the
+  engine uses its fallback until they are reassigned. Export stops only where a
+  package cannot hold the reference at all, and then also lists the missing
+  assets.
+- MCP: `libera_missing_assets` lists them with every use,
+  `libera_missing_assets_reassign` reassigns one place or every use.
+
 ## Report a problem
 
 Include the build number, engine version, reproduction steps, expected result and

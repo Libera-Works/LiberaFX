@@ -226,6 +226,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   kept and saved unchanged, but export fails until none are left. Replace one
   with `libera_graph_replace_unknown_node` (ports matched by id or name; the
   wires that find no port are returned), or install the definition.
+- Missing assets (a local file that is gone, an engine path a connected engine
+  does not have) keep their reference unchanged through open and save, show
+  "Missing asset: <path>" in the Inspector and Problems, and export still
+  writes them (the engine uses its fallback). `libera_missing_assets` lists
+  them with every use (`show: "all"` for unverified/present too, `check: true`
+  asks the connected engines now); `libera_missing_assets_reassign` replaces
+  the path everywhere (child graphs, Spawnable Groups, group overrides) or on
+  one node (`nodeId`, `scope`, `parameterId`), one undoable edit. Engine
+  records that stored the old path (Unreal, Godot) follow; Unity's own
+  reference changes only when the slot is picked in Unity.
 - Every save records dependencies (custom nodes, groups, engine assets, tool and
   format versions); opening logs what is missing. File → Export Archive
   gathers project + groups + custom node definitions into one empty folder.

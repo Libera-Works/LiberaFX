@@ -58,6 +58,8 @@ public sealed class AssetBrowserCoordinator : IDisposable
         ViewModel = new EngineAssetsWindowViewModel(main, this);
         _main.PropertyChanged += OnMainPropertyChanged;
         _main.PreviewAssets.ProjectsChanged += OnProjectsChanged;
+        // #117: ask the connected engines about the active document's asset paths when engines change.
+        EnginesChanged += (_, _) => _ = _main.CheckAssetPresenceAsync();
         RefreshEngineProjects();
     }
 
@@ -109,6 +111,28 @@ public sealed class AssetBrowserCoordinator : IDisposable
                                            IOException or ArgumentException or OperationCanceledException)
         {
             Report(graph, LocalizationService.Shared.Get("Resources.EngineProjectNotReady", asset.Engine, exception.Message));
+        }
+    }
+
+    // #117 (docs/design/missing-assets.md): Reassign All from a pick. The engine's details give the reference it
+    // records (Unity's own reference), so the recorded assets of every reassigned slot follow too.
+    public async Task ReassignAllAsync(GraphWorkspaceViewModel graph, string oldPath, AssetBrowserAssetReference reference)
+    {
+        try
+        {
+            var asset = await _main.PreviewAssets.DetailsAsync(reference.Identity, reference.SessionPeerId);
+            EngineAssetPresence.Shared.Record(asset.Path, true);
+            var binding = EngineResourceBindings.BindingFor(asset);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                var count = graph.ReassignAsset(oldPath, asset.Path, picked: (asset.Engine, binding));
+                graph.ReportStatus(LocalizationService.Shared.Get("Editor.MissingAsset.Reassigned", oldPath, asset.Path, count));
+            });
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or TimeoutException or
+                                           IOException or ArgumentException or OperationCanceledException)
+        {
+            Report(graph, MessageLocalization.Error(exception.Message));
         }
     }
 
