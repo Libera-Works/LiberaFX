@@ -26,6 +26,8 @@ if ($unknown.Count) { throw "Not in verifications.json: $($unknown -join ', ')" 
 
 $Output = [IO.Path]::GetFullPath($Output)
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
+# Native separators: some verifications compare {project} with Unity's own project path.
+$UnityProject = [IO.Path]::GetFullPath($UnityProject).TrimEnd([char]92, [char]47)
 $logs = Join-Path $Output 'logs'
 $artifacts = Join-Path $Output 'artifacts'
 [IO.Directory]::CreateDirectory($logs) | Out-Null
@@ -65,7 +67,11 @@ foreach ($method in $wanted) {
         # These refuse to run twice in one project (fixed Assets folders or result files).
         $project = Join-Path $Output "projects/$short"
         if (Test-Path -LiteralPath $project) { Remove-Item -LiteralPath $project -Recurse -Force }
-        robocopy $UnityProject $project /E /XD Temp Logs /NFL /NDL /NJH /NJS /NP | Out-Null
+        # Only the project itself: result files and captures at the project root must not come along.
+        foreach ($folder in @('Assets', 'Packages', 'ProjectSettings', 'Library')) {
+            $source = Join-Path $UnityProject $folder
+            if (Test-Path -LiteralPath $source) { robocopy $source (Join-Path $project $folder) /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+        }
     }
     $missing = @()
     foreach ($file in @($entry.projectFiles | Where-Object { $_ })) {

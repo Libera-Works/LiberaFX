@@ -854,7 +854,7 @@
           "to": "RootGameIo.lfxp"
         },
         {
-          "from": "clock/clock.lfxp",
+          "from": "clock/clock.godot.lfxp",
           "to": "clock.lfxp"
         },
         {
@@ -1111,7 +1111,7 @@
     "smoke": {
       "files": [
         {
-          "from": "clock/clock.lfxp",
+          "from": "clock/clock.godot.lfxp",
           "to": "clock.lfxp"
         }
       ],
@@ -1241,7 +1241,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -1283,7 +1283,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
