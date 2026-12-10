@@ -117,7 +117,7 @@ uint LiberaConstraintPartner(uint k, uint link)
     return k + 2u * width;
 }
 
-// Scratch rows (Capacity float4 each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
+// Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
 // 4 the substep's start position (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
@@ -412,7 +412,7 @@ uint LiberaConstraintPartner(uint k, uint link)
     return k + 2u * width;
 }
 
-// Scratch rows (Capacity float4 each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
+// Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
 // 4 the substep's start position (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
@@ -707,7 +707,7 @@ uint LiberaConstraintPartner(uint k, uint link)
     return k + 2u * width;
 }
 
-// Scratch rows (Capacity float4 each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
+// Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
 // 4 the substep's start position (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
