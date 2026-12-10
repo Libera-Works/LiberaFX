@@ -338,7 +338,20 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0 なら
 - **Godot**：コンポジターエフェクト `LiberaPostProcessEffect` が、半透明の描画のあと、トーンマッピングの前に動きます（Forward+。シーンの色が RGBA16F である必要があります）。プレイヤーが、カメラの Compositor（WorldEnvironment に Compositor があればそちら）に自動で足します。自分で足してもかまいません。ブルームはまだ反映しません。
 - **Unity**：ビルトインのパイプラインでは、カメラのコマンドバッファーが自動で足されます。URP 17 以降では、レンダラーのアセットに **Libera Fx Post Process Feature** を足してください。URP では、ブルームの変化量もカメラの Bloom に足します。HDRP には対応していません。
 
-Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラには反映しません。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。ゆがみのバッファー（粒子やリボンが、うしろの画像をゆがめる機能）はまだ使えません。
+Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラには反映しません。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。
+
+<span id="distortion-renderer"></span>
+### Distortion Renderer
+
+**Distortion Renderer** は、その奥の画面をゆがませます。衝撃波や陽炎に使います。**+ 描画 (Renderer) を追加** で足します。CPU Particle には **CPU Distortion Renderer**、GPU Particle には **GPU Distortion Renderer**、Direct Draw には **Direct Distortion Renderer** です。リボンのゆがみはまだできません。
+
+- パーティクル（Direct Draw では 1 つの描画）は、スプライトとまったく同じく、[Render Graph](render-graph.md#sprite-contract) が置くカメラ向きの四角形です。色の代わりに、奥の画像をどれだけずらすかを書きます。
+- **強さ**（Strength）は、ずらす量の最大値で、画面に対する割合です（既定 0.03）。Render Graph の色の **アルファ** が掛かるので、アルファにカーブをつなぐと、ゆがみを出したり消したりできます。色の RGB は使いません。
+- **Material** ピンに何もつながないと、**衝撃波の輪** を描きます。**輪の半径**（Ring Radius。四角形の半分の大きさに対して 0〜1、既定 0.65）の円のまわりで、**輪の幅**（Ring Width、既定 0.25）の範囲の画像を外側へ押し出します。
+- ほかの形にしたいときは、**Normal** という名前のテクスチャパラメーターを持つ **Engine Material** をつなぎます。Normal は接空間のノーマルマップです。赤と緑のチャンネルが、ずらす向きと量になります（平らなところはずれません）。そのテクスチャを渡すためだけのマテリアルなら、パスは `builtin:distortion` にします。Procedural Material とパーティクルのマテリアル割り当ては使えません。
+- 重なった四角形のずれは足し合わされます。ポストプロセス（画面）の **ゆがみの強さ** が、その全体に掛かります。画像をずらすのは、半透明物の後、トーンマッピングとブルームの前です。
+
+各エンジンが読むパッケージの項目は、`docs/design/post-process.md`（1.2 節）にあります。
 
 ## 独自ホストでのリボンの頂点生成
 

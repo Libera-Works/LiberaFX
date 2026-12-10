@@ -61,7 +61,12 @@ CPU では、それ以外の値ノード（数学・ベクトル・行列・ノ�
 Signal を持つノード、Game I/O、ライフサイクルノード、パーティクルステージ、
 シミュレーションコンテナは使えません。描画がシミュレーションの状態を変えることはありません。
 
+<span id="sprite-contract"></span>
 ## Sprite の契約
+
+Sprite のレンダラーと、**CPU**・**Direct**・**GPU Distortion Renderer** が使います。
+Distortion Renderer は同じ四角形を描きますが、色の代わりに画面をずらす量を書きます。
+Color のアルファがずらす量に掛かり、RGB は使いません（[Distortion Renderer](engine-integration.md#distortion-renderer) を参照）。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|

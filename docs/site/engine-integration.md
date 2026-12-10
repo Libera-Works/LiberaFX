@@ -349,7 +349,20 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0: skip 
 - **Godot**: a `LiberaPostProcessEffect` compositor effect runs after transparent objects and before tone mapping (Forward+; it needs an RGBA16F scene colour). The player adds it to its camera's Compositor, or to the WorldEnvironment's Compositor when there is one. You can also add it yourself. Bloom is not applied yet.
 - **Unity**: the built-in pipeline gets a camera command buffer automatically. For URP 17 or later, add **Libera Fx Post Process Feature** to the renderer asset. URP also adds the bloom change to the camera's Bloom. HDRP is not supported.
 
-Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get no Screen. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. The distortion buffer (particles and ribbons that bend the image behind them) is not available yet.
+Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get no Screen. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse.
+
+<span id="distortion-renderer"></span>
+### Distortion Renderer
+
+A **Distortion Renderer** bends the screen behind it, for shock waves and heat haze. Add it with **+ Add Renderer**: **CPU Distortion Renderer** in a CPU Particle, **GPU Distortion Renderer** in a GPU Particle, **Direct Distortion Renderer** in a Direct Draw. Ribbons cannot distort yet.
+
+- Each particle (or the Direct Draw's one item) is a camera-facing quad placed by its [Render Graph](render-graph.md#sprite-contract), exactly like a sprite. Instead of colour, the quad writes how far to shift the image behind it.
+- **Strength** is the largest shift, as a fraction of the screen (default 0.03). The Render Graph colour's **alpha** multiplies it, so a curve on alpha fades the distortion in and out. The colour's RGB is not used.
+- With nothing on the **Material** pin, the quad draws a **shock-wave ring**: the image is pushed outwards around a circle at **Ring Radius** (0 to 1 of the quad's half size, default 0.65) over **Ring Width** (default 0.25).
+- For any other shape, connect an **Engine Material** that has a texture parameter named **Normal**: a tangent-space normal map. Its red and green channels give the direction and amount of the shift (a flat normal shifts nothing). Use the material path `builtin:distortion` when the material only carries that texture. Procedural Materials and particle material links are not accepted.
+- Shifts from overlapping quads add up. The Post Process Screen's **Distortion Scale** scales the result of all of them, and the image is shifted after transparent objects and before tone mapping and bloom.
+
+The package fields each engine reads are described in `docs/design/post-process.md` (section 1.2).
 
 ## Ribbon geometry in a custom host
 

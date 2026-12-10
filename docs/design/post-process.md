@@ -49,6 +49,53 @@ Particles and ribbons draw into a screen **distortion buffer** instead of colour
   `uv − offset × distortionScale` (clamped to the screen). `distortionScale` is the combined Screen parameter 15 + 1.
 - Depth: fragments behind the scene depth are discarded (the distortion sits in the world).
 
+#### Cards and payload (D1, 2026-12-10)
+
+The card is **Distortion Renderer**, added through + Add Renderer in three places: **CPU Distortion Renderer**
+(CPU Particle) and **Direct Distortion Renderer** (Direct Draw) are `CpuParticleDistortionRenderer`; **GPU
+Distortion Renderer** is `GpuParticleDistortionRenderer` (GPU step type `Distortion`). Ribbon distortion comes later.
+
+- Placement: the sprite Render Graph contract (position, right, up, size, color), so engines reuse their sprite quad
+  expansion. The colour's alpha multiplies the offset; RGB is unused.
+- Parameters: `strength` (UV units, 0–1, default 0.03), `ringRadius` (0–1 of the quad half size, default 0.65),
+  `ringWidth` (half width, (0, 1], default 0.25).
+- Shape: nothing on the Material pin draws the built-in shock-wave ring. An Engine Material (conventional path
+  `builtin:distortion`, which needs no engine asset) with a texture parameter named `Normal` gives the offset from
+  the tangent-space normal map instead: RG × 2 − 1 in the quad's right / up basis. A Procedural Material, an Engine
+  Material without `Normal`, or particle material links are compile errors.
+- Shader: Shader SDK module `Runtime/Shared/Shaders/Distortion` (material profile) generates
+  `LiberaDistortion.ush` / `.hlsl` / `.h` with `float2 LiberaDistortionOffset(quadUv, screenRight, screenUp,
+  normalRG, hasNormal, strength, alpha, ringRadius, ringWidth)`; quadUv has a top-left origin, screenRight /
+  screenUp are the quad axes projected to screen UV, normalRG is the stored texel (0..1).
+
+CPU Particle and Direct Draw (a Direct Draw lowers to a one-particle CPU Particle), one `cpuParticles` entry:
+
+```json
+{ "nodeId": "<particle or Direct Draw id>", "kind": "distortion", "target": "distortion",
+  "renderGraph": "<base64 Render Graph>", "drawMatrixRowNodeIds": ["<4 ids>"] | null,
+  "distortion": { "strength": 0.03, "ringRadius": 0.65, "ringWidth": 0.25,
+                  "normalTexture": { "name": "Normal", "slot": 0, "path": "...", "association": "...", "index": 0 } },
+  "materials": [ { "slot": 0, "path": "builtin:distortion" } ],
+  "textures": [ { "name": "Normal", "slot": 0, "path": "...", "association": "...", "index": 0 } ] }
+```
+
+GPU Particle, one `rendererBindings` entry:
+
+```json
+{ "flowId": "...", "renderer": "builtin:distortion", "material": "builtin:distortion" | "builtin:engine-material",
+  "sizeScale": 1, "renderGraph": { "base64": "...", "stride": 15, "outputs": [ position, right, up, size, color ] },
+  "target": "distortion",
+  "distortion": { "strength": 0.03, "ringRadius": 0.65, "ringWidth": 0.25, "normalTexture": { ... } },
+  "materials": [ ... ], "textures": [ ... ] }
+```
+
+`normalTexture`, `materials` and `textures` are present only with an Engine Material. A CPU entry has no
+`material` / `blendMode` / `drawScale`, so a runtime without distortion support fails to read it as a sprite, and
+every engine's GPU loader rejects an unknown renderer id: until an engine's glue lands, a package with a Distortion
+Renderer fails to load there instead of drawing coloured quads. Fixtures: `--distortion-fixture <dir>` writes
+`cpu-distortion.lfxp` (CPU particle, 10/s + 4 at start), `gpu-distortion.lfxp` (default GPU particle) and
+`direct-distortion.lfxp` (one 1 m quad at (1, 2, 3), alpha 1), all with the built-in ring.
+
 ## 2. Engine ABI
 
 Engines usually play many effect hosts, so the runtime gives each host's Screens for one camera and merges
@@ -106,7 +153,8 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 ## 5. Later (implementation)
 
 - [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
-- [ ] Distortion card and the `.lsl` composite module.
+- [x] Distortion card (CPU / GPU / Direct), compiler payloads, Shader SDK module `Distortion`, editor, fixtures
+  and `--distortion-renderer` (D1, 2026-12-10). The composite already reads the buffer (module PostProcess).
 - [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
   `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
   `Libera.Runtime.PostProcess` (2026-12-10).
@@ -119,7 +167,7 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 - [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
   (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
-- [ ] Distortion card, the per-view RG16F buffer in each engine (seams: Unreal `FindDistortion`, Godot
+- [ ] Distortion engine glue: the per-view RG16F buffer and the quad pass in each engine (seams: Unreal `FindDistortion`, Godot
   `ensurePipeline`, Unity `TryGetDistortion`), shock-wave sample.
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).

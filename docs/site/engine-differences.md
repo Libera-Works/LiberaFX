@@ -22,6 +22,7 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
+| [Distortion Renderer](engine-integration.md#distortion-renderer) | ✗ | ✗ | ✗ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -62,6 +63,9 @@ checked in all three engines.
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
+* **Distortion Renderer, all engines:** the cards compile, but no engine draws
+  them yet. A package that contains one fails to load with an error rather
+  than drawing coloured quads.
 
 ## Same feature, different call
 
