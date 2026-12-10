@@ -7,6 +7,19 @@ description: Deliver a LIBERA FX node or runtime feature from node definition th
 
 Agree on the design with the user first, and record the decisions in the relevant `docs/design/*.md`. Then work through the layers in this order and keep each layer's tests green before moving on.
 
+## 0. Engine targets (decided policy)
+
+Every feature must work on each target below. Record new per-engine decisions in this section, with the date; it is the single place for them.
+
+- **Unity** (decided 2026-12-10).
+  - Unity 6.3 LTS: support both the built-in render pipeline and URP fully. LTS projects still use both.
+  - Unity 7.0: URP is the main pipeline. The built-in pipeline runs there only through `-enable-builtin-rp-fallback`, so do not design for it first.
+  - HDRP is out of scope for every version. Say so in the docs; do not half-support it.
+  - A feature that draws or composites needs a built-in path and a URP path (for example a camera command buffer and a `ScriptableRendererFeature`), each verified in its own project. Verification on built-in alone does not cover URP.
+  - Daily tests run on Unity 7000 (built-in and URP projects). Release packages are built per version (6.3 and 7.0).
+- **Unreal.** Develop and test on UE 5.7. Releases also ship a UE 5.8 package; it is packaged (and compile-checked if needed) at release time only.
+- **Godot.** Godot 4.7 (`compatibility_minimum = "4.7"`), tested on 4.7.2. Target both the Forward+ and Mobile renderers. When a feature cannot run on one of them (for example Post Process needs storage access to the scene colour, which Mobile lacks), skip it there with a warning and record it in `docs/site/engine-differences.md`.
+
 ## 1. Definition and editor
 
 - **Node data.** Nodes are data: `Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`) plus the built-in id list.
