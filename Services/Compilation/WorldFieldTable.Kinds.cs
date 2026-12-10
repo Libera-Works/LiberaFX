@@ -47,11 +47,8 @@ public sealed partial record WorldFieldTable
     public static IReadOnlyList<(string Name, string Topology, string Tag)> DerivedTopologies(GraphSnapshot root)
     {
         var sets = new List<(string, string, string)>();
-        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is not { } graph) return sets;
-        var k = 0;
-        foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+        foreach (var (node, index) in DerivedNodes(root))
         {
-            var index = k++;
             if (Number(node, "source", 0) != 1) continue;
             var topology = Text(node, "topology").Trim();
             if (topology.Length == 0) continue; // Extract reports it
@@ -64,11 +61,8 @@ public sealed partial record WorldFieldTable
     public static IReadOnlyList<(string PointSet, string Tag)> DerivedCurves(GraphSnapshot root)
     {
         var curves = new List<(string, string)>();
-        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is not { } graph) return curves;
-        var k = 0;
-        foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+        foreach (var (node, index) in DerivedNodes(root))
         {
-            var index = k++;
             if (Number(node, "source", 0) != 2) continue;
             var pointSet = Text(node, "pointSet").Trim();
             if (pointSet.Length > 0) curves.Add((pointSet, DerivedTag(index)));
@@ -244,7 +238,7 @@ public sealed partial record WorldFieldTable
             resolved[row] = result;
             return result;
         }
-        for (var row = 0; row < fields.Count; row++)
+        foreach (var row in rows.Values.Order())
         {
             if (fields[row].Kind == WorldFieldKind.Sdf) fields[row] = ResolveSdfShapes(graph, fields[row], rows.First(pair => pair.Value == row).Key);
             else if (fields[row].Kind == WorldFieldKind.Composite) fields[row] = fields[row] with { Composite = Resolve(row) };

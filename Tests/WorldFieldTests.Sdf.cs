@@ -13,7 +13,7 @@ internal static partial class WorldFieldTests
     {
         static bool Close(double value, double expected, double tolerance = 1e-4) => Math.Abs(value - expected) <= tolerance;
         foreach (var kind in new[] { WorldFieldTable.SdfKind, WorldFieldTable.SdfShapeKind })
-            Require(Definition(kind).Layers.SequenceEqual(["field"]) && Definition(kind).Parameters.All(item => item.DisplayNameKey is not null),
+            Require(Definition(kind).Layers.SequenceEqual(["field", "localField"]) && Definition(kind).Parameters.All(item => item.DisplayNameKey is not null),
                 $"{kind} lives in the Field Graph with named parameters.");
         Require(Definition(WorldFieldTable.SdfKind).OutputPorts!.Single().PortType == "Field" &&
             Definition(WorldFieldTable.SdfShapeKind).OutputPorts!.Single().PortType == "SdfShape", "SDF Field outputs a Field; SDF Shape outputs a shape.");

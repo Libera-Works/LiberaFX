@@ -13,7 +13,8 @@ internal static partial class WorldFieldTests
     public static void Kinds()
     {
         foreach (var kind in new[] { "WorldFieldComposite", "WorldFieldProcedural", "WorldFieldDerived", "WorldFieldSimulation" })
-            Require(Definition(kind).Layers.SequenceEqual(["field"]) && Definition(kind).OutputPorts!.Single().PortType == "Field" &&
+            Require(Definition(kind).Layers.SequenceEqual(kind == "WorldFieldSimulation" ? ["field"] : ["field", "localField"]) &&
+                Definition(kind).OutputPorts!.Single().PortType == "Field" &&
                 Definition(kind).Parameters.All(item => item.DisplayNameKey is not null), $"{kind} lives in the Field Graph with a Field output.");
         Require(Definition("WorldFieldPublishAttractor").OutputPorts!.Single().Id == "field", "Primitive Field has a Field output to wire.");
         Require(LiberaTag.Error("_libera.derived.d0") is not null && LiberaTag.Error("_liberaX") is null, "Authors cannot choose internal tags.");

@@ -55,6 +55,11 @@ public partial class GpuWorkspaceView
                 panel.Children.Add(check);
             }
         }
+        // #120: Local Field kinds are read by name with the worldField op (the World Field node's GPU form).
+        var kindNames = vm.Graph.ReadableFieldNames(vm.ContainerId).Except(vm.Graph.WorldFieldNames(), StringComparer.Ordinal).ToArray();
+        if (kindNames.Length > 0)
+            panel.Children.Add(new TextBlock { Name = "LocalFieldKinds", Text = text.Get("LocalField.ParticleKinds", string.Join(", ", kindNames.Select(name => "◇ " + name))),
+                TextWrapping = TextWrapping.Wrap, MaxWidth = 640, Margin = new Thickness(0, 4, 0, 0) });
         FlowPanel.Children.Add(new Border
         {
             Child = panel, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 4),

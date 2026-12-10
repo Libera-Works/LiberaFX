@@ -11,7 +11,7 @@ translation_url: /fields/
 
 **World Field** を使うと、エフェクトがほかのエフェクトやゲーム世界に反応できます。流れの近くで光る火花、エネルギーの粒が届くと光る水晶、煙や葉を吹き流す風、プラズマを押しのける手などです。エフェクト同士は配線ではなく **タグ** で見つけ合います。
 
-フルイドの速度のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。
+フルイドの速度や自分の粒を巻く渦のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。スコープの Local Field グラフには、World Field のグラフと同じ Primitive・Procedural・Composite・SDF・Derived の Field ノードをタグ無しで置けます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

@@ -243,7 +243,14 @@ struct Definition final
     SdfForce sdfForce = SdfForce::Repel;
     double hover = 0;
     std::vector<SdfShape> sdfShapes;
+    // Local Field (#120, field-kinds.md §10): a row of a scope's Local Field graph, never published. Collect Libera
+    // Fields and engine queries skip it. localDepth: how many scopes up from this package's scope its owner is
+    // (0 = this scope; kLocalHidden = this scope cannot read it). localId: its node id.
+    bool local = false;
+    std::uint8_t localDepth = 0;
+    std::array<std::uint8_t, 16> localId{};
 };
+inline constexpr std::uint8_t kLocalHidden = 0xff;
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
 double timeScale(const Definition &definition, double time) noexcept;
@@ -287,6 +294,7 @@ struct Attractor final
     double shell = 0; // 0 = the whole reach
     // The definition that published it: a Composite of the same effect reads its own Primitive Fields directly.
     const Definition *definition = nullptr;
+    bool local = false; // a Local Field (#120): only its own consumer reads it
 };
 
 // A tagged engine fluid this frame (§7.1): a coarse grid, cell centers at grid coordinates i + 0.5.

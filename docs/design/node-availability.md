@@ -37,12 +37,13 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `field` | The World Field graph |
 | `topology` | The World Topology graph and a particle's Topology Graph |
 | `attribute` | The Attribute graph |
+| `localField` | A scope's Local Field graph (#120): the hidden `LocalFieldLayer` container in the Effect Graph root or a Spawnable Group |
 
 The place of a graph is found by walking the owners from the root (`NodeAvailability.ChildPlace`): a Graph Group keeps
 its parent's place; a Spawnable Group opens `spawnable`; a CPU/GPU Particle, Fluid or Direct Draw opens `particle`;
 Emission opens `emission`; a CPU stage `cpuStage`; a renderer with a Render Graph `cpuRender` or `gpuRender` (its
 `rendererTarget`); Custom Topology `customTopology`; Point Attributes `pointAttributes`; the layer containers `field`,
-`topology` and `attribute`. Any other owner keeps its parent's place.
+`topology` and `attribute`; a Local Field graph container `localField`. Any other owner keeps its parent's place.
 
 ## 2. JSON format
 
@@ -70,6 +71,7 @@ Typical entries:
 | CPU stage nodes | `{ "cpuStage": "usable" }` |
 | Render Graph context nodes | `{ "cpuRender": "usable", "gpuRender": "usable" }` |
 | World Field nodes | `{ "field": "usable" }` |
+| Field kinds shared with Local Field graphs (Primitive, Procedural, Composite, SDF, SDF Shape, Derived) | `{ "field": "usable", "localField": "usable" }` |
 | Comment, Graph Group | `{ "all": "usable" }` |
 | Reroutes, Named Reroutes, group boundaries | `{ "all": "usable", "field": "unusable", "topology": "unusable", "attribute": "unusable" }` |
 

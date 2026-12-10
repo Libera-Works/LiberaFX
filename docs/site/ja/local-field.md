@@ -4,9 +4,9 @@ title: Local Field
 
 # Local Field
 
-> **対象：** エフェクトアーティスト・デザイナー向け — 同じエフェクト内でフルイドの速度や Flow Map を共有します。
+> **対象：** エフェクトアーティスト・デザイナー向け — 同じエフェクト内でフルイドの速度、Flow Map、力場を共有します。
 
-**Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときに使います。[World Field](fields.md) と違い、ほかのエフェクトとは共有しません。
+**Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときや、渦で自分の粒を巻くときに使います。[World Field](fields.md) と違い、ほかのエフェクトとは共有せず、タグもありません。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -14,6 +14,7 @@ title: Local Field
 - [Local Field 画面を開く](#local-field-画面を開く)
 - [スコープ：どこから何を読めるか](#スコープどこから何を読めるか)
 - [Field を追加する](#field-を追加する)
+- [Local Field グラフ：力場](#local-field-graph-force-fields)
 - [GPU パーティクルから読む](#gpu-パーティクルから読む)
 - [Flow Map Field](#flow-map-field)
 - [制限](#制限)
@@ -53,6 +54,34 @@ title: Local Field
 
 新しいノードは、そのスコープのグラフ（ルートの Effect Graph または Spawnable Group）に入ります。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
 
+<a id="local-field-graph-force-fields"></a>
+## Local Field グラフ：力場
+
+各列には **Local Field グラフ** のカードもあります。**グラフを編集** を押すと、そのスコープの Local Field グラフが開きます（最初に押したときに作られます）。見た目と使い方は [World Field](fields.md) のグラフと同じ（上から下）で、同じ Field ノードを置けます。
+
+| 種類 | 作るもの |
+| --- | --- |
+| **Primitive Field** | 引き寄せる・向きに押す・渦を巻く球、箱、カプセル。Shell・Growth・Delay で衝撃波も作れます。 |
+| **Procedural Field** | ノイズ、グラデーション、放射状の押し出し。 |
+| **Composite Field** | 2 つの Field をワイヤで合成（Add・Multiply・Blend・Max・Min）。 |
+| **SDF Field** | 形、または Bake 済みの SDF までの符号付き距離。 |
+| **Derived Field** | このスコープの線（CPU パーティクルのリボン、トポロジー、曲線の Point Set）。 |
+
+World Field のグラフとの違い:
+
+- **タグがありません。** Local Field はほかのエフェクトには届きません。世界に書き込む Physics と Linger は使えません（ビルドが止まり、World Field を使うよう案内します）。
+- **Field 名は、World と Local を合わせてエフェクトの中で一意**です。
+- 収集ノード、Scene Depth、Simulation Field は World Field のグラフだけで使えます。
+
+**Local Field を読む** には、World Field と同じく名前を指定します。
+
+- **CPU パーティクル:** Spawn / Update ステージの **World Field** ノード（Add Node ▸ Field ▸ ◇ 名前 に、このスコープから読める Local Field、続いて World Field が並びます）。
+- **GPU パーティクル:** `worldField("Vortex:force", @Position)` または World Field 命令。パーティクルの Local Field カードに、読める Local Field グラフの Field が出ます。
+
+スコープの規則は同じです（自分と上のスコープ）。兄弟や子の Local Field を読むと、読み手と Field の名前を出してビルドが止まります。
+
+**タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
+
 <a id="read-a-field-from-gpu-particles"></a>
 ## GPU パーティクルから読む
 
@@ -85,6 +114,7 @@ Flow Map Field の再生にエンジン側の追加設定はいりません。
 
 ## 制限
 
-- Local Field を読めるのは **GPU パーティクルだけ**です。CPU パーティクルは読めません（GPU → CPU の読み戻しが必要になるため）。
+- フルイドと Flow Map Field を読めるのは **GPU パーティクルだけ**です（CPU で読むには GPU → CPU の読み戻しが必要になるため）。Local Field グラフの Field は CPU・GPU のどちらのパーティクルも読めます。
+- パーティクルから作る Field（スコープの粒の密度や速度を格子に集める）は予定で、まだ使えません。
 - ひとつの GPU パーティクルが読める **Fluid 3D は 1 つまで**です。
 - **Field Inside** は Flow Map Field を読めません。Flow Map は範囲全体を覆うためです。

@@ -131,6 +131,8 @@ internal static class NodeAvailabilityTests
             "Owner Matrix is usable in the effect root and in a Spawnable.");
         Require(!Offers(NodePlace.Field, "Add") && Offers(NodePlace.GpuRender, "Add"),
             "World Field menus must offer only Field nodes.");
+        Require(Offers(NodePlace.LocalField, "WorldFieldProcedural") && !Offers(NodePlace.LocalField, "WorldFieldCollectParticles") &&
+                !Offers(NodePlace.LocalField, "Add"), "Local Field menus offer the shared Field kinds only (#120).");
         graph.EnterScopeGraph([]);
     }
 
@@ -354,6 +356,7 @@ internal static class NodeAvailabilityTests
             root = GraphLayers.Ensure(root, GraphLayer.Field, out var field);
             root = GraphLayers.Ensure(root, GraphLayer.Topology, out var topology);
             root = GraphLayers.Ensure(root, GraphLayer.Attribute, out var attribute);
+            root = GraphLayers.EnsureLocalField(root, out var localField);
             var custom = WithRule(GraphNodeDefinition.Find(TopologyLayer.CustomKind)!);
             var points = WithRule(GraphNodeDefinition.Find(new GraphNodeKind(PointAttributeCompilation.OwnerKind))!);
             root = root with
@@ -382,6 +385,7 @@ internal static class NodeAvailabilityTests
                 [NodePlace.Field] = [field.Id],
                 [NodePlace.Topology] = [topology.Id],
                 [NodePlace.Attribute] = [attribute.Id],
+                [NodePlace.LocalField] = [localField.Id],
             });
         }
 

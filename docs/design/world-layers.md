@@ -89,6 +89,8 @@ Assets/Tags/Core.tags.json     Libera が同梱するタグ（例: Libera.Wind�
 
 Field の種類（Primitive / Composite / Procedural / Derived / Simulation。ワイヤで合成する Composite、式の Procedural、線から作る Derived、自分で動く Simulation）は [field-kinds.md](field-kinds.md)。
 
+同じ種類（Simulation と Collect 系を除く）は、スコープ（ルートと Spawnable Group）ごとの **Local Field グラフ** にタグ無しで置ける。エフェクトの中だけで、自分と下のスコープが名前で読む（#120、[field-kinds.md](field-kinds.md) §10）。
+
 ### 4.1 Field は「位置を渡すと値が返る関数」
 
 中身の保持形式に関係なく、Effect Graph からは同じ形で見える。

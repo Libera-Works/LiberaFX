@@ -145,7 +145,8 @@ public sealed partial class GraphWorkspaceViewModel
     public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
 
     private static int CountFluids(GraphSnapshot graph) => graph.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind))
-        .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind) ? 1 : 0) +
+        .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind) ||
+                      LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value) ? 1 : 0) +
             (node.ChildGraph is { } child ? CountFluids(child) : 0));
 
     public bool HasLayer(GraphLayer layer) => layer == GraphLayer.Effect || GraphLayers.Find(_document.CreateSnapshot(), layer) is not null;
@@ -219,7 +220,7 @@ public sealed partial class GraphWorkspaceViewModel
     // World Field, World Topology, the Attribute Graph (#106) and particle Topology Graphs show the
     // top-to-bottom card flow; the graph inside a card (Custom Topology, Point Attributes) is a node canvas.
     public bool IsLayerFlow => ReferenceEquals(_document, this) && !IsInlineWorkspace && _navigationSpecializedNode is null &&
-        CurrentLayer is GraphLayer.Field or GraphLayer.Topology or GraphLayer.Attribute;
+        CurrentLayer is GraphLayer.Field or GraphLayer.Topology or GraphLayer.Attribute or GraphLayer.LocalField;
 
     public bool IsParticleTopologyGraph => GraphLayers.IsParticleTopologyPath(_document._rootSnapshot, _document._graphPath);
 
@@ -252,6 +253,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(LocalFieldProviderCount));
         OnPropertyChanged(nameof(CurrentLayer));
         OnPropertyChanged(nameof(IsFieldLayer));
+        OnPropertyChanged(nameof(IsLocalFieldLayer));
         OnPropertyChanged(nameof(IsTopologyLayer));
         OnPropertyChanged(nameof(IsEffectLayer));
         OnPropertyChanged(nameof(EffectTags));
@@ -280,7 +282,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     public GraphNodeViewModel CreateWorldFieldNode(string name, double? x = null, double? y = null)
     {
-        if (!WorldFieldNames().Contains(name, StringComparer.Ordinal))
+        if (!WorldFieldNames().Contains(name, StringComparer.Ordinal) && !VisibleLocalFieldNames().Contains(name, StringComparer.Ordinal))
             throw new InvalidOperationException($"Field '{name}' is not in this effect's World Field graph.");
         return CreateNodeCore(WorldFieldReadKind, x, y, false,
             [new NodeParameterSnapshot("field", "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
@@ -339,7 +341,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>Named entries of Add Node: ◇ Fields and ◆ topologies of this document.</summary>
     public IReadOnlyList<NamedNodePreset> NamedNodePresets() =>
-        [.. WorldFieldNames().Select(name => new NamedNodePreset(NamedNodePreset.Field, name)),
+        [.. VisibleLocalFieldNames().Concat(WorldFieldNames()).Distinct(StringComparer.Ordinal).Select(name => new NamedNodePreset(NamedNodePreset.Field, name)),
          .. TopologyNames().Select(name => new NamedNodePreset(NamedNodePreset.Topology, name)),
          // Built-in Procedural Material presets (post-process.md §1.4), where a Procedural Material can be added.
          .. AvailableNodeDefinitions.Any(definition => definition.Kind == NamedNodePreset.MaterialKind)

@@ -83,6 +83,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** 1 `then_0`: `Signal`, 2 `then_1`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 出力数 `outputs` (`int`): `2`
 
@@ -93,6 +94,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="family-7"></span>
 ### ライフサイクル
@@ -104,6 +106,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-delay"></span>
 #### 遅延
@@ -112,6 +115,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`, Seconds `seconds`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 - **設定と既定値:**
   - 秒 `seconds` (`float`): `1`
 
@@ -122,6 +126,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-effectage"></span>
 #### エフェクト経過時間
@@ -130,6 +135,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-enterend"></span>
 #### 終了フェーズへ
@@ -138,6 +144,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-enterloop"></span>
 #### ループフェーズへ
@@ -146,6 +153,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-enterstart"></span>
 #### 開始フェーズへ
@@ -154,6 +162,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-forcecurrent"></span>
 #### 現在を強制終了
@@ -162,6 +171,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-forceeffect"></span>
 #### 全体を強制終了
@@ -170,6 +180,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-instancenormalizedage"></span>
 #### インスタンス正規化経過時間
@@ -178,6 +189,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### インスタンス残り寿命
@@ -186,6 +198,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-lifetime"></span>
 #### 寿命
@@ -194,6 +207,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seconds `seconds`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 秒 `seconds` (`float`): `2`
 
@@ -204,6 +218,7 @@ title: 標準ノード図鑑
 
 - **入力:** Time (-1: instance age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Interval `length` (`float`): `1`
   - Count `count` (`float`): `0`
@@ -216,6 +231,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Effect Graph
 
 <span id="node-phasetime"></span>
 #### フェーズ内時間
@@ -224,6 +240,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="family-16"></span>
 ### Spawnable Group
@@ -238,6 +255,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-onstart"></span>
 ##### 開始時
@@ -246,6 +264,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 
 <span id="node-ownerdestroy"></span>
 ##### 親の終了要求
@@ -254,6 +273,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Spawnable Group
 
 <span id="family-16-inputs"></span>
 #### Spawnable の入力
@@ -265,6 +285,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -276,6 +297,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`color`): `[1, 1, 1, 1]`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -287,6 +309,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`float`): `0`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -298,6 +321,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Matrix`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
 
@@ -308,6 +332,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Spawnable Group
 
 <span id="node-spawninputvector2"></span>
 ##### スポーン入力（Vector2）
@@ -316,6 +341,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -327,6 +353,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -338,6 +365,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
@@ -352,6 +380,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`bool`): `false`
 
@@ -362,6 +391,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Color`
 - **出力:** 定義上の既定ピン: `Color`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`color`): `[1, 1, 1, 1]`
 
@@ -372,6 +402,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`float`): `0`
 
@@ -382,6 +413,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Spawnable Group
 
 <span id="node-spawnoutputvector2"></span>
 ##### Group 出力 (Vector2)
@@ -390,6 +422,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`vector2`): `[0, 0]`
 
@@ -400,6 +433,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`vector3`): `[0, 0, 0]`
 
@@ -410,6 +444,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -423,6 +458,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Condition `condition`: `Float`, Event `event`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 演算子 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
   - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
@@ -434,6 +470,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** Last comparison (0/1) `condition`: `Float`, True `whenTrue`: `Signal`, False `whenFalse`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Comparison `comparison` (`HostQualityComparison`): GreaterOrEqual (5) — 選択肢: Equal / NotEqual / Less / LessOrEqual / Greater / GreaterOrEqual
   - Quality tier `tier` (`HostQualityTier`): High (2) — 選択肢: Low / Medium / High / Ultra / Cinematic
@@ -445,6 +482,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ティア（0 Low〜4 Cinematic） `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-scalability"></span>
 #### スケーラビリティ
@@ -453,6 +491,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 値 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Low `low` (`float`): `0.25`
   - Medium `medium` (`float`): `0.5`
@@ -467,6 +506,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - モード `mode` (`SignalAndMode`): 同一更新内 (0) — 選択肢: 同一更新内 / 両方まで蓄積
 
@@ -477,6 +517,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `value`: `FloatX4`, Capture `signal`: `Signal`
 - **出力:** Captured value `value`: `FloatX4`, Signal with value `signal`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-signalor"></span>
 #### Signal OR
@@ -485,6 +526,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-signaltonumber"></span>
 #### Signalを数値化
@@ -493,6 +535,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - モード `mode` (`SignalToNumberMode`): Pulse (0) — 選択肢: Pulse / Latch / Counter
 
@@ -506,6 +549,7 @@ title: 標準ノード図鑑
 
 - **入力:** Emit `signal`: `Signal`, Count `value`: `Float`
 - **出力:** Requested total `value`: `Float`, Then `signal`: `Signal`
+- **使える場所:** Emission
 - **設定と既定値:**
   - Count `value` (`float`): `0`
 
@@ -516,6 +560,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Emission
 
 <span id="node-emittercontext"></span>
 #### Emitter Context
@@ -524,6 +569,7 @@ title: 標準ノード図鑑
 
 - **入力:** Reset history `reset`: `Signal`
 - **出力:** Matrix `matrix`: `Matrix`, Previous matrix `previousMatrix`: `Matrix`, Time `time`: `Float`, Previous time `previousTime`: `Float`, Delta time `deltaTime`: `Float`, Has previous `hasPrevious`: `Bool`
+- **使える場所:** Emission
 
 <span id="node-particleemission"></span>
 #### Emission
@@ -532,6 +578,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** パーティクル直下
 
 <span id="node-previousvalue"></span>
 #### Previous Value
@@ -540,6 +587,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `value`: `Float`, Reset `reset`: `Signal`
 - **出力:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Value type `valueType` (`PreviousValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Matrix
 
@@ -557,6 +605,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`bool`): `false`
 
@@ -567,6 +616,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** 定義上の既定ピン: `Color`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`color`): `[1.0, 1.0, 1.0, 1.0]`
 
@@ -577,6 +627,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`float`): `0.0`
 
@@ -587,6 +638,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`vector2`): `[0.0, 0.0]`
 
@@ -597,6 +649,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -607,6 +660,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -617,6 +671,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`int`): `0`
 
@@ -627,6 +682,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
 - **出力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `value` (`Interpolation`): 線形 (1) — 選択肢: 一定 / 線形 / 滑らか
 
@@ -637,6 +693,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `String`
 - **出力:** 定義上の既定ピン: `String`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 値 `value` (`string`): `""`
 
@@ -653,6 +710,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -663,6 +721,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -674,6 +733,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Bool`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-ceil"></span>
 ##### 切り上げ
@@ -682,6 +742,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -692,6 +753,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`, Min `b`: `Float`, Max `c`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Value `a` (`float`): `0.0`
   - Min `b` (`float`): `0.0`
@@ -704,6 +766,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -715,6 +778,7 @@ title: 標準ノード図鑑
 
 - **入力:** Time (0..1) `t`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 進行度 (0〜1) `t` (`float`): `0.0`
   - イージング種別 `type` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
@@ -726,6 +790,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -736,6 +801,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -746,6 +812,7 @@ title: 標準ノード図鑑
 
 - **入力:** Src `a`: `Float`, Multiple `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Src `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
@@ -757,6 +824,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -767,6 +835,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`, Start `b`: `Float`, End `c`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
   - 開始値 `b` (`float`): `0.0`
@@ -779,6 +848,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`, T `c`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -791,6 +861,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `1.0`
 
@@ -801,6 +872,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `1.0`
 
@@ -811,6 +883,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`, C `c`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -823,6 +896,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -834,6 +908,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -845,6 +920,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`, Divisor `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
   - 除数 `b` (`float`): `1.0`
@@ -856,6 +932,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `1.0`
   - B `b` (`float`): `1.0`
@@ -867,6 +944,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -878,6 +956,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -888,6 +967,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -898,6 +978,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -908,6 +989,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`, Low `b`: `Float`, High `c`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
   - 下限 `b` (`float`): `0.0`
@@ -920,6 +1002,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -930,6 +1013,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`, Edge `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
   - 境界 `b` (`float`): `0.0`
@@ -941,6 +1025,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -952,6 +1037,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
@@ -965,6 +1051,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -975,6 +1062,7 @@ title: 標準ノード図鑑
 
 - **入力:** Y `a`: `Float`, X `b`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Y `a` (`float`): `0.0`
   - X `b` (`float`): `0.0`
@@ -986,6 +1074,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -996,6 +1085,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1006,6 +1096,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1016,6 +1107,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1026,6 +1118,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-radtodeg"></span>
 ##### RadToDeg
@@ -1034,6 +1127,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1044,6 +1138,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1054,6 +1149,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
@@ -1064,6 +1160,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="family-9-integers"></span>
 #### 整数と型変換
@@ -1075,6 +1172,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-int32add"></span>
 ##### Int32 加算
@@ -1083,6 +1181,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Int32`, B `b`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1094,6 +1193,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Int32`, B `b`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `1`
@@ -1105,6 +1205,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Int32`, B `b`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1116,6 +1217,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Int32`, B `b`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1127,6 +1229,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Int32`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="family-9-time"></span>
 #### 時間
@@ -1138,6 +1241,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="family-18"></span>
 ### ベクトル
@@ -1152,6 +1256,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1162,6 +1267,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1172,6 +1278,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1182,6 +1289,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1193,6 +1301,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1204,6 +1313,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1215,6 +1325,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[1.0, 1.0]`
   - B `b` (`vector2`): `[1.0, 1.0]`
@@ -1226,6 +1337,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
   - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
@@ -1237,6 +1349,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
@@ -1248,6 +1361,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`, T `c`: `Float`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1260,6 +1374,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`, T `c`: `Float`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1272,6 +1387,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`, T `c`: `Float`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1284,6 +1400,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1295,6 +1412,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1306,6 +1424,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1317,6 +1436,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1328,6 +1448,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1339,6 +1460,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1350,6 +1472,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[1.0, 1.0]`
   - B `b` (`vector2`): `[1.0, 1.0]`
@@ -1361,6 +1484,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
   - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
@@ -1372,6 +1496,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
@@ -1383,6 +1508,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1394,6 +1520,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1405,6 +1532,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1419,6 +1547,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX2`
 - **出力:** X `x`: `Float`, Y `y`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-breakvector3"></span>
 ##### Vector3 分解
@@ -1427,6 +1556,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX3`
 - **出力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-breakvector4"></span>
 ##### Vector4 分解
@@ -1435,6 +1565,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-colortovector4"></span>
 ##### Color から Vector4
@@ -1443,6 +1574,7 @@ title: 標準ノード図鑑
 
 - **入力:** Color `a`: `Color`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-composevector4"></span>
 ##### Compose Vector4
@@ -1451,6 +1583,7 @@ title: 標準ノード図鑑
 
 - **入力:** R `r`: `Float`, G `g`: `Float`, B `b`: `Float`, A `a`: `Float`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - R `r` (`float`): `0.0`
   - G `g` (`float`): `0.0`
@@ -1464,6 +1597,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - チャンネル (x, y, z, w) `channels` (`string`): `"xy"`
 
@@ -1474,6 +1608,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - チャンネル (x, y, z, w) `channels` (`string`): `"xyz"`
 
@@ -1484,6 +1619,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - チャンネル (x, y, z, w) `channels` (`string`): `"xyzw"`
 
@@ -1494,6 +1630,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-scalartovector3"></span>
 ##### スカラーから Vector3
@@ -1502,6 +1639,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-scalartovector4"></span>
 ##### スカラーから Vector4
@@ -1510,6 +1648,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `Float`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-vector2tovector3"></span>
 ##### Vector2 から Vector3
@@ -1518,6 +1657,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 追加成分の値 `fill` (`float`): `0.0`
 
@@ -1528,6 +1668,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 追加成分の値 `fill` (`float`): `0.0`
 
@@ -1538,6 +1679,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-vector3tovector4"></span>
 ##### Vector3 から Vector4
@@ -1546,6 +1688,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 追加成分の値 `fill` (`float`): `0.0`
 
@@ -1556,6 +1699,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `Color`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-vector4tovector2"></span>
 ##### Vector4 から Vector2
@@ -1564,6 +1708,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-vector4tovector3"></span>
 ##### Vector4 から Vector3
@@ -1572,6 +1717,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `a`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="family-18-geometry"></span>
 #### 幾何演算
@@ -1583,6 +1729,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1594,6 +1741,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1605,6 +1753,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1616,6 +1765,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1627,6 +1777,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1637,6 +1788,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1647,6 +1799,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1657,6 +1810,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX2`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1667,6 +1821,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX3`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1677,6 +1832,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `FloatX4`
 - **出力:** Value `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1690,6 +1846,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-extracttrmatrix"></span>
 #### TR 行列を抽出 (Scale なし)
@@ -1698,6 +1855,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** TR Matrix `value`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-matrixaxes"></span>
 #### 行列の軸
@@ -1706,6 +1864,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** X 軸 `xAxis`: `FloatX3`, Y 軸 `yAxis`: `FloatX3`, Z 軸 `zAxis`: `FloatX3`, 平行移動 `translation`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-matrixbreak"></span>
 #### 行列を行に分解
@@ -1714,6 +1873,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-matrixcompose"></span>
 #### 行列を作成
@@ -1722,6 +1882,7 @@ title: 標準ノード図鑑
 
 - **入力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **出力:** Matrix `value`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 行 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - 行 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -1735,6 +1896,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Inverse (zero on failure) `value`: `Matrix`, Valid (1=success, 0=failure) `valid`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-matrixmultiply"></span>
 #### 行列の積 (親 × ローカル)
@@ -1743,6 +1905,7 @@ title: 標準ノード図鑑
 
 - **入力:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **出力:** Matrix `value`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-rotatepoint"></span>
 #### 座標を回転
@@ -1751,6 +1914,7 @@ title: 標準ノード図鑑
 
 - **入力:** Point `point`: `FloatX3`, Rotation `rotation`: `FloatX3`
 - **出力:** Point `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
   - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1762,6 +1926,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix`
 - **出力:** Matrix `value`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1775,6 +1940,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`, Direction `direction`: `FloatX3`
 - **出力:** Direction `value`: `FloatX3`, W `w`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 方向 `direction` (`vector3`): `[0, 0, 1]`
 
@@ -1785,6 +1951,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`, Point (W=1) `point`: `FloatX3`
 - **出力:** Point `value`: `FloatX3`, W `w`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
 
@@ -1795,6 +1962,7 @@ title: 標準ノード図鑑
 
 - **入力:** Point `point`: `FloatX3`, Offset `translation`: `FloatX3`
 - **出力:** Point `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
   - 移動量 `translation` (`vector3`): `[0, 0, 0]`
@@ -1809,6 +1977,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`, 投影（モード・画角か高さ・アスペクト・ニア） `projection`: `FloatX4`, カット `cut`: `Float`
+- **使える場所:** Effect Graph
 - **設定と既定値:**
   - ビュー `view` (`string`): `"Game"`
 
@@ -1822,6 +1991,7 @@ title: 標準ノード図鑑
 
 - **入力:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 回転軸 `axis` (`vector3`): `[0, 0, 1]`
   - 角度（度） `angle` (`float`): `0`
@@ -1833,6 +2003,7 @@ title: 標準ノード図鑑
 
 - **入力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - X `x` (`float`): `0`
   - Y `y` (`float`): `0`
@@ -1846,6 +2017,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1856,6 +2028,7 @@ title: 標準ノード図鑑
 
 - **入力:** Roll Pitch Yaw (degrees) `euler`: `FloatX3`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - ロール X / ピッチ Y / ヨー Z（度） `euler` (`vector3`): `[0, 0, 0]`
 
@@ -1866,6 +2039,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-quaternioninverse"></span>
 #### 逆クォータニオン
@@ -1874,6 +2048,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1884,6 +2059,7 @@ title: 標準ノード図鑑
 
 - **入力:** A (applied second) `a`: `FloatX4`, B (applied first) `b`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - A（後に適用） `a` (`vector4`): `[0, 0, 0, 1]`
   - B（先に適用） `b` (`vector4`): `[0, 0, 0, 1]`
@@ -1895,6 +2071,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1905,6 +2082,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`, Vector `vector`: `FloatX3`
 - **出力:** Rotated Vector `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
   - ベクトル `vector` (`vector3`): `[1, 0, 0]`
@@ -1916,6 +2094,7 @@ title: 標準ノード図鑑
 
 - **入力:** From XYZW `a`: `FloatX4`, To XYZW `b`: `FloatX4`, T (0..1) `t`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 開始 (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
   - 終了 (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -1928,6 +2107,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1941,6 +2121,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -1954,6 +2135,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **出力:** Point `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -1965,6 +2147,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
 - **出力:** Integer (Float) `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -1978,6 +2161,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -1989,6 +2173,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
 - **出力:** Vector `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2005,6 +2190,7 @@ title: 標準ノード図鑑
 
 - **入力:** Time `time`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 
 <span id="category-composition"></span>
@@ -2020,6 +2206,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** すべてのグラフ
 
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
@@ -2028,6 +2215,7 @@ title: 標準ノード図鑑
 
 - **入力:** Spawn `spawn`: `Signal`
 - **出力:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group
 
 <span id="family-5"></span>
 ### Group の入出力
@@ -2039,6 +2227,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2049,6 +2238,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2059,6 +2249,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2069,6 +2260,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Int32`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2079,6 +2271,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
@@ -2087,6 +2280,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="node-groupinputvector2"></span>
 #### Group 入力 (Vector2)
@@ -2095,6 +2289,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2105,6 +2300,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2115,6 +2311,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2125,6 +2322,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2135,6 +2333,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2145,6 +2344,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2155,6 +2355,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2165,6 +2366,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
@@ -2173,6 +2375,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="node-groupoutputvector2"></span>
 #### Group 出力 (Vector2)
@@ -2181,6 +2384,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2191,6 +2395,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2201,6 +2406,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2214,6 +2420,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
@@ -2225,6 +2432,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
 
@@ -2235,6 +2443,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `value`: `Float`
 - **出力:** なし
+- **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
@@ -2246,6 +2455,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
 
@@ -2259,6 +2469,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
@@ -2270,6 +2481,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
 
@@ -2280,6 +2492,7 @@ title: 標準ノード図鑑
 
 - **入力:** Value `value`: `Float`
 - **出力:** なし
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
@@ -2291,6 +2504,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
+- **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
 
@@ -2304,6 +2518,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group
 
 <span id="node-source"></span>
 #### SOURCE
@@ -2312,6 +2527,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix`, Valid `valid`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 対象 `target` (`SourceTarget`): 所有者 (0) — 選択肢: 所有者 / 登録キー
   - 登録キー `key` (`string`): `""`
@@ -2332,6 +2548,7 @@ title: 標準ノード図鑑
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -2344,6 +2561,7 @@ title: 標準ノード図鑑
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
+- **使える場所:** パーティクル直下
 
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
@@ -2352,6 +2570,7 @@ title: 標準ノード図鑑
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - フレームブレンド `frameBlend` (`bool`): `false`
   - 合成方式 `blendMode` (`string`): `"Alpha"`
@@ -2364,6 +2583,7 @@ title: 標準ノード図鑑
 
 - **入力:** Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
 
@@ -2374,6 +2594,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
@@ -2384,6 +2605,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Model `value`: `Model`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
@@ -2395,6 +2617,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Texture `value`: `Texture`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Texture `assetPath` (`string`): `""`
 
@@ -2405,6 +2628,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
+- **使える場所:** Effect Graph、Spawnable Group、パーティクル直下
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
   - テクスチャ `assetPath` (`string`): `""`
@@ -2434,6 +2658,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RibbonPoints`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
   - 位置 `position` (`vector3`): `[0, 0, 0]`
@@ -2449,6 +2674,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
 - **出力:** 定義上の既定ピン: `RibbonPoints`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
 
@@ -2462,6 +2688,7 @@ title: 標準ノード図鑑
 
 - **入力:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Half extent `extent` (`vector3`): `[1, 1, 1]`
@@ -2473,6 +2700,7 @@ title: 標準ノード図鑑
 
 - **入力:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
@@ -2484,6 +2712,7 @@ title: 標準ノード図鑑
 
 - **入力:** Center `center`: `FloatX3`, Radius `radius`: `Float`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
@@ -2495,6 +2724,7 @@ title: 標準ノード図鑑
 
 - **入力:** Emit `trigger`: `Signal`
 - **出力:** Emitted total `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Particles per arrival `count` (`float`): `10`
 
@@ -2505,6 +2735,7 @@ title: 標準ノード図鑑
 
 - **入力:** 毎秒の生成数 `rate`: `Float`
 - **出力:** 累積生成数 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
 
@@ -2515,6 +2746,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 終点では `end` (`string`): `"loop"`
@@ -2531,6 +2763,7 @@ title: 標準ノード図鑑
 
 - **入力:** U `u`: `Float`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -2542,6 +2775,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -2552,6 +2786,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -2560,6 +2795,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - アトリビュート `attribute` (`string`): `""`
   - 型 `type` (`string`): `"Float"`
@@ -2571,6 +2807,7 @@ title: 標準ノード図鑑
 
 - **入力:** インデックス `index`: `Float`
 - **出力:** Location `location`: `Location`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 選び方 `domain` (`string`): `"surface"`
@@ -2588,6 +2825,7 @@ title: 標準ノード図鑑
 
 - **入力:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
@@ -2602,6 +2840,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Age `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
@@ -2610,6 +2849,7 @@ title: 標準ノード図鑑
 
 - **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
 - **出力:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
@@ -2622,6 +2862,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### パーティクルステージ出力
@@ -2630,6 +2871,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleburst"></span>
 #### バースト発火
@@ -2638,6 +2880,7 @@ title: 標準ノード図鑑
 
 - **入力:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Burst count `burstCount` (`float`): `0`
 
@@ -2648,6 +2891,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Color `value`: `Color`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
@@ -2656,6 +2900,7 @@ title: 標準ノード図鑑
 
 - **入力:** Solve `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - パターン `pattern` (`ConstraintPattern`): Chain（紐） (0) — 選択肢: Chain（紐） / Grid（格子）
   - Strand（紐の粒数） `strand` (`int`): `16`
@@ -2675,6 +2920,7 @@ title: 標準ノード図鑑
 
 - **入力:** Slot `slot`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Slot `slot` (`int`): `0`
 
@@ -2685,6 +2931,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
@@ -2696,6 +2943,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Delta Position `value`: `FloatX3`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticledeltarow0"></span>
 #### Emitter 差分行 0（旧）
@@ -2704,6 +2952,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Row 0 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-cpuparticledeltarow1"></span>
 #### Emitter 差分行 1（旧）
@@ -2712,6 +2961,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Row 1 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-cpuparticledeltarow2"></span>
 #### Emitter 差分行 2（旧）
@@ -2720,6 +2970,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Row 2 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-cpuparticledeltarow3"></span>
 #### Emitter 差分行 3（旧）
@@ -2728,6 +2979,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Row 3 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter 入力
@@ -2736,6 +2988,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Emitter 行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleid"></span>
 #### パーティクル ID
@@ -2744,6 +2997,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ID (UInt32 sample index) `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleinputbool"></span>
 #### パーティクル入力（真偽値）
@@ -2752,6 +3006,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2762,6 +3017,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2772,6 +3028,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
+- **使える場所:** パーティクル直下
 
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
@@ -2780,6 +3037,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Model `value`: `Model`
+- **使える場所:** パーティクル直下
 
 <span id="node-cpuparticleinputsignal"></span>
 #### パーティクル Signal 入力
@@ -2788,6 +3046,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleinputvector3"></span>
 #### パーティクル Vector3 入力
@@ -2796,6 +3055,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2806,6 +3066,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2816,6 +3077,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -2829,6 +3091,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Life `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlemove"></span>
 #### パーティクルを移動
@@ -2837,6 +3100,7 @@ title: 標準ノード図鑑
 
 - **入力:** Update `signal`: `Signal`, Acceleration `acceleration`: `FloatX3`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
 
@@ -2847,6 +3111,7 @@ title: 標準ノード図鑑
 
 - **入力:** Radius `radius`: `Float`
 - **出力:** Count `count`: `Float`, Found `found`: `Bool`, Nearest ID `nearestId`: `Float`, Nearest Distance `nearestDistance`: `Float`, Center `center`: `FloatX3`, Complete `complete`: `Bool`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Radius `radius` (`float`): `1`
   - Search Limit `searchLimit` (`int`): `256`
@@ -2858,6 +3123,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2868,6 +3134,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2878,6 +3145,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleoutputvector3"></span>
 #### パーティクル Vector3 出力
@@ -2886,6 +3154,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2896,6 +3165,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2906,6 +3176,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Position `value`: `FloatX3`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlereadbyid"></span>
 #### ID 指定でパーティクルを読み取る
@@ -2914,6 +3185,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`
 - **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
 
@@ -2924,6 +3196,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `Color`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `3`
@@ -2936,6 +3209,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `0`
@@ -2948,6 +3222,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `FloatX2`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `4`
@@ -2960,6 +3235,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `1`
@@ -2972,6 +3248,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Seed `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlesetage"></span>
 #### パーティクルの経過時間を設定
@@ -2980,6 +3257,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Age `value`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Age `value` (`float`): `0`
 
@@ -2990,6 +3268,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Color `value`: `Color`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Color `value` (`color`): `[1, 1, 1, 1]`
 
@@ -3000,6 +3279,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Life `value`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Life `value` (`float`): `2`
 
@@ -3010,6 +3290,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`float`): `0`
@@ -3021,6 +3302,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX2`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector2`): `[0, 0]`
@@ -3032,6 +3314,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector3`): `[0, 0, 0]`
@@ -3043,6 +3326,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX4`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
@@ -3054,6 +3338,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Position `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Position `value` (`vector3`): `[0, 0, 0]`
 
@@ -3064,6 +3349,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Size `value`: `FloatX2`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Size `value` (`vector2`): `[1, 1]`
 
@@ -3074,6 +3360,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Velocity `value` (`vector3`): `[0, 1, 0]`
 
@@ -3084,6 +3371,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Size `value`: `FloatX2`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlespawn"></span>
 #### 生成
@@ -3092,6 +3380,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** パーティクル直下
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -3100,6 +3389,7 @@ title: 標準ノード図鑑
 
 - **入力:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - 目標 `goal` (`ParticleGoalSource`): Home（生まれた位置） (1) — 選択肢: Target（目標） / Home（生まれた位置）
   - Stiffness `stiffness` (`float`): `20`
@@ -3112,6 +3402,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlestepdelta"></span>
 #### パーティクルのステップ時間差
@@ -3120,6 +3411,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Step delta `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleupdate"></span>
 #### 更新
@@ -3128,6 +3420,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** パーティクル直下
 
 <span id="node-cpuparticlevelocity"></span>
 #### パーティクルの速度
@@ -3136,6 +3429,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Velocity `value`: `FloatX3`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
@@ -3144,6 +3438,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
 
@@ -3154,6 +3449,7 @@ title: 標準ノード図鑑
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Color`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3165,6 +3461,7 @@ title: 標準ノード図鑑
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3176,6 +3473,7 @@ title: 標準ノード図鑑
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3190,6 +3488,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
   - U 軸（0 X、1 Y、2 Z） `axisU` (`int`): `0`
@@ -3209,6 +3508,7 @@ title: 標準ノード図鑑
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3220,6 +3520,7 @@ title: 標準ノード図鑑
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
@@ -3232,6 +3533,7 @@ title: 標準ノード図鑑
 
 - **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
@@ -3245,6 +3547,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Iso Level `isoLevel` (`float`): `0.5`
@@ -3258,6 +3561,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
@@ -3269,6 +3573,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - フレームブレンド `frameBlend` (`bool`): `false`
 
@@ -3286,6 +3591,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** すべてのグラフ
 - **設定と既定値:**
   - テキスト `text` (`string`): `""`
   - コメントの書式 `format` (`CommentFormat`): プレーンテキスト (0) — 選択肢: プレーンテキスト / Markdown / HTML
@@ -3305,6 +3611,7 @@ title: 標準ノード図鑑
 
 - **入力:** ワールド行列 `matrix`: `Matrix`, 表示（0/1） `visible`: `Float`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 有効（ライブ転送時のみ） `enabled` (`bool`): `true`
   - モデルアセット `assetPath` (`string`): `""`
@@ -3318,6 +3625,7 @@ title: 標準ノード図鑑
 
 - **入力:** ワールド行列 `matrix`: `Matrix`, 表示（0/1） `visible`: `Float`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 有効（ライブ転送時のみ） `enabled` (`bool`): `true`
   - テキスト `text` (`string`): `"Debug"`
@@ -3338,6 +3646,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 点 `point`: `Float`
+- **使える場所:** Custom Topology
 - **設定と既定値:**
   - Offset（-1 で 1 つ前の点） `offset` (`int`): `-1`
 
@@ -3348,6 +3657,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 点 `point`: `Float`, 距離 `distance`: `Float`
+- **使える場所:** Custom Topology
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 対象 `direction` (`string`): `"any"`
@@ -3359,6 +3669,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Index `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, ID `id`: `Float`
+- **使える場所:** Custom Topology
 
 <span id="family-group-field"></span>
 ### Field
@@ -3370,6 +3681,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Shapes"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3385,6 +3697,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"World"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3399,6 +3712,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Fluid"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3413,6 +3727,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Nearby"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -3431,6 +3746,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Composite"`
   - 演算 `operation` (`WorldFieldCompositeOperation`): 足す (0) — 選択肢: 足す / 掛ける（マスク） / 混ぜる / 強い方 / 弱い方
@@ -3443,6 +3759,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Lines"`
   - 元 `source` (`WorldFieldDerivedSource`): リボン（パーティクル） (0) — 選択肢: リボン（パーティクル） / トポロジー / 曲線（Point Set）
@@ -3461,6 +3778,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Noise"`
   - パターン `mode` (`WorldFieldProceduralPattern`): ノイズ (0) — 選択肢: ノイズ / グラデーション / 放射
@@ -3481,6 +3799,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Pull"`
   - 半径 `radius` (`float`): `10`
@@ -3505,6 +3824,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Scene"`
   - 厚み `thickness` (`float`): `0.5`
@@ -3516,6 +3836,7 @@ title: 標準ノード図鑑
 
 - **入力:** Shapes `shapes`: `SdfShape`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Surface"`
   - ソース `source` (`WorldFieldSdfSource`): 形状 (0) — 選択肢: 形状 / 焼き込み
@@ -3535,6 +3856,7 @@ title: 標準ノード図鑑
 
 - **入力:** Previous `previous`: `SdfShape`
 - **出力:** Shape `shape`: `SdfShape`
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面
   - 演算 `operation` (`WorldFieldSdfOperation`): 和 (0) — 選択肢: 和 / 差 / 積 / スムーズ和 / スムーズ差 / スムーズ積
@@ -3550,6 +3872,7 @@ title: 標準ノード図鑑
 
 - **入力:** Source `source`: `Field`
 - **出力:** Field `field`: `Field`
+- **使える場所:** World Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Wind"`
   - ソルバー `solver` (`WorldFieldSolver`): 速度 (0) — 選択肢: 速度 / 流体
@@ -3574,6 +3897,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Name `name` (`string`): `"Var"`
 
@@ -3584,6 +3908,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Out `out`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - Name `name` (`string`): `""`
 
@@ -3594,6 +3919,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="family-group-point-attributes"></span>
 ### Point Attributes
@@ -3605,6 +3931,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 値（0〜1） `value`: `Float`
+- **使える場所:** Point Attributes
 - **設定と既定値:**
   - Frequency（1 m あたり） `frequency` (`float`): `1`
   - Octaves（1〜8） `octaves` (`int`): `3`
@@ -3617,6 +3944,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction（Index ÷ (Count − 1)） `fraction`: `Float`
+- **使える場所:** Point Attributes
 
 <span id="family-group-point-sets"></span>
 ### Point Set
@@ -3628,6 +3956,7 @@ title: 標準ノード図鑑
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh
@@ -3636,6 +3965,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - メッシュアセット `mesh` (`string`): `""`
 
@@ -3646,6 +3976,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - スロット `slot` (`string`): `"Spline"`
   - スプラインの最大数 `count` (`int`): `1`
@@ -3657,6 +3988,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - スロット `slot` (`string`): `"Points"`
 
@@ -3667,6 +3999,7 @@ title: 標準ノード図鑑
 
 - **入力:** ソース `model`: `Model`
 - **出力:** 定義上の既定ピン: `PointSetOutput`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - Point Set 名 `name` (`string`): `"Mesh"`
   - 固定した点を使う `useFrozen` (`bool`): `false`
@@ -3678,6 +4011,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - CPU パーティクルシステム `system` (`string`): `""`
 
@@ -3688,6 +4022,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - 曲線 `curveType` (`string`): `"catmullRom"`
   - 閉じる `closed` (`bool`): `false`
@@ -3700,6 +4035,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - スケルタルメッシュ アセット `mesh` (`string`): `""`
 
@@ -3710,6 +4046,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
 
@@ -3720,6 +4057,7 @@ title: 標準ノード図鑑
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 - **設定と既定値:**
   - アトリビュート `attribute` (`string`): `"Color"`
   - チャンネル `lane` (`string`): `"x"`
@@ -3737,6 +4075,7 @@ title: 標準ノード図鑑
 
 - **入力:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
 - **出力:** なし
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 露出（EV） `exposure` (`float`): `0`
   - 彩度 `saturation` (`float`): `0`
@@ -3772,6 +4111,7 @@ title: 標準ノード図鑑
 
 - **入力:** テクスチャ 0 `texture0`: `ProceduralTexture`, テクスチャ 1 `texture1`: `ProceduralTexture`, テクスチャ 2 `texture2`: `ProceduralTexture`, テクスチャ 3 `texture3`: `ProceduralTexture`
 - **出力:** Output `value`: `Material`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-proceduralmodel"></span>
 #### プロシージャルモデル
@@ -3780,6 +4120,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Output `value`: `Model`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、Attribute
 
 <span id="node-proceduraltexture"></span>
 #### プロシージャルテクスチャ
@@ -3788,6 +4129,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Output `value`: `ProceduralTexture`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="family-group-render-graph"></span>
 ### Render Graph
@@ -3799,6 +4141,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 描画行列 `drawMatrix`: `Matrix`
+- **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderoutput"></span>
 #### 描画出力
@@ -3807,6 +4150,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
+- **使える場所:** CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point attributes（名前:型, …） `pointAttributes` (`string`): `""`
 
@@ -3817,6 +4161,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`
+- **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
 #### 描画パーティクルのカスタム属性
@@ -3825,6 +4170,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 値 `value`: `Float`
+- **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - スロット `slot` (`int`): `0`
 
@@ -3835,6 +4181,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ビュー行列 `matrix`: `Matrix`, 投影 `projection`: `FloatX4`
+- **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="family-group-topology"></span>
 ### Topology
@@ -3846,6 +4193,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - これより離れたら切る `maxSegment` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `1`
@@ -3859,6 +4207,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - Link To を範囲内に折り返す `wrap` (`bool`): `false`
 
@@ -3869,6 +4218,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - これより長い線分を除く `maxLength` (`float`): `100`
 
@@ -3879,6 +4229,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Topology`, B `b`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 
 <span id="node-topologyoutput"></span>
 #### Topology の出力
@@ -3887,6 +4238,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `TopologyOutput`
+- **使える場所:** Topology
 - **設定と既定値:**
   - Topology 名 `name` (`string`): `"Trail"`
 
@@ -3897,6 +4249,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
@@ -3915,6 +4268,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - 中心 `center` (`vector3`): `[0, 0, 0]`
   - 中心での幅 `tailWidth` (`float`): `1`
@@ -3928,6 +4282,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
@@ -3940,6 +4295,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
@@ -3957,6 +4313,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - ソース名 `source` (`string`): `""`
 
@@ -3967,6 +4324,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
@@ -3981,6 +4339,7 @@ title: 標準ノード図鑑
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
 - **設定と既定値:**
   - トレイルの点の数 `points` (`int`): `32`
   - 長さ（秒） `maxAge` (`float`): `0.5`

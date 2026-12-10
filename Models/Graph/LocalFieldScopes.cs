@@ -28,6 +28,13 @@ public sealed class LocalFieldScope
     public int Depth { get; }
     public bool IsRoot => Parent is null;
     public List<LocalFieldEntry> Fields { get; } = [];
+    /// <summary>The scope's Local Field graph container (#120), or null when the scope has none.</summary>
+    public GraphNodeSnapshot? Container { get; internal set; }
+    /// <summary>The Field nodes of the scope's Local Field graph that are rows of the Field table (#120).</summary>
+    public IEnumerable<GraphNodeSnapshot> Kinds => Container?.ChildGraph?.Nodes.Where(node =>
+        LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value)) ?? [];
+    /// <summary>The scope id the Field table records: the Spawnable Group id, or <see cref="Guid.Empty"/> for the root.</summary>
+    public Guid Id => GroupId ?? Guid.Empty;
     public List<LocalFieldScope> Children { get; } = [];
 
     /// <summary>This scope, then its parent, up to the root.</summary>
@@ -43,6 +50,10 @@ public sealed class LocalFieldScope
         foreach (var child in Children)
             foreach (var nested in child.DepthFirst()) yield return nested;
     }
+
+    /// <summary>Local Field kinds visible here (#120): own first, then each ancestor's.</summary>
+    public IEnumerable<(LocalFieldScope Scope, GraphNodeSnapshot Node)> VisibleKinds() =>
+        SelfAndAncestors().SelectMany(scope => scope.Kinds.Select(node => (scope, node)));
 
     /// <summary>Fields visible here: own first, then each ancestor's.</summary>
     public IEnumerable<(LocalFieldScope Scope, LocalFieldEntry Field)> VisibleFields() =>
@@ -93,6 +104,12 @@ public static class LocalFieldScopes
     {
         foreach (var node in graph.Nodes)
         {
+            if (node.Kind == GraphLayers.LocalFieldKind)
+            {
+                // Only directly in the scope graph (GraphLayers.Validate); the first one wins in a broken document.
+                if (scope.GraphPath.SequenceEqual(path)) scope.Container ??= node;
+                continue;
+            }
             if (GraphLayers.IsLayer(node.Kind) || GraphLayers.IsHidden(node.Kind)) continue;
             if (GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind))
             {

@@ -148,7 +148,21 @@ public sealed class LocalFieldView : UserControl
         if (!scope.IsRoot)
             header.Children.Add(Muted(text.Get("LocalField.AlsoSees", string.Join(", ", scope.SelfAndAncestors().Skip(1).Select(item => item.Name)))));
         column.Children.Add(Card(header, strong: true));
-        if (scope.Fields.Count == 0) column.Children.Add(Muted(text.Get("LocalField.NoFields")));
+        var kinds = scope.Kinds.ToArray();
+        if (scope.Fields.Count == 0 && kinds.Length == 0) column.Children.Add(Muted(text.Get("LocalField.NoFields")));
+        // #120: the scope's Local Field graph (Primitive, Procedural, Composite, SDF, Derived), opened in the card flow.
+        var graphBody = new StackPanel { Spacing = 3 };
+        graphBody.Children.Add(new TextBlock { Text = text.Get("LocalField.KindsTitle"), FontWeight = FontWeight.SemiBold });
+        foreach (var node in kinds)
+            graphBody.Children.Add(new TextBlock { Text = "◇ " + GraphWorkspaceViewModel.FieldName(node) + " · " + KindName(node),
+                TextTrimming = TextTrimming.CharacterEllipsis });
+        if (kinds.Length == 0) graphBody.Children.Add(Muted(text.Get("LocalField.KindsHint")));
+        var edit = new Button { Name = "EditLocalFieldGraph_" + scope.Id.ToString("N"), Content = text.Get("Layers.EditGraph"),
+            Margin = new Thickness(0, 4, 0, 0), IsEnabled = !graph.IsReadOnly || scope.Container is not null };
+        var graphScope = scope;
+        edit.Click += (_, _) => graph.RunAuthoringAction(() => graph.EnterLocalFieldGraph(graphScope.GraphPath));
+        graphBody.Children.Add(edit);
+        column.Children.Add(Card(graphBody, strong: false));
         foreach (var field in scope.Fields)
         {
             var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
@@ -192,6 +206,11 @@ public sealed class LocalFieldView : UserControl
             return button;
         }
     }
+
+    private static string KindName(Models.Graph.GraphNodeSnapshot node) =>
+        Models.Graph.GraphNodeDefinition.Find(node.Kind) is { } definition
+            ? string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : LocalizationService.Shared.Get(definition.DisplayNameKey)
+            : node.Kind.Value;
 
     private static TextBlock Muted(string value) =>
         new() { Text = value, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush") };

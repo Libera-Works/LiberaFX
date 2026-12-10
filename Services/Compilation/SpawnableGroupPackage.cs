@@ -111,10 +111,14 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (resourceContext is not null) graph = PointSetMeshResolution.Apply(graph, resourceContext);
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
-        if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
+        // Local Field graphs (#120) add their rows after the World Field rows; every read must respect the scope rule.
+        var localFields = LocalFieldScopes.Build(graph, "Root").DepthFirst().Any(scope => scope.Container is not null);
+        if (options?.WorldFields is null && (GraphLayers.Find(graph, GraphLayer.Field) is not null || localFields))
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
+        options?.WorldFields?.ValidateLocalReads(graph);
         if (options?.PointSets is null && (GraphLayers.Find(graph, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(graph).Count > 0))
             options = (options ?? VfxCompileOptions.Distribution) with { PointSets = PointSetTable.Extract(graph) };
+        if (localFields) graph = GraphLayers.StripLocalFields(graph);
         // GPU particles reading Fields (W6-1); a read with no World Field graph fails here with the Field's name.
         var (gpuBound, gpuTable) = GpuWorldFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         if (!ReferenceEquals(gpuBound, graph))
@@ -170,7 +174,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             source = ParticleEmissionLowering.Lower(source, gpu: true);
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
-            var cpu = CpuParticleCompilation.Lower(source, scopeResources, options);
+            // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
+            var scopeOptions = options is null ? null : options with
+            {
+                FieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)]
+            };
+            var cpu = CpuParticleCompilation.Lower(source, scopeResources, scopeOptions);
             var scope = cpu.Graph;
             var flat = GroupBoundaryLowering.Lower(scope);
             if (flat.Nodes.Count(node => node.Kind.Value == "LifeTime") > 1)

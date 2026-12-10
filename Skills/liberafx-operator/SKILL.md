@@ -100,6 +100,16 @@ graph or assuming hidden behavior.
 - **Local Fields** (such as Fluid 2D velocity or a Flow Map Field) are read
   only inside the same effect: a scope sees its own and its ancestors' Local
   Fields, never a sibling's.
+  - Each scope (root, Spawnable Group) can also have a **Local Field graph**
+    (hidden `LocalFieldLayer` container; enter it with `libera_graph_enter`
+    and nodeId `"localField"` from the scope's graph, created when missing). It
+    holds the World Field kinds Primitive, Procedural, Composite, SDF (with SDF
+    Shape) and Derived, without tags; Physics and Linger are build errors there.
+  - CPU particles (World Field node) and GPU particles (`worldField`) read a
+    Local Field by its Field name. Field names are unique in the effect across
+    World and Local. Reading a sibling's or child's Local Field is a build error.
+  - A Derived Local Field reads particles as of the frame start (one frame late).
+    Particle-made Fields (density/velocity grids) are not available yet.
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules

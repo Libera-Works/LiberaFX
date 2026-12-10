@@ -1161,6 +1161,26 @@
       }
     },
     {
+      "id": "local-field-kinds",
+      "title": "Local Field kinds",
+      "group": "fields",
+      "summary": "Per-scope Local Field graphs with the Primitive, Procedural, Composite, SDF and Derived kinds, the package Local Field table and CPU/GPU reads (#120).",
+      "paths": [
+        "Assets/Nodes/LocalFieldLayer.json",
+        "Services/Compilation/WorldFieldTable.Local.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.LocalFields.cs",
+        "Tests/WorldFieldTests.Local.cs"
+      ],
+      "dependsOn": ["local-field", "world-field"],
+      "tests": {
+        "dotnet": ["--local-field-kinds"],
+        "ctest": ["liberafx_world_field_kinds_tests"]
+      },
+      "smoke": {
+        "dotnet": ["--local-field-kinds"]
+      }
+    },
+    {
       "id": "fluid-2d",
       "title": "Fluid 2D",
       "group": "fields",

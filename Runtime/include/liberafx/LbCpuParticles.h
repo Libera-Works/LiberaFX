@@ -86,8 +86,11 @@ public:
     // §4.6: a published Field still lives at effect time `time` (Always, or a
     // Burst / Fade within its duration); it keeps the effect from ending idle.
     bool publishesFields(double time) const noexcept;
-    // time: effect time of the instance (published Fields' time shape, §4.6).
-    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time = 0);
+    // time: effect time of the instance (published Fields' time shape, §4.6). scopeTimes (#120): the ages of this
+    // scope's instance and its ancestors', nearest first; a Local Primitive Field runs on its owner scope's age.
+    // Null = only this scope (time).
+    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time = 0,
+        const std::vector<double>* scopeTimes = nullptr);
     void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.

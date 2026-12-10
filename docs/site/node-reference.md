@@ -83,6 +83,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** 1 `then_0`: `Signal`, 2 `then_1`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Output count `outputs` (`int`): `2`
 
@@ -93,6 +94,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Implicit definition port: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="family-7"></span>
 ### Lifecycle
@@ -104,6 +106,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-delay"></span>
 #### Delay
@@ -112,6 +115,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`, Seconds `seconds`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission
 - **Settings and defaults:**
   - Seconds `seconds` (`float`): `1`
 
@@ -122,6 +126,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-effectage"></span>
 #### Effect Age
@@ -130,6 +135,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-enterend"></span>
 #### Enter End
@@ -138,6 +144,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-enterloop"></span>
 #### Enter Loop
@@ -146,6 +153,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-enterstart"></span>
 #### Enter Start
@@ -154,6 +162,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-forcecurrent"></span>
 #### Force Current
@@ -162,6 +171,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-forceeffect"></span>
 #### Force Effect
@@ -170,6 +180,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-instancenormalizedage"></span>
 #### Instance Normalized Age
@@ -178,6 +189,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### Instance Remaining
@@ -186,6 +198,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-lifetime"></span>
 #### Life Time
@@ -194,6 +207,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seconds `seconds`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Seconds `seconds` (`float`): `2`
 
@@ -204,6 +218,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Time (-1: instance age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
 - **Outputs:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Interval `length` (`float`): `1`
   - Count `count` (`float`): `0`
@@ -216,6 +231,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Effect Graph
 
 <span id="node-phasetime"></span>
 #### Phase Time
@@ -224,6 +240,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="family-16"></span>
 ### Spawnable Group
@@ -238,6 +255,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-onstart"></span>
 ##### On Start
@@ -246,6 +264,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission
 
 <span id="node-ownerdestroy"></span>
 ##### Owner Destroy (request)
@@ -254,6 +273,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Spawnable Group
 
 <span id="family-16-inputs"></span>
 #### Spawnable inputs
@@ -265,6 +285,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -276,6 +297,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Color`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`color`): `[1, 1, 1, 1]`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -287,6 +309,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -298,6 +321,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Matrix`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
 
@@ -308,6 +332,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Spawnable Group
 
 <span id="node-spawninputvector2"></span>
 ##### Spawn Input (Vector2)
@@ -316,6 +341,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -327,6 +353,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -338,6 +365,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
@@ -352,6 +380,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`bool`): `false`
 
@@ -362,6 +391,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Color`
 - **Outputs:** Implicit definition port: `Color`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`color`): `[1, 1, 1, 1]`
 
@@ -372,6 +402,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`float`): `0`
 
@@ -382,6 +413,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Spawnable Group
 
 <span id="node-spawnoutputvector2"></span>
 ##### Group Output (Vector2)
@@ -390,6 +422,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`vector2`): `[0, 0]`
 
@@ -400,6 +433,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`vector3`): `[0, 0, 0]`
 
@@ -410,6 +444,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -423,6 +458,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Condition `condition`: `Float`, Event `event`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Operation `operation` (`CompareOperator`): < (0) — Options: < / <= / == / != / >= / >
   - Mode `mode` (`CompareMode`): False to True (0) — Options: False to True / True Each Update
@@ -434,6 +470,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** Last comparison (0/1) `condition`: `Float`, True `whenTrue`: `Signal`, False `whenFalse`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Comparison `comparison` (`HostQualityComparison`): GreaterOrEqual (5) — Options: Equal / NotEqual / Less / LessOrEqual / Greater / GreaterOrEqual
   - Quality tier `tier` (`HostQualityTier`): High (2) — Options: Low / Medium / High / Ultra / Cinematic
@@ -445,6 +482,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Tier (0 Low to 4 Cinematic) `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-scalability"></span>
 #### Scalability
@@ -453,6 +491,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Low `low` (`float`): `0.25`
   - Medium `medium` (`float`): `0.5`
@@ -467,6 +506,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
 - **Outputs:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Mode `mode` (`SignalAndMode`): Same Update (0) — Options: Same Update / Accumulate Until Both
 
@@ -477,6 +517,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `value`: `FloatX4`, Capture `signal`: `Signal`
 - **Outputs:** Captured value `value`: `FloatX4`, Signal with value `signal`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-signalor"></span>
 #### Signal OR
@@ -485,6 +526,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
 - **Outputs:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-signaltonumber"></span>
 #### Signal To Number
@@ -493,6 +535,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`, Reset `reset`: `Signal`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Mode `mode` (`SignalToNumberMode`): Pulse (0) — Options: Pulse / Latch / Counter
 
@@ -506,6 +549,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Emit `signal`: `Signal`, Count `value`: `Float`
 - **Outputs:** Requested total `value`: `Float`, Then `signal`: `Signal`
+- **Usable in:** Emission
 - **Settings and defaults:**
   - Count `value` (`float`): `0`
 
@@ -516,6 +560,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Emission
 
 <span id="node-emittercontext"></span>
 #### Emitter Context
@@ -524,6 +569,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Reset history `reset`: `Signal`
 - **Outputs:** Matrix `matrix`: `Matrix`, Previous matrix `previousMatrix`: `Matrix`, Time `time`: `Float`, Previous time `previousTime`: `Float`, Delta time `deltaTime`: `Float`, Has previous `hasPrevious`: `Bool`
+- **Usable in:** Emission
 
 <span id="node-particleemission"></span>
 #### Emission
@@ -532,6 +578,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** particle level
 
 <span id="node-previousvalue"></span>
 #### Previous Value
@@ -540,6 +587,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `value`: `Float`, Reset `reset`: `Signal`
 - **Outputs:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Value type `valueType` (`PreviousValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Matrix
 
@@ -557,6 +605,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`bool`): `false`
 
@@ -567,6 +616,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** Implicit definition port: `Color`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`color`): `[1.0, 1.0, 1.0, 1.0]`
 
@@ -577,6 +627,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`float`): `0.0`
 
@@ -587,6 +638,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`vector2`): `[0.0, 0.0]`
 
@@ -597,6 +649,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -607,6 +660,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -617,6 +671,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`int`): `0`
 
@@ -627,6 +682,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
 - **Outputs:** Implicit definition port: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `value` (`Interpolation`): Linear (1) — Options: Constant / Linear / Smooth
 
@@ -637,6 +693,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `String`
 - **Outputs:** Implicit definition port: `String`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Value `value` (`string`): `""`
 
@@ -653,6 +710,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -663,6 +721,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -674,6 +733,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Bool`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-ceil"></span>
 ##### Ceil
@@ -682,6 +742,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -692,6 +753,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`, Min `b`: `Float`, Max `c`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
   - Min `b` (`float`): `0.0`
@@ -704,6 +766,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -715,6 +778,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Time (0..1) `t`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Time (0..1) `t` (`float`): `0.0`
   - Type `type` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
@@ -726,6 +790,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -736,6 +801,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -746,6 +812,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Src `a`: `Float`, Multiple `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Src `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
@@ -757,6 +824,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -767,6 +835,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`, Start `b`: `Float`, End `c`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
   - Start `b` (`float`): `0.0`
@@ -779,6 +848,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`, T `c`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -791,6 +861,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `1.0`
 
@@ -801,6 +872,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `1.0`
 
@@ -811,6 +883,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`, C `c`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -823,6 +896,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -834,6 +908,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -845,6 +920,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`, Divisor `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
   - Divisor `b` (`float`): `1.0`
@@ -856,6 +932,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `1.0`
   - B `b` (`float`): `1.0`
@@ -867,6 +944,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
@@ -878,6 +956,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -888,6 +967,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -898,6 +978,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -908,6 +989,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`, Low `b`: `Float`, High `c`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
   - Low `b` (`float`): `0.0`
@@ -920,6 +1002,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -930,6 +1013,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`, Edge `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
   - Edge `b` (`float`): `0.0`
@@ -941,6 +1025,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `0.0`
@@ -952,6 +1037,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
@@ -965,6 +1051,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -975,6 +1062,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Y `a`: `Float`, X `b`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Y `a` (`float`): `0.0`
   - X `b` (`float`): `0.0`
@@ -986,6 +1074,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -996,6 +1085,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1006,6 +1096,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1016,6 +1107,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1026,6 +1118,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-radtodeg"></span>
 ##### RadToDeg
@@ -1034,6 +1127,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1044,6 +1138,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1054,6 +1149,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1064,6 +1160,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="family-9-integers"></span>
 #### Integers and conversions
@@ -1075,6 +1172,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-int32add"></span>
 ##### Int32 Add
@@ -1083,6 +1181,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1094,6 +1193,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `1`
@@ -1105,6 +1205,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1116,6 +1217,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1127,6 +1229,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Int32`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="family-9-time"></span>
 #### Time
@@ -1138,6 +1241,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="family-18"></span>
 ### Vectors
@@ -1152,6 +1256,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1162,6 +1267,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1172,6 +1278,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1182,6 +1289,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1193,6 +1301,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1204,6 +1313,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1215,6 +1325,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[1.0, 1.0]`
   - B `b` (`vector2`): `[1.0, 1.0]`
@@ -1226,6 +1337,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
   - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
@@ -1237,6 +1349,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
@@ -1248,6 +1361,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`, T `c`: `Float`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1260,6 +1374,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`, T `c`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1272,6 +1387,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`, T `c`: `Float`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1284,6 +1400,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1295,6 +1412,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1306,6 +1424,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1317,6 +1436,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1328,6 +1448,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1339,6 +1460,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1350,6 +1472,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[1.0, 1.0]`
   - B `b` (`vector2`): `[1.0, 1.0]`
@@ -1361,6 +1484,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
   - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
@@ -1372,6 +1496,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
@@ -1383,6 +1508,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1394,6 +1520,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1405,6 +1532,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1419,6 +1547,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX2`
 - **Outputs:** X `x`: `Float`, Y `y`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-breakvector3"></span>
 ##### Break Vector3
@@ -1427,6 +1556,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX3`
 - **Outputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-breakvector4"></span>
 ##### Break Vector4
@@ -1435,6 +1565,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-colortovector4"></span>
 ##### Color to Vector4
@@ -1443,6 +1574,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Color `a`: `Color`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-composevector4"></span>
 ##### Compose Vector4
@@ -1451,6 +1583,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** R `r`: `Float`, G `g`: `Float`, B `b`: `Float`, A `a`: `Float`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - R `r` (`float`): `0.0`
   - G `g` (`float`): `0.0`
@@ -1464,6 +1597,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xy"`
 
@@ -1474,6 +1608,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xyz"`
 
@@ -1484,6 +1619,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xyzw"`
 
@@ -1494,6 +1630,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-scalartovector3"></span>
 ##### Scalar to Vector3
@@ -1502,6 +1639,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-scalartovector4"></span>
 ##### Scalar to Vector4
@@ -1510,6 +1648,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-vector2tovector3"></span>
 ##### Vector2 to Vector3
@@ -1518,6 +1657,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Added component fill `fill` (`float`): `0.0`
 
@@ -1528,6 +1668,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Added component fill `fill` (`float`): `0.0`
 
@@ -1538,6 +1679,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-vector3tovector4"></span>
 ##### Vector3 to Vector4
@@ -1546,6 +1688,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Added component fill `fill` (`float`): `0.0`
 
@@ -1556,6 +1699,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `Color`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-vector4tovector2"></span>
 ##### Vector4 to Vector2
@@ -1564,6 +1708,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-vector4tovector3"></span>
 ##### Vector4 to Vector3
@@ -1572,6 +1717,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="family-18-geometry"></span>
 #### Geometry
@@ -1583,6 +1729,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1594,6 +1741,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`, B `b`: `FloatX2`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
   - B `b` (`vector2`): `[0.0, 0.0]`
@@ -1605,6 +1753,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`, B `b`: `FloatX3`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
   - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
@@ -1616,6 +1765,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
@@ -1627,6 +1777,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1637,6 +1788,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1647,6 +1799,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1657,6 +1810,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX2`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector2`): `[0.0, 0.0]`
 
@@ -1667,6 +1821,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX3`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
 
@@ -1677,6 +1832,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
@@ -1690,6 +1846,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-extracttrmatrix"></span>
 #### Extract TR Matrix (No Scale)
@@ -1698,6 +1855,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** TR Matrix `value`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-matrixaxes"></span>
 #### Matrix Axes
@@ -1706,6 +1864,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** X Axis `xAxis`: `FloatX3`, Y Axis `yAxis`: `FloatX3`, Z Axis `zAxis`: `FloatX3`, Translation `translation`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-matrixbreak"></span>
 #### Break Matrix
@@ -1714,6 +1873,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-matrixcompose"></span>
 #### Compose Matrix
@@ -1722,6 +1882,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **Outputs:** Matrix `value`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Row 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - Row 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -1735,6 +1896,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Inverse (zero on failure) `value`: `Matrix`, Valid (1=success, 0=failure) `valid`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-matrixmultiply"></span>
 #### Matrix Multiply (Parent x Local)
@@ -1743,6 +1905,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-rotatepoint"></span>
 #### Rotate Point
@@ -1751,6 +1914,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Point `point`: `FloatX3`, Rotation `rotation`: `FloatX3`
 - **Outputs:** Point `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1762,6 +1926,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1775,6 +1940,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`, Direction `direction`: `FloatX3`
 - **Outputs:** Direction `value`: `FloatX3`, W `w`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Direction `direction` (`vector3`): `[0, 0, 1]`
 
@@ -1785,6 +1951,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`, Point (W=1) `point`: `FloatX3`
 - **Outputs:** Point `value`: `FloatX3`, W `w`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
 
@@ -1795,6 +1962,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Point `point`: `FloatX3`, Offset `translation`: `FloatX3`
 - **Outputs:** Point `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Translation `translation` (`vector3`): `[0, 0, 0]`
@@ -1809,6 +1977,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`, Projection (mode, FOV or height, aspect, near) `projection`: `FloatX4`, Cut `cut`: `Float`
+- **Usable in:** Effect Graph
 - **Settings and defaults:**
   - View `view` (`string`): `"Game"`
 
@@ -1822,6 +1991,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Axis `axis` (`vector3`): `[0, 0, 1]`
   - Angle (degrees) `angle` (`float`): `0`
@@ -1833,6 +2003,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - X `x` (`float`): `0`
   - Y `y` (`float`): `0`
@@ -1846,6 +2017,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1856,6 +2028,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Roll Pitch Yaw (degrees) `euler`: `FloatX3`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Roll X / Pitch Y / Yaw Z (degrees) `euler` (`vector3`): `[0, 0, 0]`
 
@@ -1866,6 +2039,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-quaternioninverse"></span>
 #### Quaternion Inverse
@@ -1874,6 +2048,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1884,6 +2059,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A (applied second) `a`: `FloatX4`, B (applied first) `b`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - A (applied second) `a` (`vector4`): `[0, 0, 0, 1]`
   - B (applied first) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -1895,6 +2071,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1905,6 +2082,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`, Vector `vector`: `FloatX3`
 - **Outputs:** Rotated Vector `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
   - Vector `vector` (`vector3`): `[1, 0, 0]`
@@ -1916,6 +2094,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** From XYZW `a`: `FloatX4`, To XYZW `b`: `FloatX4`, T (0..1) `t`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - From (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
   - To (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -1928,6 +2107,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -1941,6 +2121,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -1954,6 +2135,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -1965,6 +2147,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
 - **Outputs:** Integer (Float) `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -1978,6 +2161,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -1989,6 +2173,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
 - **Outputs:** Vector `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2005,6 +2190,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Time `time`: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 
 <span id="category-composition"></span>
@@ -2020,6 +2206,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** every graph
 
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
@@ -2028,6 +2215,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Spawn `spawn`: `Signal`
 - **Outputs:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group
 
 <span id="family-5"></span>
 ### Group boundary
@@ -2039,6 +2227,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2049,6 +2238,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Color`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2059,6 +2249,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2069,6 +2260,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Int32`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2079,6 +2271,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2087,6 +2280,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="node-groupinputvector2"></span>
 #### Group Input (Vector2)
@@ -2095,6 +2289,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2105,6 +2300,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2115,6 +2311,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2125,6 +2322,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2135,6 +2333,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2145,6 +2344,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2155,6 +2355,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2165,6 +2366,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2173,6 +2375,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="node-groupoutputvector2"></span>
 #### Group Output (Vector2)
@@ -2181,6 +2384,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2191,6 +2395,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2201,6 +2406,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2214,6 +2420,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
@@ -2225,6 +2432,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -2235,6 +2443,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `value`: `Float`
 - **Outputs:** None
+- **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
@@ -2246,6 +2455,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -2259,6 +2469,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
@@ -2270,6 +2481,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -2280,6 +2492,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `value`: `Float`
 - **Outputs:** None
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
@@ -2291,6 +2504,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
+- **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -2304,6 +2518,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group
 
 <span id="node-source"></span>
 #### Source
@@ -2312,6 +2527,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`, Valid `valid`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Target `target` (`SourceTarget`): Owner (0) — Options: Owner / Registered key
   - Registered key `key` (`string`): `""`
@@ -2332,6 +2548,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -2344,6 +2561,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
+- **Usable in:** particle level
 
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
@@ -2352,6 +2570,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Frame blending `frameBlend` (`bool`): `false`
   - Blend mode `blendMode` (`string`): `"Alpha"`
@@ -2364,6 +2583,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
 
@@ -2374,6 +2594,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Material `value`: `Material`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
@@ -2384,6 +2605,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
@@ -2395,6 +2617,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Texture `value`: `Texture`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
 
@@ -2405,6 +2628,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
+- **Usable in:** Effect Graph, Spawnable Group, particle level
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
   - Texture `assetPath` (`string`): `""`
@@ -2434,6 +2658,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
 - **Outputs:** Implicit definition port: `RibbonPoints`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
   - Position `position` (`vector3`): `[0, 0, 0]`
@@ -2449,6 +2674,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position 0–63 `position0..63`: `FloatX3` (dynamic 2–64, default 2)
 - **Outputs:** Implicit definition port: `RibbonPoints`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
 
@@ -2462,6 +2688,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
 - **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Half extent `extent` (`vector3`): `[1, 1, 1]`
@@ -2473,6 +2700,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
@@ -2484,6 +2712,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Center `center`: `FloatX3`, Radius `radius`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Radius `radius` (`float`): `1`
@@ -2495,6 +2724,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Emit `trigger`: `Signal`
 - **Outputs:** Emitted total `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Particles per arrival `count` (`float`): `10`
 
@@ -2505,6 +2735,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Particles / second `rate`: `Float`
 - **Outputs:** Emitted total `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
 
@@ -2515,6 +2746,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - At the end `end` (`string`): `"loop"`
@@ -2531,6 +2763,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** U `u`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -2542,6 +2775,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Point count `pointCount`: `Float`, Triangle count `primitiveCount`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -2552,6 +2786,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -2560,6 +2795,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
   - Type `type` (`string`): `"Float"`
@@ -2571,6 +2807,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Index `index`: `Float`
 - **Outputs:** Location `location`: `Location`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - Pick `domain` (`string`): `"surface"`
@@ -2588,6 +2825,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
@@ -2602,6 +2840,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Age `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
@@ -2610,6 +2849,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
@@ -2622,6 +2862,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### Particle Stage Output
@@ -2630,6 +2871,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleburst"></span>
 #### Burst
@@ -2638,6 +2880,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Burst count `burstCount` (`float`): `0`
 
@@ -2648,6 +2891,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Color `value`: `Color`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
@@ -2656,6 +2900,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Solve `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Pattern `pattern` (`ConstraintPattern`): Chain (0) — Options: Chain / Grid
   - Strand `strand` (`int`): `16`
@@ -2675,6 +2920,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Slot `slot`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
 
@@ -2685,6 +2931,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
@@ -2696,6 +2943,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Delta Position `value`: `FloatX3`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticledeltarow0"></span>
 #### Emitter Delta Row 0 (Legacy)
@@ -2704,6 +2952,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Row 0 `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-cpuparticledeltarow1"></span>
 #### Emitter Delta Row 1 (Legacy)
@@ -2712,6 +2961,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Row 1 `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-cpuparticledeltarow2"></span>
 #### Emitter Delta Row 2 (Legacy)
@@ -2720,6 +2970,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Row 2 `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-cpuparticledeltarow3"></span>
 #### Emitter Delta Row 3 (Legacy)
@@ -2728,6 +2979,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Row 3 `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter Input
@@ -2736,6 +2988,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Emitter Matrix `matrix`: `Matrix`, Delta Matrix `deltaMatrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleid"></span>
 #### Particle ID
@@ -2744,6 +2997,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** ID (UInt32 sample index) `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleinputbool"></span>
 #### Particle Input Bool
@@ -2752,6 +3006,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2762,6 +3017,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2772,6 +3028,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Material `value`: `Material`
+- **Usable in:** particle level
 
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
@@ -2780,6 +3037,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
+- **Usable in:** particle level
 
 <span id="node-cpuparticleinputsignal"></span>
 #### Particle Input Signal
@@ -2788,6 +3046,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleinputvector3"></span>
 #### Particle Input Vector3
@@ -2796,6 +3055,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2806,6 +3066,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2816,6 +3077,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -2829,6 +3091,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Life `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlemove"></span>
 #### Move Particle
@@ -2837,6 +3100,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Update `signal`: `Signal`, Acceleration `acceleration`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
 
@@ -2847,6 +3111,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Radius `radius`: `Float`
 - **Outputs:** Count `count`: `Float`, Found `found`: `Bool`, Nearest ID `nearestId`: `Float`, Nearest Distance `nearestDistance`: `Float`, Center `center`: `FloatX3`, Complete `complete`: `Bool`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Radius `radius` (`float`): `1`
   - Search Limit `searchLimit` (`int`): `256`
@@ -2858,6 +3123,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2868,6 +3134,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2878,6 +3145,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Implicit definition port: `Signal`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleoutputvector3"></span>
 #### Particle Output Vector3
@@ -2886,6 +3154,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2896,6 +3165,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2906,6 +3176,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `value`: `FloatX3`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlereadbyid"></span>
 #### Read Particle By ID
@@ -2914,6 +3185,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`
 - **Outputs:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
 
@@ -2924,6 +3196,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **Outputs:** Value `value`: `Color`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `3`
@@ -2936,6 +3209,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `0`
@@ -2948,6 +3222,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `4`
@@ -2960,6 +3235,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
   - Attribute `attr` (`int`): `1`
@@ -2972,6 +3248,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Seed `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlesetage"></span>
 #### Set Particle Age
@@ -2980,6 +3257,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Age `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Age `value` (`float`): `0`
 
@@ -2990,6 +3268,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Color `value`: `Color`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Color `value` (`color`): `[1, 1, 1, 1]`
 
@@ -3000,6 +3279,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Life `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Life `value` (`float`): `2`
 
@@ -3010,6 +3290,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`float`): `0`
@@ -3021,6 +3302,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX2`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector2`): `[0, 0]`
@@ -3032,6 +3314,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector3`): `[0, 0, 0]`
@@ -3043,6 +3326,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX4`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
@@ -3054,6 +3338,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Position `value`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Position `value` (`vector3`): `[0, 0, 0]`
 
@@ -3064,6 +3349,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Size `value`: `FloatX2`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Size `value` (`vector2`): `[1, 1]`
 
@@ -3074,6 +3360,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Velocity `value` (`vector3`): `[0, 1, 0]`
 
@@ -3084,6 +3371,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Size `value`: `FloatX2`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlespawn"></span>
 #### Spawn
@@ -3092,6 +3380,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** particle level
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -3100,6 +3389,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Goal `goal` (`ParticleGoalSource`): Home (1) — Options: Target / Home
   - Stiffness `stiffness` (`float`): `20`
@@ -3112,6 +3402,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlestepdelta"></span>
 #### Particle Step Delta
@@ -3120,6 +3411,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Step delta `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleupdate"></span>
 #### Update
@@ -3128,6 +3420,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** particle level
 
 <span id="node-cpuparticlevelocity"></span>
 #### Particle Velocity
@@ -3136,6 +3429,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Velocity `value`: `FloatX3`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
@@ -3144,6 +3438,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`
+- **Usable in:** CPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
 
@@ -3154,6 +3449,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Color`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3165,6 +3461,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3176,6 +3473,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
@@ -3190,6 +3488,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
   - U axis (0 X, 1 Y, 2 Z) `axisU` (`int`): `0`
@@ -3209,6 +3508,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3220,6 +3520,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
@@ -3232,6 +3533,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
@@ -3245,6 +3547,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Iso Level `isoLevel` (`float`): `0.5`
@@ -3258,6 +3561,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
   - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
@@ -3269,6 +3573,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Frame blending `frameBlend` (`bool`): `false`
 
@@ -3286,6 +3591,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** every graph
 - **Settings and defaults:**
   - Text `text` (`string`): `""`
   - Comment format `format` (`CommentFormat`): Plain text (0) — Options: Plain text / Markdown / HTML
@@ -3305,6 +3611,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** World Matrix `matrix`: `Matrix`, Visible (0/1) `visible`: `Float`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Enabled (live transfer only) `enabled` (`bool`): `true`
   - Model asset `assetPath` (`string`): `""`
@@ -3318,6 +3625,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** World Matrix `matrix`: `Matrix`, Visible (0/1) `visible`: `Float`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Enabled (live transfer only) `enabled` (`bool`): `true`
   - Text `text` (`string`): `"Debug"`
@@ -3338,6 +3646,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Point `point`: `Float`
+- **Usable in:** Custom Topology
 - **Settings and defaults:**
   - Offset (-1 the previous point) `offset` (`int`): `-1`
 
@@ -3348,6 +3657,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Point `point`: `Float`, Distance `distance`: `Float`
+- **Usable in:** Custom Topology
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Pick `direction` (`string`): `"any"`
@@ -3359,6 +3669,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, ID `id`: `Float`
+- **Usable in:** Custom Topology
 
 <span id="family-group-field"></span>
 ### Field
@@ -3370,6 +3681,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Shapes"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3385,6 +3697,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"World"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3399,6 +3712,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Fluid"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3413,6 +3727,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Nearby"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -3431,6 +3746,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Composite"`
   - Operation `operation` (`WorldFieldCompositeOperation`): Add (0) — Options: Add / Multiply (mask) / Blend / Max / Min
@@ -3443,6 +3759,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Lines"`
   - From `source` (`WorldFieldDerivedSource`): Ribbon (particles) (0) — Options: Ribbon (particles) / Topology / Curve (Point Set)
@@ -3461,6 +3778,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Noise"`
   - Pattern `mode` (`WorldFieldProceduralPattern`): Noise (0) — Options: Noise / Gradient / Radial
@@ -3481,6 +3799,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Pull"`
   - Radius `radius` (`float`): `10`
@@ -3505,6 +3824,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Scene"`
   - Thickness `thickness` (`float`): `0.5`
@@ -3516,6 +3836,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Shapes `shapes`: `SdfShape`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Surface"`
   - Source `source` (`WorldFieldSdfSource`): Shapes (0) — Options: Shapes / Baked
@@ -3535,6 +3856,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Previous `previous`: `SdfShape`
 - **Outputs:** Shape `shape`: `SdfShape`
+- **Usable in:** World Field, Local Field
 - **Settings and defaults:**
   - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane
   - Operation `operation` (`WorldFieldSdfOperation`): Union (0) — Options: Union / Subtract / Intersect / Smooth Union / Smooth Subtract / Smooth Intersect
@@ -3550,6 +3872,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Source `source`: `Field`
 - **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Wind"`
   - Solver `solver` (`WorldFieldSolver`): Velocity (0) — Options: Velocity / Fluid
@@ -3574,6 +3897,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -3584,6 +3908,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -3594,6 +3919,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="family-group-point-attributes"></span>
 ### Point Attributes
@@ -3605,6 +3931,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value (0 to 1) `value`: `Float`
+- **Usable in:** Point Attributes
 - **Settings and defaults:**
   - Frequency (per metre) `frequency` (`float`): `1`
   - Octaves (1 to 8) `octaves` (`int`): `3`
@@ -3617,6 +3944,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Color `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction (index / (count - 1)) `fraction`: `Float`
+- **Usable in:** Point Attributes
 
 <span id="family-group-point-sets"></span>
 ### Point Sets
@@ -3628,6 +3956,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh
@@ -3636,6 +3965,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Mesh asset `mesh` (`string`): `""`
 
@@ -3646,6 +3976,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Slot `slot` (`string`): `"Spline"`
   - Most splines `count` (`int`): `1`
@@ -3657,6 +3988,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Slot `slot` (`string`): `"Points"`
 
@@ -3667,6 +3999,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Source `model`: `Model`
 - **Outputs:** Implicit definition port: `PointSetOutput`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Point Set name `name` (`string`): `"Mesh"`
   - Use Frozen `useFrozen` (`bool`): `false`
@@ -3678,6 +4011,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - CPU Particle system `system` (`string`): `""`
 
@@ -3688,6 +4022,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Curve `curveType` (`string`): `"catmullRom"`
   - Closed `closed` (`bool`): `false`
@@ -3700,6 +4035,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Skeletal mesh asset `mesh` (`string`): `""`
 
@@ -3710,6 +4046,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
 
@@ -3720,6 +4057,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `"Color"`
   - Channel `lane` (`string`): `"x"`
@@ -3737,6 +4075,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
 - **Outputs:** None
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Exposure (EV) `exposure` (`float`): `0`
   - Saturation `saturation` (`float`): `0`
@@ -3772,6 +4111,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
 - **Outputs:** Output `value`: `Material`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="node-proceduralmodel"></span>
 #### Procedural Model
@@ -3780,6 +4120,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Output `value`: `Model`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Attribute
 
 <span id="node-proceduraltexture"></span>
 #### Procedural Texture
@@ -3788,6 +4129,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Output `value`: `ProceduralTexture`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
 <span id="family-group-render-graph"></span>
 ### Render Graph
@@ -3799,6 +4141,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderoutput"></span>
 #### Render Output
@@ -3807,6 +4150,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
+- **Usable in:** CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point attributes (Name:Type, …) `pointAttributes` (`string`): `""`
 
@@ -3817,6 +4161,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`
+- **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
 #### Render Particle Custom
@@ -3825,6 +4170,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
+- **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
 
@@ -3835,6 +4181,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** View Matrix `matrix`: `Matrix`, Projection `projection`: `FloatX4`
+- **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="family-group-topology"></span>
 ### Topology
@@ -3846,6 +4193,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Break longer than `maxSegment` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `1`
@@ -3859,6 +4207,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Wrap Link To around `wrap` (`bool`): `false`
 
@@ -3869,6 +4218,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Drop segments longer than `maxLength` (`float`): `100`
 
@@ -3879,6 +4229,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Topology`, B `b`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 
 <span id="node-topologyoutput"></span>
 #### Topology Output
@@ -3887,6 +4238,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `TopologyOutput`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Topology name `name` (`string`): `"Trail"`
 
@@ -3897,6 +4249,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
@@ -3915,6 +4268,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Width at the center `tailWidth` (`float`): `1`
@@ -3928,6 +4282,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
@@ -3940,6 +4295,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
@@ -3957,6 +4313,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Source name `source` (`string`): `""`
 
@@ -3967,6 +4324,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
@@ -3981,6 +4339,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
 - **Settings and defaults:**
   - Points per trail `points` (`int`): `32`
   - Length (seconds) `maxAge` (`float`): `0.5`

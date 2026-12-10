@@ -74,6 +74,34 @@ void primitiveReadLocally()
     assert(at(*view, 0, 1).influence == 0);
 }
 
+// Local Fields (#120): a Local Primitive is read by its own consumer like any Primitive, but no Collect Libera Fields
+// (not even Match: none, which takes untagged Fields) and no engine query sees it.
+void localPrimitiveStaysInside()
+{
+    auto local = primitive();
+    local.local = true;
+    auto collect = wf::Definition{};
+    collect.kind = wf::Kind::CollectFields;
+    collect.mode = wf::QueryMode::None;
+    collect.queryTags = {"Wind"};
+    collect.excludeSelf = false;
+    collect.radius = 10;
+    auto definitions = std::vector<wf::Definition>{local, collect};
+    auto frame = wf::Frame{};
+    frame.addAttractor(1, definitions[0], wf::kIdentity, 0);
+    const auto *own = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    assert(near(at(*own, 0, 1).influence, 0.5) && near(at(*own, 0, 1).force[0], -1.5));
+    assert(at(*own, 1, 1).influence == 0 && at(*own, 1, 1).count == 0);
+    const double p[3] = {1, 0, 0};
+    assert(frame.query(wf::QueryMode::None, {"Wind"}, wf::Combine::Add, p).influence == 0);
+    // The same row as a World Primitive (untagged) is collected by Match: none.
+    definitions[0].local = false;
+    auto world = wf::Frame{};
+    world.addAttractor(1, definitions[0], wf::kIdentity, 0);
+    const auto *seen = world.bind(&world, 1, definitions, wf::kIdentity);
+    assert(near(at(*seen, 1, 1).influence, 0.5));
+}
+
 void composites()
 {
     auto definitions = std::vector<wf::Definition>{primitive(), radial(4, 2),
@@ -288,6 +316,7 @@ void packing()
 int main()
 {
     primitiveReadLocally();
+    localPrimitiveStaysInside();
     composites();
     procedural();
     simulations();

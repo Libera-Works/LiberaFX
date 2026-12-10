@@ -96,3 +96,68 @@
 - ネイティブ: `WorldFieldKindsTests`（Primitive のローカル読み取り、Composite の 5 演算と連鎖、Noise の決定性・シード・発散ほぼ 0・時間で流れる、Gradient / Radial、Simulation の加速・保持・減衰・巻き戻し、Fluid で発散が減る、selfOnly と内部タグ、Derived の Force、GPU の詰め方）。
 - .NET `--world-fields`: 表の読み取り（ワイヤ、連鎖の平坦化、エラー）、Derived の下ろし方と隠し Point Set、ネイティブで粒が読む値（Composite Add / Multiply、Primitive、Simulation、Derived Ribbon）、サンプル 3 つの動き。
 - `--shader-sdk`: DXC ですべての HLSL 出力がコンパイルできる。
+
+## 10. Local Field の種類（#120、2026-12-11）
+
+Local Field（エフェクトの中だけで読む Field）に、World Field と同じ種類の Field を置けるようにした。エフェクトの中で閉じた力場（自分の粒を渦に巻く、親の爆発の形で子を押す）を、タグ無しで同じ部品から作る。第 1 段階は粒から作る Field 以外（§10.6 は設計だけ）。
+
+### 10.1 決定事項
+
+1. **種類:** Primitive（Sphere / Box / Capsule、Shell / Growth / Delay）、Procedural（Noise / Gradient / Radial）、Composite（Add / Multiply / Blend / Max / Min）、SDF（形・Bake 済みの SDF）、Derived（同じスコープの CPU パーティクルの Ribbon、Topology の線、曲線 Point Set）。
+   - 入れないもの: Collect 系（Libera Particles / Fields / External / Fluids）と Scene Depth はタグやエンジンで世界から集めるので World 専用。Simulation は消費者（CPU ワールド）ごとに格子を進めるので、子インスタンスが多いと格子も増える。issue の一覧にも無いので入れない（必要になったら上限と一緒に決める）。
+   - 粒から作る Field（密度・速度を格子に集める）は第 2 段階（§10.6）。
+2. **共有のしかた:** 同じノード定義を使う。node JSON の `places` に `localField` を足した（#121。新しい場所 `localField` = スコープの Local Field グラフ）。Local 専用の薄いノードは作らない。メニュー、貼り付けの赤枠、MCP の一覧はこの places から決まる。
+   - Local Field グラフに置いた Field は公開タグを持たない。グラフの画面はタグのメニューを出さず、コンパイラは貼り付けで残ったタグを無視する。
+   - Primitive の Physics と Linger は世界に書くので、Local ではコンパイル エラー（「World Field を使う」と案内）。
+3. **読める範囲:** 今の Local Field と同じ。自分のスコープと上のスコープ（親から Root まで）の Field を読める。兄弟・子のスコープの Field は読めない（コンパイル エラー。読み手、Field、両方のスコープ名を出す）。
+   - **CPU パーティクルも読める。** World Field ノード（`CpuParticleWorldField`）で名前を指定する。GPU パーティクルは同じ `worldField` 命令、Fluid の World forces と Collide も同じ名前で読める。
+   - **名前で読む（id ではなく）理由:** すべての読み手（CPU の World Field ノード、GPU の `worldField` 命令と GPU プログラムの `WorldFields` 名前表、Fluid の World forces、Collide）が、Field 名で Field 表の行を引く。World と Local を同じ名前空間にすれば、読み手を一つも変えずに Local を読める。そのため **Field 名は World と Local を合わせてエフェクトの中で一意**（重複はコンパイル エラー）。issue の「id で参照」は、パッケージの Local Field 表が行ごとにノード id を持つことで満たす（エディターの読み手は名前、パッケージは行番号と id）。
+4. **遅れ:** 目標は 1 フレーム以内。
+   - Primitive / Procedural / Composite / SDF: 同じフレーム（読み手の bind で評価する）。ノードに「Local Field · 同じフレーム」。
+   - Derived: World の Derived と同じく、フレーム開始時に取り込んだ粒（前のフレームの位置、field-core の `PreviousFrame`）を読む。自分の粒で作った Field を自分が読む循環もこれで切れる。ノードに「Local Field · フレーム開始時の粒を読む · 1 フレーム遅れ」。
+   - GPU で作った Field を CPU が読む場合（§10.6 の GPU の粒から作る Field、Local の Fluid）: ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」（Collect Libera Fluids と同じ文言と計算）。第 1 段階の種類はどれも CPU で評価するので、この表示は第 2 段階で使う。
+   - **時間補間はしない。** 補間は届いていない未来の値を推し量ることになり、遅れを隠すうえ決定性も崩す。遅れはそのまま表示する。
+5. **パッケージ:** World Field の Field 表の書式はそのまま（行の書き方も World と同じ。分岐しない）。
+   - Local の行は World の行の後ろに並ぶ（スコープはルートから深さ優先、各グラフの中はノードの順）。Field 表はエフェクトで一つなので、行番号と GPU の名前表はどのスコープでも同じ。`GpuWorldFieldBinding` も Fluid の World forces も変えていない。
+   - 各スコープの CPU パッケージの最後（Point Set 表の後）に **Local Field 表**: 個数 u32、Local の行ごとに（行番号 u32、ノード id 16 バイト、深さ u8）。深さ = そのパッケージのスコープから何段上のスコープの Field か（0 = 自分）。`0xFF` = このスコープからは読めない（作らない）。行はどのスコープも同じで、深さだけがスコープごとに違う（＝ issue の「スコープごとの localFields 表」）。
+   - コンパイラ: `WorldFieldTable.Extract` が World のグラフの後に各スコープの Local Field グラフを読む（`WorldFieldTable.Local.cs`）。`ValidateLocalReads` がスコープの規則を検査し、Local Field グラフの入れ物は Field 表を作った後で取り除く（`GraphLayers.StripLocalFields`）。各スコープのパッケージには `VfxCompileOptions.FieldScopes`（自分、親、…、Root）を渡す。
+
+### 10.2 ドキュメントの形
+
+- Local Field グラフは、スコープのグラフ（Effect Graph のルート、または Spawnable Group のグラフ）の直下にある隠しの入れ物 `LocalFieldLayer`（1 スコープに 1 つ）の子グラフ。場所は `localField`。World Field グラフと同じく、キャンバスには出ない（`GraphLayers.IsHidden`）。
+- `GraphLayer.LocalField` のグラフは、World Field と同じ上から下のカードの流れ（`LayerFlowView`）で開く。
+
+### 10.3 ランタイム（ネイティブ、CPU）
+
+- `world_field::Definition::{local, localDepth, localId}`。`readLocalFields`（`LbCpuParticlePackage.cpp`）が Local Field 表を読み、行を検査する（Local の種類か、公開タグ・Physics・Linger が無いか、Composite が同じ側の行だけを使うか）。
+- **世界に出ない:** Local の Primitive は `Attractor::local` を持ち、Collect Libera Fields（タグ無しを拾う Match: none も含む）とエンジンの問い合わせ（Receiver）は見ない。読むのは自分の消費者の bind だけ（今までの Primitive の自己読み取りと同じ、定義のポインタで照合）。`publishesFields` も Local を数えない（エフェクトを生かし続けない）。Local の Primitive だけでは CPU ワールドを作らない（`NeedsWorld`）。
+- **時間:** Local の Primitive は持ち主のスコープの年齢で時間の形・Growth・Delay を数える。`SpawnableHost::captureWorldFields` が子インスタンスごとに、親インスタンスの鎖（子の `ownerTag` = 親の `scopeTag`）から［自分、親、…、Root］の年齢を作り、`CpuParticleWorld::captureWorldFields(…, scopeTimes)` に渡す。深さ `0xFF` の行は作らない。Procedural の流れる時間は World と同じくエフェクトの時間。
+- **場所:** World Field と同じ（エフェクトの空間で `offset`）。子スコープが親の Local Primitive を読むときも同じ位置。
+- 評価は World Field と同じ関数（`Frame::bind` / `sample`）。同じグラフを World に置いても Local に置いても、CPU の読み手が読む値はビット単位で同じ（`--local-field-kinds` で確認）。
+
+### 10.4 GPU
+
+- Local の行は Field 表の行なので、CPU ワールドの GPU パック（`world_field::pack`、`LbWorldFieldPack.h`）にそのまま入り、`WorldField.lsl` の同じ評価で読む。GPU パーティクルが読む行には `Gpu` フラグが立つ（`GpuWorldFieldBinding.Bind`）。シェーダーは変えていない（再生成は不要）。
+- エンジン: 追加のグルーは要らない。エンジンはスコープ（インスタンス）ごとに `worldFieldGpuData` を取って GPU に上げている（既存の World Field と同じ経路）ので、子スコープの GPU パーティクルは子インスタンスの CPU ワールドが詰めたデータを読む。エンジンでの確認はまだ（§10.7）。
+
+### 10.5 エディター
+
+- Local Field 画面: 各スコープの列に「Local Field グラフ」カード（◇ Field 名と種類の一覧、「グラフを編集」）。グラフが無ければ最初の「グラフを編集」で作る（Undo できる）。
+- グラフの中: メニューは places で Local の種類だけ。Inspector は World と同じ。タイトル「Local Field · スコープ名」。
+- 読み手: Add Node ▸ Field ▸ ◇ 名前 に、今のスコープから読める Local Field も並ぶ。GPU の `worldField` の Inspector の一覧（`ReadableFieldNames`）も同じ。GPU パーティクルの Local Field カードに「World Field で読める Local Field グラフの Field」を表示。
+- CPU の World Field ノードが Local Field を読むと、ノードに遅れ（§10.1 の 4）を表示する。
+- MCP: `libera_graph_enter` に `"localField"` を渡すと、今のスコープの Local Field グラフを開く（無ければ作る）。`libera_graph_list_node_types` は places でそのグラフの種類だけを返す。
+
+### 10.6 第 2 段階: 粒から作る Field（設計のみ、未実装）
+
+- **ノード:** Field の新しい種類 **Particle Field**（`WorldFieldGather`、Kind 10）。World と Local の両方で使える（places `field` と `localField`）。元（同じスコープの CPU / GPU パーティクル システム 1 つ）、チャンネル（Density / Velocity）、箱（Offset と Half size、エフェクトの空間）、Cell size、Strength、力の出し方（Velocity をそのまま / 密度の勾配で押しのける）。
+- **格子:** 軸平行の箱。1 軸 64 セル、合計 32768 セルまで（Simulation / Fluid Field と同じ上限。コンパイラとネイティブで検査）。1 フィールドが集める粒は 65536 個まで（超えたら ID の小さい順に打ち切り、ノードに表示）。
+- **CPU と GPU で同じ結果にする方法:** 各粒を周り 8 セルへ三線形の重み（cloud-in-cell）で足すとき、**固定小数点の整数で足す**。重み × 2^16 を密度、速度 × 重み × 2^10 を運動量として int32 に丸め（四捨五入、同じ式）、GPU は `InterlockedAdd`、CPU は同じ整数の和。整数の足し算は順番に依存しないので、両方でビット単位で同じ格子になる（float の atomic は順番で結果が揺れるので使わない）。粒の数の上限と速度の丸め（±512 m/s で飽和）で int32 があふれないようにする。読み: 密度 = 和 / 2^16、速度 = 運動量 / 密度、セル中心の三線形補間（Fluid Field と同じ `LiberaWorldFieldGrid`）。
+- **遅れ:** CPU 粒 → CPU 読み: フレーム開始時の粒（1 フレーム）。CPU 粒 → GPU 読み: 同じ格子をアップロード（1 フレーム）。GPU 粒 → GPU 読み: 同じフレームで先に集めるパスを回す（0〜1 フレーム）。GPU 粒 → CPU 読み: GPU で集めた格子を非同期で読み戻す（2〜3 フレーム、リング 3 本、空きが無ければ飛ばす。§7.1 と同じ）。ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」（N = セル数 × 16 バイト / 1024）。
+- **循環:** 自分の粒で作った Field を自分が読むときは、前のフレームの格子を読む（ダブルバッファ、`PreviousFrame`）と明示し、1 フレーム遅れとして表示する。
+- **エンジン:** GPU の集めるパスは SDK のモジュール（.lsl）。読み戻しは Fluid Field の読み戻し（UE `FLiberaGpuFluidFieldReadback` など）と同じ形で、UE → Godot → Unity の順につなぐ。
+
+### 10.7 検証と残り
+
+- 検証: .NET `--local-field-kinds`（places とメニュー、Local Field グラフの編集・Undo・MCP、読める名前、Field 表と各スコープの CPU パッケージの Local Field 表の深さ、名前の重複・Physics・ほかのスコープの粒の Derived・Collect のエラー、兄弟と親からの読み取りの拒否、World と Local で CPU の値が同じ（Composite / Primitive / SDF）、Local Derived の Ribbon と 1 フレーム遅れの表示、GPU の読み手の `Gpu` フラグと兄弟からの拒否）、ネイティブ `WorldFieldKindsTests`（`localPrimitiveStaysInside`: Match: none の Collect と問い合わせに出ない）、`--node-availability`（`localField` の場所）、`--world-fields`。
+- 残り: 子インスタンスでの Local Primitive の時間（親の年齢）はエンジンと .NET の実行で未確認（ネイティブの鎖の作り方だけ）。エンジン（UE / Godot / Unity）での GPU の読み取りの確認。サンプル（自分の粒を渦に巻く、親の爆発で子を押す、密度でよける）。§10.6 の実装。

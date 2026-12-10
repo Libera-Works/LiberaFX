@@ -127,6 +127,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4a")] = "PointSetPoint",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4b")] = "PointSetNoise",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
+        [GraphLayers.LocalFieldLayerTypeId] = GraphLayers.LocalFieldLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
@@ -422,7 +423,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
-         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind ||
+         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
          TypeName is "CpuParticleConstraintRuntime" ||
@@ -699,7 +700,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or "PointSetOutput" or
+                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

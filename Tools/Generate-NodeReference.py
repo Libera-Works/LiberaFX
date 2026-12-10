@@ -21,6 +21,7 @@ PLACE_NAMES = {
     "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
     "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
+    "localField": ("Local Field", "Local Field"),
 }
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
@@ -33,7 +34,7 @@ INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealD
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
                   # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
-                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer"}
+                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "LocalFieldLayer"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),

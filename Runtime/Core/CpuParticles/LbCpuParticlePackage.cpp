@@ -223,6 +223,39 @@ static auto fieldReferencesValid(const std::vector<world_field::Definition>& fie
     return true;
 }
 
+// Local Fields (#120, docs/design/field-kinds.md §10): which rows of the Field table come from Local Field graphs,
+// their node ids and how many scopes up their owner is (kLocalHidden: this scope cannot read it). A Local row never
+// publishes (no tags, physics or lingering wind) and is one of the kinds a Local Field graph holds; a Composite
+// combines only rows of its own side.
+static auto readLocalFields(Reader& reader, std::vector<world_field::Definition>& fields) -> bool
+{
+    auto count = std::uint32_t{};
+    if (!reader.u32(count) || count > fields.size()) return false;
+    for (auto index = 0u; index < count; ++index)
+    {
+        auto row = std::uint32_t{};
+        if (!reader.u32(row) || row >= fields.size()) return false;
+        auto& field = fields[row];
+        if (field.local || !reader.id(field.localId) || !nonzero(field.localId) || !reader.u8(field.localDepth)) return false;
+        const auto kind = field.kind;
+        const auto allowed = kind == world_field::Kind::PublishAttractor || kind == world_field::Kind::Composite ||
+            kind == world_field::Kind::Procedural || kind == world_field::Kind::Sdf ||
+            (kind == world_field::Kind::CollectParticles && field.selfOnly);
+        if (!allowed || !field.publishTags.empty() || field.physics || field.linger != 0) return false;
+        field.local = true;
+    }
+    for (std::size_t index = 0; index < fields.size(); ++index)
+    {
+        const auto& field = fields[index];
+        if (field.kind != world_field::Kind::Composite) continue;
+        auto same = [&](std::uint32_t other) { return other == world_field::kNoField || fields[other].local == field.local; };
+        if (!same(field.first)) return false;
+        for (const auto& step : field.steps)
+            if (!same(step.b) || !same(step.weight)) return false;
+    }
+    return true;
+}
+
 auto parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
     std::vector<world_field::Definition>* worldFields, std::vector<std::uint8_t>* pointSetTable) -> Result
@@ -306,10 +339,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         }
         systems.push_back(std::move(system));
     }
+    auto fields = std::vector<world_field::Definition>{};
     {
         auto fieldCount = std::uint32_t{};
         if (!reader.u32(fieldCount) || fieldCount > 256) return Result::InvalidBinary;
-        auto fields = std::vector<world_field::Definition>(fieldCount);
+        fields.resize(fieldCount);
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
@@ -372,7 +406,6 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             }
         }
         if (!fieldReferencesValid(fields)) return Result::InvalidBinary;
-        if (worldFields) *worldFields = std::move(fields);
     }
     // The scope's Point Set table (docs/design/point-sets-attributes.md), shared by its
     // CPU systems and GPU particles. Empty when the scope reads no Point Set.
@@ -381,6 +414,8 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         if (!reader.blob(table) || table.size() > 300 * 1024) return Result::InvalidBinary;
         if (pointSetTable) *pointSetTable = std::move(table);
     }
+    if (!readLocalFields(reader, fields)) return Result::InvalidBinary;
+    if (worldFields) *worldFields = std::move(fields);
     return reader.remaining() == 0 ? Result::Ok : Result::InvalidBinary;
 }
 

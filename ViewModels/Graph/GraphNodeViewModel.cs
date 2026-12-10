@@ -95,8 +95,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string PreviewDebugDrawStatus => !IsPreviewDebugDraw ? string.Empty :
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
-    public bool IsFieldCollect => BaseDefinition.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldCollectFluids";
-    public string FieldReadbackSummary => IsFieldCollect ? _workspace.FieldReadbackSummary(this) : string.Empty;
+    private bool CollectsField => BaseDefinition.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldCollectFluids";
+    // Also a World Field node that reads a Local Field (#120): its lag note.
+    public bool IsFieldCollect => CollectsField || FieldReadbackSummary.Length > 0;
+    public string FieldReadbackSummary => CollectsField ? _workspace.FieldReadbackSummary(this)
+        : BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind ? _workspace.LocalFieldLagSummary(this) : string.Empty;
     public bool IsPreviewSignal => SignalTimeline.Supports(BaseDefinition.Kind);
     public bool CanSendPreviewSignal => _workspace.CanSendPreviewSignal(this);
     public string PreviewSignalSendHelp => LocalizationService.Shared.Get(CanSendPreviewSignal

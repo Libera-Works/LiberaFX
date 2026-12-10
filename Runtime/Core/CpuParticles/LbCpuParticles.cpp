@@ -11,14 +11,16 @@ bool CpuParticleWorld::usesWorldFields() const noexcept { return impl_->usesWorl
 bool CpuParticleWorld::publishesFields(double time) const noexcept
 {
     return std::any_of(impl_->worldFields.begin(), impl_->worldFields.end(), [&](const auto& field) {
-        return field.kind == world_field::Kind::PublishAttractor && world_field::timeScale(field, time) > 0;
+        // A Local Field (#120) is read only inside the effect, so it never keeps an idle effect alive.
+        return field.kind == world_field::Kind::PublishAttractor && !field.local && world_field::timeScale(field, time) > 0;
     });
 }
 
 // Owner thread, between steps: publish this world's tagged particles (effect world: each system's
 // positions through its Draw Matrix, #92) and attractor fields (authored in effect world) into the
 // frame snapshot.
-void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time)
+void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time,
+    const std::vector<double>* scopeTimes)
 {
     for (const auto& system : impl_->systems)
     {
@@ -109,10 +111,17 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     {
         const auto& field = impl_->worldFields[index];
         if (field.kind != world_field::Kind::PublishAttractor) continue;
+        // A Local Primitive Field (#120) lives on its owner scope's age; one this scope cannot read is not made.
+        auto at = time;
+        if (field.local && field.localDepth != 0)
+        {
+            if (field.localDepth == world_field::kLocalHidden || !scopeTimes || field.localDepth >= scopeTimes->size()) continue;
+            at = (*scopeTimes)[field.localDepth];
+        }
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
-            world_field::timeScale(field, time) > 0;
+            world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world_field::kIdentity, time, first);
+        frame.addAttractor(instance, field, world_field::kIdentity, at, first);
     }
 }
 

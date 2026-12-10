@@ -10,7 +10,7 @@ lang: en
 
 A **World Field** lets an effect react to other effects and to the game world: sparks that glow near a stream, a crystal that lights up when energy particles reach it, wind that blows smoke and leaves, a hand that pushes plasma aside. Effects find each other by **tags**, not by wiring.
 
-Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).
+Fields that an effect makes and reads only by itself, such as fluid velocity or a vortex around its own particles, are [Local Fields](local-field.md). A scope's Local Field graph holds the same Primitive, Procedural, Composite, SDF and Derived Field nodes as the World Field graph, without tags.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

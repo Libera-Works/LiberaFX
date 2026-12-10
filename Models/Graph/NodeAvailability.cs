@@ -50,6 +50,7 @@ public static class NodeAvailability
     public static NodePlace ChildPlace(GraphNodeKind owner, NodePlace parent)
     {
         if (owner == GraphLayers.FieldKind) return NodePlace.Field;
+        if (owner == GraphLayers.LocalFieldKind) return NodePlace.LocalField;
         if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind) return NodePlace.Topology;
         if (owner == GraphLayers.AttributeKind) return NodePlace.Attribute;
         if (owner == GraphNodeKind.GraphGroup) return parent;
@@ -128,6 +129,7 @@ public static class NodeAvailability
         NodePlace.Field => "the World Field graph",
         NodePlace.Topology => "a Topology Graph",
         NodePlace.Attribute => "the Attribute Graph",
+        NodePlace.LocalField => "a Local Field graph",
         _ => place.ToString()
     };
 

@@ -10,7 +10,7 @@
   "groupNameKey": "Field.Group",
   "portType": "SdfShape",
   "portCategory": "Parameter",
-  "places": { "field": "usable" },
+  "places": { "field": "usable", "localField": "usable" },
   "inputPorts": [
     {
       "id": "previous",

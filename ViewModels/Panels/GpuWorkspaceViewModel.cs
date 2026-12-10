@@ -209,7 +209,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         }
         // W6-1: a Field of the effect's World Field graph; it starts on the first Field's influence.
         var worldField = op == GpuOp.WorldField
-            ? Graph.WorldFieldNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
+            ? Graph.ReadableFieldNames(ContainerId).FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
             : null;
         if (worldField is not null) type = GpuType.Float;
         // W7c: Collide reads a Scene Depth Field; it starts on the corrected position.

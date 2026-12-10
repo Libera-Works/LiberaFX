@@ -1,0 +1,139 @@
+using System.Text.Json;
+using LiberaGpu.Core;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Services.Compilation;
+
+// Local Field kinds (#120, docs/design/field-kinds.md §10). A scope (the Effect Graph root or a Spawnable Group) may
+// hold a Local Field graph: the same Field nodes as the World Field graph, without tags. Its rows follow the World
+// Field rows in the one Field table, so every reader (CPU World Field node, GPU worldField op, Fluid World forces,
+// Collide) reads them by name unchanged. A scope reads its own Local Fields and its ancestors'; never a sibling's or a
+// child's. Each scope's CPU package carries the Local Field table: per Local row its node id and how many scopes up
+// its owner is from that package's scope.
+public sealed partial record WorldFieldTable
+{
+    /// <summary>The CPU package value of a Local row that the package's scope cannot read.</summary>
+    public const byte LocalHidden = 0xff;
+
+    /// <summary>The Field kinds a Local Field graph holds (node places "localField").</summary>
+    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind;
+
+    public IEnumerable<WorldFieldDefinition> LocalFields => Fields.Where(row => row.IsLocal);
+
+    private static WorldFieldDefinition Localize(WorldFieldDefinition row, GraphNodeSnapshot node, LocalFieldScope? local) =>
+        local is null ? row : row with { LocalId = node.Id, LocalScope = local.Id, Physics = false, Linger = 0 };
+
+    // Derived Field nodes in the order Extract numbers their internal tags: the World Field graph, then each scope's
+    // Local Field graph (root first, depth first).
+    private static IEnumerable<(GraphNodeSnapshot Node, int Index)> DerivedNodes(GraphSnapshot root)
+    {
+        var graphs = new List<GraphSnapshot>();
+        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is { } world) graphs.Add(world);
+        graphs.AddRange(LocalFieldScopes.Build(root, "Root").DepthFirst()
+            .Select(scope => scope.Container?.ChildGraph).OfType<GraphSnapshot>());
+        var k = 0;
+        foreach (var graph in graphs)
+            foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+                yield return (node, k++);
+    }
+
+    /// <summary>
+    /// Checks every Field read of the effect against the scope rule: a Local Field is read only in its own scope and
+    /// the scopes below it. The error names the reader, the Field and both scopes.
+    /// </summary>
+    public void ValidateLocalReads(GraphSnapshot root)
+    {
+        if (!Fields.Any(field => field.IsLocal)) return;
+        var tree = LocalFieldScopes.Build(root, "Root");
+        // A Local Derived Field follows a ribbon of its own scope's particles.
+        foreach (var field in LocalFields.Where(field => field.DerivedSystem is not null))
+        {
+            var owner = tree.DepthFirst().First(item => item.Id == field.LocalScope);
+            if (GraphAt(root, owner.GraphPath) is not { } ownerGraph || !ScopeSystems(ownerGraph).Contains(field.DerivedSystem!))
+                throw new InvalidDataException(
+                    $"Local Derived Field '{field.Name}' follows CPU particle '{field.DerivedSystem}', which is not in {owner.Name}. A Local Field reads its own scope's particles.");
+        }
+        foreach (var scope in tree.DepthFirst())
+        {
+            var graph = GraphAt(root, scope.GraphPath);
+            if (graph is null) continue;
+            var visible = scope.SelfAndAncestors().Select(item => item.Id).ToHashSet();
+            foreach (var (reader, name) in Reads(graph))
+            {
+                if (Find(name) is not (>= 0 and var index) || Fields[index] is not { IsLocal: true } field || visible.Contains(field.LocalScope))
+                    continue;
+                var owner = tree.DepthFirst().FirstOrDefault(item => item.Id == field.LocalScope)?.Name ?? "?";
+                throw new InvalidDataException(
+                    $"'{reader}' in {scope.Name} reads Local Field '{name}' of {owner}. A scope reads its own Local Fields and its ancestors' only; " +
+                    "move the Field up to a scope both share, or use a World Field.");
+            }
+        }
+    }
+
+    /// <summary>A scope chain (nearest first: this scope's id, its parent's, …, Guid.Empty for the root).</summary>
+    public static IReadOnlyList<Guid> RootScopes { get; } = [Guid.Empty];
+
+    /// <summary>The Local Field table of one scope's CPU package (LbCpuParticlePackage.cpp readLocalFields).</summary>
+    public void WriteLocalFields(BinaryWriter writer, IReadOnlyList<Guid>? scopes)
+    {
+        scopes ??= RootScopes;
+        var rows = Enumerable.Range(0, Fields.Count).Where(row => Fields[row].IsLocal).ToArray();
+        writer.Write((uint)rows.Length);
+        foreach (var row in rows)
+        {
+            writer.Write((uint)row);
+            Span<byte> id = stackalloc byte[16];
+            Fields[row].LocalId!.Value.TryWriteBytes(id, bigEndian: true, out _);
+            writer.Write(id);
+            var depth = IndexOf(scopes, Fields[row].LocalScope);
+            writer.Write(depth is < 0 or >= LocalHidden ? LocalHidden : (byte)depth);
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<Guid> scopes, Guid scope)
+    {
+        for (var index = 0; index < scopes.Count; ++index)
+            if (scopes[index] == scope) return index;
+        return -1;
+    }
+
+    /// <summary>Field names read in one scope graph (not inside nested Spawnable Groups or Field graphs), with the reader's name.</summary>
+    public static IEnumerable<(string Reader, string Field)> Reads(GraphSnapshot scope) => Reads(scope, null);
+
+    // owner: the CPU particle whose stage holds the World Field node, named in errors instead of the node.
+    private static IEnumerable<(string Reader, string Field)> Reads(GraphSnapshot scope, string? owner)
+    {
+        foreach (var node in scope.Nodes)
+        {
+            if (node.Kind == GraphNodeKind.SpawnableGroup || GraphLayers.IsLayer(node.Kind) || node.Kind == GraphLayers.LocalFieldKind) continue;
+            if (node.Kind.Value == "CpuParticleWorldField" &&
+                node.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value &&
+                value.GetString()?.Trim() is { Length: > 0 } name)
+                yield return (owner ?? node.Name, name);
+            if (node.KindDomain == "GpuParticle")
+            {
+                var state = GpuParticleEditorService.ReadState(node);
+                foreach (var used in GpuWorldFields.Used(state.Program)) yield return (node.Name, used);
+                foreach (var collide in state.Program.Kernels.SelectMany(kernel => kernel.Nodes)
+                             .Where(item => item.Op == GpuOp.SceneCollide && item.Resource is { Length: > 0 }))
+                    yield return (node.Name, collide.Resource!);
+                foreach (var force in state.Fluid3D?.WorldForces ?? state.Fluid2D?.WorldForces ?? [])
+                    yield return (node.Name, force.Field);
+            }
+            if (node.ChildGraph is { } child)
+                foreach (var read in Reads(child, owner ?? (CpuParticleSchema.IsContainer(node.Kind) ? node.Name : null))) yield return read;
+        }
+    }
+
+    private static IEnumerable<string> ScopeSystems(GraphSnapshot scope) => scope.Nodes.SelectMany(node =>
+        node.Kind.Value == "CpuParticle" ? [node.Name]
+        : node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } group ? ScopeSystems(group) : []);
+
+    private static GraphSnapshot? GraphAt(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        var graph = root;
+        foreach (var id in path) graph = graph?.Nodes.FirstOrDefault(node => node.Id == id)?.ChildGraph;
+        return graph;
+    }
+}

@@ -58,6 +58,11 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public string? DerivedPointSet { get; init; }
     public double Flow { get; init; }
     public double Swirl { get; init; }
+    // Local Field (#120, field-kinds.md §10): the node id of a row from a scope's Local Field graph and that scope
+    // (a Spawnable Group id, Guid.Empty for the root). Null for a World Field row.
+    public Guid? LocalId { get; init; }
+    public Guid LocalScope { get; init; }
+    public bool IsLocal => LocalId is not null;
 }
 
 // How collected particles are read: separate points, or ribbons joining
@@ -78,7 +83,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
     public bool UsesGpu => Fields.Any(definition => definition.Gpu);
     // An effect without CPU particles still needs the CPU world when GPU particles read a
     // Field or when it publishes one (an explosion that is only a mesh still blows the wind).
-    public bool NeedsWorld => UsesGpu || Fields.Any(definition => definition.Kind == WorldFieldKind.PublishAttractor);
+    // A Local Primitive (#120) is made only for its readers, so it alone does not need the world.
+    public bool NeedsWorld => UsesGpu || Fields.Any(definition => definition.Kind == WorldFieldKind.PublishAttractor && !definition.IsLocal);
 
     public int Find(string name)
     {
@@ -100,14 +106,29 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
 
     public static WorldFieldTable Extract(GraphSnapshot root)
     {
-        if (GraphLayers.Find(root, GraphLayer.Field) is not { } container) return Empty;
-        var effectTags = Normalize(GraphLayers.ReadTags(container), "the effect");
+        var container = GraphLayers.Find(root, GraphLayer.Field);
+        var locals = LocalFieldScopes.Build(root, "Root").DepthFirst().Where(scope => scope.Container?.ChildGraph is not null).ToArray();
+        if (container is null && locals.Length == 0) return Empty;
+        var effectTags = container is null ? [] : Normalize(GraphLayers.ReadTags(container), "the effect");
         var fields = new List<WorldFieldDefinition>();
         var depths = new List<SceneDepthDefinition>();
-        var rows = new Dictionary<Guid, int>();
         var derived = 0;
-        foreach (var node in container.ChildGraph?.Nodes ?? [])
+        if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null);
+        // Local Fields (#120) follow the World Field rows, scope by scope (root first, depth first).
+        foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope);
+        if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together).");
+        return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
+    }
+
+    // One Field graph (the World Field graph, or a scope's Local Field graph when local is set) appended to the rows.
+    private static void ReadGraph(GraphSnapshot graph, List<WorldFieldDefinition> fields, List<SceneDepthDefinition> depths,
+        ref int derived, LocalFieldScope? local)
+    {
+        var rows = new Dictionary<Guid, int>();
+        foreach (var node in graph.Nodes)
         {
+            if (local is not null && IsFieldKind(node.Kind.Value) && !IsLocalKind(node.Kind.Value))
+                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF and Derived Fields.");
             if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind or SdfKind)
             {
                 var kindName = Text(node, "fieldName").Trim();
@@ -115,7 +136,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 if (fields.Any(field => field.Name == kindName) || depths.Any(depth => depth.Name == kindName))
                     throw new InvalidDataException($"Two Field nodes are named '{kindName}'. Field names must be unique.");
                 rows[node.Id] = fields.Count;
-                fields.Add(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? derived++ : -1));
+                fields.Add(Localize(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? derived++ : -1), node, local));
                 continue;
             }
             if (node.Kind.Value == "WorldFieldSceneDepth")
@@ -143,7 +164,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             var name = Text(node, "fieldName").Trim();
             if (name.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
             if (fields.Any(field => field.Name == name) || depths.Any(depth => depth.Name == name)) throw new InvalidDataException($"Two Field nodes are named '{name}'. Field names must be unique.");
-            var tags = Normalize(GraphLayers.ReadTags(node), $"Field '{name}'");
+            // A Local Field never publishes: tags a pasted node still carries are ignored (the Local Field graph hides them).
+            var tags = local is not null ? [] : Normalize(GraphLayers.ReadTags(node), $"Field '{name}'");
             var mode = (int)Number(node, "queryMode", 0);
             if (mode is < 0 or > 2) throw new InvalidDataException($"Field '{name}' Match must be 0 (any), 1 (all) or 2 (none).");
             if (kind != WorldFieldKind.PublishAttractor && tags.Count == 0 && mode != 2)
@@ -191,8 +213,10 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             if (!double.IsFinite(linger) || linger is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Linger must be 0 to 1000000 seconds.");
             var combine = kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal
                 ? Choice(node, "combine", 2, name, "Combine must be 0 (add), 1 (strongest) or 2 (weakest)") : 0;
+            if (local is not null && (Bool(node, "physics", false) || linger > 0))
+                throw new InvalidDataException($"Local Field '{name}' stays inside the effect: turn off Physics and set Linger to 0 (they write to the world). Use a World Field for that.");
             rows[node.Id] = fields.Count;
-            fields.Add(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
+            fields.Add(Localize(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
                 publish ? tags : [], publish ? [] : tags,
                 radius, strength, kind != WorldFieldKind.CollectExternal && Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
                 memory, memory ? forget : 0.5)
@@ -201,11 +225,9 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 Direction = direction, TimeShape = (WorldFieldTimeShape)timeShape, Duration = duration,
                 Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false), Linger = linger,
                 Shell = shell, Growth = growth, Delay = delay
-            });
+            }, node, local));
         }
-        if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
-        ResolveWires(container.ChildGraph!, fields, rows);
-        return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
+        ResolveWires(graph, fields, rows);
     }
 
     // Tags an effect-graph particle system publishes: effect tags ∪ its own. Only a system with

@@ -131,6 +131,13 @@ internal static class Program
             LiberaFx.Tests.ProceduralResourceTests.WriteFixtures(proceduralDirectory);
             return;
         }
+        if (args is ["--local-field-kinds"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.LocalKinds();
+            Console.WriteLine("Local Field kinds: places, the Local Field graph editor, the Field table and CPU package Local Field table, the scope rule, native CPU values equal to World Fields and GPU reads passed.");
+            return;
+        }
         if (args is ["--local-field"])
         {
             InitializeIsolatedUi();

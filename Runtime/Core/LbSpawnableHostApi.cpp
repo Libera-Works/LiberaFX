@@ -9,6 +9,7 @@
 #include <limits>
 #include <new>
 #include <optional>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -20,10 +21,25 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
     host.cpuParticles->captureWorldFields(frame, instance, host.rootAge);
+  // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
+  // (a child's ownerTag is its parent instance's scopeTag).
+  auto owners = std::unordered_map<std::uint64_t, const Impl::InstanceInfo *>{};
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
-      if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start);
+      if (child.scopeTag != 0) owners.emplace(child.scopeTag, &child);
+  auto scopeTimes = std::vector<double>{};
+  for (const auto &state : host.templates)
+    for (const auto &child : state->instances)
+      if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
+        scopeTimes.assign(1, host.rootAge - child.start);
+        auto owner = owners.find(child.ownerTag);
+        for (auto depth = 0; owner != owners.end() && depth < 64; ++depth) {
+          scopeTimes.push_back(host.rootAge - owner->second->start);
+          owner = owners.find(owner->second->ownerTag);
+        }
+        scopeTimes.push_back(host.rootAge);
+        child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start, &scopeTimes);
+      }
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;

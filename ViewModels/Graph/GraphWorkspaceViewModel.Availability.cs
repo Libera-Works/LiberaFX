@@ -66,6 +66,7 @@ public sealed partial class GraphWorkspaceViewModel
             NodePlace.Field => "field",
             NodePlace.Topology => "topology",
             NodePlace.Attribute => "attribute",
+            NodePlace.LocalField => "localField",
             _ => "effect"
         };
         return definition.Layers.Contains(layer, StringComparer.Ordinal) && IsLeafNode(kind);

@@ -196,8 +196,10 @@ public sealed partial class LayerFlowView : UserControl
         if (_graph is not { IsLayerFlow: true } graph) { _canvas.Children.Clear(); return; }
         var text = LocalizationService.Shared;
         _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")
+            : graph.IsLocalFieldLayer ? text.Get("LocalField.GraphTitle", graph.CurrentLocalFieldScope?.Name ?? "")
             : graph.IsFieldLayer ? text.Get("Layers.Field") : graph.IsAttributeLayer ? text.Get("Layers.Attribute") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
+            : graph.IsLocalFieldLayer ? text.Get("Layers.FlowHint.LocalField")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
             : text.Get("Layers.FlowHint.Topology");
 

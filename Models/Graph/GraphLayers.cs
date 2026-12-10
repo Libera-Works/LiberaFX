@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
-public enum GraphLayer { Effect, Field, Topology, Attribute }
+public enum GraphLayer { Effect, Field, Topology, Attribute, LocalField }
 
 // One .lfxproj holds four graphs (world-layers.md §1.5, point-sets-attributes.md): the
 // Effect Graph is the document root; the Field, Topology and Attribute graphs are the
@@ -27,6 +27,12 @@ public static class GraphLayers
     public const string ParticleTopologyLayerKind = "ParticleTopologyLayer";
     public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
     public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
+    // A scope's Local Field graph (#120, field-kinds.md §10): a hidden container directly in the Effect Graph root or
+    // in a Spawnable Group's graph. Its Field nodes (the World Field kinds marked "localField") are read only inside
+    // the effect, by this scope and its descendants; compilation turns them into rows of the Field table.
+    public const string LocalFieldLayerKind = "LocalFieldLayer";
+    public static readonly GraphNodeKind LocalFieldKind = new(LocalFieldLayerKind);
+    public static readonly Guid LocalFieldLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c05");
 
     // Effect-level tags live on the Field layer container: they describe how the
     // effect meets the world. Node tags use the same parameter on any node.
@@ -40,7 +46,43 @@ public static class GraphLayers
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers and particle Topology Graphs.
-    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind;
+    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind || kind == LocalFieldKind;
+
+    /// <summary>The Local Field graph container of a scope graph (root or Spawnable Group graph), or null.</summary>
+    public static GraphNodeSnapshot? LocalField(GraphSnapshot scope) => scope.Nodes.FirstOrDefault(node => node.Kind == LocalFieldKind);
+
+    /// <summary>Adds an empty Local Field graph to a scope graph when it has none yet.</summary>
+    public static GraphSnapshot EnsureLocalField(GraphSnapshot scope, out GraphNodeSnapshot container)
+    {
+        if (LocalField(scope) is { } existing)
+        {
+            container = existing;
+            return scope;
+        }
+        var definition = GraphNodeDefinition.Find(LocalFieldKind)!;
+        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
+            definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
+        return scope with { Nodes = [.. scope.Nodes, container] };
+    }
+
+    /// <summary>Removes every Local Field graph container (compilation, after the Field table is read).</summary>
+    public static GraphSnapshot StripLocalFields(GraphSnapshot graph)
+    {
+        var changed = false;
+        var nodes = new List<GraphNodeSnapshot>(graph.Nodes.Count);
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Kind == LocalFieldKind) { changed = true; continue; }
+            if (node.ChildGraph is { } child && StripLocalFields(child) is var stripped && !ReferenceEquals(stripped, child))
+            {
+                changed = true;
+                nodes.Add(node with { ChildGraph = stripped });
+                continue;
+            }
+            nodes.Add(node);
+        }
+        return changed ? graph with { Nodes = nodes } : graph;
+    }
     public static bool IsParticle(GraphNodeKind kind) => kind.Value is "CpuParticle" or "GpuParticle";
 
     public static GraphNodeSnapshot? ParticleTopology(GraphNodeSnapshot particle) =>
@@ -64,6 +106,7 @@ public static class GraphLayers
         GraphLayer.Field => "field",
         GraphLayer.Topology => "topology",
         GraphLayer.Attribute => "attribute",
+        GraphLayer.LocalField => "localField",
         _ => "effect"
     };
 
@@ -79,6 +122,7 @@ public static class GraphLayers
             var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
+            if (node.Kind == LocalFieldKind) return GraphLayer.LocalField;
             // A Point Attributes card's value graph (#106) is an ordinary node canvas, like a Custom Topology's.
             if (node.Kind == AttributeKind)
                 return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
@@ -206,7 +250,10 @@ public static class GraphLayers
             }
             else CheckNode(node, GraphLayer.Effect);
         }
-        foreach (var node in root.Nodes) if (node.ChildGraph is { } child && !IsLayer(node.Kind)) CheckScope(child, GraphLayer.Effect, node);
+        if (root.Nodes.Count(node => node.Kind == LocalFieldKind) > 1) throw new InvalidDataException("A scope has at most one Local Field graph.");
+        foreach (var node in root.Nodes)
+            if (node.ChildGraph is { } child && !IsLayer(node.Kind))
+                CheckScope(child, node.Kind == LocalFieldKind ? GraphLayer.LocalField : GraphLayer.Effect, node);
 
         static void CheckScope(GraphSnapshot scope, GraphLayer layer, GraphNodeSnapshot? owner)
         {
@@ -222,6 +269,16 @@ public static class GraphLayers
                     CheckScope(node.ChildGraph, GraphLayer.Topology, node);
                     continue;
                 }
+                if (node.Kind == LocalFieldKind)
+                {
+                    if (layer != GraphLayer.Effect || owner is null || owner.Kind != GraphNodeKind.SpawnableGroup)
+                        throw new InvalidDataException("A Local Field graph belongs directly in the Effect Graph root or in a Spawnable Group.");
+                    if (scope.Nodes.Count(item => item.Kind == LocalFieldKind) > 1)
+                        throw new InvalidDataException("A scope has at most one Local Field graph.");
+                    if (node.ChildGraph is null) throw new InvalidDataException("A Local Field graph container has no graph.");
+                    CheckScope(node.ChildGraph, GraphLayer.LocalField, node);
+                    continue;
+                }
                 CheckNode(node, layer);
                 // A Custom Topology's rule graph is an ordinary node graph.
                 if (node.ChildGraph is { } child) CheckScope(child, RenderGraphSchema.IsRenderer(node.Kind) ? GraphLayer.Effect : layer, node);
@@ -235,6 +292,11 @@ public static class GraphLayers
             if (IsLayer(node.Kind)) return;
             if (node.Kind == ParticleTopologyKind)
                 throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
+            if (node.Kind == LocalFieldKind)
+            {
+                if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Field graph belongs directly in the Effect Graph root or in a Spawnable Group.");
+                return;
+            }
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !Allows(definition, layer))
                 throw new InvalidDataException($"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
         }
@@ -250,6 +312,7 @@ public static class GraphLayers
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
+            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF and Derived Fields.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : "Attribute")} graph."
         };
     }

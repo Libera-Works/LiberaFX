@@ -43,6 +43,7 @@ flowchart LR
     world_field["World Field"]
     gpu_field_readback["GPU Field Readback"]
     local_field["Local Field and Flow Maps"]
+    local_field_kinds["Local Field kinds"]
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
     fluid_grid_pool["Fluid grid pool and prewarm"]
@@ -122,6 +123,8 @@ flowchart LR
   gpu_field_readback --> gpu_particles
   local_field --> world_field
   local_field --> gpu_particles
+  local_field_kinds --> local_field
+  local_field_kinds --> world_field
   fluid_2d --> gpu_particles
   fluid_2d --> shader_sdk
   fluid_2d --> world_field
@@ -545,7 +548,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.
 
 - Depends on: `runtime-host`, `vfx-program`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `fluid-2d`, `fluid-3d`, `fluid-field`, `gpu-field-readback`, `gpu-particles`, `local-field`, `past-assets`, `samples`, `scene-depth`
+- Used by: `bake`, `cpu-particles`, `fluid-2d`, `fluid-3d`, `fluid-field`, `gpu-field-readback`, `gpu-particles`, `local-field`, `local-field-kinds`, `past-assets`, `samples`, `scene-depth`
 - Files: `Services/Compilation/WorldFieldTable*.cs`, `Services/Gpu/GpuWorldFieldBinding.cs`, `Gpu/LiberaGpu.Core/GpuWorldFields.cs`, `Gpu/LiberaGpu.Core/Fields/**`, `Services/Samples/ParticleSamples.Fields.cs`, `Services/Samples/ParticleSamples.FieldKinds.cs`, `Runtime/Core/LbWorldField.cpp`, `Runtime/Core/LbWorldField.h`, `Runtime/Core/LbWorldFieldInternal.h`, `Runtime/Core/LbWorldFieldKinds.*`, `Runtime/Core/LbWorldFieldLinger.cpp`, `Runtime/Core/LbWorldFieldSdf.*`, `Runtime/Core/LbField.cpp`, `Runtime/Core/LbFieldNoise.h`, `Runtime/include/liberafx/LbField.h`, `Runtime/include/liberafx/LbWorldFieldPack.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldField.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldKinds.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldLinger.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldSdf.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealField.cpp`, `Runtime/Shared/Shaders/WorldField/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaWorldField.ush`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaFieldComponents.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaFieldComponents.h`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotFieldNodes.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxFieldComponents.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs`, `Tests/WorldFieldTests*.cs`, `Tests/FieldInterfaceTests.cs`, `Tests/RibbonFieldTests.cs`, `Runtime/tests/FieldTests.cpp`, `Runtime/tests/WorldFieldMemoryTests.cpp`, `Runtime/tests/WorldFieldWriteTests.cpp`, `Runtime/tests/WorldFieldKindsTests.cpp`, `Runtime/tests/WorldFieldSdfTests.cpp`, `Runtime/tests/WorldFieldDrawMatrixTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaWorldFieldTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldGlueTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaAkiraFieldTests.cpp`, `Runtime/Integrations/Godot/Tests/world_field_smoke.gd`, `Runtime/Integrations/Godot/Tests/field_glue_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaWorldFieldVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFieldGlueVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxScopedForceVerification.cs`, `Assets/Nodes/CpuParticleWorld*.json`, `Assets/Nodes/FieldLayer.json`, `Assets/Nodes/WorldFieldCollectExternal.json`, `Assets/Nodes/WorldFieldCollectFields.json`, `Assets/Nodes/WorldFieldCollectParticles.json`, `Assets/Nodes/WorldFieldComposite.json`, `Assets/Nodes/WorldFieldDerived.json`, `Assets/Nodes/WorldFieldProcedural.json`, `Assets/Nodes/WorldFieldPublishAttractor.json`, `Assets/Nodes/WorldFieldSdf.json`, `Assets/Nodes/WorldFieldSdfShape.json`, `Assets/Nodes/WorldFieldSimulation.json`
 
 | Engine | Tests |
@@ -575,13 +578,26 @@ Reduces GPU-simulated field data and reads it back to the CPU world field (W6-3)
 Per-instance Local Field scopes and the Flow Map Field with its flow visualisation.
 
 - Depends on: `world-field`, `gpu-particles`
-- Used by: nothing
+- Used by: `local-field-kinds`
 - Files: `Models/Graph/LocalFieldScopes.cs`, `Models/Graph/FlowMapFieldSchema.cs`, `Services/Compilation/FlowMapFieldLowering.cs`, `Services/Gpu/GpuFlowVisualization.cs`, `Views/Graph/LocalFieldView.cs`, `Views/Gpu/GpuWorkspaceView.LocalField.cs`, `Tests/LocalFieldTests.cs`, `Assets/Nodes/FlowMapField.json`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--local-field` (smoke) |
 | Unreal | `Libera.GPU.Compute.FlowMapTextureSampling` |
+
+#### Local Field kinds (`local-field-kinds`)
+
+Per-scope Local Field graphs with the Primitive, Procedural, Composite, SDF and Derived kinds, the package Local Field table and CPU/GPU reads (#120).
+
+- Depends on: `local-field`, `world-field`
+- Used by: nothing
+- Files: `Assets/Nodes/LocalFieldLayer.json`, `Services/Compilation/WorldFieldTable.Local.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.LocalFields.cs`, `Tests/WorldFieldTests.Local.cs`
+
+| Engine | Tests |
+| --- | --- |
+| .NET | `--local-field-kinds` (smoke) |
+| ctest | `liberafx_world_field_kinds_tests` |
 
 #### Fluid 2D (`fluid-2d`)
 

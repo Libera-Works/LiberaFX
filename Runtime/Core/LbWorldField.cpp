@@ -129,6 +129,7 @@ void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, 
     auto attractor = Attractor{instance, &tagStore_.back(), {}, reach, definition.strength * scale};
     attractor.shell = definition.shell;
     attractor.definition = &definition;
+    attractor.local = definition.local;
     transformPoint(world, definition.offset.data(), attractor.position.data());
     attractor.shape = definition.publishShape;
     attractor.forceMode = definition.forceMode;
@@ -447,7 +448,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         {
             for (const auto &attractor : attractors_)
             {
-                if (definition.excludeSelf && attractor.instance == instance) continue;
+                if (attractor.local || (definition.excludeSelf && attractor.instance == instance)) continue;
                 if (!queryMatches(definition.mode, definition.queryTags, *attractor.tags)) continue;
                 if (binding.attractors.size() >= definition.maxSources)
                 {
@@ -835,7 +836,7 @@ Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combin
 {
     auto matched = std::vector<Attractor>{};
     for (const auto &attractor : attractors_)
-        if (queryMatches(mode, tags, *attractor.tags)) matched.push_back(attractor);
+        if (!attractor.local && queryMatches(mode, tags, *attractor.tags)) matched.push_back(attractor);
     auto result = Sample{};
     double nearest[3] = {worldPosition[0], worldPosition[1], worldPosition[2]};
     sampleAttractors(matched, combine, worldPosition, result, result.direction, result.force, nearest);

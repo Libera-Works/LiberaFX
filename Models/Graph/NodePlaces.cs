@@ -34,7 +34,9 @@ public enum NodePlace
     /// <summary>The World Topology graph and a particle's Topology Graph.</summary>
     Topology,
     /// <summary>The Attribute Graph (Point Sets).</summary>
-    Attribute
+    Attribute,
+    /// <summary>A scope's Local Field graph (#120): Field kinds read only inside the effect, without tags.</summary>
+    LocalField
 }
 
 /// <summary>How a node can be used in one place.</summary>
@@ -68,7 +70,7 @@ public sealed class NodePlaces
     public static bool IsPure(NodePlace place) =>
         place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
 
-    public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute);
+    public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField);
 
     public static NodePlaces Default { get; } = new(Every.ToDictionary(place => place,
         place => DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable));
@@ -87,7 +89,8 @@ public sealed class NodePlaces
             Every.Any(place => IsEffectLayer(place) && IsUsable(place)) ? "effect" : null,
             IsUsable(NodePlace.Field) ? "field" : null,
             IsUsable(NodePlace.Topology) ? "topology" : null,
-            IsUsable(NodePlace.Attribute) ? "attribute" : null
+            IsUsable(NodePlace.Attribute) ? "attribute" : null,
+            IsUsable(NodePlace.LocalField) ? "localField" : null
         }.OfType<string>().ToArray());
     }
 
@@ -95,7 +98,7 @@ public sealed class NodePlaces
     public bool IsUsable(NodePlace place) => Use(place) != PlaceUse.Unusable;
     public IEnumerable<NodePlace> Usable => Every.Where(IsUsable);
 
-    /// <summary>The graph layers (effect, field, topology, attribute) some place of this node belongs to.</summary>
+    /// <summary>The graph layers (effect, field, topology, attribute, localField) some place of this node belongs to.</summary>
     public IReadOnlyList<string> Layers { get; }
 
     public static string Id(NodePlace place) => place switch
@@ -106,6 +109,7 @@ public sealed class NodePlaces
         NodePlace.GpuRender => "gpuRender",
         NodePlace.CustomTopology => "customTopology",
         NodePlace.PointAttributes => "pointAttributes",
+        NodePlace.LocalField => "localField",
         _ => char.ToLowerInvariant(place.ToString()[0]) + place.ToString()[1..]
     };
 

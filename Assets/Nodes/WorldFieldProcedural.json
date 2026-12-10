@@ -10,7 +10,7 @@
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "field": "usable" },
+  "places": { "field": "usable", "localField": "usable" },
   "outputPorts": [
     {
       "id": "field",

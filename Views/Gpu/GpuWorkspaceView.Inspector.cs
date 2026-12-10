@@ -244,7 +244,7 @@ public partial class GpuWorkspaceView : UserControl
         if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(new TextBlock { Text = "Component" }); NodeInspector.Children.Add(component); }
         // W6-1: World Field reads a Field of the effect's World Field graph; the output decides the type.
         var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
-        var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.WorldFieldNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
+        var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.ReadableFieldNames(vm.ContainerId), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
         var worldOutputBox = new ComboBox
         {
             ItemsSource = worldOutputs,

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c05",
+  "namespace": "LiberaFx",
+  "kind": "LocalFieldLayer",
+  "name": "Local Field",
+  "displayNameKey": "Layers.LocalField",
+  "group": "Layers",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable" }
+}

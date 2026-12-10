@@ -4,9 +4,9 @@ title: Local Field
 
 # Local Field
 
-> **Audience:** Effect Artists & Designers — pass fluid velocity or flow maps between graphs inside the same effect.
+> **Audience:** Effect Artists & Designers — pass fluid velocity, flow maps and force fields between graphs inside the same effect.
 
-A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles. Unlike a [World Field](fields.md), it is not shared with other effects.
+A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles, or a vortex that swirls its own particles. Unlike a [World Field](fields.md), it is not shared with other effects and has no tags.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -14,6 +14,7 @@ A **Local Field** is spatial data that one effect makes and reads itself, such a
 - [Open the Local Field screen](#open-the-local-field-screen)
 - [Scopes: who can read what](#scopes-who-can-read-what)
 - [Add a field](#add-a-field)
+- [Local Field graph: force fields](#local-field-graph-force-fields)
 - [Read a field from GPU particles](#read-a-field-from-gpu-particles)
 - [Flow Map Field](#flow-map-field)
 - [Limits](#limits)
@@ -53,6 +54,33 @@ Under each column:
 
 The new node goes into that scope's graph (the root Effect Graph or the Spawnable Group). Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
 
+## Local Field graph: force fields
+
+Each column also has a **Local Field graph** card. Click its **Edit Graph** to open the scope's Local Field graph (it is created the first time). It looks and works like the [World Field](fields.md) graph, top to bottom, and holds the same Field nodes:
+
+| Kind | What it makes |
+| --- | --- |
+| **Primitive Field** | A sphere, box or capsule that pulls, pushes along a direction or swirls; Shell, Growth and Delay make shock waves. |
+| **Procedural Field** | Noise, a gradient or a radial push. |
+| **Composite Field** | Two Fields wired together: Add, Multiply, Blend, Max, Min. |
+| **SDF Field** | A signed distance to shapes or a baked SDF. |
+| **Derived Field** | Lines of this scope: a CPU particle's ribbon, a topology, a curve Point Set. |
+
+Differences from the World Field graph:
+
+- **No tags.** A Local Field never reaches other effects. Physics and Linger (which write to the world) are not allowed: the build stops and says to use a World Field.
+- **Field names are unique in the effect**, World and Local together.
+- Collect nodes, Scene Depth and Simulation Fields stay in the World Field graph.
+
+**Read a Local Field** by its name, like a World Field:
+
+- **CPU particles:** the **World Field** node in a Spawn or Update stage (Add Node ▸ Field ▸ ◇ name lists the Local Fields this scope can read, then the World Fields).
+- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's Local Field card lists the Local Field graph Fields it can read.
+
+The same scope rule applies: own scope and the scopes above. Reading a sibling's or a child's Local Field stops the build with the reader's and the Field's names.
+
+**Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
+
 ## Read a field from GPU particles
 
 1. Open the GPU particle. The **Local Field** card is at the top of its Flow.
@@ -84,6 +112,7 @@ No extra engine setup is needed to play a Flow Map Field.
 
 ## Limits
 
-- Only **GPU particles** read Local Fields. CPU particles cannot (that would need a GPU → CPU readback).
+- Fluids and Flow Map Fields are read by **GPU particles** only (a CPU read would need a GPU → CPU readback). The Local Field graph's Fields are read by CPU and GPU particles.
+- Particle-made Fields (gathering a scope's particle density or velocity into a grid) are planned, not available yet.
 - A GPU particle reads the fields of at most **one Fluid 3D**.
 - **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.
