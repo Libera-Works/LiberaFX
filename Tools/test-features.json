@@ -678,6 +678,7 @@
         "Runtime/tests/CpuParticleTests.cpp",
         "Runtime/tests/CpuParticleBatchTests.cpp",
         "Runtime/Integrations/Godot/Tests/cpu_render_submission_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/sort_order_spike_smoke.gd",
         "Assets/Nodes/CpuParticleDelta*.json",
         "Assets/Nodes/CpuParticleEmitter*.json",
         "Assets/Nodes/CpuParticleOutput*.json",
@@ -725,7 +726,7 @@
       "tests": {
         "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests"],
-        "godot": ["cpu_render_submission_smoke"],
+        "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle"

@@ -1177,6 +1177,23 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "sort_order_spike_smoke": {
+      "extension": false,
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#130 draw-order spike (docs/design/sort-order.md §5): pure Godot API, no fixtures; shared sort point + sorting offsets + render_priority checked by pixel readback."
+    },
     "sprite_flipbook_material_smoke": {
       "files": [
         {
