@@ -1,7 +1,7 @@
 // Post Process composite pass (docs/design/post-process.md #112): radial blur and distortion on Unreal's scene
 // colour with the shared Composite kernel.
-#include "LiberaGpuPostProcessPass.h"
 #include "LiberaGpuPostProcess.h"
+#include "Render/LiberaGpuPostProcessPass.h"
 
 #include "FXRenderingUtils.h"
 #include "PostProcess/PostProcessInputs.h"
