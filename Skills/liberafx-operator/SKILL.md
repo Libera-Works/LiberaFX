@@ -429,10 +429,13 @@ and refreshes the graph context before the next shared message.
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;
-  Radius 0.65, Width 0.25, Strength 0.03 are material inputs). Engines do not
-  draw Render Texture targets yet (planned R2 Unreal, R3 Godot/Unity). Until
-  then Godot and Unity skip those renderers (nothing drawn, one log line per
-  slot per package); Unreal still draws them into the screen.
+  Radius 0.65, Width 0.25, Strength 0.03 are material inputs). Unreal draws
+  CPU, GPU and Direct sprites with a Procedural or default material into the
+  slot and runs the Distortion composite (slots bound by Libera Render Target
+  Subsystem; Auto Create Default Slots is on by default); Model, Ribbon,
+  Metaball and Engine Material sprites under a Render Texture are skipped there
+  (R4). Godot and Unity skip every renderer under a Render Texture (nothing
+  drawn, one log line per slot per package) until R3.
 - Procedural Model, Texture and Material need no imported assets. An
   **Engine Model** or engine material needs a connected engine (see Assets).
 

@@ -22,7 +22,8 @@ checked in all three engines.
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
-| [Render targets](render-targets.md) (renderers under a Render Texture target, distortion composite) | ✗ | ✗ | ✗ |
+| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✗ | ✗ |
+| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -63,13 +64,14 @@ checked in all three engines.
   the URP feature has not run yet, and HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
-* **Render targets, all engines:** the editor and packages carry them, but no
-  engine draws into a slot or runs a slot's consumer yet. Unreal still ignores
-  the Target and draws those renderers into the screen like Framebuffer
-  renderers. Godot and Unity skip them: a renderer under a Render Texture
-  target is not drawn at all (its particles still simulate), and the log says
-  once per package that the slot is not supported yet. Framebuffer renderers
-  draw as usual. Unreal comes first, then Godot and Unity.
+* **Render targets:** Unreal draws CPU, GPU and Direct sprites with a
+  Procedural or default material into their slot and runs the Distortion
+  composite. Under a Render Texture target, Unreal skips Model, Ribbon and
+  Metaball renderers and Engine Material sprites (nothing drawn, logged once).
+  Godot and Unity do not draw into slots yet: they skip every renderer under a
+  Render Texture target (its particles still simulate), and the log says once
+  per package that the slot is not supported yet. Framebuffer renderers draw
+  as usual everywhere.
 
 ## Same feature, different call
 

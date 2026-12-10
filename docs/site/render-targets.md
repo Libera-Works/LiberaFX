@@ -82,6 +82,7 @@ renderer card sets a strength.
   [Procedural resources](procedural-resources.md#map-the-rgba-output).
 - **Engine Material:** whatever the material outputs. Engines start drawing
   Engine Materials into Render Texture targets in a later phase (see below).
+- **Default sprite material:** the particle's colour (RGBA).
 
 ## Render target slots (project settings)
 
@@ -117,12 +118,45 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 
 ## Engine support
 
-The editor, the compiler and the packages support render targets now. The
-engines do not draw into slots yet. Until they do, Unreal ignores the Target
-and draws renderers under a Render Texture target into the screen like any
-other. Godot and Unity skip those renderers: they are not drawn, and the log
-names the slot once per package. Unreal comes first, then Godot and Unity. See
-[Engine differences](engine-differences.md).
+**Unreal** draws sprites into slots: CPU, GPU and Direct Sprite Renderers
+with a Procedural Material or the default sprite material. Each view clears
+the slot, draws its sprites with the slot's blend and depth test after
+translucency, then runs the slot's consumer (the Distortion composite bends
+the image). A renderer under a Render Texture target never draws into the
+screen. Model, Ribbon and Metaball renderers, and sprites with an Engine
+Material, are skipped under a Render Texture target for now: nothing is drawn,
+and the log names the renderer and slot once.
+
+**Godot and Unity** do not draw into slots yet. They skip renderers under a
+Render Texture target: they are not drawn, and the log names the slot once per
+package. See [Engine differences](engine-differences.md).
+
+### Slots in Unreal
+
+The plugin ships the default slot list (`Resources/RenderTargets.json`, the
+same Distortion slot as the editor). **Project Settings** ▸ **Plugins** ▸
+**Libera Render Targets** has two settings:
+
+- **Slot Definitions:** your project's slot list, when it differs from the
+  defaults. Point it at a `RenderTargets.json` or at a slot array as the
+  editor's team project stores it.
+- **Auto Create Default Slots** (on by default): each world binds every slot
+  to a texture of the view's size (RG16F when the slot uses only R and G,
+  otherwise RGBA16F). This suits samples and prototypes. Turn it off to bind
+  slots yourself.
+
+Bind slots with the world subsystem **Libera Render Target Subsystem**
+(Blueprint or C++):
+
+- `RegisterRenderTargetFormat(Slot, Format, ResolutionScale)`: a texture per
+  view from the render target pool (RG16F, RGBA16F or RGBA8; 0.0625 to 1 of
+  the view's size).
+- `RegisterRenderTarget(Slot, Texture)`: your own `TextureRenderTarget2D`.
+  Each view draws the slot at the view's size and copies it into the texture,
+  so your materials can read it. With several views it holds the last one.
+- `UnregisterRenderTarget(Slot)`: the slot is skipped.
+- `IsRenderTargetBound`, `GetSlotNames`, and `GetUnboundSlotsInUse` (slots
+  that playing effects draw into but nothing is bound to).
 
 ## Next steps
 

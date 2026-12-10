@@ -228,7 +228,20 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   operation 46 (Output Channels) and the ring is operation 47 (Distortion Ring, `LiberaDistortionRing`). Engines get
   slot names from packages only: shipping the full slot list to engine plugins is R2. `--render-targets`,
   `--render-target-fixtures`.
-- [ ] R2 Unreal: slot registration API, Render Texture draws for sprites (CPU / GPU / Direct), the consumer pass.
+- [x] R2 Unreal: slot registration API, Render Texture draws for sprites (CPU / GPU / Direct), the consumer pass.
+  The plugin ships `Resources/RenderTargets.json` (a copy of the Assets file; `--render-targets` checks it) and reads
+  a project override from `ULiberaRenderTargetSettings` (Auto Create Default Slots on by default: RG16F when only R
+  and G carry labels, else RGBA16F). `ULiberaRenderTargetSubsystem` (world) binds a slot to a pooled per-view texture
+  (format, resolution scale) or a game `UTextureRenderTarget2D` (drawn at view size, resampled into it per view);
+  unbound slots skip their renderers and consumer. Drawing is a Libera RDG raster pass from the post-process view
+  extension's `PrePostProcessPass` (after translucency, before tone mapping): Shader SDK module `RenderTargetSprite`
+  (unreal output only until R3) draws one quad per instance, depth-tests against scene depth in the pixel shader,
+  and shades with the Procedural module's material evaluator (`LiberaPixelMaterial.ush`), so Procedural Materials
+  need no engine material; a default sprite writes its instance colour. CPU / Direct sprites upload their instance
+  rows per frame; GPU sprites build theirs per view on the render thread (`GetRenderTargetSpriteSource`). The
+  Distortion slot texture then feeds `AddLiberaPostProcessPass` (resolution scale aware). Models, Ribbons,
+  Metaballs and Engine Material sprites under a Render Texture target are skipped with one log line (R4). Test:
+  `Libera.Runtime.RenderTargets` (`-LiberaRenderTargetFixtures`).
 - [ ] R3 Godot and Unity: the same.
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
   Render Texture targets in each engine.

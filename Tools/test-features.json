@@ -2097,7 +2097,7 @@
       "id": "render-targets",
       "title": "Render Targets",
       "group": "render",
-      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping and the builtin:distortion-ring preset.",
+      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal slot drawing (sprites into slots, slot registry and settings, distortion composite input).",
       "paths": [
         "Assets/RenderTargets/**",
         "Models/Graph/RenderTargets.cs",
@@ -2116,16 +2116,28 @@
         "Runtime/Integrations/Godot/Tests/render_target_skip_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTargets.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification.cs",
-        "Tests/RenderTargetTests.cs"
+        "Tests/RenderTargetTests.cs",
+        "Runtime/Shared/Shaders/RenderTargetSprite/**",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Resources/RenderTargets.json",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetSprite.usf",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuRenderTargets.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderTargetPass.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderTargets.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargets.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargetRegistry.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderTargets.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRenderTargetTests.cpp"
       ],
       "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk"],
       "tests": {
         "dotnet": ["--render-targets"],
+        "unreal": ["Libera.Runtime.RenderTargets"],
         "godot": ["render_target_skip_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       },
       "smoke": {
         "dotnet": ["--render-targets"],
+        "unreal": ["Libera.Runtime.RenderTargets"],
         "godot": ["render_target_skip_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip"]
       }

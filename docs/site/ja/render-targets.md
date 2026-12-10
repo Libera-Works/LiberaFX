@@ -71,6 +71,7 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
   [プロシージャル素材](procedural-resources.md#map-the-rgba-output) を参照してください。
 - **Engine Material：** マテリアルの出力そのものです。エンジンが Engine Material を
   Render Texture ターゲットへ描けるようになるのは、後の段階です（下記）。
+- **既定のスプライトマテリアル：** パーティクルの色（RGBA）です。
 
 ## レンダーターゲットのスロット（プロジェクト設定）
 
@@ -103,11 +104,37 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 
 ## エンジンの対応
 
-エディター・コンパイラー・パッケージは、すでにレンダーターゲットに対応しています。
-エンジンがスロットへ描けるようになるのはこれからです。それまで Unreal は Target を無視し、
-Render Texture ターゲットの下のレンダラーもほかと同じように画面へ描きます。Godot と Unity は
-そのレンダラーを描かずに飛ばし、スロット名をパッケージごとに 1 回ログに出します。
-Unreal が先、Godot と Unity が続きます。[エンジンごとの違い](engine-differences.md) を参照してください。
+**Unreal** はスプライトをスロットへ描きます。対象は、Procedural Material か既定のスプライトマテリアルを
+使う CPU・GPU・Direct の Sprite Renderer です。ビューごとにスロットをクリアし、半透明の描画のあとで
+スロットのブレンドと深度テストを使ってスプライトを描き、続けてスロットの読み手を実行します
+（Distortion の合成が映像をゆがめます）。Render Texture ターゲットの下のレンダラーが画面へ描くことは
+ありません。Model・Ribbon・Metaball のレンダラーと、Engine Material を使うスプライトは、今のところ
+Render Texture ターゲットの下では飛ばされます。何も描かず、レンダラーとスロットを 1 回ログに出します。
+
+**Godot と Unity** は、まだスロットへ描けません。Render Texture ターゲットの下のレンダラーは描かずに飛ばし、
+スロット名をパッケージごとに 1 回ログに出します。[エンジンごとの違い](engine-differences.md) を参照してください。
+
+### Unreal でのスロット {#slots-in-unreal}
+
+プラグインには既定のスロット一覧（`Resources/RenderTargets.json`。エディターと同じ Distortion スロット）が
+入っています。**プロジェクト設定** ▸ **プラグイン** ▸ **Libera Render Targets** の設定は 2 つです。
+
+- **Slot Definitions：** 既定と違うスロット一覧を使うときの、プロジェクトのスロット一覧です。
+  `RenderTargets.json` か、エディターのチームプロジェクトが保存するスロットの配列を指定します。
+- **Auto Create Default Slots**（既定でオン）：ワールドごとに、すべてのスロットをビューと同じ大きさの
+  テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。サンプルや試作向けです。
+  スロットを自分で割り当てるときはオフにします。
+
+スロットの割り当ては、ワールドサブシステム **Libera Render Target Subsystem** で行います（Blueprint または C++）。
+
+- `RegisterRenderTargetFormat(Slot, Format, ResolutionScale)`：レンダーターゲットプールから、ビューごとに
+  テクスチャを用意します（RG16F・RGBA16F・RGBA8。大きさはビューの 0.0625〜1 倍）。
+- `RegisterRenderTarget(Slot, Texture)`：自分の `TextureRenderTarget2D` を使います。ビューごとにビューの大きさで
+  スロットを描き、そのテクスチャへコピーするので、ゲームのマテリアルから読めます。ビューが複数あるときは、
+  最後のビューの内容が残ります。
+- `UnregisterRenderTarget(Slot)`：スロットを飛ばします。
+- `IsRenderTargetBound`、`GetSlotNames`、`GetUnboundSlotsInUse`（再生中のエフェクトが描いているのに、
+  何も割り当てられていないスロット）。
 
 ## 次のステップ
 
