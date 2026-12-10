@@ -82,6 +82,7 @@ A slot definition (project data, shipped with the engine plugin like the engine 
 | `channels` | R, G, B, A: label and value range (signed or 0..1); documentation for material authors |
 | `blend` | Add, Max, Alpha (Alpha is draw-order dependent; Add and Max are not) |
 | `clear` | Value at the start of each view (RGBA) |
+| `clearMode` | Every Frame (default) or In Use (§4) |
 | `depthTest` | Fragments behind the scene depth are discarded (the target sits in the world) |
 | `consumer` | The post-process material that reads it (§1.5), or none |
 
@@ -187,18 +188,13 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   runtime, unbound = skipped; material RGBA is the written value; post-process materials consume slots.
 - [x] Distortion = slot `Distortion` (RG signed, Add) + `builtin:distortion-ring` + `builtin:distortion-composite`.
 
-- [ ] **Open (before RC): when a slot is cleared.** Today `clear` is a value written at the start of each view.
-  Persistent slots would allow accumulation effects (afterimages of one particle system, layered motion blur), so
-  candidates are a clear mode such as Every Frame / Fade (frame-rate independent decay) / Keep, a reset API for camera
-  cuts and resizes, and whether a slot may be read while drawn (two textures). Undecided; R2/R3 implement Every Frame.
-  Latest candidate (user, 2026-12-10), named by who owns the clear: **Every Frame** (Libera clears at the start of each
-  view), **In Use** (kept while any effect writes the slot; when none does, Libera clears it and stops its consumer,
-  so a finished effect leaves no stale image), **For Runtime** (Libera never clears; the game decides, e.g. marks that
-  outlive effects, so no reset API is needed). Still open: Fade as a mode or as an In Use option; read while drawn.
-  Fade and colour: decaying RGB under a straight-alpha composite darkens the image (fades to black). Either store
-  premultiplied colour and decay all channels by the same factor (composite `scene × (1 − a) + rgb`; recommended,
-  also right for distortion offsets and for overlapping draws), or store straight colour and decay alpha only. So a
-  slot would name the channels Fade multiplies (default all).
+- [x] **When a slot is cleared** (decided 2026-12-10): a slot's `clearMode` is **Every Frame** (default; Libera clears
+  to `clear` at the start of each view) or **In Use** (the content is kept while any effect writes the slot; when none
+  does, Libera clears it and stops its consumer, so a finished effect leaves no stale image). There is no mode where
+  Libera never clears. Still open: Fade (frame-rate independent decay) as an In Use option and which channels it
+  multiplies (premultiplied colour: all channels by the same factor; straight colour: alpha only, since decaying RGB
+  under a straight-alpha composite fades to black), and reading a slot while drawing it (two textures). R2/R3
+  implement Every Frame; In Use lands with R4.
 
 ## 5. Later (implementation)
 
