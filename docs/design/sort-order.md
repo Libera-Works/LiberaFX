@@ -1,83 +1,104 @@
-# Draw order: Sort Groups and the Draw Order graph (#130)
+# Draw order: Sort Groups, the Draw Stack and shared sort distance (#130)
 
-Status: proposal, 2026-12-10 (before RC). Open points are listed in §6.
+Status: proposal, 2026-12-10 (before RC). Engine checks (§5) come before the contract is frozen. Bounds (#133) are
+designed together with this.
 
-A single Sort Order number cannot express both kinds of ordering an effect needs:
+An effect needs two kinds of ordering, so a single Sort Order number is not enough:
 
-- **Local order**: inside one effect, which draw comes first (smoke behind sparks behind a flash). The effect author
-  decides it as part of the look.
-- **Global order**: between effects, and against the game's own translucent objects (distance, layers). The game
-  and the engine's sorting take part.
+- **Local order**: inside one effect, which draw comes first (smoke behind sparks behind a flash). The author decides
+  it as part of the look.
+- **Global order**: between effects, and against the game's own translucent objects (layers, distance). The game and
+  the engine's sorting take part.
 
-## 1. Idea
+## 1. Draw Stack (authoring)
 
-Local order is a **top-to-bottom graph**, like the Topology Graph: a draw connected below another draws after it.
-Only the top of each chain, a **Sort Group**, carries the global order.
+Each graph scope (the effect root, and each Spawnable, since every Spawnable instance is placed and sorted on its own)
+has a **Draw Order** card. It opens the **Draw Stack**: an ordered list of the scope's renderer cards, under headers.
 
 ```
-[Sort Group "Front"  Global Order 0]      [Sort Group "Water"  Global Order 10]
-  │                                         │
-  CPU Particle  (smoke)                     Fluid 2D  (surface)
-  │
-  GPU Particle  (sparks)
-  │
-  Direct Draw   (flash)
+Draw Stack (effect)
+ ▾ Sort Group "Front"   Global Order 0
+     ≡ Smoke    CPU Particle / Sprite
+     ≡ Sparks   GPU Particle / Sprite
+     ≡ Flash    Direct Draw / Sprite
+     ≡ Sparks   GPU Particle / Ribbon      (card level: interleaving across nodes is fine)
+ ▾ Sort Group "Water"   Global Order 10
+     ≡ Surface  Fluid 2D
+ ▾ Slot: Distortion
+     ≡ Fade quad
+     ≡ Shock-wave ring
 ```
 
-- The order is visible and changed by rewiring; there are no numbers to keep consistent.
-- An effect may have several Sort Groups (independent parts of an effect, sorted separately against the world).
-
-## 2. Units: nodes in the graph, cards inside a node
-
-| Level | What it orders | How |
-| --- | --- | --- |
-| Draw Order graph | Drawing nodes: CPU Particle, GPU Particle, Direct Draw, Fluid 2D / 3D surfaces, standalone Ribbon Draw | top-to-bottom wiring |
-| Inside a node | Its renderer cards (Sprite, Model, Ribbon, …) | the card list order (drag to reorder) |
-
-- Cards are not nodes of the Draw Order graph, so the graph stays readable. Interleaving "node A card 1 → node B →
-  node A card 2" is not expressible; split node A instead.
+- Order is changed by dragging; there are no numbers to keep consistent.
+- Entries are renderer cards (Sprite, Model, Ribbon, Metaball, Fluid surfaces, standalone Ribbon Draw), not nodes.
+- A new renderer card is appended to the end of its node's Sort Group (or the first group). Nothing is ever "not in
+  the order".
+- Each Target has its own section (§3 of post-process.md): the Framebuffer section has Sort Groups; a slot section is a
+  plain list (Libera draws slots itself).
+- Selecting an entry selects its node and card in the graph.
 - Per-particle sorting inside one draw (distance, age, none) stays a renderer setting.
+- A graph was considered (top-to-bottom chains like the Topology Graph). A graph could express partial orders, but the
+  engine mapping (§2) gives a total order inside a group, so the list matches the data and scales better.
 
-## 3. Meaning
+## 2. Engine mapping: priority for the global order, a shared distance for the local order
 
-- **Draws of one Sort Group sort as one unit.** The engine sorts the whole group by one distance, from the camera to
-  the group's anchor (the owner of the graph scope: the effect, or the Spawnable instance), then draws the group's
-  members in graph order. Per-draw distance sorting would otherwise break the authored order.
-- **Between Sort Groups** (of this effect, of other effects, and other translucent objects): higher priority first by
-  Global Order, then by distance. Global Order is an int (default 0); it maps onto the engine's priority within equal
-  distance, so the game's own sorting still applies around it.
-- **Per Target.** Order applies within each Target separately (#112): the Framebuffer order and a slot's order are
-  independent. A slot's fade quad is "first in the slot".
+Engines sort translucent draws by a priority first, then by distance. Mapping the local order onto priorities would
+interleave effects (all smokes of every effect, then all sparks). Instead:
 
-## 4. Where the graph lives
+- **Global Order → the engine's priority** (Unreal Translucency Sort Priority, Unity sortingOrder, Godot
+  render_priority).
+- **Local order → distance.** Every draw of a Sort Group sorts from the group's anchor (the scope owner's position),
+  so all members share one distance; member *i* gets a tiny distance offset (*i* × ε, ε about a millimetre) toward the
+  camera. Groups at different distances sort as whole units; members keep the authored order. Two groups closer than
+  about N × ε may interleave, which is not visible.
+- **Only the sort key is false.** Geometry is drawn at its real position; bounds stay true, so the engine's culling
+  (frustum, occlusion, per view in split screen and VR) is unchanged.
 
-A **Draw Order** card on each graph scope's overview (the effect root, and each Spawnable, since every Spawnable
-instance is placed on its own and sorts on its own), opening a top-to-bottom graph like the World Topology graph:
+| Engine | Shared sort point | Distance offset | Risk |
+| --- | --- | --- | --- |
+| Godot | `sorting_use_aabb_center = false` (sorts by origin) | `sorting_offset` | low |
+| Unreal | to verify (sorting uses bounds origin) | `TranslucencySortDistanceOffset` | medium |
+| Unity | bounds centre moved to the anchor, shifted by *i* × ε toward the camera, extents padded by the shift | none dedicated | high (per-camera shift; split screen) |
 
-- Nodes: **Sort Group** (top; Global Order, name) and one reference node per drawing node of the scope (picked from
-  the scope's drawing nodes, like ◆ names). A drawing node appears at most once.
-- A drawing node that is not in the graph joins a default Sort Group (Global Order 0) after the wired ones, in a stable
-  order (§6).
+The names above are from memory and are verified in §5.
 
-## 5. Package and engines
+- Opaque draws ignore order.
+- Render Texture slots: Libera's own pass (#112 R2) draws in the Draw Stack order exactly; groups of several effects in
+  one slot are ordered by anchor distance. Order matters only for Alpha and Multiply blends.
 
-- Every renderer entry gets `sort`: `{ "group": <index>, "order": <int, position in the group> }`; each scope lists
-  its groups: `{ "name", "globalOrder" }`. The order counts nodes in graph order and, inside a node, cards in card order.
-- Engines: one sort key per group (anchor distance + Global Order), members drawn in `order`.
+## 3. Package
 
-| Engine | Group priority | Inside a group |
-| --- | --- | --- |
-| Unreal | Translucency Sort Priority + a shared sort anchor (custom sort point) | consecutive priorities |
-| Unity | sortingOrder / renderQueue, shared sorting position | consecutive sortingOrder |
-| Godot | render_priority, shared sorting offset | consecutive render_priority |
+- Each scope lists its Sort Groups: `{ "name", "globalOrder" }`.
+- Every renderer entry gets `sort`: `{ "group": <index>, "order": <position in the stack> }` (Framebuffer), or
+  `{ "order": <position> }` in a slot section.
+- The anchor is the scope owner (effect / Spawnable instance) in this version; a choice of anchor (a named point, a
+  bounds centre) is additive later.
 
-Each engine's mapping and its limits (priority ranges, how a shared anchor is set) are verified per engine before RC.
+## 4. Culling stays in the engine; Libera skips work for unseen draws (after RC)
+
+Libera does not cull. Engines cull with true bounds (#133), including occlusion and per-view culling, which a
+Libera-side culler could not join. Libera instead reads back whether a draw was rendered (Unreal WasRecentlyRendered,
+Unity isVisible, Godot visibility notifications) and skips or thins the per-frame render data of unseen draws (CPU
+build and upload). Simulation keeps running; whether to slow it is Scalability's call (#109). The existing debug
+on/off per renderer card is the entry point. This changes no package shape, so it is a separate after-RC issue.
+
+## 5. Engine checks before freezing
+
+In each engine, two copies of an effect (smoke then sparks) placed one behind the other, and side by side, from
+several camera angles:
+
+1. each copy keeps smoke behind sparks;
+2. the copies do not interleave;
+3. Global Order puts a group in front regardless of distance;
+4. frustum and occlusion culling still work (bounds untouched or padded only by ε);
+5. Unity: the per-camera shift with two cameras.
+
+If an engine cannot share a sort distance, the contract changes for that engine (for example: order inside a group is
+guaranteed only for slots and same-material draws). That is decided before RC.
 
 ## 6. Open points
 
-1. Drawing nodes left out of the graph: a default group appended in a stable order (graph position? creation order?),
-   or an error. Proposal: a default group, with the Draw Order card showing which nodes are implicit.
-2. The Sort Group anchor: always the scope owner, or a choice (owner / a named point / a node's bounds centre, #85).
-3. Several Sort Groups of one effect at the same distance: Global Order decides; ties keep the graph's group order.
-4. Engine limits: priority ranges and the cost of a shared sort anchor in each engine.
-5. Opaque draws (Model with an opaque material) ignore order; only translucent and Target draws use it.
+1. ε and the maximum members per group (precision of the engine's sort key at large distances).
+2. Several groups of one effect at the same anchor: Global Order decides; ties keep the stack's group order.
+3. Whether Sort Group bounds (#133) are also offered as a culling unit where an engine cannot separate sort point and
+   bounds.
