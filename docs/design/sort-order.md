@@ -83,6 +83,19 @@ The names above are from memory and are verified in §5.
 - Each scope lists its Sort Groups: `{ "name", "globalOrder" }`.
 - Every renderer entry gets `sort`: `{ "group": <index>, "order": <position in the stack> }` (Framebuffer), or
   `{ "order": <position> }` in a slot section.
+
+Implementation (#130, decided 2026-12-10):
+
+- **Storage.** Every renderer node gets two hidden parameters next to `renderTarget` and `targetBlend`: `sortGroup`
+  (string, group name; "" = the scope's first group) and `sortOrder` (int; a new renderer gets max + 1 of its
+  section). The Draw Stack rewrites `sortOrder` of a section on drag (one undo step), so copy, paste and undo work like
+  any parameter. A scope's group list is `SortGroups` on the root snapshot (persisted like the target engines) and the
+  hidden `sortGroups` parameter of a Spawnable Group node; empty means one group `Default`, Global Order 0. Removing
+  a group moves its renderers to the first group; a renderer naming an unknown group compiles into the first group.
+- **Package.** `sort` sits in the renderer's `target` object (the order is per target):
+  `{"kind":"framebuffer","group":0,"order":0}`, `{"kind":"renderTexture","slot":"Distortion","order":1}`.
+  `order` is the dense rank 0..n−1 inside the section (ties keep package order); the scope's render configuration
+  lists `sortGroups` when any renderer draws into the Framebuffer.
 - The anchor is the scope owner (effect / Spawnable instance) in this version; a choice of anchor (a named point, a
   bounds centre) is additive later.
 
