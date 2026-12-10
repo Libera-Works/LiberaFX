@@ -2176,6 +2176,25 @@
       }
     },
     {
+      "id": "bounds",
+      "title": "Renderer Bounds",
+      "group": "render",
+      "summary": "Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors.",
+      "paths": [
+        "Models/Graph/RendererBounds.cs",
+        "Models/Graph/RendererParameters.cs",
+        "Assets/Translations/Bounds.*.json",
+        "Tests/BoundsTests.cs"
+      ],
+      "dependsOn": ["render-targets", "draw-order"],
+      "tests": {
+        "dotnet": ["--bounds"]
+      },
+      "smoke": {
+        "dotnet": ["--bounds"]
+      }
+    },
+    {
       "id": "live-preview",
       "title": "Live Preview and Package Preview",
       "group": "live",

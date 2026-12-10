@@ -314,6 +314,8 @@ public partial class GpuWorkspaceView : UserControl
         var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
         var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
         ribbon.Name = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle)?.Name ?? ribbon.Name;
+        // #133: GPU particles' positions stay on the GPU, so their Ribbon is a Fixed box (bounds.md §1).
+        foreach (var (id, value) in RendererBounds.GpuDefaults) graph.SetParameter(ribbon, id, value);
         if (slot is not null)
         {
             graph.SetParameter(ribbon, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));

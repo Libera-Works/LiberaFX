@@ -847,7 +847,7 @@ public sealed record GraphNodeDefinition(
         }
         // Every renderer card sits under one Target (post-process.md §1.2) and has a place in the Draw Stack
         // (sort-order.md §3): hidden parameters every renderer gets, project renderers too (RendererParameters).
-        if (cards.Count > 0) RendererParameters.Add(parameters);
+        if (cards.Count > 0) RendererParameters.Add(parameters, cards);
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {

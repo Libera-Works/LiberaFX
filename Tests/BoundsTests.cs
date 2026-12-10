@@ -1,0 +1,209 @@
+using System.Text.Json;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+// Bounds per renderer (docs/design/bounds.md, #133): the boundsMode / boundsPadding / boundsCenter / boundsExtent
+// renderer parameters (CPU and Direct default Auto + 0.5 m, GPU Fixed 5 m + 0, GPU offers Fixed only), the package's
+// "bounds" next to "target" in every renderer entry, compile errors and the Inspector enablement.
+public static class BoundsTests
+{
+    private const string AutoDefault = """{"mode":"auto","padding":0.5}""";
+    private const string GpuDefault = """{"mode":"fixed","padding":0,"center":[0,0,0],"extent":[5,5,5]}""";
+
+    public static void Run()
+    {
+        RenderTargets.ResetCurrent();
+        Parameters();
+        CpuPackage();
+        DirectPackage();
+        GpuPackage();
+        RibbonPackage();
+        Validation();
+        Inspector();
+        Console.WriteLine("Bounds: parameters per CPU/GPU renderer, package bounds per renderer kind, validation and Inspector enablement passed.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Parameters()
+    {
+        foreach (var definition in GraphNodeDefinition.All.Where(item => item.RendererCards is { Count: > 0 }))
+        {
+            var gpu = RendererBounds.IsGpuOnly(definition.RendererCards);
+            var label = definition.TypeName;
+            NodeParameterDefinition Parameter(string id) => definition.Parameters.Single(p => p.Id == id);
+            var mode = Parameter(RendererBounds.ModeParameterId);
+            Require(mode is { Hidden: false, Advanced: true, Type: "string", EnabledWhen: null } &&
+                mode.DefaultValue.GetString() == (gpu ? RendererBounds.Fixed : RendererBounds.Auto) &&
+                mode.Editor?.Choices?.Select(choice => choice.Value).SequenceEqual(gpu ? [RendererBounds.Fixed] : RendererBounds.Modes) == true,
+                $"{label}: boundsMode is an Advanced choice, {(gpu ? "Fixed only" : "Auto or Fixed, default Auto")}.");
+            var padding = Parameter(RendererBounds.PaddingParameterId);
+            Require(padding is { Hidden: false, Advanced: true, Type: "float" } &&
+                padding.DefaultValue.GetDouble() == (gpu ? 0 : 0.5), $"{label}: boundsPadding defaults to {(gpu ? 0 : 0.5)} m.");
+            foreach (var (id, value) in new[] { (RendererBounds.CenterParameterId, 0.0), (RendererBounds.ExtentParameterId, 5.0) })
+            {
+                var vector = Parameter(id);
+                Require(vector is { Hidden: false, Advanced: true, Type: "vector3" } &&
+                    vector.DefaultValue.EnumerateArray().All(item => item.GetDouble() == value) &&
+                    vector.EnabledWhen is { Parameter: RendererBounds.ModeParameterId, Negate: false } condition &&
+                    condition.Expected.GetString() == RendererBounds.Fixed,
+                    $"{label}: {id} defaults to {value} on every axis and is enabled only when Fixed.");
+            }
+        }
+        foreach (var typeName in new[] { "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer" })
+            Require(RendererBounds.IsGpuOnly(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName).RendererCards),
+                typeName + " is a GPU renderer (Fixed only).");
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "RibbonDraw" })
+            Require(!RendererBounds.IsGpuOnly(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName).RendererCards),
+                typeName + " is a CPU / Direct renderer (Auto by default).");
+        Require(RendererBounds.GpuDefaults.Single(item => item.Id == RendererBounds.ModeParameterId).Value.GetString() == RendererBounds.Fixed,
+            "A Ribbon added to a GPU particle starts Fixed.");
+    }
+
+    // Sets bounds parameters on every renderer of a graph (nested graphs included).
+    private static GraphSnapshot WithBounds(GraphSnapshot graph, params (string Id, string Type, object Value)[] values)
+    {
+        GraphSnapshot Visit(GraphSnapshot g) => g with
+        {
+            Nodes = g.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 }
+                ? node with
+                {
+                    Parameters = [.. (node.Parameters ?? []).Where(p => values.All(v => v.Id != p.Id)),
+                        .. values.Select(v => new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value)))]
+                }
+                : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child) } : node).ToArray()
+        };
+        return Visit(graph);
+    }
+
+    private static readonly (string, string, object)[] FixedBox =
+    [
+        (RendererBounds.ModeParameterId, "string", RendererBounds.Fixed),
+        (RendererBounds.CenterParameterId, "vector3", new double[] { 1, 2, 3 }),
+        (RendererBounds.ExtentParameterId, "vector3", new double[] { 2, 2, 4 }),
+        (RendererBounds.PaddingParameterId, "float", 0.25)
+    ];
+    private const string FixedBoxJson = """{"mode":"fixed","padding":0.25,"center":[1,2,3],"extent":[2,2,4]}""";
+
+    private static JsonElement Render(GraphSnapshot graph)
+    {
+        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
+        return scene.RootElement.Clone();
+    }
+
+    private static JsonElement CpuEntry(GraphSnapshot graph, Guid nodeId) => Render(graph).GetProperty("cpuParticles").EnumerateArray()
+        .Single(entry => entry.GetProperty("nodeId").GetGuid() == nodeId);
+
+    private static void RequireBounds(JsonElement entry, string expected, string label)
+    {
+        Require(entry.TryGetProperty("target", out _), $"{label} still has its target.");
+        var bounds = entry.GetProperty("bounds").GetRawText();
+        Require(bounds == expected, $"{label}: bounds {bounds}, expected {expected}.");
+    }
+
+    private static void CpuPackage()
+    {
+        var graph = RenderTargetTests.CpuSample(out var system, null, material: false);
+        RequireBounds(CpuEntry(graph, system.Id), AutoDefault, "A default CPU sprite");
+        RequireBounds(CpuEntry(WithBounds(graph, FixedBox), system.Id), FixedBoxJson, "A CPU sprite with a Fixed box");
+        RequireBounds(CpuEntry(WithBounds(graph, (RendererBounds.PaddingParameterId, "float", 2.0)), system.Id),
+            """{"mode":"auto","padding":2}""", "An Auto CPU sprite with 2 m padding");
+        RequireBounds(CpuEntry(WithBounds(graph, (RendererBounds.ModeParameterId, "string", RendererBounds.Fixed)), system.Id),
+            """{"mode":"fixed","padding":0.5,"center":[0,0,0],"extent":[5,5,5]}""", "A CPU sprite switched to Fixed keeps the default box");
+    }
+
+    private static void DirectPackage()
+    {
+        var graph = RenderTargetTests.DirectSample(out var draw, null);
+        RequireBounds(CpuEntry(graph, draw.Id), AutoDefault, "A Direct Draw item");
+        RequireBounds(CpuEntry(WithBounds(graph, FixedBox), draw.Id), FixedBoxJson, "A Direct Draw item with a Fixed box");
+    }
+
+    private static JsonElement GpuBinding(GraphSnapshot graph)
+    {
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+        return payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].Clone();
+    }
+
+    private static void GpuPackage()
+    {
+        var graph = RenderTargetTests.GpuSample(out _, null);
+        RequireBounds(GpuBinding(graph), GpuDefault, "A GPU renderer binding");
+        RequireBounds(GpuBinding(WithBounds(graph, FixedBox)), FixedBoxJson, "A GPU renderer binding with its own box");
+    }
+
+    private static void RibbonPackage()
+    {
+        var cpu = LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons");
+        var ribbons = Render(cpu).GetProperty("nodes").EnumerateArray()
+            .Where(node => node.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon").ToArray();
+        Require(ribbons.Length > 0, "The CPU topology sample draws ribbons.");
+        foreach (var ribbon in ribbons) RequireBounds(ribbon, AutoDefault, "A CPU Ribbon Draw");
+
+        var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
+        var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
+        var draw = TopologyLayerTests.GpuTopologyDraws(TopologyLayerTests.GpuParticles(trail), out _).EnumerateArray().Single();
+        // The helper sets only boundsMode Fixed: the Ribbon definition's padding (0.5) stays.
+        RequireBounds(draw, """{"mode":"fixed","padding":0.5,"center":[0,0,0],"extent":[5,5,5]}""", "A Ribbon Draw of GPU particles (Fixed)");
+        RequireRejected(() => TopologyLayerTests.GpuTopologyDraws(
+                WithBounds(TopologyLayerTests.GpuParticles(trail), (RendererBounds.ModeParameterId, "string", RendererBounds.Auto)), out _),
+            "drawn by GPU particles", "An Auto Ribbon Draw of GPU particles");
+    }
+
+    private static void Validation()
+    {
+        var cpu = RenderTargetTests.CpuSample(out _, null, material: false);
+        RequireRejected(() => Render(WithBounds(cpu, (RendererBounds.PaddingParameterId, "float", -0.1))),
+            "bounds padding", "A negative padding");
+        RequireRejected(() => Render(WithBounds(cpu, (RendererBounds.ModeParameterId, "string", RendererBounds.Fixed),
+                (RendererBounds.ExtentParameterId, "vector3", new double[] { 1, 0, 1 }))),
+            "bounds extent", "A zero half size");
+        RequireRejected(() => Render(WithBounds(cpu, (RendererBounds.ModeParameterId, "string", "Sometimes"))),
+            "bounds mode", "An unknown mode");
+        // A non-positive extent under Auto is not used and does not fail.
+        Render(WithBounds(cpu, (RendererBounds.ExtentParameterId, "vector3", new double[] { 0, 0, 0 })));
+        RequireRejected(() => GpuBinding(WithBounds(RenderTargetTests.GpuSample(out _, null),
+                (RendererBounds.ModeParameterId, "string", RendererBounds.Auto))),
+            "drawn by GPU particles", "Auto on a GPU renderer");
+    }
+
+    private static void Inspector()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(new GraphSnapshot([], []) { AutoDestroyWhenIdle = false });
+        var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 400, 200);
+        NodeParameterEditorViewModel Editor(string id) => ribbon.InlineParameters.Single(parameter => parameter.Id == id);
+        Require(Editor(RendererBounds.ModeParameterId).IsEnabled && Editor(RendererBounds.PaddingParameterId).IsEnabled &&
+            !Editor(RendererBounds.CenterParameterId).IsEnabled && !Editor(RendererBounds.ExtentParameterId).IsEnabled,
+            "Auto: mode and padding are editable, the box is disabled.");
+        Require(Editor(RendererBounds.ModeParameterId).IsAdvanced && Editor(RendererBounds.ExtentParameterId).IsAdvanced,
+            "The bounds sit under Advanced.");
+        graph.SetParameter(ribbon, RendererBounds.ModeParameterId, JsonSerializer.SerializeToElement(RendererBounds.Fixed));
+        Require(Editor(RendererBounds.CenterParameterId).IsEnabled && Editor(RendererBounds.ExtentParameterId).IsEnabled,
+            "Fixed: the box is editable.");
+        var undone = graph.History.Undo();
+        var restored = graph.Nodes.Single(node => node.Id == ribbon.Id);
+        Require(undone && !restored.InlineParameters.Single(parameter => parameter.Id == RendererBounds.CenterParameterId).IsEnabled,
+            "Undo returns to Auto.");
+    }
+
+    private static void RequireRejected(Action action, string expected, string label)
+    {
+        try { action(); }
+        catch (Exception error) when (error.ToString().Contains(expected, StringComparison.Ordinal))
+        {
+            Require(error.ToString().Contains("Renderer '", StringComparison.Ordinal), $"{label}: the error names the renderer: {error.Message}");
+            return;
+        }
+        catch (Exception error) { throw new InvalidOperationException($"{label} must be rejected with '{expected}', got: {error}"); }
+        throw new InvalidOperationException($"{label} must be rejected with '{expected}'.");
+    }
+}

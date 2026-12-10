@@ -136,6 +136,31 @@ Limits in this version:
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
+## Bounds
+
+Engines cull and sort a draw with its bounds: the box it stays inside. Every
+renderer card says how that box is found, in the Inspector under
+**Advanced** (Bounds, Bounds padding, Bounds center, Bounds half size):
+
+- **Auto** (CPU and Direct Draw renderers, the default): the engine measures
+  the drawn instances each frame and grows the box by **Bounds padding**
+  (metres on every side, default 0.5) for sprite size, Render Graph offsets
+  and wobble.
+- **Fixed**: the box you set, **Bounds center** and **Bounds half size**
+  (metres, every half size above 0), grown by the padding. GPU renderers are
+  always Fixed (their positions never reach the CPU): they start with a 5 m
+  half size at the owner and no padding, and the Inspector offers only Fixed.
+  A Ribbon Draw that draws GPU particles must be Fixed too; one added to a
+  GPU particle starts that way.
+
+The box is in the scope owner's space (the effect, or each Spawnable
+instance; the same point the draw order sorts at), not the Draw Matrix's: a
+renderer whose Draw Matrix moves it far from the owner needs a larger box, or
+Auto. A negative padding, a half size of 0 or less, or Auto on a GPU renderer
+fails to compile and names the renderer. The package gives each renderer its
+`bounds` next to its `target`. Engines do not apply bounds yet; until they do,
+they compute bounds on their own.
+
 ## Next steps
 
 - [Render targets](render-targets.md): Targets, slots and their blends.

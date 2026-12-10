@@ -1,0 +1,8 @@
+{
+  "Bounds.Parameter.Mode": "バウンズ",
+  "Bounds.Parameter.Padding": "バウンズの余白 (m)",
+  "Bounds.Parameter.Center": "バウンズの中心 (m)",
+  "Bounds.Parameter.Extent": "バウンズの半サイズ (m)",
+  "Bounds.Mode.Auto": "自動（計測）",
+  "Bounds.Mode.Fixed": "固定ボックス"
+}

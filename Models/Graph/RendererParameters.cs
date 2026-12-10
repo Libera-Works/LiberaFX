@@ -4,14 +4,16 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// The parameters the definition loader adds to every definition with renderer cards (project renderers included):
-/// the Target (post-process.md §1.2), the slot-blend override (§4) and the place in the Draw Stack (sort-order.md §3).
+/// the Target (post-process.md §1.2), the slot-blend override (§4), the place in the Draw Stack (sort-order.md §3)
+/// and the bounds (bounds.md §1).
 /// </summary>
 internal static class RendererParameters
 {
     private static readonly string[] Reserved =
-        [RenderTargets.ParameterId, RenderTargets.BlendParameterId, DrawOrder.GroupParameterId, DrawOrder.OrderParameterId];
+        [RenderTargets.ParameterId, RenderTargets.BlendParameterId, DrawOrder.GroupParameterId, DrawOrder.OrderParameterId,
+            .. RendererBounds.ParameterIds];
 
-    public static void Add(List<NodeParameterDefinition> parameters)
+    public static void Add(List<NodeParameterDefinition> parameters, IReadOnlyDictionary<string, RendererCard> cards)
     {
         foreach (var reserved in Reserved)
             if (parameters.Any(parameter => parameter.Id == reserved))
@@ -38,5 +40,33 @@ internal static class RendererParameters
             JsonSerializer.SerializeToElement("")) { Hidden = true });
         parameters.Add(new NodeParameterDefinition(DrawOrder.OrderParameterId, "Sort order", "int",
             JsonSerializer.SerializeToElement(0)) { Hidden = true });
+        AddBounds(parameters, RendererBounds.IsGpuOnly(cards));
+    }
+
+    /// <summary>
+    /// #133 the Bounds settings (Advanced): Auto or Fixed (GPU renderers offer Fixed only), the padding, and the Fixed
+    /// box (centre, half size), enabled only when Fixed. CPU / Direct default Auto + 0.5 m, GPU Fixed 5 m + 0.
+    /// </summary>
+    private static void AddBounds(List<NodeParameterDefinition> parameters, bool gpu)
+    {
+        var fixedOnly = new NodeParameterCondition(RendererBounds.ModeParameterId, JsonSerializer.SerializeToElement(RendererBounds.Fixed));
+        NodeParameterChoice Choice(string mode) => new(mode, mode, "Bounds.Mode." + mode);
+        parameters.Add(new NodeParameterDefinition(RendererBounds.ModeParameterId, "Bounds mode", "string",
+            JsonSerializer.SerializeToElement(gpu ? RendererBounds.Fixed : RendererBounds.Auto))
+        {
+            DisplayNameKey = "Bounds.Parameter.Mode",
+            Advanced = true,
+            Editor = new NodeParameterEditorDefinition("choices", null, null, null,
+                gpu ? [Choice(RendererBounds.Fixed)] : [.. RendererBounds.Modes.Select(Choice)])
+        });
+        parameters.Add(new NodeParameterDefinition(RendererBounds.PaddingParameterId, "Bounds padding", "float",
+            JsonSerializer.SerializeToElement(gpu ? RendererBounds.GpuPadding : RendererBounds.CpuPadding))
+        { DisplayNameKey = "Bounds.Parameter.Padding", Advanced = true });
+        parameters.Add(new NodeParameterDefinition(RendererBounds.CenterParameterId, "Bounds center", "vector3",
+            JsonSerializer.SerializeToElement(new double[] { 0, 0, 0 }))
+        { DisplayNameKey = "Bounds.Parameter.Center", Advanced = true, EnabledWhen = fixedOnly });
+        parameters.Add(new NodeParameterDefinition(RendererBounds.ExtentParameterId, "Bounds extent", "vector3",
+            JsonSerializer.SerializeToElement(new[] { RendererBounds.GpuExtent, RendererBounds.GpuExtent, RendererBounds.GpuExtent }))
+        { DisplayNameKey = "Bounds.Parameter.Extent", Advanced = true, EnabledWhen = fixedOnly });
     }
 }

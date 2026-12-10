@@ -90,6 +90,7 @@ public static partial class CpuParticleCompilation
                 {
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
+                    Bounds = RendererBounds.Resolve(draw, gpu: false),
                     MaterialNodeId = metaballMaterial.Engine?.Id,
                     ProceduralMaterial = metaballMaterial.Procedural,
                     Materials = metaballMaterial.Materials.Length > 0 ? metaballMaterial.Materials : null,
@@ -124,6 +125,7 @@ public static partial class CpuParticleCompilation
                 {
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
+                    Bounds = RendererBounds.Resolve(draw, gpu: false),
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
@@ -167,6 +169,7 @@ public static partial class CpuParticleCompilation
                 FrameBlend = frameBlend,
                 RendererId = draw.Id,
                 Target = RenderTargets.Resolve(draw),
+                Bounds = RendererBounds.Resolve(draw, gpu: false),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
             };
         })).ToArray();
@@ -181,6 +184,8 @@ public static partial class CpuParticleCompilation
     {
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -204,6 +209,8 @@ public static partial class CpuParticleCompilation
     {
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -320,6 +327,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("frameBlend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FrameBlend { get; init; }
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }

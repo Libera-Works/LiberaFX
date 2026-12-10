@@ -410,7 +410,7 @@ public static class RibbonDrawSchema
             proceduralTexture, proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
             billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
-            target = RenderTargets.Resolve(node) };
+            target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false) };
     }
 
     /// <summary>
@@ -471,6 +471,7 @@ public static class RibbonDrawSchema
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
             Custom = route.GpuProgram,
             Target = RenderTargets.Resolve(node),
+            Bounds = RendererBounds.Resolve(node, gpu: true),
             // #92: the Ribbon Draw's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null

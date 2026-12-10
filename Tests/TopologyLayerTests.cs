@@ -342,7 +342,9 @@ public static partial class TopologyLayerTests
             : node).ToList();
         var draw = Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
             new NodeParameterSnapshot("additive", "bool", JsonSerializer.SerializeToElement(true)),
-            new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)));
+            new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)),
+            // #133: a Ribbon Draw of GPU particles is a Fixed box (Auto is a compile error).
+            Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
         nodes.Add(draw);
         var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));

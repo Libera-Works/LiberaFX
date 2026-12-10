@@ -452,7 +452,17 @@ and refreshes the graph context before the next shared message.
   Group's in its hidden `sortGroups`. New renderers are appended (max + 1 of
   their section). In the engine every scope sorts from the effect
   owner's position, 1 mm per stack place, Global Order = engine priority;
-  engines that do not apply it yet are listed in docs `engine-differences.md`. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  engines that do not apply it yet are listed in docs `engine-differences.md`.
+- **Bounds** (#133, docs `draw-order.md#bounds`): every renderer card has
+  Advanced parameters `boundsMode` (`Auto` = the engine measures the drawn
+  instances, or `Fixed`), `boundsPadding` (float m >= 0 on every side;
+  default 0.5 CPU/Direct, 0 GPU) and, used only when Fixed, `boundsCenter` /
+  `boundsExtent` (vector3 m, centre and half size > 0; default [0,0,0] /
+  [5,5,5]), in the scope owner's space (not the Draw Matrix's). GPU renderers
+  offer Fixed only; a Ribbon Draw of GPU particles must be Fixed. Invalid
+  bounds fail to compile naming the renderer. Package: `bounds`
+  `{mode:"auto",padding}` or `{mode:"fixed",padding,center,extent}` next to
+  `target`. Engines do not apply it yet. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;

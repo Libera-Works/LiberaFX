@@ -89,6 +89,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Target / render target slot | Every renderer draws into a Target: the Framebuffer (the visible screen) or a Render Texture, a named screen buffer of the project (a slot such as Distortion) that a post-process reads. See [Render targets](render-targets.md). |
 | Draw Order / Draw Stack | The order in which an effect's renderer cards draw. The Draw Order card on the document's cards opens the Draw Stack, one list per scope (the effect and each Spawnable Group) where you drag renderers; higher in the list draws first (behind). See [Draw order](draw-order.md). |
 | Sort Group / Global Order | A Sort Group is a set of renderers of one scope that sorts as a whole against other effects; its Global Order (−128 to 127) decides how: higher draws in front, whatever the distance. Inside a group the Draw Stack order applies. See [Draw order](draw-order.md). |
+| Bounds | The box a renderer's draw stays inside, which engines use to cull and sort it. Each renderer card is **Auto** (the engine measures the drawn instances and adds the padding) or **Fixed** (an authored centre and half size, in metres in the scope owner's space); GPU renderers are always Fixed. See [Draw order](draw-order.md#bounds). |
 
 <span id="world"></span>
 

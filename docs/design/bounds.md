@@ -3,6 +3,14 @@
 Status: decided 2026-12-10 (before RC). The package shape is frozen with the RC; chunking and culling checks stay in #85
 (after RC).
 
+Done in the editor, compiler and package (2026-12-11): `Models/Graph/RendererBounds.cs` (parameters, resolve,
+validation, payload), `Models/Graph/RendererParameters.cs` (the four parameters on every renderer definition; GPU-only
+definitions — every renderer card `gpuParticle` — offer Fixed only), `bounds` written next to `target` by every
+renderer entry (CPU particle and Direct Draw entries, Ribbon draws, GPU renderer bindings, GPU topology draws), docs
+`draw-order.md#bounds`, tests `--bounds`. A Ribbon Draw (CPU, GPU and Direct cards) defaults to Auto; drawing GPU
+particles it must be Fixed (compile error otherwise); one added to a GPU particle in the editor starts Fixed with no
+padding. The engines read nothing yet (§2, §3).
+
 Engines cull and sort with a draw's bounds. Today every engine glue computes them on its own (Unreal CalcBounds, Unity
 `RenderParams.worldBounds`, Godot custom AABB) and the package says nothing. The author needs one place to say "this
 draw stays inside this box" (GPU particles, whose positions the CPU never sees) or "grow the measured box by this much"

@@ -1,0 +1,8 @@
+{
+  "Bounds.Parameter.Mode": "Bounds",
+  "Bounds.Parameter.Padding": "Bounds padding (m)",
+  "Bounds.Parameter.Center": "Bounds center (m)",
+  "Bounds.Parameter.Extent": "Bounds half size (m)",
+  "Bounds.Mode.Auto": "Auto (measured)",
+  "Bounds.Mode.Fixed": "Fixed box"
+}
