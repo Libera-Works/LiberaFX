@@ -1,0 +1,17 @@
+{
+  "name": "LiberaFx.Unity.Universal",
+  "rootNamespace": "LiberaFx.Unity.Universal",
+  "references": [
+    "LiberaFx.Unity",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "defineConstraints": ["LIBERA_UNITY_URP"],
+  "versionDefines": [
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "17.0.0",
+      "define": "LIBERA_UNITY_URP"
+    }
+  ]
+}
