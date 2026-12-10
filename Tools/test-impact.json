@@ -32,11 +32,11 @@
   "suites": {
     "dotnet-smoke": {
       "tier": "L0",
-      "title": "Every .NET smoke switch except fixture writers and engine-bound ones (includes --shader-sdk)",
+      "title": "The .NET smoke switches of the changed features (every switch when a change is outside Tools/test-features.json), run in parallel; includes --shader-sdk",
       "setup": ["dotnet-bin", "native-build"],
       "steps": [
         {
-          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh", "{work}/dotnet-results"],
+          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh", "{work}/dotnet-results", "{dotnetSwitches...}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
           "passPattern": "^failures:\\s*\\r?\\nnone\\s*$"
         }
@@ -75,9 +75,10 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date",
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] }
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
+        { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] }
       ]
     },
     "docs-pages": {
@@ -95,7 +96,7 @@
       "title": "Native runtime ctest (Runtime/tests)",
       "setup": ["native-build"],
       "steps": [
-        { "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error"] }
+        { "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error", "-R", "{ctestRegex}"] }
       ]
     },
     "fixtures-regen": {
@@ -133,7 +134,7 @@
         {
           "$comment": "-Command, because -File would read the -Extra value as a parameter name. The text-preview fixture lets one run cover LiveDisconnect too.",
           "run": ["{pwsh}", "-NoProfile", "-Command",
-                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out' -Engine '{ueEngineRoot}' -Filter Libera -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
+                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out' -Engine '{ueEngineRoot}' -Filter '{ueFilter}' -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
           "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
         }
       ]
@@ -146,7 +147,7 @@
       "steps": [
         { "run": ["cmake", "--build", "{godotBuildDir}", "--config", "Release"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
-        { "manual": "Stage a project with the GDExtension, copy Runtime/Integrations/Godot/Tests/*.gd fresh, place each smoke's fixture as its header says, then run {godotExe} --rendering-method mobile --path <project> --script res://<smoke>.gd (real window for GPU smokes; check Forward+ too for render changes)." }
+        { "manual": "Stage a project with the GDExtension, copy Runtime/Integrations/Godot/Tests/*.gd fresh, place each smoke's fixture as its header says, then run {godotExe} --rendering-method mobile --path <project> --script res://<smoke>.gd (real window for GPU smokes; check Forward+ too for render changes). Smokes for this change: {godotSmokes}." }
       ]
     },
     "unity": {
@@ -157,7 +158,7 @@
       "setup": ["native-build"],
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}"] },
-        { "manual": "For each verification class in Runtime/Integrations/Unity/Editor/Tests, set the fixture variables it names (LIBERAFX_UNITY_* and friends, pointing into {fixtures}) and run {unityExe} -batchmode -projectPath {unityProject} -force-d3d11 -logFile <log> -executeMethod LiberaFx.Unity.Editor.<Verification>.Run (exit code 0 = pass)." }
+        { "manual": "For each verification class in Runtime/Integrations/Unity/Editor/Tests, set the fixture variables it names (LIBERAFX_UNITY_* and friends, pointing into {fixtures}) and run {unityExe} -batchmode -projectPath {unityProject} -force-d3d11 -logFile <log> -executeMethod <method> (exit code 0 = pass; drawing checks need -enable-builtin-rp-fallback on Unity 7000). Methods for this change: {unityMethods}." }
       ]
     }
   },
@@ -349,11 +350,16 @@
       "suites": ["unity"]
     },
     {
-      "name": "Notes, agent procedures and selection data (no automated check)",
+      "name": "Test selection data, the feature graph and its page",
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "Notes, agent procedures and other tools (no automated check)",
       "globs": [
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
         "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
-        "Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
+        "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
       ],
       "suites": []
     }

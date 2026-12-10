@@ -22,7 +22,7 @@ rm -rf -- "${out:?}/data"
 rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt"
 
 all=$(grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' | sort -u |
-    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|review\|audit\|crash-report-extension\|regenerate\|^--shader-sdk$")
+    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|^--shader-sdk$")
 if [ $# -gt 0 ]; then
   selected=$(printf '%s\n' "$@" | sort -u)
   shader=$(printf '%s\n' "$selected" | grep -c '^--shader-sdk$')

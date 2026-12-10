@@ -27,7 +27,10 @@ Use isolated projects and short paths (for example `C:\lfx-tmp\...`). Never touc
    - Fixtures from older commits fail with misleading errors, such as "GPU particle delivery is missing" or "lost its procedural scope".
 5. **Engines.** Rebuild the engine plugin and run its automation against those fixtures (see below). Run UE first; Godot and Unity use the same fixture folders.
 
-`scripts/run-dotnet-suites.sh <results>` runs every .NET switch except the fixture writers and the engine-bound ones, and writes a summary of exit codes. Three false failures it avoids:
+`scripts/run-dotnet-suites.sh <results> [--switch ...]` runs the .NET switches (all of them, except the fixture writers and the engine-bound ones, when none are given) and writes a summary of exit codes.
+- Suites run in parallel: `LIBERAFX_DOTNET_JOBS` (default 8; 1 runs them one at a time). A suite that fails in parallel runs again alone at the end. If it passes alone, the summary marks it `parallel-only`: two suites clash (a pipe name, a shared file). Fix the clash; do not count it as a pass.
+
+Three false failures it avoids:
 - Some suites create projects and collide in a shared data root ("Project names must be unique"). Give each suite its own data root.
 - `--sequence` needs `LIBERAFX_NATIVE_TEST_LIBRARY`.
 - `--shader-sdk` must run through `dotnet run` from the repository, because it looks for `LiberaFx.slnx` above its output.
@@ -43,6 +46,13 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - An engine suite pulls in fixture regeneration. `-Fixtures <dir>` reuses fixtures from this commit, unless the change itself needs new fixtures.
   - Engine runs need `-UnrealProject`, `-GodotExe`/`-GodotBuildDir` or `-UnityExe`/`-UnityProject`. The script checks for them before it starts.
   - Godot smokes and Unity verifications need fixtures placed for each test, so the script prints them as manual follow-up.
+- The feature graph `Tools/test-features.json` narrows the tests inside the selected suites.
+  - Each feature lists its files, the features it depends on, its tests per kind (.NET switches, ctest names, Unreal test paths, Godot smokes, Unity methods) and a small `smoke` subset.
+  - A changed file of a feature runs all of that feature's tests. Every feature that depends on it, directly or through others, runs its smoke tests.
+  - A code file in no feature runs every test of the suites it selects (fail safe). Add it to a feature instead of living with that.
+  - The selected tests reach the runners as `{dotnetSwitches...}`, `{ctestRegex}`, `{ueFilter}` (joined with `+`), `{godotSmokes}` and `{unityMethods}`.
+  - `python Tools/Write-FeatureGraph.py` draws the graph into `docs/design/feature-graph.md`; the docs checks fail when the page is out of date.
+  - Release runs and `-All` still run every test.
 - The map is `Tools/test-impact.json`, with globs per area mapped to suites.
   - Shared areas select everything: Runtime/Core, Runtime/include, the Shader SDK, compiler/package/format writers, and Assets/Nodes.
   - A change to one engine's glue selects only that engine, plus the Shader SDK drift check when the change touches generated shader outputs.

@@ -8,6 +8,12 @@ Reads the files changed since -Base (git diff <base>...HEAD, plus staged, unstag
 files), matches them against Tools/test-impact.json and prints the selected suites grouped by tier
 with the paths that triggered them. A path that no rule maps selects everything (fail safe).
 
+Within the selected suites, Tools/test-features.json (the feature graph) narrows the tests: a changed
+path that belongs to a feature runs all of that feature's tests, and every feature that depends on it
+(directly or through others) runs its smoke tests. A code path that belongs to no feature runs every
+test of the suites it selects. docs/design/feature-graph.md draws the graph
+(python Tools/Write-FeatureGraph.py).
+
 With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
 with -IncludeEngines, which needs the user's explicit go-ahead.
@@ -38,7 +44,8 @@ param(
     [string] $GodotBuildDir,
     [string] $UnityExe,
     [string] $UnityProject,
-    [string] $MapPath = (Join-Path $PSScriptRoot 'test-impact.json')
+    [string] $MapPath = (Join-Path $PSScriptRoot 'test-impact.json'),
+    [string] $FeaturesPath = (Join-Path $PSScriptRoot 'test-features.json')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -130,6 +137,7 @@ function Add-Reason([string] $Suite, [string] $Why, [string] $Item = '') {
 }
 
 $unmapped = [Collections.Generic.List[string]]::new()
+$pathSuites = @{}
 if ($All) {
     foreach ($suite in $suiteIds) { Add-Reason $suite '-All' }
 }
@@ -139,11 +147,12 @@ elseif ($failSafe) {
 else {
     foreach ($path in $changed) {
         $matched = $false
+        $pathSuites[$path] = [Collections.Generic.HashSet[string]]::new()
         foreach ($rule in $rules) {
             if (-not ($rule.Globs | Where-Object { $_.IsMatch($path) })) { continue }
             if ($rule.Exclude | Where-Object { $_.IsMatch($path) }) { continue }
             $matched = $true
-            foreach ($suite in $rule.Suites) { Add-Reason $suite $rule.Name $path }
+            foreach ($suite in $rule.Suites) { Add-Reason $suite $rule.Name $path; [void]$pathSuites[$path].Add($suite) }
         }
         if (-not $matched) {
             $unmapped.Add($path)
@@ -178,7 +187,77 @@ foreach ($suite in $selected) {
     $directlySelected[$suite] = [bool]($reasons[$suite].Keys | Where-Object { $_ -ne 'required by' })
 }
 
+# --- Feature scope -------------------------------------------------------------------------
+# For each test kind, the tests the changed features need; a kind missing from $scope runs every test.
+$kindSuite = [ordered]@{ dotnet = 'dotnet-smoke'; ctest = 'native-ctest'; unreal = 'unreal'; godot = 'godot'; unity = 'unity' }
+$scope = @{}
+$featureHits = [ordered]@{}
+$featureDownstream = [Collections.Generic.List[string]]::new()
+$featureNotes = [Collections.Generic.List[string]]::new()
+if (-not $All -and -not $failSafe -and $changed.Count -and (Test-Path -LiteralPath $FeaturesPath)) {
+    $graph = Get-Content -LiteralPath $FeaturesPath -Raw | ConvertFrom-Json
+    $featureById = [ordered]@{}
+    foreach ($feature in $graph.features) { $featureById[$feature.id] = $feature }
+    $featureGlobs = @{}
+    foreach ($feature in $graph.features) { $featureGlobs[$feature.id] = @($feature.paths | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ }) }
+    $everyTest = @{}
+    foreach ($kind in $kindSuite.Keys) { $everyTest[$kind] = $false }
+    foreach ($path in $changed) {
+        $owners = @($featureById.Keys | Where-Object { $featureGlobs[$_] | Where-Object { $_.IsMatch($path) } })
+        foreach ($owner in $owners) {
+            if (-not $featureHits.Contains($owner)) { $featureHits[$owner] = [Collections.Generic.List[string]]::new() }
+            $featureHits[$owner].Add($path)
+        }
+        if ($owners.Count) { continue }
+        # A path outside every feature runs every test of the kinds it selects.
+        foreach ($kind in $kindSuite.Keys) {
+            if ($pathSuites.ContainsKey($path) -and $pathSuites[$path].Contains($kindSuite[$kind])) {
+                if (-not $everyTest[$kind]) { $featureNotes.Add("every $kind test: $path is in no feature") }
+                $everyTest[$kind] = $true
+            }
+        }
+    }
+    $dependents = @{}
+    foreach ($feature in $graph.features) {
+        foreach ($dependency in @($feature.dependsOn | Where-Object { $_ })) {
+            if (-not $dependents.ContainsKey($dependency)) { $dependents[$dependency] = [Collections.Generic.List[string]]::new() }
+            $dependents[$dependency].Add($feature.id)
+        }
+    }
+    $seen = [Collections.Generic.HashSet[string]]::new([string[]]@($featureHits.Keys))
+    $queue = [Collections.Generic.Queue[string]]::new([string[]]@($featureHits.Keys))
+    while ($queue.Count) {
+        $current = $queue.Dequeue()
+        foreach ($next in @($dependents[$current] | Where-Object { $_ })) {
+            if ($seen.Add($next)) { $featureDownstream.Add($next); $queue.Enqueue($next) }
+        }
+    }
+    foreach ($kind in $kindSuite.Keys) {
+        if ($everyTest[$kind]) { continue }
+        $names = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($id in $featureHits.Keys) { foreach ($name in @($featureById[$id].tests.$kind | Where-Object { $_ })) { [void]$names.Add($name) } }
+        foreach ($id in $featureDownstream) { foreach ($name in @($featureById[$id].smoke.$kind | Where-Object { $_ })) { [void]$names.Add($name) } }
+        $scope[$kind] = @($names)
+    }
+}
+
 # --- Placeholders --------------------------------------------------------------------------
+# Feature-scoped arguments: {dotnetSwitches...} splices one argument per switch (none = every suite).
+$scopeValues = @{
+    dotnetSwitches = if ($scope.ContainsKey('dotnet')) { @($scope.dotnet) } else { @() }
+    ctestRegex     = if ($scope.ContainsKey('ctest') -and $scope.ctest.Count) { '^(' + (($scope.ctest | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$' } else { '.' }
+    ueFilter       = if ($scope.ContainsKey('unreal') -and $scope.unreal.Count) { $scope.unreal -join '+' } else { 'Libera' }
+    godotSmokes    = if ($scope.ContainsKey('godot')) { ($scope.godot -join ', ') } else { 'every smoke' }
+    unityMethods   = if ($scope.ContainsKey('unity')) { ($scope.unity -join ', ') } else { 'every verification' }
+}
+
+function Expand-Arguments([object[]] $Run, [hashtable] $Values, [string] $Suite) {
+    foreach ($arg in $Run) {
+        if ($arg -match '^\{([A-Za-z]+)\.\.\.\}$') { @($Values[$Matches[1]]) | Where-Object { $_ } }
+        else { Expand-Text $arg $Values $Suite }
+    }
+}
+
 function ConvertTo-ForwardSlash([string] $Path) { if ($Path) { $Path -replace '\\', '/' } else { $Path } }
 
 function Resolve-Bash {
@@ -218,6 +297,7 @@ function New-Placeholders {
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
     }
     $result = @{}
+    foreach ($key in $scopeValues.Keys) { $result[$key] = $scopeValues[$key] }
     foreach ($key in $values.Keys) { $result[$key] = ConvertTo-ForwardSlash $values[$key] }
     $result
 }
@@ -244,11 +324,11 @@ $display = @{ repo = '.'; work = '<work>'; bin = '<work>/bin'; nativeBuild = '<w
     ueProject = (ConvertTo-ForwardSlash $UnrealProject); ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
     godotExe = (ConvertTo-ForwardSlash $GodotExe); godotBuildDir = (ConvertTo-ForwardSlash $GodotBuildDir)
     unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject) }
+foreach ($key in $scopeValues.Keys) { $display[$key] = $scopeValues[$key] }
 
 function Format-Step($Step, [hashtable] $Values, [string] $Suite) {
     if ($Step.manual) { return 'manual: ' + (Expand-Text $Step.manual $Values $Suite) }
-    $parts = foreach ($arg in $Step.run) {
-        $text = Expand-Text $arg $Values $Suite
+    $parts = foreach ($text in @(Expand-Arguments @($Step.run) $Values $Suite)) {
         if ($text -match '\s') { '"' + $text + '"' } else { $text }
     }
     $envText = if ($Step.env) { ($Step.env.PSObject.Properties | ForEach-Object { "$($_.Name)=$(Expand-Text $_.Value $Values $Suite)" }) -join ' ' } else { '' }
@@ -259,6 +339,17 @@ $header = if ($All) { 'All suites (-All)' } elseif ($failSafe) { "All suites: $f
 Write-Host "Test impact selection: $header" -ForegroundColor White
 if ($unmapped.Count) { Write-Host "Unmapped paths select everything; add a rule to Tools/test-impact.json: $($unmapped -join ', ')" -ForegroundColor Yellow }
 if (-not $selected.Count) { Write-Host 'No suites selected.' -ForegroundColor Green }
+if ($featureHits.Count -or $featureNotes.Count) {
+    Write-Host "`n== Feature graph (Tools/test-features.json)" -ForegroundColor Cyan
+    foreach ($id in $featureHits.Keys) { Write-Host "  changed: $id ($(($featureHits[$id] | Select-Object -First 2) -join ', '))" }
+    if ($featureDownstream.Count) { Write-Host "  depends on them (smoke tests): $($featureDownstream -join ', ')" }
+    foreach ($note in $featureNotes) { Write-Host "  $note" -ForegroundColor Yellow }
+    foreach ($kind in $kindSuite.Keys) {
+        if (-not $reasons.Contains($kindSuite[$kind])) { continue }
+        $text = if ($scope.ContainsKey($kind)) { if ($scope[$kind].Count) { $scope[$kind] -join ' ' } else { '(none: the suite is skipped)' } } else { 'every test' }
+        Write-Host "  ${kind}: $text" -ForegroundColor DarkGray
+    }
+}
 
 foreach ($tier in $map.tiers) {
     $inTier = @($selected | Where-Object { $map.suites.$_.tier -eq $tier.id })
@@ -298,7 +389,7 @@ $doneSetup = @{}
 
 function Invoke-SelectedStep($Step, [string] $Suite) {
     $values.missing = [Collections.Generic.List[string]]::new()
-    $arguments = @($Step.run | ForEach-Object { Expand-Text $_ $values $Suite })
+    $arguments = @(Expand-Arguments @($Step.run) $values $Suite)
     $environment = @{}
     if ($Step.env) { foreach ($p in $Step.env.PSObject.Properties) { $environment[$p.Name] = Expand-Text $p.Value $values $Suite } }
     $expected = @($Step.expect | Where-Object { $_ } | ForEach-Object { Expand-Text $_ $values $Suite })
@@ -353,6 +444,12 @@ foreach ($suite in $selected) {
     }
     elseif ($Fixtures -and $suite -eq 'fixtures-regen' -and (Test-Path -LiteralPath $Fixtures)) {
         $skipReason[$suite] = "using existing fixtures at $Fixtures"
+    }
+}
+foreach ($kind in $kindSuite.Keys) {
+    $suite = $kindSuite[$kind]
+    if ($willRun[$suite] -and -not $skipReason.ContainsKey($suite) -and $scope.ContainsKey($kind) -and -not $scope[$kind].Count) {
+        $skipReason[$suite] = 'the changed features have no tests of this kind'
     }
 }
 foreach ($suite in @($skipReason.Keys)) { $willRun[$suite] = $false }

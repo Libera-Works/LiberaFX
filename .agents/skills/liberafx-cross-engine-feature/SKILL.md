@@ -64,6 +64,7 @@ Every feature must work on each target below. Record new per-engine decisions in
   - Run the affected .NET suites, then the full set (`liberafx-local-test-suites`).
   - Rebuild the engines and run their full automation.
   - Report anything still failing.
+- **Feature graph.** Add the feature to `Tools/test-features.json`, or extend the feature it belongs to: its files in every layer, the features it depends on, every new test (.NET switch, ctest, Unreal test path, Godot smoke, Unity method) and one or two smoke tests per kind. Then run `python Tools/Write-FeatureGraph.py`. A feature is not done until its tests are registered there.
 - **Docs.** Update the user docs (EN and JA) and the design doc's progress section.
 - **Commit.**
   - Stage explicitly, by pathspec.
