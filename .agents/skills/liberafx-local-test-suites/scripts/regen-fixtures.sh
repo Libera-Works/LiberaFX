@@ -22,6 +22,7 @@ run --post-process-fixtures "$S/pp"
 run --fluid-2d-fixtures "$S/f2d"
 run --model-draw "$S/model-draw"
 run --gpu-model-fixture "$S/gpu-model.lfxp"
+run --driven-model-material-fixture "$S/driven-gpu-model.lfxp"
 run --metaball-fixture "$S/metaball"
 run --gpu-constraint-fixtures "$S/gpu-constraint"
 run --direct-draw-fixture "$S/direct-model.lfxp" model

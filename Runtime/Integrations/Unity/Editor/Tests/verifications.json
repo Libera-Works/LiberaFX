@@ -490,6 +490,13 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial": {
+      "env": {
+        "LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE": "{fixtures}/driven-gpu-model.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run": {
       "env": {
         "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"

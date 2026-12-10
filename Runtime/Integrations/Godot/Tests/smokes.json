@@ -112,6 +112,27 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "driven_model_material_smoke": {
+      "files": [
+        {
+          "from": "driven-gpu-model.lfxp",
+          "to": "driven-gpu-model.lfxp"
+        },
+        {
+          "from": "lifecycle/PhasePresetRender.lfxp",
+          "to": "PhasePresetRender.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "engine_mesh_preview_smoke": {
       "files": [],
       "repoFiles": [

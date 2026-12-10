@@ -16,11 +16,16 @@ namespace LiberaFx.Unity.Editor
     /// Unreal's Libera.Editor.GpuModel and Godot's gpu_model_smoke.gd.
     /// Fixture: dotnet run --project Tests -- --gpu-model-fixture PATH; set LIBERAFX_GPU_MODEL_FIXTURE=PATH.
     /// Run LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// RunDrivenMaterial (#122): the GPU model's Material pin (Engine Material builtin:unlit-color) has its Color
+    /// driven by the graph, (frac(Time), 0.25, 0.5, 1). It reads the slot's property block at two effect times and
+    /// checks the value follows the graph every frame. Fixture: --driven-model-material-fixture PATH; set
+    /// LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE=PATH.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaGpuModelVerification
     {
         const string Key = "LiberaGpuModelVerification.Active";
+        const string DrivenKey = "LiberaGpuModelVerification.Driven";
         static LiberaFxSpawnableComponent effect;
         static Camera camera;
         static int startFrame;
@@ -28,10 +33,15 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaGpuModelVerification() => EditorApplication.playModeStateChanged += Changed;
 
-        public static void Run()
+        public static void Run() => Start(false);
+
+        public static void RunDrivenMaterial() => Start(true);
+
+        static void Start(bool driven)
         {
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
+            SessionState.SetBool(DrivenKey, driven);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -39,6 +49,11 @@ namespace LiberaFx.Unity.Editor
         static void Changed(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            if (SessionState.GetBool(DrivenKey, false))
+            {
+                StartDriven();
+                return;
+            }
             try
             {
                 var path = Environment.GetEnvironmentVariable("LIBERAFX_GPU_MODEL_FIXTURE");
@@ -114,6 +129,86 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
+        // #122: plays the driven-material fixture with builtin:unlit-color bound to Libera/GPU Model Unlit (Color -> _Color).
+        static void StartDriven()
+        {
+            try
+            {
+                var path = Environment.GetEnvironmentVariable("LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE");
+                Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Set LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE.");
+                Time.captureDeltaTime = 1f / 60;
+                var shader = Shader.Find("Libera/GPU Model Unlit");
+                Require(shader != null && shader.isSupported, "The Libera/GPU Model Unlit shader is unavailable.");
+                var modelDefault = new Material(shader);
+                var engineMaterial = new Material(shader) { color = Color.white };
+                var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
+                UnityEngine.Object.Destroy(primitive);
+                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)),
+                    @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
+                Require(program.Success, "The driven GPU model fixture has no GPU program.");
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
+                Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
+                    mesh = mesh, defaultMaterials = new[] { modelDefault } } });
+                Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "builtin:unlit-color",
+                    material = engineMaterial, tintPropertyName = "_Color",
+                    parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } } } });
+                var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                asset.SetPackageBytes(File.ReadAllBytes(path));
+                var owner = new GameObject("Driven GPU model");
+                owner.SetActive(false);
+                effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
+                owner.SetActive(true);
+                Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                drivenSamples = 0;
+                EditorApplication.update += CheckDriven;
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static int drivenSamples;
+        static double firstTime;
+        static Vector4 firstColor;
+
+        // Two samples, at effect times 0.3+ and 0.7+ (no wrap between): the property follows frac(Time) each frame.
+        static void CheckDriven()
+        {
+            if (effect.ElapsedTime < (drivenSamples == 0 ? 0.3 : 0.7)) return;
+            try
+            {
+                Require(string.IsNullOrEmpty(effect.LastError), "No error: " + effect.LastError);
+                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                Require(gpu.Length == 1, "One GPU runtime.");
+                Require(gpu[0].DrivenModelInputCount == 1, "One driven model input (" + gpu[0].DrivenModelInputCount + ").");
+                var time = effect.ElapsedTime;
+                var color = gpu[0].ReadModelVectorForDiagnostics(0, "_Color");
+                Require(color != new Vector4(1, 1, 1, 1) && color != Vector4.zero, "The driven Color is not a default: " + color);
+                Require(Math.Abs(color.y - 0.25f) < 1e-4 && Math.Abs(color.z - 0.5f) < 1e-4 && Math.Abs(color.w - 1) < 1e-4,
+                    "The driven Color has G/B/A = 0.25/0.5/1: " + color);
+                var fraction = time - Math.Floor(time);
+                var error = Math.Abs(color.x - fraction);
+                Require(Math.Min(error, 1 - error) < 0.05, "The driven Color's R is frac(time) " + fraction + ": " + color);
+                if (drivenSamples++ == 0)
+                {
+                    firstTime = time;
+                    firstColor = color;
+                    return;
+                }
+                EditorApplication.update -= CheckDriven;
+                Require(Math.Abs(color.x - firstColor.x) > 0.2, "The driven Color changes between frames: " + firstColor + " -> " + color);
+                File.WriteAllText(ResultPath, "t0=" + firstTime + " color0=" + firstColor + " t1=" + time + " color1=" + color +
+                    "\nPASS: Unity updates a GPU model's graph-driven material input every frame\n");
+                Finish(null);
+            }
+            catch (Exception error)
+            {
+                EditorApplication.update -= CheckDriven;
+                Finish(error);
+            }
+        }
+
         // Pixels a camera render shows over the black background.
         static int Coverage()
         {
@@ -148,6 +243,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            SessionState.EraseBool(DrivenKey);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);

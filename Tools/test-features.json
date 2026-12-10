@@ -1806,6 +1806,7 @@
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuModelInstances.compute",
         "Tests/GpuModelRendererTests.cs",
         "Tests/DrivenModelMaterialTests.cs",
+        "Runtime/Integrations/Godot/Tests/driven_model_material_smoke.gd",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_model_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuModelVerification.cs",
@@ -1816,21 +1817,23 @@
       "dependsOn": ["render-graph", "cpu-particles", "particle-material", "gpu-particles"],
       "tests": {
         "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.GpuModel"],
-        "godot": ["model_draw_smoke", "gpu_model_smoke"],
+        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial"],
+        "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run"
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial"
         ]
       },
       "smoke": {
         "dotnet": ["--gpu-model"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.GpuModel"],
-        "godot": ["model_draw_smoke", "gpu_model_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run"]
+        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial"],
+        "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial"]
       }
     },
     {
