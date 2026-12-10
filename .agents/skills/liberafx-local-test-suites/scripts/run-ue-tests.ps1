@@ -1,7 +1,7 @@
 # Run Unreal automation for LIBERA FX with every fixture argument mapped.
 # Fixtures come from regen-fixtures.sh. Example:
 #   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures C:\lfx-tmp\fx -Output C:\lfx-tmp\fx-out -Filter Libera
-# LiveDisconnect needs its own run: -DebugPreview text -Filter Libera.Editor.DebugDraw.LiveDisconnect
+# LiveDisconnect reads -LiberaDebugTextFixture (text-preview.lfxp), so one run covers it and EngineAssetPreview.
 param(
     [Parameter(Mandatory)] [string]$Project,
     [Parameter(Mandatory)] [string]$Fixtures,
@@ -19,7 +19,7 @@ $a = @(
  "-LiberaParticleSpriteFixtures=$S\particle-sprite",
  "-LiberaOpaqueBatchFixture=$S\rhi\OpaqueBatch.lfxp", "-LiberaRibbonFixture=$S\rhi\Ribbon.lfxp",
  "-LiberaCpuParticleFixture=$S\cpu\cpu-particles-render.lfxp", "-LiberaRealRenderOutput=$O\rr",
- "-LiberaDebugFixture=$S\preview\$DebugPreview-preview.lfxp", "-LiberaDebugDistributionFixture=$S\preview\distribution.lfxp",
+ "-LiberaDebugFixture=$S\preview\$DebugPreview-preview.lfxp", "-LiberaDebugTextFixture=$S\preview\text-preview.lfxp", "-LiberaDebugDistributionFixture=$S\preview\distribution.lfxp",
  "-LiberaDebuggerFixture=$S\lifecycle", "-LiberaLifecycleFixture=$S\lifecycle", "-LiberaQualityFixture=$S\quality",
  "-LiberaLiveFixture=$S\live", "-LiberaLiveSessionRoot=$O\live", "-LiberaModelDrawFixture=$S\model-draw",
  "-LiberaProceduralFixtures=$S\procedural", "-LiberaProceduralOutput=$O\proc",
