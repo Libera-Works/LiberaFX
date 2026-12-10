@@ -6,6 +6,9 @@
 // the slot whose consumer is builtin:distortion-composite then feeds the composite.
 #pragma once
 
+#include "LiberaFxGodotRenderTargetLayerPass.h"
+
+#include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
@@ -18,6 +21,9 @@ namespace godot { class RenderingDevice; class RenderSceneBuffersRD; class Rende
 
 namespace liberafx::godot_adapter::render_targets {
 
+// The colour blend of a slot draw: Add 0, Max 1, Alpha 2, Multiply 3 (the slot's blend or the renderer's override).
+auto slotBlendState(std::int8_t blend) -> godot::Ref<godot::RDPipelineColorBlendState>;
+
 class RenderTargetPass final {
 public:
     RenderTargetPass() = default;
@@ -25,10 +31,11 @@ public:
     RenderTargetPass(const RenderTargetPass&) = delete;
     auto operator=(const RenderTargetPass&) -> RenderTargetPass& = delete;
 
-    // Render thread, after transparency. Draws every bound slot of this view (draws of `scenario`, 0 = any) and
-    // returns the distortion composite's input with its size, or an invalid RID when nothing drew into it.
+    // Render thread, after transparency. Draws every bound slot of this view (draws of `scenario`, 0 = any; layer
+    // views of `camera`, 0 = the nearest camera transform) and returns the distortion composite's input with its
+    // size, or an invalid RID when nothing drew into it.
     auto render(godot::RenderingDevice& rd, godot::RenderSceneBuffersRD& buffers, godot::RenderSceneData& scene,
-        std::uint64_t scenario, godot::Vector2i& distortionSize) -> godot::RID;
+        std::uint64_t scenario, std::uint64_t camera, godot::Vector2i& distortionSize) -> godot::RID;
 
 private:
     struct SlotTexture final {
@@ -51,6 +58,7 @@ private:
     std::map<std::string, SlotTexture> slots_;
     // Per-draw buffers reused across frames (instances, custom, constants), grown as needed.
     std::vector<std::pair<godot::RID, std::uint32_t>> instanceBuffers_, customBuffers_, constantBuffers_;
+    LayerComposite layers_; // #132: layer views composited into their slots
 };
 
 } // namespace liberafx::godot_adapter::render_targets

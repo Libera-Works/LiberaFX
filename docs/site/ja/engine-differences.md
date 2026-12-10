@@ -22,7 +22,7 @@ title: エンジンごとの違い
 | [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ? | ? | ? |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
-| [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | ✗ | ✗ | ✗ |
+| [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | ✗ | ✗ | ✓ |
 | [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✓ | ✓ | ✓ |
 | [バウンズ](draw-order.md#bounds)：各レンダラーが自動か固定ボックスの箱でカリング | ✓ | ✓ | ✓ |
 
@@ -41,7 +41,7 @@ title: エンジンごとの違い
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
 * **GPU パーティクルのコンストレイント（全エンジン）：** エンジン上での動作はまだ未検証です。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
-* **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、ディストーション合成を実行します。Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトは飛ばします（何も描かず、1 回ログに出します）。Godot のディストーション合成には Forward+ が必要です（Mobile ではスロットは描きますが、合成は飛ばします）。Godot と Unity は **InUse** のスロットを、描くものがある間は残します。Unreal は今も毎フレームすべてのスロットをクリアします。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
+* **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、ディストーション合成を実行します。Unreal と Unity は、Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトを飛ばします（何も描かず、1 回ログに出します）。Godot は、Model・Ribbon レンダラーと Engine Material を使うスプライトを、レイヤービューを通してスロットへ描きます（それぞれの Godot マテリアルで描きます。符号付きの値と深度テストには Forward+ が必要です）。Godot のディストーション合成には Forward+ が必要です（Mobile ではスロットは描きますが、合成は飛ばします）。Godot と Unity は **InUse** のスロットを、描くものがある間は残します。Unreal は今も毎フレームすべてのスロットをクリアします。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
 * **描画順：** Global Order は、Unreal では半透明の並べ替えの優先度に、Godot ではマテリアルの `render_priority` に、Unity ではレンダーキュー（3000 + Global Order）になります。Godot と Unity では、Global Order が 0 以外のときはマテリアルのコピーで描くので、共有の Engine Material は変わりません。Unreal と Unity は描画のバウンズの中心で並べるため、並べ替える描画のバウンズは持ち主の位置を中心にした箱になり、レンダラーのバウンズを含みます（Unity はスタックの 1 つにつき 1 mm ずつカメラ側へずらします）。カリングは正しいままですが、パーティクルが持ち主から遠く離れると甘くなります。Unreal では、GPU パーティクルの Ribbon Draw はシーンの半透明描画の後に描かれ、順番の外にあります。
 
 ## 同じ機能で、呼び方が違うもの

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "LiberaFxGodotRenderTargetSlots.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 
 #include <map>
 #include <memory>
@@ -15,6 +16,8 @@ struct GpuRenderTargetHandles final {
         std::unique_ptr<render_targets::Handle> handle;
         // The MultiMesh's RenderingDevice buffer, asked once (the query waits for the render thread).
         godot::RID multiMesh, buffer;
+        // #132: a model, metaball, Engine Material sprite or Ribbon Draw drawn through the slot's layer.
+        std::unique_ptr<render_targets::LayerHandle> layer;
     };
     std::map<std::string, Entry> byEmitter;
 };

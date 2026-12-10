@@ -37,6 +37,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRenderTarget.cpp
     src/Render/LiberaFxGodotRenderTargetSlots.cpp
     src/Render/LiberaFxGodotCpuRenderTargets.cpp
+    src/Render/LiberaFxGodotRenderTargetLayers.cpp
     src/Render/LiberaFxGodotBounds.cpp
     src/Render/LiberaFxGodotDrawOrder.cpp
     src/Render/LiberaFxGodotRenderSubmission.cpp
@@ -47,6 +48,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotPostProcess.cpp
     src/Gpu/LiberaFxGodotPostProcessViews.cpp
     src/Gpu/LiberaFxGodotRenderTargetPass.cpp
+    src/Gpu/LiberaFxGodotRenderTargetLayerPass.cpp
     src/Gpu/LiberaFxGodotGpuRenderTargets.cpp
     src/Gpu/LiberaFxGodotGpuResources.cpp
     src/Gpu/LiberaFxGodotGpuSprites.cpp

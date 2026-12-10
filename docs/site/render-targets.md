@@ -93,8 +93,9 @@ renderer card sets a strength.
   negative; a signed slot such as Distortion stores them as they are. With the
   option off, the material writes its colour (the Framebuffer behaviour). See
   [Procedural resources](procedural-resources.md#map-the-rgba-output).
-- **Engine Material:** whatever the material outputs. Engines start drawing
-  Engine Materials into Render Texture targets in a later phase (see below).
+- **Engine Material:** whatever the material outputs. Godot draws Engine
+  Materials into Render Texture targets; Unreal and Unity do so in a later
+  phase (see below).
 - **Default sprite material:** the particle's colour (RGBA).
 
 ## Render target slots (project settings)
@@ -150,8 +151,28 @@ blend or the renderer's override, the depth test, and the renderers' order
 within the slot. **InUse** slots keep their content while any effect draws
 into them and are cleared once when none does. The Distortion composite needs
 the Forward+ renderer; on Mobile the slots are drawn but the composite is
-skipped with a warning. Other renderers under a Render Texture target are
-skipped as in Unreal.
+skipped with a warning.
+
+Godot also draws **Model** and **Ribbon** renderers (CPU, GPU and Direct) and
+sprites with an **Engine Material** into slots. They draw with their own
+Godot materials through a *layer view*: for each camera and slot, Godot renders
+them on the slot's visibility layer, with the camera's view, on a black,
+transparent background, before the main view. The slot then gets that layer
+with the slot's blend (or the override of the first such renderer), at that
+renderer's place in the slot's order. Limits:
+
+- The renderers' own material blend combines them within the layer; the slot's
+  blend applies once, to the whole layer. Texels the layer does not touch
+  leave the slot as it is.
+- Use unshaded materials for slot data. Lit materials get the scene's lights
+  but no ambient light.
+- The depth test uses the main view's depth of the previous frame and needs
+  Forward+. Materials that turn off the depth test ignore it. Signed values
+  (a negative R or G) also need Forward+.
+- The slots use visibility layers 21 to 28 (layer 21 is the first slot). Keep
+  those layers out of your cameras' cull masks; Godot's default mask (layers
+  1 to 20) already does.
+- Each camera and slot with such renderers costs one more scene pass.
 
 **Unity** draws the same sprites into slots in the built-in pipeline and in
 URP (add `LiberaFxPostProcessFeature` to the URP renderer). Each camera gets

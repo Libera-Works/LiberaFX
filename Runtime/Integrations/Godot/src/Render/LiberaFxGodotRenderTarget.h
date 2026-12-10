@@ -18,6 +18,10 @@ struct Target final {
     // Blend index (Add, Max, Alpha, Multiply), or -1 for the slot's blend.
     std::int8_t blend = -1;
     std::int32_t order = 0;
+    // Drawn through the slot's layer view (#132, LiberaFxGodotRenderTargetLayers.h): models, ribbons, metaballs and
+    // Engine Material sprites render with Godot's own pipeline on the slot's visibility layer; sprites with a
+    // Procedural or default material draw with the RenderTargetSprite pass (false).
+    bool layer = false;
 };
 
 // Add 0, Max 1, Alpha 2, Multiply 3; -1 for any other name.
@@ -28,16 +32,8 @@ auto blendIndex(const std::string& name) -> std::int8_t;
 auto read(const godot::Dictionary& renderer, Target& out) -> bool;
 
 // Godot draws sprites (CPU, GPU, Direct Draw) with a Procedural Material or the default sprite material into
-// render target slots (LiberaFxGodotRenderTargetPass). Other renderers under a Render Texture target (models,
-// ribbons, metaballs, Engine Material sprites: #132) are skipped and never drawn into the scene. skip is true for
-// such a renderer; the notice naming `renderer` and the slot prints once per package (beginPackage). Returns
-// false when the target is malformed.
-auto skips(const godot::Dictionary& entry, const char* renderer, bool& skip) -> bool;
-
-// The notice of a skipped renderer under `slot` (once per renderer kind and slot per package).
-void noticeSkipped(const char* renderer, const std::string& slot);
-
-// Starts loading a package: the skip notices print again for its slots.
-void beginPackage();
+// render target slots with the RenderTargetSprite pass (LiberaFxGodotRenderTargetPass); every other renderer under
+// a Render Texture target (models, ribbons, metaballs, Engine Material sprites: #132) draws through the slot's layer
+// view (LiberaFxGodotRenderTargetLayers.h). None of them draws into the scene.
 
 } // namespace liberafx::godot_adapter::render_targets

@@ -1,6 +1,7 @@
 // GPU particles as Topology sources in Godot (#82 W8-4). See LiberaFxGodotGpuTopology.h.
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 #include "Shaders/LiberaGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyPublish.h"
 #include "Shaders/LiberaGpuTopologyStrip.h"
@@ -314,6 +315,8 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         node->set_multimesh(topology.multiMesh);
         node->set_material_override(topology.material);
         if (auto* server = RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), true);
+        // Under a Render Texture target the strip draws only into the slot's layer view (#132).
+        if (draw.target.renderTexture) node->set_layer_mask(render_targets::layerMask(draw.target.slot));
         topology.visualId = node->get_instance_id();
         root.add_child(node);
     }

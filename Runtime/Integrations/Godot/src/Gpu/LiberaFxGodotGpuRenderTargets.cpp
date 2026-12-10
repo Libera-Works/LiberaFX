@@ -1,7 +1,8 @@
 // #131 render targets (docs/design/post-process.md §1.2–§1.4, §2.1): GPU sprites under a Render Texture target. Their
 // MultiMesh node stays hidden; the sprite instance kernel still writes its buffers every frame (three host affine rows
 // relative to the sort anchor, then the colour: exactly the RenderTargetSprite Instances layout, and channels 4-19 in
-// spriteCustom), and the slot pass reads both buffers on the render thread.
+// spriteCustom), and the slot pass reads both buffers on the render thread. Other renderers under a Render Texture
+// target keep a layer handle here (#132, LiberaFxGodotRenderTargetLayers.h).
 #include "LiberaFxGodotGpuImpl.h"
 #include "LiberaFxGodotRenderTargetMaterial.h"
 
@@ -40,9 +41,25 @@ void PackageGpuRenderer::submitRenderTargets()
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     auto* server = RenderingServer::get_singleton();
     auto live = std::vector<std::string>{};
+    // #132: models, metaballs, Engine Material sprites and Ribbon Draws under a Render Texture target draw through the
+    // slot's layer view while the effect lives; their nodes already sit on the slot's layer (hideSkippedDraw,
+    // attachTopologies).
+    auto layer = [&](const std::string& key, const render_targets::Target& target) {
+        live.push_back(key);
+        auto& entry = handles[key];
+        if (!entry.layer && root) entry.layer = std::make_unique<render_targets::LayerHandle>(target, *root);
+    };
     for (auto& emitter : impl_->emitters)
     {
-        if (!emitter.target.renderTexture || emitter.model || emitter.metaball) continue;
+        for (auto index = std::size_t{}; index < emitter.topologyDraws.size(); ++index)
+            if (emitter.topologyDraws[index].target.renderTexture)
+                layer(emitterKey(emitter) + ":ribbon" + std::to_string(index), emitter.topologyDraws[index].target);
+        if (!emitter.target.renderTexture) continue;
+        if (emitter.target.layer)
+        {
+            layer(emitterKey(emitter), emitter.target);
+            continue;
+        }
         const auto key = emitterKey(emitter);
         live.push_back(key);
         auto& entry = handles[key];

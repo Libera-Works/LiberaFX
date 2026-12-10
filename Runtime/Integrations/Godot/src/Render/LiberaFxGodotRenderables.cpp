@@ -88,6 +88,12 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         }
         out.ribbon->setSort(draw.sort);
         out.ribbon->setBounds(draw.bounds);
+        if (draw.target.renderTexture)
+        {
+            // Under a Render Texture target the strip draws only into the slot's layer view (#132).
+            out.layer = std::make_unique<render_targets::LayerHandle>(draw.target, parent);
+            out.layer->apply(out.ribbon->renderingInstance());
+        }
         for (const auto& parameter : draw.parameters)
         {
             if (parameter.texture.is_valid())
@@ -108,8 +114,17 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     std::uint64_t instance) -> Result
 {
     out.bounds = draw.bounds; // bounds.md: resolved by updateCpuBounds / updateCpuMetaball
-    if (draw.metaball) return makeCpuMetaballRenderable(parent, draw, out, container, instance);
-    if (draw.model) return makeCpuModelRenderable(parent, draw, out, container, instance);
+    // Under a Render Texture target, models, metaballs and Engine Material sprites draw with their own materials into
+    // the slot's layer view only (#132): their instances sit on the slot's layer, which no game camera sees.
+    const auto layered = [&](Result result) {
+        if (result != Result::Ok || !draw.target.layer) return result;
+        out.layer = std::make_unique<render_targets::LayerHandle>(draw.target, parent);
+        out.layer->apply(out.instance.get());
+        out.layer->apply(out.mirrorInstance.get());
+        return result;
+    };
+    if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance));
+    if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance));
     auto quad = godot::Ref<godot::QuadMesh>{};
     quad.instantiate();
     quad->set_size(godot::Vector2(1, 1));
@@ -134,6 +149,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     }
     out.renderEvaluator = std::move(evaluator);
     const auto batch = makeCpuBatch(parent, quad, out);
+    if (draw.target.layer) return layered(batch);
     if (batch != Result::Ok || !draw.target.renderTexture) return batch;
     // Under a Render Texture target (#131): the quads go to the slot, never into the scene (no camera sees layer 0).
     godot::RenderingServer::get_singleton()->instance_set_layer_mask(out.instance.get(), 0);

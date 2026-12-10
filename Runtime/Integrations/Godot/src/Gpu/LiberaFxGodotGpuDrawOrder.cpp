@@ -5,12 +5,14 @@
 // owner's space) re-expressed at the anchor, and Godot culls with it. Without a Fixed box (older packages) the
 // node keeps gpuDrawBounds and ignores culling.
 #include "LiberaFxGodotGpuInternal.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/visual_instance3d.hpp>
 #include <godot_cpp/core/object.hpp>
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -93,7 +95,13 @@ auto gpuDrawBounds() -> godot::AABB
 
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId)
 {
-    if (!emitter.drawSkipped && !emitter.target.renderTexture) return;
+    if (!emitter.target.renderTexture) return;
+    if (emitter.target.layer)
+    {
+        if (auto* node = godot::Object::cast_to<godot::VisualInstance3D>(godot::ObjectDB::get_instance(visualId)))
+            node->set_layer_mask(render_targets::layerMask(emitter.target.slot));
+        return;
+    }
     if (auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(visualId)))
         node->hide();
 }

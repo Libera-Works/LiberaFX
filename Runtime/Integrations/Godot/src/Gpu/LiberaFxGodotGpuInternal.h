@@ -66,10 +66,8 @@ struct EmitterConfig {
     std::uint32_t seed = 0;
     float sizeScale = 1.0f;
     bool additive = false;
-    // A model or metaball (or Engine Material sprite) under a Render Texture target, which Godot does not draw into
-    // slots yet (#132): its scene node is hidden.
-    bool drawSkipped = false;
-    // A sprite under a Render Texture target (#131): its node is hidden and its instances draw into the slot.
+    // Under a Render Texture target: a sprite's node is hidden and its instances draw into the slot (#131); a model,
+    // metaball or Engine Material sprite (target.layer) keeps its node on the slot's layer (#132).
     render_targets::Target target;
     // Its place in the Draw Stack under the Framebuffer (sort-order.md; LiberaFxGodotGpuDrawOrder.cpp).
     draw_order::Key sort;
@@ -389,8 +387,8 @@ auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;
 // and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene, until the package
 // box replaces them (placeSortedDraws; culling then uses that box).
 auto gpuDrawBounds() -> godot::AABB;
-// A renderer under a Render Texture target never draws into the scene: its particles still simulate, but the scene
-// node stays hidden. Sprites draw into the slot instead (submitRenderTargets, #131); other renderers are skipped (#132).
+// A renderer under a Render Texture target never draws into the scene: a sprite's node is hidden and its instances
+// draw into the slot (submitRenderTargets, #131); any other renderer's node moves to the slot's layer (#132).
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
 // Copy the model mesh and the materials its driven inputs set, for this scope (LiberaFxGodotGpuModelInputs.cpp).

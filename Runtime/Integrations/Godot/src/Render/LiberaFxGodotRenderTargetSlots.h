@@ -72,10 +72,22 @@ struct Sprites final {
     // Particles per composition part: instance i reads the particle values of i % particlesPerPart (0: i).
     std::uint32_t particlesPerPart = 0;
     MaterialBinding material;
+    // #132: the renderers drawn through the slot's layer view (models, ribbons, metaballs, Engine Material sprites).
+    // The first such entry of a slot composites the view's layer texture once, with its blend, at its order.
+    bool layer = false;
 };
 
 // Whether the project defines a slot of this name (case-sensitive, as the editor's names).
 auto slotDefined(const std::string& name) -> bool;
+// The slot's index in the project's list (its layer bit, #132), or -1; its definition when defined.
+auto slotIndex(const std::string& name) -> int;
+auto slotDefinition(const std::string& name, SlotDefinition& out) -> bool;
+
+// #132, main thread: a renderer drawn through the slot's layer view. It counts as drawing into the slot (In Use,
+// the consumer) while the layer manager marks it active (its node is in the tree and visible).
+auto addLayer(const std::string& slot, std::int8_t blend, std::int32_t order) -> std::uint64_t;
+void setLayerState(std::uint64_t key, bool active, std::uint64_t scenario);
+void removeLayer(std::uint64_t key);
 
 // Main thread: a renderer's entry in the registry; destroying the handle removes its draw.
 class Handle final {

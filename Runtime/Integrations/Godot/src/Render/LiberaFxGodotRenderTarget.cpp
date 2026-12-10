@@ -4,21 +4,9 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <cmath>
-#include <set>
 
 namespace liberafx::godot_adapter::render_targets {
 
-namespace {
-
-// Renderer kind and slot pairs whose skip notice the current package already printed (packages load on the main
-// thread).
-auto noticed() -> std::set<std::string>&
-{
-    static auto slots = std::set<std::string>{};
-    return slots;
-}
-
-} // namespace
 
 auto blendIndex(const std::string& name) -> std::int8_t
 {
@@ -65,29 +53,6 @@ auto read(const godot::Dictionary& renderer, Target& out) -> bool
         return false;
     }
     return true;
-}
-
-void noticeSkipped(const char* renderer, const std::string& slot)
-{
-    if (noticed().insert(std::string(renderer) + "|" + slot).second)
-        godot::UtilityFunctions::print(godot::String("LiberaFX: ") + renderer + " under the render target slot '" + slot.c_str() +
-            "' is not drawn yet (only sprites with Procedural or default materials draw into render targets); it is skipped "
-            "and never drawn into the scene.");
-}
-
-auto skips(const godot::Dictionary& entry, const char* renderer, bool& skip) -> bool
-{
-    auto target = Target{};
-    skip = false;
-    if (!read(entry, target)) return false;
-    skip = target.renderTexture;
-    if (skip) noticeSkipped(renderer, target.slot);
-    return true;
-}
-
-void beginPackage()
-{
-    noticed().clear();
 }
 
 } // namespace liberafx::godot_adapter::render_targets

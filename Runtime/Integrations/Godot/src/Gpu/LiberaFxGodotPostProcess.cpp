@@ -192,7 +192,8 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     }
     // Render target slots first (#131): every bound slot of this view is drawn; the Distortion slot feeds the composite.
     auto distortionSize = Vector2i{};
-    const auto slotDistortion = renderTargets_ ? renderTargets_->render(*rd, *buffers, *scene, scenario_.load(), distortionSize) : RID{};
+    const auto slotDistortion = renderTargets_ ? renderTargets_->render(*rd, *buffers, *scene, scenario_.load(),
+        static_cast<std::uint64_t>(camera_), distortionSize) : RID{};
     auto block = post_process::Block{};
     if (!mergedPostProcessBlock(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), block)) {
         if (!slotDistortion.is_valid()) {

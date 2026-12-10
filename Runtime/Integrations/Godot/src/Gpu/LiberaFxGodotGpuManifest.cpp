@@ -417,19 +417,15 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "LGPK renderer binding does not match the sprite flow");
     }
     // Under a Render Texture target the particles simulate and their renderer never draws into the scene: a sprite with
-    // a Procedural or default material draws into the slot (#131), any other renderer is skipped for now (#132).
+    // a Procedural or default material draws into the slot (#131), any other renderer through the slot's layer (#132).
     {
         auto target = render_targets::Target{};
         if (!render_targets::read(renderer, target)) {
             return fail(error, "Invalid GPU renderer target");
         }
-        if (target.renderTexture && (emitter.model || emitter.metaball || text(renderer, "material") == "builtin:engine-material")) {
-            render_targets::noticeSkipped(emitter.model ? "A GPU Model Renderer" : emitter.metaball ? "A GPU Metaball Renderer"
-                : "A Sprite Renderer with an Engine Material", target.slot);
-            emitter.drawSkipped = true;
-        } else {
-            emitter.target = target;
-        }
+        target.layer = target.renderTexture &&
+            (emitter.model || emitter.metaball || text(renderer, "material") == "builtin:engine-material");
+        emitter.target = target;
     }
     emitter.sort = draw_order::read(renderer, {}); // Global Order resolved by readEmitters (sort-order.md)
     emitter.bounds = bounds::read(renderer); // bounds.md
@@ -548,10 +544,10 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         auto id = NodeId{};
         if (!object(entries[index], entry) || !nodeId(text(entry, "nodeId"), id))
             return fail(error, "Invalid GPU topology draw identity");
-        auto skip = false;
-        if (!render_targets::skips(entry, "A GPU Ribbon Draw", skip)) return fail(error, "Invalid GPU topology draw target");
-        if (skip) continue; // Under a Render Texture target: not built or drawn in Godot yet.
         auto draw = GpuTopologyDraw{};
+        // Under a Render Texture target it draws through the slot's layer view (#132).
+        if (!render_targets::read(entry, draw.target)) return fail(error, "Invalid GPU topology draw target");
+        draw.target.layer = draw.target.renderTexture;
         draw.sort = draw_order::read(entry, {}); // Global Order resolved by readEmitters (sort-order.md)
         draw.bounds = bounds::read(entry); // bounds.md
         const auto rule = text(entry, "rule");

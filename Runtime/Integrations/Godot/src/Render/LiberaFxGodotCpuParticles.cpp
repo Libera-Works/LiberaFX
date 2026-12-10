@@ -110,6 +110,7 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
         if (!renderable.mirrorMultiMesh.isValid() || !renderable.mirrorInstance.isValid()) return Result::InsufficientWork;
         if (renderable.modelMesh.is_valid()) server->multimesh_set_mesh(renderable.mirrorMultiMesh.get(), renderable.modelMesh->get_rid());
         server->instance_set_base(renderable.mirrorInstance.get(), renderable.mirrorMultiMesh.get());
+        if (renderable.layer) renderable.layer->apply(renderable.mirrorInstance.get()); // the slot's layer (#132)
         auto world = worldOf(node);
         server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         server->instance_geometry_set_cast_shadows_setting(renderable.mirrorInstance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);

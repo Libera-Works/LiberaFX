@@ -8,6 +8,10 @@ extends SceneTree
 # registered for the slot (LiberaRenderTargets.register_render_target; its texels are read back), once with the
 # runtime-owned texture (the default). Both times the scene must change only through the distortion composite
 # (Forward+; the Mobile renderer has no composite, so its scene must not change at all).
+# #132: slot-direct-model, slot-direct-ribbon, slot-gpu-model and slot-engine-material.lfxp put a Direct model, a
+# Direct ribbon, a GPU model and an Engine Material sprite under the Distortion target. Godot draws them with their own
+# materials into the slot's layer view; the slot texels (game texture) must hold their values, signed ones included,
+# nothing may draw into the scene, and on Forward+ an opaque quad in front of the effect must hide it from the slot.
 # Needs a real window (GPU sprites); set LIBERAFX_PIXEL_ARTIFACTS to keep the captures.
 const SIZE := Vector2i(256, 256)
 const SLOT := "Distortion"
@@ -39,7 +43,13 @@ func run() -> void:
 			return
 		if not await distortion(name, false):
 			return
+	for name in ["slot-direct-model", "slot-direct-ribbon", "slot-gpu-model", "slot-engine-material"]:
+		if not await layer(name, false):
+			return
+	if RenderingServer.get_current_rendering_method() == "forward_plus" and not await layer("slot-direct-model", true):
+		return
 	print("PASS: Godot draws sprites under a Render Texture target into the slot and composites the distortion")
+	print("PASS: Godot draws models, ribbons and Engine Material sprites under a Render Texture target through the slot's layer")
 	quit(0)
 
 
@@ -143,6 +153,89 @@ func distortion(name: String, game_texture: bool) -> bool:
 	return check(changed > 20, label + ": the distortion composite moves scene pixels (%d)" % changed)
 
 
+# A renderer drawn through the slot's layer view (#132), the game's RGBA16F texture registered for the slot.
+func layer(name: String, occluded: bool) -> bool:
+	var label := name + (" (occluded)" if occluded else "")
+	var scene := make_scene(true)
+	if occluded:
+		# An opaque quad between the camera and the effect: the slot's depth test hides the effect.
+		var cover := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(16, 16)
+		cover.mesh = quad
+		var grey := StandardMaterial3D.new()
+		grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		grey.albedo_color = Color(0.5, 0.5, 0.5)
+		cover.material_override = grey
+		cover.position = Vector3(0, 0, 10)
+		scene.viewport.add_child(cover)
+	var rd := RenderingServer.get_rendering_device()
+	var format := RDTextureFormat.new()
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.width = SIZE.x
+	format.height = SIZE.y
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT \
+			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+	var texture := rd.texture_create(format, RDTextureView.new())
+	if not check(texture.is_valid() and ClassDB.class_call_static("LiberaRenderTargets", "register_render_target", SLOT, texture),
+			label + ": the game texture is registered for the slot"):
+		return false
+	var player: Variant = await play(scene, name)
+	if player == null:
+		return false
+	var after: Image = scene.viewport.get_texture().get_image()
+	var tinted := 0
+	for y in range(SIZE.y):
+		for x in range(SIZE.x):
+			var b := after.get_pixel(x, y)
+			if absf(b.r - b.g) > 0.05 or absf(b.g - b.b) > 0.05:
+				tinted += 1
+	save(after, name + ("-occluded" if occluded else "-layer"))
+	var bytes := rd.texture_get_data(texture, 0)
+	var texels := 0
+	var negative := 0
+	for i in range(SIZE.x * SIZE.y):
+		var r := bytes.decode_half(i * 8)
+		var g := bytes.decode_half(i * 8 + 2)
+		if absf(r) + absf(g) > 0.001:
+			texels += 1
+		if r < -0.1:
+			negative += 1
+	print("OBS ", label, ": slot texels ", texels, " negative ", negative, " tinted ", tinted)
+	finish(scene, player)
+	ClassDB.class_call_static("LiberaRenderTargets", "unregister_render_target", SLOT)
+	ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", SLOT, 0, 1.0)
+	rd.free_rid(texture)
+	if not check(tinted == 0, label + ": nothing under the target draws into the scene (%d)" % tinted):
+		return false
+	if occluded:
+		return check(texels == 0, label + ": the scene in front hides the layer from the slot (%d texels)" % texels)
+	if not check(texels > 20, label + ": the renderer draws into the slot through its layer (%d texels)" % texels):
+		return false
+	# The Engine Material writes R = -0.25: signed values reach the slot (Forward+: the Mobile renderer's colour buffer
+	# keeps no negative values).
+	return name != "slot-engine-material" or RenderingServer.get_current_rendering_method() != "forward_plus" or check(negative > 20, label + ": signed values reach the slot (%d)" % negative)
+
+
+# The assets the #132 fixtures name: a green unshaded cube, a white ribbon texture and the Engine Material.
+func bind(player: Variant) -> bool:
+	var cube := BoxMesh.new()
+	var green := StandardMaterial3D.new()
+	green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	green.albedo_color = Color(0.0, 0.6, 0.0)
+	cube.material = green
+	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n" \
+			+ "void fragment() { ALBEDO = vec3(-0.25, 0.5, 0.0); ALPHA = 1.0; }\n"
+	return player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) == 0 \
+			and player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture",
+				ImageTexture.create_from_image(image)) == 0 \
+			and player.set_material_binding("/Game/Materials/M_SlotLayer", material) == 0
+
+
 func make_scene(board: bool) -> Dictionary:
 	var viewport := SubViewport.new()
 	viewport.size = SIZE
@@ -188,6 +281,8 @@ func play(scene: Dictionary, name: String) -> Variant:
 	if not check(player != null, name + ": extension class loaded"):
 		return null
 	scene.viewport.add_child(player)
+	if name.begins_with("slot-") and not check(bind(player), name + ": assets bind"):
+		return null
 	if not check(player.play_package(package) == 0 and player.is_playing(), name + ": package loads and plays"):
 		return null
 	player.set_process(false)

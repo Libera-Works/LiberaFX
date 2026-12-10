@@ -40,6 +40,8 @@ struct State final {
     std::map<std::string, Binding> bindings;
     std::uint64_t lastKey = 0;
     std::map<std::uint64_t, std::shared_ptr<const Sprites>> sprites;
+    struct Layer final { std::string slot; std::int8_t blend = -1; std::int32_t order = 0; bool active = false; std::uint64_t scenario = 0; };
+    std::map<std::uint64_t, Layer> layers; // #132
 };
 
 auto state() -> State&
@@ -234,6 +236,52 @@ auto slotDefined(const std::string& name) -> bool
     return find(value, name) != nullptr;
 }
 
+auto slotIndex(const std::string& name) -> int
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    ensureLoaded(value);
+    for (auto index = std::size_t{}; index < value.definitions.size(); ++index)
+        if (value.definitions[index].name == name) return static_cast<int>(index);
+    return -1;
+}
+
+auto slotDefinition(const std::string& name, SlotDefinition& out) -> bool
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    ensureLoaded(value);
+    const auto* slot = find(value, name);
+    if (slot) out = *slot;
+    return slot != nullptr;
+}
+
+auto addLayer(const std::string& slot, std::int8_t blend, std::int32_t order) -> std::uint64_t
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    const auto key = ++value.lastKey;
+    value.layers[key] = State::Layer{slot, blend, order};
+    return key;
+}
+
+void setLayerState(std::uint64_t key, bool active, std::uint64_t scenario)
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    const auto layer = value.layers.find(key);
+    if (layer == value.layers.end()) return;
+    layer->second.active = active;
+    layer->second.scenario = scenario;
+}
+
+void removeLayer(std::uint64_t key)
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    value.layers.erase(key);
+}
+
 Handle::Handle(std::string slot, std::int8_t blend, std::int32_t order)
     : slot_(std::move(slot)), blend_(blend), order_(order)
 {
@@ -293,6 +341,19 @@ auto snapshot(std::uint64_t scenario) -> Frame
         for (const auto& [key, sprites] : value.sprites)
             if (sprites->slot == definition.name && (scenario == 0 || sprites->scenario == 0 || sprites->scenario == scenario))
                 draws.push_back(sprites);
+        for (const auto& [key, layer] : value.layers)
+        {
+            if (!layer.active || layer.slot != definition.name || (scenario != 0 && layer.scenario != 0 && layer.scenario != scenario)) continue;
+            auto entry = std::make_shared<Sprites>();
+            entry->slot = layer.slot;
+            entry->blend = layer.blend;
+            entry->order = layer.order;
+            entry->key = key;
+            entry->scenario = layer.scenario;
+            entry->layer = true;
+            draws.push_back(std::move(entry));
+        }
+        std::sort(draws.begin(), draws.end(), [](const auto& left, const auto& right) { return left->key < right->key; });
         // Keys grow in submission (package) order, so a stable sort by order keeps ties in that order.
         std::stable_sort(draws.begin(), draws.end(), [](const auto& left, const auto& right) { return left->order < right->order; });
     }
@@ -308,6 +369,9 @@ auto unboundSlotsInUse() -> std::vector<std::string>
     for (const auto& [key, sprites] : value.sprites)
         if (!value.bindings.count(sprites->slot) && std::find(names.begin(), names.end(), sprites->slot) == names.end())
             names.push_back(sprites->slot);
+    for (const auto& [key, layer] : value.layers)
+        if (layer.active && !value.bindings.count(layer.slot) && std::find(names.begin(), names.end(), layer.slot) == names.end())
+            names.push_back(layer.slot);
     return names;
 }
 

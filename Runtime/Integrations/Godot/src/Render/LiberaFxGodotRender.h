@@ -8,6 +8,7 @@
 #include "LiberaFxGodotRenderServer.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotSprites.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
@@ -96,6 +97,7 @@ private:
         bool ribbon = false;
         draw_order::Key sort; // A Ribbon Draw's place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // A Ribbon Draw's package bounds (bounds.md).
+        render_targets::Target target; // A Ribbon Draw under a Render Texture target draws through its layer (#132).
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
@@ -109,6 +111,7 @@ private:
     };
     struct RenderInstance final {
         std::unique_ptr<RibbonRenderer> ribbon;
+        std::unique_ptr<render_targets::LayerHandle> layer; // a ribbon under a Render Texture target (#132)
         godot::Ref<godot::QuadMesh> quad;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
         OwnedRenderingRid instance;
@@ -122,7 +125,8 @@ private:
         std::string nodeName;
         draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // Its package bounds (bounds.md).
-        // A sprite under a Render Texture target (#131) draws into its slot, never into the scene.
+        // A renderer under a Render Texture target draws into its slot, never into the scene: sprites with the
+        // RenderTargetSprite pass (#131), models, metaballs and Engine Material sprites through the layer (#132).
         render_targets::Target target;
         double drawScale = 1;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
@@ -201,6 +205,8 @@ private:
         godot::Ref<godot::ArrayMesh> metaballMesh;
         // A sprite under a Render Texture target: its entry in the slot registry (#131).
         std::unique_ptr<render_targets::Handle> renderTarget;
+        // A model, metaball or Engine Material sprite under a Render Texture target: its layer (#132).
+        std::unique_ptr<render_targets::LayerHandle> layer;
     };
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};

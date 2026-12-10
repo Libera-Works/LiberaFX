@@ -7,6 +7,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 
 namespace liberafx::godot_adapter {
 
@@ -77,6 +78,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         sprites::releaseShaders();
         gpu_runtime_detail::releaseSpriteShaders();
         metaball_shaders::releaseShaders();
+        render_targets::shutdownLayers();
     }
 }
 

@@ -117,6 +117,7 @@ public static class RenderTargetTests
         Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
         foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "framebuffer-default.lfxp" })
             Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
+        RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, metaballs, Engine Materials under the slot
     }
 
     public static void Run()

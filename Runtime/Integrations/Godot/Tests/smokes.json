@@ -1133,6 +1133,22 @@
         {
           "from": "rt/direct-distortion.lfxp",
           "to": "direct-distortion.lfxp"
+        },
+        {
+          "from": "rt/slot-direct-model.lfxp",
+          "to": "slot-direct-model.lfxp"
+        },
+        {
+          "from": "rt/slot-direct-ribbon.lfxp",
+          "to": "slot-direct-ribbon.lfxp"
+        },
+        {
+          "from": "rt/slot-gpu-model.lfxp",
+          "to": "slot-gpu-model.lfxp"
+        },
+        {
+          "from": "rt/slot-engine-material.lfxp",
+          "to": "slot-engine-material.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1146,7 +1162,7 @@
       },
       "args": [],
       "timeoutSeconds": 180,
-      "$comment": "#131: sprites under the Distortion target draw into the slot (game texture read back, runtime texture) and the composite distorts the scene (Forward+)."
+      "$comment": "#131: sprites under the Distortion target draw into the slot (game texture read back, runtime texture) and the composite distorts the scene (Forward+). #132: a Direct model, a Direct ribbon, a GPU model and an Engine Material sprite under the slot draw through its layer view (slot texels, signed values, nothing in the scene, occluded by the scene on Forward+)."
     },
     "real_graphics_render_smoke": {
       "files": [

@@ -23,7 +23,7 @@ checked in all three engines.
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
-| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
+| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✓ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 
@@ -72,8 +72,11 @@ checked in all three engines.
   Procedural or default material into their slot and run the Distortion
   composite. Under a Render Texture target, they skip Model, Ribbon and
   Metaball renderers and Engine Material sprites (nothing drawn, logged once).
-  Godot does the same; its Distortion composite needs Forward+ (on Mobile the
-  slots are drawn but the composite is skipped). Godot and Unity keep **InUse**
+  Godot draws the same sprites, and also draws Model and Ribbon renderers and
+  Engine Material sprites into their slot through a layer view (their own
+  Godot materials; signed values and the depth test need Forward+). Its
+  Distortion composite needs Forward+ (on Mobile the slots are drawn but the
+  composite is skipped). Godot and Unity keep **InUse**
   slots while something draws into them; Unreal still clears every slot each
   frame. Framebuffer renderers draw as usual everywhere.
 * **Draw order:** Global Order becomes Unreal's translucency sort priority,

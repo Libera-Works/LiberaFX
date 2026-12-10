@@ -269,5 +269,19 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
     texture read back and upright, scene distorted, nothing drawn into the scene).
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
   Render Texture targets in each engine.
+  Godot done (#132): Model and Ribbon renderers (CPU, Direct, GPU, GPU Ribbon Draws) and Engine Material sprites
+  draw through a layer view per camera and slot (`LiberaFxGodotRenderTargetLayers`, main thread;
+  `LiberaFxGodotRenderTargetLayerPass`, render thread). Their RenderingServer instances sit on the slot's visibility
+  layer (bit 20 + slot index, outside Godot's default 20-layer cull mask); before each frame a RenderingServer
+  viewport (child of the camera's viewport, so it renders first) with a camera copying the main camera sees only
+  that layer, on a black transparent background without ambient light. `LiberaRenderTargetLayerEffect` on its
+  compositor writes the main view's previous-frame depth into the layer depth (reversed z, keep the nearer) before
+  the opaque and the transparent pass, and copies the linear pre-tonemap colour after the transparent pass. The
+  main slot pass composites the layer once per slot (blend of the first layer renderer, at its order; all-zero
+  texels discarded). Limits: in-layer blending is the materials' own; lit materials get lights but no ambient;
+  depth test and signed values need Forward+; materials with the depth test off ignore it. Metaballs stay
+  Framebuffer-only (compile error under a Render Texture target), though the runtime would layer them too.
+  Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,
+  `slot-engine-material` (`--render-target-fixtures`).
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).

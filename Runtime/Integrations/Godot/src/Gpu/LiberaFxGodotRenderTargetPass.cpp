@@ -82,7 +82,9 @@ void putFloats(std::uint8_t* target, float a, float b, float c, float d)
     std::memcpy(target, values, 16);
 }
 
-auto blendState(std::int8_t blend) -> Ref<RDPipelineColorBlendState>
+} // namespace
+
+auto slotBlendState(std::int8_t blend) -> Ref<RDPipelineColorBlendState>
 {
     auto attachment = Ref<RDPipelineColorBlendStateAttachment>{};
     attachment.instantiate();
@@ -123,6 +125,8 @@ auto blendState(std::int8_t blend) -> Ref<RDPipelineColorBlendState>
     state->set_attachments(attachments);
     return state;
 }
+
+namespace {
 
 // World to clip, column-major: the render projection (Vulkan-corrected: y down, reversed [0, 1] depth) after the view.
 void viewProjection(RenderSceneData& scene, float* out)
@@ -241,7 +245,7 @@ auto RenderTargetPass::pipeline(RenderingDevice& rd, std::int8_t blend, std::int
     depth->set_enable_depth_test(false); // the pixel stage tests against the scene depth
     depth->set_enable_depth_write(false);
     rid = rd.render_pipeline_create(shader_, framebufferFormat, RenderingDevice::INVALID_FORMAT_ID,
-        RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depth, blendState(blend));
+        RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depth, slotBlendState(blend));
     return rid;
 }
 
@@ -259,7 +263,7 @@ auto RenderTargetPass::buffer(RenderingDevice& rd, std::vector<std::pair<RID, st
 }
 
 auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers, RenderSceneData& scene,
-    std::uint64_t scenario, Vector2i& distortionSize) -> RID
+    std::uint64_t scenario, std::uint64_t camera, Vector2i& distortionSize) -> RID
 {
     auto frame = snapshot(scenario);
     const auto internal = buffers.get_internal_size();
@@ -271,6 +275,15 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
     float matrix[16];
     viewProjection(scene, matrix);
     const auto sceneDepth = buffers.get_depth_texture(false);
+    const auto cameraTransform = scene.get_cam_transform();
+    // #132: layer views depth-test against this view's depth (of this frame, used by their next frame).
+    for (auto index = std::size_t{}; index < frame.slots.size(); ++index)
+        if (frame.slots[index].definition.depthTest &&
+            std::any_of(frame.sprites[index].begin(), frame.sprites[index].end(), [](const auto& draw) { return draw->layer; }))
+        {
+            layers_.publishDepth(rd, sceneDepth, internal, camera, cameraTransform);
+            break;
+        }
     auto distortion = RID{};
     auto drawIndex = std::size_t{};
     for (auto index = std::size_t{}; index < frame.slots.size(); ++index)
@@ -345,11 +358,26 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         }
         // Per draw: its instances (uploaded, or the GPU renderer's buffers), constants and uniform set.
         const auto framebufferFormat = rd.framebuffer_get_format(slot.framebuffer);
-        struct Prepared final { RID set, pipeline; std::uint32_t vertices = 0; };
+        struct Prepared final { RID set, pipeline; std::uint32_t vertices = 0; PackedByteArray push; };
         auto prepared = std::vector<Prepared>{};
         const auto depthTest = definition.depthTest && sceneDepth.is_valid();
+        auto layerDrawn = false;
         for (const auto& sprites : draws)
         {
+            if (sprites->layer)
+            {
+                // #132: the slot's layer view, once, at its first renderer's order and with its blend.
+                if (layerDrawn) continue;
+                layerDrawn = true;
+                auto layerSize = Vector2i{};
+                const auto texture = layerTexture(camera, cameraTransform, definition.name, layerSize);
+                auto draw = LayerComposite::Draw{};
+                if (layers_.prepare(rd, framebufferFormat, sprites->blend >= 0 ? sprites->blend : definition.blend, texture, size, draw))
+                    prepared.push_back(Prepared{draw.set, draw.pipeline, 3u, draw.push});
+                else if (draw.set.is_valid())
+                    rd.free_rid(draw.set);
+                continue;
+            }
             auto instances = sprites->gpuInstances, custom = sprites->gpuCustom;
             auto count = sprites->count;
             const auto drawSlot = drawIndex++;
@@ -421,6 +449,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         {
             rd.draw_list_bind_render_pipeline(list, draw.pipeline);
             rd.draw_list_bind_uniform_set(list, draw.set, 0);
+            if (!draw.push.is_empty()) rd.draw_list_set_push_constant(list, draw.push, std::uint32_t(draw.push.size()));
             rd.draw_list_draw(list, false, 1, draw.vertices);
         }
         rd.draw_list_end();

@@ -45,6 +45,8 @@ public:
     // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
     // sort anchor its next update draws from (geometry is placed relative to it).
     void setSort(const draw_order::Key& key);
+    // Its RenderingServer instance (a Render Texture target puts it on the slot's layer, #132).
+    auto renderingInstance() const -> godot::RID { return instance_.get(); }
     void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
     // Bounds (bounds.md): the package box (once) and the scope owner's frame its next update resolves it in.
     void setBounds(const bounds::Box& box) { box_ = box; }

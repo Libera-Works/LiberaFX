@@ -1,6 +1,7 @@
 // Post Process views (#112): the players' Screen entries per drawing camera, merged per view, and how the
 // composite effect gets onto a camera's compositor.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -179,6 +180,7 @@ void ensurePostProcessEffect(Camera3D* camera)
 void registerPostProcessClasses()
 {
     ClassDB::register_class<LiberaPostProcessEffect>();
+    ClassDB::register_internal_class<LiberaRenderTargetLayerEffect>(); // #132
     render_targets::registerClasses();
 }
 

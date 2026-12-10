@@ -8,6 +8,7 @@
 
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbRibbonUv.h"
 
@@ -58,6 +59,7 @@ struct GpuTopologyDraw {
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
     bool hasDrawRows = false;
     draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
+    render_targets::Target target; // Under a Render Texture target it draws through the slot's layer (#132).
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
     auto custom() const -> bool { return rule == 7; }
