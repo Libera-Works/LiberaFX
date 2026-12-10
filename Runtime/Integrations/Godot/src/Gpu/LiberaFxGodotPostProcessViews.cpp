@@ -3,7 +3,8 @@
 #include "LiberaFxGodotPostProcess.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <limits>
@@ -114,6 +115,32 @@ bool mergedPostProcessBlock(std::uint64_t camera, const Transform3D& renderTrans
     return active > 0;
 }
 
+namespace {
+
+// The WorldEnvironment's compositor in the camera's scene, read as a property (WorldEnvironment is not generated in
+// every godot-cpp build).
+Ref<Compositor> worldEnvironmentCompositor(Camera3D* camera)
+{
+    auto* tree = camera->get_tree();
+    if (!tree || !tree->get_root()) {
+        return {};
+    }
+    const auto environments = tree->get_root()->find_children("*", "WorldEnvironment", true, false);
+    for (auto index = int64_t{}; index < environments.size(); ++index) {
+        auto* node = Object::cast_to<Node>(environments[index]);
+        if (!node) {
+            continue;
+        }
+        Ref<Compositor> compositor = node->get("compositor");
+        if (compositor.is_valid()) {
+            return compositor;
+        }
+    }
+    return {};
+}
+
+}
+
 void ensurePostProcessEffect(Camera3D* camera)
 {
     if (!camera || !camera->is_inside_tree()) {
@@ -125,11 +152,8 @@ void ensurePostProcessEffect(Camera3D* camera)
     if (compositor.is_null()) {
         // The camera draws with the World3D compositor (WorldEnvironment) when it has none of its own; adding one to
         // the camera would hide that compositor's effects.
-        const auto world = camera->get_world_3d();
-        if (world.is_valid() && world->get_compositor().is_valid()) {
-            compositor = world->get_compositor();
-            shared = true;
-        }
+        compositor = worldEnvironmentCompositor(camera);
+        shared = compositor.is_valid();
     }
     if (compositor.is_null()) {
         compositor.instantiate();
