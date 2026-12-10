@@ -64,6 +64,7 @@ flowchart LR
     procedural_resources["Procedural Resources"]
     post_process["Post Process"]
     render_targets["Render Targets"]
+    draw_order["Draw Order"]
   end
   subgraph live_group ["Preview, live sessions and debugging"]
     live_preview["Live Preview and Package Preview"]
@@ -174,6 +175,7 @@ flowchart LR
   render_targets --> direct_draw
   render_targets --> procedural_resources
   render_targets --> shader_sdk
+  draw_order --> render_targets
   live_preview --> runtime_host
   live_preview --> spawnable_package
   signal_timeline --> lifecycle_signals
@@ -812,7 +814,7 @@ Screen-space Post Process nodes lowered to a native post-process program and com
 Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal slot drawing (sprites into slots, slot registry and settings, distortion composite input).
 
 - Depends on: `post-process`, `render-graph`, `cpu-particles`, `gpu-particles`, `direct-draw`, `procedural-resources`, `shader-sdk`
-- Used by: nothing
+- Used by: `draw-order`
 - Files: `Assets/RenderTargets/**`, `Models/Graph/RenderTargets.cs`, `Models/Graph/RendererCards.cs`, `Services/Compilation/RenderTargetCompilation.cs`, `Services/Compilation/ProceduralPixelCompilation.cs`, `Services/Settings/TeamProfilesService.cs`, `Views/Windows/SettingsWindow.RenderTargets.cs`, `Views/Graph/CpuParticleFlowView.axaml*`, `Views/Gpu/GpuWorkspaceView.Flow.cs`, `Runtime/Shared/Shaders/Distortion/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush`, `Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderTarget.*`, `Runtime/Integrations/Godot/Tests/render_target_skip_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderTargets.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaRenderTargetVerification.cs`, `Tests/RenderTargetTests.cs`, `Runtime/Shared/Shaders/RenderTargetSprite/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Resources/RenderTargets.json`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRenderTargetSprite.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderTargetPass.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderTargets.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargetRegistry.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderTargets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRenderTargetTests.cpp`
 
 | Engine | Tests |
@@ -821,6 +823,18 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 | Unreal | `Libera.Runtime.RenderTargets` (smoke) |
 | Godot | `render_target_skip_smoke` (smoke) |
 | Unity | `LiberaFx.Unity.Editor.LiberaRenderTargetVerification.RunSkip` (smoke) |
+
+#### Draw Order (`draw-order`)
+
+Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, and the draw order MCP tools.
+
+- Depends on: `render-targets`
+- Used by: nothing
+- Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`
+
+| Engine | Tests |
+| --- | --- |
+| .NET | `--draw-order` (smoke) |
 
 ### Preview, live sessions and debugging
 

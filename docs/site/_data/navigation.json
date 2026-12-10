@@ -107,6 +107,11 @@
           "ja": "レンダーターゲット（歪み）"
         },
         {
+          "path": "draw-order.html",
+          "en": "Draw order",
+          "ja": "描画順"
+        },
+        {
           "path": "fluid-2d.html",
           "en": "Fluid 2D: smoke, fire, water",
           "ja": "Fluid 2D：煙・炎・水"

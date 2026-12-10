@@ -1,0 +1,124 @@
+---
+title: Draw order
+---
+
+[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render targets](render-targets.md)
+
+# Draw order
+
+> **Audience:** Effect Artists & Designers — decide which renderer of an effect draws first (smoke behind sparks behind a flash), and how the effect sorts against other effects.
+
+An effect needs two kinds of ordering:
+
+- **Local order:** inside one effect, which renderer draws first. Translucent
+  draws cover what was drawn before them, so the first one ends up behind.
+  You decide this as part of the look.
+- **Global order:** between effects, and against the game's own translucent
+  objects. This is a **Sort Group**'s **Global Order**.
+
+Both are edited in one place: the **Draw Order** card of the document.
+
+## The Draw Order card
+
+The root overview (the document's cards) has a wide **Draw Order** card along
+the bottom, below the Effect Graph card. Drawing is the last step of the flow,
+so an arrow leads from the Effect Graph down to it. The card shows a summary
+per scope: each Sort Group with its number of renderers, then each Render
+Texture slot, for example:
+
+```
+Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)
+```
+
+**Edit Graph** on the card (or a double click) opens the **Draw Stack**. The
+breadcrumb then reads `… › Draw Order`; the document crumb returns to the
+cards.
+
+## The Draw Stack
+
+The Draw Stack is one list for the whole document:
+
+```
+Effect
+  Framebuffer
+    Sort Group [Front]   Global Order [0]
+      ≡ Smoke    CPU Sprite Renderer
+      ≡ Sparks   GPU Sprite Renderer
+      ≡ Flash    Direct Sprite Renderer
+    Sort Group [Water]   Global Order [10]
+      ≡ Surface  CPU Sprite Renderer
+    + Add Sort Group
+  Slot: Distortion
+      ≡ Fade quad   Direct Sprite Renderer
+Debris
+  Framebuffer
+    Sort Group [Default] Global Order [0]
+      ≡ Chunks   CPU Model Renderer
+```
+
+- **Scopes.** The effect itself and each Spawnable Group are separate scopes,
+  because every Spawnable instance is placed and sorted on its own. A
+  renderer moves only inside its scope.
+- **Entries are renderer cards**, not nodes: a particle with a Sprite and a
+  Ribbon renderer has two entries, and they can sit apart. Each entry shows
+  the name of the node that holds it (the CPU Particle, GPU Particle or
+  Direct Draw; a standalone Ribbon Draw shows its own name) and its card.
+- **Higher in the list draws first** (behind).
+- **Drag** an entry to change its order. Under the Framebuffer, drop it into
+  another Sort Group to move it there. An entry never changes its Target by
+  dragging: the Target comes from its [Target card](render-targets.md).
+  Each drag is one undo step.
+- **Click** an entry to open its node: a GPU Particle opens its Flow, other
+  renderers select their node in its graph.
+- **New renderers go to the end** of their section (their Sort Group, or the
+  first group, under their Target). Nothing is ever "not in the order".
+- **Sections per Target.** The Framebuffer section is split into Sort Groups;
+  each Render Texture slot has one plain list. Libera draws the slots itself,
+  in this order (order matters for the Alpha and Multiply blends).
+- Sorting of the particles *inside* one renderer (by distance, age or none)
+  stays a renderer setting.
+
+## Sort Groups and Global Order
+
+A scope starts with one Sort Group, **Default**, with Global Order 0.
+
+- **+ Add Sort Group** adds Group1, Group2, … at the end of the scope's list.
+- Edit a group's **name** in place: a letter, then letters, digits and `_`
+  (at most 64), unique in the scope. Renderers in the group follow the new
+  name.
+- **Global Order** (−128 to 127) places the whole group against other effects
+  and the game's translucent objects, whatever their distance: a higher value
+  draws in front. Inside a group the Draw Stack order applies.
+- **✕** removes a group; its renderers move to the end of the first group. A
+  scope always keeps one group.
+
+## What is stored
+
+The order is ordinary data of the document, so copy, paste and undo treat it
+like any parameter:
+
+- Every renderer card has two hidden parameters: `sortGroup` (the name of its
+  Sort Group; empty means the scope's first group) and `sortOrder` (a number;
+  lower draws first inside its scope, Target and group). A renderer that
+  names a group that no longer exists draws in the first group.
+- The effect's Sort Groups are saved with the document; a Spawnable Group keeps
+  its own in a hidden parameter.
+- The exported package gives each renderer its position: under the
+  Framebuffer the Sort Group's index and the renderer's rank inside it (0, 1,
+  2, …), under a slot its rank in the slot. Each scope lists its Sort Groups
+  (name and Global Order).
+
+AI clients read and edit the Draw Stack with `libera_draw_order`,
+`libera_draw_order_move` and `libera_draw_order_groups` (see the
+[MCP guide](mcp-guide.md)).
+
+## Current status
+
+The editor stores the order and writes it into the package. The engine
+integrations do not apply it yet: until they do, engines sort an effect's
+translucent draws by their own rules (distance and material priority).
+
+## Next steps
+
+- [Render targets](render-targets.md): Targets, slots and their blends.
+- [Graph and Spawnable Groups](groups.md): scopes and instances.

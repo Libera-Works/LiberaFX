@@ -50,6 +50,7 @@ public sealed class McpHost
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<LiberaFxMcpTools>()
             .WithTools<GraphLayoutMcpTools>()
+            .WithTools<DrawOrderMcpTools>()
             .WithTools<AssetMcpTools>()
             .WithTools<GpuParticleMcpTools>()
             .WithTools<DocumentationMcpTools>()

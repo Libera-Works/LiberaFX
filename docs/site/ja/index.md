@@ -178,6 +178,15 @@ Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きま�
 </div>
 <div class="doc-card" markdown="1">
 
+[描画順](draw-order.md)
+{: .doc-card-title}
+
+エフェクトの中でどのレンダラーから描くかを決め、グループごとにほかのエフェクトと前後させます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Fluid 2D（煙・炎・水）](fluid-2d.md)
 {: .doc-card-title}
 

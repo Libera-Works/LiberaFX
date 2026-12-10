@@ -2149,6 +2149,29 @@
       }
     },
     {
+      "id": "draw-order",
+      "title": "Draw Order",
+      "group": "render",
+      "summary": "Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, and the draw order MCP tools.",
+      "paths": [
+        "Models/Graph/DrawOrder.cs",
+        "Models/Graph/DrawOrderEdits.cs",
+        "Services/Compilation/DrawOrderLowering.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs",
+        "Views/Graph/DrawStackView.cs",
+        "Services/Mcp/DrawOrderMcpTools.cs",
+        "Assets/Translations/DrawOrder.*.json",
+        "Tests/DrawOrderTests.cs"
+      ],
+      "dependsOn": ["render-targets"],
+      "tests": {
+        "dotnet": ["--draw-order"]
+      },
+      "smoke": {
+        "dotnet": ["--draw-order"]
+      }
+    },
+    {
       "id": "live-preview",
       "title": "Live Preview and Package Preview",
       "group": "live",

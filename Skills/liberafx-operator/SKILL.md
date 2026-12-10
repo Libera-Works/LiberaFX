@@ -431,7 +431,20 @@ and refreshes the graph context before the next shared message.
   "Slot blend"; ignored under the Framebuffer). A fade: InUse slot + a
   view-covering quad drawn first with Multiply and factor exp(−rate×Δt).
   A node with no renderers (no targets) draws nothing; that is
-  valid, for example a particle that only writes Fields. A Procedural Material's **RGBA output** (Result card) maps R, G,
+  valid, for example a particle that only writes Fields.
+- **Draw order** (#130, docs `draw-order.md`): inside a scope (the effect
+  root, or each Spawnable Group) renderer cards draw in **Draw Stack** order:
+  first = behind. Sections: one per **Sort Group** under the Framebuffer, one
+  per Render Texture slot. Read it with `libera_draw_order`; reorder with
+  `libera_draw_order_move` (rendererId, index, optional groupIndex; never
+  across scopes or Targets); edit groups with `libera_draw_order_groups`
+  (add / rename / globalOrder / remove; scopeId omitted = effect root).
+  A Sort Group's **Global Order** (−128..127) sorts the whole group against
+  other effects, higher in front. Storage: each renderer's hidden `sortGroup`
+  (group name, `''` = first group; unknown = first) and `sortOrder` (int,
+  lower first); the root's groups are saved with the document, a Spawnable
+  Group's in its hidden `sortGroups`. New renderers are appended (max + 1 of
+  their section). Engines do not apply the order yet. A Procedural Material's **RGBA output** (Result card) maps R, G,
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;

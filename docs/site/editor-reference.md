@@ -148,6 +148,9 @@ place in the effect, with a short description and a count of what it holds:
   they carry. Point Set Sample in the Effect Graph emits from them by name; see
   [Point Sets](point-sets.md). The card lists each Point Set with its point
   count.
+* **Draw Order**, the wide card along the bottom, is the order in which the
+  renderers draw, per scope, with Sort Groups that sort against other effects.
+  Its **Edit Graph** opens the Draw Stack; see [Draw order](draw-order.md).
 
 World Field, World Topology and the Attribute Graph open as a flow of cards
 from top to bottom rather than a free node canvas: the wires decide the order,

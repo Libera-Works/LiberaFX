@@ -31,6 +31,7 @@ public static class DrawOrderTests
         Edits();
         AppendRule();
         Persistence();
+        Mcp();
         Screen();
         Console.WriteLine("Draw order: parameters, groups, package ranks, Spawnable scopes, edits, append rule, persistence and the Draw Stack screen passed.");
     }
@@ -306,6 +307,30 @@ public static class DrawOrderTests
         Require(text.Contains("\"SortGroups\"", StringComparison.OrdinalIgnoreCase), "The project file has a SortGroups field.");
         Require(graph.History.Undo() && graph.History.Undo() && graph.CreateSnapshot().SortGroups?.Count == 2 &&
             graph.History.Undo() && graph.CreateSnapshot().SortGroups is null, "Group edits undo one by one.");
+    }
+
+    private static void Mcp()
+    {
+        var graph = Workspace(Document(out var debris, out _));
+        var provider = new ActiveGraphProvider(graph);
+        T Wait<T>(Task<T> task) { Dispatcher.UIThread.RunJobs(); return task.GetAwaiter().GetResult(); }
+        using (var read = JsonDocument.Parse(Wait(Services.Mcp.DrawOrderMcpTools.Read(provider))))
+        {
+            var root = read.RootElement[0];
+            Require(read.RootElement.GetArrayLength() == 2 && root.GetProperty("scopeId").ValueKind == JsonValueKind.Null &&
+                root.GetProperty("sections")[0].GetProperty("entries").GetArrayLength() == 2 &&
+                root.GetProperty("sections")[0].GetProperty("entries")[0].GetProperty("owner").GetString() == "Smoke",
+                "libera_draw_order lists the scopes, sections and entries: " + read.RootElement.GetRawText());
+        }
+        Wait(Services.Mcp.DrawOrderMcpTools.Move(provider, Entry(graph, "Sparks").Renderer.Id.ToString(), 0));
+        Require(Stack(graph).SequenceEqual(["Sparks", "Smoke"]), "libera_draw_order_move reorders.");
+        Wait(Services.Mcp.DrawOrderMcpTools.Groups(provider, "add", debris.Id.ToString()));
+        Wait(Services.Mcp.DrawOrderMcpTools.Groups(provider, "globalOrder", debris.Id.ToString(), 1, globalOrder: 7));
+        Require(graph.DrawOrderScopes()[1].Groups[1] == new SortGroup("Group1", 7), "libera_draw_order_groups edits a Spawnable's groups.");
+        var failed = false;
+        try { Wait(Services.Mcp.DrawOrderMcpTools.Groups(provider, "rename", null, 0, "9bad")); }
+        catch (ModelContextProtocol.McpException) { failed = true; }
+        Require(failed && graph.DrawOrderScopes()[0].Groups[0].Name == "Default", "An invalid name is an MCP error and changes nothing.");
     }
 
     private static void Screen()

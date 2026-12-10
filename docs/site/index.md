@@ -178,6 +178,15 @@ Draw particles into a screen buffer that a post-process reads, such as shock-wav
 </div>
 <div class="doc-card" markdown="1">
 
+[Draw Order](draw-order.md)
+{: .doc-card-title}
+
+Decide which renderer draws first inside an effect, and sort whole groups against other effects.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Fluid2D](fluid-2d.md)
 {: .doc-card-title}
 
