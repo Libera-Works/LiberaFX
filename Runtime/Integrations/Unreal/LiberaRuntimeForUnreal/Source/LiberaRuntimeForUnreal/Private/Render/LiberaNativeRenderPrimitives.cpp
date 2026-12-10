@@ -263,19 +263,49 @@ struct FLiberaRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
 
 namespace LiberaNativeRenderPrimitives
 {
+// The scene bounds of a primitive (#130, #133): the measured ones, or the placement's (anchored and padded).
+void ApplyPlacement(FPrimitiveSceneDesc& sceneDesc, const FLiberaDrawPlacement& placement, const UObject* owner,
+    const FBoxSphereBounds& measuredWorld, const FBoxSphereBounds& measuredLocal, const FMatrix& renderMatrix)
+{
+    if (!placement.ChangesBounds())
+    {
+        sceneDesc.LocalBounds = measuredLocal;
+        sceneDesc.Bounds = measuredWorld;
+        return;
+    }
+    sceneDesc.Bounds = placement.Resolve(owner, measuredWorld);
+    sceneDesc.LocalBounds = sceneDesc.Bounds.TransformBy(renderMatrix.Inverse());
+}
+
+void SetSortKeys(FPrimitiveSceneProxyDesc& proxyDesc, const FLiberaDrawPlacement& placement)
+{
+    proxyDesc.TranslucencySortPriority = placement.SortPriority();
+    proxyDesc.TranslucencySortDistanceOffset = placement.SortDistanceOffset();
+}
+
+bool SortInfo(const FPrimitiveSceneDesc& sceneDesc, const FBoxSphereBounds& measured, FLiberaPrimitiveSortInfo& info)
+{
+    const auto* proxy = sceneDesc.GetSceneProxy();
+    info.SceneBounds = sceneDesc.Bounds;
+    info.MeasuredBounds = measured;
+    info.bHasProxy = proxy != nullptr;
+    info.SortPriority = proxy ? proxy->GetTranslucencySortPriority() : 0;
+    info.SortDistanceOffset = proxy ? proxy->GetTranslucencySortDistanceOffset() : 0;
+    return info.bHasProxy;
+}
+
 void SetInitialSceneState(FPrimitiveSceneDesc& sceneDesc, FPrimitiveSceneInfoData& sceneData,
     FCustomPrimitiveData& customPrimitiveData, UObject& ownerObject, FSceneInterface& scene,
     const FTransform& worldTransform, const FBoxSphereBounds& localBounds,
-    FBoxSphereBounds& worldBounds)
+    FBoxSphereBounds& worldBounds, const FLiberaDrawPlacement& placement)
 {
     sceneDesc.PrimitiveSceneData = &sceneData;
     sceneDesc.PrimitiveUObject = &ownerObject;
     sceneDesc.Mobility = EComponentMobility::Movable;
     sceneDesc.RenderMatrix = worldTransform.ToMatrixWithScale();
     sceneDesc.AttachmentRootPosition = worldTransform.GetLocation();
-    sceneDesc.LocalBounds = localBounds;
-    sceneDesc.Bounds = localBounds.TransformBy(worldTransform);
-    worldBounds = sceneDesc.Bounds;
+    worldBounds = localBounds.TransformBy(worldTransform);
+    ApplyPlacement(sceneDesc, placement, &ownerObject, worldBounds, localBounds, sceneDesc.RenderMatrix);
     static_cast<void>(customPrimitiveData);
     static_cast<void>(scene);
 }
@@ -422,8 +452,9 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     impl.SceneDesc.Mobility = EComponentMobility::Movable;
     impl.SceneDesc.RenderMatrix = primitiveTransform.ToMatrixWithScale();
     impl.SceneDesc.AttachmentRootPosition = primitiveTransform.GetLocation();
-    impl.SceneDesc.LocalBounds = localBoxBounds;
-    impl.SceneDesc.Bounds = localBoxBounds.TransformBy(primitiveTransform);
+    WorldBounds = localBoxBounds.TransformBy(primitiveTransform);
+    LiberaNativeRenderPrimitives::ApplyPlacement(impl.SceneDesc, Placement, &owner, WorldBounds, localBoxBounds,
+        impl.SceneDesc.RenderMatrix);
 
     auto materialOverrides = TArray<TObjectPtr<UMaterialInterface>>{};
     materialOverrides.Reserve(impl.Materials.Num());
@@ -448,6 +479,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;
     proxyDesc.bIsInstancedStaticMesh = true;
+    LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
     impl.SceneData.SceneProxy = new FLiberaInstancedStaticMeshSceneProxy(proxyDesc,
         world->Scene->GetFeatureLevel());
     if (!impl.SceneData.SceneProxy)
@@ -456,7 +488,6 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     }
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
-    WorldBounds = impl.SceneDesc.Bounds;
     LiveInstanceCount = worldTransforms.Num();
     SubmittedBytes = uint64(LiveInstanceCount) *
         (sizeof(FRenderTransform) + sizeof(float) * impl.CustomStride) + sizeof(FTransform) +
@@ -520,8 +551,8 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     WorldBounds = localBoxBounds.TransformBy(primitiveTransform);
     Impl->SceneDesc.RenderMatrix = primitiveTransform.ToMatrixWithScale();
     Impl->SceneDesc.AttachmentRootPosition = primitiveTransform.GetLocation();
-    Impl->SceneDesc.LocalBounds = localBoxBounds;
-    Impl->SceneDesc.Bounds = WorldBounds;
+    LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), WorldBounds,
+        localBoxBounds, Impl->SceneDesc.RenderMatrix);
     Impl->InstanceDataProxy->UpdateData(upload.Transforms, upload.CustomData, primitiveTransform);
     upload.Fence.BeginFence();
     Impl->NextUploadBuffer = (Impl->NextUploadBuffer + 1) % UE_ARRAY_COUNT(Impl->UploadBuffers);
@@ -547,12 +578,30 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
     auto extra = TArray<float>{};
     extra.SetNumZeroed(capacity * extraStride);
     if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity, {}, extra, extraStride)) return false;
+    // Without authored bounds (#133) they cover the world; a Fixed box replaces them.
     const auto world = FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX * UE_SQRT_3);
-    Impl->SceneDesc.LocalBounds = world;
-    Impl->SceneDesc.Bounds = world;
     WorldBounds = world;
+    LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), world, world,
+        Impl->SceneDesc.RenderMatrix);
     Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
     return true;
+}
+
+void FLiberaNativeInstancedMeshPrimitive::RefreshBounds()
+{
+    check(IsInGameThread());
+    if (!Impl || !Impl->bAdded || !Impl->Scene || !Placement.ChangesBounds()) return;
+    const auto bounds = Placement.Resolve(Impl->OwnerObject.Get(), WorldBounds);
+    if (bounds.Origin.Equals(Impl->SceneDesc.Bounds.Origin, 0.01) &&
+        bounds.BoxExtent.Equals(Impl->SceneDesc.Bounds.BoxExtent, 0.01)) return;
+    Impl->SceneDesc.Bounds = bounds;
+    Impl->SceneDesc.LocalBounds = bounds.TransformBy(Impl->SceneDesc.RenderMatrix.Inverse());
+    Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
+{
+    return Impl && Impl->bAdded && LiberaNativeRenderPrimitives::SortInfo(Impl->SceneDesc, WorldBounds, info);
 }
 
 FSceneInterface* FLiberaNativeInstancedMeshPrimitive::GetScene() const
@@ -655,7 +704,8 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     proxyDesc.bCastStaticShadow = false;
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;
-    proxyDesc.TranslucencySortPriority = translucentSortPriority;
+    LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
+    if (Placement.Priority == 0) proxyDesc.TranslucencySortPriority = translucentSortPriority;
     Scene = world->Scene;
     OwnerObject.Reset(&owner);
     MeshObject.Reset(mesh);
@@ -669,7 +719,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     InstanceId = instanceId;
     LocalBounds = mesh->GetBounds();
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
-        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds);
+        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     SceneData.SceneProxy = new FLiberaStaticMeshSceneProxy(proxyDesc);
     if (!SceneData.SceneProxy)
     {
@@ -687,7 +737,11 @@ void FLiberaNativeMeshPrimitive::SetTransform(const FTransform& worldTransform)
     SceneDesc.RenderMatrix = worldTransform.ToMatrixWithScale();
     SceneDesc.AttachmentRootPosition = worldTransform.GetLocation();
     WorldBounds = LocalBounds.TransformBy(worldTransform);
-    SceneDesc.Bounds = WorldBounds;
+    if (Placement.ChangesBounds())
+        LiberaNativeRenderPrimitives::ApplyPlacement(SceneDesc, Placement, OwnerObject.Get(), WorldBounds, LocalBounds,
+            SceneDesc.RenderMatrix);
+    else
+        SceneDesc.Bounds = WorldBounds;
     SubmittedBytes = sizeof(FMatrix) + sizeof(FVector) + sizeof(FBoxSphereBounds) * 2;
     if (bAdded && Scene)
     {
@@ -707,6 +761,11 @@ void FLiberaNativeMeshPrimitive::SetVisible(bool visible)
 bool FLiberaNativeMeshPrimitive::HasSceneProxy() const
 {
     return SceneDesc.GetSceneProxy() != nullptr;
+}
+
+bool FLiberaNativeMeshPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
+{
+    return bAdded && LiberaNativeRenderPrimitives::SortInfo(SceneDesc, WorldBounds, info);
 }
 
 void FLiberaNativeMeshPrimitive::Remove()
@@ -752,6 +811,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxyDesc.Owner = actor;
     proxyDesc.Component = &owner;
     proxyDesc.Material = material;
+    LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
     proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
     proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
     proxyDesc.Mobility = EComponentMobility::Movable;
@@ -764,7 +824,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     OwnerObject.Reset(&owner);
     MaterialObject.Reset(material);
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
-        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds);
+        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     SceneData.SceneProxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
         MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
     if (!SceneData.SceneProxy)
@@ -820,13 +880,29 @@ void FLiberaNativeRibbonPrimitive::SetTransform(const FTransform& worldTransform
     SceneDesc.RenderMatrix = worldTransform.ToMatrixWithScale();
     SceneDesc.AttachmentRootPosition = worldTransform.GetLocation();
     WorldBounds = LocalBounds.TransformBy(worldTransform);
-    SceneDesc.LocalBounds = LocalBounds;
-    SceneDesc.Bounds = WorldBounds;
+    LiberaNativeRenderPrimitives::ApplyPlacement(SceneDesc, Placement, OwnerObject.Get(), WorldBounds, LocalBounds,
+        SceneDesc.RenderMatrix);
     SubmittedBytes = sizeof(FMatrix) + sizeof(FVector) + sizeof(FBoxSphereBounds) * 2;
     if (bAdded && Scene)
     {
         Scene->UpdatePrimitiveTransform(&SceneDesc);
     }
+}
+
+void FLiberaNativeRibbonPrimitive::RefreshBounds()
+{
+    check(IsInGameThread());
+    if (!bAdded || !Scene || !Placement.ChangesBounds()) return;
+    const auto bounds = Placement.Resolve(OwnerObject.Get(), WorldBounds);
+    if (bounds.Origin.Equals(SceneDesc.Bounds.Origin, 0.01) && bounds.BoxExtent.Equals(SceneDesc.Bounds.BoxExtent, 0.01)) return;
+    SceneDesc.Bounds = bounds;
+    SceneDesc.LocalBounds = bounds.TransformBy(SceneDesc.RenderMatrix.Inverse());
+    Scene->UpdatePrimitiveTransform(&SceneDesc);
+}
+
+bool FLiberaNativeRibbonPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
+{
+    return bAdded && LiberaNativeRenderPrimitives::SortInfo(SceneDesc, WorldBounds, info);
 }
 
 void FLiberaNativeRibbonPrimitive::SetVisible(bool visible)

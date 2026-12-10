@@ -1,0 +1,129 @@
+// Draw order (#130) and bounds (#133) of renderer entries: package reading and the scene bounds of a draw.
+#include "LiberaDrawPlacement.h"
+
+#include "Components/SceneComponent.h"
+#include "GameFramework/Actor.h"
+#include "LiberaSpawnableComponent.h"
+
+namespace
+{
+constexpr int32 MaximumOrder = 1 << 20;
+
+// A whole number in range, else fallback (absent or malformed draw-order values read as 0, like Godot).
+int32 Whole(const TSharedPtr<FJsonObject>& object, const TCHAR* name, int32 minimum, int32 maximum, int32 fallback)
+{
+    auto number = double{};
+    if (!object || !object->TryGetNumberField(name, number) || !FMath::IsFinite(number)) return fallback;
+    return static_cast<int32>(FMath::Clamp(FMath::RoundToDouble(number), double(minimum), double(maximum)));
+}
+
+bool Vector(const TSharedPtr<FJsonObject>& object, const TCHAR* name, FVector& value)
+{
+    const TArray<TSharedPtr<FJsonValue>>* values = nullptr;
+    if (!object->TryGetArrayField(name, values) || values->Num() != 3) return false;
+    for (auto index = 0; index < 3; ++index)
+    {
+        auto number = double{};
+        if (!(*values)[index].IsValid() || !(*values)[index]->TryGetNumber(number) || !FMath::IsFinite(number) ||
+            FMath::Abs(number) > 1.0e7) return false;
+        value[index] = number;
+    }
+    return true;
+}
+}
+
+TArray<int32> LiberaDrawPlacement::ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration)
+{
+    auto out = TArray<int32>{};
+    const TArray<TSharedPtr<FJsonValue>>* groups = nullptr;
+    if (!renderConfiguration || !renderConfiguration->TryGetArrayField(TEXT("sortGroups"), groups)) return out;
+    for (auto index = 0; index < groups->Num() && index < 256; ++index)
+    {
+        const auto& value = (*groups)[index];
+        const auto group = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        out.Add(Whole(group, TEXT("globalOrder"), MIN_int16, MAX_int16, 0));
+    }
+    return out;
+}
+
+bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups,
+    FLiberaDrawPlacement& placement, FString& error)
+{
+    placement = FLiberaDrawPlacement{};
+    if (!renderer) return true;
+    const TSharedPtr<FJsonObject>* target = nullptr;
+    auto kind = FString{};
+    const auto hasTarget = renderer->TryGetObjectField(TEXT("target"), target) && target->IsValid();
+    if (hasTarget)
+    {
+        (*target)->TryGetStringField(TEXT("kind"), kind);
+        placement.Order = Whole(*target, TEXT("order"), 0, MaximumOrder, 0);
+        placement.Group = Whole(*target, TEXT("group"), 0, 255, 0);
+        // Render Texture slots are drawn by Libera's own pass in stack order; only Framebuffer draws sort here.
+        placement.bSorted = kind != TEXT("renderTexture") && (*target)->HasField(TEXT("order"));
+        if (kind != TEXT("renderTexture") && groups.IsValidIndex(placement.Group)) placement.Priority = groups[placement.Group];
+    }
+    if (!renderer->HasField(TEXT("bounds"))) return true;
+    const TSharedPtr<FJsonObject>* bounds = nullptr;
+    auto mode = FString{};
+    if (!renderer->TryGetObjectField(TEXT("bounds"), bounds) || !bounds->IsValid() ||
+        !(*bounds)->TryGetStringField(TEXT("mode"), mode) || !(*bounds)->TryGetNumberField(TEXT("padding"), placement.Padding) ||
+        !FMath::IsFinite(placement.Padding) || placement.Padding < 0 || placement.Padding > 1.0e6)
+    {
+        error = TEXT("A renderer's bounds need a mode (auto or fixed) and a non-negative padding in metres.");
+        return false;
+    }
+    if (mode == TEXT("auto"))
+    {
+        placement.BoundsMode = ELiberaBoundsMode::Auto;
+        return true;
+    }
+    if (mode != TEXT("fixed") || !Vector(*bounds, TEXT("center"), placement.Center) ||
+        !Vector(*bounds, TEXT("extent"), placement.Extent) || placement.Extent.GetMin() <= 0)
+    {
+        error = TEXT("Fixed renderer bounds need a center and a positive extent (three numbers each, metres).");
+        return false;
+    }
+    placement.BoundsMode = ELiberaBoundsMode::Fixed;
+    return true;
+}
+
+bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld)
+{
+    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    const auto* actor = component ? component->GetOwner() : nullptr;
+    if (!actor) return false;
+    const auto* root = actor->GetRootComponent();
+    const auto world = root ? root->GetComponentTransform() : actor->GetActorTransform();
+    anchor = world.GetLocation();
+    effectToWorld = component->EffectToHostMatrix() * world.ToMatrixWithScale();
+    return !anchor.ContainsNaN() && !effectToWorld.ContainsNaN();
+}
+
+FBoxSphereBounds LiberaDrawPlacement::Anchored(const FVector& anchor, const FBox& box)
+{
+    const auto extent = (box.Max - anchor).GetAbs().ComponentMax((anchor - box.Min).GetAbs());
+    return FBoxSphereBounds(anchor, extent, extent.Size());
+}
+
+FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) const
+{
+    if (BoundsMode == ELiberaBoundsMode::Legacy) return measured;
+    auto anchor = FVector::ZeroVector;
+    auto effectToWorld = FMatrix::Identity;
+    if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return measured;
+    // Metres in the owner's effect space -> host units: the largest axis scale of effect space in the world.
+    const auto padding = Padding * effectToWorld.GetMaximumAxisScale();
+    if (BoundsMode == ELiberaBoundsMode::Auto) return measured.ExpandBy(padding);
+    return FBox(Center - Extent, Center + Extent).TransformBy(effectToWorld).ExpandBy(padding);
+}
+
+FBoxSphereBounds FLiberaDrawPlacement::Resolve(const UObject* owner, const FBoxSphereBounds& measured) const
+{
+    if (!ChangesBounds()) return measured;
+    const auto box = TrueBox(owner, measured.GetBox());
+    auto anchor = FVector::ZeroVector;
+    auto effectToWorld = FMatrix::Identity;
+    if (!bSorted || !LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return FBoxSphereBounds(box);
+    return LiberaDrawPlacement::Anchored(anchor, box);
+}

@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Dom/JsonObject.h"
+
+// Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) of one renderer entry.
+// Unreal sorts translucent primitives by TranslucencySortPriority, then by the distance from the view origin to the
+// primitive's bounds origin plus TranslucencySortDistanceOffset; there is no sort point apart from the bounds. So a
+// sorted Framebuffer draw gets scene bounds centred on its anchor (the scope owner's position: the effect owner's
+// root component; Spawnable instances have no position of their own yet), grown to contain its true box, the offset
+// -order x epsilon (one stack position moves the draw 1 mm toward the camera) and its Sort Group's Global Order as
+// priority. Culling stays correct (the anchor box contains the true box) but is looser far from the owner.
+enum class ELiberaBoundsMode : uint8
+{
+    // No "bounds" in the entry (older packages): the measured bounds as before #133.
+    Legacy,
+    // The measured bounds of the drawn geometry, grown by the padding.
+    Auto,
+    // The authored box (centre and half size in the scope owner's effect space), grown by the padding.
+    Fixed,
+};
+
+struct FLiberaDrawPlacement
+{
+    // One stack position in Unreal units (1 mm).
+    static constexpr float Epsilon = 0.1f;
+
+    // A Framebuffer entry with draw-order data (target.order): bounds centred on the anchor, sort offset.
+    bool bSorted = false;
+    // target.order (dense rank in scope x target x group), target.group and that group's Global Order.
+    int32 Order = 0;
+    int32 Group = 0;
+    int32 Priority = 0;
+    ELiberaBoundsMode BoundsMode = ELiberaBoundsMode::Legacy;
+    // Metres in the scope owner's effect space.
+    double Padding = 0;
+    FVector Center = FVector::ZeroVector;
+    FVector Extent = FVector::ZeroVector;
+
+    float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
+    int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }
+    // Whether the scene bounds differ from the measured ones.
+    bool ChangesBounds() const { return bSorted || BoundsMode != ELiberaBoundsMode::Legacy; }
+    // The scene bounds of a draw of owner (a ULiberaSpawnableComponent) whose geometry measured `measured` (host world).
+    FBoxSphereBounds Resolve(const UObject* owner, const FBoxSphereBounds& measured) const;
+    // The true box before anchoring: measured (Legacy), measured + padding (Auto) or the authored box + padding (Fixed).
+    FBox TrueBox(const UObject* owner, const FBox& measured) const;
+};
+
+namespace LiberaDrawPlacement
+{
+// The Global Order of each Sort Group of a scope ("sortGroups" of its render configuration); empty when absent.
+TArray<int32> ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration);
+// A renderer entry's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy). Malformed
+// bounds fail with error.
+bool Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups, FLiberaDrawPlacement& placement,
+    FString& error);
+// The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.
+bool OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld);
+// The smallest box centred on anchor that contains box.
+FBoxSphereBounds Anchored(const FVector& anchor, const FBox& box);
+}

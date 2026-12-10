@@ -7,6 +7,7 @@ class UTexture;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
 struct FLiberaProceduralMaterialBinding;
+struct FLiberaDrawPlacement;
 class UMaterialInstanceDynamic;
 namespace LiberaProcedural
 {
@@ -26,7 +27,7 @@ public:
     int32 DrawCount() const;
     // A Model Renderer drawing a Procedural Model: one procedural mesh per instance, at these host-world transforms.
     bool PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
-        TConstArrayView<FLinearColor> colors, bool visible, FString& error);
+        TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement = nullptr);
     UTexture* GetResourceTexture(const FString& resourceId) const;
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const;

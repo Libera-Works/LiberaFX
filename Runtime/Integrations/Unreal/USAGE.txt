@@ -254,6 +254,16 @@ Effect package playback
   A Direct Draw (one sprite, model or ribbon card) is compiled to a one-particle
   CPU particle; it has no lifetime of its own, ends with its scope and never
   keeps the effect from ending.
+  Draw order and bounds (docs/site/draw-order.md): every Framebuffer renderer
+  primitive (CPU, Direct and GPU sprites, models, metaballs, Ribbon Draws)
+  takes its Sort Group's Global Order as TranslucencySortPriority and
+  -target.order x 0.1 cm as TranslucencySortDistanceOffset; Unreal sorts by
+  the bounds origin, so its scene bounds are the smallest box centred on the
+  effect owner's root component that holds its real box (Auto: measured +
+  padding; Fixed: the authored box in the owner's effect space + padding).
+  GetDrawSnapshots and the primitives' WorldBounds stay the measured box;
+  GetNativePrimitiveSortInfo reports what the scene got. GPU Ribbon Draws
+  draw after translucency and are not ordered.
   CPU Sprite Render Graphs use EffectCameraOverride, else the first player
   camera, else (editor worlds) the active level viewport. The native descriptor
   implementation is verified against the public Scene APIs in UE 5.7.4;

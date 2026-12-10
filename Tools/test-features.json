@@ -2166,13 +2166,17 @@
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
         "Runtime/Integrations/Godot/Tests/draw_order_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawOrderTests.cpp"
       ],
       "dependsOn": ["render-targets"],
       "tests": {
         "dotnet": ["--draw-order"],
         "godot": ["draw_order_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"],
+        "unreal": ["Libera.Runtime.DrawOrder"]
       },
       "smoke": {
         "dotnet": ["--draw-order"]
@@ -2197,7 +2201,8 @@
       "tests": {
         "dotnet": ["--bounds"],
         "godot": ["bounds_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"],
+        "unreal": ["Libera.Runtime.DrawOrder"]
       },
       "smoke": {
         "dotnet": ["--bounds"]

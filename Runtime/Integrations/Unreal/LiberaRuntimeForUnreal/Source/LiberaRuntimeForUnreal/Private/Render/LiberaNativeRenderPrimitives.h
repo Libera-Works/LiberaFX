@@ -8,6 +8,7 @@
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LbProceduralPixel.h"
+#include "LiberaDrawPlacement.h"
 #include <atomic>
 #include <memory>
 
@@ -17,6 +18,13 @@ class UMaterialInterface;
 class FLiberaProceduralGeometry;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
+
+struct FLiberaNativePrimitiveSortInfo;
+
+// Draw order and bounds of a primitive (#130, #133): set Placement before Create (the proxy takes the sort keys);
+// every bounds update then gives the scene Placement.Resolve(owner, measured bounds). WorldBounds stays the measured
+// (true) box, which framing reads. GetSortInfo reads back what the scene got (tests).
+using FLiberaPrimitiveSortInfo = FLiberaNativePrimitiveSortInfo;
 
 class FLiberaNativeInstancedMeshPrimitive final
 {
@@ -54,6 +62,10 @@ public:
     int32 GetCustomDataFloats() const;
     FSceneInterface* GetScene() const;
     FPrimitiveSceneDesc* GetSceneDesc() const;
+    // Re-resolves the scene bounds against the owner's current position (draws whose geometry the CPU does not
+    // measure: GPU-written instances); updates the scene only when they changed.
+    void RefreshBounds();
+    bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
     void SetVisible(bool visible);
     void Remove();
     ~FLiberaNativeInstancedMeshPrimitive();
@@ -63,6 +75,7 @@ public:
     int32 LiveInstanceCount = 0;
     uint64 SubmittedBytes = 0;
     FBoxSphereBounds WorldBounds;
+    FLiberaDrawPlacement Placement;
 
 private:
     struct FImpl;
@@ -79,10 +92,12 @@ public:
     void SetVisible(bool visible);
     void Remove();
     bool HasSceneProxy() const;
+    bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
     ~FLiberaNativeMeshPrimitive();
 
     FTransform WorldTransform = FTransform::Identity;
     FBoxSphereBounds WorldBounds;
+    FLiberaDrawPlacement Placement;
     uint64 SubmittedBytes = 0;
     FGuid DrawId;
     FGuid ContainerId;
@@ -120,10 +135,14 @@ public:
     void SetTransform(const FTransform& worldTransform);
     void SetVisible(bool visible);
     void Remove();
+    // As FLiberaNativeInstancedMeshPrimitive::RefreshBounds (GPU metaball surfaces).
+    void RefreshBounds();
+    bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
     ~FLiberaNativeRibbonPrimitive();
 
     FTransform WorldTransform = FTransform::Identity;
     FBoxSphereBounds WorldBounds;
+    FLiberaDrawPlacement Placement;
     uint64 SubmittedBytes = 0;
 
 private:

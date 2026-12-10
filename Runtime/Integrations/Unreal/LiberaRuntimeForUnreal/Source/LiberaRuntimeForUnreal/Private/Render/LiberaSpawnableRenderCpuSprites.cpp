@@ -464,6 +464,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     {
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        created->Placement = system.Placement;
         if (!created->CreateWithMatrices(Owner, system.Mesh.Get(), MakeArrayView(overrides), batch.Matrices, batch.Colors,
                 rootTransform, {}, channels, SpriteExtraStride))
             return Fail(TEXT("Could not create the CPU Sprite primitive."));

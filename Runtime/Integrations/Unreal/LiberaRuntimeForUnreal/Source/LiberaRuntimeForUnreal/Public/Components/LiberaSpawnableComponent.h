@@ -181,6 +181,21 @@ struct FLiberaNativeDrawInfo
     bool bHasSceneProxy = false;
 };
 
+/** One native scene primitive's draw order and bounds as the scene got them (#130, #133; inspection and tests). */
+struct FLiberaNativePrimitiveSortInfo
+{
+    /** cpuSprite, cpuModel, cpuMetaball, directDraw, ribbon, gpuSprite, gpuModel, gpuMetaball or proceduralModel. */
+    FString Kind;
+    FGuid RendererId;
+    /** The bounds the scene sorts and culls with (centred on the anchor for a sorted Framebuffer draw). */
+    FBoxSphereBounds SceneBounds;
+    /** The bounds of the drawn geometry as measured (GPU draws: the whole world). */
+    FBoxSphereBounds MeasuredBounds;
+    int32 SortPriority = 0;
+    float SortDistanceOffset = 0;
+    bool bHasProxy = false;
+};
+
 UCLASS(HideDropdown, ClassGroup = (Effects), meta = (DisplayName = "Libera Spawnable (Internal)"))
 class LIBERARUNTIMEFORUNREAL_API ULiberaSpawnableComponent : public UActorComponent
 {
@@ -458,6 +473,7 @@ public:
     void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+    void GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
 
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetGpuInstanceCount() const;

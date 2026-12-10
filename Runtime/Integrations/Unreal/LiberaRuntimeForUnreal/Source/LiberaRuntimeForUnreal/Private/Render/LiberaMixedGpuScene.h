@@ -32,6 +32,11 @@ inline bool Validate(const TSharedPtr<FJsonObject>& scene, FString& error)
         {
             continue;
         }
+        // #130 Sort Groups and #112 render target slots: read with the renderer entries (ReadDraws).
+        if (field.Key == TEXT("sortGroups") || field.Key == TEXT("renderTargetSlots"))
+        {
+            continue;
+        }
         const auto gpuBinding = field.Key == TEXT("gpuDrawTransforms") ||
             field.Key == TEXT("gpuEmitterTransforms") || field.Key == TEXT("gpuEmitterPositions") ||
             field.Key == TEXT("gpuBurstTriggers") || field.Key == TEXT("gpuSpawnRates");

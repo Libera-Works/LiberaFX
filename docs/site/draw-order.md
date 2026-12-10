@@ -134,6 +134,8 @@ Limits in this version:
   where they overlap.
 - Global Order 0 leaves a material's own priority as it is.
 - Opaque draws ignore the order.
+- In Unreal, a Ribbon Draw of GPU particles is drawn after the scene's
+  translucent draws and ignores the order.
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
@@ -159,8 +161,7 @@ instance; the same point the draw order sorts at), not the Draw Matrix's: a
 renderer whose Draw Matrix moves it far from the owner needs a larger box, or
 Auto. A negative padding, a half size of 0 or less, or Auto on a GPU renderer
 fails to compile and names the renderer. The package gives each renderer its
-`bounds` next to its `target`. An engine that does not apply bounds yet
-([Engine differences](engine-differences.md)) computes them on its own.
+`bounds` next to its `target`.
 
 ## Next steps
 

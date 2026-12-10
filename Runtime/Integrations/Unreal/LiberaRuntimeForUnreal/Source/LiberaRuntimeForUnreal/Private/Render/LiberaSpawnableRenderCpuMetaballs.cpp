@@ -284,6 +284,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     if (!batch.MetaballPrimitive)
     {
         batch.MetaballPrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+        batch.MetaballPrimitive->Placement = system.Placement;
         if (!batch.MetaballPrimitive->Create(Owner, batch.MetaballMaterial.Get(), FTransform::Identity))
             return Fail(TEXT("Could not create CPU metaball primitive."));
     }

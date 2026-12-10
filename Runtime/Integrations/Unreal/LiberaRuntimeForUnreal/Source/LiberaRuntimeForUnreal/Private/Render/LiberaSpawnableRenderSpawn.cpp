@@ -238,6 +238,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             materialInstances[binding.Slot]->SetTextureParameterValueByInfo(binding.Parameter, texture);
         }
         auto primitive = MakeUnique<FLiberaNativeMeshPrimitive>();
+        primitive->Placement = draw.Placement;
         if (!primitive->Create(Owner, draw.Mesh.Get(), MakeArrayView(materialOverrides),
             FTransform::Identity,
             0,
@@ -426,6 +427,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateOpaqueDrawBatches(FInstance* inst
                 materials.Add(material.Get());
             }
             instance->Draws[drawIndex] = MakeUnique<FLiberaNativeMeshPrimitive>();
+            instance->Draws[drawIndex]->Placement = draw.Placement;
             if (!instance->Draws[drawIndex]->Create(Owner, draw.Mesh.Get(),
                 MakeArrayView(materials), instance->DrawLocalTransforms[drawIndex] * rootTransform,
                 0,

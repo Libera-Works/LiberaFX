@@ -5,6 +5,7 @@
 #include "RenderCommandFence.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/host/LbRibbonAdapter.h"
+#include "LiberaDrawPlacement.h"
 
 class AActor;
 class UTexture;
@@ -13,6 +14,7 @@ class UMaterialInstanceDynamic;
 class ULiberaSpawnableComponent;
 class FLiberaNativeRibbonPrimitive;
 class FJsonObject;
+struct FLiberaNativePrimitiveSortInfo;
 
 using FLiberaRibbonHistoryScope = liberafx::ribbon_adapter::HistoryScope;
 using FLiberaRibbonRead = TFunction<LiberaResult(const uint8*, double*, uint8&)>;
@@ -46,6 +48,8 @@ struct FLiberaRibbonDefinition
     TArray<TPair<FName, FString>> hostTextures;
     TArray<FLiberaRibbonMaterialInput> materialInputs;
     FGuid nodeId;
+    // #130 / #133: the Ribbon Draw's draw order and bounds (read by the render state).
+    FLiberaDrawPlacement placement;
 };
 
 // All calls and destruction must be on the game thread. Resolve texture and
@@ -76,6 +80,8 @@ public:
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
+    // #130 / #133: the sort keys and bounds its primitive got (tests).
+    bool GetSortInfo(FLiberaNativePrimitiveSortInfo& info) const;
 private:
     struct FGeometryUploadBuffer
     {

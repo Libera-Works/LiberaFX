@@ -333,7 +333,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto error = FString{};
         if (!instance.Procedural ||
             !instance.Procedural->PresentModel(system.Id.ToString(EGuidFormats::DigitsWithHyphens).ToLower(),
-                batch.Transforms, batch.Colors, visible, error))
+                batch.Transforms, batch.Colors, visible, error, &system.Placement))
             return Fail(error.IsEmpty() ? FString(TEXT("A procedural model renderer has no procedural scope.")) : error);
         return true;
     }
@@ -347,6 +347,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        created->Placement = system.Placement;
         if (!created->CreateWithInstances(Owner, system.Mesh.Get(), MakeArrayView(materials),
                 batch.Transforms, batch.Colors, rootTransform))
             return Fail(TEXT("Could not create the CPU model primitive."));

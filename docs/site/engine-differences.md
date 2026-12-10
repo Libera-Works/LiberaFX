@@ -24,8 +24,8 @@ checked in all three engines.
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✗ | ✗ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | ✗ | ✗ | ✗ |
-| [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✗ | ✓ | ✓ |
-| [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✗ | ✓ | ✓ |
+| [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
+| [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -75,17 +75,15 @@ checked in all three engines.
   Render Texture target (its particles still simulate), and the log says once
   per package that the slot is not supported yet. Framebuffer renderers draw
   as usual everywhere.
-* **Draw order, Unreal:** not applied yet. It sorts an effect's translucent
-  draws by its own rules (distance and material priority). Godot maps Global
-  Order to the materials' `render_priority`, Unity to the render queue
-  (3000 + Global Order); a non-zero Global Order draws with a copy of the
-  material, so a shared Engine Material is not changed. Unity sorts by the
-  centre of a draw's bounds, so a sorted draw's bounds are a box around the
-  owner (shifted 1 mm per stack place toward each camera) that contains the
-  renderer's bounds: culling stays correct but is looser when particles move
-  far from the owner.
-* **Bounds, Unreal and Godot:** the renderer card's Bounds settings are not
-  read yet; they compute bounds on their own.
+* **Draw order:** Global Order becomes Unreal's translucency sort priority,
+  Godot's materials' `render_priority` and Unity's render queue (3000 + Global
+  Order); in Godot and Unity a non-zero Global Order draws with a copy of the
+  material, so a shared Engine Material is not changed. Unreal and Unity sort
+  by the centre of a draw's bounds, so a sorted draw's bounds are a box around
+  the owner that contains the renderer's bounds (Unity shifts it 1 mm per
+  stack place toward each camera): culling stays correct but is looser when
+  particles move far from the owner. In Unreal a Ribbon Draw of GPU particles
+  draws after the scene's translucency, outside the order.
 
 ## Same feature, different call
 

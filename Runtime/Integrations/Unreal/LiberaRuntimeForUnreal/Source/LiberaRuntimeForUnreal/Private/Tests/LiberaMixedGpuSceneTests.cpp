@@ -48,6 +48,13 @@ bool FLiberaMixedGpuSceneTest::RunTest(const FString&)
         TestFalse(TEXT("CPU or unknown metadata never creates a second consumer"),
             LiberaMixedGpuScene::Validate(scene, error));
     }
+    for (const auto* field : {TEXT("sortGroups"), TEXT("renderTargetSlots")})
+    {
+        auto scene = makeScene();
+        scene->SetArrayField(field, {});
+        TestTrue(TEXT("Sort Groups (#130) and render target slots (#112) cross the scene boundary"),
+            LiberaMixedGpuScene::Validate(scene, error));
+    }
     auto scene = makeScene();
     auto position = MakeShared<FJsonObject>();
     position->SetStringField(TEXT("nodeId"), TEXT("00000001-0000-0000-0000-000000000001"));

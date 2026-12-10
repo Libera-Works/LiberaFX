@@ -15,6 +15,7 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaDrawPlacement.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
@@ -371,6 +372,8 @@ struct FDraw
     // scratch across every instance rather than building a map in each tick.
     TMap<FString, FVector4> Values;
     TArray<TPair<int32, FName>> TintTargets;
+    // #130 / #133: the entry's draw order and bounds.
+    FLiberaDrawPlacement Placement;
 };
 
 struct FCpuParticleDraw
@@ -397,6 +400,8 @@ struct FCpuParticleDraw
     FName TargetSlot;
     // #129: the renderer's slot blend override (ELiberaRenderTargetBlend), -1 for the slot's blend.
     int8 TargetBlend = -1;
+    // #130 / #133: the renderer's draw order and bounds.
+    FLiberaDrawPlacement Placement;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
     // A CPU Model Renderer draws ModelDraw's mesh and materials at each particle; its Render Graph
@@ -464,6 +469,8 @@ struct FDefinition
     TArray<FFluidProgram> FluidPrograms;
     TArray<FFluid3DProgram> Fluid3DPrograms;
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
+    // #130: the Global Order of each Sort Group of this scope ("sortGroups"; empty = one group, Global Order 0).
+    TArray<int32> SortGroups;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     TMap<FGuid, FGuid> GpuEmitterPositions;
@@ -482,6 +489,8 @@ struct FDefinition
         // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material, Procedural Material or none).
         bool bMetaball = false;
         FCpuParticleDraw Sprite;
+        // #130 / #133: the renderer binding's draw order and bounds.
+        FLiberaDrawPlacement Placement;
     };
     TArray<FGpuModel> GpuModels;
     uint64 GpuBytes = 0;
@@ -672,6 +681,8 @@ struct FLiberaSpawnableRenderState::FImpl
     // models, ribbons, metaballs, Engine Material sprites; logged once), the world's handle for a slot, and the
     // per-frame submissions of CPU and GPU sprites.
     bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend = nullptr);
+    // #130 / #133: a renderer entry's target.order / target.group and bounds against the scope's Sort Groups.
+    bool ReadPlacement(const TSharedPtr<FJsonObject>& object, const FDefinition& definition, FLiberaDrawPlacement& placement);
     static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
     TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,

@@ -446,6 +446,7 @@ bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
     }
     renderer->materialInstance_.Reset(dynamic);
     renderer->primitive_ = MakeUnique<FLiberaNativeRibbonPrimitive>();
+    renderer->primitive_->Placement = definition.placement;
     if (!renderer->primitive_->Create(owner, dynamic, worldTransform))
     {
         error = TEXT("Could not register the Ribbon native scene primitive.");
@@ -482,6 +483,11 @@ void FLiberaRibbonRenderer::SetTexture(UTexture* texture, FName textureParameter
 uint64 FLiberaRibbonRenderer::GetSubmittedBytes() const
 {
     return primitive_.IsValid() ? primitive_->SubmittedBytes : 0;
+}
+
+bool FLiberaRibbonRenderer::GetSortInfo(FLiberaNativePrimitiveSortInfo& info) const
+{
+    return primitive_.IsValid() && primitive_->GetSortInfo(info);
 }
 
 bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform,

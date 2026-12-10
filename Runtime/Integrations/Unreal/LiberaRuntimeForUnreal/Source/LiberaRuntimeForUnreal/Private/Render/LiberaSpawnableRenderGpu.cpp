@@ -317,7 +317,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 // #112: the renderer's Target; only sprites with Procedural or default materials draw into a slot (R2).
                 auto targetSlot = FName{};
                 auto targetBlend = int8(-1);
-                if (!ReadRenderTarget(binding, targetSlot, &targetBlend)) return false;
+                auto placement = FLiberaDrawPlacement{};
+                if (!ReadRenderTarget(binding, targetSlot, &targetBlend) || !ReadPlacement(binding, definition, placement)) return false;
                 if (renderer == TEXT("builtin:metaball") && SkipRenderTarget(targetSlot, TEXT("A GPU Metaball Renderer"))) continue;
                 if (renderer == TEXT("builtin:model") && SkipRenderTarget(targetSlot, TEXT("A GPU Model Renderer"))) continue;
                 if (renderer == TEXT("builtin:metaball"))
@@ -348,6 +349,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                         return Fail(TEXT("Unsupported GPU metaball material: ") + material);
                     }
                     metaball.GpuIndex = definition.Gpu.Num();
+                    metaball.Placement = placement;
                     definition.GpuModels.Add(MoveTemp(metaball));
                     continue;
                 }
@@ -366,6 +368,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                     sprite.Sprite.TargetSlot = targetSlot;
                     sprite.Sprite.TargetBlend = targetBlend;
                     sprite.GpuIndex = definition.Gpu.Num();
+                    sprite.Placement = placement;
                     definition.GpuModels.Add(MoveTemp(sprite));
                     continue;
                 }
@@ -378,6 +381,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 if (!ReadDrawNode(*model, gpuModel.Draw, modelIds)) return false;
                 gpuModel.GpuIndex = definition.Gpu.Num();
                 gpuModel.FlowId = flowId;
+                gpuModel.Placement = placement;
                 definition.GpuModels.Add(MoveTemp(gpuModel));
             }
         }
@@ -770,9 +774,11 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(),
                 uint32(runtime->GetMetaballMaxVertices(model.FlowId)));
             auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+            primitive->Placement = model.Placement;
             if (!primitive->Create(Owner, material, FTransform::Identity, nullptr, {}, surface))
                 return Fail(TEXT("Could not register a GPU metaball primitive."));
-            // The surface's extent is known only on the GPU: bounds that never cull it.
+            // The surface's extent is known only on the GPU: bounds that never cull it, unless the renderer has a
+            // Fixed box (#133), which replaces them.
             primitive->SetLocalBounds(FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX));
             primitive->SetTransform(FTransform::Identity);
             instance.GpuModels.Emplace();
@@ -800,6 +806,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+            primitive->Placement = model.Placement;
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
                     runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::SystemChannels))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
@@ -814,6 +821,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : materials) overrides.Add(material.Get());
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        primitive->Placement = model.Placement;
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
                 runtime->GetParticleCapacity()))
             return Fail(TEXT("Could not register a GPU model primitive."));
@@ -860,6 +868,10 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     material->SetTextureParameterValue(TEXT("Texture"), texture);
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
             }
+            // #133: Fixed bounds follow the owner; the CPU never measures GPU geometry.
+            if (primitive) primitive->RefreshBounds();
+            if (model.bMetaball && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
+                instance->GpuMetaballs[index]->RefreshBounds();
             if (model.bMetaball)
             {
                 auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);

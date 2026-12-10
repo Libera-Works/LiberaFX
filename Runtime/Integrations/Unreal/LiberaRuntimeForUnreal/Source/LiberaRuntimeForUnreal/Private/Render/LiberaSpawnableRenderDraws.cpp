@@ -104,6 +104,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         return Fail(proceduralError);
     }
     definition.GpuBytes += LiberaProcedural::Bytes(definition.Procedural);
+    definition.SortGroups = LiberaDrawPlacement::ReadSortGroups(root);
     const TArray<TSharedPtr<FJsonValue>>* cpuParticles = nullptr;
     if (root->HasField(TEXT("cpuParticles")) &&
         !root->TryGetArrayField(TEXT("cpuParticles"), cpuParticles))
@@ -276,6 +277,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             {
                 return Fail(error.IsEmpty() ? TEXT("Duplicate Ribbon identity.") : error);
             }
+            if (!ReadPlacement(object, definition, plane.Definition.placement)) return false;
             const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
                 plane.Definition.assetPath == TEXT("builtin:procedural-material");
             if (isProceduralPlane)
@@ -320,7 +322,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             ++definition.DebugCount;
             continue;
         }
-        if (!ReadDrawNode(object, draw, ids)) return false;
+        if (!ReadDrawNode(object, draw, ids) || !ReadPlacement(object, definition, draw.Placement)) return false;
         definition.Draws.Add(MoveTemp(draw));
     }
     auto modelDraws = TArray<FDraw>{};
@@ -346,7 +348,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto particleKind = FString{};
             // #112: the renderer's Target. Sprites with Procedural or default materials draw into the slot;
             // the other renderers under a Render Texture target are skipped for now (R4).
-            if (!ReadRenderTarget(object, draw.TargetSlot, &draw.TargetBlend)) return false;
+            if (!ReadRenderTarget(object, draw.TargetSlot, &draw.TargetBlend) || !ReadPlacement(object, definition, draw.Placement))
+                return false;
             if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("metaball"))
             {
                 if (SkipRenderTarget(draw.TargetSlot, TEXT("A CPU Metaball Renderer"))) continue;

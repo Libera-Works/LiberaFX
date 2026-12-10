@@ -366,6 +366,12 @@ void ULiberaSpawnableComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& dr
     }
 }
 
+void ULiberaSpawnableComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
+{
+    primitives.Reset();
+    if (RenderState) RenderState->GetPrimitiveSortInfo(primitives);
+}
+
 int32 ULiberaSpawnableComponent::GetGpuInstanceCount() const
 {
     if (RenderState)

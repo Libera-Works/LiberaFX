@@ -342,7 +342,7 @@ void FLiberaProceduralScope::SetPresentation(const FTransform& transform, bool v
 }
 int32 FLiberaProceduralScope::DrawCount() const { return Impl->Draws.size(); }
 bool FLiberaProceduralScope::PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
-    TConstArrayView<FLinearColor> colors, bool visible, FString& error)
+    TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement)
 {
     const auto found = Impl->ModelUses.find(system);
     auto* owner = Impl->Owner.Get();
@@ -361,6 +361,7 @@ bool FLiberaProceduralScope::PresentModel(const FString& system, TConstArrayView
         auto draw = FImpl::FDraw{};
         draw.Material.Reset(UMaterialInstanceDynamic::Create(use.Master.Get(), owner));
         draw.Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+        if (placement) draw.Primitive->Placement = *placement;
         draw.Primitive->SetLocalBounds(model.Bounds);
         if (!draw.Material.IsValid() || !draw.Primitive->Create(*owner, draw.Material.Get(), FTransform::Identity, model.Geometry))
         {

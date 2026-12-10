@@ -47,6 +47,8 @@ public:
     void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+    // #130 / #133 (LiberaSpawnableRenderPlacement.cpp): every scene primitive's sort keys and bounds.
+    void GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
     int32 GpuCount() const;
     void ClearPreviewDebugDraw();
 

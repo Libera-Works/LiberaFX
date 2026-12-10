@@ -127,7 +127,7 @@ Implementation (#130, decided 2026-12-10):
   (`Gpu/LiberaFxGodotGpuDrawOrder.cpp`); a non-zero Global Order sets render_priority on own materials and copies of
   shared ones. The anchor of every scope, Spawnable instances included, is the effect owner (the nearest Node3D above
   the player): instances have no position of their own in the runtime yet. Test: `draw_order_smoke` (fixtures
-  `--draw-order-fixtures`), Forward+, Mobile and Compatibility. Unreal does not read them yet.
+  `--draw-order-fixtures`), Forward+, Mobile and Compatibility.
 - Unity (2026-12-11): `Render/LiberaFxDrawOrder.cs` reads `group` / `order` / `sortGroups` and `bounds` (absent = 0 /
   engine bounds). `LiberaFxRenderSubmission` (CPU sprite / model / metaball, Direct Draw, Ribbon) and the GPU runtime
   (sprite / model / metaball, GPU Ribbon Draws) give translucent Framebuffer draws world bounds centred on the effect
@@ -136,6 +136,13 @@ Implementation (#130, decided 2026-12-10):
   `Graphics.RenderMesh` in the built-in pipeline too (`Graphics.DrawMesh` takes no bounds). The anchor of every scope
   is the effect owner, as in Godot. Test: `LiberaDrawOrderVerification.Run` (fixtures `--draw-order-fixtures`), built-in
   and URP.
+- Unreal (2026-12-11): `Render/LiberaDrawPlacement.{h,cpp}` reads `group` / `order` / `sortGroups` and `bounds`
+  (absent `order` = unsorted, absent bounds = the measured box as before); every native primitive (CPU sprite /
+  model / metaball, Direct Draw, Ribbon Draw, procedural model, GPU sprite / model / metaball) takes
+  `TranslucencySortPriority` = Global Order and `TranslucencySortDistanceOffset` = −order × 0.1 cm at proxy
+  creation, and its scene bounds are the smallest box centred on the anchor (the effect owner's root component, for
+  Spawnable instances too) that holds its true box (#133). GPU Ribbon Draws (topology) draw in a pass after
+  translucency and are not ordered. Test: `Libera.Runtime.DrawOrder` (`-LiberaDrawOrderFixtures`).
 
 ## 4. Culling stays in the engine; Libera skips work for unseen draws (after RC)
 
