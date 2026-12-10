@@ -1,0 +1,55 @@
+{
+  "asset": "DistortionTrailFade",
+  "load": {
+    "problems": [],
+    "nodes": 44,
+    "connections": 52,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 2,
+      "renderTargetSlots": 1
+    }
+  },
+  "info": {
+    "packageBytes": 56883,
+    "packageSha256": "d218534f3cf9472ab8cb926c9974bc4fcf68c24ba5f5bbcfe78f659bee19f3dc"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
