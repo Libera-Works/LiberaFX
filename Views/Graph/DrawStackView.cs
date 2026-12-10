@@ -236,10 +236,12 @@ public sealed class DrawStackView : UserControl
         return card;
     }
 
-    /// <summary>The renderer card's label in its place, e.g. "GPU Sprite Renderer".</summary>
+    /// <summary>The renderer card's label in its place, e.g. "GPU Sprite Renderer"; a standalone node shows its node name.</summary>
     internal static string CardLabel(DrawOrderEntry entry)
     {
         var definition = GraphNodeDefinition.Find(entry.Renderer.Kind);
+        if (entry.Owner is null && definition is not null)
+            return string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : LocalizationService.Shared.Get(definition.DisplayNameKey);
         var card = definition?.Card(entry.Context) ?? definition?.RendererCards.Values.FirstOrDefault();
         return card is null ? definition?.Name ?? entry.Renderer.Kind.Value
             : string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : LocalizationService.Shared.Get(card.DisplayNameKey);
