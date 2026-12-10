@@ -1,16 +1,24 @@
 # Post Process cards (#112)
 
-Status: contract decided 2026-12-10 (before RC); implementation later.
+Status: contract decided 2026-12-10 (before RC), render targets revised the same day; implementation in phases (§5).
 
 Screen-wide effects driven by an effect's timing: shock-wave distortion, a hit flash, chromatic aberration,
 vignette, radial blur, a bloom kick. The contract fixes what the cards output and what the engines receive, so
 packages and engine glue do not change shape after RC.
 
-## 1. Two cards
+## 1. Building blocks
 
-The Distortion card is a Render Graph renderer card (node JSON `rendererCards`). The Screen is effect-wide, so it is
-an Effect Graph node, **Post Process Screen** (`PostProcessScreen`), at the top of the Effect Graph only (revised
-2026-12-10; a Direct Draw card would have needed a particle to carry it).
+Revised 2026-12-10 (before RC): the dedicated Distortion Renderer card is replaced by **render targets**. A renderer
+card does not know where it draws; a **Target** card above it does. Distortion becomes one render target plus one
+post-process material, and later screen effects reuse the same pieces.
+
+| Piece | Where | Role |
+| --- | --- | --- |
+| **Post Process Screen** (`PostProcessScreen`) | Effect Graph, top level | Effect-wide screen values (§1.1) |
+| **Target** card | Above renderer cards (CPU Particle, GPU Particle, Direct Draw) | Chooses the buffer its renderers draw into (§1.2) |
+| **Render target slot** | Project settings | A named screen buffer and what its channels mean (§1.3) |
+| **Material RGBA output** | Engine Material / Procedural Material | The values written into the target (§1.4) |
+| **Post-process material** | Project settings + Shader SDK | Reads slots and the Screen block, changes the scene colour (§1.5) |
 
 ### 1.1 Screen node (effect-wide, at most 16 per effect)
 
@@ -37,64 +45,74 @@ Every parameter is a delta from neutral, so "nothing" is all zeros and weights s
 - The radial blur centre defaults to the effect origin projected into the drawing view.
 - **Priority** (int, default 0) and **Mode** (Blend, Override): see §3.
 
-### 1.2 Distortion card (per particle / ribbon draw)
+### 1.2 Target cards
 
-Particles and ribbons draw into a screen **distortion buffer** instead of colour:
-
-- Format: two channels, 16-bit float (RG16F), screen size (the engine may use half size), cleared to 0 each view.
-- Value: the screen offset to sample from, in UV units (fraction of width, height), signed.
-- Each fragment adds `(normal.rg × 2 − 1) × strength × alpha`, where `normal` is the card material's distortion
-  texture (a tangent-space normal map; flat = no offset) and `strength` is in UV units. Blending is additive.
-- Composite: after translucency, before tone mapping and bloom, the scene colour is resampled at
-  `uv − offset × distortionScale` (clamped to the screen). `distortionScale` is the combined Screen parameter 15 + 1.
-- Depth: fragments behind the scene depth are discarded (the distortion sits in the world).
-
-#### Cards and payload (D1, 2026-12-10)
-
-The card is **Distortion Renderer**, added through + Add Renderer in three places: **CPU Distortion Renderer**
-(CPU Particle) and **Direct Distortion Renderer** (Direct Draw) are `CpuParticleDistortionRenderer`; **GPU
-Distortion Renderer** is `GpuParticleDistortionRenderer` (GPU step type `Distortion`). Ribbon distortion comes later.
-
-- Placement: the sprite Render Graph contract (position, right, up, size, color), so engines reuse their sprite quad
-  expansion. The colour's alpha multiplies the offset; RGB is unused.
-- Parameters: `strength` (UV units, 0–1, default 0.03), `ringRadius` (0–1 of the quad half size, default 0.65),
-  `ringWidth` (half width, (0, 1], default 0.25).
-- Shape: nothing on the Material pin draws the built-in shock-wave ring. An Engine Material (conventional path
-  `builtin:distortion`, which needs no engine asset) with a texture parameter named `Normal` gives the offset from
-  the tangent-space normal map instead: RG × 2 − 1 in the quad's right / up basis. A Procedural Material, an Engine
-  Material without `Normal`, or particle material links are compile errors.
-- Shader: Shader SDK module `Runtime/Shared/Shaders/Distortion` (material profile) generates
-  `LiberaDistortion.ush` / `.hlsl` / `.h` with `float2 LiberaDistortionOffset(quadUv, screenRight, screenUp,
-  normalRG, hasNormal, strength, alpha, ringRadius, ringWidth)`; quadUv has a top-left origin, screenRight /
-  screenUp are the quad axes projected to screen UV, normalRG is the stored texel (0..1).
-
-CPU Particle and Direct Draw (a Direct Draw lowers to a one-particle CPU Particle), one `cpuParticles` entry:
-
-```json
-{ "nodeId": "<particle or Direct Draw id>", "kind": "distortion", "target": "distortion",
-  "renderGraph": "<base64 Render Graph>", "drawMatrixRowNodeIds": ["<4 ids>"] | null,
-  "distortion": { "strength": 0.03, "ringRadius": 0.65, "ringWidth": 0.25,
-                  "normalTexture": { "name": "Normal", "slot": 0, "path": "...", "association": "...", "index": 0 } },
-  "materials": [ { "slot": 0, "path": "builtin:distortion" } ],
-  "textures": [ { "name": "Normal", "slot": 0, "path": "...", "association": "...", "index": 0 } ] }
+```
+CPU Particle / GPU Particle / Direct Draw
+ ├ Target: Framebuffer          (always present, cannot be removed; the default)
+ │   └ Sprite / Model / Metaball / Ribbon renderers
+ └ Target: Render Texture "Distortion"
+     └ Sprite / Model / Ribbon renderers (unchanged cards)
 ```
 
-GPU Particle, one `rendererBindings` entry:
+- Every renderer card sits under exactly one Target. Existing renderers sit under **Framebuffer**; prerelease
+  packages are rewritten to that shape (no old-format reader, version policy).
+- **Render Texture** targets pick a slot by name from the project's slot list (§1.3). A node may hold several Render
+  Texture targets, at most one per slot.
+- A renderer card is the same card under any Target: the Render Graph, the geometry and the material pin do not
+  change. Only the buffer and the blend come from the Target (its slot).
+- Card names and eligibility come from node JSON (`rendererCards`, plus a target-card definition), not editor code.
+  Menus offer only renderers that the chosen Target can take (#121).
 
-```json
-{ "flowId": "...", "renderer": "builtin:distortion", "material": "builtin:distortion" | "builtin:engine-material",
-  "sizeScale": 1, "renderGraph": { "base64": "...", "stride": 15, "outputs": [ position, right, up, size, color ] },
-  "target": "distortion",
-  "distortion": { "strength": 0.03, "ringRadius": 0.65, "ringWidth": 0.25, "normalTexture": { ... } },
-  "materials": [ ... ], "textures": [ ... ] }
-```
+### 1.3 Render target slots (project settings)
 
-`normalTexture`, `materials` and `textures` are present only with an Engine Material. A CPU entry has no
-`material` / `blendMode` / `drawScale`, so a runtime without distortion support fails to read it as a sprite, and
-every engine's GPU loader rejects an unknown renderer id: until an engine's glue lands, a package with a Distortion
-Renderer fails to load there instead of drawing coloured quads. Fixtures: `--distortion-fixture <dir>` writes
-`cpu-distortion.lfxp` (CPU particle, 10/s + 4 at start), `gpu-distortion.lfxp` (default GPU particle) and
-`direct-distortion.lfxp` (one 1 m quad at (1, 2, 3), alpha 1), all with the built-in ring.
+The runtime, not an effect, owns the textures. An effect never allocates a screen buffer, so the first play of an
+effect does not stall on texture creation, and the game picks formats freely (RG8, RG16F, half size, none at all).
+
+A slot definition (project data, shipped with the engine plugin like the engine definitions of #97):
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Unique, shown in the Target menu (for example `Distortion`) |
+| `channels` | R, G, B, A: label and value range (signed or 0..1); documentation for material authors |
+| `blend` | Add, Max, Alpha (Alpha is draw-order dependent; Add and Max are not) |
+| `clear` | Value at the start of each view (RGBA) |
+| `depthTest` | Fragments behind the scene depth are discarded (the target sits in the world) |
+| `consumer` | The post-process material that reads it (§1.5), or none |
+
+- At most 8 slots per project. The default project defines one: **Distortion** = RG signed UV offset (fraction of
+  width, height), Add, clear 0, depth test on, consumer `builtin:distortion-composite`.
+- **Runtime binding.** At initialization the game (or the engine glue's defaults) registers an engine texture per
+  slot name, per view when it renders several views. Format and size are the game's choice; a material's RGBA is
+  narrowed by the texture format.
+- **Unbound slot = skipped.** When a slot has no texture, every renderer under a Target with that slot and the
+  slot's consumer are skipped for that view. This is not an error; the debugger lists unbound slots that effects use.
+- **Editor preview** allocates preview textures from the slot list at full size, RGBA16F.
+
+### 1.4 Material RGBA output
+
+A renderer writes its material's RGBA output, whatever the Target. Nothing on the renderer card sets a strength:
+the value is the material's.
+
+- **Engine Material**: whatever the material outputs (free).
+- **Procedural Material**: each of R, G, B and A picks its source: an operation's value channel, or a constant.
+  The default mapping is the colour (Framebuffer behaviour). Values may be signed; Framebuffer clamps as today.
+- **Built-in distortion material** `builtin:distortion-ring`: a Procedural Material preset that writes the
+  shock-wave ring (outward from the quad centre, smooth bump at Radius with Width) into RG, scaled by Strength and
+  the particle alpha. Radius, Width and Strength are material parameters, so they can be driven through the
+  Material pin inputs like any material (#122). A normal-map distortion is a Procedural Material that samples a
+  texture and maps RG × 2 − 1.
+
+### 1.5 Post-process materials
+
+A post-process material reads one or more slots and the merged Screen block (§2) and changes the scene colour once
+per view. It is a Shader SDK module, so all three engines run the same code.
+
+- `builtin:distortion-composite` (the existing PostProcess module): after translucency, before tone mapping and
+  bloom, the scene colour is resampled at `uv − offset × distortionScale` (clamped to the screen);
+  `distortionScale` is Screen parameter 15 + 1.
+- A new screen effect = a new slot + a new post-process material. Renderer cards, Target cards, the package format
+  and the Screen ABI do not change.
 
 ## 2. Engine ABI
 
@@ -119,16 +137,24 @@ libera_post_process_merge(const LiberaPostProcessEntry* entries, uint32_t count,
 - `out` = the 16 parameters of §1.1 after merging (neutral when `activeCount` is 0, so the engine can skip the pass).
 - The block layout is version 1 of the post-process contract; new parameters go after index 15 in a larger block
   with the same first 16 floats.
-- Distortion draws are ordinary renderer draws with a target of `distortion` instead of colour; the engine owns the
-  buffer and the composite.
+### 2.1 Render targets in packages and engines
 
-| Engine | Screen block | Distortion buffer and composite |
+- Every renderer entry in a package carries `target`: `{ "kind": "framebuffer" }` or
+  `{ "kind": "renderTexture", "slot": "<name>" }`. The package lists the slot names it uses; the engine resolves them
+  against the project's slot list when it loads the package (an unknown name is a load error; an unbound one is
+  skipped at draw time, §1.3).
+- The engine glue registers textures by slot name and owns the per-view draw: renderers under a Render Texture
+  target draw into the bound texture with the slot's blend and depth test, then the slot's consumer runs.
+
+| Engine | Screen block | Render targets and post-process materials |
 | --- | --- | --- |
-| Unreal | SceneViewExtension (post-process settings blended per view) | SceneViewExtension pass after translucency |
-| Unity | URP Renderer Feature / HDRP Custom Pass (volume weights) | the same feature, RG16F render texture |
-| Godot | CompositorEffect | CompositorEffect, RG16F image |
+| Unreal | SceneViewExtension (post-process settings blended per view) | SceneViewExtension passes after translucency; textures registered per view |
+| Unity | URP Renderer Feature / HDRP Custom Pass (volume weights) | the same feature; RenderTextures registered by the game |
+| Godot | CompositorEffect | CompositorEffect; RD textures registered by the game |
 
-All three apply the same shader module (Shader SDK `.lsl`) for the composite, so the result matches.
+All three apply the same shader modules (Shader SDK `.lsl`) for post-process materials, so the result matches.
+How a renderer reaches a non-framebuffer texture differs per engine and per draw path (Unreal Procedural Materials
+are generated material assets, for example); that is the engine glue's work, phase by phase (§5).
 
 ## 3. Several effects at once
 
@@ -142,19 +168,25 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 3. Each result is clamped to its range (exposure ±8 EV, saturation and contrast −1…4, tint −1…4, vignette and blur
    0–1, aberration 0–0.05, flash 0–64, bloom −1…16, distortion scale −1…4).
 
+Render targets need no merge step: every effect that uses a slot draws into the same per-view texture, combined
+by the slot's blend (Add and Max are order independent; Alpha follows draw order). The consumer runs once per view.
+
 ## 4. Decisions (RC gate)
 
-- [x] Card kinds and outputs: Screen (16 delta parameters, weight, falloffs, priority, mode) and Distortion
-  (RG16F UV offsets, additive, normal-map texture through the material).
-- [x] Engine ABI: one merged 16-float block per view per frame; distortion as a renderer target.
+- [x] Screen node: 16 delta parameters, weight, falloffs, priority, mode.
+- [x] Engine ABI for the Screen: one merged 16-float block per view per frame.
   (Revised 2026-12-10: the view is the engine camera matrix, not a view name.)
 - [x] Combining several effects: priority + Override / Blend, sum or max per parameter, clamped.
+- [x] Render targets (revised 2026-12-10): Target cards above unchanged renderer cards; named slots in project
+  settings (name, channels, blend, clear, depth test, consumer, at most 8); textures owned and registered by the
+  runtime, unbound = skipped; material RGBA is the written value; post-process materials consume slots.
+- [x] Distortion = slot `Distortion` (RG signed, Add) + `builtin:distortion-ring` + `builtin:distortion-composite`.
 
 ## 5. Later (implementation)
 
 - [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
-- [x] Distortion card (CPU / GPU / Direct), compiler payloads, Shader SDK module `Distortion`, editor, fixtures
-  and `--distortion-renderer` (D1, 2026-12-10). The composite already reads the buffer (module PostProcess).
+- [x] ~~Distortion Renderer card~~ (D1, 2026-12-10; replaced by render targets before release). Its Shader SDK
+  module `Distortion` becomes the body of `builtin:distortion-ring`.
 - [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
   `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
   `Libera.Runtime.PostProcess` (2026-12-10).
@@ -167,7 +199,11 @@ Merging is in the runtime core (one function), deterministic, independent of dra
 - [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
   (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
-- [ ] Distortion engine glue: the per-view RG16F buffer and the quad pass in each engine (seams: Unreal `FindDistortion`, Godot
-  `ensurePipeline`, Unity `TryGetDistortion`), shock-wave sample.
+- [ ] R1 core: slot list in project settings, Target cards, `target` in packages, Procedural Material RGBA output
+  mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures.
+- [ ] R2 Unreal: slot registration API, Render Texture draws for sprites (CPU / GPU / Direct), the consumer pass.
+- [ ] R3 Godot and Unity: the same.
+- [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
+  Render Texture targets in each engine.
 - [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
   Forward+, Unity `LiberaPostProcessVerification.Run`).
