@@ -138,7 +138,11 @@ namespace LiberaFx.Unity.Editor
                 binding.FindPropertyRelative("assetIdentity").stringValue = "builtin:unlit-color";
                 binding.FindPropertyRelative("material").objectReferenceValue = material;
                 binding.FindPropertyRelative("tintPropertyName").stringValue = "_Color";
-                binding.FindPropertyRelative("parameterMappings").arraySize = 0;
+                // The phase colour drives the Engine Material's Color input on the model card's Material pin.
+                var mappings = binding.FindPropertyRelative("parameterMappings");
+                mappings.arraySize = 1;
+                mappings.GetArrayElementAtIndex(0).FindPropertyRelative("authoredName").stringValue = "Color";
+                mappings.GetArrayElementAtIndex(0).FindPropertyRelative("unityPropertyName").stringValue = "_Color";
                 serialized.ApplyModifiedPropertiesWithoutUndo();
 
                 var camera = cameraObject.AddComponent<Camera>();
@@ -158,7 +162,7 @@ namespace LiberaFx.Unity.Editor
                 owner.SetActive(true);
                 Check(component.Play());
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("elapsed", flags);
+                var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
                 var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
                 elapsed.SetValue(component, -(double)Time.deltaTime);
                 update.Invoke(component, null);

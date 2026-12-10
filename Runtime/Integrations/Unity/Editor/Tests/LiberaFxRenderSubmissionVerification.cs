@@ -535,13 +535,22 @@ namespace LiberaFx.Unity.Editor
                 {
                     var serialized = new SerializedObject(bindings);
                     var assets = serialized.FindProperty("renderAssets");
-                    assets.arraySize = 1;
+                    assets.arraySize = 2;
                     var ribbonAsset = assets.GetArrayElementAtIndex(0);
                     ribbonAsset.FindPropertyRelative("assetIdentity").stringValue = "/Game/FX/T_Ribbon";
                     ribbonAsset.FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
                     var materials = ribbonAsset.FindPropertyRelative("defaultMaterials");
                     materials.arraySize = 1;
                     materials.GetArrayElementAtIndex(0).objectReferenceValue = material;
+                    // The fixture's child template keeps the base package's Direct Draw cube; every template is
+                    // preflighted at Play, so its model needs a binding too (it is never spawned here).
+                    var cube = assets.GetArrayElementAtIndex(1);
+                    cube.FindPropertyRelative("assetIdentity").stringValue = "/Engine/BasicShapes/Cube.Cube";
+                    cube.FindPropertyRelative("texture").objectReferenceValue = null;
+                    cube.FindPropertyRelative("mesh").objectReferenceValue = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+                    var cubeMaterials = cube.FindPropertyRelative("defaultMaterials");
+                    cubeMaterials.arraySize = 1;
+                    cubeMaterials.GetArrayElementAtIndex(0).objectReferenceValue = material;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
                 asset.SetPackageBytes(bytes);
@@ -551,9 +560,13 @@ namespace LiberaFx.Unity.Editor
                 Require(player.Play() == NativeResult.Ok, "Package startup failed: " + player.LastError);
                 Require(player.AdvancePreview(0.05) == NativeResult.Ok, "Package advance failed: " + player.LastError);
                 var statistics = player.RenderStatistics;
-                Require(statistics.activeSubmissions == 1 && statistics.geometryUploads > 0 &&
+                // A ribbon uploads its strip; CPU sprites draw the built-in unit quad by procedural instancing
+                // (sprite-materials.md), so they upload no geometry.
+                Require(statistics.activeSubmissions == 1 && (!ribbon || statistics.geometryUploads > 0) &&
                     owner.transform.childCount == 0 && !owner.GetComponent<MeshRenderer>(),
-                    "Expected reusable geometry and one object-free submission.");
+                    "Expected one object-free submission" + (ribbon ? " with uploaded ribbon geometry" : "") +
+                    ": submissions=" + statistics.activeSubmissions + ", uploads=" + statistics.geometryUploads +
+                    ", children=" + owner.transform.childCount + ".");
                 if (!ribbon)
                 {
                     Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
@@ -561,8 +574,8 @@ namespace LiberaFx.Unity.Editor
                     var config = JsonUtility.FromJson<LiberaFxRenderPayload>(
                         System.Text.Encoding.UTF8.GetString(payload));
                     var id = new NativeSignal(config.cpuParticles[0].nodeId).Id;
-                    Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3 &&
-                        statistics.uploadedVertices >= 12, "Expected three actual native snapshots and twelve uploaded vertices.");
+                    Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3,
+                        "Expected three actual native snapshots: " + count + ".");
                     for (var index = 0u; index < count; index++)
                     {
                         Require(player.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok &&
@@ -600,42 +613,46 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // A CPU sprite emitter of a compiler package (LIBERAFX_UNITY_CPU_FIXTURE) renders through one direct
+        // submission and no GameObjects, releases it on Stop and acquires exactly one again on restart.
         [MenuItem("LiberaFx/Verify CPU particle renderer lifecycle")]
         public static void RunCpuParticleLifecycle()
         {
-            GameObject owner = null;
-            LiberaFxCpuParticleRenderInstance renderer = null;
+            var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_CPU_FIXTURE");
+            Require(!string.IsNullOrEmpty(path) && System.IO.File.Exists(path),
+                "Set LIBERAFX_UNITY_CPU_FIXTURE to the compiler-produced cpu-particles.lfxp.");
+            var owner = new GameObject("LIBERA FX object-free CPU particle verification");
+            owner.SetActive(false);
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var player = owner.AddComponent<LiberaFxSpawnableComponent>();
             try
             {
-                owner = new GameObject("LIBERA FX object-free CPU particle verification");
-                var nodeId = Guid.NewGuid().ToString("D");
-                var definition = new LiberaFxPreparedCpuParticleRenderer
+                asset.SetPackageBytes(System.IO.File.ReadAllBytes(path));
+                Require(player.ConfigureForSession(asset, bindings, true) == NativeResult.Ok,
+                    "Could not configure the CPU package.");
+                owner.SetActive(true);
+                for (var round = 0; round < 2; ++round)
                 {
-                    nodeId = nodeId,
-                    nodeIdBytes = new NativeSignal(nodeId).Id,
-                    spriteMaterial = new LiberaFxPreparedSpriteMaterial(),
-                    drawScale = 1
-                };
-                var statistics = new LiberaFxRenderStatisticsCounter();
-                renderer = LiberaFxCpuParticleRenderInstance.Create(
-                    owner.transform, definition, statistics);
-                Require(statistics.value.activeSubmissions == 1 &&
-                    owner.GetComponentsInChildren<MeshRenderer>().Length == 0 &&
-                    owner.GetComponentsInChildren<MeshFilter>().Length == 0 &&
-                    owner.transform.childCount == 0,
-                    "CPU emitter setup created renderer components or a child GameObject.");
-                renderer.Dispose();
-                renderer = null;
-                Require(statistics.value.activeSubmissions == 0,
-                    "CPU emitter cleanup left a direct submission registered.");
-                Debug.Log("PASS: CPU particle emitter resources use one direct submission and no particle/render GameObjects.");
+                    Require(player.Play() == NativeResult.Ok && player.AdvancePreview(0.05) == NativeResult.Ok,
+                        "CPU package playback failed: " + player.LastError);
+                    Require(player.RenderStatistics.activeSubmissions == 1 &&
+                        owner.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
+                        owner.GetComponentsInChildren<MeshFilter>(true).Length == 0 &&
+                        owner.transform.childCount == 0,
+                        "CPU emitter setup created renderer components, a child GameObject or extra submissions: " +
+                        player.RenderStatistics.activeSubmissions);
+                    Require(player.Stop() == NativeResult.Ok && player.RenderStatistics.activeSubmissions == 0,
+                        "CPU emitter cleanup left a direct submission registered.");
+                }
+                Debug.Log("PASS: CPU particle emitter resources use one direct submission and no particle/render GameObjects, across Stop and restart.");
             }
             finally
             {
-                renderer?.Dispose();
-                if (owner)
+                player.Stop();
+                foreach (var obj in new UnityEngine.Object[] { owner, bindings, asset })
                 {
-                    UnityEngine.Object.DestroyImmediate(owner);
+                    UnityEngine.Object.DestroyImmediate(obj);
                 }
             }
         }

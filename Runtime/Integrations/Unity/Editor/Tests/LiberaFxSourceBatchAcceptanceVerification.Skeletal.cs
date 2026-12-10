@@ -485,7 +485,7 @@ namespace LiberaFx.Unity.Editor
 
                     var lateUpdate = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate",
                         BindingFlags.Instance | BindingFlags.NonPublic);
-                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("elapsed",
+                    var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     Require(lateUpdate != null && elapsed != null, "Could not locate the component's SOURCE publication hook.");
 

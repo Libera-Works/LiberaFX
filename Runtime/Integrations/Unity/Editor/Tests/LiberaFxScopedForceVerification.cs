@@ -104,11 +104,13 @@ namespace LiberaFx.Unity.Editor
                 Require(spawns.Length == 2 && spawns[0].ContainerId.SequenceEqual(spawns[1].ContainerId),
                     "Fixture must create exactly one same-template child per request.");
                 var first = spawns[0];
-                var firstScope = FindScope(owner, first);
-                var siblingScope = FindScope(owner, spawns[1]);
-                var rootScope = owner.transform.Find("Libera FX Root Render Scope");
-                Require(firstScope && siblingScope && rootScope, "Expected real root/child render scope objects.");
-                var gpu = firstScope.GetComponentsInChildren<LiberaGpuParticleRuntime>(true);
+                var sibling = spawns[1];
+                // Scopes own a scene object only for GPU work; the component reports every scope.
+                Require(component.HasRenderScope(0) && component.HasRenderScope(first.InstanceId) &&
+                    component.HasRenderScope(sibling.InstanceId), "Expected root and child render scopes.");
+                var firstScope = FindGpuScope(owner, first);
+                var gpu = firstScope ? firstScope.GetComponentsInChildren<LiberaGpuParticleRuntime>(true)
+                    : Array.Empty<LiberaGpuParticleRuntime>();
                 if (requireGpu) Require(gpu.Length > 0 && gpu.All(item => item.IsRunning),
                     "GPU fixture must own running GPU work in each child.");
                 var before = component.ActiveRenderScopeCount;
@@ -116,9 +118,8 @@ namespace LiberaFx.Unity.Editor
                 Require(component.ForceTerminateChild(first.ContainerId, first.InstanceId) == NativeResult.Ok,
                     "Child force failed.");
                 Require(component.ActiveRenderScopeCount == before - 1 &&
-                    (!firstScope || !firstScope.gameObject.activeInHierarchy) &&
-                    siblingScope && siblingScope.gameObject.activeInHierarchy &&
-                    rootScope && rootScope.gameObject.activeInHierarchy,
+                    !component.HasRenderScope(first.InstanceId) && (!firstScope || !firstScope.gameObject.activeInHierarchy) &&
+                    component.HasRenderScope(sibling.InstanceId) && component.HasRenderScope(0),
                     "Force did not retire exactly the affected scope.");
                 Require(gpu.All(item => !item || (!item.IsRunning && !item.IsConfigured)),
                     "Forced GPU work remained running/configured.");
@@ -160,11 +161,12 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static Transform FindScope(GameObject owner, SpawnableHostEvent item)
+        // The scene object of a child scope that runs GPU work (null for CPU-only scopes).
+        private static Transform FindGpuScope(GameObject owner, SpawnableHostEvent item)
         {
             var hex = string.Concat(item.ContainerId.Select(value => value.ToString("x2", CultureInfo.InvariantCulture)));
             var template = Guid.ParseExact(hex, "N").ToString();
-            return owner.transform.Find("Libera FX Spawnable " + template + " #" +
+            return owner.transform.Find("Libera FX Spawnable GPU " + template + " #" +
                 item.InstanceId.ToString(CultureInfo.InvariantCulture));
         }
 

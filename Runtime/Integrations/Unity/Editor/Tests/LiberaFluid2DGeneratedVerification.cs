@@ -29,7 +29,11 @@ namespace LiberaFx.Unity.Editor
                 var json = File.ReadAllText(Path.Combine(fixtures, "generated-output.json"));
                 LiberaFluid2DManifestValidation.Validate(json);
                 Reject(json.Replace("\"version\":1,", "\"version\":2,"), "Only the current manifest version is accepted.");
-                Reject(json.Replace("\"automaticPlane\":false", "\"automaticPlane\":null"), "Plane selection must be a boolean.");
+                // Sprites take textures only through materials (sprite-materials.md): a generated texture slot keeps its
+                // producer binding but no longer consumes the fluid, so the fluid keeps its automatic plane.
+                Require(!json.Contains("\"automaticPlane\""), "A texture-slot consumer must not suppress the automatic plane.");
+                Reject(json.Replace("\"renderer\":{\"material\":", "\"automaticPlane\":null,\"renderer\":{\"material\":"),
+                    "Plane selection must be a boolean.");
                 Reject(json.Replace("\"outputId\":\"DyeOutput\"", "\"outputId\":\"Unknown\""), "Unknown outputs must fail preflight.");
                 var producer = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json).fluidPrograms[0].nodeId;
                 Reject(json.Replace("\"producerNodeId\":\"" + producer + "\"", "\"producerNodeId\":\"" + Guid.NewGuid() + "\""),
@@ -56,7 +60,7 @@ namespace LiberaFx.Unity.Editor
                 Require(player.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Generated package configuration failed.");
                 owner.SetActive(true);
                 Require(player.Play() == NativeResult.Ok, "Generated package Play failed: " + player.LastError);
-                Require(player.RenderStatistics.activeSubmissions == 0, "Consumed fluid must suppress its automatic plane.");
+                Require(player.RenderStatistics.activeSubmissions >= 1, "The unconsumed fluid must draw its automatic plane.");
                 for (var i = 1; i <= 30; i++)
                 {
                     Require(player.AdvancePreview(i / 60d) == NativeResult.Ok, "Generated frame failed: " + player.LastError);
@@ -65,7 +69,7 @@ namespace LiberaFx.Unity.Editor
                 cameraObject = new GameObject("Generated texture camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -200);
-                camera.orthographic = true; camera.orthographicSize = 2; // The 2-unit consumer sprite (Size 1 is a half extent).
+                camera.orthographic = true;
                 camera.nearClipPlane = .1f; camera.farClipPlane = 500;
                 camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
                 camera.cullingMask = 1 << 8;
@@ -75,25 +79,31 @@ namespace LiberaFx.Unity.Editor
                 Require(player.AdvancePreview(.5) == NativeResult.Ok, "Paused consumer refresh failed.");
                 var runtime = owner.GetComponentInChildren<LiberaGpuParticleRuntime>();
                 runtime.StepSpawnable(0, Vector3.zero);
-                var colored = Capture(camera, target, capture);
-                Require(colored > 10, "Generated dye was not visible through the particle consumer: " + colored);
+                // The consumer is one 2-unit sprite (Size 1 is a half extent) drawn with its material; the plane is
+                // the 100-unit fluid domain (sizeScale 100) showing the dye.
+                var sprite = Capture(camera, target, capture, 2, false);
+                Require(sprite > 10, "The GPU consumer with a generated texture slot did not draw its sprite: " + sprite);
+                var colored = Capture(camera, target, capture, 60, true);
+                Require(colored > 10, "The automatic fluid plane did not draw the generated dye: " + colored);
                 File.WriteAllBytes(Path.Combine(output, "generated-consumer.png"), capture.EncodeToPNG());
                 Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                 await NextFrame();
-                Require(Capture(camera, target, capture) == 0, "Stop left a generated consumer visible.");
+                Require(Capture(camera, target, capture, 60, true) == 0 && Capture(camera, target, capture, 2, false) == 0,
+                    "Stop left the consumer or the plane visible.");
                 Require(player.Play() == NativeResult.Ok, "Restart failed.");
                 await NextFrame();
-                Require(Capture(camera, target, capture) == 0, "Restart retained previous generated output.");
+                Require(Capture(camera, target, capture, 60, true) == 0, "Restart retained previous generated dye.");
                 for (var i = 1; i <= 30; i++)
                 {
                     Require(player.AdvancePreview(i / 60d) == NativeResult.Ok, "Restart frame failed.");
                     await NextFrame();
                 }
+                Require(player.AdvancePreview(.5) == NativeResult.Ok, "Restart refresh failed.");
                 owner.GetComponentInChildren<LiberaGpuParticleRuntime>().StepSpawnable(0, Vector3.zero);
-                Require(Capture(camera, target, capture) == colored, "Restart did not produce deterministic generated output.");
+                Require(Capture(camera, target, capture, 60, true) == colored, "Restart did not produce deterministic generated output.");
                 player.Stop();
-                File.WriteAllText(Path.Combine(output, "generated-consumer-proof.txt"), "PASS: compiler v3 package, no static texture binding, suppressed source plane, generated GPU texture billboard, Stop, clear restart, deterministic replay; colored pixels=" + colored + "\n");
-                Debug.Log("LIBERAFX GENERATED GPU TEXTURE PASS pixels=" + colored);
+                File.WriteAllText(Path.Combine(output, "generated-consumer-proof.txt"), "PASS: compiler package, generated texture slot bound without consuming the fluid, automatic plane kept, consumer sprite drawn with its material, Stop, clear restart, deterministic replay; dye pixels=" + colored + ", sprite pixels=" + sprite + "\n");
+                Debug.Log("LIBERAFX GENERATED GPU TEXTURE PASS dye=" + colored + " sprite=" + sprite);
             }
             catch (Exception error) { Debug.LogException(error); exitCode = 1; }
             finally
@@ -118,14 +128,22 @@ namespace LiberaFx.Unity.Editor
             return completion.Task;
         }
 
-        private static int Capture(Camera camera, RenderTexture target, Texture2D capture)
+        // Dye pixels (the dye colour is red over green over blue) or, with dye false, near-white sprite pixels.
+        private static int Capture(Camera camera, RenderTexture target, Texture2D capture, float size, bool dye)
         {
+            camera.orthographicSize = size;
             camera.Render(); RenderTexture.active = target;
             capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
             RenderTexture.active = null;
             var colored = 0;
             foreach (var pixel in capture.GetPixels())
-                if (pixel.r > .01f && pixel.r > pixel.g * 1.4f && pixel.g > pixel.b) colored++;
+            {
+                if (dye ? pixel.r > .01f && pixel.r > pixel.g * 1.4f && pixel.g > pixel.b
+                    : pixel.r > .5f && pixel.g > .5f && pixel.b > .5f)
+                {
+                    colored++;
+                }
+            }
             return colored;
         }
 

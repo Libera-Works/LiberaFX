@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     if (frame.timeSeconds > 0)
                     {
-                        typeof(LiberaFxSpawnableComponent).GetField("elapsed", flags)
+                        typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags)
                             .SetValue(component, frame.timeSeconds - Time.deltaTime);
                         update.Invoke(component, null);
                     }

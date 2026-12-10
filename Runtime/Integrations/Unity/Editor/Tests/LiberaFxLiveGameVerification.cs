@@ -114,6 +114,13 @@ namespace LiberaFx.Unity.Editor
                 var endpoint = owner.AddComponent<LiberaFxLiveGameEndpoint>();
                 endpoint.Configure(true, root, bindings);
                 owner.SetActive(true);
+                // Edit Mode runs no lifecycle callbacks of a non-ExecuteAlways MonoBehaviour: start the endpoint
+                // as Play Mode's OnEnable would.
+                if (endpoint.Session == null)
+                {
+                    typeof(LiberaFxLiveGameEndpoint).GetMethod("OnEnable",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(endpoint, null);
+                }
                 session = endpoint.Session;
                 Require(session != null, "Endpoint failed: " + endpoint.LastError);
                 var camera = cameraObject.AddComponent<Camera>();

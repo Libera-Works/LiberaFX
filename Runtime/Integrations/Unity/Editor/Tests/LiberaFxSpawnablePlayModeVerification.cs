@@ -375,12 +375,12 @@ namespace LiberaFx.Unity.Editor
             var signalNodeId = Enumerable.Range(1, 16).Select(value => (byte)value).ToArray();
             var constructor = typeof(SpawnableHostEvent).GetConstructor(
                 BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(uint), typeof(byte[]), typeof(ulong), typeof(double), typeof(ulong), typeof(byte[]) },
+                new[] { typeof(uint), typeof(byte[]), typeof(ulong), typeof(double), typeof(ulong), typeof(byte[]), typeof(ulong) },
                 null);
             Require(constructor != null, "Could not create the synthetic native Signal event for regression testing.");
             var signal = (SpawnableHostEvent)constructor.Invoke(new object[]
             {
-                4u, spawn.ContainerId, instanceId, 0.125, 0xABCDEFUL, signalNodeId
+                4u, spawn.ContainerId, instanceId, 0.125, 0xABCDEFUL, signalNodeId, 0UL
             });
             var host = typeof(LiberaFxSpawnableComponent)
                 .GetField("host", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(component);

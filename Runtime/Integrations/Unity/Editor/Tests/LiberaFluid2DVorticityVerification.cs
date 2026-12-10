@@ -72,7 +72,9 @@ namespace LiberaFx.Unity.Editor
                             "Confinement produced a nonfinite or invalid field.");
                         var error = Vector2.Distance(expected, new Vector2(value.x, value.y));
                         maximumError = Math.Max(maximumError, error);
-                        Require(error < .00005f, "GPU confinement differs from the independent finite-difference reference: " + error);
+                        Require(error < .00005f, "GPU confinement differs from the independent finite-difference reference: " + error +
+                            " at cell (" + x + ", " + y + "), strength " + strength + ", |gradient| " + gradient.magnitude +
+                            ", expected " + expected.ToString("F6") + ", measured (" + value.x.ToString("F6") + ", " + value.y.ToString("F6") + ")");
                         if (strength > 0 && x > 0 && y > 0 && x < width - 1 && y < height - 1)
                             maximumEffect = Math.Max(maximumEffect, Vector2.Distance(original, new Vector2(value.x, value.y)));
                     }

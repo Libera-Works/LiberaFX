@@ -178,11 +178,11 @@ namespace LiberaFx.Unity.Editor
             Debug.Log("LIBERA FX saved ModelDraw scene reload verified.");
         }
 
-        private static void SampleAnimation(LiberaFxSpawnableComponent component, LiberaFxDirectRenderNodeInstance draw,
+        private static void SampleAnimation(LiberaFxSpawnableComponent component, ILiberaFxDrawInspection draw,
             Action<int> capture = null)
         {
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var elapsed = typeof(LiberaFxSpawnableComponent).GetField("elapsed", flags);
+            var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
             var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
             foreach (var time in new[] { 0, 1, 2, 4 })
             {

@@ -283,7 +283,9 @@
       "quit": true
     },
     "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle": {
-      "env": {},
+      "env": {
+        "LIBERAFX_UNITY_CPU_FIXTURE": "{fixtures}/cpu/cpu-particles.lfxp"
+      },
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true
@@ -433,11 +435,11 @@
     "LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run": {
       "env": {
         "LIBERAFX_ROOT_CPU_FIXTURE": "{fixtures}/cpu/cpu-particles.lfxp",
-        "LIBERAFX_SCOPED_CPU_FIXTURE": "{fixtures}/hier/nested-cpu-retention.lfxp"
+        "LIBERAFX_SCOPED_CPU_FIXTURE": "{fixtures}/hier-extra/nested-cpu-only-retention.lfxp"
       },
       "draws": false,
       "timeoutSeconds": 600,
-      "$comment": "unverified: VALIDATION.txt only says compiler-produced root and scoped CPU packages; no writer names them. These two are the closest CPU root/scoped packages regen writes."
+      "$comment": "The scoped package is the CPU-only retention fixture: child template 40000000-...-0005 with CPU system 40000000-...-0008 (Tests/SpawnableHierarchyTests.cs), the identities VerifyChild reads."
     },
     "LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch": {
       "env": {
