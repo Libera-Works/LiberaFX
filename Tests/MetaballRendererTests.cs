@@ -4,6 +4,7 @@ using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -55,10 +56,12 @@ public static class MetaballRendererTests
     public static void WriteFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
-        File.WriteAllBytes(Path.Combine(directory, "cpu-metaball.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(CpuSample(out _))));
-        File.WriteAllBytes(Path.Combine(directory, "gpu-metaball.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuSample(out _))));
+        foreach (var (sample, file) in new[] { ("CpuMetaball", "cpu-metaball"), ("GpuMetaball", "gpu-metaball"), ("DirectMetaball", "direct-metaball") })
+        {
+            using var source = File.Create(Path.Combine(directory, sample + ".lfxproj"));
+            ParticleSamples.SaveAsync(source, sample).GetAwaiter().GetResult();
+            File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), EffectBinary.Compile(ParticleSamples.Create(sample)));
+        }
     }
 
     public static void Run()

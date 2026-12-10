@@ -103,7 +103,7 @@ Particle material links (a particle value per material input) are rejected on Me
 - [x] Layer 2: Compiler, package & fixtures (`CommentImageSmokeTests --metaball-fixture <dir>`; material links rejected)
 - [x] Layer 3: C++ Core & `ctest` (`MetaballMesherTests` incl. non-finite spheres, `MetaballInteropTests`)
 - [x] Layer 4: Shader SDK (`GpuMetaball`: atomic min/max, vertex cap, per-cell grid clear)
-- [x] Layer 5: Unreal runtime: CPU (materials, lifetime fix) and GPU (compute + indirect mesh draw) written; test `Libera.Runtime.Spawnable.MetaballFixtures` (`-LiberaMetaballFixtures=`) — pending engine build & run
-- [x] Layer 6: Godot runtime: CPU (Draw Matrix, Render View, materials, visibility, basis) and GPU written; `Tests/metaball_smoke.gd` — pending engine build & run
-- [x] Layer 7: Unity runtime: CPU metaball renderer and GPU surface written; `LiberaMetaballVerification` (`LIBERAFX_METABALL_FIXTURE_DIR`) — pending engine build & run
-- [ ] Layer 8: Full verification & user docs (EN/JA)
+- [x] Layer 5: Unreal runtime: CPU (materials, lifetime fix, built-in `Emission = 1.0f`) and GPU (compute + indirect mesh draw) verified (`Libera.Runtime.Spawnable.MetaballFixtures`, `Libera.Runtime.Spawnable.MetaballRealRhi` in D3D12 for CPU, GPU and Direct)
+- [x] Layer 6: Godot runtime: CPU (Draw Matrix, Render View, materials, visibility, basis) and GPU (`TEXTURE_USAGE_CAN_COPY_TO_BIT` fix) verified (`Tests/metaball_smoke.gd` on Forward Mobile and Forward+ for CPU, GPU and Direct)
+- [x] Layer 7: Unity runtime: CPU metaball renderer and GPU surface verified (`LiberaMetaballVerification` for CPU, GPU and Direct)
+- [x] Layer 8: Full verification & user docs (EN/JA)

@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxSpawnableComponent effect;
         static Camera camera;
         static int startFrame;
-        static bool gpuPhase;
+        static int phase;
         static string directory;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "metaball-verification.txt");
@@ -51,7 +51,8 @@ namespace LiberaFx.Unity.Editor
                 Require(Path.IsPathRooted(directory ?? "") && File.Exists(Path.Combine(directory, "cpu-metaball.lfxp")) &&
                     File.Exists(Path.Combine(directory, "gpu-metaball.lfxp")), "Set LIBERAFX_METABALL_FIXTURE_DIR.");
                 camera = new GameObject("Metaball camera").AddComponent<Camera>();
-                camera.transform.position = new Vector3(0, 1, -10);
+                Time.captureDeltaTime = 1f / 60f;
+                camera.transform.position = new Vector3(0, 0, -3);
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
                 camera.tag = "MainCamera";
@@ -60,7 +61,7 @@ namespace LiberaFx.Unity.Editor
                 light.transform.rotation = Quaternion.Euler(30, 20, 0);
                 var shader = Shader.Find("Libera/Metaball");
                 Require(shader != null && shader.isSupported, "The Libera/Metaball default shader is unavailable.");
-                gpuPhase = false;
+                phase = 0;
                 report = "";
                 Start(Path.Combine(directory, "cpu-metaball.lfxp"), null);
             }
@@ -92,7 +93,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 Require(string.IsNullOrEmpty(effect.LastError), "No error: " + effect.LastError);
-                if (!gpuPhase)
+                if (phase != 1)
                 {
                     var statistics = effect.RenderStatistics;
                     Require(statistics.activeSubmissions > 0, "The CPU metaball renderer has its submission.");
@@ -100,9 +101,17 @@ namespace LiberaFx.Unity.Editor
                         "The CPU metaball surface mesh has whole triangles (" + statistics.uploadedVertices + " vertices uploaded).");
                     var coverage = Coverage();
                     Require(coverage > 50, "The camera sees the CPU metaball surface (" + coverage + " pixels).");
-                    report += "cpu uploadedVertices=" + statistics.uploadedVertices + " coverage=" + coverage + "\n";
+                    report += (phase == 0 ? "cpu" : "direct") + " uploadedVertices=" + statistics.uploadedVertices + " coverage=" + coverage + "\n";
+                    effect.Stop();
+                    Require(Coverage(true) < 10, "Stop clears the surface pixels.");
                     UnityEngine.Object.Destroy(effect.gameObject);
-                    gpuPhase = true;
+                    if (phase == 2)
+                    {
+                        File.WriteAllText(ResultPath, report + "PASS: Unity draws CPU, GPU and Direct metaball surfaces; Stop clears each\n");
+                        Finish(null);
+                        return;
+                    }
+                    phase = 1;
                     var path = Path.Combine(directory, "gpu-metaball.lfxp");
                     // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
                     var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)),
@@ -118,18 +127,21 @@ namespace LiberaFx.Unity.Editor
                 var args = gpu[0].ReadMetaballDrawArgsForDiagnostics(camera);
                 Require(args[0] > 0 && args[0] % 3 == 0 && args[0] <= gpu[0].MetaballMaxVertices && args[1] == 1,
                     "DrawArgs has a whole-triangle vertex count within the budget (" + args[0] + " of " + gpu[0].MetaballMaxVertices + ").");
-                Require(gpu[0].MetaballDrawCount > 0, "The GPU runtime drew the metaball surface.");
                 var gpuCoverage = Coverage();
+                Require(gpu[0].MetaballDrawCount > 0, "The GPU runtime drew the metaball surface.");
                 Require(gpuCoverage > 50, "The camera sees the GPU metaball surface (" + gpuCoverage + " pixels).");
                 report += "gpu vertices=" + args[0] + " draws=" + gpu[0].MetaballDrawCount + " coverage=" + gpuCoverage + "\n";
-                File.WriteAllText(ResultPath, report + "PASS: Unity draws CPU and GPU metaball surfaces\n");
-                Finish(null);
+                effect.Stop();
+                Require(Coverage(true) < 10, "Stop clears the GPU surface pixels.");
+                UnityEngine.Object.Destroy(effect.gameObject);
+                phase = 2;
+                Start(Path.Combine(directory, "direct-metaball.lfxp"), null);
             }
             catch (Exception error) { Finish(error); }
         }
 
         // Pixels a camera render shows over the black background.
-        static int Coverage()
+        static int Coverage(bool stopped = false)
         {
             var target = new RenderTexture(128, 128, 24);
             var pixels = new Texture2D(128, 128, TextureFormat.RGBA32, false);
@@ -141,6 +153,8 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
                 pixels.Apply();
+                File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName,
+                    "metaball-" + phase + (stopped ? "-stopped" : "") + ".png"), pixels.EncodeToPNG());
                 var count = 0;
                 foreach (var pixel in pixels.GetPixels32())
                     if (pixel.r + pixel.g + pixel.b > 30) ++count;

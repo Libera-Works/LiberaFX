@@ -28,7 +28,7 @@ internal static class ParticleSamplesTests
                 if (!System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains("\"rule\":\"chain\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw its particles as a Chain ribbon.");
             }
-            else if (name.StartsWith("Cpu", StringComparison.Ordinal))
+            else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name != "CpuMetaball")
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 var cpuDraw = render.RootElement.GetProperty("cpuParticles")[0];

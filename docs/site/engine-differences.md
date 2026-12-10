@@ -17,9 +17,7 @@ checked in all three engines.
 | [A different orientation for each camera](render-graph.md#engine-support) (GPU renderers, several cameras drawing at once) | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
 | [Fluid 2D](fluid-2d.md) surface and [Fluid 3D](fluid-3d.md) volume: tone mapping and sorting | △ | ✓ | ✓ |
-| [Metaball Renderer](render-graph.md#metaball-contract) (CPU, Direct and GPU) | ? | ? | ? |
 | GPU particles, fluids and Scene Depth on Godot's Compatibility renderer | — | — | ✗ |
-| Metaball Renderer (CPU and GPU) | ? | ? | ? |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
 | [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
@@ -41,14 +39,9 @@ checked in all three engines.
   after tone mapping. The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.
-* **Metaball Renderer, all engines:** C++ Core (`LbMetaballMesher`) and Shader
-  SDK (`GpuMetaball`) DXC compilation are verified; live engine builds and
-  rendered output in Unreal, Unity and Godot have not been run yet.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. Compatibility and
   headless runs reject GPU particles and fluids, and cannot capture Scene
   Depth.
-* **Metaball Renderer:** implemented in all three engines, with engine tests
-  written, but not run in an engine yet.
 * **Metaball built-in surface** (no material connected): Unreal draws unlit
   vertex colour, and its metaball surfaces never cast shadows. Unity's
   `Libera/Metaball` is lit (the main directional light and an ambient term in

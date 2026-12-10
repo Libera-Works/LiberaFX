@@ -171,9 +171,9 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
     }
     if (!system.Material.IsValid())
     {
-        // Built-in surface and procedural master: white until the procedural texture is bound.
+        // Built-in surface and procedural master: white with full emission until a procedural texture is bound.
         material->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
-        material->SetScalarParameterValue(TEXT("Emission"), 0.0f);
+        material->SetScalarParameterValue(TEXT("Emission"), 1.0f);
     }
     for (const auto& input : system.SpriteMaterial.Inputs)
     {

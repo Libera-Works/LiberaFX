@@ -137,7 +137,8 @@ auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipeline
     if (!pipelines.ready() || !particles.is_valid() || !renderOutputs.is_valid())
         return fail(error, "GPU metaball pipelines or Render Graph outputs are not ready", Result::NotReady);
     const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT;
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT;
     if (!device.texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage))
         return fail(error, "GPU metaballs require RGBA32Float storage and sampling", Result::UnsupportedBinary);
     out.maxVertices = liberafx::metaball::GpuVertexBudget(maxGridResolution);

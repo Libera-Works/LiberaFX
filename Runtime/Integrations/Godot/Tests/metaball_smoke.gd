@@ -25,8 +25,17 @@ func run() -> void:
 			return
 	var camera := Camera3D.new()
 	root.add_child(camera)
-	camera.position = Vector3(0, 1, 10)
+	camera.position = Vector3(0, 0, 3)
 	camera.make_current()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color.BLACK
+	var world_env := WorldEnvironment.new()
+	world_env.environment = environment
+	root.add_child(world_env)
+	var light := DirectionalLight3D.new()
+	root.add_child(light)
+	light.rotation_degrees = Vector3(-30, -25, 0)
 
 	var cpu_bytes := FileAccess.get_file_as_bytes("res://cpu-metaball.lfxp")
 	var gpu_bytes := FileAccess.get_file_as_bytes("res://gpu-metaball.lfxp")
@@ -39,8 +48,6 @@ func run() -> void:
 		return
 	if not check(cpu.play_package(cpu_bytes) == 0, "Play cpu-metaball"):
 		return
-	# Root GPU particles need a manually ended root, as on Unreal.
-	gpu_bytes[28] = 0
 	var gpu: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(gpu)
 	if not check(gpu.play_package(gpu_bytes) == 0, "Play gpu-metaball: " + gpu.get_gpu_error()):
@@ -107,8 +114,49 @@ func run() -> void:
 			return
 	if not check(gpu.get_gpu_error() == "", "No GPU error: " + gpu.get_gpu_error()):
 		return
-	print("PASS: Godot draws CPU and GPU metaball surfaces")
+	# Capture each renderer independently and ensure Stop removes its pixels.
+	gpu.stop()
+	if not await capture_surface("cpu", "res://cpu-metaball.lfxp", cpu):
+		return
+	if not check(gpu.play_package(gpu_bytes) == 0, "Restart GPU surface"):
+		return
+	if not await capture_surface("gpu", "res://gpu-metaball.lfxp", gpu):
+		return
+	var direct: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(direct)
+	if not check(direct.play_package(FileAccess.get_file_as_bytes("res://direct-metaball.lfxp")) == 0, "Play Direct surface"):
+		return
+	if not await capture_surface("direct", "res://direct-metaball.lfxp", direct):
+		return
+	print("PASS: Godot draws CPU, GPU and Direct metaball surfaces; Stop clears each")
 	quit(0)
+
+
+func capture_surface(label: String, _fixture: String, player: Variant) -> bool:
+	for frame in 45:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var picture := root.get_texture().get_image()
+	picture.save_png("res://metaball-" + label + ".png")
+	var count := coverage(picture)
+	print("OBS: ", label, " coverage=", count)
+	if not check(count > 50, label + " surface is visible"):
+		return false
+	player.stop()
+	for frame in 5:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	return check(coverage(root.get_texture().get_image()) < 10, label + " Stop removes pixels")
+
+
+func coverage(picture: Image) -> int:
+	var count := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			var color := picture.get_pixel(x, y)
+			if color.r + color.g + color.b > 0.12:
+				count += 1
+	return count
 
 
 func check(condition: bool, message: String) -> bool:
