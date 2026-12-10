@@ -3,6 +3,7 @@
 #include "LiberaSpriteMaterials.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "SceneInterface.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
 {

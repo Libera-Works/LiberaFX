@@ -224,7 +224,10 @@ try {
         'LbInteropSpawnableHostPool.cpp',
         'LbInteropEffectWorld.cpp',
         'LbInteropSession.cpp',
-        'LbInteropPointSetCurve.cpp'
+        'LbInteropPointSetCurve.cpp',
+        'LbInteropMetaball.cpp',
+        'LbInteropPostProcess.cpp',
+        'LbInteropRuntimeProfile.cpp'
     )
     $sourcesWithHandwrittenWrappers = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $modulePrivate = Join-Path $stage 'Source\LiberaRuntimeCore\Private'
