@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
                 begin = shader.FindKernel("Begin");
                 solve = shader.FindKernel("Solve");
                 finish = shader.FindKernel("Finish");
-                positions = new ComputeBuffer(checked(Math.Max(ScratchFloat4 * capacity, ScratchFloat4)), 16);
+                positions = new ComputeBuffer(checked(Math.Max(LiberaGpuConstraintMetadata.ScratchFloat4 * capacity, LiberaGpuConstraintMetadata.ScratchFloat4)), 16);
                 shader.SetBuffer(begin, PositionsId, positions);
                 shader.SetBuffer(solve, PositionsId, positions);
                 shader.SetBuffer(finish, PositionsId, positions);
