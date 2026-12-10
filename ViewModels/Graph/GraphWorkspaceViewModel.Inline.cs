@@ -113,7 +113,8 @@ public sealed partial class GraphWorkspaceViewModel
                     current = GraphLayers.KeepHidden(current, GraphAt(before, _graphPath));
                     after = ReplaceGraph(after, _graphPath, 0, current);
                     // Root-only document state (a root edit replaces the whole snapshot).
-                    after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines };
+                    after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines,
+                        SortGroups = before.SortGroups };
                 }
                 updatedResourceIdentities ??= _document.TakePendingResourceIdentities();
                 if (updatedResourceIdentities is not null)

@@ -849,8 +849,9 @@ public sealed record GraphNodeDefinition(
         {
             if (parameters.Any(parameter => parameter.Id == RenderTargets.ParameterId))
                 throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{RenderTargets.ParameterId}'.");
-            if (parameters.Any(parameter => parameter.Id == RenderTargets.BlendParameterId))
-                throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{RenderTargets.BlendParameterId}'.");
+            foreach (var reserved in new[] { RenderTargets.BlendParameterId, DrawOrder.GroupParameterId, DrawOrder.OrderParameterId })
+                if (parameters.Any(parameter => parameter.Id == reserved))
+                    throw new InvalidDataException($"Renderer definitions must not declare the reserved parameter '{reserved}'.");
             parameters.Add(new NodeParameterDefinition(RenderTargets.ParameterId, "Render target", "string",
                 JsonSerializer.SerializeToElement("")) { Hidden = true });
             // The slot-blend override (post-process.md §4): shown in the Inspector, enabled only under a Render Texture target.
@@ -866,6 +867,12 @@ public sealed record GraphNodeDefinition(
                     .. RenderTargetSlot.Blends.Select(blend => new NodeParameterChoice(blend, blend, "RenderTarget.Blend." + blend))
                 ])
             });
+            // #130 the renderer's place in the Draw Stack (sort-order.md §3): its Sort Group ("" = the scope's first) and
+            // its order inside its section. The Draw Stack edits them; a new renderer gets max + 1 of its section.
+            parameters.Add(new NodeParameterDefinition(DrawOrder.GroupParameterId, "Sort group", "string",
+                JsonSerializer.SerializeToElement("")) { Hidden = true });
+            parameters.Add(new NodeParameterDefinition(DrawOrder.OrderParameterId, "Sort order", "int",
+                JsonSerializer.SerializeToElement(0)) { Hidden = true });
         }
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)

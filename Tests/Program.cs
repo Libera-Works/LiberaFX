@@ -831,6 +831,12 @@ internal static class Program
             LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);
             return;
         }
+        if (args is ["--draw-order"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.DrawOrderTests.Run();
+            return;
+        }
         if (args is ["--render-targets"])
         {
             InitializeIsolatedUi();

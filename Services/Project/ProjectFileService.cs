@@ -62,6 +62,7 @@ public sealed class ProjectFileService
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities,
             TargetEngines = snapshot.TargetEngines?.ToList(),
+            SortGroups = snapshot.SortGroups?.ToList(),
             Dependencies = ProjectDependencyCollector.Collect(snapshot, history.Entries.Select(e => e.State),
                 workspace.SavedDependencies)
         };

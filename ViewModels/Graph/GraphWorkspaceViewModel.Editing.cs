@@ -665,8 +665,11 @@ public sealed partial class GraphWorkspaceViewModel
             x ?? defaultX,
             y ?? 80,
             id: nodeId,
-            parameters: GpuParticleEditorService.IsGpu(kind) ? GpuParticleEditorService.InitialParameters(nodeId, kind) : parameters,
+            parameters: GpuParticleEditorService.IsGpu(kind) ? GpuParticleEditorService.InitialParameters(nodeId, kind)
+                : AppendNewRenderer(definition, parameters),
             isPolymorphic: isPolymorphic);
+        // #130: new renderer cards go to the end of their Draw Stack section.
+        AppendNewRenderers(node);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));
         return node;
     }

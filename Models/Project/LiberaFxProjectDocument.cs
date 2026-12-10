@@ -28,6 +28,9 @@ public sealed record LiberaFxProjectDocument
     // #97: the engines this project targets (Unreal, Unity, Godot); missing means all of them.
     public List<string>? TargetEngines { get; init; }
 
+    // #130: the effect root's Sort Groups ({name, globalOrder}); missing means one Default group.
+    public List<LiberaFx.Models.Graph.SortGroup>? SortGroups { get; init; }
+
     // #117: what the project needs besides itself (custom nodes, groups, engine assets, tool and format versions).
     public ProjectDependencies? Dependencies { get; init; }
 }

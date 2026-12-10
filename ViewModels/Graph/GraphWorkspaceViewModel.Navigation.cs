@@ -8,7 +8,8 @@ namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphWorkspaceViewModel
 {
-    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, string? Kernel, bool Overview = false, bool LocalField = false);
+    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, string? Kernel, bool Overview = false, bool LocalField = false,
+        bool DrawOrder = false);
     private readonly List<NavigationEntry> _navigationHistory = [new([], null, null)];
     private int _navigationIndex;
     private bool _restoringNavigation;
@@ -27,10 +28,11 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
-        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, kernel, IsRootOverview, IsLocalFieldOverview);
+        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, kernel, IsRootOverview, IsLocalFieldOverview,
+            IsDrawOrderOverview);
         var current = _navigationHistory[_navigationIndex];
         if (current.Path.SequenceEqual(entry.Path) && current.SpecializedNode == entry.SpecializedNode && current.Kernel == entry.Kernel &&
-            current.Overview == entry.Overview && current.LocalField == entry.LocalField)
+            current.Overview == entry.Overview && current.LocalField == entry.LocalField && current.DrawOrder == entry.DrawOrder)
         {
             return;
         }
@@ -97,6 +99,7 @@ public sealed partial class GraphWorkspaceViewModel
                     _navigationIndex = next;
                     _rootOverview = entry.Overview;
                     _localFieldOverview = entry.LocalField;
+                    _drawOrderOverview = entry.DrawOrder;
                     RecordNavigation(entry.SpecializedNode, entry.Kernel);
                     RaiseLayerChanged();
                     SpecializedNavigationRequested?.Invoke(this, (entry.SpecializedNode, entry.Kernel));

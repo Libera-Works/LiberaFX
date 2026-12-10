@@ -31,7 +31,7 @@
                   HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" />
-            <Grid ColumnDefinitions="250,48,330,48,250" RowDefinitions="Auto,48,Auto">
+            <Grid ColumnDefinitions="250,48,330,48,250" RowDefinitions="Auto,48,Auto,48,Auto">
                 <Border x:Name="WorldFieldCard" Classes="overview-card" Grid.Row="0" Grid.Column="0"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
@@ -92,6 +92,19 @@
                             </StackPanel>
                         </Border>
                     </DockPanel>
+                </Border>
+                <!-- #130: drawing is the last step of the flow, so the Draw Order card spans the bottom. -->
+                <TextBlock Classes="overview-arrow" Grid.Row="3" Grid.Column="2" Text="↓"
+                           ToolTip.Tip="{DynamicResource Text.DrawOrder.EffectToDrawOrder}" />
+                <Border x:Name="DrawOrderCard" Classes="overview-card" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5"
+                        PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.DrawOrder.Title}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.DrawOrder.Description}" />
+                        <TextBlock x:Name="DrawOrderSummary" TextWrapping="Wrap" />
+                        <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick"
+                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                    </StackPanel>
                 </Border>
             </Grid>
             <TextBlock Classes="overview-muted" HorizontalAlignment="Center" Text="{DynamicResource Text.Layers.OverviewHint}" />

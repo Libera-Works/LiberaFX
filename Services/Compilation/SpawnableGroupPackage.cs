@@ -99,6 +99,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     {
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
         PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
+        // #130: every renderer's Sort Group index and rank inside its section, from the authored document.
+        graph = DrawOrderLowering.Lower(graph, out var sortGroups);
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
@@ -189,7 +191,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 out var render, signalTypes, scopeResources, options);
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
             render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
-            render = RenderTargetCompilation.AddSlots(render, cpuSource);
+            render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);
             foreach (var node in flat.Nodes.Where(item => item.Kind == GraphNodeKind.SpawnableGroup))

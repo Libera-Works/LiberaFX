@@ -148,9 +148,27 @@ public static class RenderTargets
     /// <summary>The Target kind of a renderer: framebuffer, or renderTexture when it names a slot.</summary>
     public static string Kind(string? slot) => string.IsNullOrEmpty(slot) ? Framebuffer : RenderTexture;
 
-    /// <summary>The package's "target" of a renderer entry: {kind:"framebuffer"} or {kind:"renderTexture", slot}.</summary>
-    public static RenderTargetPayload Payload(string? slot, string? blend = null) =>
-        new(Kind(slot), string.IsNullOrEmpty(slot) ? null : slot, string.IsNullOrEmpty(slot) ? null : blend);
+    /// <summary>
+    /// The package's "target" of a renderer entry: {kind:"framebuffer", group, order} or {kind:"renderTexture", slot, order}
+    /// (sort-order.md §3: group = the scope's Sort Group index, order = the rank inside the section).
+    /// </summary>
+    public static RenderTargetPayload Payload(string? slot, string? blend = null, int group = 0, int order = 0) =>
+        new(Kind(slot), string.IsNullOrEmpty(slot) ? null : slot, string.IsNullOrEmpty(slot) ? null : blend)
+        {
+            Group = string.IsNullOrEmpty(slot) ? group : null,
+            Order = order
+        };
+
+    /// <summary>
+    /// A renderer's draw order as the package writes it. The compiler's draw order pass (DrawOrderLowering) has replaced
+    /// sortGroup by the group index (a number) and sortOrder by the dense rank; an unlowered node gives group 0.
+    /// </summary>
+    private static (int Group, int Order) Sort(GraphNodeSnapshot renderer)
+    {
+        var group = renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == DrawOrder.GroupParameterId)?.Value is
+            { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var index) && index >= 0 ? index : 0;
+        return (group, Math.Max(0, DrawOrder.Order(renderer.Parameters)));
+    }
 
     /// <summary>
     /// Checks a renderer's Target at compile time: the slot must be one of the project's slots, and the renderer must
@@ -159,7 +177,8 @@ public static class RenderTargets
     public static RenderTargetPayload Resolve(GraphNodeSnapshot renderer)
     {
         var slot = Slot(renderer);
-        if (slot is null) return Payload(null);
+        var (group, order) = Sort(renderer);
+        if (slot is null) return Payload(null, group: group, order: order);
         var blend = BlendOverride(renderer.Parameters);
         if (blend is not null && !RenderTargetSlot.Blends.Contains(blend))
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) overrides its slot blend with '{blend}'; " +
@@ -171,7 +190,7 @@ public static class RenderTargets
         if (definition is not null && !definition.RendererCards.Values.Any(card => card.Accepts(RenderTexture)))
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) cannot draw into a Render Texture target; " +
                 "move it under the Framebuffer.");
-        return Payload(slot, blend);
+        return Payload(slot, blend, order: order);
     }
 
     /// <summary>The slot names a set of renderer nodes draws into, in the project's slot order.</summary>
@@ -259,4 +278,12 @@ public static class RenderTargets
 public sealed record RenderTargetPayload(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("slot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Slot,
-    [property: JsonPropertyName("blend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null);
+    [property: JsonPropertyName("blend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null)
+{
+    /// <summary>The scope's Sort Group index (Framebuffer only; sort-order.md §3).</summary>
+    [JsonPropertyName("group"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Group { get; init; }
+    /// <summary>The rank inside the section (0..n-1): the Sort Group under the Framebuffer, the slot otherwise.</summary>
+    [JsonPropertyName("order")]
+    public int Order { get; init; }
+}

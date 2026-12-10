@@ -27,7 +27,8 @@ public sealed partial class GraphWorkspaceViewModel
         _rootSnapshot = replaced with
         {
             ResourceIdentities = _rootSnapshot.ResourceIdentities,
-            TargetEngines = _rootSnapshot.TargetEngines
+            TargetEngines = _rootSnapshot.TargetEngines,
+            SortGroups = _rootSnapshot.SortGroups
         };
         return _rootSnapshot;
     }
@@ -205,6 +206,8 @@ public sealed partial class GraphWorkspaceViewModel
         var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
         if (IsLocalFieldOverview)
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.LocalField"), 0, Models.Appearance.EditorIcon.Group, IsLocalField: true));
+        else if (IsDrawOrderOverview)
+            Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("DrawOrder.Title"), 0, Models.Appearance.EditorIcon.Group, IsDrawOrder: true));
         else if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||
                 !GraphLayers.IsLayer(first.Kind)))
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.Effect"), 0, Models.Appearance.EditorIcon.Group, IsLayer: true));

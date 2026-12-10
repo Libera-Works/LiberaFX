@@ -175,6 +175,7 @@ public partial class GraphEditorView : UserControl
         }
         if (breadcrumb.IsOverview) graph.ShowRootOverview();
         else if (breadcrumb.IsLocalField) graph.ShowLocalFieldOverview();
+        else if (breadcrumb.IsDrawOrder) graph.ShowDrawOrderOverview();
         else if (breadcrumb.IsLayer && breadcrumb.Depth == 0) graph.EnterLayer(Models.Graph.GraphLayer.Effect);
         else
         {

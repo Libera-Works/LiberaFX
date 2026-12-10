@@ -282,6 +282,7 @@
         <viewsGraph:CpuParticleFlowView Grid.Row="1" IsVisible="{Binding IsCpuParticleOverview}" />
         <viewsGraph:LayerFlowView x:Name="LayerFlow" Grid.Row="1" IsVisible="{Binding IsLayerFlow}" />
         <viewsGraph:LocalFieldView x:Name="LocalFieldScreen" Grid.Row="1" IsVisible="{Binding IsLocalFieldOverview}" />
+        <viewsGraph:DrawStackView x:Name="DrawStackScreen" Grid.Row="1" IsVisible="{Binding IsDrawOrderOverview}" />
         <viewsGraph:EffectOverviewView x:Name="RootOverview" Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsRootOverview}" />
         <ContentControl x:Name="SpecializedWorkspace" Grid.Row="1" Grid.RowSpan="2" IsVisible="False"
                         Background="{DynamicResource EffectWindowBackgroundBrush}" />

@@ -9,7 +9,7 @@ using LiberaFx.ViewModels.Graph;
 namespace LiberaFx.Views.Graph;
 
 // The document root (ui: no graph tabs): cards for World Field, World Topology, the
-// Attribute Graph and the Effect Graph with its Local Field. "Edit Graph" enters a card's graph; the
+// Attribute Graph, the Effect Graph with its Local Field, and the Draw Order along the bottom. "Edit Graph" enters a card's graph; the
 // breadcrumb's document crumb comes back here.
 public partial class EffectOverviewView : UserControl
 {
@@ -68,6 +68,7 @@ public partial class EffectOverviewView : UserControl
         AttributeList.IsVisible = AttributeList.Text.Length > 0;
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
         LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
+        DrawOrderSummary.Text = _graph.DrawOrderSummary();
         // Opening World Field / World Topology for the first time adds the layer: an edit.
         EditWorldField.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field);
         EditWorldTopology.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology);
@@ -83,6 +84,7 @@ public partial class EffectOverviewView : UserControl
     {
         if (sender is not Control { Tag: string tag } || _graph is null) return;
         if (tag == "LocalField") { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
+        if (tag == "DrawOrder") { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
     }
 
@@ -92,6 +94,7 @@ public partial class EffectOverviewView : UserControl
         e.Handled = true;
         if (e.ClickCount != 2 || _graph is null) return;
         if (ReferenceEquals(sender, LocalFieldCard)) { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
+        if (ReferenceEquals(sender, DrawOrderCard)) { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology
             : ReferenceEquals(sender, AttributeCard) ? GraphLayer.Attribute

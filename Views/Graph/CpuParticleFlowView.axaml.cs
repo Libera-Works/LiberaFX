@@ -339,7 +339,10 @@ public partial class CpuParticleFlowView : UserControl
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
             if (!string.IsNullOrEmpty(customName)) node.Name = customName;
             if (!string.IsNullOrEmpty(slot))
+            {
                 graph.SetParameter(node, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+                graph.AppendToDrawOrder(node); // #130: the end of the slot's Draw Stack section
+            }
             // A Ribbon takes its points (and in a Direct Draw nothing else) from pins, not Material inputs.
             if (!CpuParticleSchema.IsRibbonRenderer(drawDef.Kind)) WireRendererInputs(graph, node);
             graph.SelectNode(node);

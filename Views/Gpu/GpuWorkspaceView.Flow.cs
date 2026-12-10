@@ -314,7 +314,11 @@ public partial class GpuWorkspaceView : UserControl
         var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
         var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
         ribbon.Name = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle)?.Name ?? ribbon.Name;
-        if (slot is not null) graph.SetParameter(ribbon, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+        if (slot is not null)
+        {
+            graph.SetParameter(ribbon, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+            graph.AppendToDrawOrder(ribbon); // #130: the end of the slot's Draw Stack section
+        }
         InspectRibbon(vm, ribbon.Id);
         BuildFlow();
     }
@@ -478,7 +482,10 @@ public partial class GpuWorkspaceView : UserControl
         if (graph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
                 node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value &&
                 value.ToString() == flowId) is { } renderer)
+        {
             graph.SetParameter(renderer, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+            graph.AppendToDrawOrder(renderer); // #130: the end of the slot's Draw Stack section
+        }
         BuildFlow();
     }
 

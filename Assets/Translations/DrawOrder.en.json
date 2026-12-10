@@ -1,0 +1,20 @@
+{
+  "DrawOrder.Title": "Draw Order",
+  "DrawOrder.Description": "Which renderer draws first, inside the effect and each Spawnable. Sort Groups sort as a whole against other effects by their Global Order.",
+  "DrawOrder.EffectToDrawOrder": "Every renderer card of the Effect Graph has a place in the Draw Order",
+  "DrawOrder.Hint": "Drag a renderer to change its order inside its scope: higher in the list draws first (behind). Under the Framebuffer, drop it into another Sort Group to move it there. Its Target (Framebuffer or a slot) comes from its Target card. Click a renderer to open its node.",
+  "DrawOrder.RootName": "Effect",
+  "DrawOrder.RootScope": "Effect root: sorted at the effect's position",
+  "DrawOrder.SpawnableScope": "Spawnable Group: each instance is sorted at its own position",
+  "DrawOrder.NoRenderers": "No renderers.",
+  "DrawOrder.Framebuffer": "Framebuffer",
+  "DrawOrder.Slot": "Slot: {0}",
+  "DrawOrder.SortGroup": "Sort Group",
+  "DrawOrder.GlobalOrder": "Global Order",
+  "DrawOrder.GlobalOrderTip": "-128 to 127. A higher Global Order draws in front of other effects and translucent objects, whatever their distance (the engine's sort priority).",
+  "DrawOrder.AddGroup": "+ Add Sort Group",
+  "DrawOrder.RemoveGroup": "Remove this Sort Group: its renderers move to the end of the first group",
+  "DrawOrder.EmptySection": "Drop a renderer here.",
+  "DrawOrder.EntryTip": "Drag to reorder; click to open the node",
+  "DrawOrder.Summary.Empty": "No renderers yet"
+}

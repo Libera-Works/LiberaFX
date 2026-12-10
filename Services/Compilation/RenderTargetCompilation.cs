@@ -35,14 +35,20 @@ public static class RenderTargetCompilation
         return result;
     }
 
-    public static byte[] AddSlots(byte[] render, GraphSnapshot scope)
+    /// <summary>
+    /// Adds the scope's slot names and, when any renderer draws into the Framebuffer, its Sort Groups
+    /// ("sortGroups": [{name, globalOrder}], sort-order.md §3) that the renderers' target.group indexes.
+    /// </summary>
+    public static byte[] AddSlots(byte[] render, GraphSnapshot scope, IReadOnlyList<SortGroup>? sortGroups = null)
     {
         var renderers = Renderers(scope);
         foreach (var renderer in renderers) RenderTargets.Resolve(renderer);
         var used = RenderTargets.UsedSlots(renderers);
-        if (used.Count == 0) return render;
+        var framebuffer = renderers.Any(renderer => RenderTargets.Slot(renderer) is null);
+        if (used.Count == 0 && !framebuffer) return render;
         var root = JsonNode.Parse(render)!.AsObject();
-        root[SlotsProperty] = JsonSerializer.SerializeToNode(used);
+        if (used.Count > 0) root[SlotsProperty] = JsonSerializer.SerializeToNode(used);
+        if (framebuffer) root[DrawOrderLowering.GroupsProperty] = JsonSerializer.SerializeToNode(DrawOrder.Effective(sortGroups));
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 }

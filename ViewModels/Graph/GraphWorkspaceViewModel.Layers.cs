@@ -42,6 +42,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (_navigationSpecializedNode is not null) return;
         _rootOverview = true;
         _localFieldOverview = false;
+        _drawOrderOverview = false;
         SelectNode(null);
         RecordNavigation();
         RaiseLayerChanged();
@@ -49,11 +50,13 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void LeaveRootOverview()
     {
-        if (!_rootOverview && !_localFieldOverview) return;
+        if (!_rootOverview && !_localFieldOverview && !_drawOrderOverview) return;
         _rootOverview = false;
         _localFieldOverview = false;
+        _drawOrderOverview = false;
         OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(IsLocalFieldOverview));
+        OnPropertyChanged(nameof(IsDrawOrderOverview));
     }
 
     // The Local Field screen: the scopes (root + Spawnable Groups) and their fields. Like the
@@ -68,6 +71,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (_navigationSpecializedNode is not null) return;
         _rootOverview = false;
         _localFieldOverview = true;
+        _drawOrderOverview = false;
         SelectNode(null);
         RecordNavigation();
         RaiseLayerChanged();
@@ -239,6 +243,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsLayerFlow));
         OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(IsLocalFieldOverview));
+        OnPropertyChanged(nameof(IsDrawOrderOverview));
         OnPropertyChanged(nameof(WorldFieldCount));
         OnPropertyChanged(nameof(WorldTopologyCount));
         OnPropertyChanged(nameof(PointSetCount));

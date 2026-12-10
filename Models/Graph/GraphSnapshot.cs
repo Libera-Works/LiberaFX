@@ -18,6 +18,8 @@ public sealed record GraphSnapshot(
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
     // #97 target engines (root only): a subset of EngineTargets.All; null means all of them.
     public IReadOnlyList<string>? TargetEngines { get; init; }
+    // #130 the effect root's Sort Groups (root only; Spawnable Groups keep theirs in a hidden parameter); null = one Default group.
+    public IReadOnlyList<SortGroup>? SortGroups { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
@@ -25,6 +27,7 @@ public sealed record GraphSnapshot(
         left.WarmupFps == right.WarmupFps &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
+        DrawOrder.Effective(left.SortGroups).SequenceEqual(DrawOrder.Effective(right.SortGroups)) &&
         GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems) &&
         left.Nodes.Count == right.Nodes.Count &&
         left.Nodes.Zip(right.Nodes).All(pair =>

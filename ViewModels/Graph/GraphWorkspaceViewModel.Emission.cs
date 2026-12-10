@@ -13,7 +13,8 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("Select an unlocked GPU Particle.");
         IReadOnlyList<NodeParameterSnapshot> parameters = [.. node.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],
             new(GpuParticleEditorService.ParameterId, "gpuState", state.Clone())];
-        child = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id);
+        child = AppendSynchronizedRenderers(node, node.ChildGraph!,
+            GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id));
         ExecuteEdit(new SetEmissionStateCommand(node, node.ChildGraph!, child, node.Parameters, parameters));
     }
 
@@ -26,6 +27,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (!GpuParticleEditorService.IsGpu(node.Definition.Kind) || node.ChildGraph is not { } child) return false;
         var synchronized = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id);
         if (ReferenceEquals(synchronized, child)) return false;
+        synchronized = AppendSynchronizedRenderers(node, child, synchronized);
         ExecuteEdit(new SetEmissionStateCommand(node, child, synchronized, node.Parameters, parameters));
         return true;
     }

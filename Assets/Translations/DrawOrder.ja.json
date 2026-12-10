@@ -1,0 +1,20 @@
+{
+  "DrawOrder.Title": "Draw Order",
+  "DrawOrder.Description": "エフェクトと各 Spawnable の中で、どのレンダラーから描くかを決めます。Sort Group は Global Order で、ほかのエフェクトとまとまりごとに並びます。",
+  "DrawOrder.EffectToDrawOrder": "Effect Graph のレンダラーカードはすべて Draw Order のどこかに入ります",
+  "DrawOrder.Hint": "レンダラーをドラッグすると、スコープ内の描画順が変わります。リストの上ほど先に（奥に）描かれます。Framebuffer では別の Sort Group にドロップするとそのグループへ移ります。描き込み先（Framebuffer またはスロット）は Target カードで決まります。クリックするとそのノードを開きます。",
+  "DrawOrder.RootName": "Effect",
+  "DrawOrder.RootScope": "エフェクトのルート: エフェクトの位置で並べ替え",
+  "DrawOrder.SpawnableScope": "Spawnable Group: インスタンスごとに自分の位置で並べ替え",
+  "DrawOrder.NoRenderers": "レンダラーはありません。",
+  "DrawOrder.Framebuffer": "Framebuffer",
+  "DrawOrder.Slot": "スロット: {0}",
+  "DrawOrder.SortGroup": "Sort Group",
+  "DrawOrder.GlobalOrder": "Global Order",
+  "DrawOrder.GlobalOrderTip": "-128 ～ 127。大きいほど、距離に関係なくほかのエフェクトや半透明物体より手前に描かれます（エンジンのソート優先度）。",
+  "DrawOrder.AddGroup": "+ Sort Group を追加",
+  "DrawOrder.RemoveGroup": "この Sort Group を削除します。レンダラーは最初のグループの末尾に移ります",
+  "DrawOrder.EmptySection": "ここにレンダラーをドロップします。",
+  "DrawOrder.EntryTip": "ドラッグで並べ替え、クリックでノードを開きます",
+  "DrawOrder.Summary.Empty": "レンダラーはまだありません"
+}

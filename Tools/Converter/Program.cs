@@ -330,7 +330,8 @@ internal static class Converter
             var graph = resolver.Resolve(project.Graph) with
             {
                 ResourceIdentities = project.Graph.ResourceIdentities,
-                TargetEngines = project.Graph.TargetEngines
+                TargetEngines = project.Graph.TargetEngines,
+                SortGroups = project.Graph.SortGroups
             };
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             if (export is null)
