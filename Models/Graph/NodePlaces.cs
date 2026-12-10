@@ -122,10 +122,17 @@ public sealed class NodePlaces
         _ => "unusable"
     };
 
-    /// <summary>Reads a definition's <c>places</c> object. Undefined (absent) means <see cref="Default"/>.</summary>
-    public static NodePlaces Parse(JsonElement places)
+    /// <summary>Where a renderer definition (rendererTarget) without places is usable: a particle's own level.</summary>
+    public static NodePlaces Renderer { get; } = new(Every.ToDictionary(place => place,
+        place => place == NodePlace.Particle ? PlaceUse.Usable : PlaceUse.Unusable));
+
+    /// <summary>
+    /// Reads a definition's <c>places</c> object. Undefined (absent) means <see cref="Default"/>, or
+    /// <see cref="Renderer"/> for a renderer definition.
+    /// </summary>
+    public static NodePlaces Parse(JsonElement places, bool renderer = false)
     {
-        if (places.ValueKind == JsonValueKind.Undefined || places.ValueKind == JsonValueKind.Null) return Default;
+        if (places.ValueKind == JsonValueKind.Undefined || places.ValueKind == JsonValueKind.Null) return renderer ? Renderer : Default;
         if (places.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Node places must be an object of place names to usable, lowered or unusable.");
         var entries = new List<(string Key, PlaceUse Use)>();

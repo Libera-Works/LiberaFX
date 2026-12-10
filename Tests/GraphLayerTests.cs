@@ -93,7 +93,7 @@ internal static class GraphLayerTests
 
         Require(graph.EnterLayer(GraphLayer.Field) && graph.IsFieldLayer && graph.HasLayer(GraphLayer.Field), "Entering the Field Graph creates it.");
         Require(graph.Nodes.Count == 0, "The Field Graph starts empty.");
-        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Effect Graph", StringComparison.Ordinal),
+        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Field", StringComparison.Ordinal),
             "Add Node refuses Effect nodes in the Field Graph.");
         Require(graph.CanCreateNode(Definition("Comment").Kind, out _), "Comments are allowed in every graph.");
         graph.CreateNode(Definition("Comment").Kind);

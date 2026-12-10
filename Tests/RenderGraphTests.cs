@@ -141,7 +141,8 @@ internal static class RenderGraphTests
         var extra = twoOutputs.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind) with { Id = Guid.NewGuid() };
         RequireInvalid(() => RenderGraphSchema.Validate(Renderer(twoOutputs with { Nodes = [.. twoOutputs.Nodes, extra] })),
             "A Render Graph has exactly one Render Output.");
-        RequireInvalid(() => RenderGraphSchema.ValidateLocations(new GraphSnapshot([Node("RenderView")], [])),
+        // #121: a context node outside a Render Graph loads (red frame) but does not compile.
+        RequireInvalid(() => NodeAvailability.RequireUsable(new GraphSnapshot([Node("RenderView")], [])),
             "Render View is valid only in a Render Graph.");
     }
 

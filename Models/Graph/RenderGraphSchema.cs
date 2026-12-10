@@ -202,6 +202,9 @@ public static class RenderGraphSchema
     public static void RequireUsable(GraphNodeSnapshot renderer, IReadOnlyList<Guid>? path = null)
     {
         if (renderer.ChildGraph is not { } graph) return;
+        // Custom Topology and Point Attributes reach the Render Graph lowering after their own lowering, which adds
+        // Render Particle Custom slot reads; their authored graphs are checked by NodeAvailability.RequireUsable.
+        if (IsTopologyRule(renderer.Kind) || IsPointRule(renderer.Kind)) return;
         var place = NodeAvailability.ChildPlace(renderer.Kind, NodePlace.Effect);
         if (NodeAvailability.Problems(graph, place, [.. path ?? [], renderer.Id]).FirstOrDefault() is { } problem)
         {

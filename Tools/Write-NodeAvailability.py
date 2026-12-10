@@ -40,7 +40,8 @@ def places(node):
     """The use of every place, read like NodePlaces.Parse: absent = default; groups first, then single places."""
     raw = node.get("places")
     if raw is None:
-        return {place: ("usable" if place in DEFAULT_PLACES else "unusable") for place in PLACES}
+        defaults = ("particle",) if node.get("rendererTarget") else DEFAULT_PLACES
+        return {place: ("usable" if place in defaults else "unusable") for place in PLACES}
     if not isinstance(raw, dict):
         raise ValueError(f"{node['kind']}: places must be an object")
     result = {place: "unusable" for place in PLACES}

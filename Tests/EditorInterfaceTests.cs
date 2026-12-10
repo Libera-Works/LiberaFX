@@ -274,13 +274,14 @@ internal static class EditorInterfaceTests
     private static void VerifyLifecycleHelp()
     {
         var root = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var life = root.CreateNode(new GraphNodeKind("LifeTime"));
+        // Life Time is usable only in a Spawnable Group (#121); it is created in the child Spawnable below.
         var destroy = root.CreateNode(new GraphNodeKind("OnDestroy"));
         var delay = root.CreateNode(new GraphNodeKind("Delay"));
         var spawnable = root.CreateNode(GraphNodeKind.SpawnableGroup);
         var child = new GraphWorkspaceViewModel(new UndoRedoManager());
         var childGroup = child.CreateNode(GraphNodeKind.SpawnableGroup);
         if (!child.EnterGraph(childGroup)) throw new InvalidOperationException("Cannot enter Spawnable for lifecycle help.");
+        var life = child.CreateNode(new GraphNodeKind("LifeTime"));
         var ownerDestroy = child.CreateNode(new GraphNodeKind("OwnerDestroy"));
         var spawnInput = child.CreateNode(new GraphNodeKind("SpawnInputFloat"));
         var entries = new[]

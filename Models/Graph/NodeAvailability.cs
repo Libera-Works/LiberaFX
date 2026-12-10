@@ -187,8 +187,14 @@ public static class NodeAvailability
         var name = definition?.Name ?? problem.Node.Kind.Value;
         return problem.PortType is { } type
             ? $"'{problem.Node.Name}' ({name}) carries {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(problem.Place)} cannot carry."
-            : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}.";
+            : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}." + Hint(problem);
     }
+
+    // What to use instead, where the replacement is not obvious from the place.
+    private static string Hint(NodeAvailabilityProblem problem) =>
+        GameIoSchema.IsNode(problem.Node.Kind) && !GameIoSchema.IsInstanceNode(problem.Node.Kind) && problem.Place != NodePlace.Effect
+            ? " Use Spawn Input/Output for template data, or place named Game I/O at the effect root."
+            : "";
 
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>
     public static void RequireUsable(GraphSnapshot root)

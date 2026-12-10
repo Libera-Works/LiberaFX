@@ -856,7 +856,7 @@ public sealed record GraphNodeDefinition(
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
             RendererTarget = node.RendererTarget,
-            Places = NodePlaces.Parse(node.Places),
+            Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
             RenderGraph = renderGraph,
             RendererCards = cards,
             Parameters = parameters.AsReadOnly(),
