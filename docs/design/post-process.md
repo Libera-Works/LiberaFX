@@ -191,6 +191,10 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Persistent slots would allow accumulation effects (afterimages of one particle system, layered motion blur), so
   candidates are a clear mode such as Every Frame / Fade (frame-rate independent decay) / Keep, a reset API for camera
   cuts and resizes, and whether a slot may be read while drawn (two textures). Undecided; R2/R3 implement Every Frame.
+  Latest candidate (user, 2026-12-10), named by who owns the clear: **Every Frame** (Libera clears at the start of each
+  view), **In Use** (kept while any effect writes the slot; when none does, Libera clears it and stops its consumer,
+  so a finished effect leaves no stale image), **For Runtime** (Libera never clears; the game decides, e.g. marks that
+  outlive effects, so no reset API is needed). Still open: Fade as a mode or as an In Use option; read while drawn.
 
 ## 5. Later (implementation)
 
