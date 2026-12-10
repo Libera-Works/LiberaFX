@@ -1,0 +1,419 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Procedural;
+using LiberaFx.Services.Settings;
+using LiberaFx.Views.Gpu;
+using LiberaFx.Views.Graph;
+using LiberaGpu.Core;
+
+namespace LiberaFx.Tests;
+
+// Render targets R1 (docs/design/post-process.md §1.2–§1.5, §5 R1, #112): the project's slot list, Target cards above
+// unchanged renderers, "target" in CPU particle / GPU renderer binding / Direct Draw payloads, the Procedural Material
+// RGBA output mapping and the builtin:distortion-ring preset.
+public static class RenderTargetTests
+{
+    private const string Slot = "Distortion";
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static GraphNodeDefinition Definition(string typeName) =>
+        GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+
+    private static GraphNodeSnapshot Node(string typeName, double x = 0, double y = 0, GraphSnapshot? child = null,
+        IReadOnlyList<NodeParameterSnapshot>? parameters = null)
+    {
+        var definition = Definition(typeName);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory,
+            ChildGraph: child, Parameters: parameters);
+    }
+
+    private static NodeParameterSnapshot TargetParameter(string slot) =>
+        new(RenderTargets.ParameterId, "string", JsonSerializer.SerializeToElement(slot));
+
+    private static GraphNodeSnapshot WithTarget(GraphNodeSnapshot node, string? slot) => slot is null ? node : node with
+    {
+        Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != RenderTargets.ParameterId), TargetParameter(slot)]
+    };
+
+    /// <summary>A Procedural Material with the builtin:distortion-ring recipe.</summary>
+    public static GraphNodeSnapshot RingMaterial() => Node("ProceduralMaterial", 0, 300, parameters:
+        [new("proceduralState", "string", JsonSerializer.SerializeToElement(
+            ProceduralResourceSchema.Encode(ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset))))]);
+
+    // Renderers of a CPU particle or Direct Draw child graph drawing into `slot`, material wired to its Material input.
+    private static GraphSnapshot Targeted(GraphSnapshot child, string? slot) => child with
+    {
+        Nodes = child.Nodes.Select(node => CpuParticleSchema.IsRenderer(node.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Kind)
+            ? WithTarget(node, slot) : node).ToArray()
+    };
+
+    /// <summary>The default CPU particle with its sprite renderer under a Render Texture target (or the Framebuffer).</summary>
+    public static GraphSnapshot CpuSample(out GraphNodeSnapshot system, string? slot = Slot, bool material = true)
+    {
+        var particle = Definition("CpuParticle");
+        var child = Targeted(CpuParticleSchema.CreateChild(particle.Kind), slot);
+        system = new GraphNodeSnapshot(Guid.NewGuid(), particle.Kind, "Shock wave particles", 400, 80, particle.PortType,
+            particle.PortCategory, ChildGraph: child);
+        if (!material) return new([system], []) { AutoDestroyWhenIdle = false };
+        var input = child.Nodes.First(node => CpuParticleSchema.IsRendererInput(node.Kind));
+        var ring = RingMaterial();
+        return new([ring, system], [new(ring.Id, system.Id, CpuParticleSchema.PortId(input.Id), "value")]) { AutoDestroyWhenIdle = false };
+    }
+
+    /// <summary>A Direct Draw at (1, 2, 3): one 1 m camera-facing sprite quad, colour alpha 1, drawing the ring into the slot.</summary>
+    public static GraphSnapshot DirectSample(out GraphNodeSnapshot draw, string? slot = Slot)
+    {
+        var child = Targeted(CpuParticleSchema.CreateChild(DirectDrawSchema.Kind), slot);
+        draw = Node(DirectDrawSchema.KindName, 400, 80, child);
+        var matrix = Node("MatrixCompose", 80, 80, parameters:
+        [
+            new("row0", "vector4", JsonSerializer.SerializeToElement(new double[] { 1, 0, 0, 1 })),
+            new("row1", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 1, 0, 2 })),
+            new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))
+        ]);
+        var input = child.Nodes.First(node => CpuParticleSchema.IsRendererInput(node.Kind));
+        var ring = RingMaterial();
+        return new([matrix, ring, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
+            new(ring.Id, draw.Id, CpuParticleSchema.PortId(input.Id), "value")]) { AutoDestroyWhenIdle = false };
+    }
+
+    /// <summary>The default GPU particle with its sprite render step under the slot, the ring material on its Material pin.</summary>
+    public static GraphSnapshot GpuSample(out GraphNodeSnapshot gpu, string? slot = Slot)
+    {
+        var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80,
+            definition.PortType, definition.PortCategory));
+        var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, GpuParticleEditorService.ReadState(gpu), gpu.Id);
+        gpu = gpu with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? WithTarget(node, slot) : node).ToArray()
+            }
+        };
+        var ring = RingMaterial();
+        return new([ring, gpu], [new(ring.Id, gpu.Id, "proceduralMaterial", "value")]) { AutoDestroyWhenIdle = false };
+    }
+
+    /// <summary>
+    /// Writes cpu-distortion.lfxp, gpu-distortion.lfxp, direct-distortion.lfxp (renderers under the Distortion slot,
+    /// builtin:distortion-ring material) and framebuffer-default.lfxp (the default CPU particle, Framebuffer only).
+    /// </summary>
+    public static void WriteFixtures(string directory)
+    {
+        RenderTargets.ResetCurrent();
+        Directory.CreateDirectory(directory);
+        void Write(string file, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, file),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        Write("cpu-distortion.lfxp", CpuSample(out _));
+        Write("gpu-distortion.lfxp", GpuSample(out _));
+        Write("direct-distortion.lfxp", DirectSample(out _));
+        Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
+        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "framebuffer-default.lfxp" })
+            Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
+    }
+
+    public static void Run()
+    {
+        RenderTargets.ResetCurrent();
+        try
+        {
+            Slots();
+            Cards();
+            Menus();
+            Cpu();
+            Direct();
+            Gpu();
+            UnknownSlot();
+            OutputMapping();
+            DistortionRing();
+        }
+        finally
+        {
+            RenderTargets.ResetCurrent();
+        }
+    }
+
+    private static void Slots()
+    {
+        var defaults = RenderTargets.DefaultSlots;
+        Require(defaults.Count == 1, "The default slot list is Distortion only.");
+        var distortion = defaults[0];
+        Require(distortion.Name == Slot && distortion.Blend == RenderTargetSlot.BlendAdd && distortion.DepthTest &&
+            distortion.Clear.SequenceEqual([0d, 0, 0, 0]) && distortion.Consumer == "builtin:distortion-composite" &&
+            distortion.Channels.Count == 4 &&
+            distortion.Channels.Take(2).All(channel => channel.Range == RenderTargetChannel.Signed && channel.Label.Length > 0) &&
+            distortion.Channels.Skip(2).All(channel => channel.Range == RenderTargetChannel.Unit),
+            "Distortion: RG signed (U / V offset), Add, clear 0, depth test on, consumer builtin:distortion-composite.");
+        Require(ReferenceEquals(RenderTargets.Current, RenderTargets.DefaultSlots) || RenderTargets.Current.SequenceEqual(defaults),
+            "Without a project list the defaults apply.");
+        Require(RenderTargets.Consumers.Contains("builtin:distortion-composite"), "The distortion composite is a known consumer.");
+
+        // Round trip and limits.
+        var json = RenderTargets.SerializeSlots(defaults);
+        Require(RenderTargets.ParseSlots(json).Single() is { Name: Slot, Blend: "Add" }, "A slot list round-trips: " + json);
+        RenderTargetSlot Make(string name, string blend = "Max") => distortion with { Name = name, Blend = blend, Consumer = null };
+        RenderTargets.Validate(Enumerable.Range(0, RenderTargets.MaximumSlots).Select(i => Make("Slot" + i)).ToArray());
+        RequireRejected(() => RenderTargets.Validate(Enumerable.Range(0, RenderTargets.MaximumSlots + 1).Select(i => Make("Slot" + i)).ToArray()),
+            "at most 8", "Nine slots");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask"), Make("mask")]), "defined twice", "Duplicate names");
+        RequireRejected(() => RenderTargets.Validate([Make("1Mask")]), "starts with a letter", "A name starting with a digit");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask", "Multiply")]), "Add, Max or Alpha", "An unknown blend");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Channels = distortion.Channels.Take(3).ToArray() }]),
+            "four channels", "Three channels");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Clear = [0, 0, double.NaN, 0] }]), "finite RGBA clear", "A NaN clear");
+        RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Consumer = "builtin:nothing" }]), "unknown consumer", "An unknown consumer");
+
+        // The project's list is what the compiler resolves against.
+        RenderTargets.Current = [distortion, Make("Mask")];
+        Require(RenderTargets.FindSlot("Mask") is not null && RenderTargets.FreeSlots([Slot]).Single().Name == "Mask" &&
+            RenderTargets.TargetOrder(["Mask", null, "Gone", Slot]).SequenceEqual([null, Slot, "Mask", "Gone"]),
+            "Target order: Framebuffer, project slots in order, unknown last; free slots exclude those in use.");
+        RenderTargets.ResetCurrent();
+    }
+
+    private static void Cards()
+    {
+        Require(RenderTargets.Cards.Count == 2 &&
+            RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: false, PicksSlot: false } &&
+            RenderTargets.Card(RenderTargets.RenderTexture) is { Removable: true, PicksSlot: true },
+            "Target cards come from Assets/RenderTargets: Framebuffer (always, unremovable) and Render Texture (picks a slot).");
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "RibbonDraw", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer" })
+        {
+            var definition = Definition(typeName);
+            Require(definition.RendererCards!.Values.All(card => card.Accepts(RenderTargets.Framebuffer) && card.Accepts(RenderTargets.RenderTexture)),
+                $"{typeName}'s cards accept both targets.");
+            Require(definition.Parameters.Single(p => p.Id == RenderTargets.ParameterId) is { Hidden: true, Type: "string" },
+                $"{typeName} has the hidden renderTarget parameter.");
+        }
+        foreach (var definition in GraphNodeDefinition.All.Where(item => item.RendererCards is { Count: > 0 } && item.TypeName.Contains("Metaball")))
+            Require(definition.RendererCards!.Values.All(card => card.Accepts(RenderTargets.Framebuffer) && !card.Accepts(RenderTargets.RenderTexture)),
+                $"{definition.TypeName} draws into the Framebuffer only.");
+    }
+
+    private static void Menus()
+    {
+        var all = GraphNodeDefinition.All;
+        static string Label(RendererCard card) => card.Name;
+        foreach (var context in new[] { RendererCardContext.CpuParticle, RendererCardContext.DirectDraw, RendererCardContext.GpuParticle })
+        {
+            var framebuffer = RendererCardContext.Offered(all, context, Label, RenderTargets.Framebuffer);
+            var texture = RendererCardContext.Offered(all, context, Label, RenderTargets.RenderTexture);
+            Require(texture.Count > 0 && texture.All(framebuffer.Contains) && texture.All(def => !def.TypeName.Contains("Metaball")),
+                $"{context}: a Render Texture target offers a subset of the Framebuffer's renderers, no Metaball.");
+            Require(framebuffer.Any(def => def.TypeName.Contains("Sprite")) && texture.Any(def => def.TypeName.Contains("Sprite")) &&
+                texture.Any(def => CpuParticleSchema.IsRibbonRenderer(def.Kind)),
+                $"{context}: both targets offer a sprite and a ribbon.");
+            if (context != RendererCardContext.DirectDraw)
+                Require(framebuffer.Any(def => def.TypeName.Contains("Metaball")), $"{context}: the Framebuffer offers a Metaball.");
+        }
+        var gpu = GpuWorkspaceView.OfferedRenderers(RenderTargets.RenderTexture).Select(def => def.TypeName).ToArray();
+        Require(gpu.Contains("GpuParticleSpriteRenderer") && gpu.Contains("GpuParticleModelRenderer") && gpu.Contains("RibbonDraw") &&
+            !gpu.Any(name => name.Contains("Metaball")) &&
+            GpuWorkspaceView.OfferedRenderers(RenderTargets.Framebuffer).Any(def => def.TypeName.Contains("Metaball")),
+            "GPU Target cards: Sprite / Model / Ribbon under a Render Texture, Metaball under the Framebuffer: " + string.Join(", ", gpu));
+
+        // Target card text and + Add Target.
+        var text = LocalizationService.Shared;
+        var framebufferStage = CpuParticleFlowView.TargetStage(text, null, true);
+        var slotStage = CpuParticleFlowView.TargetStage(text, Slot, true);
+        Require(framebufferStage is { IsTarget: true, TargetSlot: null, HasAction: false } && framebufferStage.Title.Contains("Framebuffer") &&
+            slotStage is { IsTarget: true, TargetSlot: Slot } && slotStage.Title.Contains(Slot) && slotStage.Detail.Contains("Add"),
+            $"Target cards name their target: '{framebufferStage.Title}', '{slotStage.Title}' ({slotStage.Detail}).");
+        var cpuTexture = RendererCardContext.Offered(all, RendererCardContext.CpuParticle, Label, RenderTargets.RenderTexture);
+        var menu = CpuParticleFlowView.BuildAddTargetMenu([null], cpuTexture, def => def.Name, (_, _) => { });
+        var slotItem = menu.Items.OfType<Avalonia.Controls.MenuItem>().Single();
+        Require(slotItem.Tag as string == Slot && slotItem.Items.Count == cpuTexture.Count,
+            "+ Add Target offers each free slot with the renderers a Render Texture takes.");
+        var full = CpuParticleFlowView.BuildAddTargetMenu([Slot], cpuTexture, def => def.Name, (_, _) => { });
+        Require(full.Items.OfType<Avalonia.Controls.MenuItem>().Single() is { IsEnabled: false, Tag: null },
+            "With every slot in use, + Add Target offers nothing (one Target per slot per node).");
+    }
+
+    private static JsonElement Render(GraphSnapshot graph)
+    {
+        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
+        return scene.RootElement.Clone();
+    }
+
+    private static void RequireTarget(JsonElement item, string? slot, string label)
+    {
+        var target = item.GetProperty("target");
+        Require(target.GetProperty("kind").GetString() == RenderTargets.Kind(slot) &&
+            (slot is null ? !target.TryGetProperty("slot", out _) : target.GetProperty("slot").GetString() == slot),
+            $"{label} carries target {RenderTargets.Kind(slot)} {slot}: {item.GetRawText()}");
+    }
+
+    private static void Cpu()
+    {
+        var render = Render(CpuSample(out var system));
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == system.Id);
+        RequireTarget(item, Slot, "A CPU sprite under the Distortion target");
+        Require(render.GetProperty(RenderTargetCompilation.SlotsProperty).EnumerateArray().Select(e => e.GetString()).SequenceEqual([Slot]),
+            "The package lists the slot names its renderers use.");
+        Require(item.TryGetProperty("proceduralMaterial", out _), "The renderer itself is unchanged: its material is the ring.");
+
+        var plain = Render(CpuSample(out _, null, material: false));
+        RequireTarget(plain.GetProperty("cpuParticles")[0], null, "A default CPU sprite");
+        Require(!plain.TryGetProperty(RenderTargetCompilation.SlotsProperty, out _), "Framebuffer-only packages list no slots.");
+    }
+
+    private static void Direct()
+    {
+        var graph = DirectSample(out var draw);
+        CpuParticleSchema.ValidateContext(graph);
+        var render = Render(graph);
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == draw.Id);
+        RequireTarget(item, Slot, "A Direct Draw sprite under the Distortion target");
+        Require(render.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "Direct Draw lists its slot.");
+        RequireTarget(Render(DirectSample(out _, null)).GetProperty("cpuParticles")[0], null, "A default Direct Draw sprite");
+    }
+
+    private static void Gpu()
+    {
+        var package = SpawnableGroupPackage.Compile(GpuSample(out _));
+        using var payload = JsonDocument.Parse(package.RootGpuPrograms);
+        var binding = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").EnumerateArray().Single();
+        RequireTarget(binding, Slot, "A GPU sprite binding under the Distortion target");
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        Require(render.RootElement.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "GPU packages list their slot.");
+
+        using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(GpuSample(out _, null)).RootGpuPrograms);
+        RequireTarget(plain.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0], null,
+            "A default GPU sprite binding");
+    }
+
+    private static void UnknownSlot()
+    {
+        RequireRejected(() => SpawnableGroupPackage.Compile(CpuSample(out _, "Missing")), "which this project does not define",
+            "A CPU renderer drawing into an unknown slot");
+        RequireRejected(() => SpawnableGroupPackage.Compile(GpuSample(out _, "Missing")), "which this project does not define",
+            "A GPU renderer drawing into an unknown slot");
+        RequireRejected(() => SpawnableGroupPackage.Compile(DirectSample(out _, "Missing")), "which this project does not define",
+            "A Direct Draw renderer drawing into an unknown slot");
+        // A renderer whose card cannot take a Render Texture (Metaball) is rejected under one.
+        var metaball = GraphNodeDefinition.All.First(def => def.TypeName.Contains("Metaball") && def.RendererCards is { Count: > 0 });
+        var node = new GraphNodeSnapshot(Guid.NewGuid(), metaball.Kind, metaball.Name, 0, 0, metaball.PortType, metaball.PortCategory,
+            Parameters: [TargetParameter(Slot)]);
+        RequireRejected(() => RenderTargets.Resolve(node), "Framebuffer", "A Metaball under a Render Texture");
+        // A slot removed from the project list fails the next compile.
+        RenderTargets.Current = [RenderTargets.DefaultSlots[0] with { Name = "Other" }];
+        try
+        {
+            RequireRejected(() => SpawnableGroupPackage.Compile(CpuSample(out _)), "Known slots: Other", "A slot the project no longer defines");
+        }
+        finally { RenderTargets.ResetCurrent(); }
+    }
+
+    private static void OutputMapping()
+    {
+        // R = a constant -0.5, G = the Color op's blue, B = UV's u, A = a constant 2 (signed and out-of-range values kept).
+        var color = ProceduralResourceSchema.CreatePixel(1, 0) with { Values = [0.1f, 0.2f, 0.3f, 0.4f, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var uv = ProceduralResourceSchema.CreatePixel(0, 1);
+        var recipe = new ProceduralRecipe
+        {
+            Operations = [color, uv],
+            OutputRegister = 1,
+            OutputChannels = [new() { Constant = -0.5f }, new() { Register = 1, Channel = 2 }, new() { Register = 2, Channel = 0 }, new() { Constant = 2 }]
+        };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        var compiled = ProceduralPixelCompilation.Compile(recipe);
+        var last = compiled.Operations[^1];
+        Require(compiled.OutputChannels is null && last.Kind == ProceduralResourceSchema.OutputChannelsKind &&
+            compiled.OutputRegister == compiled.Operations.Length && last.InputA == 0 && last.InputB == 0 &&
+            last.Values.Take(4).SequenceEqual([-1f, 1, 2, -1]) && last.Values.Skip(4).Take(4).SequenceEqual([0f, 2, 0, 0]) &&
+            last.Values.Skip(8).Take(4).SequenceEqual([-0.5f, 0, 0, 2]),
+            "The compiler lowers the mapping to one Output Channels operation (kind 46) as the program output.");
+        // Pruning keeps the operations the mapping reads even when the Output operation is another.
+        Require(compiled.Operations.Length == 3, "Both mapped operations survive pruning.");
+
+        var material = Node("ProceduralMaterial", parameters: [new("proceduralState", "string",
+            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))]);
+        var rgba = ProceduralTexturePreview.SampleParticle(material, 0.25f, 0.75f, [1, 1, 1, 1]);
+        Require(Near(rgba[0], -0.5) && Near(rgba[1], 0.3) && Near(rgba[2], 0.25) && Near(rgba[3], 2),
+            $"The native evaluator applies the mapping unclamped: {string.Join(", ", rgba)}");
+        // Without a mapping the Output operation's colour is the result (the Framebuffer behaviour).
+        var plain = Node("ProceduralMaterial", parameters: [new("proceduralState", "string",
+            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe with { OutputChannels = null })))]);
+        var colour = ProceduralTexturePreview.SampleParticle(plain, 0.25f, 0.75f, [1, 1, 1, 1]);
+        Require(Near(colour[0], 0.1) && Near(colour[3], 0.4), "No mapping keeps the default colour.");
+
+        RequireRejected(() => ProceduralResourceSchema.Validate(recipe with { OutputChannels = recipe.OutputChannels!.Take(3).ToArray() }, "ProceduralMaterial"),
+            "four channels", "Three mapped channels");
+        RequireRejected(() => ProceduralResourceSchema.Validate(recipe with { OutputChannels = [new() { Register = 3 }, new(), new(), new()] }, "ProceduralMaterial"),
+            "four channels", "A mapped register past the operations");
+        RequireRejected(() => ProceduralResourceSchema.Validate(recipe, "ProceduralTexture"), "four channels", "A mapping on a Procedural Texture");
+    }
+
+    private static bool Near(double a, double b, double epsilon = 1e-4) => Math.Abs(a - b) <= epsilon;
+
+    // LiberaDistortionRing (Runtime/Shared/Shaders/Distortion/Distortion.lsl) transcribed: the reference for the preset.
+    private static (double X, double Y) Ring(double u, double v, double radius, double width)
+    {
+        static double Smooth(double lo, double hi, double x)
+        {
+            var t = Math.Clamp((x - lo) / (hi - lo), 0, 1);
+            return t * t * (3 - 2 * t);
+        }
+        double px = u * 2 - 1, py = 1 - v * 2;
+        var r = Math.Sqrt(px * px + py * py);
+        var w = Math.Max(width, 0.0001);
+        var bump = 1 - Smooth(0, w, Math.Abs(r - radius));
+        var edge = 1 - Smooth(1 - 0.5 * w, 1, r);
+        return r > 0.000001 ? (px * bump * edge / r, py * bump * edge / r) : (0, 0);
+    }
+
+    private static void DistortionRing()
+    {
+        Require(ProceduralResourceSchema.MaterialPresets.Contains(ProceduralResourceSchema.DistortionRingPreset), "builtin:distortion-ring is a preset.");
+        var recipe = ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset);
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        var ring = recipe.Operations.Single(op => op.Kind == ProceduralResourceSchema.DistortionRingKind);
+        Require(ring.Values[0] == 0.65f && ring.Values[1] == 0.25f && ring.Values[2] == 0.03f &&
+            ProceduralResourceSchema.PixelParameterName((int)ring.Kind, 0) == "Radius" &&
+            ProceduralResourceSchema.PixelParameterName((int)ring.Kind, 1) == "Width" &&
+            ProceduralResourceSchema.PixelParameterName((int)ring.Kind, 2) == "Strength",
+            "Radius 0.65, Width 0.25, Strength 0.03 UV units, named so their pins drive them.");
+        var material = RingMaterial();
+        var effective = ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters);
+        Require(effective.InputPorts!.Count(port => port.Id.StartsWith("stage_", StringComparison.Ordinal) &&
+                port.Id.Contains(ring.Id.ToString("N"), StringComparison.Ordinal)) == 3,
+            "The ring's Radius / Width / Strength are material inputs.");
+
+        foreach (var (u, v, alpha) in new[] { (0.5, 0.5, 1.0), (0.5 + 0.65 / 2, 0.5, 1.0), (0.3, 0.2, 1.0), (0.75, 0.9, 0.5), (0.95, 0.95, 1.0), (0.42, 0.61, 0.25) })
+        {
+            var (x, y) = Ring(u, v, 0.65, 0.25);
+            var rgba = ProceduralTexturePreview.SampleParticle(material, (float)u, (float)v, [1, 1, 1, (float)alpha]);
+            // RG = the offset in the quad's UV directions (v grows against Up) × strength × alpha; B, A = 0.
+            Require(Near(rgba[0], x * 0.03 * alpha, 1e-5) && Near(rgba[1], -y * 0.03 * alpha, 1e-5) && rgba[2] == 0 && rgba[3] == 0,
+                $"Ring at ({u}, {v}) alpha {alpha}: expected ({x * 0.03 * alpha}, {-y * 0.03 * alpha}, 0, 0), got ({string.Join(", ", rgba)}).");
+        }
+        var onRing = ProceduralTexturePreview.SampleParticle(material, 0.5f + 0.65f / 2, 0.5f, [1, 1, 1, 1]);
+        Require(onRing[0] > 0.02, "On the ring the offset points outwards at almost full strength.");
+    }
+
+    private static void RequireRejected(Action action, string expected, string label)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (error.ToString().Contains(expected, StringComparison.Ordinal))
+        {
+            return;
+        }
+        catch (Exception error)
+        {
+            throw new InvalidOperationException($"{label} must be rejected with '{expected}', got: {error.Message}");
+        }
+        throw new InvalidOperationException($"{label} must be rejected with '{expected}'.");
+    }
+
+    private static void RequireRejected(Func<object> action, string expected, string label) => RequireRejected(() => { action(); }, expected, label);
+}

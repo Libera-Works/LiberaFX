@@ -2094,6 +2094,35 @@
       }
     },
     {
+      "id": "render-targets",
+      "title": "Render Targets",
+      "group": "render",
+      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping and the builtin:distortion-ring preset.",
+      "paths": [
+        "Assets/RenderTargets/**",
+        "Models/Graph/RenderTargets.cs",
+        "Models/Graph/RendererCards.cs",
+        "Services/Compilation/RenderTargetCompilation.cs",
+        "Services/Compilation/ProceduralPixelCompilation.cs",
+        "Services/Settings/TeamProfilesService.cs",
+        "Views/Windows/SettingsWindow.RenderTargets.cs",
+        "Views/Graph/CpuParticleFlowView.axaml*",
+        "Views/Gpu/GpuWorkspaceView.Flow.cs",
+        "Runtime/Shared/Shaders/Distortion/**",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaDistortion.ush",
+        "Runtime/Integrations/Unity/Runtime/LiberaDistortion.hlsl",
+        "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaDistortion.h",
+        "Tests/RenderTargetTests.cs"
+      ],
+      "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk"],
+      "tests": {
+        "dotnet": ["--render-targets"]
+      },
+      "smoke": {
+        "dotnet": ["--render-targets"]
+      }
+    },
+    {
       "id": "live-preview",
       "title": "Live Preview and Package Preview",
       "group": "live",
@@ -2804,6 +2833,7 @@
     {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-2d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},

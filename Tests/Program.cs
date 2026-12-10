@@ -831,6 +831,18 @@ internal static class Program
             LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);
             return;
         }
+        if (args is ["--render-targets"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RenderTargetTests.Run();
+            return;
+        }
+        if (args is ["--render-target-fixtures", var renderTargetDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RenderTargetTests.WriteFixtures(renderTargetDirectory);
+            return;
+        }
         if (args is ["--post-process"])
         {
             LiberaFx.Tests.PostProcessTests.Run();
