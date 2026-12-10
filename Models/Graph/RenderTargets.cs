@@ -193,7 +193,9 @@ public static class RenderTargets
 
     private static DefinitionFile LoadDefinitions()
     {
-        using var stream = BuiltInAssets.Open("RenderTargets", "RenderTargets");
+        // The copy beside the binaries first (like node definitions), so the compiler runs without the UI's asset loader.
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "RenderTargets", "RenderTargets.json");
+        using var stream = File.Exists(path) ? File.OpenRead(path) : BuiltInAssets.Open("RenderTargets", "RenderTargets");
         var file = JsonSerializer.Deserialize<DefinitionJson>(stream, Options)
             ?? throw new InvalidDataException("The render target definitions are empty.");
         var cards = (file.Targets ?? []).Select(card => new RenderTargetCardDefinition(card.Kind ?? "", card.Name ?? "",
