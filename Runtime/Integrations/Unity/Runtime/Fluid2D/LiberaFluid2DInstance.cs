@@ -32,6 +32,8 @@ namespace LiberaFx.Unity
         private long reservedBytes;
         private ComputeShader compute;
         private ComputeBuffer[] buffers;
+        private LiberaFluidGrid grid;
+        private LiberaFluidGridKey gridKey;
         private RenderTexture output;
         private RenderTexture fieldOutput;
         private RenderTexture colorOutput;
@@ -113,35 +115,14 @@ namespace LiberaFx.Unity
                 for (var i = 0; i < Names.Length; i++) kernels[i] = compute.FindKernel(Names[i]);
                 worldFieldStandIn = new ComputeBuffer(1, 4);
                 worldFieldStandIn.SetData(new uint[1]);
-                buffers = new ComputeBuffer[7];
-                for (var i = 0; i < buffers.Length; i++)
-                    buffers[i] = new ComputeBuffer(settings.width * settings.height, 16, ComputeBufferType.Structured);
-                var descriptor = new RenderTextureDescriptor(settings.width, settings.height)
-                {
-                    graphicsFormat = GraphicsFormat.R16G16B16A16_SFloat,
-                    depthBufferBits = 0, enableRandomWrite = true, msaaSamples = 1
-                };
-                output = new RenderTexture(descriptor)
-                {
-                    name = "Libera FX Fluid2D " + NodeId,
-                    hideFlags = HideFlags.DontSave, filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp
-                };
-                if (!output.Create()) throw new InvalidOperationException("Could not allocate Fluid2D output texture.");
-                descriptor.graphicsFormat = GraphicsFormat.R32G32B32A32_SFloat;
-                fieldOutput = new RenderTexture(descriptor)
-                {
-                    name = "Libera FX Fluid2D Fields " + NodeId, hideFlags = HideFlags.DontSave,
-                    filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
-                };
-                if (!fieldOutput.Create()) throw new InvalidOperationException("Could not allocate Fluid2D field texture.");
-                descriptor.graphicsFormat = GraphicsFormat.R16G16B16A16_SFloat;
-                colorOutput = new RenderTexture(descriptor)
-                {
-                    name = "Libera FX Fluid2D Color " + NodeId, hideFlags = HideFlags.DontSave,
-                    filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
-                };
-                if (!colorOutput.Create()) throw new InvalidOperationException("Could not allocate straight-alpha fluid color.");
+                // #123: the grids and outputs come from the fluid pool (reused when a stopped fluid of this size
+                // returned them or Prewarm made them); Reset clears the grids and renders every output.
+                gridKey = new LiberaFluidGridKey(LiberaFluidGridKind.Fluid2D, settings.width, settings.height);
+                grid = LiberaFxFluidPool.Acquire(gridKey);
+                buffers = grid.buffers;
+                output = grid.output;
+                fieldOutput = grid.fieldOutput;
+                colorOutput = grid.colorOutput;
                 if (!prepared.automaticPlane)
                 {
                     Reset();
@@ -385,6 +366,8 @@ namespace LiberaFx.Unity
             submission = null;
             var oldBuffers = buffers; var oldOutput = output; var oldFieldOutput = fieldOutput; var oldColorOutput = colorOutput; var oldMesh = mesh;
             var oldMaterial = material; var oldCompute = compute;
+            var oldGrid = grid; var key = gridKey;
+            grid = null;
             var oldWorld = worldFieldData; var oldStandIn = worldFieldStandIn;
             worldFieldData = null; worldFieldStandIn = null;
             buffers = null; output = null; fieldOutput = null; colorOutput = null; mesh = null; material = null; compute = null;
@@ -392,7 +375,9 @@ namespace LiberaFx.Unity
             reservedBytes = 0;
             oldWorld?.Release();
             oldStandIn?.Release();
-            if (oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial && !oldCompute)
+            // Pooled grids go back to the pool (after the GPU is done with them), never released here.
+            if (oldGrid != null) { oldBuffers = null; oldOutput = oldFieldOutput = oldColorOutput = null; }
+            if (oldGrid == null && oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial && !oldCompute)
             {
                 memoryCounter?.ReleaseFluid(retiredBytes);
                 return;
@@ -406,6 +391,7 @@ namespace LiberaFx.Unity
                 if (oldMesh) DestroyOwned(oldMesh);
                 if (oldMaterial) DestroyOwned(oldMaterial);
                 if (oldCompute) DestroyOwned(oldCompute);
+                LiberaFxFluidPool.Release(key, oldGrid);
                 memoryCounter?.ReleaseFluid(retiredBytes);
             });
         }

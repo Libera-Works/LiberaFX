@@ -166,6 +166,14 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples",
+        "LIBERAFX_FLUID_PACKAGE": "{fixtures}/f2d/fluid-only.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 1200
+    },
     "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"

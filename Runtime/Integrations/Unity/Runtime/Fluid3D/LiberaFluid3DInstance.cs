@@ -30,6 +30,8 @@ namespace LiberaFx.Unity
         long reservedBytes;
         ComputeShader compute;
         ComputeBuffer[] fields;
+        LiberaFluidGrid grid;
+        LiberaFluidGridKey gridKey;
         ComputeBuffer nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData;
         int worldFieldWords;
         Material material;
@@ -85,9 +87,10 @@ namespace LiberaFx.Unity
                 compute = UnityEngine.Object.Instantiate(ValidateAssets());
                 compute.hideFlags = HideFlags.DontSave;
                 for (var index = 0; index < kernels.Length; index++) kernels[index] = compute.FindKernel(LiberaFluid3DSettings.Kernels[index]);
-                fields = new ComputeBuffer[LiberaFluid3DSettings.FieldCount];
-                for (var index = 0; index < fields.Length; index++)
-                    fields[index] = new ComputeBuffer(index == LiberaFluid3DSettings.Published ? cells * 2 : cells, 16, ComputeBufferType.Structured);
+                // #123: the grids come from the fluid pool (reused or prewarmed); Start zeroes them.
+                gridKey = new LiberaFluidGridKey(LiberaFluidGridKind.Fluid3D, settings.width, settings.height, settings.depth);
+                grid = LiberaFxFluidPool.Acquire(gridKey);
+                fields = grid.buffers;
                 nodes = new ComputeBuffer(36, 16, ComputeBufferType.Structured);
                 nodes.SetData(settings.Nodes());
                 readStandIn = new ComputeBuffer(1, 16);
@@ -254,7 +257,10 @@ namespace LiberaFx.Unity
             FluidField = null;
             var buffers = new System.Collections.Generic.List<ComputeBuffer>
                 { nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData };
-            if (fields != null) buffers.AddRange(fields);
+            // Pooled grids go back to the pool after the GPU is done with them.
+            var oldGrid = grid; var key = gridKey;
+            grid = null;
+            if (fields != null && oldGrid == null) buffers.AddRange(fields);
             var oldMaterial = material;
             var oldCompute = compute;
             var retired = reservedBytes;
@@ -265,6 +271,7 @@ namespace LiberaFx.Unity
                 foreach (var buffer in buffers) buffer?.Release();
                 if (oldMaterial) DestroyOwned(oldMaterial);
                 if (oldCompute) DestroyOwned(oldCompute);
+                LiberaFxFluidPool.Release(key, oldGrid);
                 memoryCounter?.ReleaseFluid(retired);
             });
         }

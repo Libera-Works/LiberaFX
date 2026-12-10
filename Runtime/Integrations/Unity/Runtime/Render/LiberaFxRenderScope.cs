@@ -128,10 +128,13 @@ namespace LiberaFx.Unity
                 }
                 foreach (var producer in scope.proceduralResources.Values)
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
+                // #123: a fluid the fluid memory cap refuses does not run (warned once); the effect keeps running.
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
-                    scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics));
+                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics)); }
+                    catch (LiberaFluidGridDroppedException) { }
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
-                    scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics));
+                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics)); }
+                    catch (LiberaFluidGridDroppedException) { }
                 foreach (var node in prepared.renderNodes)
                 {
                     if (node.proceduralDraw != null)
