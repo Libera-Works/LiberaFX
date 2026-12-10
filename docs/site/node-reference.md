@@ -3831,10 +3831,10 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 <span id="node-renderview"></span>
 #### Render View
 
-`RenderView` — The camera of the view being drawn, as a world Matrix in effect space (columns: Right, Up, Forward, Position). Evaluated once per view; use Matrix Axes to get its axes and position.
+`RenderView` — The camera of the view being drawn, as a world Matrix in effect space (columns: Right, Up, Forward, Position). Evaluated once per view; use Matrix Axes to get its axes and position. Projection is (mode 0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect = width / height, near in metres).
 
 - **Inputs:** None
-- **Outputs:** View Matrix `matrix`: `Matrix`
+- **Outputs:** View Matrix `matrix`: `Matrix`, Projection `projection`: `FloatX4`
 
 <span id="family-group-topology"></span>
 ### Topology

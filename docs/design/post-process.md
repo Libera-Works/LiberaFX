@@ -126,14 +126,16 @@ Engines usually play many effect hosts, so the runtime gives each host's Screens
 everything once per view (§3):
 
 ```
-libera_spawnable_host_post_process_entries(host, const double cameraToWorld[16], double fovY, double aspect,
+libera_spawnable_host_post_process_entries(host, const double cameraToWorld[16], const double projection[4],
                                            LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count)
 libera_post_process_merge(const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active)
 ```
 
 - The view is the camera the engine draws with, in the same layout as `libera_render_graph_set_view` (the runtime
   has no view names; one call per drawing camera). With the host's Owner Matrix it gives the distance falloff, the
-  screen falloff (frustum from `fovY`, `aspect`) and the projected radial blur centre.
+  screen falloff and the projected radial blur centre. `projection` is the camera's projection in host units
+  (mode 0 perspective / 1 orthographic, vertical FOV in radians or orthographic height, aspect, near;
+  [camera views](camera-views.md), #124): the frustum for perspective cameras, the orthographic height otherwise.
 - `LiberaPostProcessEntry` = 16 floats (values), weight (falloffs applied), priority, mode, reserved (80 bytes).
 - How the values travel (implemented 2026-12-10): the compiler lowers each Screen to eight FloatX4 rows and two
   Game I/O ports of kind 5 **PostProcess** (`__LFX_POST_PROCESS.<n>.values`, `.control`; the prefix is reserved).

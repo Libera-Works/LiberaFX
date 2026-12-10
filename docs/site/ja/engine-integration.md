@@ -297,7 +297,7 @@ Unity と Unreal ではリボン用のマテリアルも必要です。
 |---|---|---|---|
 | マテリアル | テクスチャの割り当ての `defaultMaterials[0]` に 1 つ。シェーダーは `_MainTex` をサンプルし頂点色を掛けます。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
 
-カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。
+カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 
 <a id="cpu-particle-events"></a>
 
@@ -326,19 +326,19 @@ Effect Graph の一番上に **ポストプロセス（画面）** ノードを�
 ```c
 LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; float block[16];
 再生中のエフェクトのホストごとに:
-    libera_spawnable_host_post_process_entries(host, cameraToWorld, fovY, aspect,
+    libera_spawnable_host_post_process_entries(host, cameraToWorld, projection,
                                                entries + used, 64 - used, &count);
     used += count;
 libera_post_process_merge(entries, used, block, &active);  // active == 0 ならパスを飛ばす
 ```
 
-`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。各エンジンのプラグインが、このブロックを自動で反映します。描画するカメラごとに、再生中のすべての Libera エフェクトを合わせます。
+`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。`projection` はエンジンの単位での 4 つの値で、方式（0 透視、1 平行投影）、縦の画角（ラジアン）または平行投影の高さ、縦横比（幅÷高さ）、ニアです。`libera_render_graph_set_view(graph, cameraToWorld, projection)` は同じ 4 つの値をエフェクト空間（高さとニアはメートル）で受け取り、Render View の **Projection** 出力に渡します。変換には `LbRenderGraph.h` の `renderProjectionFromHost` を使います。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。各エンジンのプラグインが、このブロックを自動で反映します。描画するカメラごとに、再生中のすべての Libera エフェクトを合わせます。
 
 - **Unreal**：プラグインのビュー拡張が、そのビューの最終的なポストプロセス設定を変えます。変えるのは、露出のバイアス、彩度、コントラスト、シーンの色合い、ビネット、色収差（フリンジ）、フラッシュ（カラーオフセット）、ブルームの強さです。放射ブラーは、半透明の描画のあと、トーンマッピングの前に、Libera 独自のパスでかけます。
 - **Godot**：コンポジターエフェクト `LiberaPostProcessEffect` が、半透明の描画のあと、トーンマッピングの前に動きます（Forward+。シーンの色が RGBA16F である必要があります）。プレイヤーが、カメラの Compositor（WorldEnvironment に Compositor があればそちら）に自動で足します。自分で足してもかまいません。ブルームはまだ反映しません。
 - **Unity**：ビルトインのパイプラインでは、カメラのコマンドバッファーが自動で足されます。URP 17 以降では、レンダラーのアセットに **Libera Fx Post Process Feature** を足してください。URP では、ブルームの変化量もカメラの Bloom に足します。HDRP には対応していません。
 
-Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラには反映しません。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[レンダーターゲット](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。Unreal はスプライトをスロットへ描き、同じ Libera パスでディストーション合成を実行します。スロットはゲームが **Libera Render Target Subsystem** で割り当てます（[Unreal でのスロット](render-targets.md#slots-in-unreal)）。Godot と Unity は、まだスロットへ描けません（[エンジンごとの違い](engine-differences.md)）。
+Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[レンダーターゲット](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。Unreal はスプライトをスロットへ描き、同じ Libera パスでディストーション合成を実行します。スロットはゲームが **Libera Render Target Subsystem** で割り当てます（[Unreal でのスロット](render-targets.md#slots-in-unreal)）。Godot と Unity は、まだスロットへ描けません（[エンジンごとの違い](engine-differences.md)）。
 
 ## 独自ホストでのリボンの頂点生成
 

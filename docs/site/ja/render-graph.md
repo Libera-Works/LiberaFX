@@ -51,7 +51,7 @@ Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)�
 
 | ノード | 出力 | 説明 |
 |---|---|---|
-| **Render View** | View Matrix | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。 |
+| **Render View** | View Matrix, Projection | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。Projection は（0 透視／1 平行投影、縦の画角（ラジアン）または平行投影の高さ（メートル）、縦横比、ニア（メートル））です。 |
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。 |
 | **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |

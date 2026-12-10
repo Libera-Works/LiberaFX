@@ -3831,10 +3831,10 @@ title: 標準ノード図鑑
 <span id="node-renderview"></span>
 #### 描画ビュー
 
-`RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。
+`RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。Projection は（方式 0 透視／1 オルソ、縦の画角（ラジアン）またはオルソの高さ（メートル）、縦横比＝幅÷高さ、ニア（メートル））です。
 
 - **入力:** なし
-- **出力:** ビュー行列 `matrix`: `Matrix`
+- **出力:** ビュー行列 `matrix`: `Matrix`, 投影 `projection`: `FloatX4`
 
 <span id="family-group-topology"></span>
 ### Topology

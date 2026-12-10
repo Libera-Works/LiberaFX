@@ -1,6 +1,6 @@
 # Camera views (#94, RC pillar)
 
-Status: design, 2026-12-10. Stage 1 (named views in the package and the engines' feed) is being implemented.
+Status: design, 2026-12-10. Stage 1 (named views in the package and the engines' feed) is being implemented. The projection through the runtime's camera entry points (#124) is implemented.
 
 ## Why before RC
 
@@ -30,6 +30,16 @@ Today an effect reads one camera: the reserved Game I/O properties `__LFX_CAMERA
 | Godot | the viewport's active camera (as today) | as Unreal, configured on the player |
 
 Cut: the engine sets `cut` when its camera reports a cut (Unreal `bGameCameraCutThisFrame`) or when the view moved farther than a threshold in one frame (Unity, Godot: configurable, default 10 m).
+
+## Projection through the runtime (#124, implemented 2026-12-10)
+
+The drawing camera's projection reaches every camera entry point of the runtime, in the same Float4 layout as `projection` above:
+
+- **Render Graph**: `RenderGraphEvaluator::setView(cameraToWorld, projection)` and `libera_render_graph_set_view(graph, cameraToWorld[16], projection[4])` take it in effect space (orthographic height and near in metres). `renderProjectionFromHost` converts a host projection (lengths in host units). Invalid values (perspective FOV outside (0, π), height, aspect ≤ 0, near < 0) return InvalidArgument; non-finite ones NonFinite. Without a call the default is perspective, 90° vertical, aspect 1, near 0.1 m.
+- **Render View** has a **Projection** output (LFRG input source `ViewProjection` = 4; GPU render uniform 23 / gpu-render-graph constant `ViewProjection`). Billboards that take their axes from the Render View matrix are already right for orthographic cameras.
+- **Post process**: `libera_spawnable_host_post_process_entries(host, cameraToWorld[16], projection[4], …)` takes the host projection. Orthographic cameras now get Screens: the screen falloff and the blur centre use the orthographic height instead of the frustum.
+- **Ribbons**: camera-facing strips face the camera position under a perspective camera and the direction toward the viewer (-Forward) under an orthographic one (ribbon facing 2; GPU topology `Camera.w = 0`).
+- **Engines**: Unreal reads the view's projection matrix (GPU renderers, post process) or the camera override / player camera manager / editor viewport (CPU renderers, ribbons; its horizontal field of view becomes vertical). Unity reads `Camera.orthographic`, `fieldOfView`, `orthographicSize`, `aspect`, `nearClipPlane`. Godot reads `Camera3D` projection, fov / size (with keep_aspect), near; a frustum camera counts as the perspective with the same near-plane height.
 
 ## Later stages
 

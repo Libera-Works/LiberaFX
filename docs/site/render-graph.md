@@ -52,7 +52,7 @@ These nodes are available only inside a Render Graph.
 
 | Node | Outputs | Notes |
 |---|---|---|
-| **Render View** | View Matrix | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. |
+| **Render View** | View Matrix, Projection | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. Projection is (0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect, near in metres). |
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. |
 | **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |

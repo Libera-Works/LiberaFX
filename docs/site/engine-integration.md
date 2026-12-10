@@ -309,7 +309,7 @@ and Unreal unless a Procedural Material is connected:
 |---|---|---|---|
 | Material | One material in the texture binding's `defaultMaterials[0]` whose shader samples `_MainTex` and multiplies by vertex color. | A material bound to `builtin:ribbon` with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
 
-Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot).
+Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
 
 <a id="cpu-particle-events"></a>
 
@@ -337,19 +337,19 @@ The runtime evaluates the nodes and the falloffs; the engine applies one merged 
 ```c
 LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; float block[16];
 for each playing effect host:
-    libera_spawnable_host_post_process_entries(host, cameraToWorld, fovY, aspect,
+    libera_spawnable_host_post_process_entries(host, cameraToWorld, projection,
                                                entries + used, 64 - used, &count);
     used += count;
 libera_post_process_merge(entries, used, block, &active);  // active == 0: skip the pass
 ```
 
-`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). The engine plugins apply the block by themselves. Each merges every playing Libera effect for each drawing camera:
+`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. `projection` is four doubles in your engine's units: mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic view height, aspect (width / height) and near. `libera_render_graph_set_view(graph, cameraToWorld, projection)` takes the same four values in effect space (heights and near in metres) for the Render View's **Projection** output; `renderProjectionFromHost` in `LbRenderGraph.h` converts them. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). The engine plugins apply the block by themselves. Each merges every playing Libera effect for each drawing camera:
 
 - **Unreal**: the plugin's view extension changes the view's final post-process settings (exposure bias, saturation, contrast, scene tint, vignette, fringe for chromatic aberration, colour offset for the flash, bloom intensity). The radial blur runs in a Libera pass after translucency and before tone mapping.
 - **Godot**: a `LiberaPostProcessEffect` compositor effect runs after transparent objects and before tone mapping (Forward+; it needs an RGBA16F scene colour). The player adds it to its camera's Compositor, or to the WorldEnvironment's Compositor when there is one. You can also add it yourself. Bloom is not applied yet.
 - **Unity**: the built-in pipeline gets a camera command buffer automatically. For URP 17 or later, add **Libera Fx Post Process Feature** to the renderer asset. URP also adds the bloom change to the camera's Bloom. HDRP is not supported.
 
-Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get no Screen. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. Distortion from particles goes through [render targets](render-targets.md): renderers under a Render Texture target write into a slot, and the slot's consumer (`builtin:distortion-composite`) bends the image. Packages carry each renderer's `target` and the scope's `renderTargetSlots`. Unreal draws sprites into slots and runs the Distortion composite in the same Libera pass; the game binds slots with **Libera Render Target Subsystem** ([Slots in Unreal](render-targets.md#slots-in-unreal)). Godot and Unity do not draw into slots yet ([Engine differences](engine-differences.md)).
+Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get Screens too: the screen falloff and the blur centre follow the orthographic view height. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. Distortion from particles goes through [render targets](render-targets.md): renderers under a Render Texture target write into a slot, and the slot's consumer (`builtin:distortion-composite`) bends the image. Packages carry each renderer's `target` and the scope's `renderTargetSlots`. Unreal draws sprites into slots and runs the Distortion composite in the same Libera pass; the game binds slots with **Libera Render Target Subsystem** ([Slots in Unreal](render-targets.md#slots-in-unreal)). Godot and Unity do not draw into slots yet ([Engine differences](engine-differences.md)).
 
 ## Ribbon geometry in a custom host
 
