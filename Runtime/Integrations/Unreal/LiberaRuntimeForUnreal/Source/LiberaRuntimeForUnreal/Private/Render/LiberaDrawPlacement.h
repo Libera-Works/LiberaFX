@@ -18,6 +18,9 @@ enum class ELiberaBoundsMode : uint8
     Auto,
     // The authored box (centre and half size in the scope owner's effect space), grown by the padding.
     Fixed,
+    // #128: the authored box (half size Extent, effect axes without rotation) centred at the drawing camera's
+    // position + Center, grown by the padding; re-resolved every frame as the camera moves.
+    Camera,
 };
 
 struct FLiberaDrawPlacement
@@ -47,7 +50,8 @@ struct FLiberaDrawPlacement
     bool ChangesBounds() const { return bSorted || BoundsMode != ELiberaBoundsMode::Legacy; }
     // The scene bounds of a draw of owner (a ULiberaSpawnableComponent) whose geometry measured `measured` (host world).
     FBoxSphereBounds Resolve(const UObject* owner, const FBoxSphereBounds& measured) const;
-    // The true box before anchoring: measured (Legacy), measured + padding (Auto) or the authored box + padding (Fixed).
+    // The true box before anchoring: measured (Legacy), measured + padding (Auto), the authored box + padding (Fixed)
+    // or the authored box + padding at the drawing camera (Camera).
     FBox TrueBox(const UObject* owner, const FBox& measured) const;
 };
 

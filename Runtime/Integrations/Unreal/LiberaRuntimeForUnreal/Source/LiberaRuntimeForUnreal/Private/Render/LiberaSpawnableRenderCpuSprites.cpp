@@ -6,6 +6,7 @@
 // the particle index (procedural materials read their particle values texture with it).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
+#include "LiberaRenderCamera.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Camera/CameraComponent.h"
@@ -32,48 +33,7 @@ float Random01(std::uint64_t id)
 
 bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection) const
 {
-    projection = LiberaDefaultHostProjection();
-    if (auto* overrideCamera = Owner.EffectCameraOverride.Get(); IsValid(overrideCamera))
-    {
-        location = overrideCamera->GetComponentLocation();
-        rotation = overrideCamera->GetComponentQuat();
-        const auto orthographic = overrideCamera->ProjectionMode == ECameraProjectionMode::Orthographic;
-        projection = LiberaHostProjection(orthographic, overrideCamera->FieldOfView, overrideCamera->OrthoWidth,
-            overrideCamera->AspectRatio, orthographic ? overrideCamera->OrthoNearClipPlane : GNearClippingPlane);
-        return true;
-    }
-    auto* world = Owner.GetWorld();
-    auto* controller = world ? world->GetFirstPlayerController() : nullptr;
-    if (auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr)
-    {
-        location = camera->GetCameraLocation();
-        rotation = camera->GetCameraRotation().Quaternion();
-        // The drawn aspect is the game viewport's unless the camera constrains it.
-        const auto& pov = camera->GetCameraCacheView();
-        auto aspect = double(pov.AspectRatio);
-        const auto* viewport = world->GetGameViewport() ? world->GetGameViewport()->Viewport : nullptr;
-        if (!pov.bConstrainAspectRatio && viewport && viewport->GetSizeXY().X > 0 && viewport->GetSizeXY().Y > 0)
-            aspect = double(viewport->GetSizeXY().X) / double(viewport->GetSizeXY().Y);
-        const auto orthographic = pov.ProjectionMode == ECameraProjectionMode::Orthographic;
-        projection = LiberaHostProjection(orthographic, camera->GetFOVAngle(), pov.OrthoWidth, aspect,
-            orthographic ? pov.OrthoNearClipPlane : GNearClippingPlane);
-        return true;
-    }
-#if WITH_EDITOR
-    if (auto* client = GCurrentLevelEditingViewportClient;
-        client && (!world || world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview))
-    {
-        location = client->GetViewLocation();
-        rotation = client->GetViewRotation().Quaternion();
-        const auto size = client->Viewport ? client->Viewport->GetSizeXY() : FIntPoint(16, 9);
-        const auto aspect = size.X > 0 && size.Y > 0 ? double(size.X) / double(size.Y) : 16.0 / 9.0;
-        // Orthographic editor views (Top, Front, ...) keep the default: their rotation is not the drawn one.
-        if (client->IsPerspective())
-            projection = LiberaHostProjection(false, client->ViewFOV, 0, aspect, GNearClippingPlane);
-        return true;
-    }
-#endif
-    return false;
+    return LiberaReadRenderCamera(Owner, location, rotation, projection);
 }
 
 bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], double projection[4]) const

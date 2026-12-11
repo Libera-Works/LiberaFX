@@ -85,6 +85,28 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 
+    /** #128 Owner Discontinuity: the owner's root got another attach parent or socket since the last frame -> Kind -1. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
+    bool bDetectReattach = true;
+
+    /** #128: the owner moved farther than this (metres) in one frame -> Kind -2. 0 = off. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity", meta = (ClampMin = "0"))
+    float TeleportDistance = 0;
+
+    /** #128: the Game view reported a camera cut -> Kind -3, Previous / New = the camera before and after the cut. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
+    bool bDetectCameraCut = true;
+
+    /** #128: tells the effect its owner jumped from Previous to New (world transforms). Kind is the game's own value
+        (negative values are clamped to 0). Published on the next frame; several reports in one frame keep the first
+        Previous and the latest New and Kind. Effects without an Owner Discontinuity node ignore it. */
+    UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
+    void ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind);
+
+    /** #128: ReportOwnerDiscontinuity from the owner transform last published to the effect to the current one. */
+    UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
+    void ReportOwnerJump(int32 Kind);
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     double TimeSeconds = 0;
 
@@ -264,4 +286,5 @@ private:
     TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
     bool bStopping = false;
     bool ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const;
+    void SyncOwnerDiscontinuitySettings();
 };

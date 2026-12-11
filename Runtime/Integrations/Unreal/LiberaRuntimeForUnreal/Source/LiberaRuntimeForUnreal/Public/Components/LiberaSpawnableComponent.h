@@ -13,6 +13,7 @@ namespace liberafx { namespace post_process { struct Entry; } }
 namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
 class ULiberaSpawnableAsset;
 class UCameraComponent;
+class USceneComponent;
 class UMaterialInterface;
 class UStaticMesh;
 class UWorld;
@@ -287,6 +288,33 @@ public:
 
     /** Last position per view, for Cut by distance. */
     TMap<FString, FVector> LastViewPositions;
+
+    /** #128 Owner Discontinuity: the owner's root got another attach parent or socket since the last frame -> Kind -1. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
+    bool bDetectReattach = true;
+
+    /** #128: the owner moved farther than this (metres) in one frame -> Kind -2. 0 = off. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity", meta = (ClampMin = "0"))
+    float TeleportDistance = 0;
+
+    /** #128: the Game view reported a camera cut (see CameraCutDistance) -> Kind -3, Previous / New = the camera
+        before and after the cut. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
+    bool bDetectCameraCut = true;
+
+    /** #128: tells the effect its owner jumped from Previous to New (world transforms). Kind is the game's own value
+        (negative values are clamped to 0). Published on the next frame; several reports in one frame keep the first
+        Previous and the latest New and Kind. */
+    UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
+    void ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind);
+
+    /** #128: ReportOwnerDiscontinuity from the owner transform last published to the effect to the current one. */
+    UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
+    void ReportOwnerJump(int32 Kind);
+
+    /** #128: detects jumps and writes the reserved Owner Discontinuity properties, when the package declares them
+        (before every advance). */
+    liberafx::Result PublishOwnerDiscontinuity(liberafx::SpawnableHost& host);
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 MaxActivePerTemplate = 32;
@@ -563,4 +591,19 @@ private:
     bool bForceTerminated = false;
     int32 EventDrainDepth = 0;
     TMap<FGuid, TSet<int64>> CancelledBatchScopes;
+    // #128 Owner Discontinuity: the pending report and what the last published frame saw.
+    void QueueOwnerDiscontinuity(const FTransform& previous, const FTransform& next, int32 kind);
+    FTransform CurrentOwnerTransform() const;
+    void DetectOwnerDiscontinuity(double unitsPerMetre);
+    bool bDiscontinuityPending = false;
+    int32 DiscontinuityKind = 0;
+    FTransform DiscontinuityPrevious = FTransform::Identity;
+    FTransform DiscontinuityNext = FTransform::Identity;
+    bool bDiscontinuityTracked = false;
+    uint64 DiscontinuityHostGeneration = 0;
+    FTransform LastOwnerTransform = FTransform::Identity;
+    TWeakObjectPtr<USceneComponent> LastAttachParent;
+    FName LastAttachSocket;
+    bool bHasLastDiscontinuityCamera = false;
+    FTransform LastDiscontinuityCamera = FTransform::Identity;
 };

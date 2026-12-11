@@ -66,11 +66,32 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     playback->InstructionBudget = PackageInstructionBudget;
     playback->PlayRate = PlayRate;
     playback->EffectCameraOverride = EffectCameraOverride;
+    SyncOwnerDiscontinuitySettings();
     if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
     auto result = playback->Play(restart);
     if (PackagePlayback != playback) return LastResult;
     SyncPackageState();
     return LastResult = result;
+}
+
+void ULiberaEffectComponent::SyncOwnerDiscontinuitySettings()
+{
+    if (!PackagePlayback) return;
+    PackagePlayback->bDetectReattach = bDetectReattach;
+    PackagePlayback->TeleportDistance = TeleportDistance;
+    PackagePlayback->bDetectCameraCut = bDetectCameraCut;
+}
+
+void ULiberaEffectComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
+{
+    check(IsInGameThread());
+    if (Package && PackagePlayback) PackagePlayback->ReportOwnerDiscontinuity(Previous, New, Kind);
+}
+
+void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
+{
+    check(IsInGameThread());
+    if (Package && PackagePlayback) PackagePlayback->ReportOwnerJump(Kind);
 }
 
 void ULiberaEffectComponent::SyncPackageState()

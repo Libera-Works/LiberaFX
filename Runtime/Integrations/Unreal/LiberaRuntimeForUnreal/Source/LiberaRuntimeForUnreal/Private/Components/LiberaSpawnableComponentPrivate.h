@@ -127,6 +127,25 @@ inline FLiberaCameraViewSample SampleLiberaGameView(const ULiberaSpawnableCompon
     return Sample;
 }
 
+// FMatrix is row-vector (row = axis); effect matrices are row-major column-vector (translation in the 4th column).
+inline auto LiberaMatrixLanes(const FMatrix& matrix) -> std::array<double, 16>
+{
+    auto lanes = std::array<double, 16>{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column)
+            lanes[row * 4 + column] = matrix.M[column][row];
+    return lanes;
+}
+
+// A host world transform as an effect-space Matrix property value (the conversion setOwnerMatrix applies).
+inline auto LiberaEffectMatrixLanes(const liberafx::SpawnableHost& host, const FMatrix& matrix,
+    std::array<double, 16>& lanes) -> liberafx::Result
+{
+    lanes = LiberaMatrixLanes(matrix);
+    return liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
+        false, lanes.data(), lanes.size(), lanes.data());
+}
+
 inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawnableComponent& effect)
     -> liberafx::Result
 {
@@ -170,16 +189,11 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
         auto result = liberafx::Result::Ok;
         if (base == prefix)
         {
-            // FMatrix is row-vector (row = axis); effect matrices are row-major column-vector. No camera = all zero.
+            // No camera = all zero.
             auto lanes = std::array<double, 16>{};
             if (sample.bValid)
             {
-                const auto matrix = sample.Transform.ToMatrixNoScale();
-                for (auto row = 0; row < 4; ++row)
-                    for (auto column = 0; column < 4; ++column)
-                        lanes[row * 4 + column] = matrix.M[column][row];
-                result = liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
-                    false, lanes.data(), lanes.size(), lanes.data());
+                result = LiberaEffectMatrixLanes(host, sample.Transform.ToMatrixNoScale(), lanes);
                 if (result != liberafx::Result::Ok) return result;
             }
             result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
@@ -204,11 +218,7 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
         if (auto* owner = effect.GetOwner())
         {
             auto* root = owner->GetRootComponent();
-            const auto matrix = (root ? root->GetComponentTransform() : owner->GetActorTransform()).ToMatrixWithScale();
-            auto lanes = std::array<double, 16>{};
-            for (auto row = 0; row < 4; ++row)
-                for (auto column = 0; column < 4; ++column)
-                    lanes[row * 4 + column] = matrix.M[column][row];
+            const auto lanes = LiberaMatrixLanes((root ? root->GetComponentTransform() : owner->GetActorTransform()).ToMatrixWithScale());
             // A Forced (finished) root no longer reads inputs.
             const auto result = host.setOwnerMatrix(lanes.data(), lanes.size());
             // NodeNotFound: only Post Process reads the owner (the host keeps it for the falloffs).
@@ -216,6 +226,8 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
                 result != liberafx::Result::NodeNotFound) return result;
         }
     }
+    // #128: after the camera and owner, so a detected jump compares this frame's values with the last frame's.
+    if (const auto result = effect.PublishOwnerDiscontinuity(host); result != liberafx::Result::Ok) return result;
     if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
     return PublishLiberaQuality(host);
 }

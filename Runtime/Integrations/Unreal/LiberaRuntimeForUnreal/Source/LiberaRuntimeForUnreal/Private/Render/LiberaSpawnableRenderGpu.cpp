@@ -867,7 +867,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     material->SetTextureParameterValue(TEXT("Texture"), texture);
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
             }
-            // #133: Fixed bounds follow the owner; the CPU never measures GPU geometry.
+            // #133: Fixed bounds follow the owner, Camera bounds (#128) the drawing camera; the CPU never measures GPU geometry.
             if (primitive) primitive->RefreshBounds();
             if (model.bMetaball && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
                 instance->GpuMetaballs[index]->RefreshBounds();

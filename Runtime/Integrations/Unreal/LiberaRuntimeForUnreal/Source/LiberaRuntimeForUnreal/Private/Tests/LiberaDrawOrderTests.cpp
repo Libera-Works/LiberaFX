@@ -110,6 +110,14 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
                  "\"center\":[1,2,3],\"extent\":[5,5,5]}}")), groups, placement, error));
         TestTrue(TEXT("Fixed box"), placement.BoundsMode == ELiberaBoundsMode::Fixed &&
             placement.Center == FVector(1, 2, 3) && placement.Extent == FVector(5));
+        TestTrue(TEXT("Camera bounds read (#128)"), LiberaDrawPlacement::Read(Json(
+            TEXT("{\"bounds\":{\"mode\":\"camera\",\"padding\":1,\"center\":[0,0,0],\"extent\":[20,10,20]}}")),
+            groups, placement, error));
+        TestTrue(TEXT("Camera box"), placement.BoundsMode == ELiberaBoundsMode::Camera &&
+            placement.Extent == FVector(20, 10, 20) && placement.ChangesBounds());
+        TestFalse(TEXT("An unknown bounds mode is rejected"), LiberaDrawPlacement::Read(Json(
+            TEXT("{\"bounds\":{\"mode\":\"view\",\"padding\":1,\"center\":[0,0,0],\"extent\":[1,1,1]}}")),
+            groups, placement, error));
         TestTrue(TEXT("Absent keys read"), LiberaDrawPlacement::Read(Json(TEXT("{\"kind\":\"sprite\"}")), groups, placement, error));
         TestTrue(TEXT("Absent keys: unsorted, Global Order 0, bounds as before"), !placement.bSorted &&
             placement.SortPriority() == 0 && placement.BoundsMode == ELiberaBoundsMode::Legacy && !placement.ChangesBounds());

@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaRenderTargets.h"
+#include "LiberaRenderCamera.h"
 #include "Misc/ScopeLock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);
@@ -101,7 +102,7 @@ bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TA
         !(*bounds)->TryGetStringField(TEXT("mode"), mode) || !(*bounds)->TryGetNumberField(TEXT("padding"), placement.Padding) ||
         !FMath::IsFinite(placement.Padding) || placement.Padding < 0 || placement.Padding > 1.0e6)
     {
-        error = TEXT("A renderer's bounds need a mode (auto or fixed) and a non-negative padding in metres.");
+        error = TEXT("A renderer's bounds need a mode (auto, fixed or camera) and a non-negative padding in metres.");
         return false;
     }
     if (mode == TEXT("auto"))
@@ -109,13 +110,13 @@ bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TA
         placement.BoundsMode = ELiberaBoundsMode::Auto;
         return true;
     }
-    if (mode != TEXT("fixed") || !Vector(*bounds, TEXT("center"), placement.Center) ||
+    if ((mode != TEXT("fixed") && mode != TEXT("camera")) || !Vector(*bounds, TEXT("center"), placement.Center) ||
         !Vector(*bounds, TEXT("extent"), placement.Extent) || placement.Extent.GetMin() <= 0)
     {
-        error = TEXT("Fixed renderer bounds need a center and a positive extent (three numbers each, metres).");
+        error = TEXT("Fixed and Camera renderer bounds need a center and a positive extent (three numbers each, metres).");
         return false;
     }
-    placement.BoundsMode = ELiberaBoundsMode::Fixed;
+    placement.BoundsMode = mode == TEXT("camera") ? ELiberaBoundsMode::Camera : ELiberaBoundsMode::Fixed;
     return true;
 }
 
@@ -140,6 +141,19 @@ FBoxSphereBounds LiberaDrawPlacement::Anchored(const FVector& anchor, const FBox
 FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) const
 {
     if (BoundsMode == ELiberaBoundsMode::Legacy) return measured;
+    if (BoundsMode == ELiberaBoundsMode::Camera)
+    {
+        // #128: effect axes and units, no owner rotation or scale; placed at the drawing camera.
+        const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+        auto location = FVector::ZeroVector;
+        auto rotation = FQuat::Identity;
+        auto projection = FVector4d{};
+        if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection) || location.ContainsNaN())
+            return measured;
+        const auto effectToHost = component->EffectToHostMatrix();
+        const auto padding = Padding * effectToHost.GetMaximumAxisScale();
+        return FBox(Center - Extent, Center + Extent).TransformBy(effectToHost).ShiftBy(location).ExpandBy(padding);
+    }
     auto anchor = FVector::ZeroVector;
     auto effectToWorld = FMatrix::Identity;
     if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return measured;
