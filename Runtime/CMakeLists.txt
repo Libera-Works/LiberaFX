@@ -127,7 +127,8 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
         Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp
         Core/LbInteropParticleSprite.cpp Core/LbInteropRenderViews.cpp
-        Core/LbInteropFluid.cpp Core/LbInteropGpuLayout.cpp)
+        Core/LbInteropFluid.cpp Core/LbInteropGpuLayout.cpp
+        Core/LbInteropHooks.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
@@ -457,6 +458,15 @@ if(LIBERAFX_BUILD_TESTS)
         target_link_libraries(liberafx_interop_fluid_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_fluid_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_fluid_tests COMMAND liberafx_interop_fluid_tests)
+        add_executable(liberafx_interop_hooks_tests tests/InteropHooksTests.cpp)
+        target_link_libraries(liberafx_interop_hooks_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_hooks_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_hooks_tests COMMAND liberafx_interop_hooks_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp")
+        else()
+            add_test(NAME liberafx_interop_hooks_tests COMMAND liberafx_interop_hooks_tests)
+        endif()
         add_executable(liberafx_interop_preview_tests tests/InteropPreviewTests.cpp)
         target_link_libraries(liberafx_interop_preview_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_preview_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

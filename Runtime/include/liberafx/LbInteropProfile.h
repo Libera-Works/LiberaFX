@@ -5,6 +5,7 @@
    the limits to host and world creation. Keys are the LiberaProfileLimit values (same order as the file's keys). */
 
 #include "liberafx/LbInterop.h"
+#include "liberafx/LbInteropPlayback.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -42,6 +43,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_name(
 /* Warnings (unknown sections or keys), one per line, NUL-terminated; *bytes as for the name. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_warnings(
     LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
+
+/* #139: writes the profile's limits for a tier into host / world creation options (libera_spawnable_host_create_ex,
+   libera_prepared_cache_*, libera_effect_world_create_ex). Options the profile does not set are left as they are;
+   zero still means the built-in default. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_host(
+    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaSpawnableHostOptions* options);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_world(
+    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaEffectWorldOptions* options);
 
 /* #109 counted drops: CPU particle spawns beyond capacity and events/signals beyond their queues since the host
    started. The effect keeps running; engines report a warning when a count grows. */

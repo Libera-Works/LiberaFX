@@ -1,6 +1,8 @@
 #include "LbInteropInternal.h"
 #include "liberafx/LbInteropProfile.h"
 #include "liberafx/LbRuntimeProfile.h"
+#include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbSpawnableHost.h"
 
 #include <algorithm>
 #include <cstring>
@@ -83,6 +85,54 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
     const auto result = it->second.limit(static_cast<liberafx::profile::Limit>(limit), static_cast<liberafx::HostQualityTier>(tier));
     *found = result ? 1 : 0;
     *value = result.value_or(0);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_host(LiberaRuntimeProfileHandle profile, uint8_t tier,
+    LiberaSpawnableHostOptions* options)
+{
+    if (!options || tier >= liberafx::profile::kLbTierCount) return LIBERA_INVALID_ARGUMENT;
+    auto native = liberafx::SpawnableHostOptions{};
+    const auto converted = liberafx::interop_detail::toHostOptions(options, native);
+    if (converted != LIBERA_OK) return converted;
+    const auto before = native;
+    {
+        const std::lock_guard lock(profileMutex());
+        const auto it = profiles().find(profile);
+        if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+        liberafx::profile::apply(it->second, static_cast<liberafx::HostQualityTier>(tier), native);
+    }
+    // Only what the profile changed is written back, so unset options keep meaning "default".
+    if (native.maxActivePerTemplate != before.maxActivePerTemplate)
+        options->maxActivePerTemplate = static_cast<uint32_t>(std::min<std::size_t>(native.maxActivePerTemplate, UINT32_MAX));
+    if (native.memoryBudgetBytesPerTemplate != before.memoryBudgetBytesPerTemplate)
+        options->memoryBudgetBytesPerTemplate = native.memoryBudgetBytesPerTemplate;
+    if (native.eventCapacity != before.eventCapacity)
+        options->eventCapacity = static_cast<uint32_t>(std::min<std::size_t>(native.eventCapacity, UINT32_MAX));
+    if (native.instructionBudget != before.instructionBudget)
+        options->instructionBudget = static_cast<uint32_t>(std::min<std::size_t>(native.instructionBudget, UINT32_MAX));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_world(LiberaRuntimeProfileHandle profile, uint8_t tier,
+    LiberaEffectWorldOptions* options)
+{
+    if (!options || options->structSize < sizeof(LiberaEffectWorldOptions) || tier >= liberafx::profile::kLbTierCount)
+        return LIBERA_INVALID_ARGUMENT;
+    auto native = liberafx::EffectWorldOptions{};
+    if (options->maximumEffects) native.maximumEffects = options->maximumEffects;
+    if (options->workers) native.workers = options->workers;
+    const auto before = native;
+    {
+        const std::lock_guard lock(profileMutex());
+        const auto it = profiles().find(profile);
+        if (it == profiles().end()) return LIBERA_INVALID_HANDLE;
+        liberafx::profile::apply(it->second, static_cast<liberafx::HostQualityTier>(tier), native);
+    }
+    if (native.maximumEffects != before.maximumEffects)
+        options->maximumEffects = static_cast<uint32_t>(std::min<std::size_t>(native.maximumEffects, UINT32_MAX));
+    if (native.workers != before.workers)
+        options->workers = static_cast<uint32_t>(std::min<std::size_t>(native.workers, UINT32_MAX));
     return LIBERA_OK;
 }
 
