@@ -93,7 +93,8 @@ public sealed class GpuParticleMcpTools
                 "Each link takes its rest length in the first step both ends are alive (after that step's Update).",
             settings = new GpuConstraintSettings(),
             patterns = Enum.GetNames<GpuConstraintPattern>(),
-            pins = $"Declare and write {GpuConstraints.InvMassAttribute} (Float) in Spawn: 0 = pinned, 1 = free (default; the constraints action declares it). Scale forces by it to keep pins still.",
+            pins = $"Declare and write {GpuConstraints.InvMassAttribute} (Float) in Spawn: 0 (or negative / non-finite) = pinned, 1 = free (default; the constraints action declares it). Scale forces by it to keep pins still. " +
+                "Only particles with a live link are solved and damped; unlinked or fully broken ones keep their Update position and velocity, as on CPU.",
             bend = "bend links particles two apart (k±2, and k±2·width on Grid) with bendCompliance.",
             breaking = "breakStretch 0 never breaks; > 1 breaks a link for good when its length exceeds rest × breakStretch.",
             velocity = "After the solve every bound particle gets velocity = (position - position before Update) / dt × (1 - damping).",

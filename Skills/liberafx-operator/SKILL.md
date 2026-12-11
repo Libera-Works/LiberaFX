@@ -415,9 +415,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   rigid), `damping` 0–1, `breakStretch` (0 = never, else > 1). Rest lengths are
   captured the first step both ends are alive, so lay the particles out in
   Spawn (Burst = count, Rate 0). Pin with the advanced **InvMass** pin of
-  Particle Stage Output (default 1, 0 = pinned; e.g. `min(k, 1)`); a pinned
-  particle still runs Update, so multiply forces by Particle Stage Input's
-  InvMass. Samples: `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles
+  Particle Stage Output (default 1, 0 = pinned; negative or non-finite also
+  pins; e.g. `min(k, 1)`); a pinned particle still runs Update, so multiply
+  forces by Particle Stage Input's InvMass. Only particles with a live link are
+  solved and damped; unlinked or fully broken ones keep their Update motion. Samples: `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles
   use a Constraints section on the program instead.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
@@ -633,7 +634,8 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   Update and declares `InvMass`; `constraints-remove` removes it. Links follow
   spawn order, so spawn each strand or grid in order (one burst is simplest).
   Write `@InvMass = 0` in Spawn to pin a particle, and scale forces by
-  `@InvMass`. Rest lengths come from the first step both ends are alive.
+  `@InvMass`. Rest lengths come from the first step both ends are alive
+  (positions after that step's Update); CPU and GPU solve by the same rules.
   Attributes starting with `__Constraint` are reserved.
 
 ## Optimize an effect without changing its design

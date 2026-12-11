@@ -34,11 +34,11 @@ Links are made from the order the particles are born in, so place them in that o
 - **Rope:** put particle `k` at `k × spacing` along a line.
 - **Cloth:** with rows of `width` particles, the column is `k mod width` (**Modulo**) and the row is `(k − column) / width`. Put the particle at `(column × spacing, −row × spacing, 0)`.
 
-Spawn them all at once with **Burst** set to the particle count (and Rate 0), so the whole shape is there from the first step. The distance between two linked particles when both are first alive becomes their rest length, so the layout is the shape the constraint keeps.
+Spawn them all at once with **Burst** set to the particle count (and Rate 0), so the whole shape is there from the first step. The distance between two linked particles in the first step both are alive, measured after that step's Update, becomes their rest length, so the layout is the shape the constraint keeps.
 
 ## 2. Pin particles with InvMass
 
-Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass** (inverse mass). 1 is the default: the particle moves freely. 0 pins it: the solver never moves it. Values in between make a particle heavier (it moves less).
+Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass** (inverse mass). 1 is the default: the particle moves freely. 0 pins it: the solver never moves it. Values in between make a particle heavier (it moves less). A negative or non-finite value (NaN, infinity) also pins the particle.
 
 - Pin the first particle of a rope: `InvMass = min(k, 1)` (**Min** with B = 1).
 - Pin the top row of a cloth: `InvMass = min(row, 1)`.
@@ -47,7 +47,7 @@ A pinned particle still runs its own Update, so you can animate it. To keep it s
 
 ## 3. Add the Constraint Solver to Update
 
-Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, so it sees where forces moved them, corrects the positions, and sets each particle's velocity from how far it moved in the step.
+Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, so it sees where forces moved them, corrects the positions, and sets each linked particle's velocity from how far it moved in the step. Only particles with at least one live link in the step are corrected and damped; a particle without links (its partners not born yet, dead, or every link broken) keeps the position and velocity its Update gave it.
 
 | Setting | Meaning |
 | --- | --- |

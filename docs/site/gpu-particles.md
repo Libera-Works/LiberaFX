@@ -152,7 +152,7 @@ see the constrained positions.
 
    Spawn the particles in that order, for example in one burst.
 3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
-   move. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
+   move. A negative or non-finite value also pins it. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
 
 4. Tune the solver:
    * **Iterations** (1–32) and **Substeps** (1–8): higher values bring the links closer to the stiffness
@@ -164,7 +164,9 @@ see the constrained positions.
    * **Break stretch:** 0 never breaks. Above 1, a link breaks for good once it is longer than its
      rest length × the value.
 
-Each link takes its rest length in the first step in which both of its particles are alive. The card
+Each link takes its rest length in the first step in which both of its particles are alive, from their
+positions after that step's Update. Only particles with a live link are corrected and damped; the others
+keep their Update position and velocity. CPU and GPU particles solve the same way. The card
 shows the cost as particles × links × iterations × substeps.
 
 ## Open the particle program

@@ -20,7 +20,7 @@ checked in all three engines.
 | GPU particles, fluids and Scene Depth on Godot's Compatibility renderer | — | — | ✗ |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | ✗ |
-| [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ? | ? | ? |
+| [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ✓ | △ | △ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
@@ -88,7 +88,7 @@ checked in all three engines.
   GPU and fetched by its own vertex shader, which an Engine Material does not
   have, so Godot draws the built-in surface and logs a warning. Procedural
   Materials and the CPU Metaball Renderer take materials as usual.
-* **GPU particle Constraints, all engines:** not yet verified inside engines. In Unity and Godot, the debugger's recorded and selected frames do not run the solver yet: Unity refuses them for a program with Constraints, and Godot shows them unconstrained.
+* **GPU particle Constraints, Unity and Godot:** the solver runs and is checked in all three engines when the effect plays. In Unity and Godot, the debugger's recorded and selected frames do not run the solver yet: Unity refuses them for a program with Constraints, and Godot shows them unconstrained.
 * **Skipping unseen draws:** Unreal uses the renderer's own result, occlusion
   and every view included. Unity and Godot test the draw's culling box against
   camera frustums only, so an occluded draw is still built; Godot tests only
