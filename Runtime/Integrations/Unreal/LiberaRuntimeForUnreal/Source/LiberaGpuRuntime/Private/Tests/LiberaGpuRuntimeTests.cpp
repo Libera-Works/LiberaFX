@@ -675,10 +675,10 @@ ULiberaGpuEffectAsset* LiberaGpuReadFixture(const FString& name, FString& error)
 }
 
 // The compiled kernels of a canonical reference fixture (math, noise, noiseguards): each kernel is evaluated on its own,
-// so the fixture is a list of packets, not a program.
+// so the fixture (<name>.kernels.json) is a list of packets, not a program delivery.
 bool LiberaGpuReadKernels(const FString& name, TArray<FLiberaGpuKernelPacket>& kernels, FString& error)
 {
-    const auto root = LiberaGpuReadReference(name + TEXT(".lfxgpu"));
+    const auto root = LiberaGpuReadReference(name + TEXT(".kernels.json"));
     const TArray<TSharedPtr<FJsonValue>>* values = nullptr;
     if (!root || !root->TryGetArrayField(TEXT("kernels"), values))
     {
@@ -690,7 +690,7 @@ bool LiberaGpuReadKernels(const FString& name, TArray<FLiberaGpuKernelPacket>& k
         const auto item = value->AsObject();
         auto& kernel = kernels.AddDefaulted_GetRef();
         if (!item || !item->TryGetStringField(TEXT("id"), kernel.Id) ||
-            !FBase64::Decode(item->GetStringField(TEXT("packet")), kernel.Bytes) || kernel.Bytes.Num() < 64)
+            !FBase64::Decode(item->GetStringField(TEXT("base64")), kernel.Bytes) || kernel.Bytes.Num() < 64)
         {
             error = TEXT("Invalid canonical UE GPU kernel fixture.");
             return false;

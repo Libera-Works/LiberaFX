@@ -8,9 +8,12 @@ standalone GPU path remains available through the component's `GpuEffect` slot:
 is not the removed raw LFXB effect asset. The APIs below also describe the
 internal helper and `.lfxgpu` GPU bundle for specialized GPU-only workflows.
 
-Import a .lfxgpu JSON bundle created by LiberaGpu.UnrealExport or the frontend
-gpu_export_bundle tool (programSequence/nodeId/canonicalJson/metadata/
-registerKernels[{id,stage,base64}]/resourceAssetPaths). No packet re-lowering or
+Import a .lfxgpu file: one GPU program delivery, the shape of a package's
+programs[i].delivery (canonicalJson/metadata/registerKernels[{id,stage,base64}]/
+resourceAssetPaths/rendererBindingsVersion/rendererBindings; nodeId and
+programSequence are optional). LiberaGpu.UnrealExport writes it and the frontend
+gpu_export_bundle tool returns it; ImportBundle reads it only through Core's
+readGpuProgram, which rejects any other shape. No packet re-lowering or
 external converter is required. Each texture binding must explicitly select
 builtin:white or resolve to UTexture2D at import; the resulting
 ULiberaGpuEffectAsset holds hard UObject references for real texture assets and
@@ -239,7 +242,8 @@ inputs and compare actual GPU results: 54 math cases/18 kernels; 16 noise cases,
 seed/domain/parameter guards and central curl divergence. Production simulation
 never uploads per-particle updates or performs readback.
 
-Regenerate owned canonical fixtures after a Core helper/contract change:
+Regenerate owned canonical fixtures after a Core helper/contract change (each
+<name>.kernels.json is a list of packets evaluated one by one, not a program):
   dotnet run --project Gpu\LiberaGpu.Core.Tests\LiberaGpu.Core.Tests.csproj
     -- --export Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
   dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
@@ -279,8 +283,8 @@ Live-preview owner integration (game thread, module dependency LiberaGpuRuntime)
   if (!component->SetEffect(candidate)) return;
   component->ConfigureEmitter(100, 1);
   component->Play();
-CreateInMemory accepts the exact gpu_export_bundle frontend DTO or .lfxgpu
-exporter envelope. It validates packets/source hashes/resources atomically,
+CreateInMemory accepts the same program delivery (gpu_export_bundle's result or
+a .lfxgpu file). It validates packets/source hashes/resources atomically,
 loads only typed texture dependencies on the game thread, and needs neither
 UFactory nor disk package creation. Component Effect holds the candidate as a
 hard reference. ValidateProgram(error), GetCapacity, GetKernels/GetFlow/

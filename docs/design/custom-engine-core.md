@@ -121,6 +121,8 @@ an error with the JSON path (the only optional default: a renderer's `sizeScale`
   empty: a GPU emitter takes its place from an Emitter Matrix (UnsupportedBinary otherwise).
 - One program delivery on its own (an engine asset made from a single program, outside a package scope) is read by
   `readGpuProgram` / `libera_gpu_payload_read_program` with the same program rules; there are no scope bindings.
+  That delivery is the whole `.lfxgpu` file: `LiberaGpu.UnrealExport` writes it and `gpu_export_bundle` returns it
+  (`--gpu-program-export` reads both through the native library); there is no other bundle format.
 - Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
   (1..128, only the last may be null).
 - Textures, materials and meshes stay identity strings; the engine resolves them.

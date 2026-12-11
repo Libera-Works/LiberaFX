@@ -898,6 +898,12 @@ internal static class Program
             LiberaFx.Tests.BoundsTests.WriteFixtures(boundsDirectory);
             return;
         }
+        if (args is ["--gpu-program-export"])
+        {
+            InitializeIsolatedUi();
+            GpuProgramExportTests.Run();
+            return;
+        }
         if (args is ["--camera-weather"])
         {
             InitializeIsolatedUi();

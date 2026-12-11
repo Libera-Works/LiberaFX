@@ -192,7 +192,9 @@ fails and use `OnGameIoEvent` to observe authored outputs. The internal
 `ULiberaSpawnableComponent` is created and managed by `ULiberaEffectComponent`;
 authors do not need to add it separately. GPU-only assets remain available as
 `ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
-for complete compiled effects.
+for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
+file: one GPU program delivery, as the `gpu_export_bundle` MCP tool returns it
+for a GPU Particle, read through Core's `readGpuProgram`.
 
 ### Godot
 

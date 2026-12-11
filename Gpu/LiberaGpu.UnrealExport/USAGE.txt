@@ -1,8 +1,14 @@
-LiberaGpu.UnrealExport: portable .NET 10 source interchange, not an Unreal asset.
+LiberaGpu.UnrealExport: portable .NET 10 writer of .lfxgpu files, not an Unreal asset.
 
   using LiberaGpu.UnrealExport;
   var bundle = UnrealGpuExporter.Compile(program, textureObjectPaths);
   var json = UnrealGpuExporter.Serialize(bundle);
+
+A .lfxgpu file is one GPU program delivery: the shape of a package's
+programs[i].delivery, which Core's gpu_payload::readGpuProgram (C ABI
+libera_gpu_payload_read_program, docs/design/custom-engine-core.md) reads. The
+Unreal GPU effect asset imports it only through that reader. There is no other
+bundle format.
 
 textureObjectPaths maps every declared Texture2D resource ID to an Unreal object
 path, for example /Game/FX/T_Spark.T_Spark, or the exact explicit token
@@ -11,31 +17,34 @@ fall back to white. Export checks basic path syntax but
 does not load assets or validate their types; a UE importer must do so and store
 typed UObject references. Extra and missing mappings are rejected.
 The current UE interpreter's 256-register and 256 MiB combined particle/register
-storage limits are checked during export, before the bundle reaches Unreal.
+storage limits are checked during export, before the file reaches Unreal.
 
-Version 1 JSON has camelCase properties: version, purpose (SourceExport),
-runtimeExecuted (false), canonicalJson, usf, metadata, kernels, textures, and
-rendererBindingsVersion (1), rendererBindings. Each
-kernel contains id, stage and packet (base64 LGPK v1 from Core); each texture
-contains id and objectPath. Metadata is Core's USF export metadata; its hashes
-identify canonical IR and exact source respectively. JSON and packets are
-untrusted input; a consumer must validate all instructions, indices, types,
-bounds, hashes and references before upload. This exporter neither installs
-shaders in UE nor implements an interpreter, GPU execution, rendering or cooking.
+The JSON has camelCase properties: canonicalJson, metadata (Core's export
+metadata: version, purpose SourceExport, runtimeExecuted false, contentHash of
+canonicalJson, kernels, flow, resources), registerKernels (id, stage, base64 of
+the LGPK packet), resourceAssetPaths (resource id -> object path or
+builtin:white), rendererBindingsVersion (1) and rendererBindings. Core checks
+every rule when it reads the file (one Spawn and one Update kernel, packets,
+hashes, resources, renderer bindings); the exporter writes nothing Core would
+reject for a valid program. This exporter neither installs shaders in UE nor
+implements an interpreter, GPU execution, rendering or cooking.
 
 Compile accepts an optional IReadOnlyList<UnrealGpuRendererBinding>. If omitted,
-every RenderSprite flow gets builtin:sprite / builtin:unlit-alpha / sizeScale1
-and the compiled default Sprite Render Graph (GpuRenderKernel.DefaultSprite).
-Explicit bindings must cover each RenderSprite flow ID exactly once; a binding
-without RenderGraph also receives the default graph (rendererBindingsVersion 1).
-Only builtin:unlit-alpha and builtin:unlit-additive are valid materials.
-Native UE /Game material graphs are not evaluated by this fixed sprite shader.
-sizeScale is a finite 0<float<=10000 quad half-extent multiplier, not simulation,
-position, velocity, or physics-unit conversion. Example for an explicit UE
-starter (canonical Size0.1 becomes 10cm quad half-extents):
+every RenderSprite flow gets builtin:sprite / builtin:default-sprite-alpha /
+sizeScale 1 and the compiled default Sprite Render Graph
+(GpuRenderKernel.DefaultSprite). Explicit bindings must cover each RenderSprite
+flow ID exactly once; a binding without RenderGraph also receives the default
+graph. Only builtin:default-sprite-alpha and builtin:default-sprite-additive are
+valid materials here. sizeScale is a finite 0<float<=10000 quad half-extent
+multiplier, not simulation, position, velocity, or physics-unit conversion.
+Example for an explicit UE starter (canonical Size0.1 becomes 10cm quad
+half-extents):
   var paths = new Dictionary<string,string> { ["billboardTexture"] = "builtin:white" };
   var renderers = new[] {
-    new UnrealGpuRendererBinding("renderStep", Material:"builtin:unlit-alpha", SizeScale:100)
+    new UnrealGpuRendererBinding("renderStep", Material:"builtin:default-sprite-additive", SizeScale:100)
   };
   var bundle = UnrealGpuExporter.Compile(program, paths, renderers);
-Legacy bundles without renderer fields retain alpha/sizeScale1 in the UE importer.
+
+Tests: Gpu/LiberaGpu.UnrealExport.Tests (shape and binding rules) and the .NET
+switch --gpu-program-export, which reads the exported bytes through the native
+library (LIBERAFX_NATIVE_TEST_LIBRARY).

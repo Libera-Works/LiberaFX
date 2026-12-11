@@ -5,24 +5,24 @@ using LiberaGpu.Core;
 namespace LiberaGpu.UnrealExport;
 
 /// <summary>
-/// Portable, source-only interchange. This is not a cooked Unreal asset or an executable shader.
-/// A consuming engine must independently validate packets and resource paths before use.
+/// A standalone .lfxgpu file: one GPU program delivery, the shape of a package's programs[i].delivery, which
+/// Core's gpu_payload::readGpuProgram (C ABI libera_gpu_payload_read_program) reads. Not a cooked Unreal asset or
+/// an executable shader: the packets run on the shared interpreter after the engine's importer has read them
+/// through Core.
 /// </summary>
 public sealed record UnrealGpuBundle
 {
-    public int Version { get; init; } = 1;
-    public string Purpose { get; init; } = "SourceExport";
-    public bool RuntimeExecuted { get; init; }
     public required string CanonicalJson { get; init; }
     public required GpuExportMetadata Metadata { get; init; }
-    public required IReadOnlyList<UnrealGpuKernelPacket> Kernels { get; init; }
-    public required IReadOnlyList<UnrealGpuTextureBinding> Textures { get; init; }
+    public required IReadOnlyList<UnrealGpuKernelPacket> RegisterKernels { get; init; }
+    /// <summary>Every declared resource id → an engine object path or builtin:white.</summary>
+    public required IReadOnlyDictionary<string, string> ResourceAssetPaths { get; init; }
     public int RendererBindingsVersion { get; init; } = 1;
     public IReadOnlyList<UnrealGpuRendererBinding> RendererBindings { get; init; } = [];
 }
 
-public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, byte[] Packet);
-public sealed record UnrealGpuTextureBinding(string Id, string ObjectPath);
+/// <summary>One register packet: Base64 of the little-endian LGPK bytes.</summary>
+public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, string Base64);
 public sealed record UnrealGpuRendererBinding(
     string FlowId, string Renderer = "builtin:sprite",
     string Material = "builtin:default-sprite-alpha", float SizeScale = 1)
@@ -60,16 +60,16 @@ public static class UnrealGpuExporter
         if (texturePaths.Count != resources.Count)
             throw new ArgumentException("Supply exactly one explicit binding for each declared texture.", nameof(texturePaths));
 
-        var textures = new List<UnrealGpuTextureBinding>(resources.Count);
+        var paths = new Dictionary<string, string>(resources.Count, StringComparer.Ordinal);
         foreach (var resource in resources)
         {
             if (!texturePaths.TryGetValue(resource.Id, out var path) || (path != "builtin:white" && !IsObjectPath(path)))
                 throw new ArgumentException($"Texture '{resource.Id}' requires an absolute Unreal object path or explicit builtin:white.", nameof(texturePaths));
-            textures.Add(new(resource.Id, path));
+            paths.Add(resource.Id, path);
         }
 
         var kernels = compiled.RegisterKernels
-            .Select(kernel => new UnrealGpuKernelPacket(kernel.KernelId, kernel.Stage, kernel.SerializeLittleEndian()))
+            .Select(kernel => new UnrealGpuKernelPacket(kernel.KernelId, kernel.Stage, Convert.ToBase64String(kernel.SerializeLittleEndian())))
             .ToArray();
         var renderFlowIds = compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
             .Select(flow => flow.Id).ToHashSet(StringComparer.Ordinal);
@@ -98,8 +98,8 @@ public static class UnrealGpuExporter
         {
             CanonicalJson = compiled.CanonicalJson,
             Metadata = compiled.GetExportMetadata(),
-            Kernels = Array.AsReadOnly(kernels),
-            Textures = textures.AsReadOnly(),
+            RegisterKernels = Array.AsReadOnly(kernels),
+            ResourceAssetPaths = paths.AsReadOnly(),
             RendererBindings = Array.AsReadOnly(renderers)
         };
     }

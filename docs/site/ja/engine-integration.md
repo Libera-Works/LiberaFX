@@ -184,6 +184,9 @@ Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpaw
 `ULiberaEffectComponent` が生成・管理するため、作者が別途追加する必要はありません。
 GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
+GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムの配信ひとつ
+（MCP ツール `gpu_export_bundle` が GPU パーティクルに対して返すもの）で、Core の
+`readGpuProgram` で読み取ります。
 
 ### Godot
 

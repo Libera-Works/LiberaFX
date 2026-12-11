@@ -237,7 +237,7 @@ public sealed class GpuParticleMcpTools
                 purpose = "SourceExport", runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle source-delivery bundle, or an executable fluid scope for a Fluid2D container. Particle mode includes canonical IR/metadata/LGPK; fluid mode includes validated settings and renderer. Does not execute GPU.")]
+    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle program delivery, or an executable fluid scope for a Fluid2D container. Particle mode returns canonical IR/metadata/LGPK/resource paths/renderer bindings: the content of a .lfxgpu file, which Core's readGpuProgram reads and the Unreal GPU effect asset imports. Fluid mode includes validated settings and renderer. Does not execute GPU.")]
     public static async Task<string> ExportBundle(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
         [Description("Caller-provided sequence number for delivery metadata.")] long programSequence = 0) =>

@@ -19,14 +19,19 @@ var paths = new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T_
 var bundle = UnrealGpuExporter.Compile(program, paths);
 var compiled = GpuCompiler.Compile(program);
 Check(bundle.Metadata.ContentHash == compiled.ContentHash, "IR hash");
-Check(bundle.Kernels.Count == compiled.Kernels.Count, "kernel count");
-for (var i = 0; i < bundle.Kernels.Count; i++)
-    Check(bundle.Kernels[i].Packet.SequenceEqual(compiled.RegisterKernels[i].SerializeLittleEndian()), "packet");
+Check(bundle.RegisterKernels.Count == compiled.Kernels.Count, "kernel count");
+for (var i = 0; i < bundle.RegisterKernels.Count; i++)
+    Check(Convert.FromBase64String(bundle.RegisterKernels[i].Base64).SequenceEqual(compiled.RegisterKernels[i].SerializeLittleEndian()), "packet");
+// The file is one program delivery (programs[i].delivery of a package), the shape Core's readGpuProgram reads.
 var json = JsonNode.Parse(UnrealGpuExporter.Serialize(bundle))!;
-Check(json["purpose"]!.GetValue<string>() == "SourceExport", "purpose");
-Check(!json["runtimeExecuted"]!.GetValue<bool>(), "runtime execution");
-Check(json["textures"]![0]!["objectPath"]!.GetValue<string>() == paths["billboardTexture"], "path");
-Check(Convert.FromBase64String(json["kernels"]![0]!["packet"]!.GetValue<string>()).SequenceEqual(bundle.Kernels[0].Packet), "packet JSON");
+Check(json["metadata"]!["purpose"]!.GetValue<string>() == "SourceExport", "purpose");
+Check(!json["metadata"]!["runtimeExecuted"]!.GetValue<bool>(), "runtime execution");
+Check(json["purpose"] is null && json["kernels"] is null && json["textures"] is null, "no source-bundle envelope");
+Check(json["resourceAssetPaths"]!["billboardTexture"]!.GetValue<string>() == paths["billboardTexture"], "path");
+Check(json["registerKernels"]![0]!["stage"]!.GetValue<string>() == "Spawn" &&
+    json["registerKernels"]![0]!["base64"]!.GetValue<string>() == bundle.RegisterKernels[0].Base64, "packet JSON");
+Check(json["rendererBindingsVersion"]!.GetValue<int>() == 1 && json["rendererBindings"]![0]!["renderGraph"]!["base64"] is not null,
+    "renderer bindings");
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string>()));
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["wrong"] = paths["billboardTexture"] }));
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "not-a-path" }));
@@ -36,7 +41,7 @@ var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).
 var whiteBundle = UnrealGpuExporter.Compile(program, whitePaths,
     [new(renderId, Material: "builtin:default-sprite-additive", SizeScale: 100)]);
 var whiteJson = JsonNode.Parse(UnrealGpuExporter.Serialize(whiteBundle))!;
-Check(whiteJson["textures"]![0]!["objectPath"]!.GetValue<string>() == "builtin:white", "explicit white token");
+Check(whiteJson["resourceAssetPaths"]!["billboardTexture"]!.GetValue<string>() == "builtin:white", "explicit white token");
 Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:default-sprite-additive" &&
     whiteJson["rendererBindings"]![0]!["sizeScale"]!.GetValue<float>() == 100, "actual draw presets");
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "builtin:unknown" }));
@@ -66,7 +71,7 @@ try
     throw new Exception("Unreal register limit was not enforced.");
 }
 catch (NotSupportedException) { }
-Console.WriteLine("PASS Unreal source bundle");
+Console.WriteLine("PASS Unreal GPU program delivery");
 
 if (args.Length == 2 && args[0] == "--white-fixture")
 {
@@ -79,11 +84,20 @@ if (args.Length == 3 && args[0] == "--ue-fixtures")
     var sourceDirectory = args[1];
     var destinationDirectory = args[2];
     Directory.CreateDirectory(destinationDirectory);
+    var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
     foreach (var name in new[] { "math", "noise", "noiseguards" })
     {
+        // Each kernel is evaluated on its own, so the fixture is a list of packets, not a program delivery.
         var fixtureProgram = GpuCompiler.Parse(File.ReadAllText(Path.Combine(sourceDirectory, name + ".json")));
-        var fixture = UnrealGpuExporter.Compile(fixtureProgram, new Dictionary<string, string>());
-        File.WriteAllText(Path.Combine(destinationDirectory, name + ".lfxgpu"), UnrealGpuExporter.Serialize(fixture));
+        var fixtureCompiled = GpuCompiler.Compile(fixtureProgram);
+        var kernels = new JsonArray(fixtureCompiled.RegisterKernels.Select(kernel => (JsonNode)new JsonObject
+        {
+            ["id"] = kernel.KernelId,
+            ["stage"] = kernel.Stage.ToString(),
+            ["base64"] = Convert.ToBase64String(kernel.SerializeLittleEndian())
+        }).ToArray());
+        File.WriteAllText(Path.Combine(destinationDirectory, name + ".kernels.json"),
+            new JsonObject { ["contentHash"] = fixtureCompiled.ContentHash, ["kernels"] = kernels }.ToJsonString(options));
         var reference = Path.Combine(sourceDirectory, name + ".reference.json");
         if (File.Exists(reference))
             File.Copy(reference, Path.Combine(destinationDirectory, name + ".reference.json"), overwrite: true);

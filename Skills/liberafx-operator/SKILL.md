@@ -614,7 +614,9 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the
   workspace for the user.
 - `gpu_compile`, `gpu_export_source` and `gpu_export_bundle` validate or return
-  source for the caller; they do not execute anything on the GPU.
+  source for the caller; they do not execute anything on the GPU. A particle's
+  `gpu_export_bundle` result is one program delivery: saved as `.lfxgpu`, it
+  imports as an Unreal GPU effect asset.
 - `gpu_runtime_status` reads the engine's last actual GPU feedback. Capacity is
   not a live particle count.
 - Goals on GPU (see `gpu_describe` → `goal`): declare custom attributes with
