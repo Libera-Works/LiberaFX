@@ -7,7 +7,6 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
-#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include <algorithm>
@@ -17,23 +16,6 @@
 namespace liberafx::godot_adapter::bounds {
 
 namespace {
-
-auto finite(const godot::Variant& value, double& out) -> bool
-{
-    if (value.get_type() != godot::Variant::INT && value.get_type() != godot::Variant::FLOAT) return false;
-    out = static_cast<double>(value);
-    return std::isfinite(out);
-}
-
-auto vector3(const godot::Variant& value, std::array<double, 3>& out) -> bool
-{
-    if (value.get_type() != godot::Variant::ARRAY) return false;
-    const auto items = godot::Array(value);
-    if (items.size() != 3) return false;
-    for (auto axis = 0; axis < 3; ++axis)
-        if (!finite(items[axis], out[static_cast<std::size_t>(axis)])) return false;
-    return true;
-}
 
 auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform
 {
@@ -49,28 +31,17 @@ auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform
 
 } // namespace
 
-auto read(const godot::Dictionary& renderer) -> Box
+auto fromCore(const draw::Bounds& in, const godot::String& view) -> Box
 {
-    auto box = Box{};
-    const auto value = renderer.get("bounds", godot::Variant{});
-    if (value.get_type() != godot::Variant::DICTIONARY) return box;
-    const auto bounds = godot::Dictionary(value);
-    const auto mode = bounds.get("mode", godot::Variant{});
-    if (mode.get_type() != godot::Variant::STRING) return box;
-    const auto text = godot::String(mode);
-    if (text != "auto" && text != "fixed" && text != "camera") return box;
-    box.camera = text == "camera";
-    box.fixed = text == "fixed" || box.camera;
-    if (!finite(bounds.get("padding", 0), box.padding) || box.padding < 0) return {};
-    if (box.fixed)
-    {
-        if (!vector3(bounds.get("center", godot::Variant{}), box.center) ||
-            !vector3(bounds.get("extent", godot::Variant{}), box.extent))
-            return {};
-        if (std::any_of(box.extent.begin(), box.extent.end(), [](double half) { return !(half > 0); })) return {};
-    }
-    box.present = true;
-    return box;
+    auto out = Box{};
+    out.view = view;
+    out.camera = in.mode == draw::BoundsMode::Camera;
+    out.fixed = in.mode != draw::BoundsMode::Auto;
+    out.padding = in.padding;
+    out.center = in.center;
+    out.extent = in.extent;
+    out.present = !out.fixed || std::all_of(out.extent.begin(), out.extent.end(), [](double half) { return half > 0; });
+    return out;
 }
 
 auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner

@@ -80,13 +80,13 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             {
                 // A metaball surface: the built-in default (lit vertex colour), a Procedural Material, or an
                 // Engine Material, which the Godot GPU surface cannot run (it draws the default; see attachEmitter).
-                if (config.spritePayload.get("material", godot::String{}) == godot::Variant("builtin:default-metaball"))
+                if (config.spriteSource.material == "builtin:default-metaball")
                 {
                     config.spriteMaterial = sprites::MaterialChoice{};
                     continue;
                 }
-                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spritePayload, config.spriteMaterial)
-                    : sprites::readMaterial(config.spritePayload, {}, {}, config.spriteMaterial);
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spriteSource, config.spriteMaterial)
+                    : sprites::readMaterial(config.spriteSource, {}, {}, config.spriteMaterial);
                 if (read != Result::Ok)
                     return fail(error, "The GPU metaball renderer's material or its textures are unbound", read);
                 if (config.spriteMaterial.kind == sprites::MaterialKind::Procedural &&
@@ -97,8 +97,8 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             if (!config.model)
             {
                 // The sprite's material (sprite-materials.md): built-in, procedural or a bound Engine Material.
-                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spritePayload, config.spriteMaterial)
-                    : sprites::readMaterial(config.spritePayload, {}, {}, config.spriteMaterial);
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spriteSource, config.spriteMaterial)
+                    : sprites::readMaterial(config.spriteSource, {}, {}, config.spriteMaterial);
                 if (read != Result::Ok)
                     return fail(error, "The GPU sprite renderer's material or its textures are unbound", read);
                 if (config.spriteMaterial.kind == sprites::MaterialKind::Procedural &&
@@ -106,7 +106,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                     return fail(error, "The GPU sprite renderer's procedural material disagrees with its binding");
                 continue;
             }
-            if (!resolveModel || resolveModel(config.modelPayload, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
+            if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
         }
         return Result::Ok;

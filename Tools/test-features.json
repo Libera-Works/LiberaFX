@@ -1861,7 +1861,6 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuSpriteInstances.usf",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotSprites.*",
-        "Runtime/Integrations/Godot/src/Render/LiberaFxParticleSprite.h",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaParticleSprite.h",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.h",

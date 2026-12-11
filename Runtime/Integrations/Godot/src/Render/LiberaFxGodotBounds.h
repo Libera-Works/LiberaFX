@@ -1,9 +1,9 @@
 #pragma once
 
 #include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbDrawDescription.h"
 
 #include <godot_cpp/variant/aabb.hpp>
-#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
@@ -15,11 +15,11 @@ class Node;
 
 namespace liberafx::godot_adapter::bounds {
 
-// Bounds per renderer (docs/design/bounds.md, #133): a renderer entry's "bounds", next to its "target".
+// Bounds per renderer (docs/design/bounds.md, #133): a renderer's bounds, read by Core next to its target.
 // Godot keeps the true box (its sort uses the instance origin and sorting offset, not the AABB, sort-order.md §2):
 // the box is the instance's custom AABB in the instance's own space (the draw basis at the sort anchor).
 struct Box final {
-    bool present = false; // absent or malformed: the engine's own bounds (older packages)
+    bool present = false; // false: the engine's own bounds (a GPU renderer without bounds, a flat fixed box)
     bool fixed = false; // Fixed or Camera: a fixed-size box from the package
     bool camera = false; // Camera (#128): the box sits at the drawing camera on effect axes, no owner rotation
     double padding = 0; // metres on every side
@@ -39,7 +39,9 @@ struct Owner final {
     CoordinateBasis coordinates = CoordinateBasis::godot();
 };
 
-auto read(const godot::Dictionary& renderer) -> Box;
+// A renderer's bounds as Core describes them (draw::Bounds), in the scope's Render View. A Fixed or Camera box with a
+// flat axis draws with the engine's own bounds.
+auto fromCore(const draw::Bounds& in, const godot::String& view) -> Box;
 auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner;
 
 // The box to give an instance whose transform is `instance`: Fixed = centre +- half size in the owner's space,

@@ -7,7 +7,7 @@
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotRenderTarget.h"
-#include "LiberaFxParticleSprite.h"
+#include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotFluid3D.h"
@@ -74,9 +74,9 @@ struct EmitterConfig {
     draw_order::Key sort;
     // Its package box (bounds.md): Fixed for every GPU renderer; absent in older packages (gpuDrawBounds).
     bounds::Box bounds;
-    // A sprite quad's renderer binding (material, materials, textures, inputs), its frame blending and
+    // A sprite quad's (or metaball surface's) material as Core describes it, its frame blending and
     // its resolved material: the default or Engine Material (null for a procedural one).
-    godot::Dictionary spritePayload;
+    sprites::MaterialSource spriteSource;
     bool frameBlend = false;
     sprites::MaterialChoice spriteMaterial;
     std::array<godot::Ref<godot::Texture2D>, kLbMaxFlowResources> flowTextures;
@@ -86,8 +86,8 @@ struct EmitterConfig {
     std::uint32_t renderStride = 0;
     std::array<std::uint32_t, 5> renderSlots{};
     // A GPU Model Renderer ("builtin:model") instead of the sprite: no texture of its own; its Render
-    // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelPayload is the
-    // model draw node; modelMesh is that model with its material overrides, resolved at creation.
+    // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelSource is its model as
+    // Core describes it; modelMesh is that model with its material overrides, resolved at creation.
     bool model = false;
     std::array<std::uint32_t, 6> modelSlots{};
     // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color.
@@ -97,7 +97,7 @@ struct EmitterConfig {
     std::int32_t metaballMaxGridResolution = 48;
     // GPU constraint solver (#108, metadata.constraints); disabled = no solver passes.
     GpuConstraintConfig constraints;
-    godot::Dictionary modelPayload;
+    draw::Model modelSource;
     godot::Ref<godot::Mesh> modelMesh;
     std::vector<GpuModelInput> modelInputs;
     MatrixRows matrixRows{};

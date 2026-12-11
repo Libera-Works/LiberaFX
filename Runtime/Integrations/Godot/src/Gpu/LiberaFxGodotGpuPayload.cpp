@@ -1,12 +1,10 @@
 // A package scope's GPU payload (#139): Core reads and validates the GPU JSON (liberafx/gpu/LbGpuPayload.h); this
 // file turns the result into the adapter's emitter, fluid and draw binding configs and applies what is Godot's own:
 // one renderer per GPU program, texture lookups in the player's bindings, project render target slots, the Render
-// View fallback and the emitter seed.
+// View fallback and the emitter seed. Sprite materials and models stay Core's types for the player's resolvers.
 #include "LiberaFxGodotGpuInternal.h"
-#include "LiberaFxGodotRenderTargetSlots.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 
-#include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
@@ -35,45 +33,15 @@ auto matrix(const payload::MatrixRows& rows) -> MatrixRows
 // A Core target as Godot's: the project must define a Render Texture slot (post-process.md §2.1).
 auto target(const draw::Target& in, bool layer, render_targets::Target& out, String& error) -> Result
 {
-    out = render_targets::Target{};
-    out.order = static_cast<std::int32_t>(in.order);
-    if (in.kind != draw::TargetKind::RenderTexture) return Result::Ok;
-    out.renderTexture = true;
-    out.slot = in.slot;
-    out.blend = static_cast<std::int8_t>(static_cast<int>(in.blend) - 1); // Slot -1, Add 0, Max 1, Alpha 2, Multiply 3
-    out.layer = layer;
-    if (!render_targets::slotDefined(out.slot))
-    {
-        UtilityFunctions::push_error(String("LiberaFX: this project has no render target slot '") + out.slot.c_str() +
-            "' (LiberaRenderTargets.set_slot_definitions or the plugin's RenderTargets.json): define it as in the editor's project settings.");
-        return fail(error, "Invalid GPU renderer target");
-    }
-    return Result::Ok;
+    return render_targets::fromCore(in, layer, out) ? Result::Ok : fail(error, "Invalid GPU renderer target");
 }
 
-auto sortKey(const draw::Target& in, const String& view) -> draw_order::Key
-{
-    auto key = draw_order::Key{};
-    key.framebuffer = in.kind == draw::TargetKind::Framebuffer;
-    key.order = static_cast<std::int32_t>(in.order);
-    key.group = static_cast<std::int32_t>(in.group);
-    key.priority = in.globalOrder;
-    draw_order::inView(key, view);
-    return key;
-}
-
+// A GPU renderer's bounds; absent: the engine's own bounds.
 auto box(const std::optional<draw::Bounds>& in, const String& view) -> bounds::Box
 {
+    if (in) return bounds::fromCore(*in, view);
     auto out = bounds::Box{};
     out.view = view;
-    if (!in) return out;
-    out.camera = in->mode == draw::BoundsMode::Camera;
-    out.fixed = in->mode != draw::BoundsMode::Auto;
-    out.padding = in->padding;
-    out.center = in->center;
-    out.extent = in->extent;
-    // A fixed box needs a size on every axis; a flat one draws with the engine's own bounds.
-    out.present = !out.fixed || std::all_of(out.extent.begin(), out.extent.end(), [](double half) { return half > 0; });
     return out;
 }
 
@@ -157,7 +125,7 @@ auto topologyDraw(const payload::TopologyDraw& in, const Textures& textures, con
     }
     // Under a Render Texture target it draws through the slot's layer view (#132).
     if (const auto read = target(in.target, true, out.target, error); read != Result::Ok) return read;
-    out.sort = sortKey(in.target, view);
+    out.sort = draw_order::fromCore(in.target, view);
     out.bounds = box(in.bounds, view);
     if (in.texture != "builtin:white")
     {
@@ -231,7 +199,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     if (const auto read = target(renderer.target, out.model || out.metaball || renderer.material == "builtin:engine-material",
             out.target, error); read != Result::Ok)
         return read;
-    out.sort = sortKey(renderer.target, view);
+    out.sort = draw_order::fromCore(renderer.target, view);
     out.bounds = box(renderer.bounds, view);
     out.sizeScale = static_cast<float>(renderer.sizeScale);
     out.additive = renderer.blend == draw::Blend::Additive;
@@ -251,19 +219,17 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
             return fail(error, "Invalid GPU Sprite editor animation");
         out.hasSpriteAnimation = true;
     }
-    // The binding object for the sprite material and model resolvers shared with the CPU renderers (engine materials,
-    // textures and Material pin inputs are Godot resources).
-    const auto parsed = JSON::parse_string(String::utf8(renderer.json.data(), static_cast<std::int64_t>(renderer.json.size())));
-    if (parsed.get_type() != Variant::DICTIONARY) return fail(error, "Invalid GPU renderer binding");
-    const auto binding = Dictionary(parsed);
-    if (renderer.proceduralMaterial) out.proceduralMaterial = String(binding.get("proceduralMaterial", String{})).utf8().get_data();
+    // The sprite material and model resolvers shared with the CPU renderers (engine materials, textures and Material
+    // pin inputs are Godot resources).
+    if (renderer.proceduralMaterial) out.proceduralMaterial = sprites::idText(*renderer.proceduralMaterial);
     if (out.model)
     {
-        out.modelPayload = Dictionary(binding.get("model", Dictionary{}));
+        if (!renderer.model) return fail(error, "Invalid GPU model renderer binding");
+        out.modelSource = *renderer.model;
     }
     else
     {
-        out.spritePayload = binding;
+        out.spriteSource = sprites::materialSource(renderer);
         out.frameBlend = renderer.frameBlend;
     }
     if (program.drawMatrix)
@@ -317,9 +283,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
     if (const auto read = payload::readGpuPayload(json, scope, &failure); read != Result::Ok)
         return fail(error, String::utf8(failure.message.c_str()), read);
     // #128: the scope's Render View; a name Godot cannot use draws into Game (logged once).
-    auto viewConfig = Dictionary{};
-    viewConfig["renderView"] = String::utf8(scope.renderView.c_str());
-    const auto view = draw_order::readRenderView(viewConfig);
+    const auto view = draw_order::renderView(scope.renderView);
     for (const auto& program : scope.programs)
     {
         out.emitters.emplace_back();

@@ -1,7 +1,7 @@
 // PackageRenderRenderer: creation, attachment, per-frame values, statistics and lifecycle events.
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRender.h"
-#include "LiberaFxParticleSprite.h"
+#include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -35,11 +35,6 @@
 namespace liberafx::godot_adapter {
 
 
-using render_detail::makeWhiteTexture;
-using render_detail::readArray;
-using render_detail::readInteger;
-using render_detail::readNumber;
-using render_detail::readString;
 using render_detail::sameId;
 using render_detail::toReal;
 PackageRenderRenderer::PackageRenderRenderer(const MeshBindings& meshBindings,
@@ -66,18 +61,18 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     }
     auto result = readDraws(package.rootRenderConfiguration, meshBindings,
         textureBindings, materialBindings, candidate->rootDraws_,
-        &candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr);
+        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_); // #128
     if (result != Result::Ok) {
         return result;
     }
-    candidate->rootRenderView_ = draw_order::readRenderView(package.rootRenderConfiguration); // #128
     candidate->templates_.reserve(package.templates.size());
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
         definition.containerId = item.containerId;
+        auto view = godot::String{};
         result = readDraws(item.renderConfiguration, meshBindings, textureBindings,
-            materialBindings, definition.draws, &definition.cpuParticles,
-            gpu ? &gpu->drawBindings(item.containerId) : nullptr);
+            materialBindings, definition.draws, definition.cpuParticles,
+            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view);
         if (result != Result::Ok) {
             return result;
         }

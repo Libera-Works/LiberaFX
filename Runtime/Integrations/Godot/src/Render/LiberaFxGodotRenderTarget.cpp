@@ -3,7 +3,6 @@
 
 #include <godot_cpp/variant/utility_functions.hpp>
 
-#include <cmath>
 
 namespace liberafx::godot_adapter::render_targets {
 
@@ -17,35 +16,15 @@ auto blendIndex(const std::string& name) -> std::int8_t
     return -1;
 }
 
-auto read(const godot::Dictionary& renderer, Target& out) -> bool
+auto fromCore(const draw::Target& in, bool layer, Target& out) -> bool
 {
     out = Target{};
-    const auto value = renderer.get("target", godot::Variant{});
-    if (value.get_type() == godot::Variant::NIL) return true;
-    if (value.get_type() != godot::Variant::DICTIONARY) return false;
-    const auto target = godot::Dictionary(value);
-    const auto kind = target.get("kind", godot::Variant{});
-    if (kind == godot::Variant("framebuffer")) return !target.has("slot");
-    if (kind != godot::Variant("renderTexture")) return false;
-    const auto slot = target.get("slot", godot::Variant{});
-    if (slot.get_type() != godot::Variant::STRING) return false;
-    const auto text = godot::String(slot);
-    if (text.is_empty() || text.length() > 256) return false;
+    out.order = static_cast<std::int32_t>(in.order);
+    if (in.kind != draw::TargetKind::RenderTexture) return true;
     out.renderTexture = true;
-    out.slot = text.utf8().get_data();
-    const auto blend = target.get("blend", godot::Variant{});
-    if (blend.get_type() != godot::Variant::NIL)
-    {
-        if (blend.get_type() != godot::Variant::STRING) return false;
-        out.blend = blendIndex(godot::String(blend).utf8().get_data());
-        if (out.blend < 0) return false;
-    }
-    const auto order = target.get("order", godot::Variant{});
-    if (order.get_type() == godot::Variant::INT || order.get_type() == godot::Variant::FLOAT)
-    {
-        const auto number = static_cast<double>(order);
-        if (std::isfinite(number) && number >= 0 && number <= 1.0e6) out.order = static_cast<std::int32_t>(number);
-    }
+    out.slot = in.slot;
+    out.blend = static_cast<std::int8_t>(static_cast<int>(in.blend) - 1); // Slot -1, Add 0, Max 1, Alpha 2, Multiply 3
+    out.layer = layer;
     if (!slotDefined(out.slot))
     {
         godot::UtilityFunctions::push_error(godot::String("LiberaFX: this project has no render target slot '") + out.slot.c_str() +

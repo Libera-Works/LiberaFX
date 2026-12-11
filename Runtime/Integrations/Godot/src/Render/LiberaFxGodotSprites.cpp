@@ -15,21 +15,6 @@
 
 namespace liberafx::godot_adapter::sprites {
 namespace {
-auto text(const godot::Dictionary& object, const char* key, godot::String& out) -> bool
-{
-    const auto value = object.get(key, godot::Variant{});
-    if (value.get_type() != godot::Variant::STRING) return false;
-    out = value;
-    return true;
-}
-
-auto number(const godot::Variant& value, double& out) -> bool
-{
-    if (value.get_type() != godot::Variant::INT && value.get_type() != godot::Variant::FLOAT) return false;
-    out = value;
-    return std::isfinite(out);
-}
-
 auto isDefault(const godot::String& path, bool& additive) -> bool
 {
     additive = path == "builtin:default-sprite-additive";
@@ -56,12 +41,24 @@ auto includeText() -> godot::String
     return godot::String::utf8(sprite_shader::include);
 }
 
-auto readMaterial(const godot::Dictionary& item, const TextureLookup& textures, const MaterialLookup& materials,
+auto idText(const draw::Id& id) -> std::string
+{
+    static constexpr char digits[] = "0123456789abcdef";
+    auto out = std::string{};
+    for (auto index = 0u; index < id.size(); ++index)
+    {
+        if (index == 4 || index == 6 || index == 8 || index == 10) out += '-';
+        out += digits[id[index] >> 4];
+        out += digits[id[index] & 0x0f];
+    }
+    return out;
+}
+
+auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,
     MaterialChoice& out) -> Result
 {
     out = MaterialChoice{};
-    auto material = godot::String{};
-    if (!text(item, "material", material)) return Result::InvalidBinary;
+    const auto material = godot::String::utf8(item.material.c_str());
     if (isDefault(material, out.additive))
     {
         out.kind = MaterialKind::Default;
@@ -69,81 +66,40 @@ auto readMaterial(const godot::Dictionary& item, const TextureLookup& textures, 
     }
     if (material == "builtin:procedural-material")
     {
-        auto id = godot::String{};
-        if (!text(item, "proceduralMaterial", id) || id.is_empty()) return Result::InvalidBinary;
+        if (item.procedural.empty()) return Result::InvalidBinary;
         out.kind = MaterialKind::Procedural;
-        out.procedural = id.utf8().get_data();
+        out.procedural = item.procedural;
         return Result::Ok;
     }
     if (material != "builtin:engine-material") return Result::UnsupportedBinary;
     out.kind = MaterialKind::Engine;
     // Slot 0 only: a quad has one surface.
-    const auto slots = item.get("materials", godot::Variant{});
-    if (slots.get_type() != godot::Variant::ARRAY || godot::Array(slots).size() != 1 ||
-        godot::Array(slots)[0].get_type() != godot::Variant::DICTIONARY)
+    if (item.materials.size() != 1 || item.materials[0].slot != 0 || item.materials[0].path.empty())
         return Result::InvalidBinary;
-    const auto entry = godot::Dictionary(godot::Array(slots)[0]);
-    auto slot = 0.0;
-    auto path = godot::String{};
-    if (!number(entry.get("slot", godot::Variant{}), slot) || slot != 0 || !text(entry, "path", path) || path.is_empty())
-        return Result::InvalidBinary;
+    const auto path = godot::String::utf8(item.materials[0].path.c_str());
     if (!isDefault(path, out.additive))
     {
         out.engine = materials ? materials(path) : godot::Ref<godot::Material>{};
         if (out.engine.is_null()) return Result::InvalidArgument;
     }
-    const auto textureValues = item.get("textures", godot::Variant{});
-    if (textureValues.get_type() != godot::Variant::NIL)
+    for (const auto& texture : item.textures)
     {
-        if (textureValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-        const auto entries = godot::Array(textureValues);
-        for (auto index = 0; index < entries.size(); ++index)
-        {
-            if (entries[index].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
-            const auto texture = godot::Dictionary(entries[index]);
-            auto name = godot::String{};
-            auto texturePath = godot::String{};
-            auto textureSlot = 0.0;
-            if (!text(texture, "name", name) || name.is_empty() || name.length() > 256 ||
-                !number(texture.get("slot", godot::Variant{}), textureSlot) || textureSlot != 0 ||
-                !text(texture, "path", texturePath))
-                return Result::InvalidBinary;
-            if (texturePath.is_empty()) continue;
-            auto bound = textures ? textures(texturePath) : godot::Ref<godot::Texture2D>{};
-            if (bound.is_null()) return Result::InvalidArgument;
-            out.parameters.emplace_back(godot::StringName(name), bound);
-        }
+        if (texture.name.size() > 256 || texture.slot != 0) return Result::InvalidBinary;
+        if (texture.path.empty()) continue;
+        auto bound = textures ? textures(godot::String::utf8(texture.path.c_str())) : godot::Ref<godot::Texture2D>{};
+        if (bound.is_null()) return Result::InvalidArgument;
+        out.parameters.emplace_back(godot::StringName(godot::String::utf8(texture.name.c_str())), bound);
     }
-    const auto inputValues = item.get("inputs", godot::Variant{});
-    if (inputValues.get_type() != godot::Variant::NIL)
+    for (const auto& input : item.inputs)
     {
-        if (inputValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-        const auto entries = godot::Array(inputValues);
-        for (auto index = 0; index < entries.size(); ++index)
-        {
-            if (entries[index].get_type() != godot::Variant::DICTIONARY) return Result::InvalidBinary;
-            const auto input = godot::Dictionary(entries[index]);
-            const auto parameterValue = input.get("materialParameter", godot::Variant{});
-            const auto defaultsValue = input.get("defaults", godot::Variant{});
-            if (parameterValue.get_type() != godot::Variant::DICTIONARY || defaultsValue.get_type() != godot::Variant::ARRAY)
-                return Result::InvalidBinary;
-            auto name = godot::String{};
-            auto parameterSlot = 0.0;
-            const auto parameter = godot::Dictionary(parameterValue);
-            const auto defaults = godot::Array(defaultsValue);
-            if (!text(parameter, "name", name) || name.is_empty() || name.length() > 256 ||
-                !number(parameter.get("slot", godot::Variant{}), parameterSlot) || parameterSlot != 0 ||
-                defaults.size() < 1 || defaults.size() > 4)
-                return Result::InvalidBinary;
-            auto lanes = std::array<double, 4>{};
-            for (auto lane = 0; lane < defaults.size(); ++lane)
-                if (!number(defaults[lane], lanes[static_cast<std::size_t>(lane)])) return Result::InvalidBinary;
-            const auto value = defaults.size() == 1 ? godot::Variant(lanes[0])
-                : defaults.size() == 2 ? godot::Variant(godot::Vector2(lanes[0], lanes[1]))
-                : defaults.size() == 3 ? godot::Variant(godot::Vector3(lanes[0], lanes[1], lanes[2]))
-                : godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]));
-            out.parameters.emplace_back(godot::StringName(name), value);
-        }
+        if (!input.parameter || input.parameter->name.size() > 256 || input.parameter->slot != 0)
+            return Result::InvalidBinary;
+        const auto& lanes = input.defaults;
+        const auto value = input.width == 1 ? godot::Variant(lanes[0])
+            : input.width == 2 ? godot::Variant(godot::Vector2(lanes[0], lanes[1]))
+            : input.width == 3 ? godot::Variant(godot::Vector3(lanes[0], lanes[1], lanes[2]))
+            : godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]));
+        out.parameters.emplace_back(godot::StringName(godot::String::utf8(input.parameter->name.c_str())), value);
     }
     // Textures and parameters are shader parameters: a non-shader Godot material cannot take them.
     if (out.engine.is_valid() && !out.parameters.empty() && !godot::Object::cast_to<godot::ShaderMaterial>(out.engine.ptr()))

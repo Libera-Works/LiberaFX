@@ -2,7 +2,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRender.h"
-#include "LiberaFxParticleSprite.h"
+#include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -36,11 +36,6 @@
 namespace liberafx::godot_adapter {
 
 
-using render_detail::makeWhiteTexture;
-using render_detail::readArray;
-using render_detail::readInteger;
-using render_detail::readNumber;
-using render_detail::readString;
 using render_detail::sameId;
 using render_detail::toReal;
 auto PackageRenderRenderer::makeScope(godot::Node& parent,

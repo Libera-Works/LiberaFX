@@ -1,16 +1,17 @@
 #pragma once
 
+#include "liberafx/LbDrawDescription.h"
 #include "liberafx/host/LbDrawPlacement.h"
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/ref.hpp>
-#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace godot {
@@ -40,18 +41,12 @@ struct Key final {
     std::uint32_t viewLayer = 0;
 };
 
-// The scope's Sort Groups' Global Orders ("sortGroups" of a render configuration); empty when absent or malformed.
-auto readGroups(const godot::Dictionary& renderConfig) -> std::vector<std::int32_t>;
-auto readGroups(const std::vector<std::uint8_t>& renderConfig) -> std::vector<std::int32_t>;
-// #127/#128: the Render View a scope draws into ("renderView", absent = Game; an invalid name reads Game, logged once).
-auto readRenderView(const godot::Dictionary& renderConfig) -> godot::String;
-auto readRenderView(const std::vector<std::uint8_t>& renderConfig) -> godot::String;
+// #127/#128: the Render View a scope draws into (Core's renderView); a name Godot cannot use reads Game, logged once.
+auto renderView(const std::string& name) -> godot::String;
 // Puts key in the scope's Render View: a Framebuffer draw of a non-Game view draws on that view's layer only.
 void inView(Key& key, const godot::String& view);
-// A renderer entry's target.order / target.group; absent or malformed values read as 0 (older packages).
-auto read(const godot::Dictionary& renderer, const std::vector<std::int32_t>& groups) -> Key;
-// Sets key.priority from its group (an unknown group draws with Global Order 0).
-void resolve(Key& key, const std::vector<std::int32_t>& groups);
+// A renderer's place as Core describes it (target order, Sort Group and its Global Order), in the scope's view.
+auto fromCore(const draw::Target& target, const godot::String& view) -> Key;
 
 // The sort point: the nearest Node3D at or above start (its global origin), the world origin without one.
 auto anchorOf(const godot::Node* start) -> godot::Vector3;

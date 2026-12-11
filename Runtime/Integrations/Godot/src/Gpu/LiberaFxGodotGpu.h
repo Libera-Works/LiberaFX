@@ -44,13 +44,13 @@ struct GpuModelInput final {
 // render thread's global RenderingDevice; delivered shader text is never executed.
 class PackageGpuRenderer final {
 public:
-    // resolveModel turns a GPU Model Renderer's model draw node into its mesh with material overrides.
+    // resolveModel turns a GPU Model Renderer's model (as Core describes it) into its mesh with material overrides.
     // inputs receives the model's graph-driven Material pin inputs.
-    using ModelResolver = std::function<Result(const godot::Dictionary& model, godot::Ref<godot::Mesh>& mesh,
+    using ModelResolver = std::function<Result(const draw::Model& model, godot::Ref<godot::Mesh>& mesh,
         std::vector<GpuModelInput>& inputs)>;
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
-    using SpriteMaterialResolver = std::function<Result(const godot::Dictionary& renderer, sprites::MaterialChoice& choice)>;
+    using SpriteMaterialResolver = std::function<Result(const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice)>;
     static auto create(const SpawnablePackage& package,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},

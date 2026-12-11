@@ -3,7 +3,7 @@
 #pragma once
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotGpu.h"
-#include "LiberaFxParticleSprite.h"
+#include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "Shaders/LiberaParticleSprite.h"

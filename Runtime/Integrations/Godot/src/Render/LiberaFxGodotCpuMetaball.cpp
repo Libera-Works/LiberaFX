@@ -16,7 +16,6 @@
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/LbMetaballMesher.h"
 #include <godot_cpp/classes/camera3d.hpp>
-#include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -31,62 +30,21 @@
 
 namespace liberafx::godot_adapter {
 
-using render_detail::readNumber;
-using render_detail::readString;
-
-// A CPU metaball renderer: its Render Graph (position, radius, weight, color), Marching Cubes settings,
-// Draw Matrix rows and material: "proceduralMaterial", or an Engine Material ("materials" slot 0 with
-// its "textures" and "inputs", as a sprite's), else the built-in default surface.
-auto PackageRenderRenderer::readCpuMetaball(const godot::Dictionary& item, const TextureBindings& textureBindings,
+// A CPU metaball renderer as Core describes it (Render Graph, Marching Cubes settings, Draw Matrix rows) and its
+// material: a Procedural Material, an Engine Material (slot 0 with its textures and inputs, as a sprite's), else the
+// built-in default surface.
+auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
     CpuParticleDraw& draw) -> Result
 {
-    auto idText = godot::String{};
-    auto renderGraphText = godot::String{};
-    if (!readString(item, "nodeId", idText) || !parseId(idText, draw.nodeId) ||
-        !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty()) {
-        return Result::InvalidBinary;
-    }
-    draw.nodeName = idText.utf8().get_data();
-    const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
-    if (graphBytes.is_empty() ||
-        RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok) {
-        return Result::InvalidBinary;
-    }
-    const char* ids[] = {"position", "radius", "weight", "color"};
-    const std::uint8_t widths[] = {3, 1, 1, 4};
-    for (auto slot = 0u; slot < 4; ++slot) {
-        const auto found = draw.renderGraph->find(ids[slot]);
-        if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot]) {
-            return Result::InvalidBinary;
-        }
-        draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
-    }
-    // The compiler checks the ranges (isoLevel and voxelSize in (0, 100], maxGridResolution 8..96).
-    auto iso = 0.5, voxel = 0.1, maxRes = 48.0;
-    const auto setting = [&item](const char* key, double& value) {
-        return !item.has(key) || readNumber(item.get(key, godot::Variant{}), value);
-    };
-    if (!setting("isoLevel", iso) || !setting("voxelSize", voxel) || !setting("maxGridResolution", maxRes) ||
-        iso <= 0 || iso > 100 || voxel <= 0 || voxel > 100 || maxRes < 8 || maxRes > 96 || maxRes != std::floor(maxRes))
-        return Result::InvalidBinary;
-    draw.metaballIsoLevel = static_cast<float>(iso);
-    draw.metaballVoxelSize = static_cast<float>(voxel);
-    draw.metaballMaxGridResolution = static_cast<std::int32_t>(maxRes);
-    const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
-    if (rowValues.get_type() != godot::Variant::NIL) {
-        if (rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
-        const auto rows = godot::Array(rowValues);
-        if (rows.size() != 4) return Result::InvalidBinary;
-        for (auto row = 0; row < 4; ++row) {
-            auto id = std::array<std::uint8_t, 16>{};
-            if (rows[row].get_type() != godot::Variant::STRING || !parseId(godot::String(rows[row]), id)) return Result::InvalidBinary;
-            draw.drawRows.push_back(id);
-        }
-    }
+    draw.metaball = true;
+    if (const auto read = readCpuCommon(described, draw); read != Result::Ok) return read;
+    draw.metaballIsoLevel = static_cast<float>(described.metaball.isoLevel);
+    draw.metaballVoxelSize = static_cast<float>(described.metaball.voxelSize);
+    draw.metaballMaxGridResolution = static_cast<std::int32_t>(described.metaball.maxGridResolution);
     // The material, read like a sprite's (one surface, slot 0).
-    const auto procedural = item.get("proceduralMaterial", godot::Variant{}).get_type() != godot::Variant::NIL;
-    const auto engine = item.has("materials");
+    const auto procedural = described.proceduralMaterial.has_value();
+    const auto engine = !described.materials.empty();
     if (procedural && engine) return Result::InvalidBinary;
     if (!procedural && !engine)
     {
@@ -94,9 +52,9 @@ auto PackageRenderRenderer::readCpuMetaball(const godot::Dictionary& item, const
     }
     else
     {
-        auto choice = item.duplicate(false);
-        choice["material"] = procedural ? "builtin:procedural-material" : "builtin:engine-material";
-        const auto result = prepareSpriteMaterial(choice, textureBindings, materialBindings, draw.material);
+        auto source = sprites::materialSource(described);
+        source.material = procedural ? "builtin:procedural-material" : "builtin:engine-material";
+        const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
         if (result != Result::Ok) return result;
         if (draw.material.engine.is_null() && engine) draw.material.kind = sprites::MaterialKind::Default;
     }

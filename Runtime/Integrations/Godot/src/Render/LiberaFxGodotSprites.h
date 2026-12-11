@@ -3,12 +3,12 @@
 // ShaderMaterial using shaders/libera_sprite.gdshaderinc) or a Procedural Material. Channels 0-3
 // (color) are INSTANCE_CUSTOM; channels 4-19 go to a per-instance RGBA32F data texture.
 #pragma once
+#include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
-#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -39,9 +39,28 @@ struct MaterialChoice final {
 using TextureLookup = std::function<godot::Ref<godot::Texture2D>(const godot::String&)>;
 using MaterialLookup = std::function<godot::Ref<godot::Material>(const godot::String&)>;
 
-// Reads a sprite's "material" (builtin:default-sprite-alpha/additive, builtin:procedural-material with
-// "proceduralMaterial", or builtin:engine-material with "materials", "textures" and "inputs").
-auto readMaterial(const godot::Dictionary& item, const TextureLookup& textures, const MaterialLookup& materials,
+// A sprite's (or metaball surface's) material as Core describes it (draw::Draw, gpu_payload::Renderer): material is
+// builtin:default-sprite-alpha/additive, builtin:procedural-material (with procedural) or builtin:engine-material
+// (with materials, textures and inputs).
+struct MaterialSource final {
+    std::string material;
+    std::string procedural; // the Procedural Material's id (idText), empty without one
+    std::vector<draw::MaterialSlot> materials;
+    std::vector<draw::Texture> textures;
+    std::vector<draw::Input> inputs;
+};
+// A node id as package text (lower-case, hyphenated), the key the procedural modules use.
+auto idText(const draw::Id& id) -> std::string;
+template <class Described>
+auto materialSource(const Described& in) -> MaterialSource
+{
+    return {in.material, in.proceduralMaterial ? idText(*in.proceduralMaterial) : std::string{}, in.materials, in.textures,
+        in.inputs};
+}
+
+// Picks the sprite's material: Engine Material slot 0 only (a quad has one surface), its textures and parameter
+// defaults (every input must set a material parameter of slot 0).
+auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,
     MaterialChoice& out) -> Result;
 // The material a Default or Engine choice draws with: a fresh instance, so each renderer binds its own data.
 auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>;

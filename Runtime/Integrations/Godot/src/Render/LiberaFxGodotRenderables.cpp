@@ -2,7 +2,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
-#include "LiberaFxParticleSprite.h"
+#include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -12,7 +12,6 @@
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/shader.hpp>
@@ -36,11 +35,6 @@
 namespace liberafx::godot_adapter {
 
 
-using render_detail::makeWhiteTexture;
-using render_detail::readArray;
-using render_detail::readInteger;
-using render_detail::readNumber;
-using render_detail::readString;
 using render_detail::sameId;
 using render_detail::toReal;
 auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& definition,
@@ -328,25 +322,15 @@ auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const 
 } // namespace liberafx::godot_adapter
 
 namespace liberafx::godot_adapter {
-auto PackageRenderRenderer::prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
+auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const MeshBindings& meshBindings,
     const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
     godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result
 {
     inputs.clear();
-    // Read the node exactly like a model draw of a render configuration.
-    auto config = godot::Dictionary{};
-    config["type"] = "render_config";
-    auto nodes = godot::Array{};
-    nodes.push_back(model);
-    config["nodes"] = nodes;
-    const auto text = godot::JSON::stringify(config).utf8();
-    const auto bytes = std::vector<std::uint8_t>(reinterpret_cast<const std::uint8_t*>(text.get_data()),
-        reinterpret_cast<const std::uint8_t*>(text.get_data()) + text.length());
-    auto draws = std::vector<Draw>{};
-    auto result = readDraws(bytes, meshBindings, textureBindings, materialBindings, draws, nullptr, nullptr);
+    // Read exactly like a CPU model renderer's model.
+    auto draw = Draw{};
+    auto result = readModel(model, {}, meshBindings, textureBindings, materialBindings, nullptr, draw);
     if (result != Result::Ok) return result;
-    if (draws.size() != 1 || draws[0].ribbon) return Result::InvalidBinary;
-    const auto& draw = draws[0];
     auto found = meshBindings.find(draw.assetIdentity);
     if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;
     auto prepared = found->second;

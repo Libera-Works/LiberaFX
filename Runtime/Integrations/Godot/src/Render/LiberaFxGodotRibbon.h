@@ -14,7 +14,6 @@
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
-#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
@@ -26,7 +25,8 @@ namespace liberafx::godot_adapter {
 // All methods and destruction must run on Godot's owner thread.
 class RibbonRenderer final {
 public:
-    static auto prepare(const godot::Dictionary& node, const godot::Ref<godot::Texture2D>& texture,
+    // A Ribbon Draw as Core describes it (draw::Draw::ribbon), checked for Godot.
+    static auto prepare(const ribbon_adapter::Definition& described, const godot::Ref<godot::Texture2D>& texture,
                         ribbon_adapter::Definition& definition, godot::String& error) -> bool;
     static auto create(godot::Node3D& scope, const ribbon_adapter::Definition& definition,
                        const godot::Ref<godot::Texture2D>& texture,

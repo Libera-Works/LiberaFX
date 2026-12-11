@@ -11,6 +11,7 @@
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotSprites.h"
+#include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
 #include "liberafx/LbRenderGraph.h"
@@ -96,7 +97,6 @@ private:
             godot::Variant::Type type = godot::Variant::NIL;
         };
         std::array<std::uint8_t, 16> nodeId{};
-        std::string nodeName;
         std::string assetIdentity;
         bool ribbon = false;
         draw_order::Key sort; // A Ribbon Draw's place in the Draw Stack (sort-order.md).
@@ -106,9 +106,6 @@ private:
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
         godot::Ref<godot::Texture2D> ribbonTexture;
-        Input position{};
-        Input rotation{};
-        Input scale{};
         std::unordered_map<std::int32_t, godot::Ref<godot::Material>> materials;
         std::vector<Parameter> parameters;
         std::vector<GeneratedGpuDrawTexture> generatedTextures;
@@ -126,7 +123,6 @@ private:
         ParticleSpriteAnimation spriteAnimation;
         std::vector<std::array<std::uint8_t, 16>> drawRows;
         std::array<std::uint8_t, 16> nodeId{};
-        std::string nodeName;
         draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // Its package bounds (bounds.md).
         // A renderer under a Render Texture target draws into its slot, never into the scene: sprites with the
@@ -246,28 +242,39 @@ private:
     PackageRenderRenderer(const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings);
 
+    // #139: a scope's render configuration through Core's draw::describeRender (LiberaFxGodotRenderConfig.cpp): its
+    // Ribbon Draws, CPU particle renderers and Render View, with Godot's resources resolved.
     static auto readDraws(const std::vector<std::uint8_t>& bytes,
                           const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings,
                           const MaterialBindings& materialBindings,
                           std::vector<Draw>& out,
-                          std::vector<CpuParticleDraw>* cpuParticles = nullptr,
-                          const std::vector<GeneratedGpuDrawTexture>* generated = nullptr) -> Result;
+                          std::vector<CpuParticleDraw>& cpuParticles,
+                          const std::vector<GeneratedGpuDrawTexture>* generated,
+                          godot::String& renderView) -> Result;
+    static auto readRibbon(const draw::Draw& described, const godot::String& view,
+        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+        const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
+    static auto readModel(const draw::Model& model, const draw::Id& nodeId, const MeshBindings& meshBindings,
+        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+        const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
     static auto applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
                                RenderInstance& out) -> Result;
 public:
-    // A particle model renderer's model draw node (a GPU Model Renderer's "model"): its bound mesh,
+    // A particle model renderer's model (a GPU Model Renderer's, as Core describes it): its bound mesh,
     // duplicated with its material overrides, authored material parameters and textures.
-    static auto prepareModelMesh(const godot::Dictionary& model, const MeshBindings& meshBindings,
+    static auto prepareModelMesh(const draw::Model& model, const MeshBindings& meshBindings,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result;
 private:
-    static auto parseId(const godot::String& text, std::array<std::uint8_t, 16>& id) -> bool;
-    static auto readCpuModel(const godot::Dictionary& item, CpuParticleDraw& draw) -> Result;
-    static auto readCpuMetaball(const godot::Dictionary& item, const TextureBindings& textureBindings,
+    static auto readCpuCommon(const draw::Draw& described, CpuParticleDraw& draw) -> Result;
+    static auto readCpuModel(const draw::Draw& described, const MeshBindings& meshBindings,
+        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
+        const std::vector<GeneratedGpuDrawTexture>* generated, CpuParticleDraw& draw) -> Result;
+    static auto readCpuMetaball(const draw::Draw& described, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
         CpuParticleDraw& draw) -> Result;
-    static auto readCpuSprite(const godot::Dictionary& item, const TextureBindings& textureBindings,
+    static auto readCpuSprite(const draw::Draw& described, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
     auto makeRenderable(godot::Node3D& parent, const Draw& draw,
@@ -295,7 +302,7 @@ private:
     auto makeCpuBatch(godot::Node3D& parent, const godot::Ref<godot::Mesh>& mesh, CpuParticleRenderInstance& out) -> Result;
 public:
     // A sprite's Engine Material for a GPU Sprite Renderer, from the player's bindings (sprite-materials.md).
-    static auto prepareSpriteMaterial(const godot::Dictionary& renderer, const TextureBindings& textureBindings,
+    static auto prepareSpriteMaterial(const sprites::MaterialSource& renderer, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, sprites::MaterialChoice& choice) -> Result;
 private:
     auto makeScope(godot::Node& parent, const std::vector<Draw>& draws,
