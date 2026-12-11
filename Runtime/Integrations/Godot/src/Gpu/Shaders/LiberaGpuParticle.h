@@ -110,7 +110,7 @@ layout(set=0,binding=68) uniform sampler2D _FlowMap60;
 layout(set=0,binding=69) uniform sampler2D _FlowMap61;
 layout(set=0,binding=70) uniform sampler2D _FlowMap62;
 layout(set=0,binding=71) uniform sampler2D _FlowMap63;
-layout(set=0,binding=72,std430) readonly buffer EffectValuesBlock { vec4 _EffectValues[]; };
+layout(set=0,binding=72,std430) buffer EffectValuesBlock { vec4 _EffectValues[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;

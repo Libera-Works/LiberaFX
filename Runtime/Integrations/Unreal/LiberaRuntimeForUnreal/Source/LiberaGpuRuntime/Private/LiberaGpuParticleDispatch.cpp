@@ -244,7 +244,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuWorldFieldData = graph.CreateUAV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
             parameters->LiberaGpuVolumeFields = graph.CreateUAV(volumeFields);
-            parameters->LiberaGpuEffectValues = graph.CreateSRV(effectValues);
+            parameters->LiberaGpuEffectValues = graph.CreateUAV(effectValues);
             for (auto textureIndex = 0; textureIndex < LiberaGpuFlowMapTextureCount; ++textureIndex)
             {
                 auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;

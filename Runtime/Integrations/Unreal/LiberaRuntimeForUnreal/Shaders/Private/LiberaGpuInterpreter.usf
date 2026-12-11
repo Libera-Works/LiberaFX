@@ -106,7 +106,7 @@ Texture2D<float4> LiberaGpuFlowMap60;
 Texture2D<float4> LiberaGpuFlowMap61;
 Texture2D<float4> LiberaGpuFlowMap62;
 Texture2D<float4> LiberaGpuFlowMap63;
-StructuredBuffer<float4> LiberaGpuEffectValues;
+RWStructuredBuffer<float4> LiberaGpuEffectValues;
 uint LiberaGpuCapacity;
 uint LiberaGpuSpawnStart;
 uint LiberaGpuSpawnCount;

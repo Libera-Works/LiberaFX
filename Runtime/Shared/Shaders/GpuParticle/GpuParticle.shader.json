@@ -92,9 +92,10 @@
     { "name": "FlowMap62", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" },
     // #128 Owner Discontinuity, per frame from the Effect Graph (render configuration gpuDiscontinuity): row 0 =
-    // (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. Read-only and last, so
-    // the other bindings keep their numbers. Engines always bind six rows (zeros, identity delta, when unused).
-    { "name": "EffectValues", "kind": "buffer", "type": "float4" }
+    // (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. Last, so the other bindings
+    // keep their numbers. Read-write like every buffer here: Unreal's 64 SRVs go to the flow maps, so a read-only
+    // buffer would be the 65th. Engines always bind six rows (zeros, identity delta, when unused).
+    { "name": "EffectValues", "kind": "rwBuffer", "type": "float4" }
   ],
   // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
   // its own. Counts, stage and the default-age flag come from the packet header instead.

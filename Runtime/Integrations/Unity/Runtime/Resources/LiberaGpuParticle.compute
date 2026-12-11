@@ -106,7 +106,7 @@ Texture2D<float4> _FlowMap60;
 Texture2D<float4> _FlowMap61;
 Texture2D<float4> _FlowMap62;
 Texture2D<float4> _FlowMap63;
-StructuredBuffer<float4> _EffectValues;
+RWStructuredBuffer<float4> _EffectValues;
 uint _Capacity;
 uint _SpawnStart;
 uint _SpawnCount;
