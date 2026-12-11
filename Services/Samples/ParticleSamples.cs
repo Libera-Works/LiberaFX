@@ -14,7 +14,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes",
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
@@ -45,6 +45,8 @@ public static partial class ParticleSamples
         if (name == "FieldWebLines") return FieldWebLines();
         if (name == "FieldSdfCrawl") return FieldSdfCrawl();
         if (name == "FieldFluidCarry") return FieldFluidCarry();
+        if (name == "FieldParticleVortex") return FieldParticleVortex();
+        if (name == "FieldParentExplosion") return FieldParentExplosion();
         if (name == "FluidWind") return FluidWind();
         if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointAttributes") return PointAttributes();

@@ -390,6 +390,8 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
             node.BaseDefinition.PortCategory, Parameters: node.Parameters);
+        if (collector.Kind.Value == LiberaFx.Services.Compilation.WorldFieldTable.GatherKind)
+            return LiberaFx.Services.Gpu.GpuParticleFieldBinding.LagSummary(_document._rootSnapshot, collector);
         var sources = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector);
         if (collector.Kind.Value == "WorldFieldCollectFluids")
         {

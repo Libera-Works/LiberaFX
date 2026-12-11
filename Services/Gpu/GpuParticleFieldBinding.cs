@@ -90,6 +90,44 @@ public static class GpuParticleFieldBinding
         }).ToArray();
     }
 
+    /// <summary>
+    /// The lag note of a Particle Field node (and of readers of one): the GPU readback cost for a GPU system, "1 frame late"
+    /// for a CPU system, or a hint when the named system is not in the node's scope.
+    /// </summary>
+    public static string LagSummary(GraphSnapshot root, GraphNodeSnapshot gather)
+    {
+        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var system = gather.Parameters?.FirstOrDefault(parameter => parameter.Id == "system")?.Value is { ValueKind: JsonValueKind.String } value
+            ? value.GetString()?.Trim() ?? "" : "";
+        var source = SourceOf(root, gather.Id, system);
+        if (source is null) return text.Get("Field.Gather.NoSystem");
+        if (source.KindDomain != "GpuParticle") return text.Get("Field.Gather.Cpu");
+        var extent = Vector(gather, "extent", 4);
+        var cell = gather.Parameters?.FirstOrDefault(parameter => parameter.Id == "cell")?.Value is { ValueKind: JsonValueKind.Number } c &&
+            c.GetDouble() >= 1e-3 ? c.GetDouble() : 0.5;
+        var cells = extent.Aggregate(1L, (total, half) => total * Math.Clamp((long)Math.Ceiling(2 * half / cell), 1, 64));
+        return text.Get("Field.Gather.Gpu", MinimumLatencyFrames, MaximumLatencyFrames,
+            Math.Round(cells * WorldFieldTable.GatherCellBytes / 1024.0, 1));
+    }
+
+    /// <summary>The CPU or GPU particle system named <paramref name="system"/> in the scope of node <paramref name="nodeId"/>.</summary>
+    public static GraphNodeSnapshot? SourceOf(GraphSnapshot root, Guid nodeId, string system)
+    {
+        if (system.Length == 0) return null;
+        var tree = LocalFieldScopes.Build(root, "Root");
+        var scope = LocalFieldScopes.ScopeOf(tree, root, nodeId) ?? tree;
+        var graph = root;
+        foreach (var id in scope.GraphPath)
+            graph = graph.Nodes.FirstOrDefault(node => node.Id == id)?.ChildGraph ?? graph;
+        var matches = WorldFieldTable.ScopeParticleSystems(graph).Where(node => node.Name == system).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
+    private static double[] Vector(GraphNodeSnapshot node, string id, double fallback) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.Array } array && array.GetArrayLength() == 3
+            ? array.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Number && item.GetDouble() > 0 ? item.GetDouble() : fallback).ToArray()
+            : [fallback, fallback, fallback];
+
     private static Pending[]? Read(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == ParameterId)?.Value is { ValueKind: JsonValueKind.String } text
             ? JsonSerializer.Deserialize<Pending[]>(text.GetString() ?? "[]") : null;

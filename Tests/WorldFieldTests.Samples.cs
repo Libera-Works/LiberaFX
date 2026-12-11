@@ -141,6 +141,48 @@ internal static partial class WorldFieldTests
                 Require(crawl[0] > .5 && crawl[1] < .2, $"The SDF Field gathers the dust onto the ring: mean distance {string.Join(" → ", crawl)}.");
                 var web = Track("FieldWebLines", "Dust", [1, 180], points => points.Average(Radius));
                 Require(web[1] < web[0] - .4, $"The Derived Field pulls the dust onto the web: mean radius {string.Join(" → ", web)}.");
+                // #120 Particle Fields: the Dust reads only Stream, the Swarm's velocity: it turns with the Swarm, and stays put without Stream.
+                double Spin(GraphSnapshot graph)
+                {
+                    GraphValidator.ValidateDocument(graph);
+                    var host = Host(graph);
+                    try
+                    {
+                        (double X, double Y, double Z)[] before = [];
+                        for (var frame = 0; frame <= 120; ++frame)
+                        {
+                            Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
+                            if (frame == 110) before = Positions(host, graph, "Dust");
+                        }
+                        var after = Positions(host, graph, "Dust");
+                        return Enumerable.Range(0, Math.Min(before.Length, after.Length)).Average(index =>
+                        {
+                            var turn = Math.Atan2(after[index].Z, after[index].X) - Math.Atan2(before[index].Z, before[index].X);
+                            return Math.Abs(Math.IEEERemainder(turn, 2 * Math.PI));
+                        });
+                    }
+                    finally { Check(release(host)); }
+                }
+                var vortex = ParticleSamples.Create("FieldParticleVortex");
+                var spinning = Spin(vortex);
+                var streamLayer = GraphLayers.Find(vortex, GraphLayer.Field)!;
+                var calm = streamLayer.ChildGraph!.Nodes.Single(node => node.Name == ParticleSamples.ParticleVortexStream);
+                var stopped = Spin(ReplaceNode(vortex, calm with
+                {
+                    Parameters = calm.Parameters!.Select(item => item.Id == "strength"
+                        ? item with { Value = global::System.Text.Json.JsonSerializer.SerializeToElement(0d) } : item).ToArray()
+                }));
+                Require(spinning > .05 && spinning > 5 * stopped,
+                    $"The Dust turns in the wind the Swarm makes: {spinning:0.###} rad vs {stopped:0.###} rad without Stream (frames 110 → 120).");
+                var parent = ParticleSamples.Create("FieldParentExplosion");
+                GraphValidator.ValidateDocument(parent);
+                var parentTable = WorldFieldTable.Extract(parent);
+                var wake = parentTable.Fields[parentTable.Find(ParticleSamples.ParentExplosionWake)];
+                Require(wake.IsLocal && wake.Gather is { Source: WorldFieldGatherSource.Cpu, Channel: WorldFieldGatherChannel.Velocity } &&
+                    parentTable.SystemTags(parent.Nodes.Single(node => node.Name == "Blast")).Contains(WorldFieldTable.GatherTag(parentTable.Find("Wake"))),
+                    $"The parent's Blast feeds Wake, a Local Particle Field: local {wake.IsLocal}, {wake.Gather}.");
+                var parentPackage = SpawnableGroupPackage.Compile(parent);
+                Require(parentPackage.Templates.Count == 1, $"The child Debris group compiles as a template: {parentPackage.Templates.Count}.");
 
                 var lingering = Spread(explosion);
                 var still = Spread(WithLinger(explosion, 0));
