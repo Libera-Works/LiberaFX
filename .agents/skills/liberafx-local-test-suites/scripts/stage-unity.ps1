@@ -39,7 +39,8 @@ foreach ($stale in @("Tests\bin", "Tests\obj")) {
 if ($NativeDll) {
     $plugins = Join-Path $UnityProject "Assets\Plugins\x86_64"
     New-Item -ItemType Directory -Force $plugins | Out-Null
-    Copy-Item $NativeDll $plugins -Force
+    # Always as liberafx_native.dll (the name the bindings load), whatever the source file is called.
+    Copy-Item $NativeDll (Join-Path $plugins "liberafx_native.dll") -Force
 }
 "Staged $src -> $dst"
 exit 0
