@@ -86,7 +86,8 @@ internal static class WorkspaceNavigationTests
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
             Require(!workspace.IsVisible && graph.GraphPath.Count == 3 &&
                 graph.Nodes.Any(node => node.Definition.TypeName == "RenderOutput") &&
-                graph.Nodes.Any(node => node.Definition.TypeName == "RenderView"),
+                // #127: the default sprite graph faces the camera through Facing (it reads the Render View when lowered).
+                graph.Nodes.Any(node => node.Definition.TypeName == "RenderFacing"),
                 "GPU Open Render Graph must enter the sprite renderer's real Render Graph.");
             graph.NavigateBack();
             Require(graph.GraphPath.Count < 3, "Back must leave the GPU Render Graph.");
