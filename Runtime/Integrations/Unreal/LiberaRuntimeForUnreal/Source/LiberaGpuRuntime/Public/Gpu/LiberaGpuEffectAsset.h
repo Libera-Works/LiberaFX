@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "liberafx/gpu/LbGpuPayload.h"
 #include "LiberaGpuEffectAsset.generated.h"
 
 class UAssetImportData;
@@ -177,11 +178,6 @@ struct FLiberaGpuFieldSource
     bool IsSource() const { return Slots > 0 && !Tags.IsEmpty(); }
 };
 
-class FJsonObject;
-// Reads `owner.fieldSource` when present (GpuProgramDelivery.FieldSource); shared by GPU particle
-// programs and Fluid 3D programs so both accept the same bounds.
-LIBERAGPURUNTIME_API bool LiberaReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLiberaGpuFieldSource& output, FString& error);
-
 // Particle Field (#120, docs/design/field-kinds.md §10.6): one Field this program's particles feed
 // (GpuProgramDelivery.ParticleFields). While the Field takes the source, the runtime gathers the particles into the
 // Field's grid on the GPU (LiberaGpuFieldGather.usf: fixed-point cloud-in-cell, 4 words a cell) and reads it back
@@ -201,9 +197,6 @@ struct FLiberaGpuParticleFieldGather
     UPROPERTY() int32 CustomWidth = 0;
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };
-// Reads `owner.particleFields` when present; attribute lanes must fit the custom float stride.
-LIBERAGPURUNTIME_API bool LiberaReadGpuParticleFields(const TSharedPtr<FJsonObject>& owner, uint32 customFloatStride,
-    TArray<FLiberaGpuParticleFieldGather>& output, FString& error);
 
 // #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
 // dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
@@ -229,9 +222,6 @@ struct FLiberaGpuConstraints
     UPROPERTY() uint32 InvMassOffset = 0;
     uint32 Passes() const { return bEnabled ? Iterations * Substeps : 0u; }
 };
-// Reads `metadata.constraints` when present; offsets must fit the custom float stride.
-LIBERAGPURUNTIME_API bool LiberaReadGpuConstraints(const TSharedPtr<FJsonObject>& metadata, uint32 customFloatStride,
-    FLiberaGpuConstraints& output, FString& error);
 
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera
 // Fluids (GpuFluidField). While a Field takes the tags, the FieldGrid kernel reduces the simulation into
@@ -244,17 +234,12 @@ struct FLiberaGpuFluidField
     bool IsSource() const { return Factor > 0 && !Tags.IsEmpty(); }
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };
-// Reads `owner.fieldGrid` when present; the factor and dims must be those of the fluid's grid
-// (liberafx::gpu::fluidFieldFactor over width x height x depth, depth 1 for Fluid 2D).
-LIBERAGPURUNTIME_API bool LiberaReadGpuFluidField(const TSharedPtr<FJsonObject>& owner, uint32 width, uint32 height, uint32 depth,
-    FLiberaGpuFluidField& output, FString& error);
-
-// GPU container snapshot kinds: GPU Particle, and the Fluid 2D / Fluid 3D node kinds (#82). Older
-// packages carry Fluid 2D as a GpuParticle with a fluid2D marker.
-inline bool LiberaIsGpuSnapshotKind(const FString& kind)
-{
-    return kind == TEXT("GpuParticle") || kind == TEXT("Fluid2D") || kind == TEXT("Fluid3D");
-}
+// Core's fluid grid (liberafx::gpu_payload::FluidField: tags, then the grid when they are set) as the runtime keeps it.
+LIBERAGPURUNTIME_API FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidField& field);
+// Core's Field source (GPU particles and Fluid 3D) as the runtime keeps it; absent: not a source.
+LIBERAGPURUNTIME_API FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu_payload::FieldSource>& source);
+// A Core node id (compiler big-endian GUID bytes) as an FGuid.
+LIBERAGPURUNTIME_API FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id);
 
 // W6-2: a Ribbon Draw of this program's particles. The runtime builds the Trail / Chain / Radial
 // strips from the particle buffer on the GPU (LiberaGpuTopologyBuild.usf) and draws them with one
@@ -339,10 +324,18 @@ public:
     static constexpr int32 MaximumRegisters = 256;
     static constexpr uint64 MaximumGpuBytes = 256ull * 1024 * 1024;
 
-    // Import is transactional: no field changes unless the whole bundle validates.
+    // A texture identity (an engine object path, or a package identity the caller resolves) to its UTexture2D; null
+    // when it is missing or not a Texture2D. builtin:white and builtin:sceneDepth never reach it.
+    using FTextureResolver = TFunctionRef<UTexture2D*(const FString& identity)>;
+    // Import is transactional: no field changes unless the whole program reads. Core reads and checks the JSON
+    // (liberafx/gpu/LbGpuPayload.h); ImportBundle reads a standalone .lfxgpu bundle (a program delivery) and loads its
+    // textures by object path.
     bool ImportBundle(const FString& json, FString& error);
+    bool ImportProgram(const liberafx::gpu_payload::Program& program, FTextureResolver resolve, FString& error);
     bool ValidateProgram(FString& error) const;
     static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, const FString& bundleJson, FString& error);
+    static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, const liberafx::gpu_payload::Program& program,
+        FTextureResolver resolve, FString& error);
 #if WITH_EDITOR
     virtual EDataValidationResult IsDataValid(FDataValidationContext& context) const override;
 #endif
@@ -369,8 +362,6 @@ public:
 #endif
 
 private:
-    bool ImportBundleInternal(const FString& json, FString& error);
-
     UPROPERTY()
     int32 Capacity = 0;
     UPROPERTY()

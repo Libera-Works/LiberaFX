@@ -88,7 +88,8 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
     if (!Impl->ReadDraws(package.rootRenderConfiguration, *root) ||
-        !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, *root, FGuid{})) return false;
+        !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, *root, FGuid{}))
+        return false;
     if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty() || !root->Fluid3DPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive)
         return Impl->Fail(TEXT("Root GPU auto-idle draining is unsupported. Disable AutoDestroyWhenIdle and use RequestNaturalEnd or Stop."));
@@ -97,7 +98,8 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     {
         auto definition = MakeUnique<FDefinition>();
         if (!Impl->ReadDraws(entry.renderConfiguration, *definition) ||
-            !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, *definition, Guid(entry.containerId))) return false;
+            !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, *definition,
+                Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
         if (entry.parentContainerId) definition->ParentContainer = Guid(*entry.parentContainerId);
@@ -177,7 +179,7 @@ bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePacka
             return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon does not support embedded GPU Fluid2D or Fluid3D systems."),
                 ELiberaRuntimeResult::UnsupportedBinary);
         }
-        if (!definition.CpuParticles.IsEmpty() || !definition.Draws.IsEmpty() ||
+        if (!definition.CpuParticles.IsEmpty() ||
             !definition.Ribbons.IsEmpty() || !definition.DebugDraws.empty() ||
             LiberaProcedural::Bytes(definition.Procedural) != 0)
         {
@@ -322,43 +324,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 return;
             }
         }
-        for (auto drawIndex = 0; drawIndex < instance->Draws.Num(); ++drawIndex)
-        {
-            auto& primitive = instance->Draws[drawIndex];
-            if (primitive)
-            {
-                if (transformChanged)
-                {
-                    primitive->SetTransform(instance->DrawLocalTransforms[drawIndex] * rootTransform);
-                }
-                primitive->SetVisible(visible);
-            }
-        }
-        for (auto& batch : instance->DrawBatches)
-        {
-            if (!batch.Primitive.IsValid())
-            {
-                continue;
-            }
-            if (transformChanged)
-            {
-                batch.Transforms.Reset();
-                batch.CustomData.Reset();
-                batch.Transforms.Reserve(batch.DrawIndices.Num());
-                batch.CustomData.Reserve(batch.DrawIndices.Num());
-                for (const auto drawIndex : batch.DrawIndices)
-                {
-                    batch.Transforms.Add(instance->DrawLocalTransforms[drawIndex] * rootTransform);
-                    batch.CustomData.Add(FLinearColor::Transparent);
-                }
-                if (!batch.Primitive->Update(batch.Transforms, batch.CustomData, rootTransform))
-                {
-                    Impl->Fail(TEXT("Could not update cached opaque batch after owner transform change."));
-                    return;
-                }
-            }
-            batch.Primitive->SetVisible(visible);
-        }
         if (transformChanged)
         {
             for (auto cpuIndex = 0; cpuIndex < instance->CpuDraws.Num(); ++cpuIndex)
@@ -422,7 +387,7 @@ int32 FLiberaSpawnableRenderState::DrawCount() const
     auto count = 0;
     for (const auto& instance : Impl->Instances)
     {
-        count += (instance->Procedural ? instance->Procedural->DrawCount() : 0) + instance->Draws.Num() + instance->CpuDraws.Num() + instance->Ribbons.Num() +
+        count += (instance->Procedural ? instance->Procedural->DrawCount() : 0) + instance->CpuDraws.Num() + instance->Ribbons.Num() +
             (instance->Debug ? instance->Debug->Count() : 0);
     }
     return count;
@@ -432,20 +397,6 @@ void FLiberaSpawnableRenderState::ClearPreviewDebugDraw()
 {
     check(IsInGameThread());
     for (auto& instance : Impl->Instances) instance->Debug.Reset();
-}
-
-int32 FLiberaSpawnableRenderState::NativeDrawPrimitiveCount() const
-{
-    auto count = 0;
-    for (const auto& instance : Impl->Instances)
-    {
-        count += instance->DrawBatches.Num();
-        for (const auto& draw : instance->Draws)
-        {
-            count += draw.IsValid() ? 1 : 0;
-        }
-    }
-    return count;
 }
 
 void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
@@ -461,29 +412,10 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
     submittedBytes = 0;
     for (const auto& instance : Impl->Instances)
     {
-        logicalRenderObjects += instance->Definition->Draws.Num() +
-            instance->Definition->CpuParticles.Num() + instance->Definition->Ribbons.Num();
+        logicalRenderObjects += instance->Definition->CpuParticles.Num() + instance->Definition->Ribbons.Num();
         const auto proceduralDraws = instance->Procedural ? instance->Procedural->DrawCount() : 0;
         logicalRenderObjects += proceduralDraws;
         nativePrimitives += proceduralDraws;
-        opaqueBatches += instance->DrawBatches.Num();
-        nativePrimitives += instance->DrawBatches.Num();
-        for (const auto& draw : instance->Draws)
-        {
-            if (draw)
-            {
-                ++nativePrimitives;
-                submittedBytes += draw->SubmittedBytes;
-            }
-        }
-        for (const auto& batch : instance->DrawBatches)
-        {
-            if (batch.Primitive.IsValid())
-            {
-                allocatedInstanceCapacity += batch.Primitive->GetAllocatedInstanceCapacity();
-                submittedBytes += batch.Primitive->SubmittedBytes;
-            }
-        }
         for (const auto& batch : instance->CpuDraws)
         {
             LiberaCpuParticleRendering::ForEach(batch, [&](const auto& frameBatch) {
@@ -503,68 +435,12 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
     }
 }
 
-void FLiberaSpawnableRenderState::GetDrawSnapshots(TArray<FTransform>& transforms,
-    TArray<FBoxSphereBounds>& bounds, TArray<FGuid>& drawIds, TArray<FGuid>& containerIds,
-    TArray<int64>& instanceIds) const
-{
-    check(IsInGameThread());
-    transforms.Reset();
-    bounds.Reset();
-    drawIds.Reset();
-    containerIds.Reset();
-    instanceIds.Reset();
-    for (const auto& instance : Impl->Instances)
-    {
-        for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)
-        {
-            const auto& draw = instance->Definition->Draws[drawIndex];
-            const auto worldTransform = instance->DrawLocalTransforms[drawIndex] *
-                instance->PresentationRootTransform;
-            transforms.Add(worldTransform);
-            bounds.Add(draw.Mesh->GetBounds().TransformBy(worldTransform));
-            drawIds.Add(draw.Id);
-            containerIds.Add(instance->Container);
-            instanceIds.Add(instance->Id);
-        }
-    }
-}
-
 void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
 {
     check(IsInGameThread());
     draws.Reset();
     for (const auto& instance : Impl->Instances)
     {
-        for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)
-        {
-            const auto& definition = instance->Definition->Draws[drawIndex];
-            auto& draw = draws.AddDefaulted_GetRef();
-            draw.DrawId = definition.Id;
-            draw.ContainerId = instance->Container;
-            draw.InstanceId = instance->Id;
-            draw.Mesh = definition.Mesh.Get();
-            for (const auto& material : instance->DrawMaterials[drawIndex])
-            {
-                draw.Materials.Add(material.Get());
-            }
-            draw.LocalTransform = instance->DrawLocalTransforms[drawIndex];
-            draw.WorldTransform = draw.LocalTransform * instance->PresentationRootTransform;
-            draw.TranslucentSortPriority = 0;
-            if (const auto& primitive = instance->Draws[drawIndex])
-            {
-                draw.bHasSceneProxy = primitive->HasSceneProxy();
-                continue;
-            }
-            for (const auto& batch : instance->DrawBatches)
-            {
-                if (batch.DrawIndices.Contains(drawIndex))
-                {
-                    draw.bBatched = true;
-                    draw.bHasSceneProxy = batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy();
-                    break;
-                }
-            }
-        }
         // CPU and Direct Model Renderers: one entry per drawn model instance.
         for (auto system = 0; system < instance->CpuDraws.Num() && system < instance->Definition->CpuParticles.Num(); ++system)
         {

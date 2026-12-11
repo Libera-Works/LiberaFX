@@ -13,7 +13,6 @@ public class LiberaGpuRuntime : ModuleRules
         bEnableExceptions = true;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "LiberaRuntimeCore" });
         PrivateDependencyModuleNames.AddRange(new[] { "Projects", "RenderCore", "RHI", "Renderer", "Json" });
-        AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
         // UE 5.8 exposes the pre-postprocessing input contract here. Keep this
         // engine-version-specific dependency inside the UE adapter.
         PrivateIncludePaths.Add(Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Internal"));

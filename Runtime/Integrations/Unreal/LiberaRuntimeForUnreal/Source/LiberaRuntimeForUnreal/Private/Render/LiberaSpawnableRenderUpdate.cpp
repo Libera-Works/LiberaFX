@@ -197,69 +197,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             auto error = FString{};
             if (!instance->Debug->Update(1, error)) return Fail(error);
         }
-        for (auto index = 0; index < instance->Draws.Num(); ++index)
-        {
-            auto& draw = instance->Definition->Draws[index];
-            auto* primitive = instance->Draws[index].Get();
-            if ((primitive && !primitive->HasSceneProxy()) ||
-                (!primitive && !draw.bOpaqueBatchCandidate))
-                return Fail(TEXT("An owned native scene primitive was removed externally."));
-            auto& materials = instance->DrawMaterials[index];
-            auto& values = draw.Values;
-            for (const auto& input : draw.Inputs)
-            {
-                auto value = input.Defaults;
-                if (input.Source.IsValid())
-                {
-                    auto source = FVector4{};
-                    auto width = int32{};
-                    auto result = instance->Container.IsValid()
-                        ? Owner.ReadChildValue(instance->Container, instance->Id, input.Source, source, width)
-                        : Owner.ReadRootValue(input.Source, source, width);
-                    if (result != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
-                        return Fail(TEXT("Renderer cannot read its own instance's source value."));
-                    for (auto lane = 0; lane < input.Width; ++lane) value[lane] = source[input.Component + lane];
-                }
-                if (!Finite(value)) return Fail(TEXT("Renderer received a non-finite value."));
-                values.FindChecked(input.Id) = value;
-                if (input.bMaterial)
-                {
-                    auto* material = materials[input.Slot].Get();
-                    if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, value.X);
-                    else material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
-                }
-            }
-            static const auto positionId = FString(TEXT("position")), rotationId = FString(TEXT("rotation")),
-                scaleId = FString(TEXT("scale")), tintId = FString(TEXT("tint"));
-            auto position = values.FindRef(positionId);
-            auto rotation = values.FindRef(rotationId);
-            auto scale = values.Contains(scaleId) ? values[scaleId] : FVector4(1, 1, 1, 0);
-            auto pose = FTransform(FRotator(rotation.Y, rotation.Z, rotation.X),
-                FVector(position.X, position.Y, position.Z), FVector(scale.X, scale.Y, scale.Z));
-            if (auto tint = values.Find(tintId))
-                for (const auto& target : draw.TintTargets)
-                {
-                    auto* material = materials[target.Key].Get();
-                    material->SetVectorParameterValue(target.Value, FLinearColor(tint->X, tint->Y, tint->Z, tint->W));
-                }
-            auto* actor = Owner.GetOwner();
-            if (!actor)
-            {
-                return Fail(TEXT("Native mesh rendering lost its actor owner."));
-            }
-            const auto coordinates = Owner.EffectToHostMatrix();
-            pose = FTransform(coordinates.Inverse() * pose.ToMatrixWithScale() * coordinates);
-            instance->DrawLocalTransforms[index] = pose;
-            if (primitive)
-            {
-                // The pose is already in host world: no implicit owner transform.
-                primitive->SetTransform(pose);
-            }
-        }
-        if (!UpdateOpaqueDrawBatches(instance.Get()))
-        {
-            return false;
-        }
         if (instance->CpuDraws.Num() != instance->Definition->CpuParticles.Num())
         {
             return Fail(TEXT("CPU particle batches do not match their definitions."));

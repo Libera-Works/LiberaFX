@@ -1,56 +1,7 @@
 // Draw definitions of a template (#139): Core describes the scope's render configuration
-// (liberafx::draw::describeRender); this file turns the descriptions into engine draws and keeps the batch keys.
+// (liberafx::draw::describeRender); this file turns the descriptions into engine draws.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
-
-FString FLiberaSpawnableRenderState::FImpl::DrawBatchKey(const FDraw& draw) const
-{
-    auto key = FString{};
-    key.Appendf(TEXT("%llu;"), static_cast<unsigned long long>(
-        reinterpret_cast<UPTRINT>(draw.Mesh.Get())));
-    for (const auto& material : draw.Materials)
-    {
-        key.Appendf(TEXT("%llu;"), static_cast<unsigned long long>(
-            reinterpret_cast<UPTRINT>(material.Get())));
-    }
-    for (const auto& input : draw.Inputs)
-    {
-        if (!input.bMaterial)
-        {
-            continue;
-        }
-        key.Appendf(TEXT("%d:%s:%d:%d:%s:"), input.Slot, *input.Parameter.Name.ToString(),
-            static_cast<int32>(input.Parameter.Association), input.Parameter.Index, *input.Kind);
-        const auto value = draw.Values.FindRef(input.Id);
-        for (auto lane = 0; lane < 4; ++lane)
-        {
-            const auto laneValue = static_cast<float>(value[lane]);
-            auto bits = uint32{};
-            FMemory::Memcpy(&bits, &laneValue, sizeof(bits));
-            key.Appendf(TEXT("%08x"), bits);
-        }
-        key.AppendChar(TEXT(';'));
-    }
-    for (const auto& target : draw.TintTargets)
-    {
-        key.Appendf(TEXT("%d:%s:"), target.Key, *target.Value.ToString());
-        const auto tint = draw.Values.FindRef(TEXT("tint"));
-        for (auto lane = 0; lane < 4; ++lane)
-        {
-            const auto laneValue = static_cast<float>(tint[lane]);
-            auto bits = uint32{};
-            FMemory::Memcpy(&bits, &laneValue, sizeof(bits));
-            key.Appendf(TEXT("%08x"), bits);
-        }
-        key.AppendChar(TEXT(';'));
-    }
-    for (const auto& texture : draw.Textures)
-    {
-        key.Appendf(TEXT("%d:%s:%llu;"), texture.Slot, *texture.Parameter.Name.ToString(),
-            static_cast<unsigned long long>(reinterpret_cast<UPTRINT>(texture.Texture.Get())));
-    }
-    return key;
-}
 
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
 {
@@ -105,15 +56,6 @@ FMaterialParameterInfo DescribedTextureParameter(const liberafx::draw::Texture& 
     return FMaterialParameterInfo(FName(*Text(texture.name)), static_cast<EMaterialParameterAssociation>(texture.association),
         texture.index);
 }
-
-void ReadRowBindings(const std::vector<liberafx::draw::RowBinding>& bindings, TMap<FGuid, TArray<FGuid>>& out)
-{
-    for (const auto& binding : bindings)
-    {
-        auto& rows = out.Add(Guid(binding.nodeId));
-        for (const auto& row : binding.rows) rows.Add(Guid(row));
-    }
-}
 }
 
 bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition)
@@ -124,7 +66,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto describeError = draw::DescribeError{};
     if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
-    // Procedural resources and the GPU program bindings below are not part of the draw descriptions yet.
+    // Procedural resources are not part of the draw descriptions yet; the GPU bindings of the render configuration
+    // (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the GPU payload (ReadGpu).
     auto root = TSharedPtr<FJsonObject>{};
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text(bytes)), root) || !root)
         return Fail(TEXT("Invalid render configuration."));
@@ -137,77 +80,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
-    if (root->HasField(TEXT("gpuEmitterPositions")))
-    {
-        const TArray<TSharedPtr<FJsonValue>>* positions = nullptr;
-        if (!root->TryGetArrayField(TEXT("gpuEmitterPositions"), positions) || positions->Num() > 16)
-        {
-            return Fail(TEXT("GPU emitter positions must be an array of at most 16 bindings."));
-        }
-        for (const auto& value : *positions)
-        {
-            const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto systemText = FString{};
-            auto sourceText = FString{};
-            auto system = FGuid{};
-            auto source = FGuid{};
-            if (!object || object->Values.Num() != 2 ||
-                !object->TryGetStringField(TEXT("nodeId"), systemText) ||
-                !object->TryGetStringField(TEXT("sourceNodeId"), sourceText) ||
-                !FGuid::Parse(systemText, system) || !system.IsValid() ||
-                !FGuid::Parse(sourceText, source) || !source.IsValid() || source == system ||
-                definition.GpuEmitterPositions.Contains(system))
-            {
-                return Fail(TEXT("GPU emitter position binding is invalid or duplicated."));
-            }
-            definition.GpuEmitterPositions.Add(system, source);
-        }
-    }
-    // Draw Matrix and Emitter Matrix (four rows each) and the #128 Owner Discontinuity (six rows, EffectValues).
-    ReadRowBindings(description.gpuDrawTransforms, definition.GpuDrawTransforms);
-    ReadRowBindings(description.gpuEmitterTransforms, definition.GpuEmitterTransforms);
-    ReadRowBindings(description.gpuDiscontinuity, definition.GpuDiscontinuity);
-    const TArray<TSharedPtr<FJsonValue>>* gpuBurstTriggers = nullptr;
-    if (root->TryGetArrayField(TEXT("gpuBurstTriggers"), gpuBurstTriggers))
-    {
-        for (const auto& value : *gpuBurstTriggers)
-        {
-            auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto id = FString{}, countText = FString{}, valueText = FString{};
-            auto nodeId = FGuid{}, countId = FGuid{}, valueId = FGuid{};
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                !FGuid::Parse(id, nodeId) || !nodeId.IsValid() ||
-                definition.GpuBurstTriggers.Contains(nodeId) ||
-                !object->TryGetStringField(TEXT("countNodeId"), countText) ||
-                !FGuid::Parse(countText, countId) || !countId.IsValid() ||
-                !object->TryGetStringField(TEXT("valueNodeId"), valueText) ||
-                !FGuid::Parse(valueText, valueId) || !valueId.IsValid())
-                return Fail(TEXT("Invalid or duplicate GPU Burst trigger binding."));
-            definition.GpuBurstTriggers.Add(nodeId, TPair<FGuid, FGuid>(countId, valueId));
-        }
-    }
-    const TArray<TSharedPtr<FJsonValue>>* gpuSpawnRates = nullptr;
-    if (root->HasField(TEXT("gpuSpawnRates")) && !root->TryGetArrayField(TEXT("gpuSpawnRates"), gpuSpawnRates))
-        return Fail(TEXT("GPU spawn rate bindings must be an array."));
-    if (gpuSpawnRates)
-    {
-        if (gpuSpawnRates->Num() > 16) return Fail(TEXT("Too many GPU spawn rate bindings."));
-        for (const auto& value : *gpuSpawnRates)
-        {
-            auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto id = FString{}, source = FString{};
-            auto nodeId = FGuid{}, sourceId = FGuid{};
-            auto component = double{};
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                !FGuid::Parse(id, nodeId) || !nodeId.IsValid() || definition.GpuSpawnRates.Contains(nodeId) ||
-                !object->TryGetStringField(TEXT("sourceNodeId"), source) ||
-                !FGuid::Parse(source, sourceId) || !sourceId.IsValid() ||
-                !object->TryGetNumberField(TEXT("sourceComponent"), component) ||
-                !FMath::IsFinite(component) || component < 0 || component > 3 || FMath::FloorToDouble(component) != component)
-                return Fail(TEXT("Invalid GPU spawn rate binding."));
-            definition.GpuSpawnRates.Add(nodeId, TPair<FGuid, int32>(sourceId, static_cast<int32>(component)));
-        }
-    }
     using EKind = ELiberaPackageResourceKind;
     for (auto& item : description.draws)
     {
@@ -224,7 +96,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto plane = FRibbonDraw{};
             auto error = FString{};
             if (!FLiberaRibbonRenderer::Prepare(item, plane.Definition, error)) return Fail(error);
-            if (!ReadPlacement(item, definition, plane.Definition.placement)) return false;
+            if (!ReadPlacement(item.target, item.bounds, definition, plane.Definition.placement)) return false;
             const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
                 plane.Definition.assetPath == TEXT("builtin:procedural-material");
             if (isProceduralPlane)
@@ -262,7 +134,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         // the slot as quads; models, metaballs and Engine Material sprites draw their primitive's meshes into it (#132).
         auto particles = FCpuParticleDraw{};
         if (!ReadRenderTarget(item.target, particles.TargetSlot, &particles.TargetBlend) ||
-            !ReadPlacement(item, definition, particles.Placement))
+            !ReadPlacement(item.target, item.bounds, definition, particles.Placement))
             return false;
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, particles)
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, particles)
@@ -339,17 +211,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModel(const liberafx::draw::Model& 
         texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
         if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
         draw.Textures.Add(MoveTemp(texture));
-    }
-    draw.bOpaqueBatchCandidate = !draw.bBillboard;
-    for (const auto& material : draw.Materials)
-    {
-        const auto blendMode = material->GetBlendMode();
-        if ((blendMode != BLEND_Opaque && blendMode != BLEND_Masked) ||
-            !material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
-        {
-            draw.bOpaqueBatchCandidate = false;
-            break;
-        }
     }
     return true;
 }

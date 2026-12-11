@@ -117,24 +117,6 @@ FLiberaGpuKernelPacket FlowMapTestPacket()
     return packet;
 }
 
-FString FlowMapTestBundle(const FString& texturePath)
-{
-    auto packet = FlowMapTestPacket();
-    return FString::Printf(
-        TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"metadata\":{\"version\":1,")
-        TEXT("\"capacity\":1,\"particleStride\":80,\"customFloatStride\":0,\"hasSpawnRate\":false,\"dynamicSpawnRate\":false,")
-        TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
-        TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"resources\":[{\"id\":\"wind\",\"kind\":\"FlowMap2D\",\"register\":0,")
-        TEXT("\"flowMap\":{\"axisU\":\"Y\",\"axisV\":\"X\",\"worldMinimumU\":-1,\"worldMaximumU\":1,")
-        TEXT("\"worldMinimumV\":-1,\"worldMaximumV\":1}}],")
-        TEXT("\"flow\":[{\"kind\":\"Update\",\"kernelId\":\"wind\"}]},")
-        TEXT("\"kernels\":[{\"id\":\"wind\",\"stage\":\"Update\",\"packet\":\"%s\"}],")
-        TEXT("\"textures\":[{\"id\":\"wind\",\"objectPath\":\"%s\"}]}"),
-        *FBase64::Encode(packet.Bytes), *texturePath);
-}
-
 struct FTestParticle
 {
     FVector4f PositionAge = FVector4f(0, 0, 0, 0);
@@ -692,6 +674,32 @@ ULiberaGpuEffectAsset* LiberaGpuReadFixture(const FString& name, FString& error)
     return asset->ImportBundle(text, error) ? asset : nullptr;
 }
 
+// The compiled kernels of a canonical reference fixture (math, noise, noiseguards): each kernel is evaluated on its own,
+// so the fixture is a list of packets, not a program.
+bool LiberaGpuReadKernels(const FString& name, TArray<FLiberaGpuKernelPacket>& kernels, FString& error)
+{
+    const auto root = LiberaGpuReadReference(name + TEXT(".lfxgpu"));
+    const TArray<TSharedPtr<FJsonValue>>* values = nullptr;
+    if (!root || !root->TryGetArrayField(TEXT("kernels"), values))
+    {
+        error = TEXT("Missing generated canonical UE GPU kernel fixture.");
+        return false;
+    }
+    for (const auto& value : *values)
+    {
+        const auto item = value->AsObject();
+        auto& kernel = kernels.AddDefaulted_GetRef();
+        if (!item || !item->TryGetStringField(TEXT("id"), kernel.Id) ||
+            !FBase64::Decode(item->GetStringField(TEXT("packet")), kernel.Bytes) || kernel.Bytes.Num() < 64)
+        {
+            error = TEXT("Invalid canonical UE GPU kernel fixture.");
+            return false;
+        }
+        kernel.bUpdate = item->GetStringField(TEXT("stage")) == TEXT("Update");
+    }
+    return true;
+}
+
 FVector4f LiberaGpuReferenceVector(const TSharedPtr<FJsonObject>& object, const FString& field,
     FVector4f fallback = FVector4f(0, 0, 0, 0))
 {
@@ -716,23 +724,20 @@ FTestParticle LiberaGpuReferenceInput(const TSharedPtr<FJsonObject>& reference)
     return result;
 }
 
-bool LiberaGpuEvaluateReferences(ULiberaGpuEffectAsset* asset, const FString& kernelId,
-    const TArray<FTestParticle>& inputs, TArray<FTestParticle>& outputs)
+// Runs one kernel over the inputs; textures fill the kernel's resource slots in order.
+bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, const FString& kernelId,
+    const TArray<FTestParticle>& inputs, TArray<FTestParticle>& outputs, TArray<UTexture2D*> textures = {})
 {
-    auto kernel = asset->GetKernels().FindByPredicate([&kernelId](const FLiberaGpuKernelPacket& packet) { return packet.Id == kernelId; });
+    auto kernel = kernels.FindByPredicate([&kernelId](const FLiberaGpuKernelPacket& packet) { return packet.Id == kernelId; });
     if (!kernel || inputs.IsEmpty()) return false;
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
     state->Capacity = inputs.Num();
     state->Kernels.Add(*kernel);
     state->MaximumRegisters = ComponentPacketWord(kernel->Bytes, 16);
-    for (const auto& texture : asset->GetTextures())
+    for (const auto* texture : textures)
     {
         FLiberaGpuRenderTexture binding;
-        binding.bBuiltinWhite = texture.bBuiltinWhite;
-        if (texture.Texture)
-        {
-            binding.Reference = texture.Texture->TextureReference.TextureReferenceRHI;
-        }
+        binding.Reference = texture->TextureReference.TextureReferenceRHI;
         state->Textures.Add(MoveTemp(binding));
     }
     FLiberaGpuFlowStep step;
@@ -1158,9 +1163,10 @@ bool FLiberaGpuExtendedMathTest::RunTest(const FString& parameters)
 {
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) { AddError(TEXT("Real SM5 GPU required.")); return false; }
     FString error;
-    auto asset = LiberaGpuReadFixture(TEXT("math"), error);
+    auto asset = TArray<FLiberaGpuKernelPacket>{};
+    const auto read = LiberaGpuReadKernels(TEXT("math"), asset, error);
     auto reference = LiberaGpuReadReference(TEXT("math.reference.json"));
-    if (!asset || !reference) { AddError(FString::Printf(TEXT("Canonical math fixture unavailable: %s"), *error)); return false; }
+    if (!read || !reference) { AddError(FString::Printf(TEXT("Canonical math fixture unavailable: %s"), *error)); return false; }
     auto absolute = float(reference->GetNumberField(TEXT("absoluteTolerance")));
     auto relative = float(reference->GetNumberField(TEXT("relativeTolerance")));
     TMap<FString, TArray<TSharedPtr<FJsonObject>>> groups;
@@ -1206,9 +1212,10 @@ bool FLiberaGpuNoiseReferenceTest::RunTest(const FString& parameters)
 {
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) { AddError(TEXT("Real SM5 GPU required.")); return false; }
     FString error;
-    auto asset = LiberaGpuReadFixture(TEXT("noise"), error);
+    auto asset = TArray<FLiberaGpuKernelPacket>{};
+    const auto read = LiberaGpuReadKernels(TEXT("noise"), asset, error);
     auto reference = LiberaGpuReadReference(TEXT("noise.reference.json"));
-    if (!asset || !reference) { AddError(FString::Printf(TEXT("Canonical noise fixture unavailable: %s"), *error)); return false; }
+    if (!read || !reference) { AddError(FString::Printf(TEXT("Canonical noise fixture unavailable: %s"), *error)); return false; }
     const auto& cases = reference->GetArrayField(TEXT("cases"));
     TArray<FTestParticle> inputs, outputs;
     for (const auto& value : cases) inputs.Add(LiberaGpuReferenceInput(value->AsObject()));
@@ -1238,8 +1245,8 @@ bool FLiberaGpuNoiseReferenceTest::RunTest(const FString& parameters)
         FMath::IsFinite(divergence) && FMath::Abs(divergence) <= reference->GetNumberField(TEXT("divergenceTolerance")));
     TestTrue(TEXT("Noise seed variation is observable"), !curl[TEXT("positive")].Equals(curl[TEXT("seed_one")], tolerance));
 
-    auto guards = LiberaGpuReadFixture(TEXT("noiseguards"), error);
-    if (!guards) { AddError(error); return false; }
+    auto guards = TArray<FLiberaGpuKernelPacket>{};
+    if (!LiberaGpuReadKernels(TEXT("noiseguards"), guards, error)) { AddError(error); return false; }
     TArray<FTestParticle> guardInput = {LiberaGpuReferenceInput(cases[0]->AsObject())};
     TArray<FTestParticle> guardOutput;
     if (!LiberaGpuEvaluateReferences(guards, TEXT("noiseGuards"), guardInput, guardOutput)) return false;
@@ -1271,12 +1278,6 @@ bool FLiberaGpuFlowMapReadbackTest::RunTest(const FString& parameters)
     }
     texture->SRGB = false;
     texture->Filter = TF_Bilinear;
-    auto textureName = FString::Printf(TEXT("LiberaGpuFlowMap_%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
-    if (!texture->Rename(*textureName, GetTransientPackage(), REN_DontCreateRedirectors))
-    {
-        AddError(TEXT("Transient FlowMap texture could not be named for native asset binding."));
-        return false;
-    }
     if (!texture->GetPlatformData() || texture->GetPlatformData()->Mips.IsEmpty())
     {
         AddError(TEXT("Transient FlowMap texture has no writable mip."));
@@ -1298,20 +1299,13 @@ bool FLiberaGpuFlowMapReadbackTest::RunTest(const FString& parameters)
     texture->UpdateResource();
     FlushRenderingCommands();
 
-    FString error;
-    auto asset = NewObject<ULiberaGpuEffectAsset>();
-    if (!asset->ImportBundle(FlowMapTestBundle(texture->GetPathName()), error) ||
-        !asset->ValidateProgram(error))
-    {
-        AddError(FString::Printf(TEXT("FlowMap GPU asset failed validation: %s"), *error));
-        return false;
-    }
+    // Core reads and checks FlowMap2D slots (Runtime/tests/GpuPayloadTests.cpp); here the packet samples one texture.
     FTestParticle input;
     input.PositionAge = FVector4f(-0.5f, 0.5f, 0, 0);
     input.VelocityLifetime.W = 1000;
     input.SeedAlive = FUintVector4(1, 1, 0, 0);
     TArray<FTestParticle> outputs;
-    if (!LiberaGpuEvaluateReferences(asset, TEXT("wind"), {input}, outputs))
+    if (!LiberaGpuEvaluateReferences({FlowMapTestPacket()}, TEXT("wind"), {input}, outputs, {texture}))
     {
         AddError(TEXT("FlowMap GPU kernel dispatch or readback failed."));
         return false;

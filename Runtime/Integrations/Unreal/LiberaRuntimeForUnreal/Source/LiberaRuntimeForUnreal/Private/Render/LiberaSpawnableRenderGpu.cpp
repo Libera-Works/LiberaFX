@@ -1,4 +1,4 @@
-// GPU programs and their scopes: reading, admission, registration and retirement.
+// GPU programs and their scopes: reading (Core's GPU payload), admission, registration and retirement.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
 #include "Camera/PlayerCameraManager.h"
@@ -137,297 +137,132 @@ bool FLiberaSpawnableRenderState::FImpl::ReconcileGpuScopes()
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
-    FDefinition& definition, FGuid container)
+namespace
 {
-    auto expectedParticles = TSet<FGuid>{};
-    auto expectedFluids = TSet<FGuid>{};
-    auto expectedVolumes = TSet<FGuid>{};
-    auto allExpected = TSet<FGuid>{};
-    if (!snapshots.empty())
+namespace lbgpu = liberafx::gpu_payload;
+
+TArray<FGuid> Rows(const lbgpu::MatrixRows& rows)
+{
+    auto out = TArray<FGuid>{};
+    for (const auto& row : rows) out.Add(Guid(row));
+    return out;
+}
+
+FString IdText(const lbgpu::Id& id)
+{
+    return Guid(id).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+}
+
+const TCHAR* OutputName(lbgpu::GeneratedOutput output)
+{
+    switch (output)
     {
-        auto nodes = TArray<TSharedPtr<FJsonValue>>{};
-        auto reader = TJsonReaderFactory<>::Create(Text(snapshots));
-        if (!FJsonSerializer::Deserialize(reader, nodes) || nodes.Num() > 16)
-            return Fail(TEXT("Invalid GPU snapshots or more than 16 emitters per scope."));
-        for (const auto& node : nodes)
-        {
-            auto id = FString{};
-            auto kind = FString{};
-            auto guid = FGuid{};
-            if (!node || node->Type != EJson::Object || !node->AsObject()->TryGetStringField(TEXT("id"), id) ||
-                !node->AsObject()->TryGetStringField(TEXT("kind"), kind) || !LiberaIsGpuSnapshotKind(kind) ||
-                !FGuid::Parse(id, guid) || !guid.IsValid() || allExpected.Contains(guid))
-                return Fail(TEXT("Invalid GPU container identity."));
-            allExpected.Add(guid);
-            // The node kind classifies (#82); a top-level gpuState marker is the older form.
-            auto isFluid = kind == TEXT("Fluid2D");
-            const auto isVolume = kind == TEXT("Fluid3D");
-            const TSharedPtr<FJsonObject>* gpuState = nullptr;
-            if (node->AsObject()->HasField(TEXT("gpuState")))
-            {
-                if (!node->AsObject()->TryGetObjectField(TEXT("gpuState"), gpuState) ||
-                    !gpuState->IsValid())
-                    return Fail(TEXT("Invalid GPU container state metadata."));
-                if ((*gpuState)->HasField(TEXT("fluid2D")))
-                {
-                    const auto* marker = (*gpuState)->Values.Find(TEXT("fluid2D"));
-                    if (!marker || !marker->IsValid() ||
-                        !((*marker)->Type == EJson::Object ||
-                            ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
-                        return Fail(TEXT("gpuState.fluid2D must be true or a fluid-state object."));
-                    if (isVolume) return Fail(TEXT("GPU container kind does not match its fluid marker."));
-                    isFluid = true;
-                }
-                if ((*gpuState)->HasField(TEXT("fluid3D")))
-                {
-                    const TSharedPtr<FJsonObject>* marker = nullptr;
-                    if (!isVolume || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
-                        return Fail(TEXT("gpuState.fluid3D must be a fluid-state object on a Fluid3D node."));
-                }
-            }
-            if (isVolume)
-            {
-                expectedVolumes.Add(guid);
-                continue;
-            }
-            (isFluid ? expectedFluids : expectedParticles).Add(guid);
-        }
+    case lbgpu::GeneratedOutput::Dye: return TEXT("DyeOutput");
+    case lbgpu::GeneratedOutput::Field: return TEXT("FieldOutput");
+    case lbgpu::GeneratedOutput::Volume: return TEXT("VolumeOutput");
+    default: return TEXT("ColorOutput");
     }
-    const auto markedFluids = expectedFluids;
-    if (bytes.empty())
-        return (allExpected.IsEmpty() && definition.GpuDrawTransforms.IsEmpty() &&
-            definition.GpuEmitterTransforms.IsEmpty() && definition.GpuEmitterPositions.IsEmpty() &&
-            definition.GpuSpawnRates.IsEmpty() && definition.GpuBurstTriggers.IsEmpty() && definition.GpuDiscontinuity.IsEmpty()) ||
-            Fail(TEXT("GPU containers or input bindings have no executable program manifest in this scope; re-export the source graph."));
-    auto root = TSharedPtr<FJsonObject>{};
-    auto reader = TJsonReaderFactory<>::Create(Text(bytes));
-    auto version = int32{};
-    const TArray<TSharedPtr<FJsonValue>>* programs = nullptr;
-    const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
-    if (!FJsonSerializer::Deserialize(reader, root) || !root || !Integer(root, TEXT("version"), version) ||
-        version != 1 || !root->TryGetArrayField(TEXT("programs"), programs))
+}
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex,
+    FDefinition& definition)
+{
+    // #112: the renderer's Target. Sprites with Procedural or default materials draw into a slot as quads; models,
+    // metaballs and Engine Material sprites through their primitive (#132, placement.Slot).
+    auto targetSlot = FName{};
+    auto targetBlend = int8(-1);
+    auto entry = FDefinition::FGpuModel{};
+    if (!ReadRenderTarget(renderer.target, targetSlot, &targetBlend) ||
+        !ReadPlacement(renderer.target, renderer.bounds, definition, entry.Placement))
+        return false;
+    entry.GpuIndex = gpuIndex;
+    entry.FlowId = Text(renderer.flowId);
+    const auto material = Text(renderer.material);
+    const auto procedural = renderer.proceduralMaterial ? IdText(*renderer.proceduralMaterial) : FString{};
+    switch (renderer.kind)
     {
-        return Fail(TEXT("GPU program manifest must use version 4 and match its containers."));
+    case lbgpu::RendererKind::Metaball:
+        // A surface the compute builds, drawn with its Material pin.
+        entry.bMetaball = true;
+        if (material == TEXT("builtin:procedural-material"))
+        {
+            if (procedural.IsEmpty()) return Fail(TEXT("A procedural GPU metaball needs its Procedural Material."));
+            entry.Sprite.ProceduralMaterial = procedural;
+        }
+        else if (material == TEXT("builtin:engine-material"))
+        {
+            if (!ReadEngineMaterial(renderer.materials, renderer.textures, renderer.inputs, false, entry.Sprite.SpriteMaterial))
+                return false;
+            entry.Sprite.Material.Reset(entry.Sprite.SpriteMaterial.Materials[0].Get());
+            entry.Sprite.bCustomMaterial = true;
+        }
+        else if (material != TEXT("builtin:default-metaball"))
+            return Fail(TEXT("Unsupported GPU metaball material: ") + material);
+        break;
+    case lbgpu::RendererKind::Sprite:
+        // Drawn with its material (sprite-materials.md).
+        entry.bSprite = true;
+        entry.Sprite.bAdditive = renderer.blend == liberafx::draw::Blend::Additive;
+        if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs, entry.Sprite))
+            return false;
+        entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;
+        entry.Sprite.TargetBlend = targetBlend;
+        break;
+    default:
+        // An engine model drawn by engine instancing, read like a CPU model renderer's.
+        if (!renderer.model || !ReadModel(*renderer.model, definition.GpuNodeIds.IsValidIndex(gpuIndex)
+                ? definition.GpuNodeIds[gpuIndex] : FGuid{}, entry.Draw))
+            return renderer.model ? false : Fail(TEXT("A GPU model renderer has no model."));
+        break;
     }
-    if (root->HasField(TEXT("ribbonPrograms")))
+    definition.GpuModels.Add(MoveTemp(entry));
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
+    const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container)
+{
+    auto payload = lbgpu::ScopePayload{};
+    auto describeError = liberafx::draw::DescribeError{};
+    const auto scope = lbgpu::ScopeJson{snapshots.data(), snapshots.size(), programs.data(), programs.size(),
+        renderConfiguration.data(), renderConfiguration.size()};
+    const auto result = lbgpu::readGpuPayload(scope, payload, &describeError);
+    if (result != liberafx::Result::Ok)
+        return Fail(TEXT("Invalid GPU payload: ") + Text(describeError.message),
+            result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
+    if (!payload.programs.empty() && GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
+    for (auto& program : payload.programs)
     {
-        return Fail(TEXT("The experimental GPU Ribbon payload is no longer supported; re-export the source graph."),
-            ELiberaRuntimeResult::UnsupportedBinary);
-    }
-    auto emptyFluids = TArray<TSharedPtr<FJsonValue>>{};
-    if (root->HasField(TEXT("fluidPrograms")))
-    {
-        if (!root->TryGetArrayField(TEXT("fluidPrograms"), fluids))
-            return Fail(TEXT("fluidPrograms must be an array when present."));
-    }
-    else
-    {
-        if (!expectedFluids.IsEmpty())
-            return Fail(TEXT("GPU snapshots contain Fluid2D nodes but the manifest has no fluidPrograms."));
-        fluids = &emptyFluids;
-    }
-    auto emptyVolumes = TArray<TSharedPtr<FJsonValue>>{};
-    const TArray<TSharedPtr<FJsonValue>>* volumes = &emptyVolumes;
-    if (root->HasField(TEXT("fluid3DPrograms")) && !root->TryGetArrayField(TEXT("fluid3DPrograms"), volumes))
-        return Fail(TEXT("fluid3DPrograms must be an array when present."));
-    if (volumes->Num() != expectedVolumes.Num())
-        return Fail(TEXT("gpuState.fluid3D markers do not match Fluid3DPrograms entries."));
-    if (programs->Num() + fluids->Num() + volumes->Num() > 16)
-        return Fail(TEXT("GPU manifest exceeds the 16-program scope limit."));
-    {
-        auto manifestFluidIds = TSet<FGuid>{};
-        for (const auto& item : *fluids)
+        const auto id = Guid(program.nodeId);
+        const auto gpuIndex = definition.Gpu.Num();
+        definition.GpuNodeIds.Add(id);
+        for (const auto& renderer : program.renderers)
         {
-            auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
-            auto id = FString{};
-            auto guid = FGuid{};
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                !FGuid::Parse(id, guid) || !allExpected.Contains(guid) || manifestFluidIds.Contains(guid))
-                return Fail(TEXT("FluidPrograms contains an invalid, duplicate, or unmatched nodeId."));
-            manifestFluidIds.Add(guid);
+            if (renderer.proceduralMaterial)
+                definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
+            if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
         }
-        if (markedFluids.IsEmpty())
+        // #112: a GPU Ribbon Draw under a Render Texture target is not drawn yet (its global-shader pass has no slot
+        // path, #132 remaining): the program does not get it.
+        auto kept = std::vector<lbgpu::TopologyDraw>{};
+        for (auto& draw : program.topologyDraws)
         {
-            for (const auto& guid : manifestFluidIds)
-            {
-                if (!expectedParticles.Remove(guid))
-                    return Fail(TEXT("FluidPrograms nodeId is already classified as a particle."));
-                expectedFluids.Add(guid);
-            }
+            auto targetSlot = FName{};
+            if (!ReadRenderTarget(draw.target, targetSlot)) return false;
+            if (!SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw"))) kept.push_back(std::move(draw));
         }
-        else
-        {
-            if (markedFluids.Num() != manifestFluidIds.Num())
-                return Fail(TEXT("gpuState.fluid2D markers do not match FluidPrograms entries."));
-            for (const auto& guid : manifestFluidIds)
-                if (!markedFluids.Contains(guid))
-                    return Fail(TEXT("gpuState.fluid2D markers do not match FluidPrograms entries."));
-        }
-        if (fluids->Num() != expectedFluids.Num() || programs->Num() != expectedParticles.Num())
-            return Fail(TEXT("GPU manifest does not match its container snapshots."));
-    }
-    for (const auto& item : *programs)
-    {
-        auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
-        auto id = FString{};
-        auto guid = FGuid{};
-        const TSharedPtr<FJsonObject>* delivery = nullptr;
-        if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, guid) ||
-            !expectedParticles.Remove(guid) || !object->TryGetObjectField(TEXT("delivery"), delivery))
-            return Fail(TEXT("Invalid executable GPU identity."));
-        if (GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
-        const TArray<TSharedPtr<FJsonValue>>* rendererBindings = nullptr;
-        if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), rendererBindings))
-        {
-            for (const auto& value : *rendererBindings)
-            {
-                auto materialId = FString{};
-                auto flowId = FString{};
-                if (value.IsValid() && value->Type == EJson::Object && value->AsObject()->TryGetStringField(TEXT("proceduralMaterial"), materialId))
-                {
-                    if (!value->AsObject()->TryGetStringField(TEXT("flowId"), flowId) || flowId.IsEmpty())
-                        return Fail(TEXT("GPU procedural material requires a renderer flow ID."));
-                    definition.GpuProceduralMaterials.FindOrAdd(guid).Add(flowId, materialId);
-                }
-            }
-        }
-        const TSharedPtr<FJsonObject>* paths = nullptr;
-        if (!(*delivery)->TryGetObjectField(TEXT("resourceAssetPaths"), paths))
-            return Fail(TEXT("GPU resource bindings are missing."));
-        for (auto& entry : (*paths)->Values)
-        {
-            auto identity = FString{};
-            if (!entry.Value || !entry.Value->TryGetString(identity))
-                return Fail(TEXT("Invalid GPU resource identity."));
-            if (identity == TEXT("builtin:white") || identity == TEXT("builtin:sceneDepth")) continue;
-            auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
-            if (!texture) return Fail(TEXT("Missing GPU Texture2D binding: ") + identity);
-            entry.Value = MakeShared<FJsonValueString>(texture->GetPathName());
-        }
-        // GPU Model Renderers: each "builtin:model" binding's model, read like a model draw node.
-        const TArray<TSharedPtr<FJsonValue>>* bindings = nullptr;
-        if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), bindings))
-        {
-            for (const auto& value : *bindings)
-            {
-                const auto binding = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-                auto renderer = FString{}, flowId = FString{};
-                if (!binding || !binding->TryGetStringField(TEXT("renderer"), renderer)) continue;
-                // #112: the renderer's Target. Sprites with Procedural or default materials draw into a slot as quads;
-                // models, metaballs and Engine Material sprites through their primitive (#132, placement.Slot).
-                auto targetSlot = FName{};
-                auto targetBlend = int8(-1);
-                auto placement = FLiberaDrawPlacement{};
-                if (!ReadRenderTarget(binding, targetSlot, &targetBlend) || !ReadPlacement(binding, definition, placement)) return false;
-                if (renderer == TEXT("builtin:metaball"))
-                {
-                    // A GPU Metaball Renderer: a surface the compute builds, drawn with its Material pin.
-                    auto metaball = FDefinition::FGpuModel{};
-                    auto material = FString{};
-                    if (!binding->TryGetStringField(TEXT("flowId"), metaball.FlowId) ||
-                        !binding->TryGetStringField(TEXT("material"), material))
-                        return Fail(TEXT("A GPU metaball renderer has no flow or material."));
-                    metaball.bMetaball = true;
-                    if (material == TEXT("builtin:procedural-material"))
-                    {
-                        auto procedural = FString{};
-                        auto parsed = FGuid{};
-                        if (!binding->TryGetStringField(TEXT("proceduralMaterial"), procedural) || !FGuid::Parse(procedural, parsed))
-                            return Fail(TEXT("A procedural GPU metaball needs its Procedural Material."));
-                        metaball.Sprite.ProceduralMaterial = parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower();
-                    }
-                    else if (material == TEXT("builtin:engine-material"))
-                    {
-                        if (!ReadMetaballMaterial(binding, metaball.Sprite.SpriteMaterial)) return false;
-                        metaball.Sprite.Material.Reset(metaball.Sprite.SpriteMaterial.Materials[0].Get());
-                        metaball.Sprite.bCustomMaterial = true;
-                    }
-                    else if (material != TEXT("builtin:default-metaball"))
-                    {
-                        return Fail(TEXT("Unsupported GPU metaball material: ") + material);
-                    }
-                    metaball.GpuIndex = definition.Gpu.Num();
-                    metaball.Placement = placement;
-                    definition.GpuModels.Add(MoveTemp(metaball));
-                    continue;
-                }
-                if (renderer == TEXT("builtin:sprite"))
-                {
-                    // A GPU Sprite Renderer: drawn with its material (sprite-materials.md).
-                    auto sprite = FDefinition::FGpuModel{};
-                    auto material = FString{};
-                    if (!binding->TryGetStringField(TEXT("flowId"), sprite.FlowId) ||
-                        !binding->TryGetStringField(TEXT("material"), material))
-                        return Fail(TEXT("A GPU renderer has no flow or material."));
-                    sprite.bSprite = true;
-                    sprite.Sprite.bAdditive = material == TEXT("builtin:default-sprite-additive");
-                    if (!ReadSpriteMaterialChoice(binding, material, sprite.Sprite)) return false;
-                    sprite.Sprite.TargetSlot = sprite.Sprite.bCustomMaterial ? FName{} : targetSlot;
-                    sprite.Sprite.TargetBlend = targetBlend;
-                    sprite.GpuIndex = definition.Gpu.Num();
-                    sprite.Placement = placement;
-                    definition.GpuModels.Add(MoveTemp(sprite));
-                    continue;
-                }
-                if (renderer != TEXT("builtin:model")) continue;
-                const TSharedPtr<FJsonObject>* model = nullptr;
-                auto gpuModel = FDefinition::FGpuModel{};
-                auto modelIds = TSet<FGuid>{};
-                if (!binding->TryGetStringField(TEXT("flowId"), flowId) || !binding->TryGetObjectField(TEXT("model"), model))
-                    return Fail(TEXT("A GPU model renderer has no model."));
-                if (!ReadDrawNode(*model, gpuModel.Draw, modelIds)) return false;
-                gpuModel.GpuIndex = definition.Gpu.Num();
-                gpuModel.FlowId = flowId;
-                gpuModel.Placement = placement;
-                definition.GpuModels.Add(MoveTemp(gpuModel));
-            }
-        }
-        // W6-2: textures of the Ribbon Draws this program draws from its particles.
-        const TArray<TSharedPtr<FJsonValue>>* topologyDraws = nullptr;
-        if ((*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws))
-        {
-            // #112: a GPU Ribbon Draw under a Render Texture target is not drawn yet (its global-shader pass has no
-            // slot path, #132 remaining): the program does not get it.
-            auto kept = TArray<TSharedPtr<FJsonValue>>{};
-            for (const auto& value : *topologyDraws)
-            {
-                const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-                auto targetSlot = FName{};
-                if (!draw || !ReadRenderTarget(draw, targetSlot)) return draw ? false : Fail(TEXT("Invalid GPU topology draw."));
-                if (!SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw"))) kept.Add(value);
-            }
-            if (kept.Num() != topologyDraws->Num()) (*delivery)->SetArrayField(TEXT("topologyDraws"), kept);
-            (*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws);
-            for (const auto& value : *topologyDraws)
-            {
-                const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-                auto identity = FString{};
-                if (!draw || !draw->TryGetStringField(TEXT("texture"), identity))
-                    return Fail(TEXT("Invalid GPU topology draw."));
-                if (identity == TEXT("builtin:white")) continue;
-                auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
-                if (!texture) return Fail(TEXT("Missing GPU topology Texture2D binding: ") + identity);
-                draw->SetStringField(TEXT("texture"), texture->GetPathName());
-            }
-        }
-        auto text = FString{};
-        auto writer = TJsonWriterFactory<>::Create(&text);
-        FJsonSerializer::Serialize(delivery->ToSharedRef(), writer);
-        writer->Close();
+        program.topologyDraws = std::move(kept);
         auto error = FString{};
-        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(
-            ULiberaGpuEffectAsset::CreateInMemory(&Owner, text, error));
+        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, program,
+            [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));
         if (!asset.IsValid()) return Fail(TEXT("GPU program rejected: ") + error);
         auto registers = uint64{};
         auto packetBytes = uint64{};
-        for (const auto& kernel : asset->GetKernels())
+        for (const auto& kernel : program.kernels)
         {
-            if (kernel.Bytes.Num() < 20) return Fail(TEXT("Truncated GPU kernel."));
-            auto count = uint32{};
-            for (auto lane = 0; lane < 4; ++lane) count |= uint32(kernel.Bytes[16 + lane]) << (8 * lane);
-            registers = FMath::Max(registers, uint64(count));
-            packetBytes += kernel.Bytes.Num();
+            registers = FMath::Max(registers, uint64(kernel.registers));
+            packetBytes += kernel.packet.size();
         }
         auto topologyBytes = uint64{};
         for (const auto& draw : asset->GetTopologyDraws())
@@ -443,33 +278,43 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
         definition.GpuBytes += requiredBytes;
-        definition.GpuNodeIds.Add(guid);
         definition.Gpu.Add(MoveTemp(asset));
-    }
-    if (fluids)
-    {
-        for (const auto& item : *fluids)
+        // The render configuration's bindings of this program.
+        if (program.drawMatrix) definition.GpuDrawTransforms.Add(id, Rows(*program.drawMatrix));
+        if (program.emitterMatrix) definition.GpuEmitterTransforms.Add(id, Rows(*program.emitterMatrix));
+        if (program.discontinuity)
         {
-            auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
-            auto program = FFluidProgram{};
-            if (!ReadFluidProgram(object, program) || !expectedFluids.Remove(program.NodeId))
-                return Fail(TEXT("Invalid, duplicate, or unmatched FluidPrograms entry."));
-            const auto fluidBytes = uint64(program.Settings.width) * program.Settings.height * 144;
-            if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
-                return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
-            definition.GpuBytes += fluidBytes;
-            definition.FluidPrograms.Add(MoveTemp(program));
+            auto& rows = definition.GpuDiscontinuity.Add(id);
+            for (const auto& row : *program.discontinuity) rows.Add(Guid(row));
         }
+        if (program.burstTrigger)
+            definition.GpuBurstTriggers.Add(id, TPair<FGuid, FGuid>(Guid(program.burstTrigger->countNode), Guid(program.burstTrigger->valueNode)));
+        if (program.dynamicSpawnRate)
+            definition.GpuSpawnRates.Add(id, TPair<FGuid, int32>(Guid(program.spawnRateSource), int32(program.spawnRateComponent)));
     }
-    for (const auto& item : *volumes)
+    for (const auto& fluid : payload.fluids2D)
     {
-        auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+        auto program = FFluidProgram{};
+        program.NodeId = Guid(fluid.nodeId);
+        program.Settings = fluid.settings;
+        program.SizeScale = static_cast<float>(fluid.sizeScale);
+        program.bAutomaticPlane = fluid.automaticPlane;
+        program.FluidField = LiberaGpuFluidFieldFrom(fluid.field);
+        const auto fluidBytes = uint64(program.Settings.width) * program.Settings.height * 144;
+        if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+            return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
+        definition.GpuBytes += fluidBytes;
+        if (fluid.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*fluid.drawMatrix));
+        definition.FluidPrograms.Add(MoveTemp(program));
+    }
+    if (!payload.fluids3D.empty() && GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
+    for (const auto& volume : payload.fluids3D)
+    {
         auto program = FFluid3DProgram{};
-        auto error = FString{};
-        if (!ReadFluid3DProgram(object, program, error)) return Fail(error);
-        if (!expectedVolumes.Remove(program.NodeId))
-            return Fail(TEXT("Duplicate or unmatched Fluid3DPrograms entry."));
-        if (GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
+        program.NodeId = Guid(volume.nodeId);
+        program.Settings = volume.settings;
+        program.FieldSource = LiberaGpuFieldSourceFrom(volume.fieldSource);
+        program.FluidField = LiberaGpuFluidFieldFrom(volume.field);
         // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
         // and the World Field cell table with its readback ring.
         auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16;
@@ -477,120 +322,54 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
         definition.GpuBytes += volumeBytes;
+        if (volume.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*volume.drawMatrix));
         definition.Fluid3DPrograms.Add(MoveTemp(program));
     }
-    if (root->HasField(TEXT("ancestorProducers")))
+    for (const auto& producer : payload.ancestorProducers)
     {
-        const TArray<TSharedPtr<FJsonValue>>* entries = nullptr;
-        if (!root->TryGetArrayField(TEXT("ancestorProducers"), entries) || entries->Num() > 64)
-            return Fail(TEXT("Ancestor producers must be an array with at most 64 entries."));
-        for (const auto& value : *entries)
-        {
-            const auto object = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto ancestor = FAncestorProducer{};
-            auto node = FString{}, kind = FString{}, containerText = FString{};
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), node) || !FGuid::Parse(node, ancestor.NodeId) ||
-                !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("Fluid2D") && kind != TEXT("Fluid3D")) ||
-                (object->HasTypedField<EJson::String>(TEXT("containerId"))
-                    ? !object->TryGetStringField(TEXT("containerId"), containerText) || !FGuid::Parse(containerText, ancestor.Container)
-                    : object->HasField(TEXT("containerId")) && !object->HasTypedField<EJson::Null>(TEXT("containerId"))) ||
-                definition.AncestorProducers.ContainsByPredicate([&](const auto& item) { return item.NodeId == ancestor.NodeId; }))
-                return Fail(TEXT("Invalid ancestor producer."));
-            ancestor.bVolume = kind == TEXT("Fluid3D");
-            definition.AncestorProducers.Add(ancestor);
-        }
+        auto ancestor = FAncestorProducer{};
+        ancestor.NodeId = Guid(producer.nodeId);
+        if (producer.container) ancestor.Container = Guid(*producer.container);
+        ancestor.bVolume = producer.kind == lbgpu::ProducerKind::Fluid3D;
+        definition.AncestorProducers.Add(ancestor);
     }
-    if (!expectedParticles.IsEmpty() || !expectedFluids.IsEmpty() || !expectedVolumes.IsEmpty())
-        return Fail(TEXT("GPU manifest omits one or more validated container programs."));
-    for (const auto& asset : definition.Gpu)
+    // Draw texture slots fed by a Fluid 2D of this scope: the engine material must expose the parameter.
+    for (const auto& source : payload.generatedDrawBindings)
     {
-        for (const auto& texture : asset->GetTextures())
+        auto binding = FGeneratedDrawTexture{};
+        binding.NodeId = Guid(source.nodeId);
+        binding.ProducerNodeId = Guid(source.producer);
+        binding.OutputId = OutputName(source.output);
+        binding.Slot = source.slot;
+        binding.bMainTexture = source.mainTexture;
+        binding.Parameter = FMaterialParameterInfo(*Text(source.name), EMaterialParameterAssociation(source.association), source.index);
+        // A Direct Draw / CPU Model card's Engine Material, or a CPU / Direct Metaball card's (slot 0).
+        FDraw* draw = nullptr;
+        auto* cpuModel = definition.CpuParticles.FindByPredicate([&](const auto& item) {
+            return item.bModel && item.ProceduralModel.IsEmpty() && item.Id == binding.NodeId; });
+        if (cpuModel) draw = &cpuModel->ModelDraw;
+        auto* cpuMetaball = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
+            return item.bMetaball && item.Material.IsValid() && item.Id == binding.NodeId; });
+        if (cpuMetaball) draw = &cpuMetaball->SpriteMaterial;
+        const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
+        if (binding.bMainTexture)
         {
-            if (!texture.IsGenerated())
-            {
-                continue;
-            }
-            FGuid producer;
-            const auto volume = texture.GeneratedOutputId == TEXT("VolumeOutput");
-            if (!FGuid::Parse(texture.GeneratedProducerNodeId, producer) ||
-                ((volume ? !definition.Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })
-                    : !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })) &&
-                 !definition.AncestorProducers.ContainsByPredicate([&](const auto& item) { return item.NodeId == producer && item.bVolume == volume; })))
-            {
-                return Fail(TEXT("Generated texture producer must be in this GPU execution scope or an ancestor scope."));
-            }
+            if (!(plane && plane->Definition.assetPath == TEXT("builtin:generated-texture")))
+                return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
+            binding.Slot = 0;
+            binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
         }
-    }
-    if (root->HasField(TEXT("generatedDrawBindings")))
-    {
-        const TArray<TSharedPtr<FJsonValue>>* entries = nullptr;
-        if (!root->TryGetArrayField(TEXT("generatedDrawBindings"), entries) || entries->Num() > 64)
+        else if (!draw || source.name.empty() || !draw->Materials.IsValidIndex(binding.Slot) ||
+            !HasParameter(draw->Materials[binding.Slot].Get(), binding.Parameter, TEXT("texture")))
         {
-            return Fail(TEXT("Generated draw bindings must be an array with at most 64 entries."));
+            return Fail(TEXT("Generated material texture parameter is unavailable."));
         }
-        for (const auto& value : *entries)
-        {
-            const auto object = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto binding = FGeneratedDrawTexture{};
-            auto target = FString{}, producer = FString{}, name = FString{};
-            auto association = int32{}, index = int32{};
-            if (!object || object->Values.Num() != 8 ||
-                !object->TryGetStringField(TEXT("nodeId"), target) || !FGuid::Parse(target, binding.NodeId) ||
-                !object->TryGetStringField(TEXT("producerNodeId"), producer) || !FGuid::Parse(producer, binding.ProducerNodeId) ||
-                !object->TryGetStringField(TEXT("outputId"), binding.OutputId) ||
-                !object->TryGetStringField(TEXT("name"), name) || name.Len() > 256 ||
-                !Integer(object, TEXT("slot"), binding.Slot) || binding.Slot < 0 || binding.Slot > 255 ||
-                !Integer(object, TEXT("association"), association) || association < 0 || association > 2 ||
-                !Integer(object, TEXT("index"), index) || index < -1 ||
-                !object->TryGetBoolField(TEXT("mainTexture"), binding.bMainTexture) ||
-                !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == binding.ProducerNodeId; }) ||
-                (binding.OutputId != TEXT("ColorOutput") && binding.OutputId != TEXT("DyeOutput") && binding.OutputId != TEXT("FieldOutput")) ||
-                (binding.bMainTexture && binding.OutputId != TEXT("ColorOutput")))
-            {
-                return Fail(TEXT("Invalid or cross-scope generated draw source."));
-            }
-            binding.Parameter = FMaterialParameterInfo(*name, EMaterialParameterAssociation(association), index);
-            auto* draw = definition.Draws.FindByPredicate([&](const auto& item) { return item.Id == binding.NodeId; });
-            // A Direct Draw / CPU Model card's Engine Material.
-            auto* cpuModel = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
-                return item.bModel && item.ProceduralModel.IsEmpty() && item.Id == binding.NodeId; });
-            if (cpuModel) draw = &cpuModel->ModelDraw;
-            // A CPU / Direct Metaball card's Engine Material (slot 0).
-            auto* cpuMetaball = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
-                return item.bMetaball && item.Material.IsValid() && item.Id == binding.NodeId; });
-            if (cpuMetaball) draw = &cpuMetaball->SpriteMaterial;
-            const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
-            if (binding.bMainTexture)
-            {
-                if (!(plane && plane->Definition.assetPath == TEXT("builtin:generated-texture")))
-                {
-                    return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
-                }
-                binding.Slot = 0;
-                binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
-            }
-            else if (!draw || name.IsEmpty() || !draw->Materials.IsValidIndex(binding.Slot) ||
-                !HasParameter(draw->Materials[binding.Slot].Get(), binding.Parameter, TEXT("texture")))
-            {
-                return Fail(TEXT("Generated material texture parameter is unavailable."));
-            }
-            if (definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& other) {
-                return other.NodeId == binding.NodeId && other.Slot == binding.Slot && other.Parameter == binding.Parameter;
-            }))
-            {
-                return Fail(TEXT("Duplicate generated material texture binding."));
-            }
-            if (draw)
-            {
-                draw->bOpaqueBatchCandidate = false;
-            }
-            if (cpuModel)
-            {
-                // A material instance for the slot; the generated texture is set at spawn.
-                cpuModel->ModelDraw.Textures.Add({binding.Slot, binding.Parameter, nullptr});
-            }
-            definition.GeneratedDrawTextures.Add(MoveTemp(binding));
-        }
+        if (definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& other) {
+                return other.NodeId == binding.NodeId && other.Slot == binding.Slot && other.Parameter == binding.Parameter; }))
+            return Fail(TEXT("Duplicate generated material texture binding."));
+        // A material instance for the slot; the generated texture is set at spawn.
+        if (cpuModel) cpuModel->ModelDraw.Textures.Add({binding.Slot, binding.Parameter, nullptr});
+        definition.GeneratedDrawTextures.Add(MoveTemp(binding));
     }
     for (const auto& plane : definition.Ribbons)
     {
@@ -600,39 +379,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             }))
         {
             return Fail(TEXT("Generated Ribbon marker has no executable source binding."));
-        }
-    }
-    for (const auto& transform : definition.GpuDrawTransforms)
-    {
-        auto isParticle = definition.GpuNodeIds.Contains(transform.Key);
-        auto isFluid = definition.FluidPrograms.ContainsByPredicate(
-            [&transform](const auto& program) { return program.NodeId == transform.Key; }) ||
-            definition.Fluid3DPrograms.ContainsByPredicate(
-            [&transform](const auto& program) { return program.NodeId == transform.Key; });
-        if (!isParticle && !isFluid)
-            return Fail(TEXT("GPU draw Matrix binding does not match an executable GPU container."));
-    }
-    for (const auto& transform : definition.GpuEmitterTransforms)
-        if (!definition.GpuNodeIds.Contains(transform.Key))
-            return Fail(TEXT("Emitter Matrix requires an executable particle container."));
-    for (const auto& discontinuity : definition.GpuDiscontinuity)
-        if (!definition.GpuNodeIds.Contains(discontinuity.Key))
-            return Fail(TEXT("GPU Owner Discontinuity requires an executable particle container."));
-    for (const auto& position : definition.GpuEmitterPositions)
-    {
-        return Fail(TEXT("GPU Emitter Position is not supported. Connect an Emitter Matrix instead."));
-    }
-    for (auto index = 0; index < definition.Gpu.Num(); ++index)
-        if (definition.Gpu[index]->HasDynamicSpawnRate() != definition.GpuSpawnRates.Contains(definition.GpuNodeIds[index]))
-            return Fail(TEXT("GPU spawn rate metadata and scope binding do not match."));
-    for (const auto& rate : definition.GpuSpawnRates)
-        if (!definition.GpuNodeIds.Contains(rate.Key))
-            return Fail(TEXT("GPU spawn rate requires an executable particle container."));
-    for (const auto& burst : definition.GpuBurstTriggers)
-    {
-        if (!definition.GpuNodeIds.Contains(burst.Key))
-        {
-            return Fail(TEXT("GPU burst requires an executable particle container in the same scope; Fluid does not consume particle bursts."));
         }
     }
     return true;

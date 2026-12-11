@@ -1,6 +1,6 @@
-// GPU constraint solver (#108 stage 1): metadata reader and the RDG passes of LiberaGpuConstraint.usf.
+// GPU constraint solver (#108 stage 1): the RDG passes of LiberaGpuConstraint.usf (Core reads metadata.constraints).
 #include "LiberaGpuConstraints.h"
-#include "LiberaGpuEffectAssetDetail.h"
+#include "LiberaGpuEffectAsset.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     // Generated from Runtime/Shared/Shaders/GpuConstraint (gpu-constraint). Every kernel binds the whole set.
@@ -51,58 +51,6 @@ LIBERA_GPU_CONSTRAINT_KERNEL(FLiberaGpuConstraintBeginCS, "Begin");
 LIBERA_GPU_CONSTRAINT_KERNEL(FLiberaGpuConstraintSolveCS, "Solve");
 LIBERA_GPU_CONSTRAINT_KERNEL(FLiberaGpuConstraintFinishCS, "Finish");
 #undef LIBERA_GPU_CONSTRAINT_KERNEL
-
-bool LiberaReadGpuConstraints(const TSharedPtr<FJsonObject>& metadata, uint32 customFloatStride,
-    FLiberaGpuConstraints& output, FString& error)
-{
-    output = FLiberaGpuConstraints{};
-    if (!metadata->HasField(TEXT("constraints"))) return true;
-    const TSharedPtr<FJsonObject>* object = nullptr;
-    if (!metadata->TryGetObjectField(TEXT("constraints"), object) || !object || !object->IsValid())
-    {
-        error = TEXT("Invalid GPU constraints metadata.");
-        return false;
-    }
-    static const TCHAR* const fields[] = {TEXT("pattern"), TEXT("strand"), TEXT("width"), TEXT("bend"), TEXT("iterations"),
-        TEXT("substeps"), TEXT("compliance"), TEXT("bendCompliance"), TEXT("damping"), TEXT("breakStretch"), TEXT("idOffset"),
-        TEXT("prevOffset"), TEXT("restOffset"), TEXT("invMassOffset"), TEXT("scratchFloat4PerParticle")};
-    if (!KnownGpuFields(*object, fields, TEXT("constraints"), error)) return false;
-    const auto whole = [&](const TCHAR* name, double minimum, double maximum, uint32& value)
-    {
-        auto number = double{};
-        if (!(*object)->TryGetNumberField(name, number) || !FMath::IsFinite(number) || number < minimum || number > maximum ||
-            number != FMath::FloorToDouble(number)) return false;
-        value = uint32(number);
-        return true;
-    };
-    const auto real = [&](const TCHAR* name, double minimum, double maximum, float& value)
-    {
-        auto number = double{};
-        if (!(*object)->TryGetNumberField(name, number) || !FMath::IsFinite(number) || number < minimum || number > maximum) return false;
-        value = float(number);
-        return true;
-    };
-    auto scratch = uint32{};
-    auto& c = output;
-    const auto stride = double(customFloatStride);
-    if (!whole(TEXT("pattern"), 0, 1, c.Pattern) || !whole(TEXT("strand"), 2, 1000000, c.Strand) ||
-        !whole(TEXT("width"), 2, 1000000, c.Width) || !(*object)->TryGetBoolField(TEXT("bend"), c.bBend) ||
-        !whole(TEXT("iterations"), 1, 32, c.Iterations) || !whole(TEXT("substeps"), 1, 8, c.Substeps) ||
-        !real(TEXT("compliance"), 0, MAX_flt, c.Compliance) || !real(TEXT("bendCompliance"), 0, MAX_flt, c.BendCompliance) ||
-        !real(TEXT("damping"), 0, 1, c.Damping) || !real(TEXT("breakStretch"), 0, MAX_flt, c.BreakStretch) ||
-        (c.BreakStretch != 0 && c.BreakStretch <= 1) ||
-        !whole(TEXT("idOffset"), 0, stride - 1, c.IdOffset) || !whole(TEXT("prevOffset"), 0, stride - 3, c.PrevOffset) ||
-        !whole(TEXT("restOffset"), 0, stride - 8, c.RestOffset) || !whole(TEXT("invMassOffset"), 0, stride - 1, c.InvMassOffset) ||
-        !whole(TEXT("scratchFloat4PerParticle"), 5, 5, scratch))
-    {
-        output = FLiberaGpuConstraints{};
-        error = TEXT("Invalid GPU constraints: Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, damping 0-1, "
-            "break stretch 0 or above 1, and solver words inside the custom attributes.");
-        return false;
-    }
-    c.bEnabled = true;
-    return true;
-}
 
 uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, uint32 spawnCount, uint32 capacity)
 {

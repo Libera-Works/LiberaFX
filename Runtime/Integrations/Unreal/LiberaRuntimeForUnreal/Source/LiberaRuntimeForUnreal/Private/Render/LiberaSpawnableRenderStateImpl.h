@@ -1,6 +1,6 @@
 // FLiberaSpawnableRenderState::FImpl (private): render definitions and instances of a Spawnable
 // package. Methods: LiberaSpawnableRenderState.cpp (public API, scopes, failure),
-// LiberaSpawnableRenderDraws.cpp, LiberaSpawnableRenderGpu.cpp, LiberaSpawnableRenderSpawn.cpp,
+// LiberaSpawnableRenderDraws.cpp, LiberaSpawnableRenderGpu*.cpp, LiberaSpawnableRenderSpawn.cpp,
 // LiberaSpawnableRenderUpdate.cpp.
 #pragma once
 #include "LiberaSpawnableRenderState.h"
@@ -8,7 +8,6 @@
 #include "LiberaMixedGpuScene.h"
 #include "LiberaGpuScopeRetirement.h"
 #include "LiberaGpuFrameBoundary.h"
-#include "LiberaParticleSpriteData.h"
 #include "LiberaDebugDrawScope.h"
 #include "LiberaRibbonRenderer.h"
 #include "LiberaProceduralScope.h"
@@ -28,8 +27,6 @@
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuMetaballSurface.h"
-#include "LiberaFluid2DJson.h"
-#include "LiberaFluid3DJson.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -62,6 +59,7 @@
 #include <algorithm>
 #include "liberafx/LbRenderMath.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/LbParticleSprite.h"
 #include "liberafx/LbRenderGraph.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Transport/LiberaQualityContext.h"
@@ -176,21 +174,6 @@ template<class Batch, class Visit> void ForEach(Batch& batch, Visit visit)
 
 }
 
-namespace LiberaOpaqueBatching
-{
-inline auto HasSafePositiveInstanceTransform(const FTransform& worldTransform,
-    const FTransform& primitiveTransform) -> bool
-{
-    const auto worldMatrix = worldTransform.ToMatrixWithScale();
-    const auto relativeTransform = worldTransform.GetRelativeTransform(primitiveTransform);
-    const auto relativeMatrix = relativeTransform.ToMatrixWithScale();
-    const auto worldDeterminant = worldMatrix.Determinant();
-    const auto relativeDeterminant = relativeMatrix.Determinant();
-    return !worldMatrix.ContainsNaN() && !relativeMatrix.ContainsNaN() &&
-        liberafx::hasSafePositiveDeterminant(worldDeterminant, relativeDeterminant);
-}
-}
-
 namespace LiberaSpawnableRender {
 inline auto Text(const std::vector<std::uint8_t>& bytes) -> FString
 {
@@ -224,61 +207,6 @@ inline bool Integer(const TSharedPtr<FJsonObject>& object, const TCHAR* name, in
     return true;
 }
 
-inline bool ReadFluid2DFloat(const TSharedPtr<FJsonObject>& object, const TCHAR* name, float& value)
-{
-    auto number = double{};
-    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
-        number < -double(MAX_flt) || number > double(MAX_flt)) return false;
-    value = static_cast<float>(number);
-    return FMath::IsFinite(value);
-}
-
-inline bool ReadFluid2DUint(const TSharedPtr<FJsonObject>& object, const TCHAR* name,
-    uint32 minimum, uint32 maximum, uint32& value)
-{
-    auto number = double{};
-    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
-        number < minimum || number > maximum || FMath::FloorToDouble(number) != number) return false;
-    value = static_cast<uint32>(number);
-    return true;
-}
-
-inline bool ReadFluid2DSettings(const TSharedPtr<FJsonObject>& object,
-    liberafx::gpu::Fluid2DSettings& settings, const TArray<int32>* worldFieldIndices = nullptr)
-{
-    using namespace liberafx::gpu;
-    if (!LiberaReadFluidModelProperties(object, settings, worldFieldIndices))
-    {
-        return false;
-    }
-
-    settings.vorticity = 0;
-    return ReadFluid2DUint(object, TEXT("version"), 1, 1, settings.version) &&
-        ReadFluid2DUint(object, TEXT("width"), 8, 1024, settings.width) &&
-        ReadFluid2DUint(object, TEXT("height"), 8, 1024, settings.height) &&
-        ReadFluid2DFloat(object, TEXT("domainWidth"), settings.domainWidth) &&
-        ReadFluid2DFloat(object, TEXT("domainHeight"), settings.domainHeight) &&
-        ReadFluid2DUint(object, TEXT("pressureIterations"), 1, 128, settings.pressureIterations) &&
-        ReadFluid2DFloat(object, TEXT("maximumStep"), settings.maximumStep) &&
-        ReadFluid2DUint(object, TEXT("maximumSubsteps"), 1, 64, settings.maximumSubsteps) &&
-        ReadFluid2DFloat(object, TEXT("velocityDissipation"), settings.velocityDissipation) &&
-        ReadFluid2DFloat(object, TEXT("densityDissipation"), settings.densityDissipation) &&
-        object->TryGetBoolField(TEXT("sourceEnabled"), settings.sourceEnabled) &&
-        ReadFluid2DFloat(object, TEXT("sourceX"), settings.sourceX) &&
-        ReadFluid2DFloat(object, TEXT("sourceY"), settings.sourceY) &&
-        ReadFluid2DFloat(object, TEXT("sourceRadius"), settings.sourceRadius) &&
-        ReadFluid2DFloat(object, TEXT("sourceDensity"), settings.sourceDensity) &&
-        ReadFluid2DFloat(object, TEXT("sourceVelocityX"), settings.sourceVelocityX) &&
-        ReadFluid2DFloat(object, TEXT("sourceVelocityY"), settings.sourceVelocityY) &&
-        ReadFluid2DFloat(object, TEXT("buoyancy"), settings.buoyancy) &&
-        ReadFluid2DFloat(object, TEXT("colorR"), settings.colorR) &&
-        ReadFluid2DFloat(object, TEXT("colorG"), settings.colorG) &&
-        ReadFluid2DFloat(object, TEXT("colorB"), settings.colorB) &&
-        ReadFluid2DFloat(object, TEXT("colorA"), settings.colorA) &&
-        (!object->HasField(TEXT("vorticity")) || ReadFluid2DFloat(object, TEXT("vorticity"), settings.vorticity)) &&
-        validFluid2DSettings(settings);
-}
-
 struct FFluidProgram
 {
     FGuid NodeId;
@@ -296,51 +224,6 @@ struct FFluid3DProgram
     FLiberaGpuFieldSource FieldSource;
     FLiberaGpuFluidField FluidField;
 };
-
-inline bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DProgram& program, FString& error)
-{
-    FString id;
-    const TSharedPtr<FJsonObject>* settings = nullptr;
-    TArray<int32> indices;
-    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, program.NodeId) ||
-        !program.NodeId.IsValid() || !object->TryGetObjectField(TEXT("settings"), settings) ||
-        !LiberaReadFluid3DWorldFieldIndices(object, indices) ||
-        !LiberaReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, program.Settings))
-    {
-        error = TEXT("Invalid Fluid3D program settings or World force lowering.");
-        return false;
-    }
-    return LiberaReadGpuFieldSource(object, program.FieldSource, error) &&
-        LiberaReadGpuFluidField(object, program.Settings.width, program.Settings.height, program.Settings.depth, program.FluidField, error);
-}
-
-inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgram& program)
-{
-    if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0) +
-        (object->HasField(TEXT("worldFieldIndices")) ? 1 : 0) + (object->HasField(TEXT("fieldGrid")) ? 1 : 0)) return false;
-    TArray<int32> indices;
-    if (!LiberaReadFluidWorldFieldIndices(object, indices)) return false;
-    if (object->HasField(TEXT("automaticPlane")) && !object->TryGetBoolField(TEXT("automaticPlane"), program.bAutomaticPlane)) return false;
-    FString nodeId;
-    FGuid parsedNodeId;
-    const TSharedPtr<FJsonObject>* settings = nullptr;
-    const TSharedPtr<FJsonObject>* renderer = nullptr;
-    FString material;
-    auto sizeScale = double{};
-    if (!object->TryGetStringField(TEXT("nodeId"), nodeId) || !FGuid::Parse(nodeId, parsedNodeId) ||
-        !parsedNodeId.IsValid() || !object->TryGetObjectField(TEXT("settings"), settings) ||
-        !object->TryGetObjectField(TEXT("renderer"), renderer) || !renderer->IsValid() ||
-        !renderer->Get()->TryGetStringField(TEXT("material"), material) ||
-        !LiberaFluidMaterialMatches(*settings, material) ||
-        !renderer->Get()->TryGetNumberField(TEXT("sizeScale"), sizeScale) ||
-        !FMath::IsFinite(sizeScale) || sizeScale <= 0 || sizeScale > 10000 ||
-        float(sizeScale) <= 0 || !ReadFluid2DSettings(*settings, program.Settings, &indices))
-        return false;
-    program.NodeId = parsedNodeId;
-    program.SizeScale = static_cast<float>(sizeScale);
-    auto error = FString{};
-    return LiberaReadGpuFluidField(object, program.Settings.width, program.Settings.height, 1, program.FluidField, error);
-}
 
 inline bool Finite(const FVector4& value)
 {
@@ -372,7 +255,7 @@ struct FInput
 struct FDraw
 {
     FGuid Id;
-    bool bBillboard = false, bOpaqueBatchCandidate = false;
+    bool bBillboard = false;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     struct FTexture { int32 Slot; FMaterialParameterInfo Parameter; TStrongObjectPtr<UTexture> Texture; };
@@ -437,15 +320,6 @@ struct FRibbonDraw
     TArray<TPair<FName, TStrongObjectPtr<UTexture>>> HostTextures;
 };
 
-struct FDrawBatch
-{
-    FString Key;
-    TArray<int32> DrawIndices;
-    TArray<FTransform> Transforms;
-    TArray<FLinearColor> CustomData;
-    TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
-};
-
 struct FGeneratedDrawTexture
 {
     FGuid NodeId, ProducerNodeId;
@@ -471,7 +345,6 @@ struct FDefinition
     TArray<FAncestorProducer> AncestorProducers;
     // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
     std::vector<liberafx::draw::Draw> DebugDraws;
-    TArray<FDraw> Draws;
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
     TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
@@ -488,7 +361,6 @@ struct FDefinition
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as FieldMappings rows 16-21.
     TMap<FGuid, TArray<FGuid>> GpuDiscontinuity;
-    TMap<FGuid, FGuid> GpuEmitterPositions;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
     TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
@@ -524,10 +396,6 @@ struct FInstance
     FTransform PresentationRootTransform = FTransform::Identity;
     bool bHasPresentationRootTransform = false;
     FDefinition* Definition = nullptr;
-    TArray<TUniquePtr<FLiberaNativeMeshPrimitive>> Draws;
-    TArray<FTransform> DrawLocalTransforms;
-    TArray<FDrawBatch> DrawBatches;
-    TArray<TArray<TStrongObjectPtr<UMaterialInstanceDynamic>>> DrawMaterials;
     TArray<LiberaCpuParticleRendering::FBatch> CpuDraws;
     TArray<TUniquePtr<FLiberaRibbonRenderer>> Ribbons;
     FLiberaRibbonHistoryScope RibbonHistory;
@@ -626,8 +494,6 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool SharedSpriteCameraCurrent() const;
 
-    FString DrawBatchKey(const FDraw& draw) const;
-
     template<class T> T* Resolve(const FString& identity, ELiberaPackageResourceKind kind,
         bool bAllowPackageOverride = true)
     {
@@ -654,16 +520,12 @@ struct FLiberaSpawnableRenderState::FImpl
         const std::vector<liberafx::draw::Texture>& textures, const std::vector<liberafx::draw::Input>& inputs,
         bool sprite, FDraw& material);
 
-    // GPU renderer bindings still arrive as GPU program JSON until the GPU payload moves to Core
-    // (LiberaSpawnableRenderJsonBindings.cpp): their entries become Core's types and go through the readers above.
-    bool ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids);
-    bool ReadSpriteMaterialChoice(const TSharedPtr<FJsonObject>& object, const FString& material, FCpuParticleDraw& draw);
-    bool ReadMetaballMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
-    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend = nullptr);
-    bool ReadPlacement(const TSharedPtr<FJsonObject>& object, const FDefinition& definition, FLiberaDrawPlacement& placement);
-
-    bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
-        FDefinition& definition, FGuid container);
+    // #139: a scope's GPU work arrives as Core's GPU payload (liberafx::gpu_payload::readGpuPayload over the scope's
+    // GPU containers, program manifest and render configuration); this only creates the engine assets and draws.
+    bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
+        const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container);
+    // A GPU renderer binding as its engine draw (sprite quad, model or metaball surface) of program gpuIndex.
+    bool ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex, FDefinition& definition);
 
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,
@@ -675,8 +537,6 @@ struct FLiberaSpawnableRenderState::FImpl
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.
     ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
-
-    bool UpdateOpaqueDrawBatches(FInstance* instance);
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
@@ -718,7 +578,8 @@ struct FLiberaSpawnableRenderState::FImpl
     // GPU sprites.
     bool ReadRenderTarget(const liberafx::draw::Target& target, FName& slot, int8* blend = nullptr);
     // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.
-    bool ReadPlacement(const liberafx::draw::Draw& description, const FDefinition& definition, FLiberaDrawPlacement& placement);
+    bool ReadPlacement(const liberafx::draw::Target& target, const std::optional<liberafx::draw::Bounds>& bounds,
+        const FDefinition& definition, FLiberaDrawPlacement& placement);
     static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
     TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,

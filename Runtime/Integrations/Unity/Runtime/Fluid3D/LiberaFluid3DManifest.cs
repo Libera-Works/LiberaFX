@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace LiberaFx.Unity
 {
-    // fluid3DPrograms of the GPU manifest (docs/design/fluid-3d.md), read as Unreal's LiberaFluid3DJson.h:
+    // fluid3DPrograms of the GPU manifest (docs/design/fluid-3d.md), read as Core's readGpuPayload reads them:
     // camelCase settings with enum names; World force names are lowered to worldFieldIndices on the entry.
     internal static partial class LiberaFluid2DManifestValidation
     {

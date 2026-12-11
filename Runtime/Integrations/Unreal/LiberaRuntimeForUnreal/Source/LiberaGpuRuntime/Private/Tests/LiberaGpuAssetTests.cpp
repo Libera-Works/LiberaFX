@@ -1,7 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaGpuEffectAsset.h"
+#include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "Misc/Base64.h"
 #include "HAL/FileManager.h"
 #include "Interfaces/IPluginManager.h"
@@ -15,64 +20,43 @@
 
 namespace
 {
-void SetWord(TArray<uint8>& bytes, int32 offset, uint32 value)
+// The canonical white emitter delivery (Spawn, Update and one additive sprite with sizeScale 100).
+FString Bundle()
 {
-    for (auto i = 0; i < 4; ++i) bytes[offset + i] = uint8(value >> (i * 8));
+    auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
+    FString json;
+    if (plugin) FFileHelper::LoadFileToString(json, *FPaths::Combine(plugin->GetBaseDir(),
+        TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures/white-emitter.lfxgpu")));
+    return json;
 }
 
-FString Bundle(bool invalid)
+// The delivery with one change applied to its JSON.
+FString Edited(TFunctionRef<void(FJsonObject&)> edit)
 {
-    TArray<uint8> packet;
-    packet.SetNumZeroed(192);
-    FMemory::Memcpy(packet.GetData(), "LGPK", 4);
-    SetWord(packet, 4, 1);
-    SetWord(packet, 8, 64);
-    SetWord(packet, 12, 2);
-    SetWord(packet, 16, 1);
-    SetWord(packet, 24, 80);
-    SetWord(packet, 28, 48);
-    SetWord(packet, 64, invalid ? 42 : 0);
-    SetWord(packet, 72, MAX_uint32);
-    SetWord(packet, 76, MAX_uint32);
-    SetWord(packet, 80, MAX_uint32);
-    SetWord(packet, 92, MAX_uint32);
-    SetWord(packet, 96, 0x3f800000);
-    SetWord(packet, 128, 18);
-    SetWord(packet, 132, MAX_uint32);
-    SetWord(packet, 140, MAX_uint32);
-    SetWord(packet, 144, MAX_uint32);
-    SetWord(packet, 152, 5);
-    SetWord(packet, 156, MAX_uint32);
-    return FString::Printf(TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"metadata\":{\"version\":1,")
-        TEXT("\"capacity\":4,\"particleStride\":80,\"customFloatStride\":0,\"hasSpawnRate\":false,\"dynamicSpawnRate\":false,")
-        TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
-        TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"resources\":[],\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]},")
-        TEXT("\"kernels\":[{\"id\":\"spawn\",\"stage\":\"Spawn\",\"packet\":\"%s\"}],\"textures\":[]}"),
-        *FBase64::Encode(packet));
+    auto root = TSharedPtr<FJsonObject>{};
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Bundle()), root) || !root) return {};
+    edit(*root);
+    auto text = FString{};
+    FJsonSerializer::Serialize(root.ToSharedRef(), TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&text));
+    return text;
 }
 
-FString BillboardBundle()
+// The Spawn kernel's first instruction carries an opcode the interpreter does not know.
+FString UnknownOpcode()
 {
-    // A sprite step has no texture: its look is its material (sprite-materials.md).
-    return Bundle(false).Replace(TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]"),
-        TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"},")
-        TEXT("{\"id\":\"draw\",\"kind\":\"RenderSprite\"}]"));
+    return Edited([](FJsonObject& root)
+    {
+        auto kernel = root.GetArrayField(TEXT("registerKernels"))[0]->AsObject();
+        auto bytes = TArray<uint8>{};
+        FBase64::Decode(kernel->GetStringField(TEXT("base64")), bytes);
+        if (bytes.Num() >= 68) bytes[64] = 42, bytes[65] = bytes[66] = bytes[67] = 0;
+        kernel->SetStringField(TEXT("base64"), FBase64::Encode(bytes));
+    });
 }
 
-FString RendererBundle()
+TSharedPtr<FJsonObject> Renderer(FJsonObject& root)
 {
-    // Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) compiled by the frontend.
-    return BillboardBundle().LeftChop(1) +
-        TEXT(",\"rendererBindingsVersion\":1,\"rendererBindings\":[{\"flowId\":\"draw\",")
-        TEXT("\"renderer\":\"builtin:sprite\",\"material\":\"builtin:default-sprite-additive\",\"sizeScale\":100,")
-        TEXT("\"renderGraph\":{\"base64\":\"TEdQSwEAAABAAAAAJgAAACEAAAACAAAAUAAAADAAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAA////////////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAP///////////////wAAAAAAAAAA/////wAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAAIAAAAAAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAADAAAAAAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAABAAAAAAAAAD//////////wAAAAACAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAUAAAACAAAAAwAAAAQAAAAGAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAGAAAA////////////////BgAAABEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhAAAABwAAAAYAAAAFAAAA/////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAgAAAD///////////////8GAAAAEgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAAAAJAAAACAAAAAUAAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAACgAAAP///////////////wYAAAATAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQAAAAsAAAAKAAAABQAAAP////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAMAAAABwAAAAkAAAALAAAABQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAADQAAAP///////////////wYAAAANAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAA4AAAANAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAPAAAA////////////////BgAAAA4AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAEAAAAA8AAAD//////////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABEAAAD///////////////8GAAAADwAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAASAAAAEQAAAP//////////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAEwAAAA4AAAAQAAAAEgAAAAUAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABQAAAD///////////////8GAAAADQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAAVAAAAFAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAFgAAAP///////////////wYAAAAOAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAABcAAAAWAAAA//////////8AAAAAAQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAYAAAA////////////////BgAAAA8AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAGQAAABgAAAD//////////wAAAAABAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAABoAAAAVAAAAFwAAABkAAAAFAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAbAAAA////////////////BAAAAAMAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAHAAAAP///////////////wAAAAAVAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB0AAAD///////////////8AAAAAAAAAAP////8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAeAAAAHAAAAB0AAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAHwAAABsAAAAeAAAA/////wQAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAACAAAAD///////////////8GAAAAAgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////DAAAAP//////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////xMAAAD//////////wUAAAADAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAP////8aAAAA//////////8FAAAABgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////HwAAAP//////////BAAAAAkAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////yAAAAD//////////wYAAAALAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"stride\":15,\"outputs\":[")
-        TEXT("{\"id\":\"position\",\"offset\":0,\"width\":3,\"space\":\"Position\"},")
-        TEXT("{\"id\":\"right\",\"offset\":3,\"width\":3,\"space\":\"Direction\"},")
-        TEXT("{\"id\":\"up\",\"offset\":6,\"width\":3,\"space\":\"Direction\"},")
-        TEXT("{\"id\":\"size\",\"offset\":9,\"width\":2,\"space\":\"Length\"},")
-        TEXT("{\"id\":\"color\",\"offset\":11,\"width\":4,\"space\":\"None\"}]}}]}");
+    return root.GetArrayField(TEXT("rendererBindings"))[0]->AsObject();
 }
 }
 
@@ -84,23 +68,27 @@ bool FLiberaGpuAssetImportTest::RunTest(const FString& parameters)
 {
     auto asset = NewObject<ULiberaGpuEffectAsset>();
     FString error;
-    TestTrue(TEXT("Valid bounded packet imports"), asset->ImportBundle(Bundle(false), error));
-    TestEqual(TEXT("Capacity"), asset->GetCapacity(), 4);
+    if (!TestTrue(TEXT("Valid bounded packet imports"), asset->ImportBundle(Bundle(), error)))
+    {
+        AddError(error);
+        return false;
+    }
+    TestEqual(TEXT("Capacity"), asset->GetCapacity(), 4096);
     TestTrue(TEXT("Imported program validates"), asset->ValidateProgram(error));
     auto original = asset->GetKernels()[0].Bytes;
-    TestFalse(TEXT("Unknown opcode is rejected"), asset->ImportBundle(Bundle(true), error));
+    TestFalse(TEXT("Unknown opcode is rejected"), asset->ImportBundle(UnknownOpcode(), error));
     TestTrue(TEXT("Rejected reimport retains old packet"), asset->GetKernels()[0].Bytes == original);
     TestTrue(TEXT("Old program remains valid"), asset->ValidateProgram(error));
-    auto memoryAsset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(false), error);
+    auto memoryAsset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
     TestNotNull(TEXT("Validated frontend bundle can create an in-memory asset without editor factory"), memoryAsset);
     TestNull(TEXT("Invalid in-memory replacement produces no playable asset"),
-        ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(true), error));
-    auto missingBinding = Bundle(false).Replace(TEXT("\"resources\":[]"),
-        TEXT("\"resources\":[{\"id\":\"billboardTexture\",\"kind\":\"Texture2D\"}]"));
+        ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), UnknownOpcode(), error));
+    const auto missingBinding = Edited([](FJsonObject& root)
+    {
+        root.SetObjectField(TEXT("resourceAssetPaths"), MakeShared<FJsonObject>());
+    });
     TestFalse(TEXT("Missing declared texture binding is rejected"), asset->ImportBundle(missingBinding, error));
-    TestTrue(TEXT("Missing binding diagnostic identifies the resource and required mapping"),
-        error.Contains(TEXT("Missing Texture2D binding")) && error.Contains(TEXT("billboardTexture")) &&
-        error.Contains(TEXT("resourceAssetPaths")));
+    TestTrue(TEXT("Missing binding diagnostic names the required mapping"), error.Contains(TEXT("resourceAssetPaths")));
     TestTrue(TEXT("Missing binding rejection preserves the working program"), asset->GetKernels()[0].Bytes == original);
     return true;
 }
@@ -112,23 +100,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuBuiltinBindingTest,
 bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
 {
     FString error;
-    auto asset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), RendererBundle(), error);
+    auto asset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
     if (!TestNotNull(TEXT("Explicit white/additive renderer creates a playable native asset"), asset))
     {
         AddError(error);
         return false;
     }
-    TestTrue(TEXT("Builtin binding validates without a texture"), asset->ValidateProgram(error));
+    TestTrue(TEXT("Builtin binding validates"), asset->ValidateProgram(error));
     TestEqual(TEXT("A sprite step references no texture"), asset->GetFlow().Last().Index, int32(INDEX_NONE));
     TestEqual(TEXT("Additive selects a real blend mode"), asset->GetFlow().Last().BillboardBlend, ELiberaGpuBillboardBlend::Additive);
     TestEqual(TEXT("Draw-size multiplier retained"), asset->GetFlow().Last().SizeScale, 100.f);
-    auto deliveryJson = RendererBundle().LeftChop(1) + TEXT(",\"programSequence\":1,\"nodeId\":\"GPUStarter\"}");
-    deliveryJson = deliveryJson.Replace(TEXT("\"kernels\":"), TEXT("\"registerKernels\":"))
-        .Replace(TEXT("\"packet\":"), TEXT("\"base64\":"))
-        .Replace(TEXT("\"textures\":[]"), TEXT("\"resourceAssetPaths\":{}"));
-    auto deliveryAsset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), deliveryJson, error);
-    if (TestNotNull(TEXT("Exact frontend delivery field names accept white and versioned renderer bindings"), deliveryAsset))
-        TestEqual(TEXT("Frontend renderer settings are not dropped"), deliveryAsset->GetFlow().Last().SizeScale, 100.f);
     auto reject = [this, asset, &error](const FString& bundle, const TCHAR* diagnostic)
     {
         TestFalse(TEXT("Invalid binding is rejected atomically"), asset->ImportBundle(bundle, error));
@@ -137,22 +118,38 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Working builtin asset survives rejection"), asset->ValidateProgram(error));
         TestEqual(TEXT("Working draw configuration survives rejection"), asset->GetFlow().Last().SizeScale, 100.f);
     };
-    reject(RendererBundle().Replace(TEXT("builtin:default-sprite-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("Unsupported GPU renderer material"));
-    reject(RendererBundle().Replace(TEXT("\"kind\":\"RenderSprite\""), TEXT("\"kind\":\"RenderSprite\",\"resourceId\":\"billboardTexture\"")),
-        TEXT("must not reference a texture"));
-    reject(RendererBundle().Replace(TEXT("builtin:sprite"), TEXT("builtin:billboard")), TEXT("Unsupported GPU renderer"));
-    reject(RendererBundle().Replace(TEXT("\"renderGraph\""), TEXT("\"graph\"")), TEXT("compiled Render Graph"));
-    reject(RendererBundle().Replace(TEXT("\"stride\":15"), TEXT("\"stride\":8")), TEXT("Render Graph"));
-    reject(RendererBundle().Replace(TEXT("\"id\":\"up\""), TEXT("\"id\":\"forward\"")), TEXT("position, right, up, size and color"));
-    reject(RendererBundle().Replace(TEXT("\"flowId\":\"draw\""), TEXT("\"flowId\":\"missing\"")), TEXT("matching rendererBindings"));
-    reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":0")), TEXT("sizeScale"));
-    reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":1e-100")), TEXT("sizeScale"));
-    reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":10001")), TEXT("sizeScale"));
-    reject(RendererBundle().Replace(TEXT("\"rendererBindingsVersion\":1"), TEXT("\"rendererBindingsVersion\":2")), TEXT("rendererBindingsVersion"));
-    // Prerelease: a sprite step without a Render Graph binding is no longer drawable.
-    TestNull(TEXT("A sprite step without a renderer binding is rejected"),
-        ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), BillboardBundle(), error));
-    TestTrue(TEXT("Missing binding diagnostic"), error.Contains(TEXT("Render Graph")));
+    const auto renderer = [](TFunctionRef<void(FJsonObject&)> edit)
+    {
+        return Edited([&](FJsonObject& root) { edit(*Renderer(root)); });
+    };
+    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("material"), TEXT("/Game/FX/M_Test.M_Test")); }),
+        TEXT("unsupported material"));
+    reject(Edited([](FJsonObject& root)
+    {
+        root.GetObjectField(TEXT("metadata"))->GetArrayField(TEXT("flow")).Last()->AsObject()
+            ->SetStringField(TEXT("resourceId"), TEXT("billboardTexture"));
+    }), TEXT("does not reference a texture"));
+    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("renderer"), TEXT("builtin:billboard")); }),
+        TEXT("builtin:sprite"));
+    reject(renderer([](FJsonObject& item) { item.RemoveField(TEXT("renderGraph")); }), TEXT("compiled Render Graph"));
+    reject(renderer([](FJsonObject& item) { item.GetObjectField(TEXT("renderGraph"))->SetNumberField(TEXT("stride"), 8); }),
+        TEXT("renderGraph"));
+    reject(renderer([](FJsonObject& item)
+    {
+        item.GetObjectField(TEXT("renderGraph"))->GetArrayField(TEXT("outputs"))[2]->AsObject()
+            ->SetStringField(TEXT("id"), TEXT("forward"));
+    }), TEXT("renderGraph"));
+    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("flowId"), TEXT("missing")); }),
+        TEXT("names no RenderSprite step"));
+    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 0); }), TEXT("sizeScale"));
+    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 1e-100); }), TEXT("sizeScale"));
+    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 10001); }), TEXT("sizeScale"));
+    reject(Edited([](FJsonObject& root) { root.SetNumberField(TEXT("rendererBindingsVersion"), 2); }),
+        TEXT("renderer bindings version"));
+    // Prerelease: a sprite step without a Render Graph binding is not drawable.
+    TestNull(TEXT("A sprite step without a renderer binding is rejected"), ULiberaGpuEffectAsset::CreateInMemory(
+        GetTransientPackage(), Edited([](FJsonObject& root) { root.SetArrayField(TEXT("rendererBindings"), {}); }), error));
+    TestTrue(TEXT("Missing binding diagnostic"), error.Contains(TEXT("renderer binding")));
     return true;
 }
 

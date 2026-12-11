@@ -41,12 +41,9 @@ public:
     ELiberaRuntimeResult FailureResult() const;
     void UpdateOwnerPresentation();
     int32 DrawCount() const;
-    int32 NativeDrawPrimitiveCount() const;
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
-    void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
-        TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
     // #130 / #133 (LiberaSpawnableRenderPlacement.cpp): every scene primitive's sort keys and bounds.
     void GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;

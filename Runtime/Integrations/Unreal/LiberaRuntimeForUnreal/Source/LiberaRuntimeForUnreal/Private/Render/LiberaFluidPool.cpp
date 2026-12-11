@@ -3,10 +3,8 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuFluidPool.h"
 #include "LiberaQualityContext.h"
-#include "LiberaFluid3DJson.h"
-#include "Dom/JsonObject.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
+#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/gpu/LbFluidGridPool.h"
 #include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbSpawnablePackage.h"
 
@@ -25,39 +23,16 @@ void AddKey(TArray<FLiberaFluidGridRequest>& requests, const FluidGridKey& key, 
     requests.Add({key, copies});
 }
 
-// The grid sizes of one GPU manifest: fluidPrograms[].settings width/height, fluid3DPrograms[].settings.
-bool ReadFluidKeys(const std::vector<std::uint8_t>& bytes, uint32 copies, TArray<FLiberaFluidGridRequest>& requests)
+// The grid sizes of one scope's fluids, read by Core (liberafx::gpu_payload::readGpuPayload).
+bool ReadFluidKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
+    const std::vector<std::uint8_t>& renderConfiguration, uint32 copies, TArray<FLiberaFluidGridRequest>& requests)
 {
-    if (bytes.empty()) return true;
-    const auto converted = FUTF8ToTCHAR(reinterpret_cast<const ANSICHAR*>(bytes.data()), bytes.size());
-    auto reader = TJsonReaderFactory<>::Create(FString(converted.Length(), converted.Get()));
-    auto root = TSharedPtr<FJsonObject>{};
-    if (!FJsonSerializer::Deserialize(reader, root) || !root.IsValid()) return false;
-    const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
-    if (root->TryGetArrayField(TEXT("fluidPrograms"), fluids))
-        for (const auto& value : *fluids)
-        {
-            const auto program = value.IsValid() ? value->AsObject() : nullptr;
-            const TSharedPtr<FJsonObject>* settings = nullptr;
-            auto width = uint32{}, height = uint32{};
-            if (!program || !program->TryGetObjectField(TEXT("settings"), settings) ||
-                !LiberaReadFluid3DInteger(*settings, TEXT("width"), 8, 1024, width) ||
-                !LiberaReadFluid3DInteger(*settings, TEXT("height"), 8, 1024, height)) return false;
-            AddKey(requests, {liberafx::gpu::FluidGridKind::Fluid2D, width, height, 1}, copies);
-        }
-    const TArray<TSharedPtr<FJsonValue>>* volumes = nullptr;
-    if (root->TryGetArrayField(TEXT("fluid3DPrograms"), volumes))
-        for (const auto& value : *volumes)
-        {
-            const auto program = value.IsValid() ? value->AsObject() : nullptr;
-            const TSharedPtr<FJsonObject>* settings = nullptr;
-            auto indices = TArray<int32>{};
-            auto parsed = liberafx::gpu::Fluid3DSettings{};
-            if (!program || !program->TryGetObjectField(TEXT("settings"), settings) ||
-                !LiberaReadFluid3DWorldFieldIndices(program, indices) ||
-                !LiberaReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, parsed)) return false;
-            AddKey(requests, liberafx::gpu::fluidGridKey(parsed), copies);
-        }
+    auto payload = liberafx::gpu_payload::ScopePayload{};
+    const auto scope = liberafx::gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
+        renderConfiguration.data(), renderConfiguration.size()};
+    if (liberafx::gpu_payload::readGpuPayload(scope, payload) != liberafx::Result::Ok) return false;
+    for (const auto& fluid : payload.fluids2D) AddKey(requests, liberafx::gpu::fluidGridKey(fluid.settings), copies);
+    for (const auto& volume : payload.fluids3D) AddKey(requests, liberafx::gpu::fluidGridKey(volume.settings), copies);
     return true;
 }
 }
@@ -72,9 +47,11 @@ int32 ULiberaFluidPoolLibrary::PrewarmFluids(ULiberaSpawnableAsset* Package, int
         return -1;
     const auto copies = uint32(FMath::Min(Copies, 64));
     auto requests = TArray<FLiberaFluidGridRequest>{};
-    if (!ReadFluidKeys(package.rootGpuProgramsJson, copies, requests)) return -1;
+    if (!ReadFluidKeys(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, copies,
+            requests)) return -1;
     for (const auto& entry : package.templates)
-        if (!ReadFluidKeys(entry.gpuProgramsJson, copies, requests)) return -1;
+        if (!ReadFluidKeys(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, copies, requests))
+            return -1;
     auto total = int32{};
     for (const auto& request : requests) total += int32(request.Count);
     ApplyLiberaFluidPoolProfile();

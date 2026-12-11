@@ -2,7 +2,6 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
-#include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -21,8 +20,6 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "Render/LiberaRenderTargets.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
 #include "ShaderCompiler.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) in Unreal.
@@ -43,13 +40,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDrawOrderTest, "Libera.Runtime.DrawOrder
 namespace LiberaDrawOrderTest
 {
 constexpr int32 Size = 128;
-
-TSharedPtr<FJsonObject> Json(const TCHAR* text)
-{
-    auto object = TSharedPtr<FJsonObject>{};
-    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(text), object);
-    return object;
-}
 
 bool Contains(const FBox& outer, const FBox& inner, double tolerance = 0.01)
 {
@@ -92,9 +82,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
     // Package reading.
     {
         // #139: Core resolves the Sort Group's Global Order; the placement takes it from the description.
-        const auto groups = TArray<int32>{0, 10};
         auto placement = FLiberaDrawPlacement{};
-        auto error = FString{};
         auto target = liberafx::draw::Target{};
         target.group = 1;
         target.globalOrder = 10;
@@ -113,47 +101,6 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
         TestTrue(TEXT("A described Render Texture target draws into its slot"), !placement.bSorted &&
             placement.Slot == FName(TEXT("Distortion")) && placement.SlotBlend == LiberaRenderTargetBlendIndex(TEXT("Max")) &&
             placement.BoundsMode == ELiberaBoundsMode::Fixed && placement.Extent == FVector(5, 5, 5));
-        // GPU renderer bindings still read their placement from the GPU program JSON.
-        TestTrue(TEXT("A Framebuffer entry reads"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"target\":{\"kind\":\"framebuffer\",\"group\":1,\"order\":3},\"bounds\":{\"mode\":\"auto\",\"padding\":0.5}}")),
-            groups, placement, error));
-        TestTrue(TEXT("Framebuffer with order: sorted"), placement.bSorted);
-        TestEqual(TEXT("Order"), placement.Order, 3);
-        TestEqual(TEXT("Its group's Global Order is the priority"), placement.SortPriority(), 10);
-        TestEqual(TEXT("Offset = -order x 1 mm"), placement.SortDistanceOffset(), -0.3f);
-        TestTrue(TEXT("Auto bounds"), placement.BoundsMode == ELiberaBoundsMode::Auto);
-        TestEqual(TEXT("Auto padding"), placement.Padding, 0.5);
-        TestTrue(TEXT("Fixed bounds read"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"target\":{\"kind\":\"framebuffer\",\"group\":0,\"order\":0},\"bounds\":{\"mode\":\"fixed\",\"padding\":0,"
-                 "\"center\":[1,2,3],\"extent\":[5,5,5]}}")), groups, placement, error));
-        TestTrue(TEXT("Fixed box"), placement.BoundsMode == ELiberaBoundsMode::Fixed &&
-            placement.Center == FVector(1, 2, 3) && placement.Extent == FVector(5));
-        TestTrue(TEXT("Camera bounds read (#128)"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"bounds\":{\"mode\":\"camera\",\"padding\":1,\"center\":[0,0,0],\"extent\":[20,10,20]}}")),
-            groups, placement, error));
-        TestTrue(TEXT("Camera box"), placement.BoundsMode == ELiberaBoundsMode::Camera &&
-            placement.Extent == FVector(20, 10, 20) && placement.ChangesBounds());
-        TestFalse(TEXT("An unknown bounds mode is rejected"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"bounds\":{\"mode\":\"view\",\"padding\":1,\"center\":[0,0,0],\"extent\":[1,1,1]}}")),
-            groups, placement, error));
-        TestTrue(TEXT("Absent keys read"), LiberaDrawPlacement::Read(Json(TEXT("{\"kind\":\"sprite\"}")), groups, placement, error));
-        TestTrue(TEXT("Absent keys: unsorted, Global Order 0, bounds as before"), !placement.bSorted &&
-            placement.SortPriority() == 0 && placement.BoundsMode == ELiberaBoundsMode::Legacy && !placement.ChangesBounds());
-        TestTrue(TEXT("A target without order reads"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"target\":{\"kind\":\"framebuffer\"}}")), groups, placement, error));
-        TestFalse(TEXT("A target without order is not sorted (older packages)"), placement.bSorted);
-        TestTrue(TEXT("A slot entry reads"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\",\"order\":2}}")), groups, placement, error));
-        TestTrue(TEXT("Slot draws keep their bounds and sort keys (Libera's own pass orders them)"),
-            !placement.bSorted && placement.SortDistanceOffset() == 0 && placement.SortPriority() == 0);
-        TestTrue(TEXT("An unknown group draws with Global Order 0"), LiberaDrawPlacement::Read(Json(
-            TEXT("{\"target\":{\"kind\":\"framebuffer\",\"group\":7,\"order\":0}}")), groups, placement, error) &&
-            placement.SortPriority() == 0);
-        for (const auto* bad : {TEXT("{\"bounds\":{\"mode\":\"auto\",\"padding\":-1}}"), TEXT("{\"bounds\":{\"mode\":\"box\",\"padding\":0}}"),
-                 TEXT("{\"bounds\":{\"mode\":\"fixed\",\"padding\":0,\"center\":[0,0,0],\"extent\":[1,0,1]}}"),
-                 TEXT("{\"bounds\":{\"mode\":\"fixed\",\"padding\":0,\"center\":[0,0],\"extent\":[1,1,1]}}"), TEXT("{\"bounds\":7}")})
-            TestFalse(*FString::Printf(TEXT("Malformed bounds are rejected: %s"), bad),
-                LiberaDrawPlacement::Read(Json(bad), groups, placement, error));
         const auto anchored = LiberaDrawPlacement::Anchored(FVector(10, 0, 0), FBox(FVector(20, -5, -5), FVector(30, 5, 15)));
         TestTrue(TEXT("Anchored bounds are centred on the anchor"), anchored.Origin.Equals(FVector(10, 0, 0)));
         TestTrue(TEXT("Anchored bounds are the smallest such box around the true box"),

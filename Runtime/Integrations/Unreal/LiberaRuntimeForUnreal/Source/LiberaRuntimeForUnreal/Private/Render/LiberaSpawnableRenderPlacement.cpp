@@ -2,10 +2,16 @@
 // description and the sort keys and bounds its primitives got (LiberaDrawPlacement.h has the mechanism).
 #include "LiberaSpawnableRenderStateImpl.h"
 
-bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Draw& description,
-    const FDefinition& definition, FLiberaDrawPlacement& placement)
+bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Target& target,
+    const std::optional<liberafx::draw::Bounds>& bounds, const FDefinition& definition, FLiberaDrawPlacement& placement)
 {
-    LiberaDrawPlacement::FromDescription(description.target, description.bounds, placement);
+    LiberaDrawPlacement::FromDescription(target, bounds ? *bounds : liberafx::draw::Bounds{}, placement);
+    if (!bounds)
+    {
+        // A GPU renderer without bounds keeps the engine's own.
+        placement.BoundsMode = ELiberaBoundsMode::Legacy;
+        placement.Padding = 0;
+    }
     placement.View = definition.RenderView;
     placement.ViewToken = definition.RenderViewToken;
     return true;
@@ -43,8 +49,6 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
         const auto& definition = *instance->Definition;
         current = instance.Get();
         visibilityKind = 0;
-        for (auto index = 0; index < instance->Draws.Num() && index < definition.Draws.Num(); ++index)
-            if (instance->Draws[index]) add(TEXT("directDraw"), definition.Draws[index].Id, *instance->Draws[index]);
         for (auto index = 0; index < instance->CpuDraws.Num() && index < definition.CpuParticles.Num(); ++index)
         {
             const auto& system = definition.CpuParticles[index];

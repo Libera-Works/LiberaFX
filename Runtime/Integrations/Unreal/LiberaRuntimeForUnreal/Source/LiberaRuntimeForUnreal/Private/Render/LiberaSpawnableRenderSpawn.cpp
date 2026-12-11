@@ -1,4 +1,4 @@
-// Instance spawn and opaque draw batches.
+// Instance spawn: renderers, GPU runtimes and their generated textures.
 #include "LiberaSpawnableRenderStateImpl.h"
 
 ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
@@ -44,10 +44,10 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         if (instance->Container == container && instance->Id == id)
             return Fail(TEXT("Duplicate engine instance identity."));
-        count += instance->Draws.Num() + instance->CpuDraws.Num() + instance->Ribbons.Num() +
+        count += instance->CpuDraws.Num() + instance->Ribbons.Num() +
             (instance->Debug ? instance->Debug->Count() : 0);
     }
-    if (count + (*definition)->Draws.Num() + (*definition)->CpuParticles.Num() +
+    if (count + (*definition)->CpuParticles.Num() +
         (*definition)->Ribbons.Num() +
         (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096 ||
         (*definition)->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - GpuBytes)
@@ -207,51 +207,6 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             { return Resolve<UStaticMesh>(identity, ELiberaPackageResourceKind::Model); }, 1, error))
             return Fail(error);
     }
-    for (const auto& draw : instance->Definition->Draws)
-    {
-        auto materialInstances = TArray<TStrongObjectPtr<UMaterialInstanceDynamic>>{};
-        auto materialOverrides = TArray<TObjectPtr<UMaterialInterface>>{};
-        materialInstances.Reserve(draw.Materials.Num());
-        materialOverrides.Reserve(draw.Materials.Num());
-        for (auto slot = 0; slot < draw.Materials.Num(); ++slot)
-        {
-            auto* material = UMaterialInstanceDynamic::Create(draw.Materials[slot].Get(), &Owner);
-            if (!material)
-            {
-                return Fail(TEXT("Could not create a native Draw material instance."));
-            }
-            materialInstances.Emplace(material);
-            materialOverrides.Add(material);
-        }
-        for (const auto& texture : draw.Textures)
-            materialInstances[texture.Slot].Get()
-                ->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-        for (const auto& binding : instance->Definition->GeneratedDrawTextures)
-        {
-            if (binding.NodeId != draw.Id)
-            {
-                continue;
-            }
-            auto* texture = resolveGenerated(binding);
-            if (!texture || !materialInstances.IsValidIndex(binding.Slot))
-            {
-                return Fail(TEXT("Generated material texture source is unavailable."));
-            }
-            materialInstances[binding.Slot]->SetTextureParameterValueByInfo(binding.Parameter, texture);
-        }
-        auto primitive = MakeUnique<FLiberaNativeMeshPrimitive>();
-        primitive->Placement = draw.Placement;
-        if (!primitive->Create(Owner, draw.Mesh.Get(), MakeArrayView(materialOverrides),
-            FTransform::Identity,
-            0,
-            draw.Id, container, id))
-        {
-            return Fail(TEXT("Could not register a native StaticMesh scene primitive."));
-        }
-        instance->DrawMaterials.Add(MoveTemp(materialInstances));
-        instance->Draws.Add(MoveTemp(primitive));
-        instance->DrawLocalTransforms.Add(FTransform::Identity);
-    }
     for (auto gpuIndex = 0; gpuIndex < instance->Definition->Gpu.Num(); ++gpuIndex)
     {
         const auto& asset = instance->Definition->Gpu[gpuIndex];
@@ -327,128 +282,5 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     GpuBytes += instance->Definition->GpuBytes;
     Instances.Add(MoveTemp(instance));
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::UpdateOpaqueDrawBatches(FInstance* instance)
-{
-    auto* actor = Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
-    if (!actor)
-    {
-        return Fail(TEXT("Opaque Draw batching lost its actor owner."));
-    }
-    // Draw poses are already in host world: the batch frame is the world origin, not the owner actor.
-    const auto rootTransform = FTransform::Identity;
-    const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
-    auto groups = TMap<FString, TArray<int32>>{};
-    for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)
-    {
-        const auto& draw = instance->Definition->Draws[drawIndex];
-        if (draw.bOpaqueBatchCandidate)
-        {
-            const auto worldTransform = instance->DrawLocalTransforms[drawIndex] * rootTransform;
-            if (LiberaOpaqueBatching::HasSafePositiveInstanceTransform(worldTransform, rootTransform))
-            {
-                groups.FindOrAdd(DrawBatchKey(draw)).Add(drawIndex);
-            }
-        }
-    }
-
-    auto previousBatches = MoveTemp(instance->DrawBatches);
-    auto nextBatches = TArray<FDrawBatch>{};
-    auto batchedDraws = TSet<int32>{};
-    for (const auto& entry : groups)
-    {
-        if (entry.Value.Num() < 2)
-        {
-            continue;
-        }
-        auto batch = FDrawBatch{};
-        auto existingIndex = previousBatches.IndexOfByPredicate(
-            [&](const auto& item) { return item.Key == entry.Key; });
-        const auto isNewBatch = existingIndex == INDEX_NONE;
-        if (existingIndex != INDEX_NONE)
-        {
-            batch = MoveTemp(previousBatches[existingIndex]);
-            previousBatches[existingIndex].Key.Reset();
-        }
-        else
-        {
-            batch.Primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        }
-        batch.Key = entry.Key;
-        batch.DrawIndices = entry.Value;
-        batch.Transforms.Reset();
-        batch.CustomData.Reset();
-        batch.Transforms.Reserve(entry.Value.Num());
-        batch.CustomData.Reserve(entry.Value.Num());
-        for (const auto drawIndex : entry.Value)
-        {
-            batch.Transforms.Add(instance->DrawLocalTransforms[drawIndex] * rootTransform);
-            batch.CustomData.Add(FLinearColor::Transparent);
-            batchedDraws.Add(drawIndex);
-            instance->Draws[drawIndex].Reset();
-        }
-        auto submitted = false;
-        if (isNewBatch)
-        {
-            const auto representative = entry.Value[0];
-            auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
-            materials.Reserve(instance->DrawMaterials[representative].Num());
-            for (const auto& material : instance->DrawMaterials[representative])
-            {
-                materials.Add(material.Get());
-            }
-            submitted = batch.Primitive->CreateWithInstances(Owner,
-                instance->Definition->Draws[representative].Mesh.Get(),
-                MakeArrayView(materials), MakeArrayView(batch.Transforms),
-                MakeArrayView(batch.CustomData), rootTransform);
-        }
-        else
-        {
-            submitted = batch.Primitive.IsValid() &&
-                batch.Primitive->Update(batch.Transforms, batch.CustomData, rootTransform);
-        }
-        if (!submitted)
-        {
-            return Fail(TEXT("Could not update a compatible opaque StaticMesh batch."));
-        }
-        batch.Primitive->SetVisible(visible);
-        nextBatches.Add(MoveTemp(batch));
-    }
-
-    for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)
-    {
-        if (batchedDraws.Contains(drawIndex))
-        {
-            continue;
-        }
-        const auto& draw = instance->Definition->Draws[drawIndex];
-        if (!instance->Draws[drawIndex])
-        {
-            auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
-            materials.Reserve(instance->DrawMaterials[drawIndex].Num());
-            for (const auto& material : instance->DrawMaterials[drawIndex])
-            {
-                materials.Add(material.Get());
-            }
-            instance->Draws[drawIndex] = MakeUnique<FLiberaNativeMeshPrimitive>();
-            instance->Draws[drawIndex]->Placement = draw.Placement;
-            if (!instance->Draws[drawIndex]->Create(Owner, draw.Mesh.Get(),
-                MakeArrayView(materials), instance->DrawLocalTransforms[drawIndex] * rootTransform,
-                0,
-                draw.Id, instance->Container, instance->Id))
-            {
-                return Fail(TEXT("Could not restore a native primitive for an unbatched Draw."));
-            }
-        }
-        else
-        {
-            instance->Draws[drawIndex]->SetTransform(instance->DrawLocalTransforms[drawIndex] * rootTransform);
-        }
-        instance->Draws[drawIndex]->SetVisible(visible);
-    }
-    instance->DrawBatches = MoveTemp(nextBatches);
     return true;
 }

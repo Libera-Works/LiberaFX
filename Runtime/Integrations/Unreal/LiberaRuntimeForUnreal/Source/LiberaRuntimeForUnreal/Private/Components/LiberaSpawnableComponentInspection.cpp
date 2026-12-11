@@ -327,7 +327,8 @@ int32 ULiberaSpawnableComponent::GetRenderObjectCount() const
 }
 int32 ULiberaSpawnableComponent::GetNativeDrawPrimitiveCount() const
 {
-    return RenderState ? RenderState->NativeDrawPrimitiveCount() : 0;
+    // A Spawnable draws only through its renderer cards (CPU, GPU, Ribbon, procedural): no standalone scene meshes.
+    return 0;
 }
 
 void ULiberaSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
@@ -367,10 +368,7 @@ void ULiberaSpawnableComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
     drawIds.Reset();
     containerIds.Reset();
     instanceIds.Reset();
-    if (RenderState)
-    {
-        RenderState->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
-    }
+    // No standalone scene meshes (GetNativeDrawPrimitiveCount).
 }
 void ULiberaSpawnableComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
 {

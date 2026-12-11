@@ -171,9 +171,9 @@ selected user package.
 
 Engine shader support: SM5 or later. Runtime modules have no UnrealEd dependency;
 global shaders are cooked by the engine shader pipeline, not generated on load.
-The runtime uses engine-bundled OpenSSL only for SHA256 integrity checks.
-Native asset data validation checks packet bounds, inactive fields, types, flow,
-hard dependencies, and exact SHA256 canonical-IR/source integrity.
+LiberaRuntimeCore reads and checks the GPU program JSON (packets, hashes, resources,
+renderers); native asset data validation re-checks packets, flow, hard dependencies
+and the SHA256 canonical-IR integrity through the same Core rules.
 
 Example focused cook (engine command line, use your own project paths):
   UnrealEditor-Cmd.exe Project.uproject -run=Cook -TargetPlatform=Windows

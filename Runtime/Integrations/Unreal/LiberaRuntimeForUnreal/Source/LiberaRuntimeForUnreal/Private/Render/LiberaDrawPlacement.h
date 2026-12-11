@@ -73,10 +73,6 @@ void FromDescription(const liberafx::draw::Target& target, const liberafx::draw:
     FLiberaDrawPlacement& placement);
 // A Render Texture target's blend override as ELiberaRenderTargetBlend (-1: the slot's own blend).
 int8 SlotBlendIndex(liberafx::draw::SlotBlend blend);
-// A GPU renderer binding's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy), read from
-// the GPU program JSON until the GPU payload moves to Core. Malformed bounds fail with error.
-bool Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups, FLiberaDrawPlacement& placement,
-    FString& error);
 // The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.
 bool OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld);
 // The smallest box centred on anchor that contains box.
